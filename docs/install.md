@@ -30,7 +30,7 @@ To install by hand instead, download the package from the release yourself (see
 | System | Package | Folder (default) | On PATH |
 | ------ | ------- | ---------------- | ------- |
 | Windows x64, x86, Arm64 | `kompou-<version>-win-<cpu>.zip`: `kompou.exe`, `kompou-gui.exe`, `esbuild.exe`, docs, examples, extras | `%LOCALAPPDATA%\Programs\Kompou` | the folder |
-| macOS 11 or later | `kompou-<version>-macos-universal.zip`: `bin/kompou`, `bin/esbuild`, `kompou-gui.app` | `~/.kompou` | `~/.kompou/bin` |
+| macOS 11 or later | `kompou-<version>-macos-universal.dmg`: `bin/kompou`, `bin/esbuild`, `kompou-gui.app` | `~/.kompou` | `~/.kompou/bin` |
 | Linux x64, Arm64 | `kompou-<version>-linux-<cpu>.tar.gz`: the static build, `kompou` and `esbuild` (no `kompou-gui`) | `~/.kompou` | `~/.kompou/bin` |
 
 The package is unpacked whole, as it is in the release: kompou finds esbuild next to itself, and the docs
@@ -47,7 +47,7 @@ the release ([platforms.md](platforms.md)), which the scripts do not install.
 so a stop there (a red box) leaves an earlier installation as it was.
 
 - **The package for the system (2).** `install.sh` reads `uname`: macOS 11 or later gets the universal
-  zip, Linux on x86_64 or aarch64 the static tar.gz of that CPU. `install.ps1` reads the CPU of Windows
+  disk image (`.dmg`; the zip for releases that have no disk image, 0.18.0 and earlier), Linux on x86_64 or aarch64 the static tar.gz of that CPU. `install.ps1` reads the CPU of Windows
   from the registry (`PROCESSOR_ARCHITECTURE` of the system), not of the PowerShell that runs it, so a
   32-bit PowerShell, or an x64 one emulated on Windows on Arm, still gets the native zip.
 - **The folder (3).** The scripts replace only what they made: a folder that holds `.kompou-install`,
@@ -61,7 +61,8 @@ so a stop there (a red box) leaves an earlier installation as it was.
   in release v<version>?" ([releasing.md](releasing.md#making-a-release) says when each package
   appears). The SHA-256 must match the package's line in the checksum file.
 - **Unpack and swap (7, 8).** The package is unpacked into a staging folder next to the install
-  folder, on the same disk, so that moving it into place is a rename. The old folder moves into the
+  folder, on the same disk (on macOS the disk image is mounted read-only without a Finder window, its
+  folder is copied out with `ditto`, and it is unmounted: nothing to do by hand), so that moving it into place is a rename. The old folder moves into the
   staging folder, then the new one takes its place; if that fails, the old one is moved back. On
   Windows a running `kompou-gui.exe` keeps its folder in use: close it and run the script again.
 - **Run it (9).** `kompou --version` must run from the new folder.

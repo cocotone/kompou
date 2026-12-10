@@ -89,7 +89,7 @@
   <text class="n" x="416" y="404">release-macos.yml</text>
   <text class="s" x="416" y="422">Release (macOS) · from main, with the tag</text>
   <text class="b" x="416" y="444">signs with the Developer ID, notarizes</text>
-  <text class="b" x="416" y="462">adds the macOS zip and SHA256SUMS-macos.txt</text>
+  <text class="b" x="416" y="462">adds the macOS .dmg and SHA256SUMS-macos.txt</text>
 
   <rect x="400" y="490" width="330" height="96" rx="10" fill="#fdf0e2" stroke="#c8701e" stroke-width="1.4"/>
   <text class="n" x="416" y="514">release-linux.yml</text>
@@ -124,7 +124,7 @@
 
   <line class="sep" x1="812" y1="372" x2="1058" y2="372"/>
   <text class="k" x="816" y="394">MACOS</text>
-  <text class="c" x="816" y="414">kompou-&lt;v&gt;-macos-universal.zip</text>
+  <text class="c" x="816" y="414">kompou-&lt;v&gt;-macos-universal.dmg</text>
   <text class="c" x="816" y="432">SHA256SUMS-macos.txt</text>
 
   <line class="sep" x1="812" y1="482" x2="1058" y2="482"/>

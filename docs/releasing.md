@@ -28,7 +28,7 @@ workflows write to the GitHub release of a tag, and the install scripts read fro
 | -------- | ------------ | ------------ | ------- |
 | [release.yml](../.github/workflows/release.yml) | the branch and the version | builds and tests on Windows (x64, x86, ARM64), creates the tag `v<version>` on the commit it built and a GitHub release with the zips | none |
 | [release-windows.yml](../.github/workflows/release-windows.yml) | main, and a tag | builds the tag with `scripts\workflow-windows.bat`, signs `kompou.exe` and `kompou-gui.exe`, checks the ARM64 zip on an Arm64 runner, uploads the zips and `SHA256SUMS.txt` to the tag's release | Authenticode |
-| [release-macos.yml](../.github/workflows/release-macos.yml) | main, and a tag | builds and tests the tag for macOS, then `scripts/workflow-macos.sh` signs, notarizes and checks it; uploads `kompou-<version>-macos-universal.zip` and `SHA256SUMS-macos.txt` | Developer ID, notarization |
+| [release-macos.yml](../.github/workflows/release-macos.yml) | main, and a tag | builds and tests the tag for macOS, then `scripts/workflow-macos.sh` signs, notarizes and checks it; uploads `kompou-<version>-macos-universal.dmg` and `SHA256SUMS-macos.txt` | Developer ID, notarization |
 | [release-linux.yml](../.github/workflows/release-linux.yml) | main, and a tag | builds, tests and packages the tag for Linux (static tar.gz, `-gui` tar.gz, `.deb`; x64 and arm64), installs the `.deb` on several systems, uploads the packages and `SHA256SUMS-linux.txt` | GPG (`.asc`) |
 | [release-cahosts.yml](../.github/workflows/release-cahosts.yml) | (called by release-macos.yml and release-linux.yml) | checks the trigger and the tag, builds the three custom action hosts that the macOS and Linux packages embed, and checks the tables of `porting/common/data` against Windows (the font widths, tens of minutes, only with the input `font-tables`) | |
 
@@ -47,7 +47,8 @@ The three `release-<os>` workflows:
 - **The install scripts read these files.** [install.sh](../install.sh) and [install.ps1](../install.ps1)
   ([install.md](install.md)) install the release that `releases/latest` leads to, and expect its files
   under these names: `kompou-<version>-win-<cpu>.zip` with `SHA256SUMS.txt`,
-  `kompou-<version>-macos-universal.zip` with `SHA256SUMS-macos.txt`, and
+  `kompou-<version>-macos-universal.dmg` with `SHA256SUMS-macos.txt` (install.sh falls back to the
+  `.zip` of releases before the disk image), and
   `kompou-<version>-linux-<cpu>.tar.gz` with `SHA256SUMS-linux.txt`. Renaming them breaks the
   scripts (see [Making a release](#making-a-release) for when each one appears).
 
@@ -91,7 +92,7 @@ failed test stops the workflow before anything is signed or published.
   the packages as they are. Its output `version` names the files.
 - **release-macos.yml.** `macos` builds and tests `macos-universal` (strict) with the hosts embedded,
   then `scripts/workflow-macos.sh --skip build` signs, notarizes, staples and verifies. `publish`
-  uploads the zip and `SHA256SUMS-macos.txt`.
+  uploads the `.dmg` and `SHA256SUMS-macos.txt`.
 - **release-linux.yml.** `linux` builds the static packages in Alpine and runs them on Ubuntu.
   `linux-gui` builds the `-gui` tar.gz and the `.deb` on Ubuntu 22.04, the oldest system they are for.
   `linux-deb` installs the `.deb` with apt on Ubuntu 24.04 (x64, Arm64), Ubuntu 26.04, Debian 12 and
@@ -211,8 +212,14 @@ The job imports the certificate into a keychain of its own and writes the notary
 [package.mjs](../porting/common/tools/package.mjs) and [sign.sh](../porting/macos/common/sign.sh):
 
 - signs from the inside out, with the hardened runtime and a secure time stamp;
-- zips the package, sends it to the notary service and staples the ticket to `kompou-gui.app`;
-- checks the signatures, the ticket and Gatekeeper's assessment (`spctl`).
+- sends the code to the notary service (as a zip, not published) and staples the ticket to
+  `kompou-gui.app`, so that the app keeps it when it is copied out;
+- makes the disk image of the package's folder, signs it with the same Developer ID, sends it to the
+  notary service and staples the ticket to it. `bin/kompou` and `bin/esbuild` cannot hold a ticket of
+  their own: the disk image's ticket covers them while they are in it, and Gatekeeper looks their
+  tickets up online after they are copied out;
+- checks the signatures, the tickets and Gatekeeper's assessment (`spctl`) of the disk image and of
+  the code in it.
 
 ## Linux: KOMPOU_GPG_*
 
@@ -260,6 +267,8 @@ not of a `.deb` installed from a file.
 
 ```console
 > Get-AuthenticodeSignature .\kompou.exe | Format-List Status, SignerCertificate, TimeStamperCertificate
+$ spctl --assess --type open --context context:primary-signature --verbose=2 kompou-<version>-macos-universal.dmg
+$ xcrun stapler validate kompou-<version>-macos-universal.dmg
 $ spctl --assess --type execute --verbose=2 kompou-gui.app        # "source=Notarized Developer ID"
 $ xcrun stapler validate kompou-gui.app
 $ gpg --verify SHA256SUMS-linux.txt.asc SHA256SUMS-linux.txt

@@ -2,8 +2,8 @@
 # Builds, signs and packages Kompou on this Mac, with the Developer ID and the notarization credentials of
 # .secrets/workflow.json (docs/build.md, "Local signed releases"):
 #   build    sh porting/build.sh macos-universal --cahost-dir <dir> (kompou, kompou-gui.app, tests)
-#   package  porting/common/tools/package.mjs: sign (Developer ID), zip, notarize, staple: .out/porting/
-#   verify   codesign, stapler and spctl on the zip's contents, and SHA256SUMS.txt
+#   package  porting/common/tools/package.mjs: sign (Developer ID), notarize, staple, the .dmg: .out/porting/
+#   verify   codesign, stapler and spctl on the .dmg and its contents, and SHA256SUMS.txt
 #
 #   sh scripts/workflow-macos.sh [--doctor] [--only <steps>] [--skip <steps>] [--no-sign] [--no-notarize]
 #                                [--skip-tests] [--cahost-dir <dir>] [--incomplete] [--settings <file>]

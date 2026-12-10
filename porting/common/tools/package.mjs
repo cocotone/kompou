@@ -4,7 +4,7 @@
 //   node porting/common/tools/package.mjs --build build/<preset> [--out dist] [--sign <identity>] [--notarize]
 //                                         [--deb] [--incomplete]
 //
-// <out>/kompou-<version>-<os>-<arch>.zip (macOS) or .tar.gz (Linux), and <out>/SHA256SUMS.txt (every package of the
+// <out>/kompou-<version>-<os>-<arch>.dmg (macOS) or .tar.gz (Linux), and <out>/SHA256SUMS.txt (every package of the
 // version in <out>). <arch> is x64, arm64 or universal (macOS: arm64 and x86_64 in one binary). The released packages
 // use the rust backend; a gnome build is named -gnome after <arch>. A Linux build with kompou-gui (the
 // glibc build of the rust entry; the static musl one has none) is named -gui after <arch>.
@@ -37,8 +37,10 @@
 // for (release-linux.yml: Ubuntu 22.04), as its package names and versions are what the package asks for. The
 // Maintainer field is KOMPOU_DEB_MAINTAINER ("Name <address>"), else "Kompou <https://github.com/cocotone/kompou>".
 //
-// macOS: --sign <identity> signs the code (porting/macos/common/sign.sh; "-" for ad hoc). --notarize also sends the
-// package to Apple's notary service and staples the ticket to kompou-gui.app (xcrun notarytool), with the first of:
+// macOS: the package is a disk image (.dmg) with the package's folder in it. --sign <identity> signs the code
+// (porting/macos/common/sign.sh; "-" for ad hoc) and, with a Developer ID, the disk image. --notarize also sends the
+// code to Apple's notary service and staples the ticket to kompou-gui.app, then does the same with the disk image
+// (xcrun notarytool, two submissions), with the first of:
 //   KOMPOU_NOTARY_PROFILE                                   a profile of `xcrun notarytool store-credentials`
 //   KOMPOU_NOTARY_KEY, KOMPOU_NOTARY_KEY_ID, KOMPOU_NOTARY_ISSUER   an App Store Connect API key (the .p8 file)
 //   KOMPOU_NOTARY_APPLE_ID, KOMPOU_NOTARY_TEAM_ID, KOMPOU_NOTARY_PASSWORD   an Apple ID and its app-specific password
@@ -49,7 +51,7 @@
 // package-lock.json (the root's tools/verify-npm-tarball.mjs).
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
-import { chmodSync, copyFileSync, cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, copyFileSync, cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -200,24 +202,60 @@ if (m.backend === "gnome") {
 
 // ---- signing, the archive, notarization
 if (args.sign) run("sh", [join(porting, "macos", "common", "sign.sh"), stage, args.sign], { stdio: ["ignore", "inherit", "inherit"] });
-const archive = `${name}.${m.os === "macos" ? "zip" : "tar.gz"}`;
-function pack() {
+const archive = `${name}.${m.os === "macos" ? "dmg" : "tar.gz"}`;
+const loud = { stdio: ["ignore", "inherit", "inherit"] };
+if (m.os === "macos") {
+  if (args.notarize) {
+    // 1. The code: a zip of the stage goes to the notary service (not published), and the ticket is stapled to
+    // kompou-gui.app, so that the app keeps it when it is copied out of the disk image. bin/kompou and bin/esbuild
+    // cannot hold a ticket (a bare program): the stapled ticket of the disk image covers them until they are copied
+    // out, and after that Gatekeeper looks their tickets up online.
+    const zip = join(out, `${name}.notarize.zip`);
+    rmSync(zip, { force: true });
+    run("ditto", ["-c", "-k", "--norsrc", "--noextattr", "--noqtn", "--noacl", "--keepParent", stage, zip]);
+    run("xcrun", ["notarytool", "submit", zip, ...notaryCredentials(), "--wait", "--timeout", "1h"], loud);
+    rmSync(zip);
+    run("xcrun", ["stapler", "staple", app], loud);
+    run("xcrun", ["stapler", "validate", app], loud);
+  }
+  // 2. The disk image, of the signed (and stapled) stage; signed itself, then notarized and stapled.
+  makeDmg(join(out, archive));
+  if (args.sign && args.sign !== "-") run("codesign", ["--force", "--sign", args.sign, "--timestamp", join(out, archive)], loud);
+  if (args.notarize) {
+    run("xcrun", ["notarytool", "submit", join(out, archive), ...notaryCredentials(), "--wait", "--timeout", "1h"], loud);
+    run("xcrun", ["stapler", "staple", join(out, archive)], loud);
+    run("xcrun", ["stapler", "validate", join(out, archive)], loud);
+  }
+} else {
   rmSync(join(out, archive), { force: true });
-  // Without extended attributes and resource forks (they would be ._ files in the zip); signatures and the stapled
-  // ticket are files of the bundle.
-  if (m.os === "macos") run("ditto", ["-c", "-k", "--norsrc", "--noextattr", "--noqtn", "--noacl", "--keepParent", stage, join(out, archive)]);
-  else run("tar", ["-czf", join(out, archive), "--owner=0", "--group=0", "--sort=name", "-C", out, name]);
-}
-pack();
-if (args.notarize) {
-  run("xcrun", ["notarytool", "submit", join(out, archive), ...notaryCredentials(), "--wait", "--timeout", "1h"],
-    { stdio: ["ignore", "inherit", "inherit"] });
-  // The ticket is stapled to the app (a bare program cannot hold one; Gatekeeper looks its ticket up online).
-  run("xcrun", ["stapler", "staple", app], { stdio: ["ignore", "inherit", "inherit"] });
-  run("xcrun", ["stapler", "validate", app], { stdio: ["ignore", "inherit", "inherit"] });
-  pack();
+  run("tar", ["-czf", join(out, archive), "--owner=0", "--group=0", "--sort=name", "-C", out, name]);
 }
 files.unshift(archive);
+
+// The disk image holds the package's folder (<name>/bin/kompou, ..., as the zip of earlier versions did), so that it is
+// copied out as a whole: kompou finds esbuild next to itself. Compressed (UDZO: macOS 10.11 and later).
+function makeDmg(dmg) {
+  rmSync(dmg, { force: true });
+  const volume = join(out, `${name}.dmg-root`);
+  rmSync(volume, { recursive: true, force: true });
+  mkdirSync(volume);
+  renameSync(stage, join(volume, name));
+  const argv = ["create", "-quiet", "-volname", `Kompou ${m.version}`, "-srcfolder", volume, "-fs", "HFS+",
+    "-format", "UDZO", "-imagekey", "zlib-level=9", "-ov", dmg];
+  // hdiutil fails now and then with "Resource busy" on CI runners; it is tried again.
+  for (let attempt = 1; ; attempt++) {
+    try {
+      execFileSync("hdiutil", argv, { stdio: ["ignore", "inherit", "inherit"] });
+      break;
+    } catch (e) {
+      if (attempt === 3) fail(`hdiutil ${argv.join(" ")} failed${e.status != null ? ` (exit ${e.status})` : `: ${e.message}`}`);
+      console.warn(`package: hdiutil create failed, trying again (${attempt})`);
+      execFileSync("sleep", [String(5 * attempt)]);
+    }
+  }
+  renameSync(join(volume, name), stage);
+  rmSync(volume, { recursive: true, force: true });
+}
 
 // notarytool's credentials, from the first of: a keychain profile, an App Store Connect API key, an Apple ID with an
 // app-specific password.
@@ -333,7 +371,7 @@ function makeDeb() {
 
 // ---- SHA256SUMS.txt: every package of this version in <out>
 const sums = readdirSync(out)
-  .filter((f) => ((f.startsWith(`kompou-${m.version}-`) && /\.(zip|tar\.gz)$/.test(f)) ||
+  .filter((f) => ((f.startsWith(`kompou-${m.version}-`) && /\.(dmg|tar\.gz)$/.test(f)) ||
     (f.startsWith(`kompou_${m.version}`) && f.endsWith(".deb"))) && statSync(join(out, f)).isFile())
   .sort()
   .map((f) => `${createHash("sha256").update(readFileSync(join(out, f))).digest("hex")}  ${f}`);

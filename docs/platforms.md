@@ -18,7 +18,7 @@ CI job. A few things need Windows Installer itself and stay on Windows (see [Dif
 
 | Package | Runs on | Contents |
 | ------- | ------- | -------- |
-| `kompou-<version>-macos-universal.zip` | macOS 11 or later, Apple silicon or Intel | `bin/kompou`, `bin/esbuild`, `kompou-gui.app` |
+| `kompou-<version>-macos-universal.dmg` | macOS 11 or later, Apple silicon or Intel | `bin/kompou`, `bin/esbuild`, `kompou-gui.app` |
 | `kompou-<version>-linux-x64.tar.gz` | Linux on x64, any distribution | `bin/kompou`, `bin/esbuild` |
 | `kompou-<version>-linux-arm64.tar.gz` | Linux on Arm64, any distribution | `bin/kompou`, `bin/esbuild` |
 | `kompou-<version>-linux-x64-gui.tar.gz` | Linux on x64 with glibc 2.35 or later, GTK 3 and WebKitGTK 4.1 (Ubuntu 22.04, Debian 12 or later) | `bin/kompou`, `bin/kompou-gui`, `bin/esbuild`, `share/` |
@@ -37,7 +37,7 @@ it to compile `.ts` definitions. Each `kompou` embeds the custom action host for
 ## Getting started
 
 ```console
-$ tar -xzf kompou-<version>-linux-x64.tar.gz        # macOS: unzip kompou-<version>-macos-universal.zip
+$ tar -xzf kompou-<version>-linux-x64.tar.gz        # macOS: open the .dmg and copy its folder out
 $ cd kompou-<version>-linux-x64
 $ bin/kompou build examples/hello/installer.ts
 built examples/hello/installer.msi (1 components, 1 files)

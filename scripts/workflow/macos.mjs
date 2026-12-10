@@ -2,9 +2,10 @@
 //   build    sh porting/build.sh macos-universal --cahost-dir <dir>: kompou and kompou-gui.app for Apple silicon and
 //            Intel, with the CA hosts of a Windows build, and the tests
 //   package  porting/common/tools/package.mjs: signs the code with the Developer ID (porting/macos/common/sign.sh:
-//            hardened runtime, secure timestamp), zips it, notarizes the zip and staples the ticket to kompou-gui.app,
-//            into .out/porting/kompou-<version>-macos-universal.zip
-//   verify   the signatures in the zip, the stapled ticket and Gatekeeper's assessment, and SHA256SUMS.txt
+//            hardened runtime, secure timestamp), notarizes it and staples the ticket to kompou-gui.app, then makes
+//            the disk image, signs, notarizes and staples it: .out/porting/kompou-<version>-macos-universal.dmg
+//   verify   the signatures of the disk image and of the code in it, the stapled tickets and Gatekeeper's assessment,
+//            and SHA256SUMS.txt
 // The Developer ID certificate must be in a keychain of this Mac (Keychain Access, or `security import`).
 import { mkdirSync, readFileSync, rmSync } from "node:fs";
 import { join, relative } from "node:path";
@@ -14,8 +15,8 @@ export const steps = ["build", "package", "verify"];
 // The steps that need the settings file when signing.
 export const signedSteps = ["package", "verify"];
 export const describe = `  build    sh porting/build.sh macos-universal --cahost-dir <dir> (kompou, kompou-gui.app, tests)
-  package  porting/common/tools/package.mjs: sign (Developer ID), zip, notarize, staple: .out/porting/
-  verify   codesign, stapler and spctl on the zip's contents, and SHA256SUMS.txt`;
+  package  porting/common/tools/package.mjs: sign (Developer ID), notarize, staple, the .dmg: .out/porting/
+  verify   codesign, stapler and spctl on the .dmg and its contents, and SHA256SUMS.txt`;
 
 const PRESET = "macos-universal";
 const outDir = (ctx) => ctx.opts.out ?? join(ctx.repo, ".out", "porting");
@@ -95,31 +96,46 @@ function packages(ctx) {
   const sums = join(outDir(ctx), "SHA256SUMS.txt");
   if (!exists(sums)) fail(`${relative(ctx.repo, sums)} not found: run the package step`);
   return readFileSync(sums, "utf8").split("\n").filter(Boolean).map((l) => l.split(/\s+\*?/)[1])
-    .filter((f) => f.startsWith(`kompou-${ctx.version}-macos-`) && f.endsWith(".zip"));
+    .filter((f) => f.startsWith(`kompou-${ctx.version}-macos-`) && f.endsWith(".dmg"));
 }
 
 export async function verify(ctx) {
   const { log } = ctx;
   await ctx.run("shasum", ["-a", "256", "-c", "SHA256SUMS.txt"], { cwd: outDir(ctx) });
-  for (const zip of packages(ctx)) {
-    log.line(zip);
-    const dir = join(ctx.work, "verify", zip.replace(/\.zip$/, ""));
-    rmSync(dir, { recursive: true, force: true });
-    mkdirSync(dir, { recursive: true });
-    await ctx.run("ditto", ["-x", "-k", join(outDir(ctx), zip), dir]);
-    const root = join(dir, zip.replace(/\.zip$/, ""));
-    const app = join(root, "kompou-gui.app");
-    for (const file of [join(root, "bin", "kompou"), join(root, "bin", "esbuild"), app]) {
-      if (!exists(file)) continue;
-      await ctx.run("codesign", ["--verify", "--strict", ...(file === app ? ["--deep"] : []), file]);
-      const d = await ctx.run("codesign", ["-dvv", file], { quiet: true, allowFail: true });
-      const authority = /^Authority=(.*)$/m.exec(d.out)?.[1] ?? "ad hoc";
-      const runtime = /flags=.*runtime/.test(d.out);
-      log.line(`  ${relative(root, file)}: ${authority}${runtime ? ", hardened runtime" : ""}`);
+  for (const dmg of packages(ctx)) {
+    log.line(dmg);
+    const image = join(outDir(ctx), dmg);
+    const name = dmg.replace(/\.dmg$/, "");
+    if (ctx.opts.sign) {
+      await ctx.run("codesign", ["--verify", "--strict", image]);
+      const d = await ctx.run("codesign", ["-dvv", image], { quiet: true, allowFail: true });
+      log.line(`  ${dmg}: ${/^Authority=(.*)$/m.exec(d.out)?.[1] ?? "not signed"}`);
     }
-    if (notarizing(ctx) && exists(app)) {
-      await ctx.run("xcrun", ["stapler", "validate", app]);
-      await ctx.run("spctl", ["--assess", "--type", "execute", "--verbose=2", app]);
+    if (notarizing(ctx)) {
+      await ctx.run("xcrun", ["stapler", "validate", image]);
+      await ctx.run("spctl", ["--assess", "--type", "open", "--context", "context:primary-signature", "--verbose=2", image]);
+    }
+    const mount = join(ctx.work, "verify", name);
+    rmSync(mount, { recursive: true, force: true });
+    mkdirSync(mount, { recursive: true });
+    await ctx.run("hdiutil", ["attach", "-nobrowse", "-readonly", "-noautoopen", "-mountpoint", mount, image], { quiet: true });
+    try {
+      const root = join(mount, name);
+      const app = join(root, "kompou-gui.app");
+      for (const file of [join(root, "bin", "kompou"), join(root, "bin", "esbuild"), app]) {
+        if (!exists(file)) continue;
+        await ctx.run("codesign", ["--verify", "--strict", ...(file === app ? ["--deep"] : []), file]);
+        const d = await ctx.run("codesign", ["-dvv", file], { quiet: true, allowFail: true });
+        const authority = /^Authority=(.*)$/m.exec(d.out)?.[1] ?? "ad hoc";
+        const runtime = /flags=.*runtime/.test(d.out);
+        log.line(`  ${relative(root, file)}: ${authority}${runtime ? ", hardened runtime" : ""}`);
+      }
+      if (notarizing(ctx) && exists(app)) {
+        await ctx.run("xcrun", ["stapler", "validate", app]);
+        await ctx.run("spctl", ["--assess", "--type", "execute", "--verbose=2", app]);
+      }
+    } finally {
+      await ctx.run("hdiutil", ["detach", mount, "-force"], { quiet: true, allowFail: true });
     }
   }
 }

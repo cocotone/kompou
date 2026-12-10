@@ -139,7 +139,7 @@ With Node.js you can also run `npm install` in the project: the `package.json` t
 writes pins esbuild in the project and adds a type check (`npm run typecheck`).
 
 **macOS and Linux** (secondary platforms): `kompou` also runs on macOS 11 or later (Apple silicon and
-Intel, with `kompou-gui.app`) and on Linux x64 and Arm64, from `kompou-<version>-macos-universal.zip`,
+Intel, with `kompou-gui.app`) and on Linux x64 and Arm64, from `kompou-<version>-macos-universal.dmg`,
 `kompou-<version>-linux-x64.tar.gz` and `kompou-<version>-linux-arm64.tar.gz`; with `kompou-gui` on Linux, from the
 `-gui` packages or the `.deb` packages for Debian and Ubuntu. It builds the same
 packages from the same definitions. ICE validation (`--validate`) and installing need Windows, and a

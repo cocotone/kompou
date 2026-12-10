@@ -65,11 +65,11 @@
   <!-- macOS -->
   <rect class="ma" x="30" y="292" width="330" height="150" rx="10"/>
   <text class="n" x="44" y="316">macOS · install.sh</text>
-  <text class="s" x="44" y="340">macOS 11 or later</text><text class="c" x="160" y="340">kompou-&lt;v&gt;-macos-universal.zip</text>
+  <text class="s" x="44" y="340">macOS 11 or later</text><text class="c" x="160" y="340">kompou-&lt;v&gt;-macos-universal.dmg</text>
   <text class="s" x="44" y="366">one package for Apple silicon and Intel</text>
   <text class="s" x="44" y="382">(arm64 and x86_64 in each binary),</text>
-  <text class="s" x="44" y="398">unpacked with ditto, which keeps the</text>
-  <text class="s" x="44" y="414">signatures and the stapled ticket</text>
+  <text class="s" x="44" y="398">mounted, copied out with ditto (keeps</text>
+  <text class="s" x="44" y="414">the signatures and stapled ticket)</text>
 
   <rect class="tree" x="400" y="292" width="380" height="150" rx="10"/>
   <text class="cb" x="416" y="316">~/.kompou/</text>

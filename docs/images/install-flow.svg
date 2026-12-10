@@ -38,7 +38,7 @@
 
   <rect class="st" x="30" y="200" width="340" height="96" rx="10"/>
   <text class="n" x="44" y="224">2 · The package for this system</text>
-  <text class="b" x="44" y="246">macOS 11+  →  macos-universal.zip</text>
+  <text class="b" x="44" y="246">macOS 11+  →  macos-universal.dmg</text>
   <text class="b" x="44" y="264">Linux x64, arm64  →  linux-&lt;cpu&gt;.tar.gz</text>
   <text class="b" x="44" y="282">Windows  →  win-&lt;cpu&gt;.zip (CPU of Windows)</text>
 

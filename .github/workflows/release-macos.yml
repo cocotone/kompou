@@ -1,13 +1,14 @@
 name: Release (macOS)
 
-# The macOS package of a tag, kompou-<version>-macos-universal.zip (rust backend, Apple silicon and Intel). Started by
+# The macOS package of a tag, kompou-<version>-macos-universal.dmg (rust backend, Apple silicon and Intel). Started by
 # hand from main: Actions tab -> Release (macOS) -> Run workflow, with the tag (e.g. v1.2.0).
 #   cahosts   release-cahosts.yml: the trigger and the tag checked, the three CA hosts, the tables against Windows
 #             (the font widths only with the input font-tables)
 #   macos     builds and tests macos-universal with the CA hosts (strict), then scripts/workflow-macos.sh, the script that
 #             makes signed releases locally (docs/build.md#local-signed-releases): signs with the Developer ID,
-#             notarizes, staples the ticket to kompou-gui.app, checks the signatures, the ticket and Gatekeeper
-#   publish   uploads the zip and SHA256SUMS-macos.txt to the GitHub release of the tag (replacing files of the same
+#             notarizes, staples the ticket to kompou-gui.app, makes the .dmg and signs, notarizes and staples it,
+#             checks the signatures, the tickets and Gatekeeper
+#   publish   uploads the .dmg and SHA256SUMS-macos.txt to the GitHub release of the tag (replacing files of the same
 #             name; creates the release when there is none)
 #
 # Secrets (docs/releasing.md says how to make them; all optional):
@@ -161,14 +162,14 @@ jobs:
       - name: SHA256SUMS-macos.txt
         working-directory: .out/porting
         run: |
-          shasum -a 256 kompou-${{ needs.cahosts.outputs.version }}-macos-*.zip > SHA256SUMS-macos.txt
+          shasum -a 256 kompou-${{ needs.cahosts.outputs.version }}-macos-*.dmg > SHA256SUMS-macos.txt
           cat SHA256SUMS-macos.txt
 
       - uses: actions/upload-artifact@v7
         with:
           name: release-macos
           path: |
-            .out/porting/kompou-${{ needs.cahosts.outputs.version }}-macos-*.zip
+            .out/porting/kompou-${{ needs.cahosts.outputs.version }}-macos-*.dmg
             .out/porting/SHA256SUMS-macos.txt
           if-no-files-found: error
 

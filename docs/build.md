@@ -261,7 +261,7 @@ makes (`-DKOMPOU_CAHOST_X64`, `_X86`, `_ARM64`), so the hosts in every package c
 
 | File | Contents |
 | ---- | -------- |
-| `kompou-<version>-macos-universal.zip` | `bin/kompou` and `bin/esbuild` (arm64 and x86_64 in one binary, macOS 11 or later), `kompou-gui.app`, `msi.d.ts`, docs, examples, licenses, `sbom.spdx.json` |
+| `kompou-<version>-macos-universal.dmg` | a disk image (signed, notarized and stapled) with the folder of the package: `bin/kompou` and `bin/esbuild` (arm64 and x86_64 in one binary, macOS 11 or later), `kompou-gui.app`, `msi.d.ts`, docs, examples, licenses, `sbom.spdx.json` |
 | `kompou-<version>-linux-x64.tar.gz` | `bin/kompou` (statically linked with musl) and `bin/esbuild` for x64, and the same files |
 | `kompou-<version>-linux-arm64.tar.gz` | the same for Arm64 |
 | `kompou-<version>-linux-x64-gui.tar.gz`, `-linux-arm64-gui.tar.gz` | `bin/kompou`, `bin/kompou-gui` and `bin/esbuild` built with glibc, linking the system's GTK 3 and WebKitGTK 4.1; `share/` with the desktop file and the icons, and the same files |
@@ -296,7 +296,7 @@ with your own certificate, there is one script per OS:
 | Script | Steps | Output |
 | ------ | ----- | ------ |
 | [scripts/workflow-windows.bat](../scripts/workflow-windows.bat) | `build` ([build-release.bat](../scripts/build-release.bat) `--no-package`), `sign` (signtool on copies of `kompou.exe` and `kompou-gui.exe` in `.out\workflow\signed\<arch>\`; the build tree keeps the unsigned ones), `package` ([package-release.ps1](../tools/package-release.ps1) `-SignedDir`), `verify` (the signatures inside each zip, `SHA256SUMS.txt`) | `.out\release\` |
-| [scripts/workflow-macos.sh](../scripts/workflow-macos.sh) | `build` (`porting/build.sh macos-universal`), `package` (package.mjs: Developer ID signature, zip, notarization, stapled ticket), `verify` (codesign, stapler, spctl) | `.out/porting/` |
+| [scripts/workflow-macos.sh](../scripts/workflow-macos.sh) | `build` (`porting/build.sh macos-universal`), `package` (package.mjs: Developer ID signature, notarization, stapled ticket, then the same for the `.dmg`), `verify` (codesign, stapler, spctl) | `.out/porting/` |
 | [scripts/workflow-linux.sh](../scripts/workflow-linux.sh) | `build` (`porting/build.sh linux-rust`), `package` (the `-gui` tar.gz and the `.deb`), `sign` (GPG: `<file>.asc` for `SHA256SUMS.txt` and each package), `verify` | `.out/porting/` |
 
 The certificates and passwords are in `.secrets/workflow.json` at the repository root. The `.secrets/` folder is

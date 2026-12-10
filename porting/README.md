@@ -403,7 +403,7 @@ Windows・macOS との違いは次のとおりです。
 
 ```sh
 node porting/common/tools/package.mjs --build build/macos-universal --out dist [--sign <identity>] [--notarize]
-# dist/kompou-<版>-<os>-<arch>.zip（macOS）か .tar.gz（Linux）と SHA256SUMS.txt
+# dist/kompou-<版>-<os>-<arch>.dmg（macOS）か .tar.gz（Linux）と SHA256SUMS.txt
 node porting/common/tools/package.mjs --build build/linux-rust --out dist --deb
 # kompou-gui を入れた Linux のビルドから: dist/kompou-<版>-linux-<arch>-gui.tar.gz と kompou_<版>_<amd64|arm64>.deb
 ```
@@ -441,7 +441,11 @@ node porting/common/tools/package.mjs --build build/linux-rust --out dist --deb
   bin/kompou）。Developer ID では hardened runtime と時刻印を付ける。利用者が LGPL のライブラリを差し替えられるように、
   gnome では kompou と kompou-gui に `com.apple.security.cs.disable-library-validation`
   （replaceable-libraries.entitlements）を付ける（同じ Team ID の署名でないライブラリを、ライブラリの検証が拒むため）。
-  `--sign -` は ad-hoc。`--notarize` は notarytool に送り、.app に staple して作り直す。notarytool の資格情報は
+  macOS の配布物は、パッケージのフォルダーを入れたディスクイメージ（.dmg、UDZO）。Developer ID のときは .dmg にも
+  署名する。`--sign -` は ad-hoc（.dmg には署名しない）。`--notarize` は公証を 2 回行う。まず中身を zip にして
+  notarytool に送り（公開しない）、.app に staple する。次に、それを入れた .dmg を作って署名し、送って .dmg に staple
+  する。bin/kompou と bin/esbuild は単体のプログラムなので staple できない（.dmg の中にある間は .dmg のチケットが効き、
+  取り出した後は Gatekeeper がオンラインで確かめる）。notarytool の資格情報は
   環境変数で渡す。次のどれか 1 つを使う。
   - キーチェーンのプロファイル: `KOMPOU_NOTARY_PROFILE`
   - App Store Connect の API キー: `KOMPOU_NOTARY_KEY`・`KOMPOU_NOTARY_KEY_ID`・`KOMPOU_NOTARY_ISSUER`

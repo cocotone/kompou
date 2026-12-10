@@ -12,10 +12,11 @@
 # <url>/latest redirecting to <url>/tag/v<version>, and the files in <url>/download/v<version>/).
 #
 # What it does:
-#   1. picks the package of the GitHub release: kompou-<version>-macos-universal.zip, or
+#   1. picks the package of the GitHub release: kompou-<version>-macos-universal.dmg (.zip in earlier releases), or
 #      kompou-<version>-linux-<x64|arm64>.tar.gz (the static build: kompou and esbuild, no kompou-gui)
 #   2. checks its SHA-256 against SHA256SUMS-macos.txt or SHA256SUMS-linux.txt of the same release
-#   3. unpacks it into the folder, replacing an earlier installation made by this script (a folder that
+#   3. unpacks it into the folder (macOS: mounts the disk image out of sight, copies its folder, unmounts it),
+#      replacing an earlier installation made by this script (a folder that
 #      exists and was not made by it is left alone: the script stops)
 #   4. adds <folder>/bin to PATH: in GitHub Actions through $GITHUB_PATH, elsewhere in the startup file of
 #      your shell (~/.zshrc, ~/.bashrc or ~/.bash_profile on macOS, fish's conf.d, else ~/.profile)
@@ -65,10 +66,11 @@ dir=${dir%/}
 # ---- the package for this system
 case $(uname -s) in
   Darwin)
-    os=macos arch=universal ext=zip sums=SHA256SUMS-macos.txt
+    os=macos arch=universal ext=dmg sums=SHA256SUMS-macos.txt
     major=$(sw_vers -productVersion 2> /dev/null | cut -d. -f1)
     if [ -n "$major" ] && [ "$major" -lt 11 ] 2> /dev/null; then fail "Kompou needs macOS 11 or later"; fi
     command -v ditto > /dev/null 2>&1 || fail "ditto not found"
+    command -v hdiutil > /dev/null 2>&1 || fail "hdiutil not found"
     ;;
   Linux)
     os=linux ext=tar.gz sums=SHA256SUMS-linux.txt
@@ -113,27 +115,36 @@ case $version in
   *) fail "unexpected version '$version' (expected x.y.z)" ;;
 esac
 name="kompou-$version-$os-$arch"
-file="$name.$ext"
 base="$releases/download/v$version"
 
 # ---- download and check
 tmp=$(mktemp -d 2> /dev/null || mktemp -d -t kompou)
 stage=
+mounted=
 cleanup() {
+  if [ -n "$mounted" ]; then hdiutil detach "$mounted" -force > /dev/null 2>&1 || true; fi
   rm -rf "$tmp"
   if [ -n "$stage" ]; then rm -rf "$stage"; fi
 }
 trap cleanup EXIT
 trap 'exit 1' HUP INT TERM
 
+listed() { awk -v f="$1" '$2 == f || $2 == "*" f { print $1; exit }' "$tmp/$sums"; }
+curl -fsSL -o "$tmp/$sums" "$base/$sums" ||
+  fail "cannot download $base/$sums (is there a $os package in release v$version?)"
+file="$name.$ext"
+expected=$(listed "$file")
+# Earlier releases have a zip for macOS (0.18.0 and before).
+if [ -z "$expected" ] && [ "$os" = macos ]; then
+  ext=zip file="$name.zip"
+  expected=$(listed "$file")
+fi
+[ -n "$expected" ] || fail "$sums does not list $name.$ext"
+
 progress=-s
 if [ -t 2 ]; then progress=--progress-bar; fi
 say "downloading $file (Kompou $version)"
-curl -fL $progress -o "$tmp/$file" "$base/$file" ||
-  fail "cannot download $base/$file (is there a $os package in release v$version?)"
-curl -fsSL -o "$tmp/$sums" "$base/$sums" || fail "cannot download $base/$sums"
-expected=$(awk -v f="$file" '$2 == f || $2 == "*" f { print $1; exit }' "$tmp/$sums")
-[ -n "$expected" ] || fail "$sums does not list $file"
+curl -fL $progress -o "$tmp/$file" "$base/$file" || fail "cannot download $base/$file"
 actual=$(sha256 "$tmp/$file")
 [ "$actual" = "$expected" ] || fail "SHA-256 of $file is $actual, but $sums says $expected"
 say "SHA-256 checked against $sums"
@@ -142,7 +153,21 @@ say "SHA-256 checked against $sums"
 parent=$(dirname "$dir")
 mkdir -p "$parent" || fail "cannot create $parent"
 stage=$(mktemp -d "$parent/.kompou-install.XXXXXX") || fail "cannot write to $parent"
-if [ "$os" = macos ]; then
+if [ "$ext" = dmg ]; then
+  # Mounted without a Finder window, read-only; ditto keeps the signatures and the stapled ticket. hdiutil's
+  # messages (newer macOS warns that attach is deprecated, for diskutil image, which macOS 11 lacks) are shown only
+  # when it fails.
+  mkdir "$tmp/volume"
+  if ! hdiutil attach -nobrowse -readonly -noautoopen -mountpoint "$tmp/volume" "$tmp/$file" > /dev/null 2> "$tmp/attach.log"; then
+    cat "$tmp/attach.log" >&2
+    fail "cannot mount $file"
+  fi
+  mounted="$tmp/volume"
+  [ -d "$mounted/$name" ] || fail "$file has no $name folder"
+  ditto "$mounted/$name" "$stage/$name" || fail "cannot copy $name out of $file"
+  hdiutil detach "$mounted" > /dev/null 2>&1 || hdiutil detach "$mounted" -force > /dev/null 2>&1 || true
+  mounted=
+elif [ "$ext" = zip ]; then
   ditto -x -k "$tmp/$file" "$stage" || fail "cannot unpack $file"
 else
   tar -xzf "$tmp/$file" -C "$stage" || fail "cannot unpack $file"
