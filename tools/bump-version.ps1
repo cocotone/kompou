@@ -4,6 +4,7 @@
 #
 #   powershell -File tools\bump-version.ps1                         show the current version
 #   powershell -File tools\bump-version.ps1 major|minor|patch|x.y.z [--dry-run]
+# scripts/bump-version.sh does the same on macOS and Linux, without PowerShell: keep the two in step.
 #
 # major, minor and patch raise that part and reset the parts after it (0.1.3 minor -> 0.2.0).
 # x.y.z sets the version directly. The new version must be higher than the current one, each part

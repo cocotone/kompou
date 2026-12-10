@@ -56,7 +56,7 @@ The three `release-<os>` workflows:
 
 ![Making a release: the steps, the files on the release after each one, and what the install scripts get](images/release-sequence.svg)
 
-1. Set the version with `scripts/bump-version.bat` ([build.md](build.md#who-runs-what)) and merge it to main.
+1. Set the version with `scripts/bump-version.bat` (macOS, Linux: `scripts/bump-version.sh`) ([build.md](build.md#who-runs-what)) and merge it to main.
 2. Run **Release** (release.yml) on main with that version. It builds, tests, creates the tag
    `v<version>` and the release with unsigned zips. Or create and push the tag yourself and skip this
    step.

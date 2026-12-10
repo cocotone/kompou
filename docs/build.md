@@ -241,7 +241,8 @@ commit it built and tested when it publishes the release. Its zips are not signe
 describes the order and the signing secrets).
 
 To change the version, run [scripts/bump-version.bat](../scripts/bump-version.bat) `major|minor|patch|x.y.z [--dry-run]`
-at the repository root (with no argument it prints the current version). It rewrites only
+at the repository root, or [scripts/bump-version.sh](../scripts/bump-version.sh) with the same arguments on macOS and
+Linux (with no argument either prints the current version). It rewrites only
 `project(VERSION)`; the code's `KOMPOU_VERSION`, the CA host's version resource and the zip names
 follow from it. It refuses a version that is not higher than the current one or whose tag
 `v<version>` already exists, and it neither commits nor tags.
