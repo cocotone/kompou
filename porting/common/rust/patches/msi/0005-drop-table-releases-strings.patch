@@ -1,0 +1,45 @@
+diff --git a/src/internal/package.rs b/src/internal/package.rs
+index e7ab966..467a5e5 100644
+--- a/src/internal/package.rs
++++ b/src/internal/package.rs
+@@ -691,6 +691,8 @@ impl<F: Read + Write + Seek> Package<F> {
+         if !self.tables.contains_key(table_name) {
+             not_found!("Table {:?} does not exist", table_name);
+         }
++        // Delete the rows first, so the strings they refer to are released.
++        self.delete_rows(Delete::from(table_name))?;
+         let stream_name = self.tables.get(table_name).unwrap().stream_name();
+         if self.comp().exists(&stream_name) {
+             self.comp_mut().remove_stream(&stream_name)?;
+@@ -898,6 +900,31 @@ mod tests {
+         assert_eq!(package.database_codepage(), CodePage::MacintoshRoman);
+     }
+ 
++    #[test]
++    fn drop_table_releases_strings() {
++        let cursor = Cursor::new(Vec::new());
++        let mut package =
++            Package::create(PackageType::Installer, cursor).expect("create");
++        let columns = vec![
++            Column::build("Key").primary_key().int16(),
++            Column::build("Word").nullable().string(50),
++        ];
++        package.create_table("Words", columns).expect("create_table");
++        package
++            .insert_rows(
++                Insert::into("Words")
++                    .row(vec![Value::Int(1), Value::Str("Hello".to_string())]),
++            )
++            .expect("insert_rows");
++        package.drop_table("Words").expect("drop_table");
++        for string in ["Hello", "Words", "Key", "Word"] {
++            let string_ref = package.string_pool.incref(string.to_string());
++            let refcount = package.string_pool.refcount(string_ref);
++            package.string_pool.decref(string_ref);
++            assert_eq!(refcount, 1, "{:?} is still referenced", string);
++        }
++    }
++
+     #[test]
+     fn insert_rows() {
+         let cursor = Cursor::new(Vec::new());

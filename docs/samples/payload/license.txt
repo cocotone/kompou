@@ -1,0 +1,4 @@
+Sample license agreement
+
+This is a placeholder for the license of your product. Replace this file with your own
+license text (UTF-8 text or RTF).

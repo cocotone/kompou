@@ -1,0 +1,603 @@
+// Unit tests for the middle layer: GUIDs, short names, sequences, definition
+// parsing and lowering. A tiny self-contained harness keeps the dependency list
+// at choc + QuickJS.
+#include "core/Text.h"
+#include "core/Uuid.h"
+#include "ir/FromJson.h"
+#include "ir/Localization.h"
+#include "msi/Lower.h"
+#include "msi/Sequences.h"
+#include "msi/ShortNames.h"
+
+#include <cstdio>
+#include <filesystem>
+#include <functional>
+#include <map>
+#include <set>
+#include <string>
+#include <vector>
+
+namespace {
+
+int g_failures = 0;
+int g_checks = 0;
+
+#define CHECK(cond)                                                                \
+    do {                                                                           \
+        ++g_checks;                                                                \
+        if (!(cond)) {                                                             \
+            ++g_failures;                                                          \
+            std::fprintf(stderr, "%s(%d): CHECK failed: %s\n", __FILE__, __LINE__, #cond); \
+        }                                                                          \
+    } while (0)
+
+#define CHECK_EQ(a, b)                                                             \
+    do {                                                                           \
+        ++g_checks;                                                                \
+        auto va = (a);                                                             \
+        auto vb = (b);                                                             \
+        if (!(va == vb)) {                                                         \
+            ++g_failures;                                                          \
+            std::fprintf(stderr, "%s(%d): CHECK_EQ failed: %s == %s\n", __FILE__, __LINE__, #a, #b); \
+        }                                                                          \
+    } while (0)
+
+struct TestCase {
+    const char* name;
+    std::function<void()> fn;
+};
+std::vector<TestCase>& registry() {
+    static std::vector<TestCase> r;
+    return r;
+}
+struct Register {
+    Register(const char* n, std::function<void()> f) { registry().push_back({n, std::move(f)}); }
+};
+#define TEST(name)                                     \
+    void test_##name();                                \
+    Register reg_##name(#name, test_##name);           \
+    void test_##name()
+
+using namespace kompou;
+
+// ---------------------------------------------------------------------------
+// GUIDs
+
+TEST(uuid_v5_matches_rfc_vector) {
+    // RFC 9562 namespace DNS (6ba7b810-9dad-11d1-80b4-00c04fd430c8), name "python.org"
+    // -> 886313e1-3b8a-5372-9b90-0c9aee199e5d (well-known reference value).
+    auto dns = parseGuid("6ba7b810-9dad-11d1-80b4-00c04fd430c8");
+    CHECK(dns.has_value());
+    CHECK_EQ(formatGuid(uuidV5(*dns, "python.org")), std::string("{886313E1-3B8A-5372-9B90-0C9AEE199E5D}"));
+}
+
+TEST(uuid_v4_is_random_and_versioned) {
+    auto a = uuidV4(), b = uuidV4();
+    CHECK(a != b);
+    CHECK_EQ(a[6] >> 4, 4);
+    CHECK_EQ(a[8] & 0xC0, 0x80);
+}
+
+TEST(guid_parse_and_normalize) {
+    CHECK_EQ(*normalizeGuid("{2fa96af0-60f3-47a9-9b86-62996ce2215b}"), std::string("{2FA96AF0-60F3-47A9-9B86-62996CE2215B}"));
+    CHECK_EQ(*normalizeGuid("2FA96AF0-60F3-47A9-9B86-62996CE2215B"), std::string("{2FA96AF0-60F3-47A9-9B86-62996CE2215B}"));
+    CHECK(!parseGuid("{2FA96AF0-60F3-47A9-9B86-62996CE2215}"));
+    CHECK(!parseGuid("not a guid"));
+    CHECK(!parseGuid("{2FA96AF0-60F3-47A9-9B86-62996CE2215BX}"));
+}
+
+// ---------------------------------------------------------------------------
+// Text
+
+TEST(identifiers) {
+    CHECK(isMsiIdentifier("INSTALLFOLDER"));
+    CHECK(isMsiIdentifier("_a.b1"));
+    CHECK(!isMsiIdentifier("1abc"));
+    CHECK(!isMsiIdentifier("a-b"));
+    CHECK(!isMsiIdentifier(""));
+    CHECK(isMsiIdentifier(toMsiIdentifier("my file-1.txt")));
+    CHECK(isMsiIdentifier(toMsiIdentifier("1st")));
+}
+
+TEST(utf8_roundtrip) {
+    std::string s = "\xE6\x97\xA5\xE6\x9C\xAC\xE8\xAA\x9E \xF0\x9F\x98\x80";  // 日本語 + emoji
+    CHECK_EQ(narrow(widen(s)), s);
+}
+
+// ---------------------------------------------------------------------------
+// Short names
+
+TEST(short_names_valid) {
+    CHECK(msi::isValidShortName("README.TXT"));
+    CHECK(msi::isValidShortName("a"));
+    CHECK(!msi::isValidShortName("toolongname.txt"));
+    CHECK(!msi::isValidShortName("a.text"));
+    CHECK(!msi::isValidShortName("a b.txt"));
+    CHECK(!msi::isValidShortName("a+b.txt"));
+    CHECK(msi::isValidLongName("My App.exe"));
+    CHECK(!msi::isValidLongName("a:b"));
+    CHECK(!msi::isValidLongName(""));
+}
+
+TEST(short_names_unique_per_scope) {
+    msi::ShortNameScope scope;
+    CHECK_EQ(scope.makeFilename("app.exe"), std::string("app.exe"));
+    auto a = scope.makeFilename("Long Name One.txt");
+    auto b = scope.makeFilename("Long Name Two.txt");
+    CHECK(a != b);
+    CHECK(a.find('|') != std::string::npos);
+    auto shortA = a.substr(0, a.find('|'));
+    auto shortB = b.substr(0, b.find('|'));
+    CHECK(msi::isValidShortName(shortA));
+    CHECK(msi::isValidShortName(shortB));
+    CHECK(!iequals(shortA, shortB));
+    CHECK_EQ(a.substr(a.find('|') + 1), std::string("Long Name One.txt"));
+    // A long name that is already 8.3 but taken gets a generated short name.
+    auto again = scope.makeFilename("APP.EXE");
+    CHECK(again.find('|') != std::string::npos);
+}
+
+TEST(short_names_preview_does_not_reserve) {
+    // `kompou import` asks what Kompou would generate before it decides on an explicit shortName.
+    msi::ShortNameScope scope;
+    CHECK_EQ(scope.preview("readme.txt"), std::string("readme.txt"));
+    CHECK_EQ(scope.preview("readme.txt"), std::string("readme.txt"));
+    auto p = scope.preview("Long Name.txt");
+    CHECK_EQ(scope.makeFilename("Long Name.txt"), p);
+    CHECK(scope.preview("Long Name.txt") != p);  // the first short name is taken now
+    CHECK_EQ(scope.preview("Long Name.txt"), scope.makeFilename("Long Name.txt"));
+    scope.makeFilename("readme.txt");
+    CHECK(scope.preview("README.TXT").find('|') != std::string::npos);
+}
+
+// ---------------------------------------------------------------------------
+// Sequences
+
+TEST(sequence_relative_placement) {
+    msi::SequenceTable t("InstallExecuteSequence");
+    t.addFixed("InstallFiles", 4000);
+    t.addFixed("CreateShortcuts", 4500);
+    int a = t.addAfter("A", "InstallFiles", "", "test");
+    int b = t.addAfter("B", "A", "", "test");
+    int c = t.addBefore("C", "CreateShortcuts", "", "test");
+    CHECK(4000 < a && a < b && b < c && c < 4500);
+    // A second action "after InstallFiles" goes after the chain already placed there.
+    int d = t.addAfter("D", "InstallFiles", "", "test");
+    CHECK(d > a);
+    auto items = t.items();
+    for (size_t i = 1; i < items.size(); ++i) CHECK(items[i - 1].sequence < items[i].sequence);
+}
+
+TEST(sequence_missing_anchor_throws) {
+    msi::SequenceTable t("InstallExecuteSequence");
+    t.addFixed("InstallFiles", 4000);
+    bool threw = false;
+    try {
+        t.addAfter("A", "NoSuchAction", "", "test");
+    } catch (const FatalError& e) {
+        threw = true;
+        CHECK(!e.diag.fix.empty());
+    }
+    CHECK(threw);
+}
+
+TEST(standard_sequences_admin_has_install_files) {
+    msi::StandardActionNeeds needs;  // no files at all
+    auto seqs = msi::standardSequences(needs);
+    bool found = false;
+    for (auto& s : seqs)
+        if (s.name() == "AdminExecuteSequence") found = s.has("InstallFiles");  // ICE26
+    CHECK(found);
+}
+
+// ---------------------------------------------------------------------------
+// Definition parsing and lowering
+
+std::string fixtures() { return KOMPOU_TEST_FIXTURES; }
+
+std::string definition(const std::string& version, const std::string& extra = {}) {
+    return R"({
+      "product": { "name": "Unit", "manufacturer": "Kompou tests", "version": ")" + version + R"(",
+                   "upgradeCode": "{2FA96AF0-60F3-47A9-9B86-62996CE2215B}" },
+      "directories": { "INSTALLFOLDER": { "parent": "ProgramFiles64Folder", "name": "Unit Test" } },
+      "features": { "Main": { "title": "Main" } },
+      "components": {
+        "App": { "directory": "INSTALLFOLDER", "feature": "Main", "file": "hello.txt" },
+        "Reg": { "directory": "INSTALLFOLDER", "feature": "Main",
+                 "registry": [{ "key": "Software\\Kompou tests", "name": "x", "value": "1", "keyPath": true }] }
+      })" + extra + "}";
+}
+
+struct Lowered {
+    bool ok = false;
+    Diagnostics diags;
+    msi::LowerResult result;
+};
+
+Lowered lowerJson(const std::string& json) {
+    Lowered l;
+    ir::Package pkg;
+    if (!ir::packageFromJson(json, fixtures(), pkg, l.diags)) return l;
+    auto work = std::filesystem::temp_directory_path() / ("kompou-unit-" + formatGuid(uuidV4()));
+    std::filesystem::create_directories(work);
+    msi::LowerOptions opt;
+    opt.workDir = work.u8string();
+    try {
+        l.ok = msi::lower(pkg, opt, l.result, l.diags);
+    } catch (const FatalError& e) {
+        l.diags.add(e.diag);
+    }
+    std::error_code ec;
+    std::filesystem::remove_all(work, ec);
+    return l;
+}
+
+bool hasCode(const Diagnostics& d, const std::string& code) {
+    for (auto& i : d.items)
+        if (i.code == code) return true;
+    return false;
+}
+
+std::string cell(const msi::Database& db, const std::string& table, const std::string& key, const std::string& column) {
+    auto it = db.tables.find(table);
+    if (it == db.tables.end()) return "<no table>";
+    const msi::Row* row = it->second.findByKey(key);
+    if (!row) return "<no row>";
+    auto idx = it->second.def.columnIndex(column);
+    if (idx < 0) return "<no column>";
+    return msi::cellToString((*row)[static_cast<size_t>(idx)]);
+}
+
+std::string property(const msi::Database& db, const std::string& name) { return cell(db, "Property", name, "Value"); }
+
+TEST(lower_minimal_definition) {
+    auto l = lowerJson(definition("1.0.0"));
+    for (auto& d : l.diags.items) std::fprintf(stderr, "  %s\n", formatDiagnostic(d).c_str());
+    CHECK(l.ok);
+    auto& db = l.result.db;
+    CHECK_EQ(property(db, "ProductName"), std::string("Unit"));
+    CHECK_EQ(property(db, "ALLUSERS"), std::string("1"));
+    CHECK_EQ(cell(db, "Component", "App", "KeyPath"), std::string("App"));
+    CHECK_EQ(cell(db, "Component", "Reg", "Directory_"), std::string("INSTALLFOLDER"));
+    CHECK_EQ(l.result.cabEntries.size(), size_t(1));
+    CHECK(db.has("Upgrade"));
+}
+
+TEST(cabinets_split_at_file_boundaries) {
+    auto entries = [](std::vector<uint64_t> sizes) {
+        std::vector<msi::CabEntry> v;
+        for (auto s : sizes) v.push_back({"x", "x", s});
+        return v;
+    };
+    using Counts = std::vector<size_t>;
+    CHECK(msi::planCabinets(entries({}), 100, 10).empty());
+    CHECK(msi::planCabinets(entries({10, 20, 30}), 100, 10) == Counts({3}));
+    // 60 + 50 > 100: the second file starts a new cabinet; a file over the limit gets its own.
+    CHECK(msi::planCabinets(entries({60, 50, 250, 1}), 100, 10) == Counts({1, 1, 1, 1}));
+    CHECK(msi::planCabinets(entries({50, 50, 1}), 100, 10) == Counts({2, 1}));
+    // File count limit.
+    CHECK(msi::planCabinets(entries({1, 1, 1, 1, 1}), 100, 2) == Counts({2, 2, 1}));
+    // More than 65535 files no longer fail: they are split.
+    CHECK(msi::planCabinets(entries(std::vector<uint64_t>(70000, 1)), 1ull << 40, 65535) == Counts({65535, 4465}));
+
+    CHECK_EQ(msi::cabinetName("product.cab", 1, 1), std::string("product.cab"));
+    CHECK_EQ(msi::cabinetName("product.cab", 2, 3), std::string("product2.cab"));
+    CHECK_EQ(msi::cabinetName("product.cab", 12, 12), std::string("produc12.cab"));
+    CHECK_EQ(msi::cabinetName("data.cab", 3, 3), std::string("data3.cab"));
+}
+
+std::string firstCabinet(const msi::Database& db) {
+    auto& t = db.tables.at("Media");
+    return msi::cellToString(t.rows.at(0)[size_t(t.def.columnIndex("Cabinet"))]);
+}
+
+TEST(media_layouts) {
+    auto media = [](const std::string& m) { return lowerJson(definition("1.0.0", R"(, "media": )" + m)); };
+    // External: the Media row names a file, not a stream ('#').
+    auto ext = media(R"({ "layout": "external", "cabinet": "app.cab" })");
+    CHECK(ext.ok);
+    CHECK_EQ(firstCabinet(ext.result.db), std::string("app.cab"));
+    CHECK(!ext.result.embedCabinets);
+    CHECK_EQ(ext.result.db.summary.wordCount, 2);
+    // Uncompressed: no cabinet, source paths below the package (long names), Word Count bit 1 clear.
+    auto loose = media(R"({ "layout": "uncompressed" })");
+    CHECK(loose.ok);
+    CHECK(loose.result.cabinets.empty());
+    CHECK_EQ(firstCabinet(loose.result.db), std::string(""));
+    CHECK_EQ(loose.result.db.summary.wordCount, 0);
+    CHECK_EQ(loose.result.layoutFiles.size(), size_t(1));
+    if (!loose.result.layoutFiles.empty())
+        CHECK_EQ(loose.result.layoutFiles[0].relativePath, std::string("PFiles64\\Unit Test\\hello.txt"));
+    auto unused = media(R"({ "layout": "uncompressed", "compression": "lzx" })");
+    CHECK(unused.ok && hasCode(unused.diags, "KOMPOU1504"));
+    CHECK(hasCode(media(R"({ "maxCabinetSize": 4096 })").diags, "KOMPOU1502"));
+    CHECK(hasCode(media(R"({ "maxCabinetFiles": 0 })").diags, "KOMPOU1503"));
+}
+
+TEST(component_guids_are_stable_across_versions) {
+    auto a = lowerJson(definition("1.0.0"));
+    auto b = lowerJson(definition("1.1.0"));
+    CHECK(a.ok && b.ok);
+    // Same resources -> same ComponentId, so upgrades keep reference counts right.
+    CHECK_EQ(cell(a.result.db, "Component", "App", "ComponentId"), cell(b.result.db, "Component", "App", "ComponentId"));
+    CHECK_EQ(cell(a.result.db, "Component", "Reg", "ComponentId"), cell(b.result.db, "Component", "Reg", "ComponentId"));
+    CHECK(cell(a.result.db, "Component", "App", "ComponentId") != cell(a.result.db, "Component", "Reg", "ComponentId"));
+    // A new version is a new product (major upgrade).
+    CHECK(property(a.result.db, "ProductCode") != property(b.result.db, "ProductCode"));
+    // ... and the same version always gives the same ProductCode.
+    auto c = lowerJson(definition("1.0.0"));
+    CHECK_EQ(property(a.result.db, "ProductCode"), property(c.result.db, "ProductCode"));
+}
+
+// The derived GUIDs are part of the 1.x compatibility promise (docs/compatibility.md): a package
+// built by a later kompou must give the same resources the same ComponentId, or upgrades from
+// packages built by an earlier kompou break the component rules. These values must never change.
+TEST(derived_guids_are_frozen) {
+    auto json = replaceAll(definition("1.0.0"), R"("components": {)",
+                           R"("components": { "Data": { "directory": "INSTALLFOLDER", "feature": "Main", "createFolders": ["INSTALLFOLDER"] },)");
+    auto a = lowerJson(json);
+    CHECK(a.ok);
+    CHECK_EQ(property(a.result.db, "ProductCode"), std::string("{407EF88E-E049-511C-B81B-A037706E4D20}"));
+    CHECK_EQ(cell(a.result.db, "Component", "App", "ComponentId"), std::string("{604F05B3-2DA5-5A7F-BF88-BBA35E26F309}"));
+    CHECK_EQ(cell(a.result.db, "Component", "Reg", "ComponentId"), std::string("{AEBCDA39-6A18-56F5-8013-0DBEF2BC92E7}"));
+    CHECK_EQ(cell(a.result.db, "Component", "Data", "ComponentId"), std::string("{00CB3AE9-CB4F-5932-A2DB-B309A8E247A1}"));
+    auto x86Json = replaceAll(definition("1.0.0"), R"("version": "1.0.0")", R"("version": "1.0.0", "platform": "x86")");
+    auto x86 = lowerJson(replaceAll(x86Json, "ProgramFiles64Folder", "ProgramFilesFolder"));
+    CHECK(x86.ok);
+    CHECK_EQ(property(x86.result.db, "ProductCode"), std::string("{2E87F0C7-3F18-5CC0-BF1F-CCBC31E5AFC8}"));
+    CHECK_EQ(cell(x86.result.db, "Component", "Reg", "ComponentId"), std::string("{D26EE3E9-4E4D-5BF5-AE32-5CADA1C068CC}"));
+}
+
+TEST(unknown_key_suggests_fix) {
+    Diagnostics d;
+    ir::Package pkg;
+    auto json = definition("1.0.0", R"(, "componets": {})");
+    ir::packageFromJson(json, fixtures(), pkg, d);
+    bool found = false;
+    for (auto& i : d.items)
+        if (i.code == "KOMPOU0102") found = i.fix.find("components") != std::string::npos;
+    CHECK(found);
+}
+
+TEST(bad_version_is_reported) {
+    auto l = lowerJson(definition("1.300.0"));
+    CHECK(!l.ok);
+    CHECK(hasCode(l.diags, "KOMPOU1002"));
+}
+
+TEST(multi_file_component_needs_key_path) {
+    auto json = definition("1.0.0", R"(, "tables": {})");
+    json = replaceAll(json, R"("file": "hello.txt")", R"("files": ["hello.txt", { "source": "hello.txt", "name": "copy.txt" }])");
+    auto l = lowerJson(json);
+    CHECK(!l.ok);
+    CHECK(hasCode(l.diags, "KOMPOU1037"));
+}
+
+TEST(missing_feature_is_reported) {
+    auto json = replaceAll(definition("1.0.0"), R"("feature": "Main", "file")", R"("feature": "Mian", "file")");
+    auto l = lowerJson(json);
+    CHECK(!l.ok);
+    CHECK(hasCode(l.diags, "KOMPOU1035"));
+}
+
+TEST(raw_rows_are_validated) {
+    // Property.Value is NOT NULL: _Validation-based checks catch it before msi.dll does.
+    auto l = lowerJson(definition("1.0.0", R"(, "tables": { "Property": [{ "Property": "X" }] })"));
+    CHECK(!l.ok);
+    CHECK(hasCode(l.diags, "KOMPOU2002"));
+}
+
+TEST(per_user_scope_properties) {
+    auto json = replaceAll(definition("1.0.0"), R"("version": "1.0.0",)", R"("version": "1.0.0", "scope": "perUser",)");
+    // Per-user packages need HKCU key paths for profile folders; ProgramFiles64Folder is redirected.
+    auto l = lowerJson(json);
+    CHECK(l.ok);
+    CHECK_EQ(property(l.result.db, "ALLUSERS"), std::string("2"));
+    CHECK_EQ(property(l.result.db, "MSIINSTALLPERUSER"), std::string("1"));
+}
+
+TEST(versioned_and_unversioned_files) {
+    // The CA host DLL has a VERSIONINFO resource; hello.txt has none.
+    auto json = replaceAll(definition("1.0.0"), R"("Reg": {)",
+                           std::string(R"("Dll": { "directory": "INSTALLFOLDER", "feature": "Main", "file": ")") +
+                               KOMPOU_TEST_VERSIONED_FILE + R"(" }, "Reg": {)");
+    auto l = lowerJson(json);
+    for (auto& d : l.diags.items) std::fprintf(stderr, "  %s\n", formatDiagnostic(d).c_str());
+    CHECK(l.ok);
+    auto& db = l.result.db;
+    auto version = cell(db, "File", "Dll", "Version");
+    CHECK(version.find('.') != std::string::npos);        // File.Version from VS_FIXEDFILEINFO
+    CHECK(cell(db, "File", "Dll", "Language") != "");     // ICE60: versioned files need a language
+    CHECK_EQ(cell(db, "File", "App", "Version"), std::string(""));
+    CHECK(cell(db, "MsiFileHash", "App", "HashPart1") != "<no row>");  // unversioned: hashed
+    CHECK_EQ(cell(db, "MsiFileHash", "Dll", "HashPart1"), std::string("<no row>"));
+}
+
+TEST(service_needs_file_key_path) {
+    auto json = replaceAll(definition("1.0.0"), R"("keyPath": true }])",
+                           R"("keyPath": true }], "services": [{ "name": "Svc" }])");
+    auto l = lowerJson(json);
+    CHECK(!l.ok);
+    CHECK(hasCode(l.diags, "KOMPOU1110"));
+}
+
+TEST(service_rows) {
+    auto json = replaceAll(definition("1.0.0"), R"("file": "hello.txt" })",
+                           R"("file": "hello.txt", "services": [{ "name": "Svc", "start": "delayedAuto", "dependencies": ["Tcpip"], "removeOn": "both" }] })");
+    auto l = lowerJson(json);
+    CHECK(l.ok);
+    auto& db = l.result.db;
+    CHECK_EQ(cell(db, "ServiceInstall", "App.svc0", "StartType"), std::string("2"));
+    CHECK_EQ(cell(db, "ServiceInstall", "App.svc0", "Dependencies"), std::string("Tcpip[~][~]"));
+    // start on install (1), stop on install+uninstall (2|32), delete on install+uninstall (8|128)
+    CHECK_EQ(cell(db, "ServiceControl", "App.svc0.ctl", "Event"), std::string("171"));
+    CHECK_EQ(cell(db, "MsiServiceConfig", "App.svc0.delayed", "ConfigType"), std::string("3"));
+}
+
+TEST(per_user_package_cannot_install_services) {
+    auto json = replaceAll(definition("1.0.0"), R"("version": "1.0.0",)", R"("version": "1.0.0", "scope": "perUser",)");
+    json = replaceAll(json, R"("file": "hello.txt" })", R"("file": "hello.txt", "services": [{ "name": "Svc" }] })");
+    auto l = lowerJson(json);
+    CHECK(!l.ok);
+    CHECK(hasCode(l.diags, "KOMPOU1111"));
+}
+
+TEST(search_property_must_be_public) {
+    auto l = lowerJson(definition("1.0.0", R"(, "searches": { "lower": { "directory": { "path": "[WindowsFolder]" } } })"));
+    CHECK(!l.ok);
+    CHECK(hasCode(l.diags, "KOMPOU1150"));
+}
+
+TEST(searches_are_secure_properties) {
+    auto l = lowerJson(definition("1.0.0", R"(, "searches": { "PREV": { "registry": { "key": "Software\\Me", "name": "Dir", "as": "directory" } } })"));
+    CHECK(l.ok);
+    CHECK(property(l.result.db, "SecureCustomProperties").find("PREV") != std::string::npos);
+    CHECK_EQ(cell(l.result.db, "RegLocator", "kompou.search.PREV", "Type"), std::string("16"));  // directory + 64-bit
+}
+
+TEST(duplicate_extension_is_reported) {
+    auto json = replaceAll(definition("1.0.0"), R"("file": "hello.txt" })",
+                           R"("file": "hello.txt", "extensions": [{ "extension": ".abc" }, { "extension": "ABC" }] })");
+    auto l = lowerJson(json);
+    CHECK(!l.ok);
+    CHECK(hasCode(l.diags, "KOMPOU1134"));
+}
+
+} // namespace
+
+
+#include "msi/Preview.h"
+#include "msi/Ui.h"
+
+#include <fstream>
+#include <regex>
+#include <sstream>
+
+namespace {
+
+TEST(conditions_follow_windows_installer_rules) {
+    using kompou::msi::evaluateCondition;
+    std::map<std::string, std::string> p = {{"Installed", "00:00:00"}, {"MODE", "Remove"}, {"N", "5"}, {"PATH", "C:\\App\\"}};
+    CHECK(evaluateCondition("", p));
+    CHECK(evaluateCondition("Installed", p));
+    CHECK(!evaluateCondition("NOT Installed", p));
+    CHECK(!evaluateCondition("UNSET", p));
+    CHECK(evaluateCondition("NOT UNSET", p));
+    CHECK(evaluateCondition("MODE = \"Remove\"", p));
+    CHECK(!evaluateCondition("MODE = \"remove\"", p));
+    CHECK(evaluateCondition("MODE ~= \"remove\"", p));
+    CHECK(evaluateCondition("MODE <> \"Change\" AND N > 3", p));
+    CHECK(evaluateCondition("N = 5 AND NOT (N < 5)", p));
+    CHECK(evaluateCondition("N >< 4", p));           // bitwise AND of integers
+    CHECK(evaluateCondition("PATH << \"C:\"", p));   // starts with
+    CHECK(evaluateCondition("PATH >> \"App\\\"", p));
+    CHECK(evaluateCondition("PATH >< \"App\"", p));  // contains
+    CHECK(!evaluateCondition("UNSET = 1", p));
+    CHECK(evaluateCondition("NOT (UNSET = 1)", p));
+    CHECK(evaluateCondition("UNSET OR N = 5", p));
+    CHECK(evaluateCondition("Installed AND (MODE = \"Repair\" OR MODE = \"Remove\")", p));
+    CHECK(!evaluateCondition("N = 5 XOR MODE = \"Remove\"", p));
+    CHECK(evaluateCondition("UNSET IMP N = 9", p));  // false implies anything
+    CHECK(evaluateCondition("MODE <> 1", p));        // string vs integer: only <> holds
+    CHECK(!evaluateCondition("MODE = 1", p));
+}
+
+TEST(condition_feature_and_component_states) {
+    using kompou::msi::ConditionStates;
+    using kompou::msi::evaluateCondition;
+    std::map<std::string, std::string> p;
+    // Default: a first installation (requested local, not installed yet).
+    CHECK(evaluateCondition("&Main = 3", p));
+    CHECK(evaluateCondition("$App = 3 AND NOT (?App = 3)", p));
+    // Uninstall: requested absent (2), installed locally (3).
+    ConditionStates uninstall{2, 3};
+    CHECK(evaluateCondition("&Main = 2", p, uninstall));
+    CHECK(evaluateCondition("?App = 3 AND $App = 2", p, uninstall));
+    CHECK(!evaluateCondition("$App = 3", p, uninstall));
+}
+
+TEST(preview_state_properties) {
+    std::map<std::string, std::string> p{{"X", "1"}};
+    CHECK(kompou::msi::previewStateProperties("install", p) && p.empty());
+    CHECK(kompou::msi::previewStateProperties("remove", p) && p["REMOVE"] == "ALL" && p["Installed"] == "1");
+    CHECK(!kompou::msi::previewStateProperties("upgrade", p));
+}
+
+TEST(ui_string_ids_match_msi_d_ts) {
+    std::ifstream f(KOMPOU_TYPES_DTS, std::ios::binary);
+    CHECK(f.good());
+    std::stringstream ss;
+    ss << f.rdbuf();
+    std::string dts = ss.str();
+    auto start = dts.find("export type UiStringId =");
+    CHECK(start != std::string::npos);
+    auto end = dts.find(';', start);
+    std::string block = dts.substr(start, end - start);
+    std::set<std::string> ts;
+    std::regex lit("\"([A-Za-z0-9]+)\"");
+    for (auto it = std::sregex_iterator(block.begin(), block.end(), lit); it != std::sregex_iterator(); ++it)
+        ts.insert((*it)[1]);
+    auto ids = kompou::msi::uiStringIds();
+    std::set<std::string> cpp(ids.begin(), ids.end());
+    for (auto& id : cpp)
+        if (!ts.count(id)) std::printf("  UiStringId missing in msi.d.ts: %s\n", id.c_str());
+    for (auto& id : ts)
+        if (!cpp.count(id)) std::printf("  UiStringId only in msi.d.ts: %s\n", id.c_str());
+    CHECK(ts == cpp);
+}
+
+TEST(cultures_from_windows_locales) {
+    kompou::ir::Culture c;
+    CHECK(kompou::ir::cultureFromName("ja-JP", c));
+    CHECK_EQ(c.lcid, 1041);
+    CHECK_EQ(c.codepage, 932);
+    CHECK(kompou::ir::cultureFromName("de-de", c));
+    CHECK_EQ(c.name, std::string("de-DE"));
+    CHECK_EQ(c.lcid, 1031);
+    CHECK_EQ(c.codepage, 1252);
+    CHECK(kompou::ir::cultureFromLcid(1049, c));
+    CHECK_EQ(c.name, std::string("ru-RU"));
+    CHECK_EQ(c.codepage, 1251);
+    CHECK(kompou::ir::cultureFromName("hi-IN", c));
+    CHECK_EQ(c.codepage, 0);  // Unicode-only locale: product.codepage must be given
+    CHECK(!kompou::ir::cultureFromName("ja", c));  // neutral: no region
+    CHECK(!kompou::ir::cultureFromName("xx-YY", c));
+    CHECK_EQ(kompou::ir::builtinTextLanguage("ja-JP"), std::string("ja"));
+    CHECK_EQ(kompou::ir::builtinTextLanguage("en-GB"), std::string("en"));
+    CHECK_EQ(kompou::ir::builtinTextLanguage("de-DE"), std::string(""));
+}
+
+TEST(loc_tokens_are_replaced) {
+    kompou::ir::Culture c;
+    kompou::ir::cultureFromName("de-DE", c);
+    kompou::ir::StringFile sf;
+    sf.path = "strings/de-DE.json";
+    sf.strings = {{"Name", "Gr\xC3\xB6\xC3\x9F" "e"}, {"Docs", "Hilfe"}};
+    std::string json = R"j({"product":{"name":"!(loc.Name)","description":"!(loc.Name) - !(loc.Docs) !(loc.)"},"n":[1,"!(loc.Docs)"]})j";
+    std::vector<kompou::ir::LocUse> uses;
+    kompou::Diagnostics d;
+    CHECK(kompou::ir::substituteLoc(json, c, sf, "strings", uses, d));
+    CHECK(json.find("!(loc.Name)") == std::string::npos);
+    CHECK(json.find("Hilfe") != std::string::npos);
+    CHECK(json.find("!(loc.)") != std::string::npos);  // not an id: left as it is
+    CHECK_EQ(uses.size(), size_t(4));
+    CHECK_EQ(uses[0].where, std::string("definition.product.name"));
+    CHECK_EQ(uses[3].where, std::string("definition.n[1]"));
+
+    std::string bad = R"j({"product":{"name":"!(loc.Nam)"}})j";
+    kompou::Diagnostics d2;
+    CHECK(!kompou::ir::substituteLoc(bad, c, sf, "strings", uses, d2));
+    CHECK(d2.hasErrors());
+}
+
+} // namespace
+
+int main() {
+    for (auto& t : registry()) {
+        int before = g_failures;
+        t.fn();
+        std::printf("%s %s\n", g_failures == before ? "PASS" : "FAIL", t.name);
+    }
+    std::printf("%d checks, %d failures\n", g_checks, g_failures);
+    return g_failures == 0 ? 0 : 1;
+}

@@ -1,0 +1,88 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 420" width="960" height="420" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="13">
+  <title>Code signing: the payload, then the cabinets and the database, then the package</title>
+  <style>
+    text { white-space: pre; }
+    .n { font-size: 14px; font-weight: 600; fill: #1d2733; }
+    .s { font-size: 11.5px; fill: #5b6775; }
+    .c { font-family: Consolas, 'Cascadia Mono', monospace; font-size: 12px; fill: #1d2733; }
+    .k { font-size: 11px; font-weight: 700; fill: #5b6775; letter-spacing: 0.06em; }
+    .line { fill: none; stroke: #6b7785; stroke-width: 1.6; }
+    .dash { fill: none; stroke: #6b7785; stroke-width: 1.4; stroke-dasharray: 5 4; }
+  </style>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#6b7785"/>
+    </marker>
+  </defs>
+  <rect width="960" height="420" rx="14" fill="#ffffff"/>
+  <text x="30" y="38" font-size="18" font-weight="700" fill="#1d2733">The order of code signing</text>
+  <text class="s" x="30" y="58">Kompou decides what is signed and in which order; the signer in signing.json (jsign, signtool, a command) signs.</text>
+
+  <!-- inputs -->
+  <text class="k" x="30" y="94">INPUT (NEVER CHANGED)</text>
+  <rect x="30" y="104" width="180" height="128" rx="10" fill="#f4f6f8" stroke="#9aa5b1" stroke-width="1.4"/>
+  <text class="n" x="44" y="130">The files of the package</text>
+  <text class="s" x="44" y="150">File table: .exe .dll .sys</text>
+  <text class="s" x="44" y="168">.ps1 .vbs .wsf, other files</text>
+  <text class="s" x="44" y="186">Binary table DLLs</text>
+  <text class="s" x="44" y="204">the custom action host</text>
+  <text class="s" x="44" y="222">(with Kompou's scripts)</text>
+
+  <!-- 1 payload -->
+  <text class="k" x="250" y="94">1 · PAYLOAD</text>
+  <rect x="250" y="104" width="200" height="128" rx="10" fill="#e7f0fa" stroke="#2f6fb3" stroke-width="1.4"/>
+  <text class="n" x="264" y="130">Staging folder</text>
+  <text class="s" x="264" y="150">copies of the PE files and</text>
+  <text class="s" x="264" y="168">scripts to sign (a file of the</text>
+  <text class="s" x="264" y="186">same content is signed once)</text>
+  <text class="s" x="264" y="204">signed, then checked</text>
+  <text class="c" x="264" y="222">kompou-stage.json</text>
+
+  <!-- 2 cabinets and database -->
+  <text class="k" x="490" y="94">2 · CABINETS AND DATABASE</text>
+  <rect x="490" y="104" width="200" height="128" rx="10" fill="#e7f0fa" stroke="#2f6fb3" stroke-width="1.4"/>
+  <text class="n" x="504" y="130">Cabinets from the</text>
+  <text class="n" x="504" y="148">signed files</text>
+  <text class="s" x="504" y="168">external cabinets: signed</text>
+  <text class="s" x="504" y="186">before the database is written,</text>
+  <text class="s" x="504" y="204">their certificate recorded in</text>
+  <text class="c" x="504" y="222">MsiDigitalSignature</text>
+
+  <!-- 3 package -->
+  <text class="k" x="730" y="94">3 · PACKAGE</text>
+  <rect x="730" y="104" width="200" height="128" rx="10" fill="#e3f4ea" stroke="#2e8b57" stroke-width="1.4"/>
+  <text class="n" x="744" y="130">The .msi, signed last</text>
+  <text class="s" x="744" y="150">then every signature is read</text>
+  <text class="s" x="744" y="168">back, and the files in the</text>
+  <text class="s" x="744" y="186">cabinets are compared with</text>
+  <text class="s" x="744" y="204">the signed copies: anything</text>
+  <text class="s" x="744" y="222">unsigned fails the build</text>
+
+  <path class="line" d="M210 168 H246" marker-end="url(#a)"/>
+  <path class="line" d="M450 168 H486" marker-end="url(#a)"/>
+  <path class="line" d="M690 168 H726" marker-end="url(#a)"/>
+
+  <!-- commands -->
+  <text class="k" x="30" y="282">ONE PROCESS</text>
+  <rect x="250" y="268" width="680" height="34" rx="8" fill="#ffffff" stroke="#2f6fb3" stroke-width="1.4"/>
+  <text class="c" x="264" y="290">kompou build --signing signing.json</text>
+  <text class="s" x="560" y="290">checks the definition first, then runs 1, 2, 3</text>
+
+  <text class="k" x="30" y="336">SPLIT (CI)</text>
+  <text class="s" x="30" y="354">the job with the</text>
+  <text class="s" x="30" y="370">credentials runs only</text>
+  <text class="s" x="30" y="386">kompou sign</text>
+  <rect x="250" y="322" width="200" height="72" rx="8" fill="#ffffff" stroke="#9aa5b1" stroke-width="1.4"/>
+  <text class="c" x="262" y="344">kompou stage -o dir</text>
+  <text class="c" x="262" y="364">kompou sign</text>
+  <text class="c" x="262" y="382">  --stage payload dir</text>
+  <rect x="490" y="322" width="200" height="72" rx="8" fill="#ffffff" stroke="#9aa5b1" stroke-width="1.4"/>
+  <text class="c" x="502" y="344">kompou build</text>
+  <text class="c" x="502" y="364">  --payload dir</text>
+  <rect x="730" y="322" width="200" height="72" rx="8" fill="#ffffff" stroke="#9aa5b1" stroke-width="1.4"/>
+  <text class="c" x="742" y="344">kompou sign</text>
+  <text class="c" x="742" y="364">  --stage msi app.msi</text>
+  <text class="c" x="742" y="382">  --payload dir</text>
+  <path class="dash" d="M450 358 H486" marker-end="url(#a)"/>
+  <path class="dash" d="M690 358 H726" marker-end="url(#a)"/>
+</svg>

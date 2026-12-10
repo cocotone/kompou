@@ -1,0 +1,127 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 650" width="1100" height="650" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="13">
+  <title>What the install scripts put where: the release file for each system, the folder, and the PATH entry</title>
+  <style>
+    text { white-space: pre; }
+    .t { font-size: 18px; font-weight: 700; fill: #1d2733; }
+    .sub { font-size: 12px; fill: #5b6775; }
+    .k { font-size: 11px; font-weight: 700; fill: #5b6775; letter-spacing: 0.06em; }
+    .n { font-size: 13.5px; font-weight: 700; fill: #1d2733; }
+    .s { font-size: 11.5px; fill: #5b6775; }
+    .b { font-size: 12px; fill: #1d2733; }
+    .c { font-size: 11.5px; fill: #1f3b5c; font-family: Consolas, 'Cascadia Mono', monospace; }
+    .cb { font-size: 12px; font-weight: 700; fill: #1d2733; font-family: Consolas, 'Cascadia Mono', monospace; }
+    .l { fill: none; stroke: #6b7785; stroke-width: 1.6; }
+    .lbl { font-size: 11px; fill: #5b6775; font-style: italic; }
+    .wi { fill: #e7f0fa; stroke: #2f6fb3; stroke-width: 1.3; }
+    .ma { fill: #efeaf8; stroke: #6b4fa3; stroke-width: 1.3; }
+    .li { fill: #fdf0e2; stroke: #c8701e; stroke-width: 1.3; }
+    .tree { fill: #f7f9fb; stroke: #9aa5b1; stroke-width: 1.2; }
+    .path { fill: #e3f4ee; stroke: #2e8b6e; stroke-width: 1.3; }
+    .hl { fill: #cdebdf; }
+  </style>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="#6b7785"/>
+    </marker>
+  </defs>
+  <rect width="1100" height="650" rx="14" fill="#ffffff"/>
+  <text class="t" x="30" y="38">What the install scripts put where</text>
+  <text class="sub" x="30" y="60">The package is unpacked whole: kompou finds esbuild next to itself, and the docs and examples come with it. Green: the folder that goes on PATH.</text>
+
+  <text class="k" x="30" y="92">THE RELEASE FILE FOR THE SYSTEM</text>
+  <text class="k" x="400" y="92">THE FOLDER (DEFAULT; KOMPOU_INSTALL, --dir)</text>
+  <text class="k" x="820" y="92">ON PATH</text>
+
+  <!-- Windows -->
+  <rect class="wi" x="30" y="102" width="330" height="170" rx="10"/>
+  <text class="n" x="44" y="126">Windows · install.ps1</text>
+  <text class="s" x="44" y="150">x64 (AMD64)</text><text class="c" x="160" y="150">kompou-&lt;v&gt;-win-x64.zip</text>
+  <text class="s" x="44" y="170">Arm64</text><text class="c" x="160" y="170">kompou-&lt;v&gt;-win-arm64.zip</text>
+  <text class="s" x="44" y="190">32-bit (x86)</text><text class="c" x="160" y="190">kompou-&lt;v&gt;-win-x86.zip</text>
+  <text class="s" x="44" y="216">The CPU of Windows, read from the registry: a</text>
+  <text class="s" x="44" y="232">32-bit or emulated PowerShell still gets the</text>
+  <text class="s" x="44" y="248">native zip. KOMPOU_ARCH or -Arch picks another.</text>
+
+  <rect class="tree" x="400" y="102" width="380" height="170" rx="10"/>
+  <rect class="hl" x="408" y="110" width="270" height="22" rx="4"/>
+  <text class="cb" x="416" y="126">%LOCALAPPDATA%\Programs\Kompou\</text>
+  <text class="c" x="416" y="150">├─ kompou.exe  kompou-gui.exe  esbuild.exe</text>
+  <text class="c" x="416" y="168">├─ msi.d.ts  signing.schema.json</text>
+  <text class="c" x="416" y="186">├─ docs\  examples\  extras\  licenses\</text>
+  <text class="c" x="416" y="204">├─ LICENSE  README.md  sbom.spdx.json</text>
+  <text class="c" x="416" y="222">└─ .kompou-install</text>
+  <text class="s" x="560" y="222">the version; marks the folder</text>
+  <text class="s" x="416" y="252">the same files as the zip, as they are in it</text>
+
+  <rect class="path" x="820" y="102" width="250" height="170" rx="10"/>
+  <text class="n" x="834" y="126">the folder itself</text>
+  <text class="b" x="834" y="150">the user Path, HKCU\Environment</text>
+  <text class="s" x="834" y="168">  kept REG_EXPAND_SZ; added once</text>
+  <text class="b" x="834" y="192">WM_SETTINGCHANGE</text>
+  <text class="s" x="834" y="210">  terminals opened from now on</text>
+  <text class="b" x="834" y="234">$env:Path of this PowerShell</text>
+  <text class="s" x="834" y="256">in CI: $GITHUB_PATH instead</text>
+
+  <!-- macOS -->
+  <rect class="ma" x="30" y="292" width="330" height="150" rx="10"/>
+  <text class="n" x="44" y="316">macOS · install.sh</text>
+  <text class="s" x="44" y="340">macOS 11 or later</text><text class="c" x="160" y="340">kompou-&lt;v&gt;-macos-universal.zip</text>
+  <text class="s" x="44" y="366">one package for Apple silicon and Intel</text>
+  <text class="s" x="44" y="382">(arm64 and x86_64 in each binary),</text>
+  <text class="s" x="44" y="398">unpacked with ditto, which keeps the</text>
+  <text class="s" x="44" y="414">signatures and the stapled ticket</text>
+
+  <rect class="tree" x="400" y="292" width="380" height="150" rx="10"/>
+  <text class="cb" x="416" y="316">~/.kompou/</text>
+  <rect class="hl" x="408" y="324" width="220" height="22" rx="4"/>
+  <text class="c" x="416" y="340">├─ bin/  kompou  esbuild</text>
+  <text class="c" x="416" y="358">├─ kompou-gui.app</text>
+  <text class="s" x="560" y="358">open it, or move it to /Applications</text>
+  <text class="c" x="416" y="376">├─ msi.d.ts  docs/  examples/  licenses/</text>
+  <text class="c" x="416" y="394">├─ LICENSE  README.md  sbom.spdx.json</text>
+  <text class="c" x="416" y="412">└─ .kompou-install</text>
+
+  <rect class="path" x="820" y="292" width="250" height="150" rx="10"/>
+  <text class="n" x="834" y="316">~/.kompou/bin</text>
+  <text class="b" x="834" y="340">one line in the shell's startup file</text>
+  <text class="c" x="834" y="360" style="font-size:10.5px">export PATH="$HOME/.kompou/bin:$PATH"</text>
+  <text class="s" x="834" y="384">zsh (macOS's default): ~/.zshrc</text>
+  <text class="s" x="834" y="400">bash: ~/.bash_profile; fish: conf.d</text>
+  <text class="s" x="834" y="416">others: ~/.profile</text>
+
+  <!-- Linux -->
+  <rect class="li" x="30" y="462" width="330" height="150" rx="10"/>
+  <text class="n" x="44" y="486">Linux · install.sh</text>
+  <text class="s" x="44" y="510">x86_64, amd64</text><text class="c" x="160" y="510">kompou-&lt;v&gt;-linux-x64.tar.gz</text>
+  <text class="s" x="44" y="530">aarch64, arm64</text><text class="c" x="160" y="530">kompou-&lt;v&gt;-linux-arm64.tar.gz</text>
+  <text class="s" x="44" y="556">static with musl: runs on any distribution,</text>
+  <text class="s" x="44" y="572">with no library to install. No kompou-gui:</text>
+  <text class="s" x="44" y="588">it comes with the -gui.tar.gz and the .deb</text>
+
+  <rect class="tree" x="400" y="462" width="380" height="150" rx="10"/>
+  <text class="cb" x="416" y="486">~/.kompou/</text>
+  <rect class="hl" x="408" y="494" width="220" height="22" rx="4"/>
+  <text class="c" x="416" y="510">├─ bin/  kompou  esbuild</text>
+  <text class="c" x="416" y="528">├─ msi.d.ts  docs/  examples/  licenses/</text>
+  <text class="c" x="416" y="546">├─ LICENSE  README.md  sbom.spdx.json</text>
+  <text class="c" x="416" y="564">└─ .kompou-install</text>
+
+  <rect class="path" x="820" y="462" width="250" height="150" rx="10"/>
+  <text class="n" x="834" y="486">~/.kompou/bin</text>
+  <text class="b" x="834" y="510">one line in the shell's startup file</text>
+  <text class="s" x="834" y="534">bash: ~/.bashrc; zsh: ~/.zshrc</text>
+  <text class="s" x="834" y="550">fish: conf.d/kompou.fish</text>
+  <text class="s" x="834" y="566">others: ~/.profile</text>
+  <text class="s" x="834" y="592">in CI: $GITHUB_PATH instead</text>
+
+  <g class="l" marker-end="url(#a)">
+    <path d="M360 187 H398"/>
+    <path d="M360 367 H398"/>
+    <path d="M360 537 H398"/>
+    <path d="M678 121 H800 V187 H818"/>
+    <path d="M628 335 H800 V367 H818"/>
+    <path d="M628 505 H800 V537 H818"/>
+  </g>
+
+  <text class="s" x="30" y="636">Not installed by the scripts: the -gui.tar.gz and .deb packages (kompou-gui on Linux; see platforms.md). The scripts never write outside the folder, except the PATH entry.</text>
+</svg>

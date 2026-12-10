@@ -1,0 +1,87 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="495" height="391" viewBox="0 0 495 391" font-family="'MS UI Gothic', 'Yu Gothic UI', 'Meiryo UI', 'Hiragino Sans', 'Noto Sans JP', Tahoma, 'Segoe UI', Verdana, sans-serif">
+<style>text{white-space:pre}</style>
+<title>CustomizeDlg - Kompou UI ショーケース セットアップ</title>
+<defs><linearGradient id="pb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3ec94a"/><stop offset="1" stop-color="#06b025"/></linearGradient></defs>
+<rect x="0.5" y="0.5" width="494" height="390" fill="#f0f0f0" stroke="#7a7a7a"/>
+<rect x="1" y="1" width="493" height="29" fill="#ffffff"/>
+<text x="10" y="20" font-size="12" fill="#000" font-family="Segoe UI, sans-serif">Kompou UI ショーケース セットアップ</text>
+<path d="M470 10 l10 10 M480 10 l-10 10" stroke="#333" stroke-width="1"/>
+<image x="0" y="30" width="493" height="58" preserveAspectRatio="none" href="data:image/png;base64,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"/>
+<line x1="0" y1="88.5" x2="491" y2="88.5" stroke="#a0a0a0"/>
+<line x1="0" y1="89.5" x2="491" y2="89.5" stroke="#ffffff"/>
+<line x1="0" y1="342.5" x2="491" y2="342.5" stroke="#a0a0a0"/>
+<line x1="0" y1="343.5" x2="491" y2="343.5" stroke="#ffffff"/>
+<rect x="280.5" y="130.5" width="199" height="150" rx="2" fill="none" stroke="#dcdcdc" stroke-width="1"/>
+<rect x="241.5" y="355.5" width="71" height="19" rx="3.5" fill="#fdfdfd" stroke="#d0d0d0" stroke-width="1"/>
+<line x1="244" y1="374.5" x2="310" y2="374.5" stroke="#bababa"/>
+<text x="258" y="370" font-size="12" textLength="37" lengthAdjust="spacingAndGlyphs" fill="#000000">戻る(B)</text>
+<rect x="406.5" y="295.5" width="71" height="19" rx="3.5" fill="#f9f9f9" stroke="#e9e9e9" stroke-width="1"/>
+<text x="419" y="310" font-size="12" textLength="46" lengthAdjust="spacingAndGlyphs" fill="#838383">参照(R)...</text>
+<rect x="406.5" y="355.5" width="71" height="19" rx="3.5" fill="#fdfdfd" stroke="#d0d0d0" stroke-width="1"/>
+<line x1="409" y1="374.5" x2="475" y2="374.5" stroke="#bababa"/>
+<text x="418" y="370" font-size="12" textLength="47" lengthAdjust="spacingAndGlyphs" fill="#000000">キャンセル</text>
+<rect x="139.5" y="355.5" width="90" height="19" rx="3.5" fill="#fdfdfd" stroke="#d0d0d0" stroke-width="1"/>
+<line x1="142" y1="374.5" x2="227" y2="374.5" stroke="#bababa"/>
+<text x="159" y="370" font-size="12" textLength="50" lengthAdjust="spacingAndGlyphs" fill="#000000">ディスク(U)</text>
+<rect x="315.5" y="355.5" width="71" height="19" rx="3.5" fill="#fdfdfd" stroke="#0078d4" stroke-width="1"/>
+<line x1="318" y1="374.5" x2="384" y2="374.5" stroke="#006bbe"/>
+<text x="332" y="370" font-size="12" textLength="38" lengthAdjust="spacingAndGlyphs" fill="#000000">次へ(N)</text>
+<rect x="57.5" y="355.5" width="71" height="19" rx="3.5" fill="#fdfdfd" stroke="#d0d0d0" stroke-width="1"/>
+<line x1="60" y1="374.5" x2="126" y2="374.5" stroke="#bababa"/>
+<text x="69" y="370" font-size="12" textLength="47" lengthAdjust="spacingAndGlyphs" fill="#000000">リセット(S)</text>
+<rect x="33.5" y="130.5" width="232" height="152" fill="#ffffff" stroke="#828790" stroke-width="1"/>
+<line x1="35" y1="132.5" x2="263" y2="132.5" stroke="#696969"/>
+<line x1="35.5" y1="132" x2="35.5" y2="280" stroke="#696969"/>
+<line x1="35" y1="280.5" x2="264" y2="280.5" stroke="#e3e3e3"/>
+<line x1="263.5" y1="132" x2="263.5" y2="281" stroke="#e3e3e3"/>
+<clipPath id="clip-Tree"><rect x="36" y="133" width="227" height="147"/></clipPath><g clip-path="url(#clip-Tree)">
+<line x1="55.5" y1="141.5" x2="74" y2="141.5" stroke="#a0a0a0" stroke-dasharray="1 1"/>
+<line x1="91.5" y1="149" x2="91.5" y2="173.5" stroke="#a0a0a0" stroke-dasharray="1 1"/>
+<line x1="91.5" y1="157.5" x2="109" y2="157.5" stroke="#a0a0a0" stroke-dasharray="1 1"/>
+<line x1="91.5" y1="173.5" x2="109" y2="173.5" stroke="#a0a0a0" stroke-dasharray="1 1"/>
+<line x1="55.5" y1="189.5" x2="74" y2="189.5" stroke="#a0a0a0" stroke-dasharray="1 1"/>
+<line x1="55.5" y1="141.5" x2="55.5" y2="189.5" stroke="#a0a0a0" stroke-dasharray="1 1"/>
+<rect x="51.5" y="137.5" width="8" height="8" fill="#ffffff" stroke="#919191" stroke-width="1"/>
+<line x1="53.5" y1="141.5" x2="58.5" y2="141.5" stroke="#3f3f3f"/>
+<rect x="74" y="133" width="32" height="16" fill="#c0c0c0"/>
+<line x1="74" y1="133.5" x2="106" y2="133.5" stroke="#808080"/>
+<line x1="74.5" y1="133" x2="74.5" y2="149" stroke="#808080"/>
+<line x1="74" y1="147.5" x2="106" y2="147.5" stroke="#808080"/>
+<line x1="104.5" y1="133" x2="104.5" y2="149" stroke="#808080"/>
+<rect x="77.5" y="137.5" width="14" height="8" rx="1.5" fill="#c0c0c0" stroke="#808080" stroke-width="1"/>
+<line x1="79" y1="139.5" x2="90" y2="139.5" stroke="#ffffff"/>
+<line x1="78" y1="145.5" x2="91" y2="145.5" stroke="#000000"/>
+<rect x="88" y="140" width="1" height="1" fill="#008000"/>
+<path d="M96 140 h5 l-2.5 3 z" fill="#000000"/>
+<rect x="109" y="133" width="131" height="15" fill="#0078d7"/>
+<text x="111" y="144" font-size="12" textLength="127" lengthAdjust="spacingAndGlyphs" fill="#ffffff">ショーケース アプリケーション</text>
+<line x1="109" y1="164.5" x2="141" y2="164.5" stroke="#808080"/>
+<line x1="140.5" y1="149" x2="140.5" y2="165" stroke="#808080"/>
+<rect x="112.5" y="153.5" width="14" height="8" rx="1.5" fill="#c0c0c0" stroke="#808080" stroke-width="1"/>
+<line x1="114" y1="155.5" x2="125" y2="155.5" stroke="#ffffff"/>
+<line x1="113" y1="161.5" x2="126" y2="161.5" stroke="#000000"/>
+<rect x="123" y="156" width="1" height="1" fill="#008000"/>
+<path d="M131 156 h5 l-2.5 3 z" fill="#000000"/>
+<text x="146" y="160" font-size="12" textLength="52" lengthAdjust="spacingAndGlyphs" fill="#000000">ドキュメント</text>
+<line x1="109" y1="180.5" x2="141" y2="180.5" stroke="#808080"/>
+<line x1="140.5" y1="165" x2="140.5" y2="181" stroke="#808080"/>
+<path d="M115 169 l8 8 M123 169 l-8 8" stroke="#a00000" stroke-width="2"/>
+<path d="M131 172 h5 l-2.5 3 z" fill="#000000"/>
+<text x="146" y="176" font-size="12" textLength="38" lengthAdjust="spacingAndGlyphs" fill="#000000">サンプル</text>
+<line x1="74" y1="196.5" x2="106" y2="196.5" stroke="#808080"/>
+<line x1="105.5" y1="181" x2="105.5" y2="197" stroke="#808080"/>
+<rect x="77.5" y="185.5" width="14" height="8" rx="1.5" fill="#c0c0c0" stroke="#808080" stroke-width="1"/>
+<line x1="79" y1="187.5" x2="90" y2="187.5" stroke="#ffffff"/>
+<line x1="78" y1="193.5" x2="91" y2="193.5" stroke="#000000"/>
+<rect x="88" y="188" width="1" height="1" fill="#008000"/>
+<path d="M96 188 h5 l-2.5 3 z" fill="#000000"/>
+<text x="111" y="192" font-size="12" textLength="94" lengthAdjust="spacingAndGlyphs" fill="#000000">コマンドライン ツール</text>
+</g>
+<text x="33" y="70" font-size="12" textLength="137" lengthAdjust="spacingAndGlyphs" fill="#000000">入れる機能を決めてください。</text>
+<text x="286" y="146" font-size="12" textLength="181" lengthAdjust="spacingAndGlyphs" fill="#000000">プログラム本体です。常にインストールさ</text>
+<text x="286" y="158" font-size="12" textLength="38" lengthAdjust="spacingAndGlyphs" fill="#000000">れます。</text>
+<text x="286" y="216" font-size="12" textLength="181" lengthAdjust="spacingAndGlyphs" fill="#000000">4KB 使います。部品は 2 個中 1 個を</text>
+<text x="286" y="228" font-size="12" textLength="133" lengthAdjust="spacingAndGlyphs" fill="#000000">選んでいて、4KB 使います。</text>
+<text x="33" y="109" font-size="12" textLength="338" lengthAdjust="spacingAndGlyphs" fill="#000000">機能のアイコンのメニューで、入れるか、外すか、どう動かすかを選べます。</text>
+<text x="20" y="49" font-size="13" font-weight="bold" textLength="68" lengthAdjust="spacingAndGlyphs" fill="#000000">機能の選択</text>
+</svg>

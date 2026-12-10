@@ -1,0 +1,73 @@
+{
+  "version": 6,
+  "configurePresets": [
+    {
+      "name": "x64",
+      "displayName": "x64 (Visual Studio)",
+      "binaryDir": "${sourceDir}/build/x64",
+      "architecture": { "value": "x64", "strategy": "set" }
+    },
+    {
+      "name": "x86",
+      "displayName": "x86 (Visual Studio) - builds the 32-bit CA host (kompou itself: x86-all-hosts)",
+      "binaryDir": "${sourceDir}/build/x86",
+      "architecture": { "value": "Win32", "strategy": "set" },
+      "cacheVariables": { "KOMPOU_BUILD_TESTS": "OFF" }
+    },
+    {
+      "name": "arm64",
+      "displayName": "ARM64 (Visual Studio) - builds the ARM64 CA host (kompou itself: arm64-all-hosts)",
+      "description": "Needs the MSVC ARM64 build tools on an x64 PC. Tests are off: the binaries cannot run on an x64 host.",
+      "binaryDir": "${sourceDir}/build/arm64",
+      "architecture": { "value": "ARM64", "strategy": "set" },
+      "cacheVariables": { "KOMPOU_BUILD_TESTS": "OFF" }
+    },
+    {
+      "name": "x64-all-hosts",
+      "displayName": "x64 with the x86 and ARM64 CA hosts embedded",
+      "description": "Build the x86-release and arm64-release presets first.",
+      "inherits": "x64",
+      "cacheVariables": {
+        "KOMPOU_CAHOST_X86": "${sourceDir}/build/x86/cahost/Release/kompou-cahost-x86.dll",
+        "KOMPOU_CAHOST_ARM64": "${sourceDir}/build/arm64/cahost/Release/kompou-cahost-arm64.dll"
+      }
+    },
+    {
+      "name": "x86-all-hosts",
+      "displayName": "x86 kompou and kompou-gui with the x64 and ARM64 CA hosts embedded",
+      "description": "The 32-bit kompou.exe and kompou-gui.exe, in the same tree as the x86 preset. Build the x64-all-hosts-release and arm64-release presets first.",
+      "inherits": "x86",
+      "cacheVariables": {
+        "KOMPOU_BUILD_TESTS": "ON",
+        "KOMPOU_CAHOST_X64": "${sourceDir}/build/x64/cahost/Release/kompou-cahost-x64.dll",
+        "KOMPOU_CAHOST_ARM64": "${sourceDir}/build/arm64/cahost/Release/kompou-cahost-arm64.dll"
+      }
+    },
+    {
+      "name": "arm64-all-hosts",
+      "displayName": "ARM64 kompou and kompou-gui with the x64 and x86 CA hosts embedded",
+      "description": "The native ARM64 kompou.exe and kompou-gui.exe, in the same tree as the arm64 preset. Build the x86-release and x64-all-hosts-release presets first. The tests are built too; they run only on an Arm64 PC.",
+      "inherits": "arm64",
+      "cacheVariables": {
+        "KOMPOU_BUILD_TESTS": "ON",
+        "KOMPOU_CAHOST_X64": "${sourceDir}/build/x64/cahost/Release/kompou-cahost-x64.dll",
+        "KOMPOU_CAHOST_X86": "${sourceDir}/build/x86/cahost/Release/kompou-cahost-x86.dll"
+      }
+    }
+  ],
+  "buildPresets": [
+    { "name": "x64-release", "configurePreset": "x64", "configuration": "Release" },
+    { "name": "x64-debug", "configurePreset": "x64", "configuration": "Debug" },
+    { "name": "x86-release", "configurePreset": "x86", "configuration": "Release", "targets": ["kompou_cahost"] },
+    { "name": "arm64-release", "configurePreset": "arm64", "configuration": "Release", "targets": ["kompou_cahost"] },
+    { "name": "x64-all-hosts-release", "configurePreset": "x64-all-hosts", "configuration": "Release" },
+    { "name": "x86-all-hosts-release", "configurePreset": "x86-all-hosts", "configuration": "Release" },
+    { "name": "arm64-all-hosts-release", "configurePreset": "arm64-all-hosts", "configuration": "Release" }
+  ],
+  "testPresets": [
+    { "name": "x64-release", "configurePreset": "x64", "configuration": "Release", "output": { "outputOnFailure": true } },
+    { "name": "x64-all-hosts-release", "configurePreset": "x64-all-hosts", "configuration": "Release", "output": { "outputOnFailure": true } },
+    { "name": "x86-all-hosts-release", "configurePreset": "x86-all-hosts", "configuration": "Release", "output": { "outputOnFailure": true } },
+    { "name": "arm64-all-hosts-release", "configurePreset": "arm64-all-hosts", "configuration": "Release", "output": { "outputOnFailure": true } }
+  ]
+}

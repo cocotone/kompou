@@ -1,0 +1,3 @@
+Kompou Lokalisierungsbeispiel
+
+Dieses Paket wurde für de-DE gebaut.

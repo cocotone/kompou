@@ -1,0 +1,65 @@
+diff --git a/src/internal/propset.rs b/src/internal/propset.rs
+index d90d988..b794e6f 100644
+--- a/src/internal/propset.rs
++++ b/src/internal/propset.rs
+@@ -137,14 +137,18 @@ impl PropertyValue {
+ 
+     /// Returns the number of bytes, including any padding bytes, that will be
+     /// written by the `write()` method.  Always returns a multiple of four.
+-    fn size_including_padding(&self) -> u32 {
++    fn size_including_padding(&self, codepage: CodePage) -> u32 {
+         match self {
+             Self::Empty => 4,
+             Self::Null => 4,
+             Self::I1(_) => 8,
+             Self::I2(_) => 8,
+             Self::I4(_) => 8,
+-            Self::LpStr(string) => ((12 + string.len() as u32) >> 2) << 2,
++            // The length written is that of the string in the property set's
++            // codepage, not of its UTF-8 form.
++            Self::LpStr(string) => {
++                ((12 + codepage.encode(string.as_str()).len() as u32) >> 2) << 2
++            }
+             Self::FileTime(_) => 12,
+         }
+     }
+@@ -330,7 +334,7 @@ impl PropertySet {
+         let mut property_offsets: Vec<u32> = Vec::new();
+         for value in self.properties.values() {
+             property_offsets.push(section_size);
+-            section_size += value.size_including_padding();
++            section_size += value.size_including_padding(self.codepage);
+         }
+         writer.write_u32::<LittleEndian>(section_size)?;
+         writer.write_u32::<LittleEndian>(num_properties)?;
+@@ -490,18 +494,20 @@ mod tests {
+             PropertyValue::LpStr("".to_string()),
+             PropertyValue::LpStr("foo".to_string()),
+             PropertyValue::LpStr("foobar".to_string()),
++            PropertyValue::LpStr("\u{65e5}\u{672c}\u{8a9e}".to_string()),
+             PropertyValue::FileTime(sat_2017_mar_18_at_18_46_36_gmt),
+         ];
+-        let codepage = CodePage::Utf8;
+-        for value in values {
+-            let mut output = Vec::<u8>::new();
+-            value.write(&mut output, codepage).unwrap();
+-            let parsed =
+-                PropertyValue::read(&output as &[u8], codepage).unwrap();
+-            assert_eq!(parsed, *value);
+-            let expected_size = value.size_including_padding();
+-            assert_eq!(output.len() as u32, expected_size);
+-            assert_eq!(expected_size % 4, 0);
++        for codepage in [CodePage::Utf8, CodePage::Windows932] {
++            for value in values {
++                let mut output = Vec::<u8>::new();
++                value.write(&mut output, codepage).unwrap();
++                let parsed =
++                    PropertyValue::read(&output as &[u8], codepage).unwrap();
++                assert_eq!(parsed, *value);
++                let expected_size = value.size_including_padding(codepage);
++                assert_eq!(output.len() as u32, expected_size);
++                assert_eq!(expected_size % 4, 0);
++            }
+         }
+     }
+ 

@@ -1,0 +1,26 @@
+{
+  "version": 6,
+  "cmakeMinimumRequired": { "major": 3, "minor": 25, "patch": 0 },
+  "configurePresets": [
+    {
+      "name": "macos-gnome",
+      "displayName": "macos, gnome backend (Release)",
+      "binaryDir": "${sourceDir}/../../../build/macos-gnome",
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "Release" }
+    },
+    {
+      "name": "macos-gnome-debug",
+      "displayName": "macos, gnome backend (Debug)",
+      "binaryDir": "${sourceDir}/../../../build/macos-gnome-debug",
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "Debug" }
+    }
+  ],
+  "buildPresets": [
+    { "name": "macos-gnome", "configurePreset": "macos-gnome" },
+    { "name": "macos-gnome-debug", "configurePreset": "macos-gnome-debug" }
+  ],
+  "testPresets": [
+    { "name": "macos-gnome", "configurePreset": "macos-gnome", "output": { "outputOnFailure": true } },
+    { "name": "macos-gnome-debug", "configurePreset": "macos-gnome-debug", "output": { "outputOnFailure": true } }
+  ]
+}

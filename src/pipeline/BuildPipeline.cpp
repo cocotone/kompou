@@ -1,0 +1,388 @@
+#include "pipeline/BuildPipeline.h"
+
+#include "core/Process.h"
+#include "core/Text.h"
+#include "frontend/Frontend.h"
+#include "ir/FromJson.h"
+#include "ir/Localization.h"
+#include "lint/Lint.h"
+#include "msi/Build.h"
+#include "msi/Compare.h"
+#include "msi/Dump.h"
+#include "msi/Lower.h"
+#include "msi/Preview.h"
+#include "msi/Validate.h"
+#include "sign/Config.h"
+#include "sign/Package.h"
+#include "sign/Signer.h"
+#include "sign/Stage.h"
+
+#include <choc/text/choc_JSON.h>
+
+#include <windows.h>
+
+#include <atomic>
+#include <cstdlib>
+#include <filesystem>
+#include <fstream>
+
+namespace fs = std::filesystem;
+
+namespace kompou::pipeline {
+
+namespace {
+
+/// The CA host DLLs are embedded in kompou.exe and kompou-gui.exe as RCDATA resources
+/// (see src/CMakeLists.txt).
+std::string extractEmbeddedCaHost(ir::Platform platform, const fs::path& dir) {
+    const char* arch = platform == ir::Platform::X86 ? "x86" : platform == ir::Platform::Arm64 ? "arm64" : "x64";
+    const wchar_t* name = platform == ir::Platform::X86     ? L"KOMPOU_CAHOST_X86"
+                          : platform == ir::Platform::Arm64 ? L"KOMPOU_CAHOST_ARM64"
+                                                            : L"KOMPOU_CAHOST_X64";
+    HRSRC res = FindResourceW(nullptr, name, MAKEINTRESOURCEW(10) /*RT_RCDATA*/);
+    if (!res) return {};
+    HGLOBAL h = LoadResource(nullptr, res);
+    DWORD size = SizeofResource(nullptr, res);
+    const void* data = LockResource(h);
+    if (!data || !size) return {};
+    auto path = dir / (std::string("kompou-cahost-") + arch + ".dll");
+    std::ofstream f(path, std::ios::binary);
+    f.write(static_cast<const char*>(data), size);
+    return path.u8string();
+}
+
+/// The protocol version of a CA host DLL (its KOMPOU_CAHOST_PROTOCOL resource; 0 = older than
+/// protocol 2, which introduced the resource). Reads resources only: works for every architecture.
+int caHostProtocol(const fs::path& dll) {
+    HMODULE m = LoadLibraryExW(dll.wstring().c_str(), nullptr, LOAD_LIBRARY_AS_DATAFILE | LOAD_LIBRARY_AS_IMAGE_RESOURCE);
+    if (!m) return 0;
+    int version = 0;
+    if (HRSRC res = FindResourceW(m, L"KOMPOU_CAHOST_PROTOCOL", MAKEINTRESOURCEW(10) /*RT_RCDATA*/)) {
+        HGLOBAL h = LoadResource(m, res);
+        const char* data = h ? static_cast<const char*>(LockResource(h)) : nullptr;
+        if (data) version = std::atoi(std::string(data, SizeofResource(m, res)).c_str());
+    }
+    FreeLibrary(m);
+    return version;
+}
+
+/// Embeds the code of the package's deferred, rollback and commit script actions in `dll` (a
+/// private copy of the CA host) as the RCDATA resource KOMPOU_DEFERRED_SCRIPTS: a JSON object
+/// action id -> bundled code. Those actions may run as LocalSystem, so the host takes their code
+/// from this resource (part of the package) and never from CustomActionData (cahost/CaHost.cpp).
+bool embedDeferredScripts(const ir::Package& pkg, const fs::path& dll, Diagnostics& d) {
+    auto scripts = choc::value::createObject("DeferredScripts");
+    bool any = false;
+    for (auto& ca : pkg.customActions)
+        if (ca.execute != "immediate") {
+            scripts.addMember(ca.id, ca.bundledCode);
+            any = true;
+        }
+    if (!any) return true;
+    if (caHostProtocol(dll) < 4) {
+        d.error("KOMPOU0212", "customActions",
+                "the CA host DLL is too old for the deferred script actions of this kompou version",
+                "Use the host DLL of this kompou version: omit --cahost to use the embedded one, or rebuild\n"
+                "kompou-cahost-<arch>.dll from the same source tree (docs/build.md).");
+        return false;
+    }
+    auto json = choc::json::toString(scripts);
+    auto fail = [&](const std::string& step, DWORD error) {
+        d.error("KOMPOU0211", "customActions",
+                "could not embed the deferred custom action scripts in the CA host DLL (" + step + ", error " +
+                    std::to_string(error) + ")",
+                "Check that the host DLL (--cahost) is a valid, writable PE file and that no other process locks the work folder.");
+        return false;
+    };
+    HANDLE h = BeginUpdateResourceW(dll.wstring().c_str(), FALSE);
+    if (!h) return fail("BeginUpdateResource", GetLastError());
+    if (!UpdateResourceW(h, MAKEINTRESOURCEW(10) /*RT_RCDATA*/, L"KOMPOU_DEFERRED_SCRIPTS",
+                         MAKELANGID(LANG_NEUTRAL, SUBLANG_NEUTRAL), json.data(), DWORD(json.size()))) {
+        DWORD error = GetLastError();
+        EndUpdateResourceW(h, TRUE);
+        return fail("UpdateResource", error);
+    }
+    if (!EndUpdateResourceW(h, FALSE)) return fail("EndUpdateResource", GetLastError());
+    return true;
+}
+
+/// Embeds the settings of the package's native actions (firewall rules, configuration edits,
+/// scheduled tasks, programs to close) in `dll` as the RCDATA resource KOMPOU_NATIVE. The deferred
+/// actions take every setting without a [reference] from there (cahost/Native.cpp).
+bool embedNativeSettings(const ir::Package& pkg, const fs::path& dll, Diagnostics& d) {
+    if (pkg.native.empty()) return true;
+    if (caHostProtocol(dll) < 4) {
+        d.error("KOMPOU0212", pkg.native.front().where,
+                "the CA host DLL is too old for firewall rules, configuration edits, scheduled tasks and closeApplications",
+                "Use the host DLL of this kompou version: omit --cahost to use the embedded one, or rebuild\n"
+                "kompou-cahost-<arch>.dll from the same source tree (docs/build.md).");
+        return false;
+    }
+    auto entries = choc::value::createObject("");
+    for (auto& e : pkg.native) {
+        if (entries.hasObjectMember(e.id)) continue;  // reported by the lowering step (KOMPOU1601)
+        auto x = choc::value::createObject("");
+        x.addMember("kind", e.kind);
+        x.addMember("spec", choc::json::parse(e.spec));
+        auto formatted = choc::value::createEmptyArray();
+        for (auto& f : e.formatted) formatted.addArrayElement(f);
+        x.addMember("formatted", formatted);
+        entries.addMember(e.id, x);
+    }
+    auto root = choc::value::createObject("");
+    root.addMember("entries", entries);
+    auto json = choc::json::toString(root);
+    auto fail = [&](const std::string& step, DWORD error) {
+        d.error("KOMPOU0211", pkg.native.front().where,
+                "could not embed the native action settings in the CA host DLL (" + step + ", error " + std::to_string(error) + ")",
+                "Check that the host DLL (--cahost) is a valid, writable PE file and that no other process locks the work folder.");
+        return false;
+    };
+    HANDLE h = BeginUpdateResourceW(dll.wstring().c_str(), FALSE);
+    if (!h) return fail("BeginUpdateResource", GetLastError());
+    if (!UpdateResourceW(h, MAKEINTRESOURCEW(10) /*RT_RCDATA*/, L"KOMPOU_NATIVE", MAKELANGID(LANG_NEUTRAL, SUBLANG_NEUTRAL),
+                         json.data(), DWORD(json.size()))) {
+        DWORD error = GetLastError();
+        EndUpdateResourceW(h, TRUE);
+        return fail("UpdateResource", error);
+    }
+    if (!EndUpdateResourceW(h, FALSE)) return fail("EndUpdateResource", GetLastError());
+    return true;
+}
+
+bool writeText(const std::string& path, const std::string& text) {
+    auto p = fs::u8path(path);
+    std::error_code ec;
+    if (p.has_parent_path()) fs::create_directories(p.parent_path(), ec);
+    std::ofstream f(p, std::ios::binary);
+    f << text;
+    return bool(f);
+}
+
+} // namespace
+
+BuildResult runBuild(const BuildRequest& request, Diagnostics& d, const Log& log) {
+    BuildResult result;
+    std::error_code ec;
+    auto entryPath = fs::absolute(fs::u8path(request.entry), ec);
+
+    frontend::Options fo;
+    fo.entry = entryPath.u8string();
+    fo.esbuildPath = request.esbuildPath;
+    std::string defJson;
+    if (!frontend::evaluateDefinition(fo, defJson, d)) return result;
+
+    // The culture of this build and its strings file; loc("Id") texts are replaced in the
+    // evaluated definition.
+    ir::Culture culture;
+    if (!ir::resolveCulture(request.culture, defJson, culture, d)) return result;
+    result.culture = culture.name;
+    std::string stringsDir = request.stringsDir.empty()
+                                 ? (entryPath.parent_path() / "strings").u8string()
+                                 : fs::absolute(fs::u8path(request.stringsDir), ec).u8string();
+    ir::StringFile strings;
+    if (!ir::loadStringFile(stringsDir, culture, strings, d)) return result;
+    std::vector<ir::LocUse> locUses;
+    if (!ir::substituteLoc(defJson, culture, strings, stringsDir, locUses, d)) return result;
+    if (culture.requested || !strings.path.empty())
+        log("culture " + culture.name + (strings.path.empty() ? std::string() : " (" + strings.path + ")"));
+
+    BuildRequest req = request;
+    for (auto* p : {&req.outputPath, &req.dumpTablesPath, &req.dumpIrPath, &req.baselinePath})
+        *p = replaceAll(*p, "{culture}", culture.name);
+
+    if (!req.dumpIrPath.empty()) {
+        std::string text = defJson;
+        try {
+            text = choc::json::toString(choc::json::parse(defJson), true) + "\n";
+        } catch (...) {
+        }
+        if (!writeText(req.dumpIrPath, text)) {
+            d.error("KOMPOU4007", "--dump-ir", "could not write " + req.dumpIrPath, "Check the --dump-ir path.");
+            return result;
+        }
+        log("wrote " + req.dumpIrPath);
+    }
+
+    ir::Package pkg;
+    if (!ir::packageFromJson(defJson, entryPath.parent_path().u8string(), pkg, d)) return result;
+    ir::applyCulture(pkg, culture, strings, locUses, d);
+    if (!frontend::bundleCustomActions(pkg, fo, d)) return result;
+    lint::run(pkg, d);
+
+    // A private work folder per build (the GUI can build several times in one process).
+    static std::atomic<unsigned> counter{0};
+    auto work = fs::temp_directory_path() /
+                ("kompou-cahost-" + std::to_string(GetCurrentProcessId()) + "-" + std::to_string(++counter));
+    fs::create_directories(work, ec);
+    struct Cleanup {
+        fs::path p;
+        ~Cleanup() {
+            std::error_code e;
+            fs::remove_all(p, e);
+        }
+    } cleanup{work};
+
+    msi::BuildOptions bo;
+    std::string defaultOut = (entryPath.parent_path() / (entryPath.stem().u8string() + ".msi")).u8string();
+    bo.outputPath = fs::absolute(fs::u8path(req.outputPath.empty() ? defaultOut : req.outputPath), ec).u8string();
+    bo.dumpTablesPath = req.dumpTablesPath;
+
+    // The private copy of the CA host: the deferred scripts and native settings are embedded in it, then it is
+    // signed with the payload, and then it is stored in the Binary table.
+    std::string caHost;
+    if (!pkg.customActions.empty() || !pkg.native.empty()) {
+        caHost = req.caHostDll;
+        if (caHost.empty()) caHost = extractEmbeddedCaHost(pkg.product.platform, work);
+        // A missing DLL is reported by the lowering step (KOMPOU1300).
+        if (!caHost.empty() && fs::is_regular_file(fs::u8path(caHost), ec)) {
+            auto copy = work / "cahost.dll";
+            fs::copy_file(fs::u8path(caHost), copy, fs::copy_options::overwrite_existing, ec);
+            if (ec) {
+                d.error("KOMPOU0211", "customActions", "could not copy the CA host DLL: " + ec.message(),
+                        "Check the --cahost path and the temp folder.");
+                return result;
+            }
+            fs::permissions(copy, fs::perms::owner_write, fs::perm_options::add, ec);  // a read-only --cahost
+            caHost = copy.u8string();
+            if (!embedDeferredScripts(pkg, copy, d)) return result;
+            if (!embedNativeSettings(pkg, copy, d)) return result;
+        }
+    }
+
+    // Code signing (src/sign): payload -> cabinets and package -> the package itself, in this order. Signing
+    // a file inside a finished package would break the package.
+    sign::Config config;
+    sign::Secrets secrets;
+    std::unique_ptr<sign::Signer> signer;
+    sign::Stage stage;
+    bool staged = false, cabinetsSigned = false;
+    if (!req.signingConfig.empty() && !req.stageOnly) {
+        if (!sign::loadConfig(req.signingConfig, config, d)) return result;
+        if (config.timestamp.none)
+            d.warning("KOMPOU0405", "signing.json.timestamp", "the signatures get no timestamp",
+                      "Without a timestamp a signature stops being valid when the certificate expires. Use \"timestamp\": \"none\"\n"
+                      "for test builds only, and give timestamp servers for releases.");
+    }
+    auto makeSigner = [&] {
+        sign::SignerOptions so;
+        so.log = log;
+        so.workDir = work.u8string();
+        signer = sign::makeSigner(config, secrets, so, d);
+        return signer != nullptr;
+    };
+    if (!req.payloadDir.empty()) {
+        if (!sign::readStage(req.payloadDir, stage, d) || !sign::applyStage(pkg, stage, caHost, d)) return result;
+        staged = true;
+        log("using the signed payload in " + stage.dir);
+        if (!req.signingConfig.empty() && !makeSigner()) return result;
+    } else if (!req.signingConfig.empty() || req.stageOnly || req.dryRun) {
+        // Errors of the definition first: nothing is signed (or staged for signing) for a package that cannot be built.
+        if (d.hasErrors()) return result;
+        {
+            Diagnostics check;
+            msi::LowerOptions lo;
+            lo.workDir = (work / "check").u8string();
+            lo.caHostDll = caHost;
+            fs::create_directories(fs::u8path(lo.workDir), ec);
+            msi::LowerResult lr;
+            bool lowered = msi::lower(pkg, lo, lr, check);
+            if (!lowered || check.hasErrors()) {
+                for (auto& x : check.items)
+                    if (x.severity == Severity::Error) d.add(x);
+                return result;
+            }
+        }
+        std::string dir = req.stagingDir.empty() ? (work / "staging").u8string() : req.stagingDir;
+        if (!sign::prepareStage(pkg, caHost, dir, req.dryRun, stage, d)) return result;
+        sign::logPlan(stage, log);
+        if (req.dryRun) {
+            log(std::string("  then: ") + (pkg.media.layout == "external" ? "the external cabinets, then " : "") + "the package " +
+                bo.outputPath + " (msi)");
+            return result;
+        }
+        if (req.stageOnly) {
+            log("staged the payload in " + stage.dir + "; next: kompou sign --stage payload \"" + stage.dir + "\" --signing <signing.json>");
+            return result;
+        }
+        if (!makeSigner()) return result;
+        if (!sign::signPayload(stage, *signer, config, secrets, d, log)) return result;
+        if (!sign::applyStage(pkg, stage, caHost, d)) return result;
+        staged = true;
+    }
+    if (signer)
+        bo.beforeWrite = [&](const std::vector<std::string>& cabinets, msi::Database& db) {
+            cabinetsSigned = true;
+            return sign::signCabinetsBeforeWrite(cabinets, db, *signer, stage.policy, work.u8string(), d, log);
+        };
+
+    bo.caHostDll = caHost;
+    std::vector<std::string> extra;
+    bo.extraOutputs = &extra;
+    if (!msi::buildMsi(pkg, bo, d)) return result;
+
+    result.built = true;
+    result.outputPath = bo.outputPath;
+    result.components = pkg.components.size();
+    for (auto& c : pkg.components) result.files += c.files.size();
+    log("built " + bo.outputPath + " (" + std::to_string(result.components) + " components, " +
+        std::to_string(result.files) + " files)");
+    if (!extra.empty()) {
+        // External cabinets or an uncompressed layout: the package needs these files.
+        bool cabs = pkg.media.layout == "external";
+        log("wrote " + std::to_string(extra.size()) + (cabs ? " cabinet(s)" : " file(s) of the uncompressed layout") +
+            " next to the package" + (cabs ? ": " + [&] {
+                std::string names;
+                for (auto& x : extra) names += (names.empty() ? "" : ", ") + fs::u8path(x).filename().u8string();
+                return names;
+            }() : std::string()));
+    }
+    if (!bo.dumpTablesPath.empty()) log("wrote " + bo.dumpTablesPath);
+
+    if (!req.baselinePath.empty()) {
+        try {
+            auto previous = msi::readSnapshot(req.baselinePath);
+            auto current = msi::readSnapshot(bo.outputPath);
+            Diagnostics upgrade;
+            msi::checkUpgrade(previous, current, upgrade);
+            log("baseline check against " + req.baselinePath + ": " + std::to_string(upgrade.count(Severity::Error)) +
+                " error(s), " + std::to_string(upgrade.count(Severity::Warning)) + " warning(s)");
+            for (auto& x : upgrade.items) d.add(x);
+        } catch (const FatalError& e) {
+            d.add(e.diag);
+        }
+    }
+
+    // Dialog layout: the first control, bitmaps over controls and texts that do not fit (with the
+    // fonts of this machine, as `kompou preview` draws them).
+    try {
+        for (auto& issue : msi::checkDialogs(bo.outputPath))
+            d.warning(issue.code, issue.dialog + "." + issue.control, issue.message, issue.fix);
+    } catch (const FatalError& e) {
+        d.add(e.diag);
+    }
+
+    if (req.validate) {
+        auto cub = msi::locateDariceCub(req.cubPath, d);
+        if (!cub.empty()) {
+            try {
+                auto msgs = msi::runIceValidation(bo.outputPath, cub);
+                Diagnostics ice;
+                msi::iceToDiagnostics(msgs, ice);
+                log("ICE validation: " + std::to_string(ice.count(Severity::Error)) + " error(s), " +
+                    std::to_string(ice.count(Severity::Warning)) + " warning(s)");
+                for (auto& x : ice.items) d.add(x);
+            } catch (const FatalError& e) {
+                d.add(e.diag);
+            }
+        }
+    }
+    // Sign last: signing adds a digital signature stream to the package.
+    if (signer && !d.hasErrors())
+        sign::signPackage(bo.outputPath, staged ? &stage : nullptr, stage.policy, *signer, config, secrets, cabinetsSigned, d, log);
+    else if (staged && !d.hasErrors())
+        log("next: kompou sign --stage msi \"" + bo.outputPath + "\" --payload \"" + stage.dir + "\" --signing <signing.json>");
+    return result;
+}
+
+} // namespace kompou::pipeline

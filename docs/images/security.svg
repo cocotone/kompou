@@ -1,0 +1,86 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 470" width="960" height="470" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="13">
+  <title>The security model of Kompou: build time, the package, install time</title>
+  <style>
+    text { white-space: pre; }
+    .n { font-size: 14px; font-weight: 600; fill: #1d2733; }
+    .s { font-size: 11.5px; fill: #5b6775; }
+    .c { font-family: Consolas, 'Cascadia Mono', monospace; font-size: 12px; fill: #1d2733; }
+    .cw { font-family: Consolas, 'Cascadia Mono', monospace; font-size: 12px; fill: #ffffff; }
+    .h { font-size: 13px; font-weight: 700; fill: #1d2733; }
+    .k { font-size: 11px; font-weight: 700; fill: #5b6775; letter-spacing: 0.06em; }
+    .line { fill: none; stroke: #6b7785; stroke-width: 1.6; }
+    .dash { fill: none; stroke: #6b7785; stroke-width: 1.4; stroke-dasharray: 5 4; }
+  </style>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#6b7785"/>
+    </marker>
+  </defs>
+  <rect width="960" height="470" rx="14" fill="#ffffff"/>
+  <text x="30" y="38" font-size="18" font-weight="700" fill="#1d2733">Where Kompou draws the lines</text>
+  <rect x="30" y="64" width="280" height="370" rx="12" fill="#f7f8fa" stroke="#dde1e5"/>
+  <text class="k" x="44" y="86">BUILD (your PC or CI)</text>
+  <rect x="330" y="64" width="280" height="370" rx="12" fill="#f7f8fa" stroke="#dde1e5"/>
+  <text class="k" x="344" y="86">THE PACKAGE</text>
+  <rect x="630" y="64" width="300" height="370" rx="12" fill="#f7f8fa" stroke="#dde1e5"/>
+  <text class="k" x="644" y="86">INSTALL (the user's PC)</text>
+  <rect x="44" y="100" width="252" height="92" rx="10" fill="#e7f0fa" stroke="#2f6fb3" stroke-width="1.4"/>
+  <text class="n" x="58" y="126">installer.ts in QuickJS</text>
+  <text class="s" x="58" y="146">no network, no processes; files</text>
+  <text class="s" x="58" y="161">only by importDirectory() and</text>
+  <text class="s" x="58" y="176">importRegFile(): still code you run</text>
+  <rect x="44" y="206" width="252" height="92" rx="10" fill="#e7f0fa" stroke="#2f6fb3" stroke-width="1.4"/>
+  <text class="n" x="58" y="232">custom action lint (LINT-CA)</text>
+  <text class="s" x="58" y="252">a warning when a standard table</text>
+  <text class="s" x="58" y="267">does the job: rollback, repair and</text>
+  <text class="s" x="58" y="282">uninstall then come for free</text>
+  <rect x="44" y="312" width="252" height="104" rx="10" fill="#e7f0fa" stroke="#2f6fb3" stroke-width="1.4"/>
+  <text class="n" x="58" y="338">--signing signing.json</text>
+  <text class="s" x="58" y="358">signs the payload, the CA host</text>
+  <text class="s" x="58" y="373">(scripts inside), cabinets and</text>
+  <text class="s" x="58" y="388">the .msi; no secret in the file</text>
+  <rect x="344" y="100" width="252" height="120" rx="10" fill="#e3f4ee" stroke="#2e8b6e" stroke-width="1.4"/>
+  <text class="n" x="358" y="126">the package's host DLL</text>
+  <text class="s" x="358" y="146">deferred scripts and native settings</text>
+  <text class="s" x="358" y="161">are built into its own copy; it has</text>
+  <text class="s" x="358" y="176">no file, network or process</text>
+  <text class="s" x="358" y="191">functions for scripts</text>
+  <rect x="344" y="234" width="252" height="92" rx="10" fill="#e3f4ee" stroke="#2e8b6e" stroke-width="1.4"/>
+  <text class="n" x="358" y="260">CustomActionData</text>
+  <text class="s" x="358" y="280">names the action and carries its</text>
+  <text class="s" x="358" y="295">data, never code; Windows Installer</text>
+  <text class="s" x="358" y="310">formats it itself (Type 51)</text>
+  <rect x="344" y="340" width="252" height="76" rx="10" fill="#e3f4ee" stroke="#2e8b6e" stroke-width="1.4"/>
+  <text class="n" x="358" y="366">hiddenProperties</text>
+  <text class="s" x="358" y="386">values kept out of the</text>
+  <text class="s" x="358" y="401">install log (MsiHiddenProperties)</text>
+  <rect x="644" y="100" width="272" height="120" rx="10" fill="#fdf0e2" stroke="#c8701e" stroke-width="1.4"/>
+  <text class="n" x="658" y="126">deferred actions as LocalSystem</text>
+  <text class="s" x="658" y="146">impersonate: false and native</text>
+  <text class="s" x="658" y="161">actions; a standard user's repair</text>
+  <text class="s" x="658" y="176">runs elevated too, so nothing the</text>
+  <text class="s" x="658" y="191">user controls picks what runs</text>
+  <rect x="644" y="234" width="272" height="92" rx="10" fill="#fdf0e2" stroke="#c8701e" stroke-width="1.4"/>
+  <text class="n" x="658" y="260">native actions check their input</text>
+  <text class="s" x="658" y="280">the number of fields; edited files a</text>
+  <text class="s" x="658" y="295">user cannot redirect (owner, links);</text>
+  <text class="s" x="658" y="310">Windows's own rules and tasks refused</text>
+  <rect x="644" y="340" width="272" height="76" rx="10" fill="#fdf0e2" stroke="#c8701e" stroke-width="1.4"/>
+  <text class="n" x="658" y="366">rollback copies</text>
+  <text class="s" x="658" y="386">in Software\Kompou\ConfigEdits, readable</text>
+  <text class="s" x="658" y="401">by SYSTEM and Administrators only</text>
+  <g class="line" marker-end="url(#a)">
+    <path d="M296 146 H342"/>
+    <path d="M296 252 H342"/>
+    <path d="M296 364 H320 V160 H342"/>
+    <path d="M596 160 H642"/>
+    <path d="M596 280 H642"/>
+  </g>
+  <text class="s" x="30" y="456">What stays yours to decide: what your scripts do, the certificate and the signing tool, and the files you put in the package (docs/security.md).</text>
+  <g font-size="11.5" fill="#1d2733">
+    <rect x="470" y="26" width="12" height="12" rx="3" fill="#e7f0fa" stroke="#2f6fb3"/><text x="487" y="36">checked when building</text>
+    <rect x="635.2" y="26" width="12" height="12" rx="3" fill="#e3f4ee" stroke="#2e8b6e"/><text x="652.2" y="36">carried in the package</text>
+    <rect x="806.6" y="26" width="12" height="12" rx="3" fill="#fdf0e2" stroke="#c8701e"/><text x="823.6" y="36">enforced when installing</text>
+  </g>
+
+</svg>

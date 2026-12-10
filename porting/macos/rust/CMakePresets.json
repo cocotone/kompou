@@ -1,0 +1,34 @@
+{
+  "version": 6,
+  "cmakeMinimumRequired": { "major": 3, "minor": 25, "patch": 0 },
+  "configurePresets": [
+    {
+      "name": "macos-rust",
+      "displayName": "macos, rust backend (Release)",
+      "binaryDir": "${sourceDir}/../../../build/macos-rust",
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "Release" }
+    },
+    {
+      "name": "macos-universal",
+      "displayName": "macos, rust backend, arm64 + x86_64 (Release)",
+      "binaryDir": "${sourceDir}/../../../build/macos-universal",
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "Release", "CMAKE_OSX_ARCHITECTURES": "arm64;x86_64" }
+    },
+    {
+      "name": "macos-rust-debug",
+      "displayName": "macos, rust backend (Debug)",
+      "binaryDir": "${sourceDir}/../../../build/macos-rust-debug",
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "Debug" }
+    }
+  ],
+  "buildPresets": [
+    { "name": "macos-rust", "configurePreset": "macos-rust" },
+    { "name": "macos-universal", "configurePreset": "macos-universal" },
+    { "name": "macos-rust-debug", "configurePreset": "macos-rust-debug" }
+  ],
+  "testPresets": [
+    { "name": "macos-rust", "configurePreset": "macos-rust", "output": { "outputOnFailure": true } },
+    { "name": "macos-universal", "configurePreset": "macos-universal", "output": { "outputOnFailure": true } },
+    { "name": "macos-rust-debug", "configurePreset": "macos-rust-debug", "output": { "outputOnFailure": true } }
+  ]
+}

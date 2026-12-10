@@ -1,0 +1,102 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 600" width="1000" height="600" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="13">
+  <title>What runs when: the UI sequence in the client and the execute sequence in the service</title>
+  <style>
+    text { white-space: pre; }
+    .n { font-size: 13.5px; font-weight: 600; fill: #1d2733; }
+    .c { font-size: 11px; fill: #1f3b5c; font-family: Consolas, 'Cascadia Mono', monospace; }
+    .s { font-size: 11.5px; fill: #5b6775; }
+    .num { font-size: 12px; font-weight: 700; fill: #ffffff; text-anchor: middle; }
+    .l { fill: none; stroke: #6b7785; stroke-width: 1.6; }
+  </style>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="#6b7785"/>
+    </marker>
+  </defs>
+  <rect width="1000" height="600" rx="14" fill="#ffffff"/>
+  <text x="30" y="38" font-size="18" font-weight="700" fill="#1d2733">What runs when</text>
+  <text x="30" y="58" font-size="12" fill="#5b6775">msiexec /i app.msi with full UI. Time flows downwards; with /qn the client column is skipped (InstallExecuteSequence does steps 1–2 itself).</text>
+
+  <!-- lanes -->
+  <rect x="24" y="74" width="460" height="510" rx="12" fill="#f3f8fd"/>
+  <rect x="516" y="74" width="460" height="510" rx="12" fill="#f1faf6"/>
+  <text x="44" y="100" font-size="14" font-weight="700" fill="#2f6fb3">Client — InstallUISequence</text>
+  <text x="44" y="118" class="s">msiexec with the dialogs; runs with your rights</text>
+  <text x="536" y="100" font-size="14" font-weight="700" fill="#2e8b6e">Service — InstallExecuteSequence</text>
+  <text x="536" y="118" class="s">Windows Installer service; elevated for per-machine packages</text>
+
+  <!-- client steps -->
+  <g>
+    <rect x="44" y="136" width="420" height="62" rx="9" fill="#ffffff" stroke="#2f6fb3" stroke-width="1.2"/>
+    <circle cx="66" cy="158" r="11" fill="#2f6fb3"/><text class="num" x="66" y="162">1</text>
+    <text class="n" x="86" y="162">Read the machine</text>
+    <text class="c" x="86" y="184">AppSearch · LaunchConditions · FindRelatedProducts</text>
+
+    <rect x="44" y="210" width="420" height="62" rx="9" fill="#ffffff" stroke="#2f6fb3" stroke-width="1.2"/>
+    <circle cx="66" cy="232" r="11" fill="#2f6fb3"/><text class="num" x="66" y="236">2</text>
+    <text class="n" x="86" y="236">Costing</text>
+    <text class="c" x="86" y="258">CostInitialize · FileCost · CostFinalize</text>
+
+    <rect x="44" y="284" width="420" height="62" rx="9" fill="#ffffff" stroke="#2f6fb3" stroke-width="1.2"/>
+    <circle cx="66" cy="306" r="11" fill="#2f6fb3"/><text class="num" x="66" y="310">3</text>
+    <text class="n" x="86" y="310">Dialogs: the user sets properties</text>
+    <text class="c" x="86" y="332">WelcomeDlg … VerifyReadyDlg (INSTALLFOLDER, features)</text>
+
+    <rect x="44" y="358" width="420" height="62" rx="9" fill="#ffffff" stroke="#2f6fb3" stroke-width="1.2"/>
+    <circle cx="66" cy="380" r="11" fill="#2f6fb3"/><text class="num" x="66" y="384">4</text>
+    <text class="n" x="86" y="384">ExecuteAction</text>
+    <text class="s" x="86" y="406">hands the install over; ProgressDlg stays open</text>
+
+    <rect x="44" y="432" width="420" height="62" rx="9" fill="#ffffff" stroke="#9aa5b1" stroke-width="1.2" stroke-dasharray="5 3"/>
+    <text class="n" x="86" y="458">ProgressDlg</text>
+    <text class="s" x="86" y="480">ActionText / SetProgress messages from steps 5–7</text>
+
+    <rect x="44" y="506" width="420" height="62" rx="9" fill="#ffffff" stroke="#2f6fb3" stroke-width="1.2"/>
+    <circle cx="66" cy="528" r="11" fill="#2f6fb3"/><text class="num" x="66" y="532">8</text>
+    <text class="n" x="86" y="532">ExitDlg / UserExitDlg / FatalErrorDlg</text>
+    <text class="s" x="86" y="554">optional launch of an installed file</text>
+  </g>
+  <g class="l" marker-end="url(#a)">
+    <path d="M254 198 V208"/>
+    <path d="M254 272 V282"/>
+    <path d="M254 346 V356"/>
+  </g>
+
+  <!-- service steps -->
+  <g>
+    <rect x="536" y="358" width="420" height="62" rx="9" fill="#ffffff" stroke="#2e8b6e" stroke-width="1.2"/>
+    <circle cx="558" cy="380" r="11" fill="#2e8b6e"/><text class="num" x="558" y="384">5</text>
+    <text class="n" x="578" y="384">Immediate pass: build the install script</text>
+    <text class="c" x="578" y="406">InstallValidate · RemoveExistingProducts · X_Schedule</text>
+
+    <rect x="536" y="432" width="420" height="62" rx="9" fill="#ffffff" stroke="#2e8b6e" stroke-width="1.2"/>
+    <circle cx="558" cy="454" r="11" fill="#2e8b6e"/><text class="num" x="558" y="458">6</text>
+    <text class="n" x="578" y="458">Run the script: change the machine</text>
+    <text class="c" x="578" y="480">InstallFiles · WriteRegistryValues · deferred CAs</text>
+
+    <rect x="536" y="506" width="420" height="62" rx="9" fill="#ffffff" stroke="#2e8b6e" stroke-width="1.2"/>
+    <circle cx="558" cy="528" r="11" fill="#2e8b6e"/><text class="num" x="558" y="532">7</text>
+    <text class="n" x="578" y="532">Commit — or roll back on failure</text>
+    <text class="c" x="578" y="554">commit CAs · rollback CAs undo step 6</text>
+  </g>
+  <g class="l" marker-end="url(#a)">
+    <path d="M746 420 V430"/>
+    <path d="M746 494 V504"/>
+    <path d="M464 389 H534"/>
+    <path d="M536 552 H466"/>
+  </g>
+  <text x="470" y="350" font-size="11" fill="#5b6775">public properties;</text>
+  <text x="470" y="364" font-size="11" fill="#5b6775">secure ones when</text>
+  <text x="470" y="378" font-size="11" fill="#5b6775">elevated</text>
+
+  <!-- note on the side of the service lane top -->
+  <rect x="536" y="136" width="420" height="208" rx="9" fill="#ffffff" stroke="#c5ccd4"/>
+  <text x="552" y="160" font-size="12.5" font-weight="700" fill="#1d2733">Where custom actions run</text>
+  <text x="552" y="184" font-size="12" fill="#1d2733">execute: "immediate" — in step 1–5 order, reads/sets properties,</text>
+  <text x="552" y="202" font-size="12" fill="#1d2733">     must not change the machine</text>
+  <text x="552" y="226" font-size="12" fill="#1d2733">execute: "deferred" — step 6, sees only session.data</text>
+  <text x="552" y="250" font-size="12" fill="#1d2733">execute: "rollback" — step 7, only when the install fails</text>
+  <text x="552" y="274" font-size="12" fill="#1d2733">execute: "commit" — step 7, after success</text>
+  <text x="552" y="304" font-size="11.5" fill="#5b6775">Steps 1–2 run again in the service. Only properties listed in</text>
+  <text x="552" y="322" font-size="11.5" fill="#5b6775">SecureCustomProperties keep the values the dialogs set.</text>
+</svg>

@@ -1,0 +1,5 @@
+Windows Registry Editor Version 5.00
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Kompou tests\Qword]
+"Fine"="a string"
+"Big"=hex(b):01,00,00,00,00,00,00,00

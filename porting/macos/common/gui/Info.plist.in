@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- kompou-gui.app (porting/macos/common/Gui.cmake). The version comes from the root's version, the oldest macOS from the
+     deployment target (the @ variables are filled in by Gui.cmake, the MACOSX_BUNDLE ones by CMake's bundle step). -->
+<plist version="1.0">
+<dict>
+    <key>CFBundleDevelopmentRegion</key>
+    <string>en</string>
+    <key>CFBundleExecutable</key>
+    <string>kompou-gui</string>
+    <key>CFBundleIconFile</key>
+    <string>kompou.icns</string>
+    <key>CFBundleIdentifier</key>
+    <string>jp.cocotone.kompou.gui</string>
+    <key>CFBundleInfoDictionaryVersion</key>
+    <string>6.0</string>
+    <key>CFBundleName</key>
+    <string>Kompou</string>
+    <key>CFBundleDisplayName</key>
+    <string>Kompou</string>
+    <key>CFBundlePackageType</key>
+    <string>APPL</string>
+    <key>CFBundleShortVersionString</key>
+    <string>${MACOSX_BUNDLE_SHORT_VERSION_STRING}</string>
+    <key>CFBundleVersion</key>
+    <string>${MACOSX_BUNDLE_BUNDLE_VERSION}</string>
+    <key>LSMinimumSystemVersion</key>
+    <string>@KOMPOU_GUI_MINIMUM_SYSTEM@</string>
+    <key>NSHighResolutionCapable</key>
+    <true/>
+    <key>NSSupportsAutomaticGraphicsSwitching</key>
+    <true/>
+    <key>NSHumanReadableCopyright</key>
+    <string>Copyright (c) 2026 COCOTONE, Inc.</string>
+</dict>
+</plist>

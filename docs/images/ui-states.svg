@@ -1,0 +1,115 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 870" width="960" height="870" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="13">
+  <title>Which dialog Windows Installer shows first, and where each path ends</title>
+  <style>
+    .n { font-size: 14px; font-weight: 600; fill: #1d2733; }
+    .c { font-size: 11px; fill: #5b6775; font-family: Consolas, 'Cascadia Mono', monospace; }
+    .s { font-size: 11.5px; fill: #5b6775; }
+    .l { fill: none; stroke: #6b7785; stroke-width: 1.6; }
+    .lbl { font-size: 11.5px; font-weight: 600; fill: #2e8b6e; }
+  </style>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="#6b7785"/>
+    </marker>
+  </defs>
+  <rect width="960" height="870" rx="14" fill="#ffffff"/>
+  <text x="30" y="38" font-size="18" font-weight="700" fill="#1d2733">Install, resume and maintenance paths</text>
+
+  <!-- start -->
+  <rect x="290" y="60" width="200" height="36" rx="18" fill="#1f3b5c"/>
+  <text x="390" y="83" text-anchor="middle" font-size="13" font-weight="600" fill="#ffffff">msiexec /i app.msi</text>
+  <path class="l" d="M390 96 V118" marker-end="url(#a)"/>
+
+  <rect x="290" y="120" width="200" height="50" rx="10" fill="#f3f5f7" stroke="#9aa5b1" stroke-width="1.3"/>
+  <text class="n" x="390" y="142" text-anchor="middle">PrepareDlg</text>
+  <text class="s" x="390" y="159" text-anchor="middle">shown while costing runs</text>
+  <path class="l" d="M390 170 V197" marker-end="url(#a)"/>
+
+  <!-- decision -->
+  <path d="M390 199 L480 235 L390 271 L300 235 Z" fill="#fff8e6" stroke="#c99a1e" stroke-width="1.4"/>
+  <text x="390" y="232" text-anchor="middle" font-size="13" font-weight="600" fill="#1d2733">already</text>
+  <text x="390" y="248" text-anchor="middle" font-size="13" font-weight="600" fill="#1d2733">installed?</text>
+
+  <path class="l" d="M300 235 H130 V318" marker-end="url(#a)"/>
+  <path class="l" d="M390 271 V318" marker-end="url(#a)"/>
+  <path class="l" d="M480 235 H765 V318" marker-end="url(#a)"/>
+  <text class="lbl" x="140" y="228">resuming</text>
+  <text class="lbl" x="398" y="296">no</text>
+  <text class="lbl" x="660" y="228">yes</text>
+
+  <!-- entry dialogs -->
+  <rect x="30" y="320" width="200" height="56" rx="10" fill="#e7f0fa" stroke="#2f6fb3" stroke-width="1.3"/>
+  <text class="n" x="130" y="343" text-anchor="middle">ResumeDlg</text>
+  <text class="c" x="130" y="362" text-anchor="middle">RESUME OR Preselected</text>
+
+  <rect x="280" y="320" width="220" height="56" rx="10" fill="#e7f0fa" stroke="#2f6fb3" stroke-width="1.3"/>
+  <text class="n" x="390" y="343" text-anchor="middle">WelcomeDlg</text>
+  <text class="c" x="390" y="362" text-anchor="middle">NOT Installed</text>
+
+  <rect x="600" y="320" width="330" height="56" rx="10" fill="#e7f0fa" stroke="#2f6fb3" stroke-width="1.3"/>
+  <text class="n" x="765" y="343" text-anchor="middle">MaintenanceWelcomeDlg</text>
+  <text class="c" x="765" y="362" text-anchor="middle">Installed AND NOT RESUME</text>
+
+  <path class="l" d="M390 376 V408" marker-end="url(#a)"/>
+  <path class="l" d="M765 376 V408" marker-end="url(#a)"/>
+
+  <!-- second level -->
+  <rect x="280" y="410" width="220" height="56" rx="10" fill="#ffffff" stroke="#2f6fb3" stroke-width="1.3" stroke-dasharray="5 3"/>
+  <text class="n" x="390" y="433" text-anchor="middle">pages of the set</text>
+  <text class="s" x="390" y="452" text-anchor="middle">license, scope, folder, features</text>
+
+  <rect x="600" y="410" width="330" height="56" rx="10" fill="#e7f0fa" stroke="#2f6fb3" stroke-width="1.3"/>
+  <text class="n" x="765" y="433" text-anchor="middle">MaintenanceTypeDlg</text>
+  <text class="s" x="765" y="452" text-anchor="middle">Change · Repair · Remove (ARPNO* disable buttons)</text>
+
+  <path class="l" d="M860 466 V498" marker-end="url(#a)"/>
+  <text class="lbl" x="868" y="488">Change</text>
+  <rect x="790" y="500" width="140" height="44" rx="10" fill="#e7f0fa" stroke="#2f6fb3" stroke-width="1.3"/>
+  <text class="n" x="860" y="520" text-anchor="middle" font-size="13">CustomizeDlg</text>
+  <text class="s" x="860" y="535" text-anchor="middle">feature sets only</text>
+
+  <path class="l" d="M680 466 V588" marker-end="url(#a)"/>
+  <text class="lbl" x="688" y="530">Repair / Remove</text>
+  <path class="l" d="M390 466 V588" marker-end="url(#a)"/>
+  <path class="l" d="M860 544 V618 H802" marker-end="url(#a)"/>
+
+  <!-- ready -->
+  <rect x="280" y="590" width="520" height="56" rx="10" fill="#e7f0fa" stroke="#2f6fb3" stroke-width="1.3"/>
+  <text class="n" x="540" y="613" text-anchor="middle">VerifyReadyDlg</text>
+  <text class="s" x="540" y="632" text-anchor="middle">Install / Change / Repair / Remove (with the UAC shield when elevation is needed)</text>
+
+  <path class="l" d="M130 376 V688" marker-end="url(#a)"/>
+  <text class="lbl" x="138" y="530">Install</text>
+  <path class="l" d="M540 646 V688" marker-end="url(#a)"/>
+
+  <!-- progress -->
+  <rect x="30" y="690" width="900" height="56" rx="10" fill="#f3f5f7" stroke="#9aa5b1" stroke-width="1.3"/>
+  <text class="n" x="480" y="713" text-anchor="middle">ProgressDlg</text>
+  <text class="s" x="480" y="732" text-anchor="middle">InstallExecuteSequence runs: files, registry, services, deferred custom actions (rolled back on failure)</text>
+
+  <path class="l" d="M170 746 V778" marker-end="url(#a)"/>
+  <path class="l" d="M480 746 V778" marker-end="url(#a)"/>
+  <path class="l" d="M790 746 V778" marker-end="url(#a)"/>
+
+  <!-- outcomes -->
+  <rect x="30" y="780" width="280" height="62" rx="10" fill="#e3f4ee" stroke="#2e8b6e" stroke-width="1.3"/>
+  <text class="n" x="170" y="804" text-anchor="middle">ExitDlg</text>
+  <text class="s" x="170" y="823" text-anchor="middle">success (sequence −1); optional launch box</text>
+
+  <rect x="340" y="780" width="280" height="62" rx="10" fill="#fff8e6" stroke="#c99a1e" stroke-width="1.3"/>
+  <text class="n" x="480" y="804" text-anchor="middle">UserExitDlg</text>
+  <text class="s" x="480" y="823" text-anchor="middle">cancelled by the user (−2)</text>
+
+  <rect x="650" y="780" width="280" height="62" rx="10" fill="#fdecea" stroke="#c0392b" stroke-width="1.3"/>
+  <text class="n" x="790" y="804" text-anchor="middle">FatalErrorDlg</text>
+  <text class="s" x="790" y="823" text-anchor="middle">the installation failed (−3)</text>
+
+  <!-- side note -->
+  <rect x="600" y="58" width="330" height="140" rx="10" fill="#fbfcfd" stroke="#c5ccd4"/>
+  <text x="616" y="82" font-size="12.5" font-weight="700" fill="#1d2733">On any page</text>
+  <text x="616" y="104" font-size="12" fill="#1d2733">Cancel → CancelDlg (Yes / No) → UserExitDlg</text>
+  <text x="616" y="124" font-size="12" fill="#1d2733">error message → ErrorDlg</text>
+  <text x="616" y="144" font-size="12" fill="#1d2733">locked files → FilesInUse / MsiRMFilesInUse</text>
+  <text x="616" y="164" font-size="12" fill="#1d2733">no space → OutOfDiskDlg / OutOfRbDiskDlg</text>
+  <text x="616" y="184" font-size="12" fill="#1d2733">costing not done → WaitForCostingDlg</text>
+</svg>

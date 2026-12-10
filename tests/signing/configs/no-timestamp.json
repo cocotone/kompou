@@ -1,0 +1,6 @@
+{
+  "$comment": "ctest sign.no-timestamp: a dry run reads this file and warns about \"timestamp\": \"none\" (KOMPOU0405); nothing runs.",
+  "signer": "command",
+  "command": { "sign": ["kompou-test-signer", "{files}"] },
+  "timestamp": "none"
+}

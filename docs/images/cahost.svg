@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 340" width="1000" height="340" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="13">
+  <title>One kompou.exe carries the custom action host for every package platform</title>
+  <style>
+    text { white-space: pre; }
+    .n { font-size: 13.5px; font-weight: 700; fill: #1d2733; }
+    .s { font-size: 11.5px; fill: #5b6775; }
+    .c { font-size: 11.5px; fill: #1f3b5c; font-family: Consolas, 'Cascadia Mono', monospace; }
+    .l { fill: none; stroke: #6b7785; stroke-width: 1.6; }
+    .lbl { font-size: 11px; fill: #5b6775; font-style: italic; }
+  </style>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="#6b7785"/>
+    </marker>
+  </defs>
+  <rect width="1000" height="340" rx="14" fill="#ffffff"/>
+  <text x="30" y="38" font-size="18" font-weight="700" fill="#1d2733">The custom action host: built once per CPU, embedded in kompou.exe</text>
+
+  <!-- presets -->
+  <text x="30" y="72" font-size="12" font-weight="700" fill="#5b6775">CMake presets</text>
+  <rect x="30" y="84" width="170" height="44" rx="8" fill="#f3f5f7" stroke="#9aa5b1"/>
+  <text class="c" x="44" y="104">x64</text><text class="s" x="44" y="120">kompou-cahost-x64.dll</text>
+  <rect x="30" y="140" width="170" height="44" rx="8" fill="#f3f5f7" stroke="#9aa5b1"/>
+  <text class="c" x="44" y="160">x86</text><text class="s" x="44" y="176">kompou-cahost-x86.dll</text>
+  <rect x="30" y="196" width="170" height="44" rx="8" fill="#f3f5f7" stroke="#9aa5b1"/>
+  <text class="c" x="44" y="216">arm64</text><text class="s" x="44" y="232">kompou-cahost-arm64.dll</text>
+
+  <g class="l" marker-end="url(#a)">
+    <path d="M200 106 H250 V150 H268"/>
+    <path d="M200 162 H266"/>
+    <path d="M200 218 H250 V174 H268"/>
+  </g>
+  <text class="lbl" x="208" y="262">x64- / x86- / arm64-all-hosts presets;</text>
+  <text class="lbl" x="208" y="276">CI and releases embed all three in each</text>
+
+  <!-- kompou.exe -->
+  <rect x="270" y="84" width="200" height="156" rx="10" fill="#1f3b5c"/>
+  <text x="286" y="110" font-size="15" font-weight="700" fill="#ffffff">kompou.exe (each CPU)</text>
+  <text x="286" y="134" font-size="11.5" fill="#cfe0f2">resources</text>
+  <text x="286" y="156" font-size="11.5" fill="#ffffff" font-family="Consolas, 'Cascadia Mono', monospace">KOMPOU_CAHOST_X64</text>
+  <text x="286" y="176" font-size="11.5" fill="#ffffff" font-family="Consolas, 'Cascadia Mono', monospace">KOMPOU_CAHOST_X86</text>
+  <text x="286" y="196" font-size="11.5" fill="#ffffff" font-family="Consolas, 'Cascadia Mono', monospace">KOMPOU_CAHOST_ARM64</text>
+  <text x="286" y="222" font-size="11" fill="#cfe0f2">QuickJS + choc inside, 0BSD</text>
+
+  <path class="l" d="M470 162 H520" marker-end="url(#a)"/>
+  <text class="lbl" x="474" y="152">platform</text>
+
+  <!-- build -->
+  <rect x="522" y="114" width="170" height="96" rx="10" fill="#fdf0e2" stroke="#c8701e" stroke-width="1.3"/>
+  <text class="n" x="536" y="138">kompou build</text>
+  <text class="s" x="536" y="160">picks the host for</text>
+  <text class="c" x="536" y="178">product.platform</text>
+  <text class="s" x="536" y="198">signs it (--signing)</text>
+
+  <path class="l" d="M692 162 H740" marker-end="url(#a)"/>
+
+  <rect x="742" y="84" width="228" height="156" rx="10" fill="#f3f8fd" stroke="#2f6fb3" stroke-width="1.3"/>
+  <text class="n" x="758" y="110">package.msi</text>
+  <text class="c" x="758" y="136">Binary KompouCaHost</text>
+  <text class="c" x="758" y="156">Binary KompouJs.*</text>
+  <text class="s" x="758" y="182">only when the package has</text>
+  <text class="s" x="758" y="198">script custom actions</text>
+  <text class="s" x="758" y="224">msiexec loads it per action</text>
+
+  <rect x="30" y="296" width="940" height="30" rx="8" fill="#f7f9fb"/>
+  <text x="46" y="316" font-size="12" fill="#1d2733">A local x64 build embeds only its own host; building an x86 or ARM64 package with script actions then fails with KOMPOU1300, which says how to add the others.</text>
+</svg>

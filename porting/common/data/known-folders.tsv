@@ -1,0 +1,35 @@
+name	path
+AdminTools	C:\Users\User\AppData\Roaming\Microsoft\Windows\Start Menu\Programs\Administrative Tools
+CommonAdminTools	C:\ProgramData\Microsoft\Windows\Start Menu\Programs\Administrative Tools
+CommonPrograms	C:\ProgramData\Microsoft\Windows\Start Menu\Programs
+CommonStartMenu	C:\ProgramData\Microsoft\Windows\Start Menu
+CommonStartup	C:\ProgramData\Microsoft\Windows\Start Menu\Programs\Startup
+CommonTemplates	C:\ProgramData\Microsoft\Windows\Templates
+Desktop	C:\Users\User\Desktop
+Documents	C:\Users\User\Documents
+Favorites	C:\Users\User\Favorites
+Fonts	C:\Windows\Fonts
+LocalAppData	C:\Users\User\AppData\Local
+NetHood	C:\Users\User\AppData\Roaming\Microsoft\Windows\Network Shortcuts
+Pictures	C:\Users\User\Pictures
+PrintHood	C:\Users\User\AppData\Roaming\Microsoft\Windows\Printer Shortcuts
+ProgramData	C:\ProgramData
+ProgramFiles	C:\Program Files
+ProgramFilesCommon	C:\Program Files\Common Files
+ProgramFilesCommonX64	C:\Program Files\Common Files
+ProgramFilesCommonX86	C:\Program Files (x86)\Common Files
+ProgramFilesX64	C:\Program Files
+ProgramFilesX86	C:\Program Files (x86)
+Programs	C:\Users\User\AppData\Roaming\Microsoft\Windows\Start Menu\Programs
+PublicDesktop	C:\Users\Public\Desktop
+Recent	C:\Users\User\AppData\Roaming\Microsoft\Windows\Recent
+RoamingAppData	C:\Users\User\AppData\Roaming
+SendTo	C:\Users\User\AppData\Roaming\Microsoft\Windows\SendTo
+StartMenu	C:\Users\User\AppData\Roaming\Microsoft\Windows\Start Menu
+Startup	C:\Users\User\AppData\Roaming\Microsoft\Windows\Start Menu\Programs\Startup
+System	C:\Windows\system32
+SystemX86	C:\Windows\SysWOW64
+Templates	C:\Users\User\AppData\Roaming\Microsoft\Windows\Templates
+UserProgramFiles	C:\Users\User\AppData\Local\Programs
+UserProgramFilesCommon	C:\Users\User\AppData\Local\Programs\Common
+Windows	C:\Windows

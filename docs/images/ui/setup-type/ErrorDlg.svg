@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="362" height="171" viewBox="0 0 362 171" font-family="'Tahoma', Tahoma, 'Segoe UI', Verdana, sans-serif">
+<style>text{white-space:pre}</style>
+<title>ErrorDlg - Kompou UI Showcase (setupType) Setup</title>
+<defs><linearGradient id="pb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3ec94a"/><stop offset="1" stop-color="#06b025"/></linearGradient></defs>
+<rect x="0.5" y="0.5" width="361" height="170" fill="#f0f0f0" stroke="#7a7a7a"/>
+<rect x="1" y="1" width="360" height="29" fill="#ffffff"/>
+<text x="10" y="20" font-size="12" fill="#000" font-family="Segoe UI, sans-serif">Kompou UI Showcase (setupType) Setup</text>
+<path d="M337 10 l10 10 M347 10 l-10 10" stroke="#333" stroke-width="1"/>
+<rect x="134.5" y="137.5" width="71" height="19" rx="3.5" fill="#fdfdfd" stroke="#0078d4" stroke-width="1"/>
+<line x1="137" y1="156.5" x2="203" y2="156.5" stroke="#006bbe"/>
+<text x="156" y="151" font-size="11" textLength="27" lengthAdjust="spacingAndGlyphs" fill="#000000">Abort</text>
+<rect x="134.5" y="137.5" width="71" height="19" rx="3.5" fill="#fdfdfd" stroke="#d0d0d0" stroke-width="1"/>
+<line x1="137" y1="156.5" x2="203" y2="156.5" stroke="#bababa"/>
+<text x="154" y="151" font-size="11" textLength="32" lengthAdjust="spacingAndGlyphs" fill="#000000">Cancel</text>
+<rect x="134.5" y="137.5" width="71" height="19" rx="3.5" fill="#fdfdfd" stroke="#d0d0d0" stroke-width="1"/>
+<line x1="137" y1="156.5" x2="203" y2="156.5" stroke="#bababa"/>
+<text x="154" y="151" font-size="11" textLength="32" lengthAdjust="spacingAndGlyphs" fill="#000000">Ignore</text>
+<rect x="134.5" y="137.5" width="71" height="19" rx="3.5" fill="#fdfdfd" stroke="#d0d0d0" stroke-width="1"/>
+<line x1="137" y1="156.5" x2="203" y2="156.5" stroke="#bababa"/>
+<text x="163" y="151" font-size="11" textLength="13" lengthAdjust="spacingAndGlyphs" fill="#000000">No</text>
+<rect x="134.5" y="137.5" width="71" height="19" rx="3.5" fill="#fdfdfd" stroke="#d0d0d0" stroke-width="1"/>
+<line x1="137" y1="156.5" x2="203" y2="156.5" stroke="#bababa"/>
+<text x="163" y="151" font-size="11" textLength="14" lengthAdjust="spacingAndGlyphs" fill="#000000">OK</text>
+<rect x="134.5" y="137.5" width="71" height="19" rx="3.5" fill="#fdfdfd" stroke="#d0d0d0" stroke-width="1"/>
+<line x1="137" y1="156.5" x2="203" y2="156.5" stroke="#bababa"/>
+<text x="156" y="151" font-size="11" textLength="27" lengthAdjust="spacingAndGlyphs" fill="#000000">Retry</text>
+<rect x="134.5" y="137.5" width="71" height="19" rx="3.5" fill="#fdfdfd" stroke="#d0d0d0" stroke-width="1"/>
+<line x1="137" y1="156.5" x2="203" y2="156.5" stroke="#bababa"/>
+<text x="161" y="151" font-size="11" textLength="17" lengthAdjust="spacingAndGlyphs" fill="#000000">Yes</text>
+<text x="64" y="61" font-size="11" textLength="79" lengthAdjust="spacingAndGlyphs" fill="#000000">Information text</text>
+</svg>

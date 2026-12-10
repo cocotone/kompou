@@ -1,0 +1,53 @@
+@echo off
+rem Builds every package in this folder into out\ next to this file:
+rem   hello.msi, full.msi, start-menu.msi, multi-folder.msi, ui-<name>.msi (one per ui-showcase\*.ts),
+rem   localized-en-US.msi, localized-ja-JP.msi, localized-de-DE.msi
+rem
+rem   examples\build-all.bat [--validate] [other kompou build options]
+rem
+rem The options are passed to every "kompou build". --validate runs ICE validation on each package
+rem and needs the Windows SDK (its MsiVal2 package).
+rem Made for the release zip: uses the kompou.exe in the folder above. In the repository, use
+rem scripts\build-examples.bat instead.
+setlocal
+cd /d "%~dp0"
+
+set "KOMPOU=%~dp0..\kompou.exe"
+if not exist "%KOMPOU%" (
+  echo build-all: kompou.exe not found in %~dp0..\ ^(run this from the examples folder of the release zip^)
+  exit /b 1
+)
+set "OPTS=%*"
+
+rem Start clean so that a failed or removed example leaves no old package behind.
+if exist out rmdir /s /q out
+mkdir out
+
+set FAILED=0
+call :build hello\installer.ts hello
+call :build full\installer.ts full
+call :build start-menu\installer.ts start-menu
+call :build multi-folder\installer.ts multi-folder
+call :build localized\installer.ts localized "--culture=en-US,ja-JP,de-DE"
+for %%f in (ui-showcase\*.ts) do call :showcase "%%f"
+
+echo.
+if %FAILED% neq 0 (
+  echo build-all: %FAILED% package^(s^) failed
+  exit /b 1
+)
+echo build-all: all packages are in %~dp0out\
+exit /b 0
+
+rem Files starting with "_" are shared modules, not packages.
+:showcase
+set "NAME=%~n1"
+if "%NAME:~0,1%"=="_" exit /b 0
+call :build "%~1" "ui-%NAME%"
+exit /b 0
+
+:build
+echo.
+echo === %~2: %~1
+"%KOMPOU%" build "%~1" -o "out\%~2.msi" %~3 %OPTS% || set /a FAILED+=1
+exit /b 0

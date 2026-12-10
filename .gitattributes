@@ -1,0 +1,9 @@
+* text=auto
+*.msi binary
+*.cub binary
+*.ico binary
+*.png binary
+*.bat text eol=crlf
+*.ttf binary
+*.tlb binary
+*.reg binary

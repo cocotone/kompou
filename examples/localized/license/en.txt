@@ -1,0 +1,3 @@
+Kompou localization example - license
+
+This example may be copied, changed and distributed freely.

@@ -1,0 +1,158 @@
+#!/bin/sh
+# Builds and tests kompou for macOS or Linux in one go, and makes a package if asked (porting/README.md):
+#
+#   sh porting/build.sh [preset] [options]
+#
+# preset: macos-rust (default on macOS), macos-universal, macos-gnome, linux-rust (default on Linux), linux-gnome, and
+#         their -debug variants (not macos-universal). The build tree is build/<preset>.
+#
+# options:
+#   --cahost-dir <dir>  embed the custom action hosts found there (kompou-cahost-x64.dll, -x86.dll, -arm64.dll; from the
+#                       artifact windows-tables of porting.yml, cahost-out/). Without them, definitions with script
+#                       custom actions or native actions cannot be built (KOMPOU1300).
+#   --skip-tests        do not run ctest
+#   --no-gui            build kompou alone, without kompou-gui
+#   --package           then make the package in .out/porting/ (porting/common/tools/package.mjs)
+#   --incomplete        package even without the three CA hosts and the tables of porting/common/data (the name gets
+#                       -incomplete; for a look at the layout)
+#   --sign <identity>   macOS: sign the package with this identity (default "-": ad hoc)
+#   --deb               Linux: also make the .deb (implies --package; dpkg-dev is needed for dpkg-shlibdeps)
+#
+# Runs `npm ci` when node_modules has no esbuild (Node.js is needed for the tests of .ts definitions and the package).
+# The gnome presets need meson, ninja and pkg-config: when they are not on PATH, they are installed with pip into
+# build/gnome-tools (Python 3 is needed). kompou-gui on Linux (rust) needs the development files of GTK 3 and
+# WebKitGTK 4.1 (Debian / Ubuntu: libgtk-3-dev libwebkit2gtk-4.1-dev): without them, kompou is built alone, with a
+# warning.
+set -eu
+
+root=$(cd "$(dirname "$0")/.." && pwd)
+cd "$root"
+
+fail() {
+    echo "build.sh: $*" >&2
+    exit 1
+}
+
+case "$(uname -s)" in
+    Darwin) os=macos ;;
+    Linux) os=linux ;;
+    *) fail "macOS or Linux only (on Windows, see the root's README.md: Building from source)" ;;
+esac
+
+preset=""
+cahost_dir=""
+tests=1
+gui=1
+package=0
+incomplete=0
+identity="-"
+deb=0
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --cahost-dir) [ $# -ge 2 ] || fail "--cahost-dir needs a folder"; cahost_dir=$2; shift ;;
+        --skip-tests) tests=0 ;;
+        --no-gui) gui=0 ;;
+        --package) package=1 ;;
+        --incomplete) incomplete=1 ;;
+        --sign) [ $# -ge 2 ] || fail "--sign needs an identity"; identity=$2; shift ;;
+        --deb) deb=1 ;;
+        -h|--help) sed -n '2,/^set -eu/p' "$0" | grep '^#' | sed 's/^# \{0,1\}//'; exit 0 ;;
+        -*) fail "unknown option $1 (--help lists them)" ;;
+        *) [ -z "$preset" ] || fail "one preset only"; preset=$1 ;;
+    esac
+    shift
+done
+[ -n "$preset" ] || preset=$os-rust
+
+case "$preset" in
+    macos-rust|macos-universal|macos-rust-debug) entry=macos/rust ;;
+    macos-gnome|macos-gnome-debug) entry=macos/gnome ;;
+    linux-rust|linux-rust-debug) entry=linux/rust ;;
+    linux-gnome|linux-gnome-debug) entry=linux/gnome ;;
+    *) fail "unknown preset $preset" ;;
+esac
+[ "${entry%%/*}" = "$os" ] || fail "$preset is a preset for ${entry%%/*}, and this is $os"
+[ "$deb" = 0 ] || [ "$os" = linux ] || fail "--deb is for Linux"
+[ "$deb" = 0 ] || package=1
+backend=${entry#*/}
+build="build/$preset"
+if [ -n "$cahost_dir" ]; then
+    [ -d "$cahost_dir" ] || fail "$cahost_dir is not a folder"
+    cahost_dir=$(cd "$cahost_dir" && pwd)
+fi
+
+# esbuild (node_modules) for the tests of .ts definitions and for the package
+if [ ! -f node_modules/esbuild/package.json ]; then
+    if command -v npm > /dev/null 2>&1; then
+        echo "build.sh: npm ci (esbuild)"
+        npm ci
+    else
+        echo "build.sh: warning: no Node.js: the tests of .ts definitions and the package are skipped" >&2
+        package=0
+    fi
+fi
+
+# meson, ninja and pkg-config for the gnome backend's dependencies
+if [ "$backend" = gnome ]; then
+    if ! command -v meson > /dev/null 2>&1 || ! command -v ninja > /dev/null 2>&1 || ! command -v pkg-config > /dev/null 2>&1; then
+        tools="$root/build/gnome-tools"
+        if [ ! -x "$tools/bin/meson" ]; then
+            echo "build.sh: installing meson, ninja and pkg-config into build/gnome-tools"
+            python3 -m venv "$tools"
+            "$tools/bin/pip" install --quiet meson ninja pkgconf
+        fi
+        PATH="$tools/bin:$PATH"
+        export PATH
+    fi
+fi
+
+# kompou-gui (Porting.cmake: macOS, and Linux with the rust backend)
+set -- --preset "$preset" -S "porting/$entry"
+if [ "$os/$backend" = linux/rust ] && [ "$gui" = 1 ] &&
+    ! pkg-config --exists gtk+-3.0 webkit2gtk-4.1 > /dev/null 2>&1; then
+    echo "build.sh: warning: no GTK 3 and WebKitGTK 4.1 development files (pkg-config gtk+-3.0 webkit2gtk-4.1):" \
+        "kompou-gui is not built (Debian / Ubuntu: apt install libgtk-3-dev libwebkit2gtk-4.1-dev)" >&2
+    gui=0
+fi
+[ "$gui" = 1 ] || set -- "$@" -DKOMPOU_BUILD_GUI=OFF
+
+# The CA hosts to embed
+if [ -n "$cahost_dir" ]; then
+    found=0
+    for arch in x64 x86 arm64; do
+        dll="$cahost_dir/kompou-cahost-$arch.dll"
+        if [ -f "$dll" ]; then
+            ARCH=$(echo "$arch" | tr '[:lower:]' '[:upper:]')
+            set -- "$@" "-DKOMPOU_CAHOST_$ARCH=$dll"
+            found=$((found + 1))
+        fi
+    done
+    [ "$found" -gt 0 ] || fail "no kompou-cahost-<arch>.dll in $cahost_dir"
+fi
+
+echo "build.sh: configure $preset"
+cmake "$@"
+echo "build.sh: build $build"
+cmake --build "$build" --parallel
+if [ "$tests" = 1 ]; then
+    echo "build.sh: test $build"
+    ctest --test-dir "$build" --output-on-failure
+fi
+
+if [ "$package" = 1 ]; then
+    set -- --build "$build" --out .out/porting
+    [ "$incomplete" = 0 ] || set -- "$@" --incomplete
+    [ "$os" != macos ] || set -- "$@" --sign "$identity"
+    [ "$deb" = 0 ] || set -- "$@" --deb
+    echo "build.sh: package"
+    node porting/common/tools/package.mjs "$@"
+fi
+
+gui_target=""
+if [ "$gui" = 1 ]; then
+    case "$os/$backend" in
+        macos/*) gui_target=" and $build/kompou-gui.app" ;;
+        linux/rust) gui_target=" and $build/kompou-gui" ;;
+    esac
+fi
+echo "build.sh: done: $build/kompou$gui_target"

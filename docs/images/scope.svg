@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 470" width="1000" height="470" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="13">
+  <title>product.scope: per-machine, per-user and dual-purpose packages</title>
+  <style>
+    text { white-space: pre; }
+    .h { font-size: 15px; font-weight: 700; fill: #ffffff; }
+    .k { font-size: 11.5px; fill: #5b6775; }
+    .v { font-size: 12.5px; fill: #1d2733; }
+    .c { font-size: 12px; fill: #1f3b5c; font-family: Consolas, 'Cascadia Mono', monospace; }
+  </style>
+  <rect width="1000" height="470" rx="14" fill="#ffffff"/>
+  <text x="30" y="38" font-size="18" font-weight="700" fill="#1d2733">product.scope</text>
+  <text x="30" y="58" font-size="12" fill="#5b6775">Where the product goes and who may install it. Write directories below ProgramFiles64Folder and HKMU registry keys; Windows Installer redirects them.</text>
+
+  <!-- row labels -->
+  <g class="k">
+    <text x="30" y="138">properties</text>
+    <text x="30" y="186">ProgramFiles64Folder</text>
+    <text x="30" y="234">HKMU registry</text>
+    <text x="30" y="282">UAC prompt</text>
+    <text x="30" y="330">services</text>
+    <text x="30" y="378">dialogs</text>
+  </g>
+  <g stroke="#e3e7eb">
+    <path d="M30 152 H970 M30 200 H970 M30 248 H970 M30 296 H970 M30 344 H970"/>
+  </g>
+
+  <!-- perMachine -->
+  <rect x="170" y="76" width="250" height="38" rx="8" fill="#1f3b5c"/>
+  <text class="h" x="186" y="101">"perMachine" (default)</text>
+  <text class="c" x="186" y="138">ALLUSERS=1</text>
+  <text class="v" x="186" y="186">C:\Program Files\</text>
+  <text class="v" x="186" y="234">HKLM</text>
+  <text class="v" x="186" y="282">yes (administrator rights)</text>
+  <text class="v" x="186" y="330">allowed</text>
+  <text class="v" x="186" y="378">any set except "scope"</text>
+
+  <!-- perUser -->
+  <rect x="440" y="76" width="250" height="38" rx="8" fill="#2e8b6e"/>
+  <text class="h" x="456" y="101">"perUser"</text>
+  <text class="c" x="456" y="138">ALLUSERS=2 MSIINSTALLPERUSER=1</text>
+  <text class="v" x="456" y="186">%LOCALAPPDATA%\Programs\</text>
+  <text class="v" x="456" y="234">HKCU</text>
+  <text class="v" x="456" y="282">no (Word Count bit 8)</text>
+  <text class="v" x="456" y="330">KOMPOU1111 error</text>
+  <text class="v" x="456" y="378">any set except "scope"</text>
+
+  <!-- dual -->
+  <rect x="710" y="76" width="260" height="38" rx="8" fill="#6b4fa3"/>
+  <text class="h" x="726" y="101">"perUserOrMachine"</text>
+  <text class="c" x="726" y="131">ALLUSERS=2, MSIINSTALLPERUSER</text>
+  <text class="c" x="726" y="146">  "1" or "" (secure property)</text>
+  <text class="v" x="726" y="186">follows the choice</text>
+  <text class="v" x="726" y="234">follows the choice</text>
+  <text class="v" x="726" y="282">only for "all users"</text>
+  <text class="v" x="726" y="330">KOMPOU1111 error</text>
+  <text class="v" x="726" y="378">any set; "scope" lets the user pick</text>
+
+  <rect x="30" y="400" width="940" height="52" rx="10" fill="#f5f2fb"/>
+  <text x="46" y="422" font-size="12" fill="#1d2733">Dual-purpose without dialogs: per-user by default; msiexec /i app.msi MSIINSTALLPERUSER="" ALLUSERS=2 installs for all users.</text>
+  <text x="46" y="440" font-size="12" fill="#1d2733">With ui.dialogs "scope" the user picks; the folder switches between the two Program Files locations and Install shows the UAC shield.</text>
+</svg>

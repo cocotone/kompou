@@ -1,0 +1,94 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 520" width="1000" height="520" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="13">
+  <title>How a JavaScript custom action is packaged and run</title>
+  <style>
+    text { white-space: pre; }
+    .n { font-size: 13.5px; font-weight: 600; fill: #1d2733; }
+    .c { font-size: 11px; fill: #1f3b5c; font-family: Consolas, 'Cascadia Mono', monospace; }
+    .s { font-size: 11.5px; fill: #5b6775; }
+    .l { fill: none; stroke: #6b7785; stroke-width: 1.6; }
+    .h { font-size: 14px; font-weight: 700; }
+  </style>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="#6b7785"/>
+    </marker>
+  </defs>
+  <rect width="1000" height="520" rx="14" fill="#ffffff"/>
+  <text x="30" y="38" font-size="18" font-weight="700" fill="#1d2733">A script custom action, end to end</text>
+  <text x="30" y="58" font-size="12" fill="#5b6775">customActions: { X: { script: "ca/x.ts", execute: "deferred", data: "[INSTALLFOLDER]" } }</text>
+
+  <!-- build time -->
+  <rect x="24" y="74" width="952" height="176" rx="12" fill="#fdf6ee"/>
+  <text class="h" x="44" y="100" fill="#c8701e">kompou build writes</text>
+
+  <rect x="44" y="114" width="210" height="120" rx="9" fill="#ffffff" stroke="#c8701e" stroke-width="1.2"/>
+  <text class="n" x="58" y="138">Binary KompouJs.X</text>
+  <text class="s" x="58" y="160">ca/x.ts bundled by esbuild</text>
+  <text class="s" x="58" y="178">(imports included)</text>
+  <text class="s" x="58" y="204">checked by the lint:</text>
+  <text class="s" x="58" y="222">"use a table instead"</text>
+
+  <rect x="274" y="114" width="210" height="120" rx="9" fill="#ffffff" stroke="#c8701e" stroke-width="1.2"/>
+  <text class="n" x="288" y="138">Binary KompouCaHost</text>
+  <text class="s" x="288" y="160">host DLL embedded in kompou.exe</text>
+  <text class="s" x="288" y="178">x64 · x86 · arm64 (product.platform)</text>
+  <text class="s" x="288" y="204">+ the deferred scripts (resource),</text>
+  <text class="s" x="288" y="222">signed by --signing</text>
+
+  <rect x="504" y="114" width="250" height="120" rx="9" fill="#ffffff" stroke="#c8701e" stroke-width="1.2"/>
+  <text class="n" x="518" y="138">CustomAction rows</text>
+  <text class="c" x="518" y="162">X_Select    Type 51 (immediate X)</text>
+  <text class="c" x="518" y="182">X_Schedule  Type 51 (deferred X)</text>
+  <text class="c" x="518" y="202">X           Type 1 + 1024</text>
+  <text class="s" x="518" y="224">+256 rollback · +512 commit · +2048</text>
+
+  <rect x="774" y="114" width="182" height="120" rx="9" fill="#ffffff" stroke="#c8701e" stroke-width="1.2"/>
+  <text class="n" x="788" y="138">KompouScript table</text>
+  <text class="s" x="788" y="160">action → script binary</text>
+  <text class="s" x="788" y="178">and the data template</text>
+  <text class="s" x="788" y="204">placed next to each other</text>
+  <text class="s" x="788" y="222">in the sequence</text>
+
+  <!-- install time -->
+  <rect x="24" y="266" width="952" height="238" rx="12" fill="#f1faf6"/>
+  <text class="h" x="44" y="292" fill="#2e8b6e">msiexec runs</text>
+
+  <rect x="44" y="306" width="200" height="84" rx="9" fill="#ffffff" stroke="#2e8b6e" stroke-width="1.2"/>
+  <text class="n" x="58" y="330">X_Select (immediate X)</text>
+  <text class="c" x="58" y="352">KompouCurrentAction = X</text>
+  <text class="s" x="58" y="374">tells the host which script</text>
+
+  <rect x="276" y="306" width="230" height="84" rx="9" fill="#ffffff" stroke="#2e8b6e" stroke-width="1.2"/>
+  <text class="n" x="290" y="330">X_Schedule (deferred X)</text>
+  <text class="c" x="290" y="352">X = X|~|data</text>
+  <text class="s" x="290" y="374">formatted by msiexec: [INSTALLFOLDER]</text>
+
+  <rect x="538" y="306" width="200" height="84" rx="9" fill="#ffffff" stroke="#2e8b6e" stroke-width="1.2"/>
+  <text class="n" x="552" y="330">X (deferred)</text>
+  <text class="s" x="552" y="352">CustomActionData = X|~|data</text>
+  <text class="s" x="552" y="374">names the action, carries no code</text>
+
+  <rect x="770" y="306" width="186" height="92" rx="9" fill="#ffffff" stroke="#2e8b6e" stroke-width="1.2"/>
+  <text class="n" x="784" y="330">KompouCaHost.dll</text>
+  <text class="c" x="784" y="352">RunScript()</text>
+  <text class="s" x="784" y="372">runs X's script from its own</text>
+  <text class="s" x="784" y="388">resources (deferred) in QuickJS</text>
+
+  <g class="l" marker-end="url(#a)">
+    <path d="M244 348 H274"/>
+    <path d="M506 348 H536"/>
+    <path d="M738 348 H768"/>
+    <path d="M863 398 V414"/>
+  </g>
+
+  <rect x="430" y="416" width="526" height="74" rx="9" fill="#1f3b5c"/>
+  <text x="446" y="440" font-size="12" fill="#ffffff" font-family="Consolas, 'Cascadia Mono', monospace">export default defineCustomAction((session) =&gt; {</text>
+  <text x="446" y="458" font-size="12" fill="#cfe0f2" font-family="Consolas, 'Cascadia Mono', monospace">  session.log("installing to " + session.data);</text>
+  <text x="446" y="476" font-size="12" fill="#ffffff" font-family="Consolas, 'Cascadia Mono', monospace">  return "success";   // "failure" rolls back });</text>
+
+  <text x="44" y="424" font-size="12" font-weight="700" fill="#1d2733">session</text>
+  <text x="44" y="444" font-size="11.5" fill="#1d2733">property / setProperty / format / evaluateCondition</text>
+  <text x="44" y="462" font-size="11.5" fill="#1d2733">(immediate only) · data · mode · log</text>
+  <text x="44" y="482" font-size="11.5" fill="#5b6775">log lines appear as "kompou: [X] …" in msiexec /l*v</text>
+  <path class="l" d="M380 448 H428" marker-end="url(#a)" stroke-dasharray="4 3"/>
+</svg>

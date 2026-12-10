@@ -1,0 +1,139 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 650" width="1100" height="650" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="13">
+  <title>Making a release: the steps, the files on the release after each one, and what the install scripts get</title>
+  <style>
+    text { white-space: pre; }
+    .t { font-size: 18px; font-weight: 700; fill: #1d2733; }
+    .sub { font-size: 12px; fill: #5b6775; }
+    .k { font-size: 11px; font-weight: 700; fill: #5b6775; letter-spacing: 0.06em; }
+    .n { font-size: 13.5px; font-weight: 700; fill: #1d2733; }
+    .s { font-size: 11.5px; fill: #5b6775; }
+    .b { font-size: 12px; fill: #1d2733; }
+    .c { font-size: 11px; fill: #1f3b5c; font-family: Consolas, 'Cascadia Mono', monospace; }
+    .l { fill: none; stroke: #6b7785; stroke-width: 1.6; }
+    .lbl { font-size: 11px; fill: #5b6775; font-style: italic; }
+    .ok { font-size: 12px; fill: #2e7d32; }
+    .no { font-size: 12px; fill: #b3261e; }
+    .old { font-size: 12px; fill: #5b6775; }
+    .u { fill: #f3f5f7; stroke: #9aa5b1; stroke-width: 1.1; stroke-dasharray: 4 3; }
+    .w { fill: #e3f4ee; stroke: #2e8b6e; stroke-width: 1.1; }
+    .m { fill: #efeaf8; stroke: #6b4fa3; stroke-width: 1.1; }
+    .x { fill: #fdf0e2; stroke: #c8701e; stroke-width: 1.1; }
+    .band { fill: #f7f9fb; }
+  </style>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="#6b7785"/>
+    </marker>
+  </defs>
+  <rect width="1100" height="650" rx="14" fill="#ffffff"/>
+  <text class="t" x="30" y="38">Making a release, step by step</text>
+  <text class="sub" x="30" y="60">Every step is started by hand in the Actions tab ("Use workflow from: main"). Steps 3, 4 and 5 need the tag that step 2 created.</text>
+
+  <!-- steps -->
+  <text class="k" x="30" y="94">STEPS</text>
+  <path class="l" d="M458 92 V84 H1070 V92"/>
+  <rect x="640" y="74" width="248" height="18" fill="#ffffff"/>
+  <text class="lbl" x="648" y="88">independent: any order, or at the same time</text>
+
+  <rect x="30" y="100" width="184" height="136" rx="10" fill="#f3f5f7" stroke="#9aa5b1" stroke-width="1.4"/>
+  <text class="n" x="44" y="124">1 · Set the version</text>
+  <text class="s" x="44" y="142">on your PC</text>
+  <text class="c" x="44" y="166">scripts\bump-version.bat</text>
+  <text class="c" x="44" y="182">  major|minor|patch|x.y.z</text>
+  <text class="b" x="44" y="204">rewrites project(VERSION)</text>
+  <text class="b" x="44" y="222">commit, merge to main</text>
+
+  <rect x="244" y="100" width="184" height="136" rx="10" fill="#fdf0e2" stroke="#c8701e" stroke-width="1.4"/>
+  <text class="n" x="258" y="124">2 · Release</text>
+  <text class="s" x="258" y="142">release.yml · the version</text>
+  <text class="b" x="258" y="166">builds and tests (Windows)</text>
+  <text class="b" x="258" y="184">creates the tag v&lt;x.y.z&gt;</text>
+  <text class="b" x="258" y="202">and the release, "latest"</text>
+  <text class="s" x="258" y="222">or: push the tag yourself</text>
+
+  <rect x="458" y="100" width="184" height="136" rx="10" fill="#fdf0e2" stroke="#c8701e" stroke-width="1.4"/>
+  <text class="n" x="472" y="124">3 · Release (Windows)</text>
+  <text class="s" x="472" y="142">release-windows.yml · the tag</text>
+  <text class="b" x="472" y="166">builds the tag, signs</text>
+  <text class="b" x="472" y="184">kompou.exe, kompou-gui.exe</text>
+  <text class="b" x="472" y="202">checks the ARM64 zip</text>
+  <text class="b" x="472" y="220">  on an Arm64 runner</text>
+
+  <rect x="672" y="100" width="184" height="136" rx="10" fill="#fdf0e2" stroke="#c8701e" stroke-width="1.4"/>
+  <text class="n" x="686" y="124">4 · Release (macOS)</text>
+  <text class="s" x="686" y="142">release-macos.yml · the tag</text>
+  <text class="b" x="686" y="166">builds and tests universal</text>
+  <text class="b" x="686" y="184">signs (Developer ID),</text>
+  <text class="b" x="686" y="202">notarizes, staples</text>
+  <text class="b" x="686" y="220">checks Gatekeeper</text>
+
+  <rect x="886" y="100" width="184" height="136" rx="10" fill="#fdf0e2" stroke="#c8701e" stroke-width="1.4"/>
+  <text class="n" x="900" y="124">5 · Release (Linux)</text>
+  <text class="s" x="900" y="142">release-linux.yml · the tag</text>
+  <text class="b" x="900" y="166">static, -gui and .deb,</text>
+  <text class="b" x="900" y="184">  x64 and arm64</text>
+  <text class="b" x="900" y="202">.deb run on 5 systems</text>
+  <text class="b" x="900" y="220">GPG .asc signatures</text>
+
+  <g class="l" marker-end="url(#a)">
+    <path d="M214 168 H242"/>
+    <path d="M428 168 H456"/>
+  </g>
+
+  <!-- files on the release -->
+  <rect x="20" y="252" width="1060" height="236" rx="10" class="band"/>
+  <text class="k" x="30" y="274">FILES ON THE RELEASE AFTER THE STEP (3, 4, 5 IN THIS ORDER)</text>
+
+  <text class="s" x="44" y="304">no release yet: the previous</text>
+  <text class="s" x="44" y="320">version stays "latest"</text>
+
+  <rect class="u" x="258" y="290" width="156" height="18" rx="4"/><text class="c" x="266" y="303">win-x64/x86/arm64.zip</text>
+  <rect class="u" x="258" y="312" width="156" height="18" rx="4"/><text class="c" x="266" y="325">SHA256SUMS.txt</text>
+  <text class="s" x="258" y="350">not signed</text>
+
+  <rect class="w" x="472" y="290" width="156" height="18" rx="4"/><text class="c" x="480" y="303">win-x64/x86/arm64.zip</text>
+  <rect class="w" x="472" y="312" width="156" height="18" rx="4"/><text class="c" x="480" y="325">SHA256SUMS.txt</text>
+  <text class="s" x="472" y="350">replaced: signed</text>
+
+  <rect class="w" x="686" y="290" width="156" height="18" rx="4"/><text class="c" x="694" y="303">win-x64/x86/arm64.zip</text>
+  <rect class="w" x="686" y="312" width="156" height="18" rx="4"/><text class="c" x="694" y="325">SHA256SUMS.txt</text>
+  <rect class="m" x="686" y="334" width="156" height="18" rx="4"/><text class="c" x="694" y="347">macos-universal.zip</text>
+  <rect class="m" x="686" y="356" width="156" height="18" rx="4"/><text class="c" x="694" y="369">SHA256SUMS-macos.txt</text>
+  <text class="s" x="686" y="394">added</text>
+
+  <rect class="w" x="900" y="290" width="156" height="18" rx="4"/><text class="c" x="908" y="303">win-x64/x86/arm64.zip</text>
+  <rect class="w" x="900" y="312" width="156" height="18" rx="4"/><text class="c" x="908" y="325">SHA256SUMS.txt</text>
+  <rect class="m" x="900" y="334" width="156" height="18" rx="4"/><text class="c" x="908" y="347">macos-universal.zip</text>
+  <rect class="m" x="900" y="356" width="156" height="18" rx="4"/><text class="c" x="908" y="369">SHA256SUMS-macos.txt</text>
+  <rect class="x" x="900" y="378" width="156" height="18" rx="4"/><text class="c" x="908" y="391">linux-x64/arm64.tar.gz</text>
+  <rect class="x" x="900" y="400" width="156" height="18" rx="4"/><text class="c" x="908" y="413">linux-*-gui.tar.gz</text>
+  <rect class="x" x="900" y="422" width="156" height="18" rx="4"/><text class="c" x="908" y="435">kompou_*.deb (2)</text>
+  <rect class="x" x="900" y="444" width="156" height="18" rx="4"/><text class="c" x="908" y="457">SHA256SUMS-linux.txt</text>
+  <text class="s" x="900" y="476">+ a .asc for each (GPG key)</text>
+
+  <!-- install scripts -->
+  <text class="k" x="30" y="516">THE INSTALL SCRIPTS WITHOUT A VERSION (THEY TAKE "LATEST")</text>
+
+  <text class="old" x="44" y="542">Windows</text><text class="old" x="104" y="542">previous version</text>
+  <text class="old" x="44" y="564">macOS</text><text class="old" x="104" y="564">previous version</text>
+  <text class="old" x="44" y="586">Linux</text><text class="old" x="104" y="586">previous version</text>
+
+  <text class="old" x="258" y="542">Windows</text><text class="ok" x="318" y="542">✓ unsigned (warns)</text>
+  <text class="old" x="258" y="564">macOS</text><text class="no" x="318" y="564">✗ no package yet</text>
+  <text class="old" x="258" y="586">Linux</text><text class="no" x="318" y="586">✗ no package yet</text>
+
+  <text class="old" x="472" y="542">Windows</text><text class="ok" x="532" y="542">✓ signed</text>
+  <text class="old" x="472" y="564">macOS</text><text class="no" x="532" y="564">✗ no package yet</text>
+  <text class="old" x="472" y="586">Linux</text><text class="no" x="532" y="586">✗ no package yet</text>
+
+  <text class="old" x="686" y="542">Windows</text><text class="ok" x="746" y="542">✓ signed</text>
+  <text class="old" x="686" y="564">macOS</text><text class="ok" x="746" y="564">✓ notarized</text>
+  <text class="old" x="686" y="586">Linux</text><text class="no" x="746" y="586">✗ no package yet</text>
+
+  <text class="old" x="900" y="542">Windows</text><text class="ok" x="960" y="542">✓ signed</text>
+  <text class="old" x="900" y="564">macOS</text><text class="ok" x="960" y="564">✓ notarized</text>
+  <text class="old" x="900" y="586">Linux</text><text class="ok" x="960" y="586">✓ static tar.gz</text>
+
+  <rect x="30" y="606" width="1040" height="30" rx="8" fill="#f3f5f7"/>
+  <text class="s" x="44" y="625">✗: install.sh stops with "is there a … package in release v&lt;version&gt;?" — run steps 3–5 soon after step 2. Then check the release (releasing.md, Checking a release).</text>
+</svg>

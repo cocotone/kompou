@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="348" height="144" viewBox="0 0 348 144" font-family="'Tahoma', Tahoma, 'Segoe UI', Verdana, sans-serif">
+<style>text{white-space:pre}</style>
+<title>CancelDlg - Kompou UI Showcase (setupType) Setup</title>
+<defs><linearGradient id="pb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3ec94a"/><stop offset="1" stop-color="#06b025"/></linearGradient></defs>
+<rect x="0.5" y="0.5" width="347" height="143" fill="#f0f0f0" stroke="#7a7a7a"/>
+<rect x="1" y="1" width="346" height="29" fill="#ffffff"/>
+<text x="10" y="20" font-size="12" fill="#000" font-family="Segoe UI, sans-serif">Kompou UI Showcase (setupType) Setup</text>
+<path d="M323 10 l10 10 M333 10 l-10 10" stroke="#333" stroke-width="1"/>
+<rect x="177.5" y="107.5" width="71" height="19" rx="3.5" fill="#fdfdfd" stroke="#0078d4" stroke-width="1"/>
+<line x1="180" y1="126.5" x2="246" y2="126.5" stroke="#006bbe"/>
+<text x="206" y="121" font-size="11" textLength="13" lengthAdjust="spacingAndGlyphs" fill="#000000">No</text>
+<rect x="97.5" y="107.5" width="71" height="19" rx="3.5" fill="#fdfdfd" stroke="#d0d0d0" stroke-width="1"/>
+<line x1="100" y1="126.5" x2="166" y2="126.5" stroke="#bababa"/>
+<text x="124" y="121" font-size="11" textLength="17" lengthAdjust="spacingAndGlyphs" fill="#000000">Yes</text>
+<text x="64" y="61" font-size="11" textLength="246" lengthAdjust="spacingAndGlyphs" fill="#000000">Stop setting up Kompou UI Showcase (setupType)?</text>
+</svg>

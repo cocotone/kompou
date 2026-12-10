@@ -1,0 +1,11 @@
+--- a/libmsi/libmsi-database.c
++++ b/libmsi/libmsi-database.c
+@@ -2522,7 +2522,7 @@
+                                   const char *table,
+                                   GError **error)
+ {
+-    LibmsiRecord *rec;
++    LibmsiRecord *rec = NULL;
+     unsigned r;
+ 
+     TRACE("%p %s\n", db, debugstr_a(table));

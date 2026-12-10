@@ -1,0 +1,4 @@
+# Root unit tests (tests/unit_tests.cpp) that are allowed to fail on macOS / Linux for now, one per line with the
+# phase that makes them pass. RunUnitTests.cmake fails when a test not listed here fails, and also when a listed
+# test passes (remove it from this list then). The list is empty by the end of Phase 4. A build without the culture
+# table (porting/common/data/lcid.tsv) also expects cultures_from_windows_locales to fail (tests/CMakeLists.txt).

@@ -1,0 +1,26 @@
+{
+  "version": 6,
+  "cmakeMinimumRequired": { "major": 3, "minor": 25, "patch": 0 },
+  "configurePresets": [
+    {
+      "name": "linux-gnome",
+      "displayName": "linux, gnome backend (Release)",
+      "binaryDir": "${sourceDir}/../../../build/linux-gnome",
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "Release" }
+    },
+    {
+      "name": "linux-gnome-debug",
+      "displayName": "linux, gnome backend (Debug)",
+      "binaryDir": "${sourceDir}/../../../build/linux-gnome-debug",
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "Debug" }
+    }
+  ],
+  "buildPresets": [
+    { "name": "linux-gnome", "configurePreset": "linux-gnome" },
+    { "name": "linux-gnome-debug", "configurePreset": "linux-gnome-debug" }
+  ],
+  "testPresets": [
+    { "name": "linux-gnome", "configurePreset": "linux-gnome", "output": { "outputOnFailure": true } },
+    { "name": "linux-gnome-debug", "configurePreset": "linux-gnome-debug", "output": { "outputOnFailure": true } }
+  ]
+}

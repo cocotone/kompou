@@ -1,0 +1,64 @@
+// Reading an MSI back: a structured snapshot of all tables (used by `kompou dump`,
+// `kompou diff` and `kompou build --baseline`) and its stable JSON form.
+#pragma once
+
+#include <map>
+#include <set>
+#include <string>
+#include <utility>
+#include <vector>
+
+namespace kompou::msi {
+
+struct DumpOptions {
+    bool includeValidation = false;  // _Validation is large and generated; skipped by default
+    bool includeVolatile = false;    // package code and timestamps change on every build
+};
+
+struct SnapshotCell {
+    enum class Kind { Null, Integer, String, Stream } kind = Kind::Null;
+    std::string text;  // integer/string value, or "<bytes>:<sha1>" for streams
+    std::string json() const;
+    bool operator==(const SnapshotCell& o) const { return kind == o.kind && text == o.text; }
+};
+
+struct SnapshotTable {
+    std::vector<std::string> columns;
+    std::vector<std::string> types;  // MSICOLINFO_TYPES, e.g. "s72", "i2", "v0"
+    std::vector<bool> isKey;
+    /// Rows by primary key ("<key1>/<key2>" with raw values); std::map keeps them sorted.
+    std::map<std::string, std::vector<SnapshotCell>> rows;
+
+    int column(const std::string& name) const;
+    /// Raw text of a cell ("" for null or missing).
+    std::string get(const std::string& key, const std::string& column) const;
+};
+
+struct Snapshot {
+    std::vector<std::pair<std::string, std::string>> summary;  // property name -> JSON value
+    std::map<std::string, SnapshotTable> tables;
+
+    const SnapshotTable* table(const std::string& name) const {
+        auto it = tables.find(name);
+        return it == tables.end() ? nullptr : &it->second;
+    }
+    /// Property table value ("" if absent).
+    std::string property(const std::string& name) const;
+};
+
+/// Reads every table of an MSI via msi.dll.
+Snapshot readSnapshot(const std::string& msiPath, const DumpOptions& opt = {});
+
+/// The bytes of the named rows of the Binary table (absent names are skipped).
+std::map<std::string, std::string> readBinaryStreams(const std::string& msiPath, const std::set<std::string>& names);
+
+/// Stable JSON document:
+///   { "summary": {...}, "tables": { "<Table>": { "columns": [...], "rows": [ {...} ] } } }
+/// Rows are sorted by primary key so the output is suitable for diffs.
+std::string snapshotJson(const Snapshot& s);
+
+inline std::string dumpTablesJson(const std::string& msiPath, const DumpOptions& opt = {}) {
+    return snapshotJson(readSnapshot(msiPath, opt));
+}
+
+} // namespace kompou::msi

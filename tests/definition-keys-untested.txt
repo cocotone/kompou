@@ -1,0 +1,8 @@
+# Keys that the definition reader accepts but that no definition uses, and why. Every other key of
+# the `Fields` lists in src/ir/FromJson.cpp must be used by a definition that builds;
+# tests/definition-keys.cmake (ctest definition.keys) enforces this both ways.
+#
+# Format: `key@other key of the same object`, then the reason. The other key names the object.
+
+code@script  the bundled source of a script custom action; .json definitions can carry it instead of `script`. Not in the TypeScript API.
+language@dialogs  ui.language was removed; the reader still knows it to report KOMPOU1210 (tests/fail/ui-language-removed.ts).

@@ -1,0 +1,2 @@
+# build.sh clones rust-msi into target/ and cargo builds there.
+msi-probe/target/

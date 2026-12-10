@@ -1,0 +1,12 @@
+{
+  "format": "kompou-vcredist-setup/1",
+  "product": "Kompou VC++ demo (prerequisite check) 1.0.0",
+  "msi": "prerequisite-check.msi",
+  "arch": "x64",
+  "minVersion": "14.40",
+  "redist": "redist\\vc_redist.x64.exe",
+  "url": "https://aka.ms/vc14/vc_redist.x64.exe",
+  "registryKey": "SOFTWARE\\Microsoft\\VisualStudio\\14.0\\VC\\Runtimes\\x64",
+  "successCodes": [0, 1638],
+  "restartCodes": [3010]
+}

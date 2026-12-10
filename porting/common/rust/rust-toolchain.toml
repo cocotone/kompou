@@ -1,0 +1,7 @@
+# The Rust toolchain of the rust backend, pinned like choc is in the
+# root's cmake/Dependencies.cmake. rustup reads this file when cargo runs in porting/common/rust (Backend.cmake runs
+# it there) and installs the toolchain if needed. The targets are added by Backend.cmake (rustup target add) for the
+# ones the build needs: aarch64 / x86_64-apple-darwin on macOS, the host's target on Linux.
+[toolchain]
+channel = "1.100.1"
+profile = "minimal"

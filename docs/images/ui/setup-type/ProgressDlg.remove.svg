@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="495" height="391" viewBox="0 0 495 391" font-family="'Tahoma', Tahoma, 'Segoe UI', Verdana, sans-serif">
+<style>text{white-space:pre}</style>
+<title>ProgressDlg - Kompou UI Showcase (setupType) Setup</title>
+<defs><linearGradient id="pb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3ec94a"/><stop offset="1" stop-color="#06b025"/></linearGradient></defs>
+<rect x="0.5" y="0.5" width="494" height="390" fill="#f0f0f0" stroke="#7a7a7a"/>
+<rect x="1" y="1" width="493" height="29" fill="#ffffff"/>
+<text x="10" y="20" font-size="12" fill="#000" font-family="Segoe UI, sans-serif">Kompou UI Showcase (setupType) Setup</text>
+<path d="M470 10 l10 10 M480 10 l-10 10" stroke="#333" stroke-width="1"/>
+<image x="0" y="30" width="493" height="58" preserveAspectRatio="none" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAe0AAAA6CAIAAAASmpaPAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAAJcEhZcwAACxMAAAsTAQCanBgAAAaGSURBVHhe7d3Ncxs1GAZwSav9sBM7TkLaAE1DWw4dLswAB4YjJ/5kTj3DTMmJKQH6QUhJ7bix117b+6WVODR1NuvYXn9sarnP75bXnoxyeVaRXmmpUooAAAAhhJC/20HTF9nqamPZAgDAR6wXy2xp5SHHAQAuSUV8gRwHANBWoGGII8cBAK6ECXIcAEBnsdSy7wM5DgBwSSDHAQC0pmeMI8cBAN7TM8aR4wAA79FsQQ/IcQCAS0zPIEeOAwBc4noGOXIcAOCSiRwHANCabWgZiVoOGgCgCA7XMhK1HDQAQBEYJSUNo5zi/nEAgKE57h/veEHT9cNI2Bbfq5W2Kk72GwVDjgMAXKn345edMFsdIwjF0XH99NxLFw/uVL55vO/YPF0slH7/QQAAFKdqGdnSGEEonjw9yYQ4IeT03Hvy9CQIZ5vULwI5DgBwpWyykpGr+/DouO4NomyVEEKIN4iOjuvZamGQ4wAA12w705dEOl4wOhNPOz33Ol6QrRYDOQ4AcM1uaXqON10/WxqR5ztLgRwHgI+XSGQ/EO1e2OwGDdevtwcN1w+CWMUiCEUy/vVAYTR9+TvPd5YC/SoA8HGJ4qTrx70gHgQiGpPUF74460WEEG4wx+Ilm5cdzvnVFujz0/Zv01bAv328/+XBdrZaAOQ4AHwUpFItL2z3wn6eThJF/mj5mdcDORavlK3KhkUp7XjBz7+8Sn866qfvH9xOLzlyHADWnEhksxM0u4GcJe7OB3GjH2erhDBKtzbtrU3719/PJmx1Htyp/PD1vWy1GMhxAFhnDddvuIM5XtimFDkemZIPUUrLNj/6s3Fj62GlbP343eGtHQVCjgPAevL8+KzV96Mk+0Fuw1XysRQ5Pe82WoN07fbPcyLHAWAN1duD+jLa/l66YT+e8iTgBouFLPp+lUQKIUWihFSKEEUIZZQalHPGkeMAsFaUIidNz+1PnEfnNojlC3f6cZ7NknV3p0xoroOgM1DKT/wgCaIklGrs4wQ5DgDrQyTyVcPL1ZGS27gNzwzH4vu7G8aS3kSRSNEXvUHcV2R6RCPHAWBNiES+rHuDAk7fnHTCbo51dtvkn36ycJQr1Y27/XhsJ8wo5DgArAOlyPM3neXOxIcSqV64YTjm0FCaY/HP9zbnXmAJRdCJ3ETN9lcs9twAAFgNJ80lL6ekGYweVCyWI52DSGTaV/LrRV4rfDtriCPHAWAd1NuDZW1sjlMy2f2qla3epOdH7e7MrTLdyPXiTraaD3IcAPTm+fFSWgynqljGYdXOVm/S6gZ+MH1rdKgbuf24l63mhhwHAL2dtfrZUmGqtvHFlp1ngeWik/fR0ou8RUIcOQ4Aemu4/iInNudQsYyHW7Y9rSkljJN2d3rjeSiCuZdThqYMBQBgZYlENtw5NxUXUTLZo5o99U2ebS+YcIM5IYQo1YncbHF2yHEA0FWzE4y5xqpwBqOHW/bdDTP7QYpSqtMLs9WUbtydozslY7fEkeMAoCWpVDPHwkWh7pTNRzVnwxw7Me/0wnFndBIpZjrsM6rE2UHF2nGQ4wCgp5YXznSfeEHKJntYsz/btDi7YfNTKuWNaYjsi/n3Ng1K98rmvYr1LsOR4wCgpfbEJYtbtlvij3dKdzfM0TS/8YJyotQgnqfNxqB0t8Qf1OyaffVPAM7lA4B+ojh59noJO4TLp8hFINqB8MXVDufhfjX9bk9CiC8GbthKV6ayDVa1jXR8DyHHAUA/b7vB64t55rO3ZhDLTph4URImcq9Wrm5eO0DUDluByNVpYzK6YRkVk01YBkeOA4B+/jlf2g3jRQuFZCavbZV6sRxO0huDNxPuE7cMahvM4azMmWVkF2pGIccBQD/P/m1Hk1uzV4llsK/ubxNCpCKBkL04+qv9X6KIIkopQimhhBqUGIyajJpGjtOi142dqAMArCaRSI1CnBASJVIkkhDCKCmbzOGqahvbjrHj8N0S33H4tmNUbWPDZNbsIY4cBwD9hLFOIf5OesyxXPTsTwZyHAA0E4mxK8srKz3mRC75OYQcBwDNiA91GH8B6THneeXmTJDjAKAZqWGOp8dMyRxr4JMgxwFAMzp22aXHbLAlB++Sfx0AQNHoPD0dH1h6zCbj1z5bGHIcADTDRu4wWX3pMTvGpNtu54AcBwDNjN5FtfrSY7YMztkN16TMDTkOAJqxrt85pYXMmDdNJ/3jgpDjAKAZ29QvuDJjrlil9I8L+h8jB+jnvHpaPAAAAABJRU5ErkJggg=="/>
+<line x1="0" y1="88.5" x2="491" y2="88.5" stroke="#a0a0a0"/>
+<line x1="0" y1="89.5" x2="491" y2="89.5" stroke="#ffffff"/>
+<line x1="0" y1="342.5" x2="491" y2="342.5" stroke="#a0a0a0"/>
+<line x1="0" y1="343.5" x2="491" y2="343.5" stroke="#ffffff"/>
+<rect x="241.5" y="355.5" width="71" height="19" rx="3.5" fill="#f9f9f9" stroke="#e9e9e9" stroke-width="1"/>
+<text x="266" y="369" font-size="11" textLength="22" lengthAdjust="spacingAndGlyphs" fill="#838383">Back</text>
+<rect x="406.5" y="355.5" width="71" height="19" rx="3.5" fill="#fdfdfd" stroke="#0078d4" stroke-width="1"/>
+<line x1="409" y1="374.5" x2="475" y2="374.5" stroke="#006bbe"/>
+<text x="426" y="369" font-size="11" textLength="32" lengthAdjust="spacingAndGlyphs" fill="#000000">Cancel</text>
+<rect x="315.5" y="355.5" width="71" height="19" rx="3.5" fill="#f9f9f9" stroke="#e9e9e9" stroke-width="1"/>
+<text x="339" y="369" font-size="11" textLength="23" lengthAdjust="spacingAndGlyphs" fill="#838383">Next</text>
+<rect x="46.5" y="183.5" width="399" height="12" fill="#e6e6e6" stroke="#bcbcbc" stroke-width="1"/>
+<rect x="47" y="184" width="179" height="11" fill="url(#pb)"/>
+<text x="93" y="174" font-size="11" textLength="84" lengthAdjust="spacingAndGlyphs" fill="#000000">Copying new files</text>
+<text x="46" y="174" font-size="11" textLength="35" lengthAdjust="spacingAndGlyphs" fill="#000000">Status:</text>
+<text x="46" y="127" font-size="11" textLength="323" lengthAdjust="spacingAndGlyphs" fill="#000000">Kompou UI Showcase (setupType) is being taken off this computer.</text>
+<text x="20" y="50" font-size="12" font-weight="bold" textLength="276" lengthAdjust="spacingAndGlyphs" fill="#000000">Removing Kompou UI Showcase (setupType)</text>
+</svg>

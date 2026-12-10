@@ -1,0 +1,312 @@
+# The texts gdi_compare.cpp measures with real GDI and with the font width tables (porting/common/data/fonts/):
+# the root's built-in dialog texts (kompou strings en-US and ja-JP: ui and uiText, one line each), then lines of
+# characters. One text per line, UTF-8; lines starting with # are comments.
+[ProductName] Setup
+&Back
+&Next
+Cancel
+&Install
+&Change
+Re&pair
+&Remove
+&Finish
+OK
+&Yes
+&No
+&Abort
+&Retry
+&Ignore
+E&xit
+&Return
+B&rowse...
+&Change...
+&Up
+Ne&w
+Re&set
+Disk &Usage
+Setting up [ProductName]
+This wizard puts [ProductName] on this computer. Select Next to start, or Cancel to quit without installing anything.
+This wizard puts [ProductName] on this computer. Select Install to start, or Cancel to quit without installing anything.
+This version takes the place of the [ProductName] that is already on this computer.
+Getting ready. This takes a moment.
+Finish setting up [ProductName]
+The last setup of [ProductName] did not get to the end. Select Install to complete it, or Cancel to quit.
+License terms
+Read the terms below before you continue.
+I &agree to these license terms
+License terms of [ProductName]
+Who will use it?
+Choose who can use [ProductName] on this computer.
+Only &me ([LogonUser])
+Goes into your own user folders. No administrator rights are needed.
+Everyone who &uses this computer
+Goes into Program Files for all accounts. Administrator rights are needed.
+Where to install
+Keep the folder below, or select Change to pick another one.
+Folder for [ProductName]:
+Pick a folder
+Find the folder to install into.
+&Look in:
+&Folder name:
+How much to install
+Pick one of the three choices below.
+&Typical
+The features most people use. A good choice when in doubt.
+C&ustom
+You decide which features go on the computer, and into which folders.
+C&omplete
+Every feature there is. Takes up the most disk space.
+Pick the features
+Decide what to install.
+Open the menu of a feature's icon to include it, leave it out, or choose how it runs.
+Location:
+All set to install
+Select Install to begin. Back takes you to the earlier pages if you want to check something; Cancel quits.
+All set to apply your changes
+Select Change to apply what you picked. Back takes you to the earlier pages if you want to check something; Cancel quits.
+All set to repair
+Select Repair to put back the files and settings of [ProductName]. Back returns to the previous page; Cancel quits.
+All set to remove
+Select Remove to take [ProductName] off this computer. Back returns to the previous page; Cancel quits.
+Installing [ProductName]
+[ProductName] is being copied to this computer. This may take a few minutes.
+Changing [ProductName]
+Your choices are being applied to [ProductName].
+Repairing [ProductName]
+The files and settings of [ProductName] are being put back.
+Removing [ProductName]
+[ProductName] is being taken off this computer.
+Status:
+Done
+Everything went through. Select Finish to close this window.
+&Start [ProductName]
+Setup was canceled
+Nothing on this computer was changed. You can run this setup again whenever you like. Select Finish to close this window.
+Setup could not finish
+An error stopped setup, and what it had done so far was undone. A log (msiexec /l*v log.txt) shows the cause. Select Finish to close this window.
+[ProductName] is already on this computer. You can add or drop features, repair it, or remove it. Select Next to go on, or Cancel to quit.
+[ProductName] is already on this computer. You can repair it or remove it. Select Next to go on, or Cancel to quit.
+What would you like to do?
+Pick one of the actions below.
+Add features or drop ones you no longer need.
+Puts back missing or damaged files, shortcuts and registry values.
+Takes [ProductName] off this computer.
+Stop setting up [ProductName]?
+Still working out how much disk space is needed. One moment, please.
+Disk space
+Space the chosen features take on each drive.
+A highlighted drive is short of space for what you picked. Free up room there, pick fewer features, or use another drive.
+Not enough room
+The chosen features need more space than the drive has free.
+The highlighted drives are short of space. Free up room there, pick fewer features, or use another drive.
+To save space, setup can skip the backup it keeps for undoing an unfinished run (rollback). Select Yes to go on without it, or No to go back.
+Programs are in the way
+Close the programs listed below.
+These programs hold files that setup has to replace. Close them and select Retry. Ignore goes on anyway (a restart may follow); Exit quits.
+These programs hold files that setup has to replace. Setup can close them now and open them again afterwards, or you can restart the computer later.
+&Close them now and open them again afterwards
+&Leave them open (restart the computer later)
+bytes
+KB
+MB
+GB
+Folder|New Folder
+Leave out, with all its parts
+Install on first use
+Run from CD, with all its parts
+Put on this computer, with all its parts
+Run from the network, with all its parts
+Run from CD
+Put on this computer
+Run from the network
+Stays left out.
+Gets installed the first time it is used.
+Is set up to run from CD.
+Goes on this computer.
+Is set up to run from the network.
+Will no longer be offered.
+Still gets installed the first time it is used.
+Goes on this computer now.
+Is removed; it will not run from CD anymore.
+Stops running from CD and gets installed the first time it is used.
+Keeps running from CD.
+Stops running from CD and goes on this computer.
+Gives back [1] of disk space.
+Takes [1] of disk space.
+Working out the size...
+Is taken off this computer.
+Is taken off this computer and comes back the first time it is used.
+Is taken off this computer and runs from CD instead.
+Stays on this computer.
+Is taken off this computer and runs from the network instead.
+Is removed; it will not run from the network anymore.
+Stops running from the network and gets installed the first time it is used.
+Stops running from the network and goes on this computer.
+Keeps running from the network.
+Gives back [1]. Parts chosen: [2] of [3], giving back [4].
+Gives back [1]. Parts chosen: [2] of [3], taking [4].
+Takes [1]. Parts chosen: [2] of [3], giving back [4].
+Takes [1]. Parts chosen: [2] of [3], taking [4].
+About {[1] min }{[2] s} left
+Free
+Difference
+Needed
+Size
+Drive
+[ProductName] セットアップ
+戻る(&B)
+次へ(&N)
+キャンセル
+インストール(&I)
+変更(&C)
+修復(&P)
+削除(&R)
+完了(&F)
+はい(&Y)
+いいえ(&N)
+中止(&A)
+再試行(&R)
+無視(&I)
+終了(&X)
+戻る(&R)
+参照(&R)...
+変更(&C)...
+上へ(&U)
+新規(&W)
+リセット(&S)
+ディスク(&U)
+[ProductName] のセットアップ
+[ProductName] をこのコンピューターに入れます。始めるには「次へ」を、何もせずに終わるには「キャンセル」を選んでください。
+[ProductName] をこのコンピューターに入れます。始めるには「インストール」を、何もせずに終わるには「キャンセル」を選んでください。
+このコンピューターにある [ProductName] は、このバージョンに置き換わります。
+準備中です。少々お待ちください。
+[ProductName] のセットアップの続き
+前回の [ProductName] のセットアップは最後まで終わっていません。仕上げるには「インストール」を、やめるには「キャンセル」を選んでください。
+使用許諾条件
+続ける前に、以下の条件をお読みください。
+これらの使用許諾条件に同意する(&A)
+[ProductName] の使用許諾条件
+使う人の範囲
+[ProductName] を使える人を選んでください。
+自分だけ(&M) ([LogonUser])
+自分のユーザー フォルダーに入れます。管理者の権限はいりません。
+このコンピューターを使う全員(&U)
+すべてのアカウント向けに Program Files に入れます。管理者の権限が必要です。
+インストール先
+下のフォルダーのままでよければそのまま進み、別の場所にするには「変更」を選んでください。
+[ProductName] のフォルダー:
+フォルダーの選択
+インストールするフォルダーを探してください。
+場所(&L):
+フォルダー名(&F):
+インストールする範囲
+次の 3 つから選んでください。
+標準(&T)
+多くの人が使う機能です。迷ったときはこれを選んでください。
+カスタム(&U)
+入れる機能とその置き場所を自分で決めます。
+すべて(&O)
+用意されている機能をすべて入れます。ディスクを最も多く使います。
+機能の選択
+入れる機能を決めてください。
+機能のアイコンのメニューで、入れるか、外すか、どう動かすかを選べます。
+場所:
+インストールの用意ができました
+「インストール」を選ぶと始まります。前のページを見直すには「戻る」を、やめるには「キャンセル」を選んでください。
+変更の用意ができました
+「変更」を選ぶと、選んだ内容を反映します。前のページを見直すには「戻る」を、やめるには「キャンセル」を選んでください。
+修復の用意ができました
+「修復」を選ぶと、[ProductName] のファイルと設定を元に戻します。前のページに戻るには「戻る」を、やめるには「キャンセル」を選んでください。
+削除の用意ができました
+「削除」を選ぶと、[ProductName] をこのコンピューターから取り除きます。前のページに戻るには「戻る」を、やめるには「キャンセル」を選んでください。
+[ProductName] のインストール中
+[ProductName] をこのコンピューターにコピーしています。数分かかることがあります。
+[ProductName] の変更中
+選んだ内容を [ProductName] に反映しています。
+[ProductName] の修復中
+[ProductName] のファイルと設定を元に戻しています。
+[ProductName] の削除中
+[ProductName] をアンインストールしています。
+状態:
+完了しました
+すべて終わりました。「完了」を選ぶと、このウィンドウを閉じます。
+[ProductName] を起動する(&S)
+セットアップを取りやめました
+このコンピューターには何も変更を加えていません。このセットアップはいつでもやり直せます。「完了」を選ぶと、このウィンドウを閉じます。
+セットアップは途中で止まりました
+エラーでセットアップが止まったため、それまでの作業を取り消しました。原因はログ (msiexec /l*v log.txt) で確かめられます。「完了」を選ぶと、このウィンドウを閉じます。
+[ProductName] はこのコンピューターに入っています。機能の追加や取り外し、修復、削除ができます。進むには「次へ」を、やめるには「キャンセル」を選んでください。
+[ProductName] はこのコンピューターに入っています。修復と削除ができます。進むには「次へ」を、やめるには「キャンセル」を選んでください。
+何をしますか?
+次から 1 つ選んでください。
+機能を足したり、いらない機能を外したりします。
+なくなったり壊れたりしたファイル、ショートカット、レジストリの値を元に戻します。
+このコンピューターから [ProductName] をアンインストールします。
+[ProductName] のセットアップをやめますか?
+必要なディスクの量をまだ調べています。少々お待ちください。
+ディスクの使用量
+選んだ機能が各ドライブで使う量です。
+強調表示のドライブは、選んだ内容に対して空きが足りません。空きを作るか、機能を減らすか、別のドライブを使ってください。
+空きが足りません
+選んだ機能には、ドライブの空きより多くの領域が必要です。
+強調表示のドライブは空きが足りません。空きを作るか、機能を減らすか、別のドライブを使ってください。
+途中で止まったときに元に戻すための控え (ロールバック) を作らなければ、空きを節約できます。控えなしで進むには「はい」を、戻るには「いいえ」を選んでください。
+使用中のプログラムがあります
+以下のプログラムを閉じてください。
+以下のプログラムが、置き換えるファイルを開いています。閉じてから「再試行」を選んでください。「無視」で続ける (後で再起動が必要なことがあります) か、「終了」でやめることもできます。
+以下のプログラムが、置き換えるファイルを開いています。セットアップがいったん閉じて後で開き直すか、後でコンピューターを再起動するかを選べます。
+いったん閉じて、後で開き直す(&C)
+閉じない (後でコンピューターを再起動する)(&L)
+バイト
+フォルダー|新しいフォルダー
+部品ごと入れない
+初めて使うときに入れる
+部品ごと CD から動かす
+部品ごとこのコンピューターに入れる
+部品ごとネットワークから動かす
+CD から動かす
+このコンピューターに入れる
+ネットワークから動かす
+入れないままにします。
+初めて使うときに入れます。
+CD から動くようにします。
+このコンピューターに入れます。
+ネットワークから動くようにします。
+使えなくします。
+これまでどおり、初めて使うときに入れます。
+今このコンピューターに入れます。
+取り除きます。CD からも動かなくなります。
+CD から動かすのをやめ、初めて使うときに入れます。
+引き続き CD から動かします。
+CD から動かすのをやめ、このコンピューターに入れます。
+ディスクが [1] 空きます。
+ディスクを [1] 使います。
+サイズを調べています...
+このコンピューターから取り除きます。
+いったん取り除き、初めて使うときにまた入れます。
+このコンピューターから取り除き、代わりに CD から動かします。
+このコンピューターに残します。
+このコンピューターから取り除き、代わりにネットワークから動かします。
+取り除きます。ネットワークからも動かなくなります。
+ネットワークから動かすのをやめ、初めて使うときに入れます。
+ネットワークから動かすのをやめ、このコンピューターに入れます。
+引き続きネットワークから動かします。
+[1] 空きます。部品は [3] 個中 [2] 個を選んでいて、[4] 空きます。
+[1] 空きます。部品は [3] 個中 [2] 個を選んでいて、[4] 使います。
+[1] 使います。部品は [3] 個中 [2] 個を選んでいて、[4] 空きます。
+[1] 使います。部品は [3] 個中 [2] 個を選んでいて、[4] 使います。
+あと {[1] 分 }{[2] 秒}ほど
+空き
+差
+必要
+サイズ
+ドライブ
+ !"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\]^_`abcdefghijklmnopqrstuvwxyz{|}~
+ ¡¢£¤¥¦§¨©ª«¬­®¯°±²³´µ¶·¸¹º»¼½¾¿ÀÁÂÃÄÅÆÇÈÉÊËÌÍÎÏÐÑÒÓÔÕÖ×ØÙÚÛÜÝÞßàáâãäåæçèéêëìíîïðñòóôõö÷øùúûüýþÿ
+Ünïcödé façade — “quotes” … € © ®
+ぁあぃいぅうぇえぉおかがきぎくぐけげこごさざしじすずせぜそぞただちぢっつづてでとど
+ァアィイゥウェエォオカガキギクグケゲコゴサザシジスズセゼソゾタダチヂッツヅテデトド
+ｱｲｳｴｵｶｷｸｹｺ ＡＢＣ　１２３、。「」（）
+日本語のテキストと English text の混在 (mixed) 123
+简体中文 繁體中文 한국어
+Ελληνικά Кириллица

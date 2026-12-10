@@ -1,0 +1,119 @@
+# kompou-gui: Editor and Previewer
+
+`kompou-gui.exe` is the desktop app for Kompou. It has two modes:
+
+- **Editor**: open a package definition (`installer.ts`, `.js` or `.json`), edit it, build it and
+  read the diagnostics. A successful build opens in the Previewer.
+- **Previewer**: open any `.msi`, either one you just built or one from somewhere else, and see what
+  it would do to this PC, without installing it.
+
+```console
+> kompou-gui                      # start with the last mode
+> kompou-gui installer.ts         # open a definition in the Editor
+> kompou-gui path\to\package.msi  # open a package in the Previewer
+```
+
+You can also drop a file on the window. Ctrl+1 and Ctrl+2 switch modes, Ctrl+O opens a definition,
+and Ctrl+Shift+O opens a package. Before a file is open, each mode lists the files opened last (up to
+eight definitions and eight packages); click one to open it again.
+
+![kompou-gui: the Editor with its Project, Code, Build and Diagnostics panes](images/gui.svg)
+
+The app is a separate executable from `kompou.exe`, so no console window opens. It has the same
+custom action hosts embedded, so builds are the same as `kompou build`. It needs the Microsoft Edge
+WebView2 Runtime, which is part of Windows 11 and current Windows 10. If the runtime is missing,
+the app says so and offers the download page. The WebView2 loader (`WebView2Loader.dll`) is inside
+the executable. The x86 build writes it to `%LOCALAPPDATA%\Kompou\` and loads it from there.
+
+On macOS, the same app is `kompou-gui.app` (WKWebView instead of WebView2, ⌘ instead of Ctrl, Finder instead of
+Explorer); [platforms.md](platforms.md#kompou-gui-on-macos) lists what differs. On Linux it uses the distribution's
+WebKitGTK and is built from source for now ([platforms.md](platforms.md#kompou-gui-on-linux)).
+
+## Editor
+
+| Part | What it does |
+| ---- | ------------ |
+| Project | The definition files in the entry's folder and two levels below it, without `node_modules`. Click one to edit it. |
+| Code | A code editor ([CodeMirror 6](https://codemirror.net/)) with TypeScript, JavaScript and JSON highlighting, line numbers, bracket matching, folding, search and replace (Ctrl+F), multiple cursors and undo per file. **Whitespace** shows spaces as dots and tabs as arrows, and marks trailing whitespace. Tab indents, Enter keeps the indentation, Ctrl+S saves, Ctrl+B builds. The diagnostics of the last build are underlined in the code and marked next to the line numbers; hover over them to read them. Files keep their line ends (CRLF or LF) when saved. **Open in external editor** opens the file in VS Code at the cursor line (`code -g`). Without VS Code, it uses the file's default editor. |
+| Build | **Build** runs the same pipeline as `kompou build` and writes `<entry name>.msi` next to the entry. **ICE validation** adds `--validate`. With **Build on save**, every save rebuilds the package, including changes saved in another editor. After a build, **Show in Previewer** switches to the package and **Show in Explorer** selects it in a folder window. **Log**, closed by default, holds the full output of the build. |
+| Diagnostics | Every error and warning, with its code, location, message and fix. **line N** jumps to the line it is about. For esbuild errors that line comes from the message. For definition errors the app searches the entry file for the keys in the location, such as `directories.BINFOLDER.parent`. |
+
+Unsaved edits are kept per file while you switch files. A build saves every changed file first. If
+a file changes on disk while you have unsaved edits in it, a banner offers **Reload** or **Keep my
+changes**. Files you have not edited are reloaded silently.
+
+**Finding esbuild.** The search is the same as for the CLI (see [cli.md](cli.md#build)):
+`KOMPOU_ESBUILD`, then `node_modules\@esbuild\win32-*\esbuild.exe` in the entry's folder or any
+parent, then `esbuild.exe` next to `kompou-gui.exe` (in the release zip, and copied there by
+`scripts/build-gui.bat`), then
+`node_modules` above the executable, then `PATH`. The build pane shows which `esbuild.exe` it found.
+If none is found, **choose esbuild.exe…** sets one for the app.
+
+## Previewer
+
+The Previewer reads the tables of the package and shows the result per topic. It uses the same
+report as `kompou inspect` (see [cli.md](cli.md#inspect)). Paths are resolved the way Windows
+Installer would resolve them on this PC, for this user.
+
+| Section | Shows |
+| ------- | ----- |
+| Overview | counts, the folders the package creates, the Programs and Features entry, scope and admin rights, upgrade behaviour, custom actions, and launch conditions that would stop the installation on this PC |
+| Files & folders | a folder tree of every file, shortcut, INI file, duplicated file and font, with folders created even when empty and files deleted on install or uninstall (RemoveFile) |
+| Registry | a key tree of every value, with the type, the resolved data, the 32-bit or 64-bit view (WOW6432Node), key creation and deletion, and RemoveRegistry rows |
+| Shortcuts, Environment variables, Services, File types & COM, INI files | one row or card per entry, with resolved paths and what happens on uninstall |
+| Custom actions | what each action is (for example "DLL stored in the package" or "Kompou JavaScript custom action"), whether it runs immediate, deferred, rollback or commit, whether it runs as SYSTEM, where it is scheduled, its condition, and whether it runs on a first installation and on uninstall. The script is shown for Kompou, JScript and VBScript actions. **Hide the N Kompou helper action(s)** hides the small actions Kompou adds next to its script actions (they pass the data of a script to its deferred action), so that the list shows your own actions. |
+| Sequences | the InstallUISequence and InstallExecuteSequence actions, with a description of each standard action. You can filter them to what runs on install or on uninstall. |
+| Conditions & searches | launch conditions with whether they pass on this PC, and AppSearch entries with what they look for |
+| Upgrades | the Upgrade table rows: what is removed, what is detected, whether a downgrade is blocked, and when RemoveExistingProducts runs |
+| After uninstall | what stays on the PC: permanent components, components without a GUID, environment variables that are not removed, services that are not deleted, deferred custom actions, plus Windows Installer's own records |
+| Dialogs | the installer dialogs for each state (install, change, repair, remove, resume), drawn like `kompou preview` |
+| Tables | every table and row, with a filter. Tables that no other section covers are marked **raw**. |
+
+**Features.** The feature tree on the left starts with the features a default installation gets
+(Level ≤ INSTALLLEVEL, after the Condition table). Clear or set a check box to see what changes.
+Entries that would not be installed are grey. Their component's condition is also evaluated.
+
+**Install for.** For a dual-purpose package (`ALLUSERS=2`), **All users** and **Current user**
+switch between Program Files and `%LOCALAPPDATA%\Programs`, the common and per-user Start menu, and
+HKLM and HKCU for `HKMU` registry values. Packages that are per-machine or per-user only show their
+fixed scope.
+
+**Folders & properties.** This dialog lists the folders whose id is a public property (for
+example `INSTALLFOLDER`), so you can try another location. You can also set any other property, as
+you would with `msiexec PROPERTY=value`. Every section then shows the result.
+
+### What the Previewer cannot know
+
+The report comes from the tables. Some things are only known while an installation runs:
+
+- Values found by AppSearch are unknown, so conditions that use them are evaluated without them
+  (marked "depends on a search").
+- Custom actions are listed, not run. What a DLL or EXE action changes is not shown.
+- Feature and component states in conditions (`&Feature`, `$Component`) assume a full installation
+  (install) or a full removal (uninstall).
+- `VersionNT` and similar properties describe this PC. Windows Installer reports Windows 8.1 and
+  later as `VersionNT` 603.
+
+## Building
+
+`scripts/build-gui.bat` builds `kompou-gui.exe` and copies it to `.out\gui\x64\`, with `esbuild.exe` and
+its license from `node_modules` (run `npm ci` first; without it, esbuild is skipped with a warning;
+on an ARM64 PC the x64 `esbuild.exe` is downloaded, see `tools/resolve-esbuild.bat`). The app is built with the
+rest of the tree (`cmake --build --preset x64-release`). To skip it, configure with
+`-DKOMPOU_BUILD_GUI=OFF`.
+
+The page is in `src/gui/web` (`index.html`, `style.css`, `app.js`, `editor.js`, `previewer.js`,
+and `codemirror.js`), and it is embedded in the executable. `codemirror.js` is the code editor,
+bundled from the CodeMirror packages that `package-lock.json` pins by `node tools/bundle-codemirror.mjs`,
+which also writes their license texts to `third_party/licenses/CodeMirror.txt`. Both files are
+committed, so building kompou-gui needs no Node.js; after changing the CodeMirror packages (or what
+`editor.js` takes from them, listed in the script), run it again and commit both. The C++ side is in `src/gui`. `GuiApp.cpp` is the bridge
+between the page and Kompou: short calls are answered directly, and builds, reports, dialogs and
+table dumps run on a worker thread. Setting `KOMPOU_GUI_DEVTOOLS=1` turns on the WebView2 developer
+tools in a Release build.
+
+The look follows the [Windows 11 design guidelines](https://learn.microsoft.com/windows/apps/design/)
+(Fluent): Segoe UI Variable and its type ramp, 4px corners for controls and 8px for the content
+layer and dialogs, spacing on a 4px grid, and the WinUI 3 light and dark theme colours. The accent
+colour is the user's Windows accent colour, and the title bar follows the app's light or dark theme
+with the same colour as the app's top bar. The comment at the top of `style.css` lists the rules.

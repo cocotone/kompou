@@ -1,0 +1,314 @@
+# Command line
+
+```
+kompou init [dir] [--force] [--types-only]
+kompou build [installer.ts] [-o out.msi] [options]
+kompou stage [installer.ts] -o <staging dir>
+kompou sign --stage payload <staging dir> --signing <signing.json> [--dry-run]
+kompou sign --stage msi <package.msi> --signing <signing.json> [--payload <staging dir>] [--dry-run]
+kompou strings <culture> [-o strings/<culture>.json]
+kompou validate <package.msi> [--cub darice.cub] [--verbose]
+kompou dump <package.msi> [-o tables.json] [--all]
+kompou diff <old.msi> <new.msi> [--all] [--no-upgrade-check]
+kompou preview <package.msi> [-o dir] [--dialog Name]... [--state State] [--set Property=Value]... [--dpi N]
+kompou inspect <package.msi> [-o report.json] [--scope machine|user] [--set Property=Value]...
+kompou import <package.msi> [-o installer.ts] [--force]
+kompou guid [count]
+kompou --version
+```
+
+Exit code: `0` on success, `1` when there are errors (warnings do not fail a command).
+
+![The kompou commands and what they read and write](images/commands.svg)
+
+On macOS and Linux, `validate` and `build --validate` stop with `KOMPOU5003` (ICE validation needs Windows
+Installer), `inspect` takes `--target`, and a few other things differ: see [platforms.md](platforms.md).
+
+## init
+
+Creates `installer.ts` (with a fresh upgradeCode), `msi.d.ts`, `tsconfig.json`, a `README.txt`
+payload and `package.json` in `dir` (default: the current directory). Existing files are kept
+unless you pass `--force`, except `msi.d.ts`, which is always refreshed. `--types-only` writes only
+`msi.d.ts`, which is how you update the types after upgrading kompou.
+
+init then looks for esbuild the way `build` does. When it finds one, such as the `esbuild.exe`
+next to `kompou.exe` from the release zip, it prints its path and `kompou build --validate` as the
+next step. `package.json` is for projects that use Node.js: it lists esbuild (pinned to the
+version Kompou is tested with) and TypeScript as devDependencies, so `npm install` puts that
+esbuild in the project and `npm run typecheck` runs `tsc`. An existing `package.json` is kept as
+it is, and init prints the `npm install --save-dev` command that adds esbuild to it. When no
+esbuild is found, init says so and prints the npm command as the next step.
+
+## build
+
+| Option | Meaning |
+| ------ | ------- |
+| `installer.ts` | entry file: `.ts`, `.js` (CommonJS or ESM) or `.json`; default `installer.ts` |
+| `-o, --out <file>` | output package; default `<entry name>.msi` next to the entry |
+| `--culture <name>[,...]` | build for this culture (`ja-JP`), or once per culture (`en-US,ja-JP,de-DE`); default: from `product.language`, else `en-US` (see [localization.md](localization.md)) |
+| `--strings <dir>` | folder of the strings files `<culture>.json`; default `strings` next to the entry |
+| `--validate` | run ICE validation afterwards; ICE errors fail the build |
+| `--cub <file>` | ICE rules file for `--validate` |
+| `--dump-tables [file]` | write all tables as JSON (default `<out>.tables.json`, e.g. `installer.msi.tables.json`) |
+| `--dump-ir [file]` | write the evaluated definition as JSON (default `<entry name>.ir.json` next to the entry) |
+| `--esbuild <exe>` | esbuild executable |
+| `--cahost <dll>` | custom action host DLL to embed instead of the built-in one (from the same Kompou version, `KOMPOU0212`) |
+| `--baseline <old.msi>` | check that the new package upgrades the previous release cleanly (see [diff](#diff)) |
+| `--signing <file>` | code-sign with this `signing.json`: the files of the package, then the external cabinets, then the package ([signing.md](signing.md)) |
+| `--staging <dir>` | with `--signing`: keep the signed copies of the files in this folder (default: a temporary folder) |
+| `--payload <dir>` | build from a staging folder that `kompou sign --stage payload` signed (see [stage](#stage) and [sign](#sign)) |
+| `--dry-run` | print which files would be signed and why the others are not; builds nothing |
+| `--json-diagnostics` | one JSON object per diagnostic on stderr |
+
+The build runs these steps:
+
+1. esbuild bundles the entry (`--bundle --format=cjs --platform=neutral --target=es2020`). The
+   `"kompou"` import is provided by kompou.
+2. QuickJS evaluates the bundle, and the default export becomes the definition.
+3. Custom action scripts are bundled separately and checked by the lint rules. The code of the
+   deferred, rollback and commit actions is embedded in a private copy of the custom action host
+   DLL.
+   With `--signing`, the definition is checked first (nothing is signed for a package that cannot
+   be built); then copies of the files to sign, the private custom action host among them, are
+   signed in a staging folder and take the place of the originals. The input files are not changed.
+4. The middle layer turns the definition into tables. It derives GUIDs, key paths, sequence
+   numbers and short names, then checks every row against `_Validation`.
+5. Kompou builds the cabinets in `File.Sequence` order, then writes the tables, `_Streams` and the
+   summary information. External cabinets and uncompressed files (`media.layout`) are written
+   next to the package; with `--signing` they are signed before the database is written, and
+   their signer certificate is recorded in `MsiDigitalSignature`.
+6. Optionally, it compares the package with `--baseline` and runs the ICE rules.
+7. With `--signing`, the package is signed last, and every signature is checked: a file that
+   should be signed but is not fails the build (`KOMPOU0412`).
+
+**Signing:** the definition's `signing` says what is signed; `signing.json` says who signs (jsign,
+signtool or any command, the key, the timestamp servers). Secrets stay in environment variables.
+See [signing.md](signing.md).
+
+```console
+> kompou build --signing signing.json --dry-run
+signing plan for My App 1.2.0:
+  sign  pe      bin/app.exe
+  sign  pe      bin/core.dll
+  skip  pe      vendor/thirdparty.dll                already signed (alreadySigned: "skip")
+  skip  -       README.txt                           not a PE file or script
+  sign  pe      [custom action host] cahost.dll      changed by Kompou; replaces any signature
+  3 file(s) to sign, 0 copied from a signed file, 2 skipped
+  then: the package C:\work\out\installer.msi (msi)
+> kompou build --signing signing.json
+```
+
+**Finding esbuild:** `--esbuild`, then `KOMPOU_ESBUILD`, then `node_modules/@esbuild/win32-*/esbuild.exe`
+in the entry's folder or any parent, then `esbuild.exe` in the folder of `kompou.exe`, then
+`node_modules` in that folder or any parent, then `PATH`. The project's own esbuild comes first
+because its `package-lock.json` pins the version, so every machine and CI bundle with the same
+esbuild. The release zip has `esbuild.exe` next to `kompou.exe`, and `scripts/build-cli.bat`,
+`scripts/build-gui.bat` and `scripts/build-release.bat` put it there too, so projects without `node_modules` (and
+machines without Node.js) compile `.ts` definitions with it. Plain CommonJS `.js` and `.json`
+definitions do not need esbuild.
+
+**Environment:** `env("NAME")` in a definition reads the build environment.
+
+**Cultures:** `{culture}` in `--out`, `--dump-tables`, `--dump-ir` and `--baseline` is replaced by
+the culture of the build (`-o out/{culture}/app.msi`). When `--culture` names several cultures and
+a path has no `{culture}`, `-<culture>` is added before its extension: `-o app.msi --culture
+en-US,de-DE` writes `app-en-US.msi` and `app-de-DE.msi`. Each culture is a complete build.
+
+## stage
+
+`kompou stage [installer.ts] -o <dir>` evaluates the definition, checks it, and copies the files to
+sign into the staging folder `dir`, with the plan in `dir/kompou-stage.json`. It takes the build's
+`--culture`, `--strings` and `--esbuild` options. The folder must be empty or an earlier staging
+folder (`KOMPOU0417`).
+
+Use it with [sign](#sign) when the signing credentials live in a separate CI job: that job then runs
+nothing but Kompou's signing steps on the staging folder and the package.
+
+```console
+> kompou stage installer.ts -o staging
+> kompou sign --stage payload staging --signing signing.json      (the job with the credentials)
+> kompou build installer.ts -o out/app.msi --payload staging
+> kompou sign --stage msi out/app.msi --payload staging --signing signing.json
+```
+
+## sign
+
+| Command | What it does |
+| ------- | ------------ |
+| `kompou sign --stage payload <dir> --signing <file>` | signs the staged files in place and checks their signatures; a folder that is signed already is left as it is |
+| `kompou sign --stage msi <package.msi> --signing <file> [--payload <dir>]` | signs the external cabinets next to the package (recording them in `MsiDigitalSignature`), then the package, then checks everything; with `--payload`, also that every file of the package is the signed one |
+
+`--dry-run` prints what would be signed. A package built with `--payload` before the payload was
+signed fails with `KOMPOU0419`; a definition or file that changed after staging, with `KOMPOU0418`.
+See [signing.md](signing.md).
+
+## strings
+
+Writes the strings file of a culture with every dialog text id (see
+[localization.md](localization.md#dialog-texts)): the built-in texts for English and Japanese,
+the English texts to translate for other languages. Without `-o` it prints the file. When the
+file exists, its texts are kept and only missing ids are added, so running it after a Kompou
+update shows what is new.
+
+```console
+> kompou strings fr-FR -o strings/fr-FR.json
+wrote strings/fr-FR.json (155 text(s) added, to translate)
+```
+
+## validate
+
+Runs the ICE rules from `darice.cub` against a package. Without `--cub`, Kompou looks in:
+
+1. the `KOMPOU_CUB` environment variable,
+2. `%LOCALAPPDATA%\kompou\darice.cub` (cache),
+3. the Windows SDK: `Windows Kits\10\bin\<version>\x86\MsiVal2*.msi`. It extracts `darice.cub` from
+   the installer package without installing it, then caches the file.
+
+Each ICE message is printed with an explanation and a fix when Kompou knows the rule. `--verbose`
+also prints informational ICE messages. Set `KOMPOU_ICE_DEBUG=1` to print the raw messages that
+msi.dll returns.
+
+## dump
+
+Writes every table as JSON, sorted by primary key. Binary cells are shown as `{ bytes, sha1 }`.
+Without `--all`, `_Validation` and fields that change on every build (PackageCode, timestamps) are
+left out, so two dumps can be diffed.
+
+## diff
+
+Compares two packages table by table (`+` added row, `-` removed row, `~` changed cells), then
+checks the upgrade from the old package to the new one:
+
+| Code | Severity | Problem |
+| ---- | -------- | ------- |
+| `KOMPOU6001` | warning | UpgradeCode changed: the new package does not upgrade the old one |
+| `KOMPOU6002` | warning | ProductVersion is lower than the old one (blocked as a downgrade) |
+| `KOMPOU6003` | warning | same ProductVersion (first three fields) and ProductCode |
+| `KOMPOU6004` | warning | ProductCode unchanged although the version changed |
+| `KOMPOU6010` | error | a component GUID now describes a different key path (component rule violation) |
+| `KOMPOU6011` | warning | a key path got a new component GUID |
+| `KOMPOU6012` | warning | a versioned file's version went down |
+
+Key paths are compared by what they point at (folder path, file name, registry key/value, 32/64-bit),
+not by table keys, so renamed ids do not count as changes. `kompou build --baseline old.msi` runs the
+same checks right after building. Keep the previous release's `.msi` (or download it in CI) and pass
+it on every release build. `--all` also compares `_Validation` and the fields that change on every
+build; `--no-upgrade-check` only prints the differences. The exit code is 1 when there is an
+error (`KOMPOU6010`).
+
+## preview
+
+Draws the installer dialogs of a package as SVG files, one per dialog, plus an `index.html` that
+shows them all. Nothing is installed: Kompou reads the Dialog, Control, ControlCondition,
+RadioButton, TextStyle, Binary and related tables and evaluates the conditions against the
+package's properties.
+
+| Option | Meaning |
+| ------ | ------- |
+| `-o, --out <dir>` | output folder; default `<package>-preview` next to the package |
+| `--dialog <name>` | render only this dialog (repeatable), e.g. `--dialog LicenseDlg` |
+| `--state <state>` | `install` (default), `change`, `repair`, `remove` or `resume`: sets `Installed`, `KompouUIMode`, `REMOVE`, `RESUME` |
+| `--set <Property=Value>` | override a property, e.g. `--set LicenseAccepted=1` (repeatable) |
+| `--dpi <n>` | lay the dialogs out for a display scale: `96` (100 %, default), `120`, `144` or `192` (200 %) |
+
+```console
+> kompou preview out/app.msi -o out/app-preview
+kompou preview: 22 dialog(s) -> out/app-preview/index.html
+```
+
+Directories are resolved like a fresh install on a typical machine (per-user folders for per-user
+packages). Progress and feature-tree texts are sample values. Text is measured with the
+Windows fonts, so line breaks and sizes match the real dialogs; anti-aliasing differs. `KOMPOU7001` means the package has no dialogs. See [ui.md](ui.md#previewing-dialogs).
+
+## inspect
+
+Reports what a package does to the system, without installing it. The report is a JSON document
+(`"format": "kompou-inspect/1"`). The Previewer of [kompou-gui](gui.md) shows the same report. It
+works on any `.msi`, not only on packages built by Kompou.
+
+| Option | Meaning |
+| ------ | ------- |
+| `-o, --out <file>` | write the report to a file; default: stdout |
+| `--scope <machine\|user>` | resolve paths for a per-machine or per-user installation; default: what the package asks for (`ALLUSERS`, `MSIINSTALLPERUSER`) |
+| `--set <Property=Value>` | set a property, like `msiexec PROPERTY=value` (repeatable), e.g. `--set INSTALLFOLDER=D:\Apps\Example\` |
+| `--target <name>` | macOS and Linux only: the Windows to resolve for, `win11-x64` (default) or `win11-arm64` ([platforms.md](platforms.md#differences-from-windows)) |
+
+The report has these top-level fields:
+
+| Field | Contents |
+| ----- | -------- |
+| `package`, `scope`, `properties` | product information, the package scope and the scope used, and the property values the report was evaluated with |
+| `directories` | every Directory row and the path it resolves to on this PC (`origin`: standard folder, property, table) |
+| `features`, `components` | the feature tree with the default selection, and every component with its condition, attributes and features |
+| `files`, `duplicateFiles`, `fonts`, `createFolders`, `removeFiles` | files and folders with their target paths |
+| `registry`, `removeRegistry` | registry values with the actual key (including WOW6432Node), type, resolved data and key actions |
+| `shortcuts`, `environment`, `services`, `fileAssociations`, `comClasses`, `iniFiles` | the other changes to the system, resolved |
+| `customActions`, `sequences` | every custom action (kind, execution, SYSTEM or not, script, where it is scheduled) and the UI and execute sequences, each with `onInstall` and `onUninstall` |
+| `launchConditions`, `searches`, `upgrade`, `arp` | launch conditions (`passesHere`), AppSearch, upgrade rules, the Programs and Features entry |
+| `uninstall` | what stays on the system after uninstallation |
+| `tables` | every table, its row count and whether the report covers it |
+
+Directories are resolved with this PC's known folders. A dual-purpose package installed per-user
+goes to `%LOCALAPPDATA%\Programs`. Type 51 and type 35 custom actions that run before CostFinalize
+are applied. Conditions are evaluated with this PC's properties (`VersionNT`, `VersionNT64`, …).
+Properties found by AppSearch are unknown.
+
+```console
+> kompou inspect out/app.msi --scope machine -o app-report.json
+kompou inspect: wrote app-report.json
+```
+
+## import
+
+Turns a package into a definition: `installer.ts`, plus the files the package installs and the
+contents of its Binary and Icon tables in folders next to it. It works on any `.msi`, so a product
+built with another tool can move to Kompou ([migration.md](migration.md)).
+
+| Option | Meaning |
+| ------ | ------- |
+| `-o, --out <file>` | the definition to write; default: `<package name>/installer.ts` |
+| `--force` | overwrite an existing definition (`KOMPOU8002` otherwise) |
+
+| Next to the definition | Contents |
+| ---------------------- | -------- |
+| `files/<Directory>/` | the installed files, from the package's cabinets (embedded or next to it) or its uncompressed source folders |
+| `binary/`, `icons/` | the rows of the Binary and Icon tables |
+| `streams/` | binary cells of other tables |
+
+The product, directories, features, components (files, registry values, shortcuts, removed files,
+created folders, environment variables, services), properties, launch conditions, icons, binaries
+and the media layout become declarations. The identities stay as they were: `productCode`,
+`upgradeCode`, the scope, an explicit `guid` on every component, and every table key. Actions that
+are not standard actions Kompou schedules go into `sequences` with their sequence numbers. Rows
+without a declarative form, or that a declaration cannot reproduce exactly, go into `tables`
+unchanged. The command prints what it made and the notes on what is not carried over exactly; the
+notes are also at the top of `installer.ts`.
+
+Build the definition again and compare it with the original:
+
+```console
+> kompou import out/app.msi -o imported/installer.ts
+imported out/app.msi -> imported/installer.ts
+  2 directories, 1 features, 3 components, 3 files
+next: compare a rebuild with the original:
+  kompou build "imported/installer.ts" -o rebuilt.msi
+  kompou diff "out/app.msi" rebuilt.msi
+> kompou build imported/installer.ts -o rebuilt.msi
+> kompou diff out/app.msi rebuilt.msi --no-upgrade-check
+no differences
+```
+
+A package built by Kompou comes back without differences (the tests check every sample). For
+packages from other tools, [migration.md](migration.md#2-compare-a-rebuild-with-the-original)
+lists the differences that remain and why.
+
+| Code | Severity | Problem |
+| ---- | -------- | ------- |
+| `KOMPOU8001` | error | the file is not a Windows Installer package |
+| `KOMPOU8002` | error | the definition already exists (pass `--force`) |
+| `KOMPOU8003` | warning | files could not be extracted (no cabinet next to the package, a cached package from `C:\Windows\Installer`); the definition is written, with each `source` where the file should be |
+| `KOMPOU8004` | error | a file cannot be written |
+
+## guid
+
+Prints new random GUIDs in the form Windows Installer expects (`{XXXXXXXX-...}`, uppercase).

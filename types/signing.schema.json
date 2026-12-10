@@ -1,0 +1,135 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Kompou signing.json",
+  "description": "Who signs and how: the signing tool, the key, the timestamp servers (docs/signing.md). Secrets are never written here: keys ending in Env name the environment variables that hold them.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["timestamp"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "$comment": { "type": "string" },
+    "signer": {
+      "description": "The signing tool. Default jsign.",
+      "enum": ["jsign", "signtool", "command"],
+      "default": "jsign"
+    },
+    "jsign": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "$comment": { "type": "string" },
+        "jar": { "type": "string", "description": "Path of jsign-<version>.jar (relative to signing.json). Default: the KOMPOU_JSIGN_JAR environment variable." },
+        "java": { "type": "string", "description": "The java program. Default: JAVA_HOME\\bin\\java, then java on PATH." },
+        "executable": { "type": "string", "description": "A jsign launcher instead of the jar (jsign.exe, /usr/bin/jsign)." }
+      }
+    },
+    "signtool": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "$comment": { "type": "string" },
+        "path": { "type": "string", "description": "Path of signtool.exe. Default: PATH, then the newest Windows SDK." }
+      }
+    },
+    "command": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["sign"],
+      "description": "Any signing tool, run without a shell. Placeholders: {files} (an argument of its own: every file), {file} (one run per file), {description}, {url}, {kind} (pe, script, cab, msi), {timestampUrl}, {env:NAME} (masked in the log).",
+      "properties": {
+        "$comment": { "type": "string" },
+        "sign": { "$ref": "#/$defs/template" },
+        "timestamp": { "$ref": "#/$defs/template", "description": "Adds the timestamp to signed files ({timestampUrl} and {file} or {files}), tried server by server." }
+      }
+    },
+    "keystore": {
+      "description": "The key (jsign and signtool).",
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type", "file", "passwordEnv"],
+          "properties": {
+            "type": { "const": "pkcs12" },
+            "$comment": { "type": "string" },
+            "file": { "type": "string", "description": "The .pfx / .p12 file (relative to signing.json)." },
+            "passwordEnv": { "$ref": "#/$defs/env" },
+            "keyPasswordEnv": { "$ref": "#/$defs/env" },
+            "alias": { "type": "string" }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type", "thumbprint"],
+          "description": "A certificate in the Windows certificate store (signtool).",
+          "properties": {
+            "type": { "const": "certStore" },
+            "$comment": { "type": "string" },
+            "thumbprint": { "type": "string", "description": "SHA-1 thumbprint of the certificate." },
+            "store": { "type": "string", "description": "Store name. Default My." },
+            "machineStore": { "type": "boolean", "description": "The local machine store instead of the current user's." }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type", "endpoint", "account", "profile"],
+          "description": "Azure Artifact Signing (formerly Trusted Signing).",
+          "properties": {
+            "type": { "const": "artifactSigning" },
+            "$comment": { "type": "string" },
+            "endpoint": { "type": "string", "description": "The region's endpoint, e.g. weu.codesigning.azure.net." },
+            "account": { "type": "string", "description": "The Artifact Signing account." },
+            "profile": { "type": "string", "description": "The certificate profile." },
+            "accessTokenEnv": { "$ref": "#/$defs/env", "description": "jsign: the variable with an access token (az account get-access-token --resource https://codesigning.azure.net)." },
+            "dlib": { "type": "string", "description": "signtool: path of Azure.CodeSigning.Dlib.dll." }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type", "credentialId", "usernameEnv", "passwordEnv", "totpSecretEnv"],
+          "description": "SSL.com eSigner (jsign).",
+          "properties": {
+            "type": { "const": "esigner" },
+            "$comment": { "type": "string" },
+            "credentialId": { "type": "string" },
+            "usernameEnv": { "$ref": "#/$defs/env" },
+            "passwordEnv": { "$ref": "#/$defs/env" },
+            "totpSecretEnv": { "$ref": "#/$defs/env" },
+            "endpoint": { "type": "string", "description": "Default: SSL.com's production endpoint. https://cs-try.ssl.com for the sandbox." }
+          }
+        }
+      ]
+    },
+    "timestamp": {
+      "description": "RFC 3161 timestamps (SHA-256). \"none\" only for test builds (KOMPOU0405).",
+      "oneOf": [
+        { "const": "none" },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["urls"],
+          "properties": {
+            "$comment": { "type": "string" },
+            "urls": { "type": "array", "items": { "type": "string" }, "minItems": 1, "description": "Tried in this order." },
+            "retries": { "type": "integer", "minimum": 0, "default": 3, "description": "Attempts per server after the first." },
+            "retryWait": { "type": "integer", "minimum": 0, "default": 10, "description": "Seconds between attempts." }
+          }
+        }
+      ]
+    },
+    "verify": {
+      "$ref": "#/$defs/template",
+      "description": "Run on every signed file ({file}); a non-zero exit code fails the build (KOMPOU0413)."
+    }
+  },
+  "$defs": {
+    "env": { "type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_]*$", "description": "The name of an environment variable." },
+    "template": {
+      "description": "A command: an array of arguments, or one string split at spaces (quotes group).",
+      "oneOf": [{ "type": "string" }, { "type": "array", "items": { "type": "string" }, "minItems": 1 }]
+    }
+  }
+}

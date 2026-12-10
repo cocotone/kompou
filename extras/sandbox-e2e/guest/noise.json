@@ -1,0 +1,32 @@
+{
+  "description": "Regexes (case-insensitive) of snapshot entries that the leftover check leaves out: what Windows, Windows Installer and the test itself change on their own. Collected from test runs in Windows Sandbox (Windows 11 Enterprise 26100): Windows changes some of these in the background at random times.",
+  "patterns": [
+    "^(file|key|value):.*\\\\Temp\\\\",
+    "^file:C:\\\\ProgramData\\\\Microsoft\\\\(?!Windows\\\\Start Menu\\\\)",
+    "^file:C:\\\\Users\\\\[^\\\\]+\\\\AppData\\\\Local\\\\Microsoft\\\\",
+    "^file:C:\\\\Users\\\\[^\\\\]+\\\\AppData\\\\Roaming\\\\Microsoft\\\\Windows\\\\Recent\\\\",
+    "^file:C:\\\\Users\\\\[^\\\\]+\\\\AppData\\\\Local\\\\Packages\\\\",
+    "^file:C:\\\\Users\\\\[^\\\\]+\\\\AppData\\\\Local\\\\ConnectedDevicesPlatform\\\\",
+    "^file:C:\\\\Users\\\\[^\\\\]+\\\\AppData\\\\Roaming\\\\Microsoft\\\\Windows\\\\PowerShell\\\\",
+    "^(key|value):HKLM\\\\SOFTWARE\\\\(WOW6432Node\\\\)?Microsoft\\\\Windows\\\\CurrentVersion\\\\Installer\\\\",
+    "^(key|value):HKLM\\\\SOFTWARE\\\\(WOW6432Node\\\\)?Classes\\\\Installer\\\\",
+    "^(key|value):HKCU\\\\Software\\\\Microsoft\\\\Installer\\\\",
+    "^(key|value):HKLM\\\\SOFTWARE\\\\(WOW6432Node\\\\)?Microsoft\\\\Windows\\\\CurrentVersion\\\\Uninstall\\\\",
+    "^(key|value):HKLM\\\\SOFTWARE\\\\(WOW6432Node\\\\)?Microsoft\\\\Windows\\\\CurrentVersion\\\\Explorer\\\\",
+    "^(key|value):HKCU\\\\Software\\\\Microsoft\\\\Windows\\\\CurrentVersion\\\\Explorer\\\\",
+    "^(key|value):HKLM\\\\SOFTWARE\\\\(WOW6432Node\\\\)?Microsoft\\\\Windows NT\\\\CurrentVersion\\\\",
+    "^(key|value):HKCU\\\\Software\\\\Microsoft\\\\Windows NT\\\\CurrentVersion\\\\",
+    "^(key|value):HKLM\\\\SOFTWARE\\\\(WOW6432Node\\\\)?Microsoft\\\\(Windows Defender|Windows Search|SQMClient|Cryptography|Tracing|PowerShell)\\\\",
+    "^(key|value):HKCU\\\\Software\\\\Microsoft\\\\(Windows\\\\Shell|Windows\\\\CurrentVersion\\\\(Search|CloudStore|Notifications|PushNotifications|Store))",
+    "^(key|value):HKCU\\\\Software\\\\Classes\\\\Local Settings\\\\",
+    "^(key|value):HKLM\\\\SYSTEM\\\\CurrentControlSet\\\\Services\\\\(bam|BITS|Tcpip|Dnscache|NlaSvc|W32Time|WinDefend|wuauserv|rdyboost|WmiApRpl)(\\\\|\\|)",
+    "^(key|value):HKLM\\\\SOFTWARE\\\\(WOW6432Node\\\\)?Microsoft\\\\Wbem\\\\",
+    "^(key|value):HKLM\\\\SOFTWARE\\\\(WOW6432Node\\\\)?Microsoft\\\\Windows\\\\(DRMitigationMarker|CurrentVersion\\\\OptimalLayout)",
+    "^(key|value):HKLM\\\\SOFTWARE\\\\(WOW6432Node\\\\)?Microsoft\\\\(Security Center|RemovalTools|IdentityCRL|Windows\\\\CurrentVersion\\\\(Appx|UFH|whesvc|WindowsUpdate|BITS|Fcon|CapabilityAccessManager))(\\\\|\\||$)",
+    "^(key|value):HKCU\\\\Software\\\\Microsoft\\\\(RestartManager|IME|Windows\\\\Winlogon|Windows\\\\CurrentVersion\\\\(GameDVR|GamingConfiguration|RunNotification|StorageSense|Shell Extensions\\\\Cached|Security and Maintenance|Start))(\\\\|\\||$)",
+    "^(key|value):HKLM\\\\SOFTWARE\\\\(WOW6432Node\\\\)?Policies\\\\Microsoft\\\\Windows\\\\BITS(\\\\|\\||$)",
+    "^file:C:\\\\Users\\\\[^\\\\]+\\\\AppData\\\\Local\\\\Programs\\\\(Common\\\\)?$",
+    "^file:C:\\\\Users\\\\[^\\\\]+\\\\AppData\\\\Roaming\\\\Microsoft\\\\Installer\\\\",
+    "^task:\\\\Microsoft\\\\"
+  ]
+}

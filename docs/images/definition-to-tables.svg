@@ -1,0 +1,193 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 753" width="1000" height="753" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="12">
+  <title>Which definition key writes which MSI table</title>
+  <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#8a96a3"/></marker></defs>
+  <rect width="1000" height="753" rx="14" fill="#ffffff"/>
+  <text x="30" y="38" font-size="18" font-weight="700" fill="#1d2733">defineProduct({ … }) → Windows Installer tables</text>
+  <text x="30" y="60" font-size="12" fill="#5b6775">Each key of a definition writes rows into the tables on its right. Everything else (sequence numbers, GUIDs, short names, _Validation) is derived.</text>
+  <rect x="20" y="75" width="960" height="31" rx="6" fill="#f7f9fb"/>
+  <rect x="30" y="78" width="71" height="24" rx="12" fill="#e7f0fa" stroke="#2f6fb3"/>
+  <text x="41" y="94.5" font-size="12.5" font-weight="600" fill="#1f3b5c" font-family="Consolas, 'Cascadia Mono', monospace">product</text>
+  <path d="M300 91 H332" stroke="#8a96a3" stroke-width="1.4" marker-end="url(#a)"/>
+  <rect x="342" y="78" width="65" height="24" rx="5" fill="#fdf0e2" stroke="#c8701e"/>
+  <text x="352" y="94.5" fill="#6b3a0c">Property</text>
+  <rect x="413" y="78" width="135" height="24" rx="5" fill="#fdf0e2" stroke="#c8701e"/>
+  <text x="423" y="94.5" fill="#6b3a0c">Summary Information</text>
+  <text x="562" y="94.5" font-size="11.5" font-style="italic" fill="#5b6775">name, version, upgradeCode, scope, platform</text>
+  <rect x="30" y="109" width="43" height="24" rx="12" fill="#e7f0fa" stroke="#2f6fb3"/>
+  <text x="41" y="125.5" font-size="12.5" font-weight="600" fill="#1f3b5c" font-family="Consolas, 'Cascadia Mono', monospace">arp</text>
+  <path d="M300 122 H332" stroke="#8a96a3" stroke-width="1.4" marker-end="url(#a)"/>
+  <rect x="342" y="109" width="104" height="24" rx="5" fill="#fdf0e2" stroke="#c8701e"/>
+  <text x="352" y="125.5" fill="#6b3a0c">Property (ARP*)</text>
+  <text x="460" y="125.5" font-size="11.5" font-style="italic" fill="#5b6775">Apps &amp; features entry</text>
+  <rect x="20" y="137" width="960" height="31" rx="6" fill="#f7f9fb"/>
+  <rect x="30" y="140" width="105" height="24" rx="12" fill="#e7f0fa" stroke="#2f6fb3"/>
+  <text x="41" y="156.5" font-size="12.5" font-weight="600" fill="#1f3b5c" font-family="Consolas, 'Cascadia Mono', monospace">majorUpgrade</text>
+  <path d="M300 153 H332" stroke="#8a96a3" stroke-width="1.4" marker-end="url(#a)"/>
+  <rect x="342" y="140" width="63" height="24" rx="5" fill="#fdf0e2" stroke="#c8701e"/>
+  <text x="352" y="156.5" fill="#6b3a0c">Upgrade</text>
+  <rect x="411" y="140" width="108" height="24" rx="5" fill="#fdf0e2" stroke="#c8701e"/>
+  <text x="421" y="156.5" fill="#6b3a0c">LaunchCondition</text>
+  <text x="533" y="156.5" font-size="11.5" font-style="italic" fill="#5b6775">downgrades are blocked</text>
+  <rect x="30" y="171" width="57" height="24" rx="12" fill="#e7f0fa" stroke="#2f6fb3"/>
+  <text x="41" y="187.5" font-size="12.5" font-weight="600" fill="#1f3b5c" font-family="Consolas, 'Cascadia Mono', monospace">media</text>
+  <path d="M300 184 H332" stroke="#8a96a3" stroke-width="1.4" marker-end="url(#a)"/>
+  <rect x="342" y="171" width="52" height="24" rx="5" fill="#fdf0e2" stroke="#c8701e"/>
+  <text x="352" y="187.5" fill="#6b3a0c">Media</text>
+  <rect x="400" y="171" width="120" height="24" rx="5" fill="#fdf0e2" stroke="#c8701e"/>
+  <text x="410" y="187.5" fill="#6b3a0c">_Streams (cabinet)</text>
+  <rect x="20" y="199" width="960" height="31" rx="6" fill="#f7f9fb"/>
+  <rect x="30" y="202" width="98" height="24" rx="12" fill="#e7f0fa" stroke="#2f6fb3"/>
+  <text x="41" y="218.5" font-size="12.5" font-weight="600" fill="#1f3b5c" font-family="Consolas, 'Cascadia Mono', monospace">directories</text>
+  <path d="M300 215 H332" stroke="#8a96a3" stroke-width="1.4" marker-end="url(#a)"/>
+  <rect x="342" y="202" width="68" height="24" rx="5" fill="#fdf0e2" stroke="#c8701e"/>
+  <text x="352" y="218.5" fill="#6b3a0c">Directory</text>
+  <rect x="30" y="233" width="78" height="24" rx="12" fill="#e7f0fa" stroke="#2f6fb3"/>
+  <text x="41" y="249.5" font-size="12.5" font-weight="600" fill="#1f3b5c" font-family="Consolas, 'Cascadia Mono', monospace">features</text>
+  <path d="M300 246 H332" stroke="#8a96a3" stroke-width="1.4" marker-end="url(#a)"/>
+  <rect x="342" y="233" width="61" height="24" rx="5" fill="#fdf0e2" stroke="#c8701e"/>
+  <text x="352" y="249.5" fill="#6b3a0c">Feature</text>
+  <rect x="20" y="261" width="960" height="31" rx="6" fill="#f7f9fb"/>
+  <rect x="30" y="264" width="92" height="24" rx="12" fill="#e7f0fa" stroke="#2f6fb3"/>
+  <text x="41" y="280.5" font-size="12.5" font-weight="600" fill="#1f3b5c" font-family="Consolas, 'Cascadia Mono', monospace">components</text>
+  <path d="M300 277 H332" stroke="#8a96a3" stroke-width="1.4" marker-end="url(#a)"/>
+  <rect x="342" y="264" width="79" height="24" rx="5" fill="#fdf0e2" stroke="#c8701e"/>
+  <text x="352" y="280.5" fill="#6b3a0c">Component</text>
+  <rect x="427" y="264" width="126" height="24" rx="5" fill="#fdf0e2" stroke="#c8701e"/>
+  <text x="437" y="280.5" fill="#6b3a0c">FeatureComponents</text>
+  <rect x="558" y="264" width="40" height="24" rx="5" fill="#fdf0e2" stroke="#c8701e"/>
+  <text x="568" y="280.5" fill="#6b3a0c">File</text>
+  <rect x="605" y="264" width="86" height="24" rx="5" fill="#fdf0e2" stroke="#c8701e"/>
+  <text x="615" y="280.5" fill="#6b3a0c">MsiFileHash</text>
+  <text x="704" y="280.5" font-size="11.5" font-style="italic" fill="#5b6775">GUIDs and key paths derived</text>
+  <text x="52" y="311.5" font-size="12" fill="#2f6fb3" font-family="Consolas, 'Cascadia Mono', monospace">↳ registry · shortcuts · environment</text>
+  <path d="M300 308 H332" stroke="#8a96a3" stroke-width="1.4" marker-end="url(#a)"/>
+  <rect x="342" y="295" width="64" height="24" rx="5" fill="#fdf0e2" stroke="#c8701e"/>
+  <text x="352" y="311.5" fill="#6b3a0c">Registry</text>
+  <rect x="412" y="295" width="65" height="24" rx="5" fill="#fdf0e2" stroke="#c8701e"/>
+  <text x="422" y="311.5" fill="#6b3a0c">Shortcut</text>
+  <rect x="483" y="295" width="86" height="24" rx="5" fill="#fdf0e2" stroke="#c8701e"/>
+  <text x="493" y="311.5" fill="#6b3a0c">Environment</text>
+  <rect x="575" y="295" width="82" height="24" rx="5" fill="#fdf0e2" stroke="#c8701e"/>
+  <text x="585" y="311.5" fill="#6b3a0c">RemoveFile</text>
+  <rect x="664" y="295" width="88" height="24" rx="5" fill="#fdf0e2" stroke="#c8701e"/>
+  <text x="674" y="311.5" fill="#6b3a0c">CreateFolder</text>
+  <rect x="20" y="323" width="960" height="31" rx="6" fill="#f7f9fb"/>
+  <text x="52" y="342.5" font-size="12" fill="#2f6fb3" font-family="Consolas, 'Cascadia Mono', monospace">↳ services</text>
+  <path d="M300 339 H332" stroke="#8a96a3" stroke-width="1.4" marker-end="url(#a)"/>
+  <rect x="342" y="326" width="94" height="24" rx="5" fill="#fdf0e2" stroke="#c8701e"/>
+  <text x="352" y="342.5" fill="#6b3a0c">ServiceInstall</text>
+  <rect x="442" y="326" width="98" height="24" rx="5" fill="#fdf0e2" stroke="#c8701e"/>
+  <text x="452" y="342.5" fill="#6b3a0c">ServiceControl</text>
+  <text x="52" y="373.5" font-size="12" fill="#2f6fb3" font-family="Consolas, 'Cascadia Mono', monospace">↳ extensions · classes</text>
+  <path d="M300 370 H332" stroke="#8a96a3" stroke-width="1.4" marker-end="url(#a)"/>
+  <rect x="342" y="357" width="72" height="24" rx="5" fill="#fdf0e2" stroke="#c8701e"/>
+  <text x="352" y="373.5" fill="#6b3a0c">Extension</text>
+  <rect x="420" y="357" width="44" height="24" rx="5" fill="#fdf0e2" stroke="#c8701e"/>
+  <text x="430" y="373.5" fill="#6b3a0c">Verb</text>
+  <rect x="471" y="357" width="55" height="24" rx="5" fill="#fdf0e2" stroke="#c8701e"/>
+  <text x="481" y="373.5" fill="#6b3a0c">ProgId</text>
+  <rect x="531" y="357" width="51" height="24" rx="5" fill="#fdf0e2" stroke="#c8701e"/>
+  <text x="541" y="373.5" fill="#6b3a0c">MIME</text>
+  <rect x="588" y="357" width="49" height="24" rx="5" fill="#fdf0e2" stroke="#c8701e"/>
+  <text x="598" y="373.5" fill="#6b3a0c">Class</text>
+  <rect x="20" y="385" width="960" height="31" rx="6" fill="#f7f9fb"/>
+  <text x="52" y="404.5" font-size="12" fill="#2f6fb3" font-family="Consolas, 'Cascadia Mono', monospace">↳ iniFiles</text>
+  <path d="M300 401 H332" stroke="#8a96a3" stroke-width="1.4" marker-end="url(#a)"/>
+  <rect x="342" y="388" width="54" height="24" rx="5" fill="#fdf0e2" stroke="#c8701e"/>
+  <text x="352" y="404.5" fill="#6b3a0c">IniFile</text>
+  <rect x="30" y="419" width="92" height="24" rx="12" fill="#e7f0fa" stroke="#2f6fb3"/>
+  <text x="41" y="435.5" font-size="12.5" font-weight="600" fill="#1f3b5c" font-family="Consolas, 'Cascadia Mono', monospace">properties</text>
+  <path d="M300 432 H332" stroke="#8a96a3" stroke-width="1.4" marker-end="url(#a)"/>
+  <rect x="342" y="419" width="65" height="24" rx="5" fill="#fdf0e2" stroke="#c8701e"/>
+  <text x="352" y="435.5" fill="#6b3a0c">Property</text>
+  <rect x="413" y="419" width="151" height="24" rx="5" fill="#fdf0e2" stroke="#c8701e"/>
+  <text x="423" y="435.5" fill="#6b3a0c">SecureCustomProperties</text>
+  <rect x="20" y="447" width="960" height="31" rx="6" fill="#f7f9fb"/>
+  <rect x="30" y="450" width="78" height="24" rx="12" fill="#e7f0fa" stroke="#2f6fb3"/>
+  <text x="41" y="466.5" font-size="12.5" font-weight="600" fill="#1f3b5c" font-family="Consolas, 'Cascadia Mono', monospace">searches</text>
+  <path d="M300 463 H332" stroke="#8a96a3" stroke-width="1.4" marker-end="url(#a)"/>
+  <rect x="342" y="450" width="76" height="24" rx="5" fill="#fdf0e2" stroke="#c8701e"/>
+  <text x="352" y="466.5" fill="#6b3a0c">AppSearch</text>
+  <rect x="424" y="450" width="81" height="24" rx="5" fill="#fdf0e2" stroke="#c8701e"/>
+  <text x="434" y="466.5" fill="#6b3a0c">RegLocator</text>
+  <rect x="511" y="450" width="72" height="24" rx="5" fill="#fdf0e2" stroke="#c8701e"/>
+  <text x="521" y="466.5" fill="#6b3a0c">DrLocator</text>
+  <rect x="590" y="450" width="70" height="24" rx="5" fill="#fdf0e2" stroke="#c8701e"/>
+  <text x="600" y="466.5" fill="#6b3a0c">Signature</text>
+  <rect x="30" y="481" width="133" height="24" rx="12" fill="#e7f0fa" stroke="#2f6fb3"/>
+  <text x="41" y="497.5" font-size="12.5" font-weight="600" fill="#1f3b5c" font-family="Consolas, 'Cascadia Mono', monospace">launchConditions</text>
+  <path d="M300 494 H332" stroke="#8a96a3" stroke-width="1.4" marker-end="url(#a)"/>
+  <rect x="342" y="481" width="108" height="24" rx="5" fill="#fdf0e2" stroke="#c8701e"/>
+  <text x="352" y="497.5" fill="#6b3a0c">LaunchCondition</text>
+  <rect x="20" y="509" width="960" height="31" rx="6" fill="#f7f9fb"/>
+  <rect x="30" y="512" width="133" height="24" rx="12" fill="#e7f0fa" stroke="#2f6fb3"/>
+  <text x="41" y="528.5" font-size="12.5" font-weight="600" fill="#1f3b5c" font-family="Consolas, 'Cascadia Mono', monospace">icons · binaries</text>
+  <path d="M300 525 H332" stroke="#8a96a3" stroke-width="1.4" marker-end="url(#a)"/>
+  <rect x="342" y="512" width="43" height="24" rx="5" fill="#fdf0e2" stroke="#c8701e"/>
+  <text x="352" y="528.5" fill="#6b3a0c">Icon</text>
+  <rect x="391" y="512" width="54" height="24" rx="5" fill="#fdf0e2" stroke="#c8701e"/>
+  <text x="401" y="528.5" fill="#6b3a0c">Binary</text>
+  <rect x="30" y="543" width="112" height="24" rx="12" fill="#e7f0fa" stroke="#2f6fb3"/>
+  <text x="41" y="559.5" font-size="12.5" font-weight="600" fill="#1f3b5c" font-family="Consolas, 'Cascadia Mono', monospace">customActions</text>
+  <path d="M300 556 H332" stroke="#8a96a3" stroke-width="1.4" marker-end="url(#a)"/>
+  <rect x="342" y="543" width="94" height="24" rx="5" fill="#fdf0e2" stroke="#c8701e"/>
+  <text x="352" y="559.5" fill="#6b3a0c">CustomAction</text>
+  <rect x="442" y="543" width="139" height="24" rx="5" fill="#fdf0e2" stroke="#c8701e"/>
+  <text x="452" y="559.5" fill="#6b3a0c">Binary (host + scripts)</text>
+  <rect x="587" y="543" width="81" height="24" rx="5" fill="#fdf0e2" stroke="#c8701e"/>
+  <text x="597" y="559.5" fill="#6b3a0c">KompouScript</text>
+  <rect x="20" y="571" width="960" height="31" rx="6" fill="#f7f9fb"/>
+  <rect x="30" y="574" width="85" height="24" rx="12" fill="#e7f0fa" stroke="#2f6fb3"/>
+  <text x="41" y="590.5" font-size="12.5" font-weight="600" fill="#1f3b5c" font-family="Consolas, 'Cascadia Mono', monospace">sequences</text>
+  <path d="M300 587 H332" stroke="#8a96a3" stroke-width="1.4" marker-end="url(#a)"/>
+  <rect x="342" y="574" width="148" height="24" rx="5" fill="#fdf0e2" stroke="#c8701e"/>
+  <text x="352" y="590.5" fill="#6b3a0c">InstallExecuteSequence</text>
+  <rect x="496" y="574" width="117" height="24" rx="5" fill="#fdf0e2" stroke="#c8701e"/>
+  <text x="506" y="590.5" fill="#6b3a0c">InstallUISequence</text>
+  <rect x="619" y="574" width="110" height="24" rx="5" fill="#fdf0e2" stroke="#c8701e"/>
+  <text x="629" y="590.5" fill="#6b3a0c">Admin…Sequence</text>
+  <rect x="30" y="605" width="36" height="24" rx="12" fill="#e7f0fa" stroke="#2f6fb3"/>
+  <text x="41" y="621.5" font-size="12.5" font-weight="600" fill="#1f3b5c" font-family="Consolas, 'Cascadia Mono', monospace">ui</text>
+  <path d="M300 618 H332" stroke="#8a96a3" stroke-width="1.4" marker-end="url(#a)"/>
+  <rect x="342" y="605" width="53" height="24" rx="5" fill="#fdf0e2" stroke="#c8701e"/>
+  <text x="352" y="621.5" fill="#6b3a0c">Dialog</text>
+  <rect x="401" y="605" width="58" height="24" rx="5" fill="#fdf0e2" stroke="#c8701e"/>
+  <text x="411" y="621.5" fill="#6b3a0c">Control</text>
+  <rect x="465" y="605" width="88" height="24" rx="5" fill="#fdf0e2" stroke="#c8701e"/>
+  <text x="475" y="621.5" fill="#6b3a0c">ControlEvent</text>
+  <rect x="559" y="605" width="107" height="24" rx="5" fill="#fdf0e2" stroke="#c8701e"/>
+  <text x="569" y="621.5" fill="#6b3a0c">ControlCondition</text>
+  <rect x="673" y="605" width="94" height="24" rx="5" fill="#fdf0e2" stroke="#c8701e"/>
+  <text x="683" y="621.5" fill="#6b3a0c">EventMapping</text>
+  <text x="781" y="621.5" font-size="11.5" font-style="italic" fill="#5b6775">the dialog wizard</text>
+  <rect x="20" y="633" width="960" height="31" rx="6" fill="#f7f9fb"/>
+  <rect x="342" y="636" width="72" height="24" rx="5" fill="#fdf0e2" stroke="#c8701e"/>
+  <text x="352" y="652.5" fill="#6b3a0c">TextStyle</text>
+  <rect x="420" y="636" width="56" height="24" rx="5" fill="#fdf0e2" stroke="#c8701e"/>
+  <text x="430" y="652.5" fill="#6b3a0c">UIText</text>
+  <rect x="481" y="636" width="84" height="24" rx="5" fill="#fdf0e2" stroke="#c8701e"/>
+  <text x="491" y="652.5" fill="#6b3a0c">RadioButton</text>
+  <rect x="571" y="636" width="72" height="24" rx="5" fill="#fdf0e2" stroke="#c8701e"/>
+  <text x="581" y="652.5" fill="#6b3a0c">CheckBox</text>
+  <rect x="650" y="636" width="61" height="24" rx="5" fill="#fdf0e2" stroke="#c8701e"/>
+  <text x="660" y="652.5" fill="#6b3a0c">ListBox</text>
+  <rect x="717" y="636" width="107" height="24" rx="5" fill="#fdf0e2" stroke="#c8701e"/>
+  <text x="727" y="652.5" fill="#6b3a0c">Binary (bitmaps)</text>
+  <rect x="342" y="667" width="117" height="24" rx="5" fill="#fdf0e2" stroke="#c8701e"/>
+  <text x="352" y="683.5" fill="#6b3a0c">InstallUISequence</text>
+  <rect x="465" y="667" width="115" height="24" rx="5" fill="#fdf0e2" stroke="#c8701e"/>
+  <text x="475" y="683.5" fill="#6b3a0c">AdminUISequence</text>
+  <rect x="586" y="667" width="123" height="24" rx="5" fill="#fdf0e2" stroke="#c8701e"/>
+  <text x="596" y="683.5" fill="#6b3a0c">Property (KompouUI*)</text>
+  <rect x="716" y="667" width="178" height="24" rx="5" fill="#fdf0e2" stroke="#c8701e"/>
+  <text x="726" y="683.5" fill="#6b3a0c">CustomAction (launch, scope)</text>
+  <rect x="20" y="695" width="960" height="31" rx="6" fill="#f7f9fb"/>
+  <rect x="30" y="698" width="126" height="24" rx="12" fill="#e7f0fa" stroke="#2f6fb3"/>
+  <text x="41" y="714.5" font-size="12.5" font-weight="600" fill="#1f3b5c" font-family="Consolas, 'Cascadia Mono', monospace">product.table()</text>
+  <path d="M300 711 H332" stroke="#8a96a3" stroke-width="1.4" marker-end="url(#a)"/>
+  <rect x="342" y="698" width="120" height="24" rx="5" fill="#f3f5f7" stroke="#9aa5b1"/>
+  <text x="352" y="714.5" fill="#1d2733">any standard table</text>
+  <rect x="468" y="698" width="149" height="24" rx="5" fill="#f3f5f7" stroke="#9aa5b1"/>
+  <text x="478" y="714.5" fill="#1d2733">your own custom tables</text>
+  <text x="631" y="714.5" font-size="11.5" font-style="italic" fill="#5b6775">escape hatch</text>
+</svg>

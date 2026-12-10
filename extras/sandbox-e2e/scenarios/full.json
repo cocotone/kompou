@@ -1,0 +1,23 @@
+{
+  "$schema": "../schema/scenario.schema.json",
+  "format": "kompou-sandbox-scenario/1",
+  "name": "full",
+  "description": "examples\\full: a per-user package with folders, a shortcut, registry values, an environment variable and script custom actions. Install it, repair a deleted file, uninstall it.",
+  "steps": [
+    {
+      "action": "install",
+      "msi": "full.msi",
+      "expect": {
+        "auto": true,
+        "logPatterns": ["kompou: \\[CheckEnvironment\\] installing into", "kompou: \\[RecordInstall\\] recorded install of version 1\\.0\\.0"]
+      }
+    },
+    {
+      "action": "repair",
+      "description": "Windows Installer puts back a file that was deleted.",
+      "removeFirst": ["%LOCALAPPDATA%\\Programs\\Kompou Full Example\\README.txt"],
+      "expect": { "auto": true, "paths": ["%LOCALAPPDATA%\\Programs\\Kompou Full Example\\README.txt"] }
+    },
+    { "action": "uninstall", "expect": "auto" }
+  ]
+}

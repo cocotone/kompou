@@ -1,0 +1,145 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://github.com/cocotone/kompou/extras/sandbox-e2e/schema/scenario.schema.json",
+  "title": "Kompou sandbox E2E scenario (kompou-sandbox-scenario/1)",
+  "description": "Steps that Invoke-SandboxE2E.ps1 runs in a disposable Windows Sandbox. Paths may use environment variables such as %LOCALAPPDATA%; they resolve in the sandbox.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["steps"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "format": { "const": "kompou-sandbox-scenario/1" },
+    "name": { "type": "string", "description": "Shown in the output and used for the folder of the results. Defaults to the file name." },
+    "description": { "type": "string" },
+    "networking": { "type": "boolean", "default": false, "description": "Turn networking on in the sandbox (off by default)." },
+    "stopOnFailure": { "type": "boolean", "default": false, "description": "Stop at the first failing step instead of going on to the last uninstallation." },
+    "files": { "$ref": "#/definitions/strings", "description": "Files and folders (relative to the scenario file) copied into the sandbox under their own names, in %KOMPOU_E2E_IN%; steps can run them, e.g. \"%KOMPOU_E2E_IN%\\setup\\install.cmd\"." },
+    "failOnLeftovers": { "type": "boolean", "default": false, "description": "Fail when the leftover check finds something nobody declared (otherwise it is a warning)." },
+    "steps": { "type": "array", "minItems": 1, "items": { "$ref": "#/definitions/step" } }
+  },
+  "definitions": {
+    "exitCode": {
+      "description": "A number, or a string with a hexadecimal NTSTATUS such as \"0xC0000135\".",
+      "oneOf": [{ "type": "integer" }, { "type": "string", "pattern": "^(0x[0-9a-fA-F]+|-?[0-9]+)$" }]
+    },
+    "precondition": { "type": "boolean", "default": false, "description": "The step checks what the scenarios assume about the sandbox (e.g. that a runtime is not installed). When it fails, the run stops with a precondition problem (exit code 2) instead of failing." },
+    "strings": { "type": "array", "items": { "type": "string" } },
+    "properties": {
+      "type": "object",
+      "description": "Windows Installer properties for the command line, e.g. { \"INSTALLFOLDER\": \"C:\\\\App\\\\\" }.",
+      "additionalProperties": { "type": "string" }
+    },
+    "expect": {
+      "description": "\"auto\" (default): what kompou inspect says the installed components install must exist, and after an uninstallation be gone. \"none\": no check. An object: lists as for tests/smoke/roundtrip.ps1; after an uninstallation the lists name what must be gone.",
+      "oneOf": [
+        { "enum": ["auto", "none"] },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "auto": { "type": "boolean", "description": "Check the automatic expectation too." },
+            "paths": { "$ref": "#/definitions/strings" },
+            "absentPaths": { "$ref": "#/definitions/strings" },
+            "registryKeys": { "$ref": "#/definitions/strings", "description": "PowerShell paths, e.g. HKLM:\\Software\\Me" },
+            "absentRegistryKeys": { "$ref": "#/definitions/strings" },
+            "keptRegistryKeys": { "$ref": "#/definitions/strings" },
+            "registryValues": { "$ref": "#/definitions/strings", "description": "\"<key>|<regex>\": a value whose \"name=data\" matches." },
+            "environmentVariables": { "$ref": "#/definitions/strings", "description": "\"User:NAME\" or \"Machine:NAME\"" },
+            "pathEntries": { "$ref": "#/definitions/strings", "description": "\"User:C:\\\\dir\" or \"Machine:C:\\\\dir\"" },
+            "services": { "$ref": "#/definitions/strings" },
+            "runningServices": { "$ref": "#/definitions/strings" },
+            "firewallRules": { "$ref": "#/definitions/strings" },
+            "scheduledTasks": { "$ref": "#/definitions/strings", "description": "\"\\\\Folder\\\\Name\"" },
+            "comClasses": { "$ref": "#/definitions/strings", "description": "CLSIDs or ProgIds that a new process can create." },
+            "fileContents": { "$ref": "#/definitions/strings", "description": "\"<file>|<regex>\"" },
+            "acls": { "$ref": "#/definitions/strings", "description": "\"<target>|<regex>\" on the SDDL; \"service:<name>\" for a service." },
+            "logPatterns": { "$ref": "#/definitions/strings", "description": "Regexes the msiexec log of the step must match." },
+            "absentLogPatterns": { "$ref": "#/definitions/strings" }
+          }
+        }
+      ]
+    },
+    "step": {
+      "type": "object",
+      "required": ["action"],
+      "properties": {
+        "action": { "enum": ["install", "repair", "modify", "upgrade", "downgrade", "uninstall", "exec", "run"] },
+        "description": { "type": "string" }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "action": { "enum": ["install", "upgrade", "downgrade"] } } },
+          "then": {
+            "required": ["msi"],
+            "properties": {
+              "action": true, "description": true, "precondition": { "$ref": "#/definitions/precondition" },
+              "msi": { "type": "string", "description": "Relative to the scenario file." },
+              "properties": { "$ref": "#/definitions/properties" },
+              "expect": { "$ref": "#/definitions/expect" },
+              "expectExitCode": { "$ref": "#/definitions/exitCode", "description": "Default 0; 1603 for downgrade." },
+              "ui": { "enum": ["none", "basic", "full"], "default": "none" }
+            },
+            "additionalProperties": false
+          }
+        },
+        {
+          "if": { "properties": { "action": { "const": "repair" } } },
+          "then": {
+            "properties": {
+              "action": true, "description": true, "precondition": { "$ref": "#/definitions/precondition" },
+              "removeFirst": { "$ref": "#/definitions/strings", "description": "Files, folders or registry keys (HKCU:\\...) to delete first; \"<key>|<value name>\" deletes a value." },
+              "mode": { "type": "string", "default": "amus", "description": "The letters after msiexec /f." },
+              "properties": { "$ref": "#/definitions/properties" },
+              "expect": { "$ref": "#/definitions/expect" },
+              "expectExitCode": { "$ref": "#/definitions/exitCode" },
+              "ui": { "enum": ["none", "basic", "full"] }
+            },
+            "additionalProperties": false
+          }
+        },
+        {
+          "if": { "properties": { "action": { "enum": ["modify", "uninstall"] } } },
+          "then": {
+            "properties": {
+              "action": true, "description": true, "precondition": { "$ref": "#/definitions/precondition" },
+              "properties": { "$ref": "#/definitions/properties" },
+              "expect": { "$ref": "#/definitions/expect" },
+              "expectExitCode": { "$ref": "#/definitions/exitCode" },
+              "ui": { "enum": ["none", "basic", "full"] }
+            },
+            "additionalProperties": false
+          }
+        },
+        {
+          "if": { "properties": { "action": { "const": "exec" } } },
+          "then": {
+            "required": ["command"],
+            "properties": {
+              "action": true, "description": true, "precondition": { "$ref": "#/definitions/precondition" },
+              "command": { "type": "string", "description": "The program to start." },
+              "arguments": { "oneOf": [{ "type": "string" }, { "$ref": "#/definitions/strings" }] },
+              "allowedExitCodes": { "type": "array", "items": { "$ref": "#/definitions/exitCode" } },
+              "expect": { "$ref": "#/definitions/expect", "description": "Lists only (nothing is automatic without a package)." }
+            },
+            "additionalProperties": false
+          }
+        },
+        {
+          "if": { "properties": { "action": { "const": "run" } } },
+          "then": {
+            "required": ["command"],
+            "properties": {
+              "action": true, "description": true, "precondition": { "$ref": "#/definitions/precondition" },
+              "command": { "type": "string", "description": "A command line for cmd.exe /c; its output goes to output.txt and its error output to errors.txt in the step's folder." },
+              "expectExitCode": { "$ref": "#/definitions/exitCode" },
+              "expect": { "$ref": "#/definitions/expect", "description": "Lists only (nothing is automatic without a package)." },
+              "outputPatterns": { "$ref": "#/definitions/strings", "description": "Regexes the output (and error output) must match." },
+              "absentOutputPatterns": { "$ref": "#/definitions/strings" }
+            },
+            "additionalProperties": false
+          }
+        }
+      ]
+    }
+  }
+}

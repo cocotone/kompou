@@ -424,3 +424,15 @@ FodyWeavers.xsd
 
 # Official VS Code C# Dev Kit Extension exclusion
 #*.lscache
+
+# Kompou
+build/
+# signing certificates, passwords and the settings of scripts/workflow-*
+/.secrets/
+/out/
+/.out/
+# example payloads may contain bin/ folders
+!examples/**/[Bb]in/*
+!docs/samples/**/[Bb]in/*
+# the type library of the fonts-and-typelib sample (built from kompou-sample.idl, kept so the samples build without MIDL)
+!docs/samples/payload/typelib/kompou-sample.tlb

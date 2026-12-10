@@ -1,0 +1,13 @@
+diff --git a/src/internal/package.rs b/src/internal/package.rs
+index a6f23bb..e7ab966 100644
+--- a/src/internal/package.rs
++++ b/src/internal/package.rs
+@@ -68,7 +68,7 @@ fn make_validation_columns() -> Vec<Column> {
+         Column::build("Nullable").enum_values(&["Y", "N"]).string(4),
+         Column::build("MinValue").nullable().range(min, max).int32(),
+         Column::build("MaxValue").nullable().range(min, max).int32(),
+-        Column::build("KeyTable").nullable().id_string(255),
++        Column::build("KeyTable").nullable().text_string(255),
+         Column::build("KeyColumn").nullable().range(1, 32).int16(),
+         Column::build("Category").nullable().enum_values(&values).string(32),
+         Column::build("Set").nullable().text_string(255),

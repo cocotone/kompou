@@ -1,0 +1,116 @@
+--- a/libmsi/msipriv.h
++++ b/libmsi/msipriv.h
+@@ -350,6 +350,9 @@
+ extern string_table *msi_init_string_table( unsigned *bytes_per_strref );
+ extern string_table *msi_load_string_table( GsfInfile *stg, unsigned *bytes_per_strref );
+ extern unsigned msi_save_string_table( const string_table *st, LibmsiDatabase *db, unsigned *bytes_per_strref );
++extern unsigned msi_string_table_size( const string_table *st );
++extern void msi_string_set_persistent_refcounts( string_table *st, const unsigned *counts );
++extern unsigned _libmsi_database_recount_strings( LibmsiDatabase *db );
+ extern unsigned msi_get_string_table_codepage( const string_table *st );
+ extern unsigned msi_set_string_table_codepage( string_table *st, unsigned codepage );
+ 
+--- a/libmsi/string.c
++++ b/libmsi/string.c
+@@ -705,6 +705,21 @@
+ }
+ 
+ G_GNUC_PURE
++unsigned msi_string_table_size( const string_table *st )
++{
++    return st->maxcount;
++}
++
++/* Sets each string's persistent refcount to the number of references counted
++ * in the persistent tables (see _libmsi_database_recount_strings). */
++void msi_string_set_persistent_refcounts( string_table *st, const unsigned *counts )
++{
++    unsigned i;
++
++    for (i = 1; i < st->maxcount; i++)
++        st->strings[i].persistent_refcount = counts[i] > 0x7fff ? 0x7fff : counts[i];
++}
++
+ unsigned msi_get_string_table_codepage( const string_table *st )
+ {
+     return st->codepage;
+--- a/libmsi/table.c
++++ b/libmsi/table.c
+@@ -2032,6 +2032,61 @@
+     return LIBMSI_RESULT_SUCCESS;
+ }
+ 
++/*
++ * Windows Installer frees a string pool entry when its refcount drops to zero
++ * and reuses it for the next new string, so the refcounts saved must match the
++ * references in the tables. libmsi does not keep them right (a reference to a
++ * string that is already in the pool is not counted, for one), and msi.dll then
++ * overwrites strings that are still in use, e.g. when ICE validation merges
++ * darice.cub. So count them again before saving: load every table, and count
++ * the string cells of the persistent rows (OBJECT cells are not references).
++ */
++unsigned _libmsi_database_recount_strings( LibmsiDatabase *db )
++{
++    LibmsiTable *tables, *t;
++    unsigned *counts, size, i, j, id, r;
++
++    r = get_table( db, szTables, &tables );
++    if (r != LIBMSI_RESULT_SUCCESS)
++        return r;
++    for (i = 0; i < tables->row_count; i++)
++    {
++        const char *name = msi_string_lookup_id( db->strings,
++            read_table_int( tables->data, i, 0, LONG_STR_BYTES ) );
++        if (name && get_table( db, name, &t ) != LIBMSI_RESULT_SUCCESS)
++            return LIBMSI_RESULT_FUNCTION_FAILED;
++    }
++    r = get_table( db, szColumns, &t );
++    if (r != LIBMSI_RESULT_SUCCESS)
++        return r;
++
++    size = msi_string_table_size( db->strings );
++    counts = msi_alloc_zero( size * sizeof(unsigned) );
++    if (!counts)
++        return LIBMSI_RESULT_NOT_ENOUGH_MEMORY;
++    LIST_FOR_EACH_ENTRY( t, &db->tables, LibmsiTable, entry )
++    {
++        if (t->persistent == LIBMSI_CONDITION_FALSE)
++            continue;
++        for (i = 0; i < t->row_count; i++)
++        {
++            if (!t->data_persistent[i])
++                continue;
++            for (j = 0; j < t->col_count; j++)
++            {
++                if (!(t->colinfo[j].type & MSITYPE_STRING) || MSITYPE_IS_BINARY(t->colinfo[j].type))
++                    continue;
++                id = read_table_int( t->data, i, t->colinfo[j].offset, LONG_STR_BYTES );
++                if (id && id < size)
++                    counts[id]++;
++            }
++        }
++    }
++    msi_string_set_persistent_refcounts( db->strings, counts );
++    msi_free( counts );
++    return LIBMSI_RESULT_SUCCESS;
++}
++
+ unsigned _libmsi_database_commit_tables( LibmsiDatabase *db, unsigned bytes_per_strref )
+ {
+     unsigned r = LIBMSI_RESULT_SUCCESS;
+--- a/libmsi/libmsi-database.c
++++ b/libmsi/libmsi-database.c
+@@ -2387,6 +2387,13 @@
+ 
+     /* FIXME: lock the database */
+ 
++    r = _libmsi_database_recount_strings (db);
++    if (r != LIBMSI_RESULT_SUCCESS) {
++        g_set_error (error, LIBMSI_RESULT_ERROR, r,
++                     "failed to count string references r=%08x\n", r);
++        goto end;
++    }
++
+     r = msi_save_string_table (db->strings, db, &bytes_per_strref);
+     if (r != LIBMSI_RESULT_SUCCESS) {
+         g_set_error (error, LIBMSI_RESULT_ERROR, r,

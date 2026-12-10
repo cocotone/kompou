@@ -1,0 +1,199 @@
+{
+  "$schema": "vcredist.schema.json",
+  "format": "kompou-vcredist-knowledge/1",
+  "name": "Visual C++ v14 Redistributable",
+  "checkedOn": "2026-12-07",
+  "sources": {
+    "latest": { "url": "https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist", "checkedOn": "2026-12-07" },
+    "redistributing": { "url": "https://learn.microsoft.com/en-us/cpp/windows/redistributing-visual-cpp-files", "checkedOn": "2026-12-07" },
+    "determining": { "url": "https://learn.microsoft.com/en-us/cpp/windows/determining-which-dlls-to-redistribute", "checkedOn": "2026-12-07" },
+    "deployment": { "url": "https://learn.microsoft.com/en-us/cpp/windows/deployment-in-visual-cpp", "checkedOn": "2026-12-07" },
+    "pe": { "url": "https://learn.microsoft.com/en-us/windows/win32/debug/pe-format", "checkedOn": "2026-12-07" },
+    "winget": { "url": "https://github.com/microsoft/winget-pkgs/tree/master/manifests/m/Microsoft/VCRedist/2015%2B", "checkedOn": "2026-12-07" },
+    "observed": { "url": "", "checkedOn": "2026-12-07", "note": "Seen on a PC with Visual Studio 2022 17.14 and 2026 18.0 and the v14.52.37029 runtime, and in Windows Sandbox (Windows 11 26100)." }
+  },
+  "packages": {
+    "x64": {
+      "url": "https://aka.ms/vc14/vc_redist.x64.exe",
+      "file": "vc_redist.x64.exe",
+      "registryKey": "SOFTWARE\\Microsoft\\VisualStudio\\14.0\\VC\\Runtimes\\x64",
+      "wingetId": "Microsoft.VCRedist.2015+.x64",
+      "alsoInstalls": ["arm64"],
+      "source": "latest"
+    },
+    "x86": {
+      "url": "https://aka.ms/vc14/vc_redist.x86.exe",
+      "file": "vc_redist.x86.exe",
+      "registryKey": "SOFTWARE\\Microsoft\\VisualStudio\\14.0\\VC\\Runtimes\\x86",
+      "wingetId": "Microsoft.VCRedist.2015+.x86",
+      "alsoInstalls": [],
+      "source": "latest"
+    },
+    "arm64": {
+      "url": "https://aka.ms/vc14/vc_redist.arm64.exe",
+      "file": "vc_redist.arm64.exe",
+      "registryKey": "SOFTWARE\\Microsoft\\VisualStudio\\14.0\\VC\\Runtimes\\arm64",
+      "wingetId": "Microsoft.VCRedist.2015+.arm64",
+      "alsoInstalls": [],
+      "source": "latest"
+    }
+  },
+  "facts": [
+    {
+      "id": "covers",
+      "en": "One redistributable for programs built with the v14 build tools of Visual Studio 2017 to 2026 (support for Visual Studio 2015 ended on 2025-10-15).",
+      "ja": "Visual Studio 2017〜2026 のビルドツール v14 で作ったプログラムに 1 つの再頒布パッケージで対応する（Visual Studio 2015 のサポートは 2025-10-15 に終了）。",
+      "source": "latest"
+    },
+    {
+      "id": "newer",
+      "en": "The installed runtime must be the same as or newer than the build tools the program was built with (same major version, same or higher minor version).",
+      "ja": "入っているランタイムは、プログラムを作ったビルドツールと同じか新しい版でなければならない（メジャーは一致、マイナーは同じか上）。",
+      "source": "latest"
+    },
+    {
+      "id": "x64-has-arm64",
+      "en": "The x64 package contains the ARM64 binaries too: installed on an Arm64 PC it installs both. Choose the package of the program's architecture.",
+      "ja": "x64 のパッケージは ARM64 のバイナリも含み、Arm64 の PC に入れると両方が入る。パッケージはプログラムのアーキテクチャで選ぶ。",
+      "source": "latest"
+    },
+    {
+      "id": "skip-newer",
+      "en": "Read the Version value of the runtime's registry key and skip the installation when the installed runtime is new enough.",
+      "ja": "ランタイムのレジストリ キーの Version を読み、入っている版で足りるならインストールを省く。",
+      "source": "redistributing"
+    },
+    {
+      "id": "central",
+      "en": "Microsoft recommends the redistributable package (central deployment): Windows Update keeps the runtime up to date. App-local DLLs are possible but are not updated. Merge modules (.msm) are deprecated.",
+      "ja": "Microsoft の推奨は再頒布パッケージによる中央配置（Windows Update が更新する）。アプリローカルの DLL も可能だが更新されない。マージモジュール（.msm）は非推奨。",
+      "source": "redistributing"
+    },
+    {
+      "id": "redist-list",
+      "en": "Only the files in Redist.txt / the REDIST list may be redistributed, from %VCToolsRedistDir%<arch>\\Microsoft.<toolset>.<library>. Debug DLLs may not.",
+      "ja": "再頒布できるのは Redist.txt / REDIST リストのファイルだけで、%VCToolsRedistDir%<arch>\\Microsoft.<toolset>.<library> にある。デバッグ版は再頒布できない。",
+      "source": "determining"
+    },
+    {
+      "id": "ucrt",
+      "en": "The Universal CRT (ucrtbase.dll, api-ms-win-crt-*.dll) is part of Windows 10 and later and is updated by Windows Update.",
+      "ja": "Universal CRT（ucrtbase.dll、api-ms-win-crt-*.dll）は Windows 10 以降で OS の一部で、Windows Update が更新する。",
+      "source": "determining"
+    },
+    {
+      "id": "dotted",
+      "en": "Since Visual Studio 2017 15.6, parts of the standard library are in msvcp140_1.dll, msvcp140_2.dll and similar DLLs.",
+      "ja": "Visual Studio 2017 15.6 以降、標準ライブラリの一部は msvcp140_1.dll、msvcp140_2.dll などにある。",
+      "source": "deployment"
+    },
+    {
+      "id": "linker-version",
+      "en": "The linker version in a program's PE header (e.g. 14.44) is the minor version of the build tools that linked it; this tool uses it as the minimum runtime version. It is an estimate: a library linked into the program may need a newer runtime.",
+      "ja": "PE ヘッダーのリンカーの版（例: 14.44）は、リンクしたビルドツールのマイナー版。このツールは最小のランタイムの版として使う。推定であり、リンクしたライブラリがより新しいランタイムを要することがある。",
+      "source": "observed"
+    }
+  ],
+  "registry": {
+    "root": "HKLM",
+    "view": 32,
+    "values": { "version": "Version", "major": "Major", "minor": "Minor", "build": "Bld", "revision": "Rbld" },
+    "versionFormat": "v14.44.35211.00",
+    "installedValue": {
+      "name": "Installed",
+      "documented": false,
+      "observed": "Still written by v14.52.37029 (REG_DWORD 1), but not described by Microsoft: checks read Version instead.",
+      "source": "observed"
+    },
+    "source": "redistributing"
+  },
+  "arguments": {
+    "install": ["/install", "/quiet", "/norestart"],
+    "log": "/log",
+    "documented": ["/install", "/repair", "/uninstall", "/layout", "/passive", "/quiet", "/norestart", "/log"],
+    "source": "redistributing"
+  },
+  "exitCodes": {
+    "0": { "result": "success", "en": "installed", "ja": "インストールした", "verified": true, "source": "observed" },
+    "3010": { "result": "restart", "en": "installed; Windows must restart to finish", "ja": "インストールした。完了には Windows の再起動が要る", "verified": false, "source": "observed" },
+    "1638": { "result": "success", "en": "the same or a newer version is already installed", "ja": "同じか新しい版がすでに入っている", "verified": false, "source": "observed" }
+  },
+  "exitCodesNote": {
+    "en": "Microsoft does not document the exit codes. 0, 3010 and 1638 are the codes of Windows Installer that the package returns; any other code is a failure (see the log). In Windows Sandbox, 14.52.37029 returned 0 both on a fresh system and over the same version (try-vcredist.bat V7 and V8); 1638 and 3010 were not seen.",
+    "ja": "終了コードは Microsoft の文書に記載がない。0・3010・1638 はパッケージが返す Windows Installer の終了コードで、それ以外は失敗（ログを見る）。Windows サンドボックスでは 14.52.37029 は、まっさらな状態でも同じ版の上でも 0 を返した（try-vcredist.bat の V7 と V8）。1638 と 3010 は見ていない。"
+  },
+  "toolsets": [
+    { "from": "14.50", "folder": "VC145", "visualStudio": "2026", "source": "observed" },
+    { "from": "14.30", "folder": "VC143", "visualStudio": "2022", "source": "observed" },
+    { "from": "14.20", "folder": "VC142", "visualStudio": "2019", "source": "observed" },
+    { "from": "14.10", "folder": "VC141", "visualStudio": "2017", "source": "determining" }
+  ],
+  "dlls": [
+    { "name": "vcruntime140.dll", "library": "CRT", "debug": "vcruntime140d.dll", "archs": ["x86", "x64", "arm64"] },
+    { "name": "vcruntime140_1.dll", "library": "CRT", "debug": "vcruntime140_1d.dll", "archs": ["x64", "arm64"], "en": "C++ exception handling (FH4); there is no x86 one", "ja": "C++ の例外処理（FH4）。x86 にはない" },
+    { "name": "vcruntime140_threads.dll", "library": "CRT", "debug": "vcruntime140_threadsd.dll", "archs": ["x86", "x64", "arm64"], "en": "C11 threads; not in 14.29, in 14.44 and later", "ja": "C11 のスレッド。14.29 にはなく、14.44 以降にある" },
+    { "name": "msvcp140.dll", "library": "CRT", "debug": "msvcp140d.dll", "archs": ["x86", "x64", "arm64"] },
+    { "name": "msvcp140_1.dll", "library": "CRT", "debug": "msvcp140_1d.dll", "archs": ["x86", "x64", "arm64"] },
+    { "name": "msvcp140_2.dll", "library": "CRT", "debug": "msvcp140_2d.dll", "archs": ["x86", "x64", "arm64"] },
+    { "name": "msvcp140_atomic_wait.dll", "library": "CRT", "debug": "msvcp140d_atomic_wait.dll", "archs": ["x86", "x64", "arm64"] },
+    { "name": "msvcp140_codecvt_ids.dll", "library": "CRT", "debug": "msvcp140d_codecvt_ids.dll", "archs": ["x86", "x64", "arm64"] },
+    { "name": "concrt140.dll", "library": "CRT", "debug": "concrt140d.dll", "archs": ["x86", "x64", "arm64"] },
+    { "name": "vccorlib140.dll", "library": "CRT", "debug": "vccorlib140d.dll", "archs": ["x86", "x64", "arm64"] },
+    { "name": "vcomp140.dll", "library": "OpenMP", "debug": "vcomp140d.dll", "archs": ["x86", "x64", "arm64"] },
+    { "name": "vcamp140.dll", "library": "CXXAMP", "debug": "vcamp140d.dll", "archs": ["x86", "x64"] },
+    { "name": "mfc140.dll", "library": "MFC", "debug": "mfc140d.dll", "archs": ["x86", "x64", "arm64"] },
+    { "name": "mfc140u.dll", "library": "MFC", "debug": "mfc140ud.dll", "archs": ["x86", "x64", "arm64"] },
+    { "name": "mfcm140.dll", "library": "MFC", "debug": "mfcm140d.dll", "archs": ["x86", "x64", "arm64"] },
+    { "name": "mfcm140u.dll", "library": "MFC", "debug": "mfcm140ud.dll", "archs": ["x86", "x64", "arm64"] }
+  ],
+  "dllsSource": "determining",
+  "notRedistributable": [
+    { "pattern": "^ucrtbased\\.dll$", "en": "the debug Universal CRT", "ja": "デバッグ版の Universal CRT" }
+  ],
+  "osComponents": [
+    { "pattern": "^ucrtbase\\.dll$" },
+    { "pattern": "^api-ms-win-crt-.*\\.dll$" }
+  ],
+  "failures": {
+    "0xC0000135": {
+      "name": "STATUS_DLL_NOT_FOUND",
+      "en": "The program did not start: a DLL it needs (here the VC++ runtime) is not installed.",
+      "ja": "プログラムが起動しなかった: 必要な DLL（ここでは VC++ ランタイム）が入っていない。"
+    },
+    "0xC0000139": {
+      "name": "STATUS_ENTRYPOINT_NOT_FOUND",
+      "en": "The program did not start: the DLL is there but lacks a function it needs (the runtime is older than the program).",
+      "ja": "プログラムが起動しなかった: DLL はあるが必要な関数がない（ランタイムがプログラムより古い）。"
+    }
+  },
+  "strategies": {
+    "static": {
+      "en": { "title": "Static linking", "what": "Build with /MT: the runtime is inside your .exe.", "good": "Nothing to install or check.", "watch": "Larger files; runtime fixes need a new build of your product.", "suits": "Small tools and products that must run anywhere." },
+      "ja": { "title": "静的リンク", "what": "/MT でビルドし、ランタイムを .exe に含める。", "good": "入れるものも確かめるものもない。", "watch": "ファイルが大きくなる。ランタイムの修正には製品の再ビルドが要る。", "suits": "小さなツール、どこでも動く必要がある製品。" }
+    },
+    "app-local": {
+      "en": { "title": "App-local DLLs", "what": "Install the runtime DLLs next to your .exe.", "good": "No prerequisite and no administrator rights (per-user products).", "watch": "Windows Update does not update them: ship a new version of your product for runtime fixes.", "suits": "Per-user products." },
+      "ja": { "title": "アプリローカルの DLL", "what": "ランタイムの DLL を .exe と同じフォルダーに入れる。", "good": "前提条件も管理者の権限も要らない（per-user の製品）。", "watch": "Windows Update で更新されない。ランタイムの修正は製品の新しい版で届ける。", "suits": "per-user の製品。" }
+    },
+    "prerequisite-check": {
+      "en": { "title": "Prerequisite check", "what": "The package stops with a message when the runtime is missing or too old.", "good": "The smallest package; Windows Update keeps the runtime up to date.", "watch": "Someone must install vc_redist first: the user, a setup folder or your deployment tool.", "suits": "Per-machine products deployed by administrators or deployment tools." },
+      "ja": { "title": "前提条件チェック", "what": "ランタイムがないか古いとき、パッケージがメッセージを出して止まる。", "good": "パッケージが最小。ランタイムは Windows Update で更新される。", "watch": "誰かが先に vc_redist を入れる必要がある（利用者、配布フォルダー、配布ツール）。", "suits": "管理者や配布ツールが入れる per-machine の製品。" }
+    },
+    "layout": {
+      "en": { "title": "Setup folder", "what": "A folder with your .msi (with the prerequisite check), vc_redist and install.cmd, which installs both.", "good": "One double-click for the user; the runtime is the central, updated one.", "watch": "Needs administrator rights; you ship vc_redist (download it from Microsoft for each release).", "suits": "Per-machine products handed to users as a download or a zip." },
+      "ja": { "title": "配布フォルダー", "what": ".msi（前提条件チェック付き）、vc_redist、両方を入れる install.cmd を 1 つのフォルダーにまとめる。", "good": "利用者はダブルクリック 1 回。ランタイムは中央配置で更新される。", "watch": "管理者の権限が要る。vc_redist を同梱する（リリースごとに Microsoft から取得する）。", "suits": "ダウンロードや zip で利用者に渡す per-machine の製品。" }
+    },
+    "deploy": {
+      "en": { "title": "Deployment tool", "what": "Declare the runtime as a dependency in winget or Intune; the tool installs it first.", "good": "Nothing to ship; the tool handles order and updates.", "watch": "Only where that tool is used; keep the prerequisite check in the .msi too.", "suits": "Products deployed by winget, Intune or Configuration Manager." },
+      "ja": { "title": "配布ツール", "what": "winget や Intune で、ランタイムを依存として宣言する。ツールが先に入れる。", "good": "同梱するものがない。順序と更新はツールが扱う。", "watch": "そのツールを使う環境だけ。.msi の前提条件チェックも残す。", "suits": "winget、Intune、Configuration Manager で配る製品。" }
+    }
+  },
+  "recommendations": [
+    { "when": "none", "strategies": [], "en": "No VC++ runtime DLL is needed (statically linked or not built with Visual C++).", "ja": "VC++ ランタイムの DLL は要らない（静的リンク済みか、Visual C++ で作っていない）。" },
+    { "when": "debug", "strategies": [], "en": "Debug DLLs cannot be redistributed: build the Release configuration.", "ja": "デバッグ版の DLL は再頒布できない。Release の構成でビルドする。" },
+    { "when": "appLocal", "strategies": ["app-local"], "en": "The runtime DLLs the programs load are in the folder (app-local DLLs): nothing else is needed. Windows Update does not update them; ship new DLLs with your product for runtime fixes.", "ja": "プログラムが読み込むランタイムの DLL はフォルダーにある（アプリローカルの DLL）。ほかに要るものはない。Windows Update では更新されないので、ランタイムの修正は製品と一緒に新しい DLL で届ける。" },
+    { "when": "perMachine", "strategies": ["prerequisite-check", "layout", "deploy"], "en": "Microsoft recommends the redistributable (central deployment, updated by Windows Update). Check for it in the package, and install it with a setup folder or your deployment tool.", "ja": "Microsoft の推奨は再頒布パッケージ（中央配置、Windows Update で更新）。パッケージで確かめ、配布フォルダーか配布ツールで入れる。" },
+    { "when": "perUser", "strategies": ["app-local", "static"], "en": "vc_redist needs administrator rights, which users of a per-user product may not have: install the DLLs next to the program, or link statically.", "ja": "vc_redist は管理者の権限が要り、per-user の製品の利用者は持っていないことがある。DLL をプログラムの隣に入れるか、静的リンクにする。" },
+    { "when": "unknown", "strategies": ["prerequisite-check", "layout", "app-local", "static"], "en": "Per-machine product: prerequisite check with a setup folder or a deployment tool. Per-user product: app-local DLLs or static linking.", "ja": "per-machine の製品なら前提条件チェックと配布フォルダーか配布ツール。per-user の製品ならアプリローカルの DLL か静的リンク。" }
+  ]
+}

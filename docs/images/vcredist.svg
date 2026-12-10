@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 470" width="960" height="470" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="13">
+  <title>Visual C++ runtime: the tools of extras/vcredist and the five ways to deliver the runtime</title>
+  <style>
+    text { white-space: pre; }
+    .n { font-size: 14px; font-weight: 600; fill: #1d2733; }
+    .s { font-size: 11.5px; fill: #5b6775; }
+    .c { font-family: Consolas, 'Cascadia Mono', monospace; font-size: 12px; fill: #1d2733; }
+    .cw { font-family: Consolas, 'Cascadia Mono', monospace; font-size: 12px; fill: #ffffff; }
+    .h { font-size: 13px; font-weight: 700; fill: #1d2733; }
+    .k { font-size: 11px; font-weight: 700; fill: #5b6775; letter-spacing: 0.06em; }
+    .line { fill: none; stroke: #6b7785; stroke-width: 1.6; }
+    .dash { fill: none; stroke: #6b7785; stroke-width: 1.4; stroke-dasharray: 5 4; }
+  </style>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#6b7785"/>
+    </marker>
+  </defs>
+  <rect width="960" height="470" rx="14" fill="#ffffff"/>
+  <text x="30" y="38" font-size="18" font-weight="700" fill="#1d2733">Delivering the Visual C++ runtime</text>
+  <path d="M30 80 h142 l18 18 v68 h-160 z" fill="#f3f5f7" stroke="#9aa5b1" stroke-width="1.4"/>
+  <path d="M172 80 v18 h18" fill="none" stroke="#9aa5b1" stroke-width="1.4"/>
+  <text class="n" x="42" y="104">your programs</text>
+  <text class="s" x="42" y="123">.exe, .dll, a folder</text>
+  <text class="s" x="42" y="138">or a .msi</text>
+  <rect x="230" y="80" width="220" height="86" rx="10" fill="#e7f0fa" stroke="#2f6fb3" stroke-width="1.4"/>
+  <text class="n" x="244" y="106">find-dependency.bat</text>
+  <text class="s" x="244" y="126">the runtime DLLs they load,</text>
+  <text class="s" x="244" y="141">the redistributable, the minimum</text>
+  <text class="s" x="244" y="156">version, the ways that suit</text>
+  <rect x="490" y="80" width="200" height="86" rx="10" fill="#e3f4ee" stroke="#2e8b6e" stroke-width="1.4"/>
+  <text class="n" x="504" y="106">make-template.bat</text>
+  <text class="s" x="504" y="126">writes the files of</text>
+  <text class="s" x="504" y="141">one way (below)</text>
+  <rect x="730" y="80" width="200" height="86" rx="10" fill="#fdf0e2" stroke="#c8701e" stroke-width="1.4"/>
+  <text class="n" x="744" y="106">try-vcredist.bat</text>
+  <text class="s" x="744" y="126">runs each way in Windows</text>
+  <text class="s" x="744" y="141">Sandbox and explains it</text>
+  <g class="line" marker-end="url(#a)">
+    <path d="M190 123 H228"/>
+    <path d="M450 123 H488"/>
+    <path d="M690 123 H728"/>
+  </g>
+  <text class="k" x="30" y="206">THE WAYS</text>
+  <rect x="30" y="216" width="170" height="120" rx="10" fill="#e3f4ee" stroke="#2e8b6e" stroke-width="1.4"/>
+  <text class="n" x="44" y="242">Prerequisite check</text>
+  <text class="s" x="44" y="262">vcRuntimeCheck(): stops</text>
+  <text class="s" x="44" y="277">with a message when the</text>
+  <text class="s" x="44" y="292">runtime is missing or old</text>
+  <text class="s" x="44" y="326" font-weight="600">suits: per-machine</text>
+  <rect x="212" y="216" width="170" height="120" rx="10" fill="#e3f4ee" stroke="#2e8b6e" stroke-width="1.4"/>
+  <text class="n" x="226" y="242">Setup folder</text>
+  <text class="s" x="226" y="262">the .msi, vc_redist and</text>
+  <text class="s" x="226" y="277">install.cmd; vc_redist is</text>
+  <text class="s" x="226" y="292">skipped when new enough</text>
+  <text class="s" x="226" y="326" font-weight="600">suits: handed-out files</text>
+  <rect x="394" y="216" width="170" height="120" rx="10" fill="#e3f4ee" stroke="#2e8b6e" stroke-width="1.4"/>
+  <text class="n" x="408" y="242">Deployment tool</text>
+  <text class="s" x="408" y="262">winget or Intune installs</text>
+  <text class="s" x="408" y="277">vc_redist as a</text>
+  <text class="s" x="408" y="292">dependency</text>
+  <text class="s" x="408" y="326" font-weight="600">suits: managed PCs</text>
+  <rect x="576" y="216" width="170" height="120" rx="10" fill="#fdf0e2" stroke="#c8701e" stroke-width="1.4"/>
+  <text class="n" x="590" y="242">App-local DLLs</text>
+  <text class="s" x="590" y="262">vcRuntimeAppLocal():</text>
+  <text class="s" x="590" y="277">the DLLs next to your</text>
+  <text class="s" x="590" y="292">.exe, no admin rights</text>
+  <text class="s" x="590" y="326" font-weight="600">suits: per-user</text>
+  <rect x="758" y="216" width="170" height="120" rx="10" fill="#fdf0e2" stroke="#c8701e" stroke-width="1.4"/>
+  <text class="n" x="772" y="242">Static linking</text>
+  <text class="s" x="772" y="262">/MT: the runtime is</text>
+  <text class="s" x="772" y="277">inside your .exe,</text>
+  <text class="s" x="772" y="292">nothing to install</text>
+  <text class="s" x="772" y="326" font-weight="600">suits: small tools</text>
+  <text class="h" x="30" y="370">Updated by Windows Update</text>
+  <rect x="30" y="380" width="530" height="8" rx="4" fill="#2e8b6e"/>
+  <rect x="566" y="380" width="364" height="8" rx="4" fill="#c8701e"/>
+  <text class="s" x="30" y="404">the first three: vc_redist installs the runtime once per PC, and Windows Update keeps it current</text>
+  <text class="s" x="566" y="404">the last two: runtime fixes need a new build of your product</text>
+  <text class="s" x="30" y="440">The runtime is the program's architecture's (an x64 .exe on Arm64 needs the x64 one), the same version as the build tools or newer, release builds only.</text>
+
+</svg>

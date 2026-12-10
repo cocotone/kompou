@@ -1,0 +1,35 @@
+// Type library of the Kompou samples (docs/samples/13-fonts-typelib.ts): one automation interface
+// for the COM class of docs/samples/09-service-file-types.ts. kompou-sample.tlb is built from it with
+// the Windows SDK, in a Visual Studio developer prompt:
+//
+//   midl /nologo /tlb kompou-sample.tlb kompou-sample.idl
+[
+  uuid(58525714-16CE-4CB2-862B-243D75498D1E),
+  version(1.0),
+  helpstring("Kompou sample type library")
+]
+library KompouSampleLib
+{
+  importlib("stdole2.tlb");
+
+  [
+    object,
+    uuid(955D0305-2609-426F-9093-8C815FDA2D2D),
+    dual,
+    oleautomation,
+    helpstring("Kompou sample interface")
+  ]
+  interface IKompouSample : IDispatch
+  {
+    [id(1), helpstring("Returns a greeting.")] HRESULT Hello([out, retval] BSTR* text);
+  };
+
+  [
+    uuid(A40B910E-08E8-41A4-8887-BAC986C6556D),
+    helpstring("Kompou sample object")
+  ]
+  coclass KompouSampleObject
+  {
+    [default] interface IKompouSample;
+  };
+};

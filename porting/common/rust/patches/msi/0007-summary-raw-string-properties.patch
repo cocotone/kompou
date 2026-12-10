@@ -1,0 +1,62 @@
+diff --git a/src/internal/summary.rs b/src/internal/summary.rs
+index a71c9c1..20f44e3 100644
+--- a/src/internal/summary.rs
++++ b/src/internal/summary.rs
+@@ -411,6 +411,29 @@ impl SummaryInfo {
+         self.properties.remove(PROPERTY_UUID);
+     }
+ 
++    /// Gets a string property by its property ID, exactly as stored, if it
++    /// is set and is a string.  The typed accessors parse some of them (the
++    /// "template" property into the architecture and the languages, the
++    /// "UUID" property into a `Uuid`); this one returns the text, for
++    /// values those accessors cannot represent.
++    #[must_use]
++    pub fn string_property(&self, property_id: u32) -> Option<&str> {
++        match self.properties.get(property_id) {
++            Some(PropertyValue::LpStr(string)) => Some(string.as_str()),
++            _ => None,
++        }
++    }
++
++    /// Sets a string property by its property ID, exactly as given (see
++    /// `string_property`).
++    pub fn set_string_property<S: Into<String>>(
++        &mut self,
++        property_id: u32,
++        value: S,
++    ) {
++        self.properties.set(property_id, PropertyValue::LpStr(value.into()));
++    }
++
+     /// Gets the "Word Count" property, if one is set.
+     #[must_use]
+     pub fn word_count(&self) -> Option<i32> {
+@@ -525,12 +548,26 @@ mod tests {
+         language::LanguageId,
+         summary::{
+             PROPERTY_CREATION_TIME, PROPERTY_LAST_PRINTED,
+-            PROPERTY_LAST_SAVE_TIME,
++            PROPERTY_LAST_SAVE_TIME, PROPERTY_TEMPLATE, PROPERTY_UUID,
++            PROPERTY_WORD_COUNT,
+         },
+     };
+     use std::time::{Duration, UNIX_EPOCH};
+     use uuid::Uuid;
+ 
++    #[test]
++    fn raw_string_properties() {
++        let mut summary_info = SummaryInfo::new();
++        summary_info.set_string_property(PROPERTY_TEMPLATE, "x64");
++        assert_eq!(summary_info.string_property(PROPERTY_TEMPLATE), Some("x64"));
++        assert_eq!(summary_info.arch(), Some("x64"));
++        summary_info.set_string_property(PROPERTY_UUID, "not a uuid");
++        assert_eq!(summary_info.string_property(PROPERTY_UUID), Some("not a uuid"));
++        assert_eq!(summary_info.uuid(), None);
++        summary_info.set_word_count(2);
++        assert_eq!(summary_info.string_property(PROPERTY_WORD_COUNT), None);
++    }
++
+     #[test]
+     fn set_properties() {
+         let languages = vec![

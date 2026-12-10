@@ -1,0 +1,164 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 810" width="1100" height="810" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="13">
+  <title>How install.sh and install.ps1 install Kompou: the steps, and where they stop</title>
+  <style>
+    text { white-space: pre; }
+    .t { font-size: 18px; font-weight: 700; fill: #1d2733; }
+    .sub { font-size: 12px; fill: #5b6775; }
+    .n { font-size: 13.5px; font-weight: 700; fill: #1d2733; }
+    .s { font-size: 11.5px; fill: #5b6775; }
+    .b { font-size: 12px; fill: #1d2733; }
+    .c { font-size: 11.5px; fill: #1f3b5c; font-family: Consolas, 'Cascadia Mono', monospace; }
+    .x { font-size: 12.5px; font-weight: 700; fill: #b3261e; }
+    .xs { font-size: 11px; fill: #6d2a24; }
+    .l { fill: none; stroke: #6b7785; stroke-width: 1.6; }
+    .lbl { font-size: 11px; fill: #5b6775; font-style: italic; }
+    .st { fill: #e7f0fa; stroke: #2f6fb3; stroke-width: 1.3; }
+    .ch { fill: #fdf0e2; stroke: #c8701e; stroke-width: 1.3; }
+    .done { fill: #e3f4ee; stroke: #2e8b6e; stroke-width: 1.3; }
+    .stop { fill: #fbe9e7; stroke: #b3261e; stroke-width: 1.2; }
+  </style>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="#6b7785"/>
+    </marker>
+    <marker id="r" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="#b3261e"/>
+    </marker>
+  </defs>
+  <rect width="1100" height="810" rx="14" fill="#ffffff"/>
+  <text class="t" x="30" y="38">How the install scripts work</text>
+  <text class="sub" x="30" y="60">install.sh (macOS, Linux) and install.ps1 (Windows) take the same steps. Blue steps change nothing in the folder; a stop before step 8 leaves it as it was.</text>
+
+  <!-- left column: 1-5 -->
+  <rect class="st" x="30" y="84" width="340" height="96" rx="10"/>
+  <text class="n" x="44" y="108">1 · Settings</text>
+  <text class="b" x="44" y="130">arguments, then environment variables:</text>
+  <text class="c" x="44" y="150">KOMPOU_VERSION  KOMPOU_INSTALL</text>
+  <text class="c" x="44" y="168">KOMPOU_NO_MODIFY_PATH  KOMPOU_RELEASES_URL</text>
+
+  <rect class="st" x="30" y="200" width="340" height="96" rx="10"/>
+  <text class="n" x="44" y="224">2 · The package for this system</text>
+  <text class="b" x="44" y="246">macOS 11+  →  macos-universal.zip</text>
+  <text class="b" x="44" y="264">Linux x64, arm64  →  linux-&lt;cpu&gt;.tar.gz</text>
+  <text class="b" x="44" y="282">Windows  →  win-&lt;cpu&gt;.zip (CPU of Windows)</text>
+
+  <rect class="st" x="30" y="316" width="340" height="96" rx="10"/>
+  <text class="n" x="44" y="340">3 · The folder</text>
+  <text class="b" x="44" y="362">does not exist, is empty, or holds</text>
+  <text class="b" x="44" y="380">  .kompou-install (made by the script)?</text>
+  <text class="s" x="44" y="400">checked before anything is downloaded</text>
+
+  <rect class="st" x="30" y="432" width="340" height="96" rx="10"/>
+  <text class="n" x="44" y="456">4 · The version</text>
+  <text class="b" x="44" y="478">given, or where &lt;releases&gt;/latest leads:</text>
+  <text class="c" x="44" y="498">HEAD …/releases/latest</text>
+  <text class="c" x="44" y="516">  → 302 …/releases/tag/v&lt;x.y.z&gt;</text>
+
+  <rect class="st" x="30" y="548" width="340" height="112" rx="10"/>
+  <text class="n" x="44" y="572">5 · Download, into a temporary folder</text>
+  <text class="c" x="44" y="594">…/download/v&lt;x.y.z&gt;/&lt;package&gt;</text>
+  <text class="c" x="44" y="612">…/download/v&lt;x.y.z&gt;/SHA256SUMS*.txt</text>
+  <text class="s" x="44" y="634">SHA256SUMS.txt, SHA256SUMS-macos.txt</text>
+  <text class="s" x="44" y="650">or SHA256SUMS-linux.txt</text>
+
+  <g class="l" marker-end="url(#a)">
+    <path d="M200 180 V198"/>
+    <path d="M200 296 V314"/>
+    <path d="M200 412 V430"/>
+    <path d="M200 528 V546"/>
+  </g>
+
+  <!-- stops, left -->
+  <g stroke="#b3261e" stroke-width="1.3" fill="none" marker-end="url(#r)">
+    <path d="M370 132 H388"/>
+    <path d="M370 248 H388"/>
+    <path d="M370 364 H388"/>
+    <path d="M370 480 H388"/>
+    <path d="M370 604 H388"/>
+  </g>
+  <rect class="stop" x="390" y="108" width="150" height="48" rx="8"/>
+  <text class="x" x="402" y="128">stop</text><text class="xs" x="402" y="146">unknown option</text>
+  <rect class="stop" x="390" y="224" width="150" height="48" rx="8"/>
+  <text class="x" x="402" y="244">stop</text><text class="xs" x="402" y="262">no package for the system</text>
+  <rect class="stop" x="390" y="340" width="150" height="48" rx="8"/>
+  <text class="x" x="402" y="360">stop</text><text class="xs" x="402" y="378">a folder it did not make</text>
+  <rect class="stop" x="390" y="456" width="150" height="48" rx="8"/>
+  <text class="x" x="402" y="476">stop</text><text class="xs" x="402" y="494">no release, bad version</text>
+  <rect class="stop" x="390" y="580" width="150" height="48" rx="8"/>
+  <text class="x" x="402" y="600">stop</text><text class="xs" x="402" y="618">not in the release (yet)</text>
+
+  <!-- 5 to 6 -->
+  <path class="l" d="M200 660 V684 H560 V70 H745 V82" marker-end="url(#a)"/>
+
+  <!-- right column: 6-9 -->
+  <rect class="st" x="580" y="84" width="330" height="96" rx="10"/>
+  <text class="n" x="594" y="108">6 · Check the SHA-256</text>
+  <text class="b" x="594" y="130">the package's hash = its line in</text>
+  <text class="b" x="594" y="148">  SHA256SUMS*.txt of the same release?</text>
+  <text class="s" x="594" y="168">catches a broken or incomplete download</text>
+
+  <rect class="st" x="580" y="200" width="330" height="96" rx="10"/>
+  <text class="n" x="594" y="224">7 · Unpack next to the folder</text>
+  <text class="b" x="594" y="246">into .kompou-install.&lt;random&gt; (same disk);</text>
+  <text class="b" x="594" y="264">  write .kompou-install = the version</text>
+  <text class="s" x="594" y="284">install.ps1: shows who signed kompou.exe</text>
+
+  <rect class="ch" x="580" y="316" width="330" height="96" rx="10"/>
+  <text class="n" x="594" y="340">8 · Swap</text>
+  <text class="b" x="594" y="362">old folder → &lt;staging&gt;/previous;</text>
+  <text class="b" x="594" y="380">  new one → the folder (one move each)</text>
+  <text class="s" x="594" y="400">if the second move fails, the old one goes back</text>
+
+  <rect class="done" x="580" y="432" width="330" height="72" rx="10"/>
+  <text class="n" x="594" y="456">9 · Run it</text>
+  <text class="c" x="594" y="478">kompou --version</text>
+  <text class="s" x="740" y="478">e.g. "kompou 0.14.0"</text>
+
+  <g class="l" marker-end="url(#a)">
+    <path d="M745 180 V198"/>
+    <path d="M745 296 V314"/>
+    <path d="M745 412 V430"/>
+    <path d="M745 504 V522"/>
+  </g>
+
+  <g stroke="#b3261e" stroke-width="1.3" fill="none" marker-end="url(#r)">
+    <path d="M910 132 H928"/>
+    <path d="M910 248 H928"/>
+    <path d="M910 364 H928"/>
+    <path d="M910 468 H928"/>
+  </g>
+  <rect class="stop" x="930" y="108" width="140" height="48" rx="8"/>
+  <text class="x" x="942" y="128">stop</text><text class="xs" x="942" y="146">hash differs, or missing</text>
+  <rect class="stop" x="930" y="224" width="140" height="48" rx="8"/>
+  <text class="x" x="942" y="244">stop</text><text class="xs" x="942" y="262">no kompou inside</text>
+  <rect class="stop" x="930" y="340" width="140" height="48" rx="8"/>
+  <text class="x" x="942" y="360">stop</text><text class="xs" x="942" y="378">files in use (kompou-gui)</text>
+  <rect class="stop" x="930" y="444" width="140" height="48" rx="8"/>
+  <text class="x" x="942" y="464">stop</text><text class="xs" x="942" y="482">it does not run</text>
+
+  <!-- 10: PATH -->
+  <rect class="done" x="580" y="524" width="490" height="206" rx="10"/>
+  <text class="n" x="594" y="548">10 · PATH, the first that applies</text>
+  <text class="b" x="594" y="574">in GitHub Actions ($GITHUB_PATH set)</text>
+  <text class="s" x="828" y="574">→ added there, for the job's next steps</text>
+  <text class="b" x="594" y="598">already on PATH (install.sh)</text>
+  <text class="s" x="828" y="598">→ nothing to do</text>
+  <text class="b" x="594" y="622">--no-modify-path, -NoModifyPath</text>
+  <text class="s" x="828" y="622">→ prints the folder to add</text>
+  <text class="b" x="594" y="646">otherwise, install.sh</text>
+  <text class="s" x="828" y="646">→ one line at the end of ~/.zshrc,</text>
+  <text class="s" x="828" y="662">  ~/.bashrc (macOS: ~/.bash_profile),</text>
+  <text class="s" x="828" y="678">  fish conf.d or ~/.profile; never twice</text>
+  <text class="b" x="594" y="702">otherwise, install.ps1</text>
+  <text class="s" x="828" y="702">→ the user Path (HKCU\Environment),</text>
+  <text class="s" x="828" y="718">  WM_SETTINGCHANGE, this PowerShell</text>
+
+  <!-- left bottom note -->
+  <rect x="30" y="704" width="510" height="72" rx="10" fill="#f3f5f7" stroke="#9aa5b1" stroke-width="1.2"/>
+  <text class="b" x="44" y="728">Always, also after a stop: the temporary folder and the</text>
+  <text class="b" x="44" y="746">staging folder are removed (trap on EXIT, finally).</text>
+  <text class="s" x="44" y="766">Updating is running the script again: step 8 replaces the folder.</text>
+
+  <text class="s" x="580" y="760">Windows: the folder itself goes on PATH (kompou.exe is at its root);</text>
+  <text class="s" x="580" y="778">macOS and Linux: &lt;folder&gt;/bin.</text>
+</svg>

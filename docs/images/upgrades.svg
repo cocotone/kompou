@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 600" width="1000" height="600" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="13">
+  <title>Product identity, major upgrades and component GUIDs</title>
+  <style>
+    text { white-space: pre; }
+    .n { font-size: 14px; font-weight: 700; fill: #1d2733; }
+    .c { font-size: 11.5px; fill: #1f3b5c; font-family: Consolas, 'Cascadia Mono', monospace; }
+    .s { font-size: 11.5px; fill: #5b6775; }
+    .l { fill: none; stroke: #6b7785; stroke-width: 1.6; }
+    .same { fill: #2e8b6e; font-weight: 700; }
+    .diff { fill: #c8701e; font-weight: 700; }
+  </style>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="#6b7785"/>
+    </marker>
+  </defs>
+  <rect width="1000" height="600" rx="14" fill="#ffffff"/>
+  <text x="30" y="38" font-size="18" font-weight="700" fill="#1d2733">Identity and upgrades</text>
+  <text x="30" y="58" font-size="12" fill="#5b6775">Every release is a major upgrade of the previous one. kompou derives the codes, so the definition only carries the upgradeCode.</text>
+
+  <!-- versions -->
+  <g>
+    <rect x="30" y="80" width="270" height="130" rx="10" fill="#f3f8fd" stroke="#2f6fb3" stroke-width="1.3"/>
+    <text class="n" x="46" y="106">app 1.0.0</text>
+    <text class="s" x="46" y="132">UpgradeCode</text><text class="c same" x="140" y="132">{2FA9…215B}</text>
+    <text class="s" x="46" y="156">ProductCode</text><text class="c diff" x="140" y="156">uuid5(U, 1.0.0, x64)</text>
+    <text class="s" x="46" y="180">PackageCode</text><text class="c" x="140" y="180">random per build</text>
+    <text class="s" x="46" y="200">installed on the machine</text>
+
+    <rect x="365" y="80" width="270" height="130" rx="10" fill="#f3f8fd" stroke="#2f6fb3" stroke-width="1.3"/>
+    <text class="n" x="381" y="106">app 1.1.0</text>
+    <text class="s" x="381" y="132">UpgradeCode</text><text class="c same" x="475" y="132">{2FA9…215B}</text>
+    <text class="s" x="381" y="156">ProductCode</text><text class="c diff" x="475" y="156">uuid5(U, 1.1.0, x64)</text>
+    <text class="s" x="381" y="180">PackageCode</text><text class="c" x="475" y="180">random per build</text>
+    <text class="s" x="381" y="200">msiexec /i app-1.1.0.msi</text>
+
+    <rect x="700" y="80" width="270" height="130" rx="10" fill="#fdecea" stroke="#c0392b" stroke-width="1.3"/>
+    <text class="n" x="716" y="106">app 0.9.0 (older)</text>
+    <text class="s" x="716" y="132">UpgradeCode</text><text class="c same" x="810" y="132">{2FA9…215B}</text>
+    <text class="s" x="716" y="156">found newer:</text><text class="c" x="810" y="156">KOMPOU_DOWNGRADE_</text>
+    <text class="c" x="810" y="172">DETECTED</text>
+    <text class="s" x="716" y="200">LaunchCondition stops it</text>
+  </g>
+  <path class="l" d="M300 145 H363" marker-end="url(#a)"/>
+  <path class="l" d="M635 145 H698" marker-end="url(#a)" stroke-dasharray="5 4"/>
+  <text x="331" y="137" font-size="11" fill="#2e8b6e" font-weight="600" text-anchor="middle">upgrade</text>
+  <text x="666" y="137" font-size="11" fill="#c0392b" font-weight="600" text-anchor="middle">then</text>
+
+  <rect x="30" y="226" width="940" height="74" rx="10" fill="#f7f9fb"/>
+  <text x="46" y="250" font-size="12.5" font-weight="700" fill="#1d2733">During the 1.1.0 install</text>
+  <text x="46" y="272" font-size="12" fill="#1d2733">FindRelatedProducts finds 1.0.0 by the UpgradeCode → InstallValidate → RemoveExistingProducts removes 1.0.0 → 1.1.0 is installed.</text>
+  <text x="46" y="290" font-size="12" fill="#5b6775">Same version rebuilt = same ProductCode: Windows Installer treats it as the same product, so bump the version to ship a fix.</text>
+
+  <!-- component GUIDs -->
+  <text x="30" y="336" font-size="16" font-weight="700" fill="#1d2733">Component GUIDs follow the key path</text>
+  <rect x="30" y="352" width="940" height="62" rx="10" fill="#1f3b5c"/>
+  <text x="48" y="377" font-size="12.5" fill="#cfe0f2" font-family="Consolas, 'Cascadia Mono', monospace">ComponentId = uuid5(kompou namespace,</text>
+  <text x="48" y="399" font-size="12.5" fill="#ffffff" font-family="Consolas, 'Cascadia Mono', monospace">  "kompou-component|{UPGRADECODE}|file|programfiles64folder\my app\bin\app.exe")</text>
+
+  <rect x="30" y="430" width="300" height="146" rx="10" fill="#e3f4ee" stroke="#2e8b6e" stroke-width="1.3"/>
+  <text class="n" x="46" y="456">Same place in 1.1.0</text>
+  <text class="s" x="46" y="480">bin\app.exe again</text>
+  <text class="s" x="46" y="500">→ the same GUID</text>
+  <text class="s" x="46" y="530">Ids can be renamed freely;</text>
+  <text class="s" x="46" y="548">only the location counts.</text>
+
+  <rect x="350" y="430" width="300" height="146" rx="10" fill="#fff8e6" stroke="#c99a1e" stroke-width="1.3"/>
+  <text class="n" x="366" y="456">Moved: bin\x64\app.exe</text>
+  <text class="s" x="366" y="480">→ a new GUID (a new component)</text>
+  <text class="s" x="366" y="510">kompou diff / --baseline:</text>
+  <text class="c" x="366" y="530">KOMPOU6011</text><text class="s" x="440" y="530">warning, check it</text>
+
+  <rect x="670" y="430" width="300" height="146" rx="10" fill="#fdecea" stroke="#c0392b" stroke-width="1.3"/>
+  <text class="n" x="686" y="456">guid: "{…}" fixed by hand</text>
+  <text class="s" x="686" y="480">but the key path moved</text>
+  <text class="s" x="686" y="500">→ component rule violation</text>
+  <text class="s" x="686" y="530">kompou diff / --baseline:</text>
+  <text class="c" x="686" y="550">KOMPOU6010</text><text class="s" x="760" y="550">error</text>
+</svg>

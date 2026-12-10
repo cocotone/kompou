@@ -1,0 +1,130 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 480" width="960" height="480" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="13">
+  <title>kompou build pipeline: installer.ts to package.msi</title>
+  <style>
+    .n { font-size: 14px; font-weight: 600; fill: #1d2733; }
+    .s { font-size: 11.5px; fill: #5b6775; }
+    .w { fill: #ffffff; }
+    .line { fill: none; stroke: #6b7785; stroke-width: 1.6; }
+  </style>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#6b7785"/>
+    </marker>
+  </defs>
+  <rect width="960" height="480" rx="14" fill="#ffffff"/>
+  <text x="30" y="38" font-size="18" font-weight="700" fill="#1d2733">kompou build: from installer.ts to package.msi</text>
+
+  <!-- legend -->
+  <g font-size="11.5" fill="#1d2733">
+    <rect x="560" y="26" width="12" height="12" rx="3" fill="#e7f0fa" stroke="#2f6fb3"/><text x="577" y="36">frontend</text>
+    <rect x="642" y="26" width="12" height="12" rx="3" fill="#efeaf8" stroke="#6b4fa3"/><text x="659" y="36">model</text>
+    <rect x="708" y="26" width="12" height="12" rx="3" fill="#e3f4ee" stroke="#2e8b6e"/><text x="725" y="36">middle layer</text>
+    <rect x="813" y="26" width="12" height="12" rx="3" fill="#fdf0e2" stroke="#c8701e"/><text x="830" y="36">backend</text>
+  </g>
+
+  <!-- row 1: frontend -->
+  <g>
+    <path d="M30 70 h132 l28 0 v70 h-160 z" fill="#f3f5f7" stroke="#9aa5b1" stroke-width="1.4"/>
+    <path d="M168 70 v14 h14" fill="none" stroke="#9aa5b1"/>
+    <text class="n" x="45" y="100">installer.ts</text>
+    <text class="s" x="45" y="120">definition, CA scripts,</text>
+    <text class="s" x="45" y="134">payload files</text>
+
+    <rect x="215" y="70" width="160" height="70" rx="10" fill="#e7f0fa" stroke="#2f6fb3" stroke-width="1.4" stroke-dasharray="5 4"/>
+    <text class="n" x="230" y="100">esbuild</text>
+    <text class="s" x="230" y="120">external tool: bundles</text>
+    <text class="s" x="230" y="134">TypeScript → CommonJS</text>
+
+    <rect x="400" y="70" width="160" height="70" rx="10" fill="#e7f0fa" stroke="#2f6fb3" stroke-width="1.4"/>
+    <text class="n" x="415" y="100">QuickJS</text>
+    <text class="s" x="415" y="120">runs defineProduct()</text>
+    <text class="s" x="415" y="134">no fs / network access</text>
+
+    <rect x="585" y="70" width="160" height="70" rx="10" fill="#e7f0fa" stroke="#2f6fb3" stroke-width="1.4"/>
+    <text class="n" x="600" y="100">definition (JSON)</text>
+    <text class="s" x="600" y="120">plain data; unknown</text>
+    <text class="s" x="600" y="134">keys are errors</text>
+
+    <rect x="770" y="70" width="160" height="70" rx="10" fill="#efeaf8" stroke="#6b4fa3" stroke-width="1.4"/>
+    <text class="n" x="785" y="100">ir::Package</text>
+    <text class="s" x="785" y="120">checked model, ids</text>
+    <text class="s" x="785" y="134">resolved (src/ir)</text>
+  </g>
+  <g class="line" marker-end="url(#a)">
+    <path d="M190 105 H213"/>
+    <path d="M375 105 H398"/>
+    <path d="M560 105 H583"/>
+    <path d="M745 105 H768"/>
+    <path d="M850 140 V170 H110 V198"/>
+  </g>
+
+  <!-- row 2: middle layer + backend -->
+  <g>
+    <rect x="30" y="200" width="160" height="70" rx="10" fill="#e3f4ee" stroke="#2e8b6e" stroke-width="1.4"/>
+    <text class="n" x="45" y="230">lint</text>
+    <text class="s" x="45" y="250">custom action scripts;</text>
+    <text class="s" x="45" y="264">advisory warnings</text>
+
+    <rect x="215" y="200" width="160" height="70" rx="10" fill="#e3f4ee" stroke="#2e8b6e" stroke-width="1.4"/>
+    <text class="n" x="230" y="230">msi::lower()</text>
+    <text class="s" x="230" y="250">GUIDs · key paths ·</text>
+    <text class="s" x="230" y="264">sequences · short names</text>
+
+    <rect x="400" y="200" width="160" height="70" rx="10" fill="#e3f4ee" stroke="#2e8b6e" stroke-width="1.4"/>
+    <text class="n" x="415" y="230">UI generator</text>
+    <text class="s" x="415" y="250">ui.dialogs → Dialog,</text>
+    <text class="s" x="415" y="264">Control, ControlEvent …</text>
+
+    <rect x="585" y="200" width="160" height="70" rx="10" fill="#fdf0e2" stroke="#c8701e" stroke-width="1.4"/>
+    <text class="n" x="600" y="230">msi::Database</text>
+    <text class="s" x="600" y="250">rows checked against</text>
+    <text class="s" x="600" y="264">_Validation</text>
+
+    <rect x="770" y="200" width="160" height="70" rx="10" fill="#fdf0e2" stroke="#c8701e" stroke-width="1.4"/>
+    <text class="n" x="785" y="230">writer + cabinet</text>
+    <text class="s" x="785" y="250">msi.dll · cabinet.dll</text>
+    <text class="s" x="785" y="264">(both part of Windows)</text>
+  </g>
+  <g class="line" marker-end="url(#a)">
+    <path d="M190 235 H213"/>
+    <path d="M375 235 H398"/>
+    <path d="M560 235 H583"/>
+    <path d="M745 235 H768"/>
+    <path d="M850 270 V300 H480 V326"/>
+  </g>
+
+  <!-- package -->
+  <rect x="390" y="328" width="180" height="54" rx="10" fill="#1f3b5c"/>
+  <text x="480" y="352" text-anchor="middle" font-size="15" font-weight="700" fill="#ffffff">package.msi</text>
+  <text x="480" y="370" text-anchor="middle" font-size="11.5" fill="#cfe0f2">tables + embedded cabinet</text>
+
+  <!-- outputs -->
+  <g class="line">
+    <path d="M480 382 V398"/>
+    <path d="M110 398 H850"/>
+  </g>
+  <g class="line" marker-end="url(#a)">
+    <path d="M110 398 V414"/>
+    <path d="M295 398 V414"/>
+    <path d="M480 398 V414"/>
+    <path d="M665 398 V414"/>
+    <path d="M850 398 V414"/>
+  </g>
+  <g>
+    <rect x="30" y="416" width="160" height="46" rx="10" fill="#f3f5f7" stroke="#9aa5b1"/>
+    <text class="n" x="45" y="436" font-size="13">kompou validate</text>
+    <text class="s" x="45" y="452">ICE rules (darice.cub)</text>
+    <rect x="215" y="416" width="160" height="46" rx="10" fill="#f3f5f7" stroke="#9aa5b1"/>
+    <text class="n" x="230" y="436" font-size="13">kompou preview</text>
+    <text class="s" x="230" y="452">dialogs as SVG</text>
+    <rect x="400" y="416" width="160" height="46" rx="10" fill="#f3f5f7" stroke="#9aa5b1"/>
+    <text class="n" x="415" y="436" font-size="13">kompou dump</text>
+    <text class="s" x="415" y="452">every table as JSON</text>
+    <rect x="585" y="416" width="160" height="46" rx="10" fill="#f3f5f7" stroke="#9aa5b1"/>
+    <text class="n" x="600" y="436" font-size="13">kompou diff</text>
+    <text class="s" x="600" y="452">upgrade checks</text>
+    <rect x="770" y="416" width="160" height="46" rx="10" fill="#f3f5f7" stroke="#9aa5b1"/>
+    <text class="n" x="785" y="436" font-size="13">msiexec /i</text>
+    <text class="s" x="785" y="452">install on Windows</text>
+  </g>
+</svg>

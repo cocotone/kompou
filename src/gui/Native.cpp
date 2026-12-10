@@ -1,0 +1,156 @@
+#include "gui/Native.h"
+
+#include "core/Process.h"
+#include "core/Text.h"
+
+#include <windows.h>
+#include <dwmapi.h>
+#include <shellapi.h>
+#include <shobjidl.h>
+
+#include <chrono>
+#include <cstdio>
+#include <filesystem>
+
+namespace fs = std::filesystem;
+
+namespace kompou::gui {
+
+namespace {
+
+template <typename T>
+struct ComPtr {
+    T* p = nullptr;
+    ~ComPtr() {
+        if (p) p->Release();
+    }
+    T** put() { return &p; }
+    T* operator->() const { return p; }
+    explicit operator bool() const { return p != nullptr; }
+};
+
+} // namespace
+
+std::optional<std::string> showOpenDialog(void* owner, FileDialogKind kind, const std::string& initialDir) {
+    ComPtr<IFileOpenDialog> dlg;
+    if (FAILED(CoCreateInstance(CLSID_FileOpenDialog, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(dlg.put()))))
+        return std::nullopt;
+
+    std::vector<COMDLG_FILTERSPEC> filters;
+    switch (kind) {
+        case FileDialogKind::Definition:
+            filters = {{L"Package definitions (*.ts;*.js;*.json)", L"*.ts;*.mts;*.js;*.mjs;*.json"}, {L"All files", L"*.*"}};
+            dlg->SetTitle(L"Open a package definition");
+            break;
+        case FileDialogKind::Package:
+            filters = {{L"Windows Installer packages (*.msi)", L"*.msi"}, {L"All files", L"*.*"}};
+            dlg->SetTitle(L"Open a Windows Installer package");
+            break;
+        case FileDialogKind::AnyFile:
+            filters = {{L"Programs (*.exe)", L"*.exe"}, {L"All files", L"*.*"}};
+            break;
+    }
+    dlg->SetFileTypes(UINT(filters.size()), filters.data());
+    DWORD flags = 0;
+    dlg->GetOptions(&flags);
+    dlg->SetOptions(flags | FOS_FORCEFILESYSTEM | FOS_FILEMUSTEXIST | FOS_PATHMUSTEXIST);
+
+    if (!initialDir.empty()) {
+        ComPtr<IShellItem> folder;
+        if (SUCCEEDED(SHCreateItemFromParsingName(widen(initialDir).c_str(), nullptr, IID_PPV_ARGS(folder.put()))))
+            dlg->SetFolder(folder.p);
+    }
+    if (FAILED(dlg->Show(static_cast<HWND>(owner)))) return std::nullopt;
+    ComPtr<IShellItem> item;
+    if (FAILED(dlg->GetResult(item.put()))) return std::nullopt;
+    PWSTR path = nullptr;
+    if (FAILED(item->GetDisplayName(SIGDN_FILESYSPATH, &path)) || !path) return std::nullopt;
+    std::string result = narrow(path);
+    CoTaskMemFree(path);
+    return result;
+}
+
+void shellOpen(const std::string& target) {
+    ShellExecuteW(nullptr, L"open", widen(target).c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+}
+
+void revealInExplorer(const std::string& path) {
+    std::wstring args = L"/select,\"" + widen(path) + L"\"";
+    ShellExecuteW(nullptr, L"open", L"explorer.exe", args.c_str(), nullptr, SW_SHOWNORMAL);
+}
+
+void openInEditor(const std::string& path, int line) {
+    std::string code = findOnPath("code.cmd");
+    if (!code.empty()) {
+        // code.cmd is a batch file; run it hidden through cmd.exe.
+        std::wstring args = L"/d /c \"\"" + widen(code) + L"\" -g \"" + widen(path) + L":" + std::to_wstring(line > 0 ? line : 1) + L"\"\"";
+        ShellExecuteW(nullptr, L"open", L"cmd.exe", args.c_str(), nullptr, SW_HIDE);
+        return;
+    }
+    auto file = widen(path);
+    if (reinterpret_cast<INT_PTR>(ShellExecuteW(nullptr, L"edit", file.c_str(), nullptr, nullptr, SW_SHOWNORMAL)) > 32) return;
+    ShellExecuteW(nullptr, L"open", L"notepad.exe", (L"\"" + file + L"\"").c_str(), nullptr, SW_SHOWNORMAL);
+}
+
+long long fileTimeMs(const std::string& path) {
+    WIN32_FILE_ATTRIBUTE_DATA a{};
+    if (!GetFileAttributesExW(widen(path).c_str(), GetFileExInfoStandard, &a)) return -1;
+    ULARGE_INTEGER t;
+    t.LowPart = a.ftLastWriteTime.dwLowDateTime;
+    t.HighPart = a.ftLastWriteTime.dwHighDateTime;
+    // FILETIME counts 100 ns intervals since 1601-01-01.
+    return static_cast<long long>((t.QuadPart - 116444736000000000ULL) / 10000ULL);
+}
+
+void setWindowIcon(void* window) {
+    auto hwnd = static_cast<HWND>(window);
+    UINT dpi = GetDpiForWindow(hwnd);
+    auto load = [dpi](int metricX, int metricY) {
+        return static_cast<HICON>(LoadImageW(GetModuleHandleW(nullptr), MAKEINTRESOURCEW(1), IMAGE_ICON,
+                                             GetSystemMetricsForDpi(metricX, dpi),
+                                             GetSystemMetricsForDpi(metricY, dpi), LR_DEFAULTCOLOR));
+    };
+    if (HICON large = load(SM_CXICON, SM_CYICON))
+        SendMessageW(hwnd, WM_SETICON, ICON_BIG, reinterpret_cast<LPARAM>(large));
+    if (HICON little = load(SM_CXSMICON, SM_CYSMICON))
+        SendMessageW(hwnd, WM_SETICON, ICON_SMALL, reinterpret_cast<LPARAM>(little));
+}
+
+bool systemUsesDarkTheme() {
+    DWORD light = 1, size = sizeof(light);
+    if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
+                     L"AppsUseLightTheme", RRF_RT_REG_DWORD, nullptr, &light, &size) != ERROR_SUCCESS)
+        return false;
+    return light == 0;
+}
+
+void setWindowTheme(void* window, bool dark) {
+    auto hwnd = static_cast<HWND>(window);
+    if (!hwnd) return;
+    // DWMWA_USE_IMMERSIVE_DARK_MODE is 20 from Windows 10 20H1 on and 19 before it.
+    BOOL value = dark ? TRUE : FALSE;
+    if (FAILED(DwmSetWindowAttribute(hwnd, 20, &value, sizeof(value)))) DwmSetWindowAttribute(hwnd, 19, &value, sizeof(value));
+    // DWMWA_CAPTION_COLOR (35), Windows 11 only; earlier versions ignore it. The colours are
+    // --base in style.css (SolidBackgroundFillColorBase).
+    COLORREF caption = dark ? RGB(0x20, 0x20, 0x20) : RGB(0xf3, 0xf3, 0xf3);
+    DwmSetWindowAttribute(hwnd, 35, &caption, sizeof(caption));
+}
+
+std::vector<std::string> systemAccentPalette() {
+    // Eight RGBA entries: Light3, Light2, Light1, Accent, Dark1, Dark2, Dark3 and an unused grey.
+    BYTE palette[32] = {};
+    DWORD size = sizeof(palette);
+    if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Accent",
+                     L"AccentPalette", RRF_RT_REG_BINARY, nullptr, palette, &size) != ERROR_SUCCESS ||
+        size < 28)
+        return {};
+    std::vector<std::string> colours;
+    for (int i = 0; i < 7; ++i) {
+        char hex[8];
+        std::snprintf(hex, sizeof(hex), "#%02x%02x%02x", palette[i * 4], palette[i * 4 + 1], palette[i * 4 + 2]);
+        colours.push_back(hex);
+    }
+    return colours;
+}
+
+} // namespace kompou::gui

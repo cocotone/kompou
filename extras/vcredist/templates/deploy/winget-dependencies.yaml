@@ -1,0 +1,12 @@
+# Fragment of a winget installer manifest (<publisher>.<package>.installer.yaml), written by
+# extras\vcredist\make-template.bat of Kompou: winget installs the Visual C++ v14 Redistributable
+# ({{ARCH}}, {{MIN_VERSION}} or later) before your package. Add it at the top level of the manifest,
+# or under the installer of that architecture. The package identifier is the one in winget-pkgs
+# (knowledge\vcredist.json, "packages", checked on {{CHECKED_ON}}).
+#
+# Keep the prerequisite check in the .msi too (vcruntime.ts): it stops a direct installation
+# without the runtime with a message, where winget is not used.
+Dependencies:
+  PackageDependencies:
+    - PackageIdentifier: {{WINGET_ID}}
+      MinimumVersion: {{MIN_VERSION}}

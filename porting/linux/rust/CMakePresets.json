@@ -1,0 +1,26 @@
+{
+  "version": 6,
+  "cmakeMinimumRequired": { "major": 3, "minor": 25, "patch": 0 },
+  "configurePresets": [
+    {
+      "name": "linux-rust",
+      "displayName": "linux, rust backend (Release)",
+      "binaryDir": "${sourceDir}/../../../build/linux-rust",
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "Release" }
+    },
+    {
+      "name": "linux-rust-debug",
+      "displayName": "linux, rust backend (Debug)",
+      "binaryDir": "${sourceDir}/../../../build/linux-rust-debug",
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "Debug" }
+    }
+  ],
+  "buildPresets": [
+    { "name": "linux-rust", "configurePreset": "linux-rust" },
+    { "name": "linux-rust-debug", "configurePreset": "linux-rust-debug" }
+  ],
+  "testPresets": [
+    { "name": "linux-rust", "configurePreset": "linux-rust", "output": { "outputOnFailure": true } },
+    { "name": "linux-rust-debug", "configurePreset": "linux-rust-debug", "output": { "outputOnFailure": true } }
+  ]
+}

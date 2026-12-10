@@ -1,0 +1,155 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://github.com/cocotone/kompou/extras/vcredist/knowledge/vcredist.schema.json",
+  "title": "Kompou knowledge of the Visual C++ v14 Redistributable (kompou-vcredist-knowledge/1)",
+  "description": "What the extras/vcredist tools, templates and scenarios know about the VC++ runtime. Every fact names a source (a key of \"sources\"); open the sources again and update \"checkedOn\" before each release.",
+  "type": "object",
+  "required": ["format", "checkedOn", "sources", "packages", "facts", "registry", "exitCodes", "dlls", "strategies", "recommendations"],
+  "definitions": {
+    "source": { "type": "string", "description": "A key of \"sources\"." },
+    "date": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+    "arch": { "enum": ["x86", "x64", "arm64"] },
+    "texts": {
+      "type": "object",
+      "required": ["en", "ja"],
+      "properties": { "en": { "type": "string", "minLength": 1 }, "ja": { "type": "string", "minLength": 1 } }
+    },
+    "strategyText": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["title", "what", "good", "watch", "suits"],
+      "properties": {
+        "title": { "type": "string" }, "what": { "type": "string" }, "good": { "type": "string" },
+        "watch": { "type": "string" }, "suits": { "type": "string" }
+      }
+    }
+  },
+  "properties": {
+    "$schema": { "type": "string" },
+    "format": { "const": "kompou-vcredist-knowledge/1" },
+    "name": { "type": "string" },
+    "checkedOn": { "$ref": "#/definitions/date" },
+    "sources": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "required": ["url", "checkedOn"],
+        "properties": { "url": { "type": "string" }, "checkedOn": { "$ref": "#/definitions/date" }, "note": { "type": "string" } }
+      }
+    },
+    "packages": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["x64", "x86", "arm64"],
+      "patternProperties": {
+        "^(x64|x86|arm64)$": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["url", "file", "registryKey", "wingetId", "alsoInstalls", "source"],
+          "properties": {
+            "url": { "type": "string", "pattern": "^https://" },
+            "file": { "type": "string", "pattern": "^vc_redist\\.(x64|x86|arm64)\\.exe$" },
+            "registryKey": { "type": "string", "description": "Under HKLM, in the 32-bit registry view." },
+            "wingetId": { "type": "string" },
+            "alsoInstalls": { "type": "array", "items": { "$ref": "#/definitions/arch" } },
+            "source": { "$ref": "#/definitions/source" }
+          }
+        }
+      }
+    },
+    "facts": {
+      "type": "array",
+      "items": {
+        "allOf": [{ "$ref": "#/definitions/texts" }],
+        "required": ["id", "source"],
+        "properties": { "id": { "type": "string" }, "source": { "$ref": "#/definitions/source" } }
+      }
+    },
+    "registry": {
+      "type": "object",
+      "required": ["root", "view", "values", "source"],
+      "properties": {
+        "root": { "const": "HKLM" },
+        "view": { "const": 32 },
+        "values": { "type": "object", "required": ["version"], "additionalProperties": { "type": "string" } },
+        "versionFormat": { "type": "string" },
+        "installedValue": { "type": "object" },
+        "source": { "$ref": "#/definitions/source" }
+      }
+    },
+    "arguments": { "type": "object" },
+    "exitCodes": {
+      "type": "object",
+      "propertyNames": { "pattern": "^[0-9]+$" },
+      "additionalProperties": {
+        "allOf": [{ "$ref": "#/definitions/texts" }],
+        "required": ["result", "verified", "source"],
+        "properties": {
+          "result": { "enum": ["success", "restart"], "description": "Any code not listed is a failure." },
+          "verified": { "type": "boolean", "description": "Seen in the sandbox scenarios or a fake-vc_redist test." },
+          "source": { "$ref": "#/definitions/source" }
+        }
+      }
+    },
+    "exitCodesNote": { "$ref": "#/definitions/texts" },
+    "toolsets": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["from", "folder", "visualStudio", "source"],
+        "properties": {
+          "from": { "type": "string", "pattern": "^14\\.\\d{2}$" },
+          "folder": { "type": "string", "pattern": "^VC1\\d\\d$" },
+          "visualStudio": { "type": "string" },
+          "source": { "$ref": "#/definitions/source" }
+        }
+      }
+    },
+    "dlls": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "library", "debug", "archs"],
+        "properties": {
+          "name": { "type": "string", "pattern": "^[a-z0-9_]+\\.dll$" },
+          "library": { "enum": ["CRT", "OpenMP", "CXXAMP", "MFC"] },
+          "debug": { "type": "string", "pattern": "^[a-z0-9_]+\\.dll$" },
+          "archs": { "type": "array", "items": { "$ref": "#/definitions/arch" } },
+          "en": { "type": "string" },
+          "ja": { "type": "string" }
+        }
+      }
+    },
+    "dllsSource": { "$ref": "#/definitions/source" },
+    "notRedistributable": { "type": "array", "items": { "type": "object", "required": ["pattern"] } },
+    "osComponents": { "type": "array", "items": { "type": "object", "required": ["pattern"] } },
+    "failures": {
+      "type": "object",
+      "propertyNames": { "pattern": "^0x[0-9A-F]{8}$" },
+      "additionalProperties": { "allOf": [{ "$ref": "#/definitions/texts" }], "required": ["name"] }
+    },
+    "strategies": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["static", "app-local", "prerequisite-check", "layout", "deploy"],
+      "patternProperties": {
+        ".*": {
+          "type": "object",
+          "required": ["en", "ja"],
+          "properties": { "en": { "$ref": "#/definitions/strategyText" }, "ja": { "$ref": "#/definitions/strategyText" } }
+        }
+      }
+    },
+    "recommendations": {
+      "type": "array",
+      "items": {
+        "allOf": [{ "$ref": "#/definitions/texts" }],
+        "required": ["when", "strategies"],
+        "properties": {
+          "when": { "enum": ["none", "debug", "appLocal", "perMachine", "perUser", "unknown"] },
+          "strategies": { "type": "array", "items": { "enum": ["static", "app-local", "prerequisite-check", "layout", "deploy"] } }
+        }
+      }
+    }
+  }
+}

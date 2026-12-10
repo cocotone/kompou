@@ -1,0 +1,15 @@
+{
+  "culture": "en-US",
+  "strings": {
+    "ProductName": "Kompou Localization Example",
+    "FolderName": "Kompou Localization Example",
+    "DocsFolder": "Docs",
+    "MainFeature": "Program",
+    "MainFeatureDescription": "The program and its files.",
+    "DocsFeature": "Documentation",
+    "DocsFeatureDescription": "The guide as a text file.",
+    "License": "license/en.txt",
+    "Readme": "payload/en/README.txt",
+    "ExitText": "Enjoy [ProductName]!"
+  }
+}

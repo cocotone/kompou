@@ -1,0 +1,45 @@
+// Resources of the Kompou custom action host DLL.
+// The license texts of the runtime and of the third-party code it contains are
+// embedded so that they travel with every MSI that contains this DLL.
+#include <winver.h>
+
+LICENSE_KOMPOU_RUNTIME RCDATA "@KOMPOU_SOURCE_DIR@/cahost/LICENSE"
+LICENSE_QUICKJS       RCDATA "@KOMPOU_SOURCE_DIR@/third_party/licenses/QuickJS.txt"
+LICENSE_CHOC          RCDATA "@KOMPOU_SOURCE_DIR@/third_party/licenses/choc.txt"
+
+// What kompou may rely on (checked by kompou build before it embeds the deferred scripts).
+// 2: deferred actions run the code kompou embeds as KOMPOU_DEFERRED_SCRIPTS, not CustomActionData.
+// 3: native actions (RunNative, CloseApplications) with the settings embedded as KOMPOU_NATIVE.
+// 4: deferred script actions take "<id>|~|<data>" from a type 51 action (no ScheduleScript);
+//    native actions refuse CustomActionData with the wrong number of fields and, as LocalSystem,
+//    edit only files on local drives that only administrators own, and keep backups in the registry.
+KOMPOU_CAHOST_PROTOCOL RCDATA
+BEGIN
+    "4"
+END
+
+VS_VERSION_INFO VERSIONINFO
+ FILEVERSION @PROJECT_VERSION_MAJOR@,@PROJECT_VERSION_MINOR@,@PROJECT_VERSION_PATCH@,0
+ PRODUCTVERSION @PROJECT_VERSION_MAJOR@,@PROJECT_VERSION_MINOR@,@PROJECT_VERSION_PATCH@,0
+ FILEFLAGSMASK 0x3fL
+ FILEOS VOS_NT_WINDOWS32
+ FILETYPE VFT_DLL
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904b0"
+        BEGIN
+            VALUE "CompanyName", "COCOTONE, Inc."
+            VALUE "FileDescription", "Kompou custom action host (JavaScript and native actions)"
+            VALUE "FileVersion", "@PROJECT_VERSION@"
+            VALUE "ProductName", "Kompou"
+            VALUE "ProductVersion", "@PROJECT_VERSION@"
+            VALUE "LegalCopyright", "Copyright (c) 2026 COCOTONE, Inc. 0BSD. Contains QuickJS (MIT) and choc (ISC); see LICENSE_* resources."
+            VALUE "OriginalFilename", "kompou-cahost-@KOMPOU_ARCH@.dll"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x409, 1200
+    END
+END

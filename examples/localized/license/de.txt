@@ -1,0 +1,3 @@
+Kompou Lokalisierungsbeispiel - Lizenz
+
+Dieses Beispiel darf frei kopiert, verändert und weitergegeben werden.

@@ -1,0 +1,50 @@
+{
+  "$comment": [
+    "The settings of scripts/workflow-windows.bat, workflow-macos.sh and workflow-linux.sh. Copy this file to",
+    ".secrets/workflow.json (the folder is ignored by git; the workflow refuses a settings file that git would track)",
+    "and keep only the block of your OS, with only the keys you need. Each run reads only its own OS's block.",
+    "Relative paths are relative to the settings file: put the .pfx, the .p8 and the CA hosts in .secrets/ too.",
+    "Passwords: write them here (they are shown as *** in the screen and the log), or instead give the name of an",
+    "environment variable that holds one with the same key + Env (pfxPasswordEnv, notaryPasswordEnv, gpgPassphraseEnv).",
+    "Keys starting with $ are comments. Any other unknown key is an error (a misspelled key is not silently ignored)."
+  ],
+
+  "windows": {
+    "$comment": "One of pfx, certThumbprint or signtoolArgs chooses the certificate.",
+    "pfx": "codesign.pfx",
+    "pfxPassword": "the .pfx password",
+    "timestampUrls": ["http://timestamp.digicert.com", "http://timestamp.sectigo.com"],
+    "description": "Kompou",
+    "url": "https://github.com/cocotone/kompou",
+
+    "$certThumbprint": "Instead of pfx: the SHA-1 thumbprint of a certificate in the store (a hardware token, for example)",
+    "$certStore": "with certThumbprint: the store name (default My); machineStore true for LocalMachine",
+    "$signtoolArgs": "Instead of pfx and certThumbprint, or added to them: signtool arguments of your own, e.g. Azure Artifact Signing: [\"/dlib\", \"C:/tools/Azure.CodeSigning.Dlib.dll\", \"/dmdf\", \"C:/tools/metadata.json\"]",
+    "$signtool": "the path of signtool.exe (default: the newest of the Windows SDK)",
+    "$requireTrusted": "false: verify accepts a certificate that this PC does not trust (a self-signed test certificate)"
+  },
+
+  "macos": {
+    "$comment": "The Developer ID certificate must be in a keychain of this Mac. Notarization takes the first of: notaryKeychainProfile, notaryKey, notaryAppleId.",
+    "cahostDir": "cahost",
+    "signIdentity": "Developer ID Application: Example, Inc. (TEAMID1234)",
+    "notarize": true,
+    "notaryAppleId": "developer@example.com",
+    "notaryTeamId": "TEAMID1234",
+    "notaryPassword": "xxxx-xxxx-xxxx-xxxx",
+
+    "$cahostDir": "a folder with kompou-cahost-x64.dll, -x86.dll and -arm64.dll from a Windows build (build\\<arch>\\cahost\\Release)",
+    "$notaryPassword": "the Apple ID's app-specific password (account.apple.com), not the Apple ID's own password; notarytool gets it as an argument",
+    "$notaryKeychainProfile": "instead: the name given to `xcrun notarytool store-credentials` (the password then stays in the keychain)",
+    "$notaryKey": "instead: an App Store Connect API key, the .p8 file, with notaryKeyId and notaryIssuer"
+  },
+
+  "linux": {
+    "cahostDir": "cahost",
+    "gpgKey": "0x0123456789ABCDEF",
+    "debMaintainer": "Example, Inc. <packages@example.com>",
+
+    "$gpgPassphrase": "the key's passphrase; leave it out to let gpg-agent ask for it",
+    "$deb": "false: no .deb (then dpkg-dev is not needed)"
+  }
+}

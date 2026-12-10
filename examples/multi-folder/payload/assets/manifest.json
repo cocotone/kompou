@@ -1,0 +1,5 @@
+{
+  "name": "Kompou multi-folder example assets",
+  "version": 1,
+  "files": ["levels/level1.txt", "levels/level2.txt", "text/en.txt", "text/ja.txt"]
+}

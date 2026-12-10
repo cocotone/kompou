@@ -1,0 +1,15 @@
+{
+  "culture": "ja-JP",
+  "strings": {
+    "ProductName": "Kompou ローカライズのサンプル",
+    "FolderName": "Kompou ローカライズのサンプル",
+    "DocsFolder": "ドキュメント",
+    "MainFeature": "プログラム",
+    "MainFeatureDescription": "プログラム本体とそのファイルです。",
+    "DocsFeature": "ドキュメント",
+    "DocsFeatureDescription": "テキスト形式のガイドです。",
+    "License": "license/ja.txt",
+    "Readme": "payload/ja/はじめにお読みください.txt",
+    "ExitText": "[ProductName] をお楽しみください。"
+  }
+}

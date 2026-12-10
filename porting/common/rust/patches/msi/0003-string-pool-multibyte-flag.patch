@@ -1,0 +1,97 @@
+diff --git a/src/internal/stringpool.rs b/src/internal/stringpool.rs
+index fbbc556..ce318f2 100644
+--- a/src/internal/stringpool.rs
++++ b/src/internal/stringpool.rs
+@@ -6,6 +6,13 @@ use std::io::{self, Read, Write};
+ 
+ const LONG_STRING_REFS_BIT: u32 = 0x8000_0000;
+ 
++// Windows Installer sets bit 15 of a string's refcount when the string has
++// bytes >= 0x80 in the database codepage. Without it, msi.dll treats the
++// string as single-byte: a DBCS string comes back padded with NUL characters
++// up to its length in bytes. So the count itself is at most 0x7fff.
++const MULTIBYTE_FLAG: u16 = 0x8000;
++const MAX_REFCOUNT: u16 = 0x7fff;
++
+ const MAX_STRING_REF: i32 = 0xff_ffff;
+ 
+ // ========================================================================= //
+@@ -101,7 +108,8 @@ impl StringPoolBuilder {
+             if length == 0 && refcount > 0 {
+                 length = reader.read_u32::<LittleEndian>()?;
+             }
+-            lengths_and_refcounts.push((length, refcount));
++            // Bit 15 is not part of the count (see MULTIBYTE_FLAG).
++            lengths_and_refcounts.push((length, refcount & !MULTIBYTE_FLAG));
+         }
+         Ok(Self { codepage, long_string_refs, lengths_and_refcounts })
+     }
+@@ -215,7 +223,7 @@ impl StringPool {
+                 }
+                 continue;
+             }
+-            if *st == string && *refcount < u16::MAX {
++            if *st == string && *refcount < MAX_REFCOUNT {
+                 *refcount += 1;
+                 return StringRef((index + 1) as i32);
+             }
+@@ -268,10 +276,16 @@ impl StringPool {
+         }
+         writer.write_u32::<LittleEndian>(codepage_id)?;
+         for &(ref string, refcount) in &self.strings {
+-            let length = self.codepage.encode(string).len() as u32;
++            let bytes = self.codepage.encode(string);
++            let length = bytes.len() as u32;
+             let short_length = u16::try_from(length).unwrap_or_default();
++            let flag = if refcount > 0 && bytes.iter().any(|&b| b >= 0x80) {
++                MULTIBYTE_FLAG
++            } else {
++                0
++            };
+             writer.write_u16::<LittleEndian>(short_length)?;
+-            writer.write_u16::<LittleEndian>(refcount)?;
++            writer.write_u16::<LittleEndian>(refcount | flag)?;
+             if short_length == 0 && refcount > 0 {
+                 writer.write_u32::<LittleEndian>(length)?;
+             }
+@@ -478,21 +492,37 @@ mod tests {
+ 
+     #[test]
+     fn max_refcount() {
+-        let pool: &[u8] = b"\xe9\xfd\x00\x00\x06\x00\xfe\xff";
++        let pool: &[u8] = b"\xe9\xfd\x00\x00\x06\x00\xfe\x7f";
+         let data: &[u8] = b"Foobar";
+         let builder = StringPoolBuilder::read_from_pool(pool).expect("pool");
+         let mut string_pool = builder.build_from_data(data).expect("data");
+         assert_eq!(string_pool.num_strings(), 1);
+         assert_eq!(string_pool.get(StringRef(1)), "Foobar");
+-        assert_eq!(string_pool.refcount(StringRef(1)), 0xfffe);
++        assert_eq!(string_pool.refcount(StringRef(1)), 0x7ffe);
+         assert_eq!(string_pool.incref("Foobar".to_string()), StringRef(1));
+         assert_eq!(string_pool.num_strings(), 1);
+         assert_eq!(string_pool.incref("Foobar".to_string()), StringRef(2));
+         assert_eq!(string_pool.num_strings(), 2);
+-        assert_eq!(string_pool.refcount(StringRef(1)), 0xffff);
++        assert_eq!(string_pool.refcount(StringRef(1)), 0x7fff);
+         assert_eq!(string_pool.refcount(StringRef(2)), 1);
+     }
+ 
++    #[test]
++    fn multibyte_flag() {
++        // "\x82\xa0" is Japanese HIRAGANA LETTER A in codepage 932; the
++        // refcount 0x8002 is a count of 2 with the multibyte flag.
++        let pool: &[u8] = b"\xa4\x03\x00\x00\x02\x00\x02\x80\x03\x00\x01\x00";
++        let data: &[u8] = b"\x82\xa0abc";
++        let builder = StringPoolBuilder::read_from_pool(pool).expect("pool");
++        let string_pool = builder.build_from_data(data).expect("data");
++        assert_eq!(string_pool.get(StringRef(1)), "\u{3042}");
++        assert_eq!(string_pool.refcount(StringRef(1)), 2);
++        assert_eq!(string_pool.refcount(StringRef(2)), 1);
++        let mut output = Vec::<u8>::new();
++        string_pool.write_pool(&mut output).expect("write");
++        assert_eq!(output.as_slice(), pool);
++    }
++
+     #[test]
+     fn reuse_entries() {
+         let mut string_pool = StringPool::new(CodePage::default());

@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="495" height="391" viewBox="0 0 495 391" font-family="'Segoe UI', Tahoma, 'Segoe UI', Verdana, sans-serif">
+<style>text{white-space:pre}</style>
+<title>LicenseDlg - Kompou UI Showcase (branded) Setup</title>
+<defs><linearGradient id="pb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3ec94a"/><stop offset="1" stop-color="#06b025"/></linearGradient></defs>
+<rect x="0.5" y="0.5" width="494" height="390" fill="#f0f0f0" stroke="#7a7a7a"/>
+<rect x="1" y="1" width="493" height="29" fill="#ffffff"/>
+<text x="10" y="20" font-size="12" fill="#000" font-family="Segoe UI, sans-serif">Kompou UI Showcase (branded) Setup</text>
+<path d="M470 10 l10 10 M480 10 l-10 10" stroke="#333" stroke-width="1"/>
+<image x="0" y="30" width="493" height="58" preserveAspectRatio="none" href="data:image/png;base64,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"/>
+<line x1="0" y1="88.5" x2="491" y2="88.5" stroke="#a0a0a0"/>
+<line x1="0" y1="89.5" x2="491" y2="89.5" stroke="#ffffff"/>
+<line x1="0" y1="342.5" x2="491" y2="342.5" stroke="#a0a0a0"/>
+<line x1="0" y1="343.5" x2="491" y2="343.5" stroke="#ffffff"/>
+<rect x="241.5" y="355.5" width="71" height="19" rx="3.5" fill="#fdfdfd" stroke="#d0d0d0" stroke-width="1"/>
+<line x1="244" y1="374.5" x2="310" y2="374.5" stroke="#bababa"/>
+<text x="265" y="369" font-size="11" textLength="24" lengthAdjust="spacingAndGlyphs" fill="#000000">Back</text>
+<rect x="406.5" y="355.5" width="71" height="19" rx="3.5" fill="#fdfdfd" stroke="#d0d0d0" stroke-width="1"/>
+<line x1="409" y1="374.5" x2="475" y2="374.5" stroke="#bababa"/>
+<text x="425" y="369" font-size="11" textLength="34" lengthAdjust="spacingAndGlyphs" fill="#000000">Cancel</text>
+<rect x="26" y="306" width="440" height="24" fill="#f0f0f0"/>
+<rect x="26.5" y="311.5" width="12" height="12" rx="2.5" fill="#f3f3f3" stroke="#626262" stroke-width="1"/>
+<text x="42" y="322" font-size="11" textLength="149" lengthAdjust="spacingAndGlyphs" fill="#000000">I agree to these license terms</text>
+<rect x="26" y="110" width="440" height="186" fill="#ffffff"/>
+<line x1="26" y1="110.5" x2="465" y2="110.5" stroke="#a0a0a0"/>
+<line x1="26.5" y1="110" x2="26.5" y2="295" stroke="#a0a0a0"/>
+<line x1="26" y1="295.5" x2="466" y2="295.5" stroke="#ffffff"/>
+<line x1="465.5" y1="110" x2="465.5" y2="296" stroke="#ffffff"/>
+<line x1="27" y1="111.5" x2="464" y2="111.5" stroke="#696969"/>
+<line x1="27.5" y1="111" x2="27.5" y2="294" stroke="#696969"/>
+<line x1="27" y1="294.5" x2="465" y2="294.5" stroke="#e3e3e3"/>
+<line x1="464.5" y1="111" x2="464.5" y2="295" stroke="#e3e3e3"/>
+<clipPath id="clip-LicenseText"><rect x="28" y="112" width="436" height="182"/></clipPath><g clip-path="url(#clip-LicenseText)">
+<text x="29" y="126" font-size="13" font-weight="bold" font-family="'Tahoma', Tahoma, 'Segoe UI', Verdana, sans-serif" textLength="249" lengthAdjust="spacingAndGlyphs" fill="#000000">Kompou UI Showcase - Sample License</text>
+<text x="29" y="153" font-size="11" font-family="'Tahoma', Tahoma, 'Segoe UI', Verdana, sans-serif" textLength="400" lengthAdjust="spacingAndGlyphs" fill="#000000">This is a sample license agreement shown by the Kompou UI showcase packages. It</text>
+<text x="29" y="166" font-size="11" font-family="'Tahoma', Tahoma, 'Segoe UI', Verdana, sans-serif" textLength="164" lengthAdjust="spacingAndGlyphs" fill="#000000">demonstrates an RTF license with </text>
+<text x="193" y="166" font-size="11" font-weight="bold" font-family="'Tahoma', Tahoma, 'Segoe UI', Verdana, sans-serif" textLength="24" lengthAdjust="spacingAndGlyphs" fill="#000000">bold</text>
+<text x="217" y="166" font-size="11" font-family="'Tahoma', Tahoma, 'Segoe UI', Verdana, sans-serif" textLength="24" lengthAdjust="spacingAndGlyphs" fill="#000000"> and </text>
+<text x="241" y="166" font-size="11" font-style="italic" font-family="'Tahoma', Tahoma, 'Segoe UI', Verdana, sans-serif" textLength="21" lengthAdjust="spacingAndGlyphs" fill="#000000">italic</text>
+<text x="262" y="166" font-size="11" font-family="'Tahoma', Tahoma, 'Segoe UI', Verdana, sans-serif" textLength="27" lengthAdjust="spacingAndGlyphs" fill="#000000"> text.</text>
+<text x="29" y="192" font-size="11" font-family="'Tahoma', Tahoma, 'Segoe UI', Verdana, sans-serif" textLength="431" lengthAdjust="spacingAndGlyphs" fill="#000000">1. You may install and use the showcase packages to try out the Kompou installer dialogs.</text>
+<text x="29" y="205" font-size="11" font-family="'Tahoma', Tahoma, 'Segoe UI', Verdana, sans-serif" textLength="430" lengthAdjust="spacingAndGlyphs" fill="#000000">2. The showcase installs only a few text files. Uninstall it from Settings &gt; Apps, or run the</text>
+<text x="29" y="218" font-size="11" font-family="'Tahoma', Tahoma, 'Segoe UI', Verdana, sans-serif" textLength="173" lengthAdjust="spacingAndGlyphs" fill="#000000">package again and choose Remove.</text>
+<text x="29" y="231" font-size="11" font-family="'Tahoma', Tahoma, 'Segoe UI', Verdana, sans-serif" textLength="381" lengthAdjust="spacingAndGlyphs" fill="#000000">3. THE SOFTWARE IS PROVIDED &quot;AS IS&quot;, WITHOUT WARRANTY OF ANY KIND.</text>
+</g>
+<rect x="315.5" y="355.5" width="71" height="19" rx="3.5" fill="#f9f9f9" stroke="#e9e9e9" stroke-width="1"/>
+<text x="339" y="369" font-size="11" textLength="23" lengthAdjust="spacingAndGlyphs" fill="#838383">Next</text>
+<text x="33" y="71" font-size="11" textLength="223" lengthAdjust="spacingAndGlyphs" fill="#000000">Read the terms below before you continue.</text>
+<text x="20" y="50" font-size="12" font-weight="bold" textLength="77" lengthAdjust="spacingAndGlyphs" fill="#000000">License terms</text>
+</svg>

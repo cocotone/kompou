@@ -1,0 +1,100 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1060 700" width="1060" height="700" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="12">
+  <title>How the UI tables of a package refer to each other</title>
+  <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#6b7785"/></marker></defs>
+  <rect width="1060" height="700" rx="14" fill="#ffffff"/>
+  <text x="30" y="38" font-size="18" font-weight="700" fill="#1d2733">The UI tables: who refers to whom</text>
+  <text x="30" y="58" font-size="12" fill="#5b6775">Arrows point from the referring column to the row it names. kompou writes all of these from ui: { … }; kompou dump shows every row.</text>
+  <rect x="30" y="84" width="250" height="103" rx="9" fill="#e7f0fa" stroke="#1f3b5c" stroke-width="1.3"/>
+  <path d="M30 93 a9 9 0 0 1 9 -9 h232 a9 9 0 0 1 9 9 v17 h-250 z" fill="#1f3b5c"/>
+  <text x="42" y="102" font-size="13" font-weight="700" fill="#ffffff">InstallUISequence</text>
+  <text x="42" y="128" font-size="11.5" font-family="Consolas, 'Cascadia Mono', monospace" fill="#1d2733" xml:space="preserve" font-weight="700">Action      WelcomeDlg</text>
+  <text x="42" y="145" font-size="11.5" font-family="Consolas, 'Cascadia Mono', monospace" fill="#1d2733" xml:space="preserve"> Condition   NOT Installed</text>
+  <text x="42" y="162" font-size="11.5" font-family="Consolas, 'Cascadia Mono', monospace" fill="#1d2733" xml:space="preserve"> Sequence    1230</text>
+  <text x="42" y="178" font-size="11" font-style="italic" fill="#5b6775">which dialog opens first</text>
+  <rect x="30" y="236" width="250" height="171" rx="9" fill="#f3f8fd" stroke="#2f6fb3" stroke-width="1.3"/>
+  <path d="M30 245 a9 9 0 0 1 9 -9 h232 a9 9 0 0 1 9 9 v17 h-250 z" fill="#2f6fb3"/>
+  <text x="42" y="254" font-size="13" font-weight="700" fill="#ffffff">Dialog</text>
+  <text x="42" y="280" font-size="11.5" font-family="Consolas, 'Cascadia Mono', monospace" fill="#1d2733" xml:space="preserve" font-weight="700">Dialog</text>
+  <text x="42" y="297" font-size="11.5" font-family="Consolas, 'Cascadia Mono', monospace" fill="#1d2733" xml:space="preserve"> Width / Height  370 × 270</text>
+  <text x="42" y="314" font-size="11.5" font-family="Consolas, 'Cascadia Mono', monospace" fill="#1d2733" xml:space="preserve"> Attributes</text>
+  <text x="42" y="331" font-size="11.5" font-family="Consolas, 'Cascadia Mono', monospace" fill="#1d2733" xml:space="preserve"> Title           [ProductName] Setup</text>
+  <text x="42" y="348" font-size="11.5" font-family="Consolas, 'Cascadia Mono', monospace" fill="#1d2733" xml:space="preserve"> Control_First</text>
+  <text x="42" y="365" font-size="11.5" font-family="Consolas, 'Cascadia Mono', monospace" fill="#1d2733" xml:space="preserve"> Control_Default</text>
+  <text x="42" y="382" font-size="11.5" font-family="Consolas, 'Cascadia Mono', monospace" fill="#1d2733" xml:space="preserve"> Control_Cancel</text>
+  <text x="42" y="398" font-size="11" font-style="italic" fill="#5b6775">one row per page</text>
+  <rect x="350" y="150" width="300" height="188" rx="9" fill="#f3f8fd" stroke="#2f6fb3" stroke-width="1.3"/>
+  <path d="M350 159 a9 9 0 0 1 9 -9 h282 a9 9 0 0 1 9 9 v17 h-300 z" fill="#2f6fb3"/>
+  <text x="362" y="168" font-size="13" font-weight="700" fill="#ffffff">Control</text>
+  <text x="362" y="194" font-size="11.5" font-family="Consolas, 'Cascadia Mono', monospace" fill="#1d2733" xml:space="preserve" font-weight="700">Dialog_ *Control</text>
+  <text x="362" y="211" font-size="11.5" font-family="Consolas, 'Cascadia Mono', monospace" fill="#1d2733" xml:space="preserve"> Type     PushButton, Text, Bitmap,</text>
+  <text x="362" y="228" font-size="11.5" font-family="Consolas, 'Cascadia Mono', monospace" fill="#1d2733" xml:space="preserve">          PathEdit, SelectionTree …</text>
+  <text x="362" y="245" font-size="11.5" font-family="Consolas, 'Cascadia Mono', monospace" fill="#1d2733" xml:space="preserve"> X Y Width Height  (dialog units)</text>
+  <text x="362" y="262" font-size="11.5" font-family="Consolas, 'Cascadia Mono', monospace" fill="#1d2733" xml:space="preserve"> Attributes  Visible|Enabled|…</text>
+  <text x="362" y="279" font-size="11.5" font-family="Consolas, 'Cascadia Mono', monospace" fill="#1d2733" xml:space="preserve"> Property</text>
+  <text x="362" y="296" font-size="11.5" font-family="Consolas, 'Cascadia Mono', monospace" fill="#1d2733" xml:space="preserve"> Text     label, {\Style}, bitmap name</text>
+  <text x="362" y="313" font-size="11.5" font-family="Consolas, 'Cascadia Mono', monospace" fill="#1d2733" xml:space="preserve"> Control_Next  (tab order)</text>
+  <text x="362" y="329" font-size="11" font-style="italic" fill="#5b6775">one row per control</text>
+  <rect x="740" y="84" width="290" height="120" rx="9" fill="#f1faf6" stroke="#2e8b6e" stroke-width="1.3"/>
+  <path d="M740 93 a9 9 0 0 1 9 -9 h272 a9 9 0 0 1 9 9 v17 h-290 z" fill="#2e8b6e"/>
+  <text x="752" y="102" font-size="13" font-weight="700" fill="#ffffff">ControlEvent</text>
+  <text x="752" y="128" font-size="11.5" font-family="Consolas, 'Cascadia Mono', monospace" fill="#1d2733" xml:space="preserve" font-weight="700">Dialog_ *Control_ *Event *Argument</text>
+  <text x="752" y="145" font-size="11.5" font-family="Consolas, 'Cascadia Mono', monospace" fill="#1d2733" xml:space="preserve"> Condition  Ordering</text>
+  <text x="752" y="162" font-size="11.5" font-family="Consolas, 'Cascadia Mono', monospace" fill="#1d2733" xml:space="preserve"> NewDialog · SpawnDialog · EndDialog</text>
+  <text x="752" y="179" font-size="11.5" font-family="Consolas, 'Cascadia Mono', monospace" fill="#1d2733" xml:space="preserve"> [Property] · SetTargetPath · Remove</text>
+  <text x="752" y="195" font-size="11" font-style="italic" fill="#5b6775">what a click does</text>
+  <rect x="740" y="238" width="290" height="86" rx="9" fill="#f1faf6" stroke="#2e8b6e" stroke-width="1.3"/>
+  <path d="M740 247 a9 9 0 0 1 9 -9 h272 a9 9 0 0 1 9 9 v17 h-290 z" fill="#2e8b6e"/>
+  <text x="752" y="256" font-size="13" font-weight="700" fill="#ffffff">ControlCondition</text>
+  <text x="752" y="282" font-size="11.5" font-family="Consolas, 'Cascadia Mono', monospace" fill="#1d2733" xml:space="preserve" font-weight="700">Dialog_ *Control_ *Action *Condition</text>
+  <text x="752" y="299" font-size="11.5" font-family="Consolas, 'Cascadia Mono', monospace" fill="#1d2733" xml:space="preserve"> Show · Hide · Enable · Disable · Default</text>
+  <text x="752" y="315" font-size="11" font-style="italic" fill="#5b6775">state that follows properties</text>
+  <rect x="740" y="352" width="290" height="120" rx="9" fill="#f1faf6" stroke="#2e8b6e" stroke-width="1.3"/>
+  <path d="M740 361 a9 9 0 0 1 9 -9 h272 a9 9 0 0 1 9 9 v17 h-290 z" fill="#2e8b6e"/>
+  <text x="752" y="370" font-size="13" font-weight="700" fill="#ffffff">EventMapping</text>
+  <text x="752" y="396" font-size="11.5" font-family="Consolas, 'Cascadia Mono', monospace" fill="#1d2733" xml:space="preserve" font-weight="700">Dialog_ *Control_ *Event *Attribute</text>
+  <text x="752" y="413" font-size="11.5" font-family="Consolas, 'Cascadia Mono', monospace" fill="#1d2733" xml:space="preserve"> ActionText → Text</text>
+  <text x="752" y="430" font-size="11.5" font-family="Consolas, 'Cascadia Mono', monospace" fill="#1d2733" xml:space="preserve"> SetProgress → Progress</text>
+  <text x="752" y="447" font-size="11.5" font-family="Consolas, 'Cascadia Mono', monospace" fill="#1d2733" xml:space="preserve"> SelectionDescription → Text</text>
+  <text x="752" y="463" font-size="11" font-style="italic" fill="#5b6775">controls that listen to the installer</text>
+  <rect x="350" y="468" width="262" height="103" rx="9" fill="#fffaf3" stroke="#c8701e" stroke-width="1.3"/>
+  <path d="M350 477 a9 9 0 0 1 9 -9 h244 a9 9 0 0 1 9 9 v17 h-262 z" fill="#c8701e"/>
+  <text x="362" y="486" font-size="13" font-weight="700" fill="#ffffff">RadioButton · CheckBox</text>
+  <text x="362" y="512" font-size="11.5" font-family="Consolas, 'Cascadia Mono', monospace" fill="#1d2733" xml:space="preserve" font-weight="700">Property *Order  Value  Text</text>
+  <text x="362" y="529" font-size="11.5" font-family="Consolas, 'Cascadia Mono', monospace" fill="#1d2733" xml:space="preserve"> KompouUIScope = perUser | perMachine</text>
+  <text x="362" y="546" font-size="11.5" font-family="Consolas, 'Cascadia Mono', monospace" fill="#1d2733" xml:space="preserve"> LicenseAccepted = 1</text>
+  <text x="362" y="562" font-size="11" font-style="italic" fill="#5b6775">values behind the choices</text>
+  <rect x="30" y="468" width="250" height="103" rx="9" fill="#fffaf3" stroke="#c8701e" stroke-width="1.3"/>
+  <path d="M30 477 a9 9 0 0 1 9 -9 h232 a9 9 0 0 1 9 9 v17 h-250 z" fill="#c8701e"/>
+  <text x="42" y="486" font-size="13" font-weight="700" fill="#ffffff">TextStyle · UIText</text>
+  <text x="42" y="512" font-size="11.5" font-family="Consolas, 'Cascadia Mono', monospace" fill="#1d2733" xml:space="preserve" font-weight="700">TextStyle  FaceName Size StyleBits</text>
+  <text x="42" y="529" font-size="11.5" font-family="Consolas, 'Cascadia Mono', monospace" fill="#1d2733" xml:space="preserve"> KompouUI_Font_Title …</text>
+  <text x="42" y="546" font-size="11.5" font-family="Consolas, 'Cascadia Mono', monospace" fill="#1d2733" xml:space="preserve" font-weight="700">Key  Text   (bytes, KB, …)</text>
+  <text x="42" y="562" font-size="11" font-style="italic" fill="#5b6775">fonts and unit names</text>
+  <rect x="740" y="520" width="290" height="103" rx="9" fill="#fffaf3" stroke="#c8701e" stroke-width="1.3"/>
+  <path d="M740 529 a9 9 0 0 1 9 -9 h272 a9 9 0 0 1 9 9 v17 h-290 z" fill="#c8701e"/>
+  <text x="752" y="538" font-size="13" font-weight="700" fill="#ffffff">Binary</text>
+  <text x="752" y="564" font-size="11.5" font-family="Consolas, 'Cascadia Mono', monospace" fill="#1d2733" xml:space="preserve" font-weight="700">Name  Data</text>
+  <text x="752" y="581" font-size="11.5" font-family="Consolas, 'Cascadia Mono', monospace" fill="#1d2733" xml:space="preserve"> KompouUIBanner    493 × 58 .bmp</text>
+  <text x="752" y="598" font-size="11.5" font-family="Consolas, 'Cascadia Mono', monospace" fill="#1d2733" xml:space="preserve"> KompouUIDialog    493 × 312 .bmp</text>
+  <text x="752" y="614" font-size="11" font-style="italic" fill="#5b6775">pictures used by Bitmap controls</text>
+  <rect x="30" y="580" width="250" height="72" rx="9" fill="#fffaf3" stroke="#c8701e" stroke-width="1.3"/>
+  <path d="M30 589 a9 9 0 0 1 9 -9 h232 a9 9 0 0 1 9 9 v17 h-250 z" fill="#c8701e"/>
+  <text x="42" y="598" font-size="13" font-weight="700" fill="#ffffff">Property</text>
+  <text x="42" y="624" font-size="11.5" font-family="Consolas, 'Cascadia Mono', monospace" fill="#1d2733" xml:space="preserve"> DefaultUIFont · ErrorDialog</text>
+  <text x="42" y="641" font-size="11.5" font-family="Consolas, 'Cascadia Mono', monospace" fill="#1d2733" xml:space="preserve"> KompouUIMode · KompouUIInstallDir</text>
+  <path d="M155 156 V234" fill="none" stroke="#6b7785" stroke-width="1.5" marker-end="url(#a)"/>
+  <text x="162" y="200" font-size="11" fill="#5b6775" font-style="italic">Action = dialog name</text>
+  <path d="M350 260 H282" fill="none" stroke="#6b7785" stroke-width="1.5" marker-end="url(#a)"/>
+  <text x="300" y="252" font-size="11" fill="#5b6775" font-style="italic">Dialog_</text>
+  <path d="M280 330 H348" fill="none" stroke="#6b7785" stroke-width="1.5" marker-end="url(#a)"/>
+  <text x="288" y="346" font-size="11" fill="#5b6775" font-style="italic">Control_First</text>
+  <path d="M740 144 H700 M740 281 H700 M740 412 H700 M700 144 V412" fill="none" stroke="#6b7785" stroke-width="1.5"/>
+  <path d="M700 244 H652" fill="none" stroke="#6b7785" stroke-width="1.5" marker-end="url(#a)"/>
+  <text x="690" y="330" font-size="11" fill="#5b6775" font-style="italic" text-anchor="middle" transform="rotate(-90 690 330)">Dialog_ + Control_</text>
+  <path d="M480 338 V466" fill="none" stroke="#6b7785" stroke-width="1.5" marker-end="url(#a)"/>
+  <text x="488" y="420" font-size="11" fill="#5b6775" font-style="italic">Property</text>
+  <path d="M630 338 V496 H885 V518" fill="none" stroke="#6b7785" stroke-width="1.5" marker-end="url(#a)"/>
+  <text x="640" y="490" font-size="11" fill="#5b6775" font-style="italic">Text of a Bitmap control</text>
+  <path d="M370 338 V440 H155 V466" fill="none" stroke="#6b7785" stroke-width="1.5" marker-end="url(#a)"/>
+  <text x="180" y="434" font-size="11" fill="#5b6775" font-style="italic">Text = {\Style}…</text>
+</svg>

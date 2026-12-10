@@ -1,0 +1,33 @@
+--- a/libmsi/string.c
++++ b/libmsi/string.c
+@@ -644,15 +644,23 @@
+              * in the reference count.  */
+             pool[ i*4 ] = 0;
+             pool[ i*4 + 1 ] = 0;
+-            pool[ i*4 + 2 ] = (sz >> 16);
+-            pool[ i*4 + 3 ] = (sz >> 24);
++            pool[ i*4 + 2 ] = st->strings[n].persistent_refcount;
++            pool[ i*4 + 3 ] = st->strings[n].persistent_refcount >> 8;
+             i++;
++            pool[ i*4 ]     = sz;
++            pool[ i*4 + 1 ] = sz >> 8;
++            pool[ i*4 + 2 ] = sz >> 16;
++            pool[ i*4 + 3 ] = sz >> 24;
++            i++;
+         }
+-        pool[ i*4 ]     = sz;
+-        pool[ i*4 + 1 ] = sz >> 8;
+-        pool[ i*4 + 2 ] = st->strings[n].persistent_refcount;
+-        pool[ i*4 + 3 ] = st->strings[n].persistent_refcount >> 8;
+-        i++;
++        else
++        {
++            pool[ i*4 ]     = sz;
++            pool[ i*4 + 1 ] = sz >> 8;
++            pool[ i*4 + 2 ] = st->strings[n].persistent_refcount;
++            pool[ i*4 + 3 ] = st->strings[n].persistent_refcount >> 8;
++            i++;
++        }
+         used += sz;
+         if( used > datasize  )
+         {

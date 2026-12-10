@@ -1,0 +1,202 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 810" width="1100" height="810" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="13">
+  <title>Build environments and user environments of Kompou</title>
+  <style>
+    text { white-space: pre; }
+    .h2 { font-size: 14px; font-weight: 700; fill: #1d2733; }
+    .th { font-size: 12px; font-weight: 700; fill: #ffffff; }
+    .n { font-size: 13px; font-weight: 700; fill: #1d2733; }
+    .s { font-size: 11.5px; fill: #5b6775; }
+    .note { font-size: 12px; fill: #1d2733; }
+  </style>
+<rect width="1100" height="810" rx="14" fill="#ffffff"/>
+<text class="h2" x="30" y="38" font-size="18">Where Kompou is built, and where the release files run</text>
+<circle cx="38" cy="60" r="8" fill="#2e7d32"/>
+<text x="38" y="64" text-anchor="middle" font-size="11" font-weight="700" fill="#ffffff">✓</text>
+<text class="s" x="52" y="64">checked in CI or locally</text>
+<circle cx="239.60000000000002" cy="60" r="7.3" fill="#ffffff" stroke="#2e7d32" stroke-width="1.4"/>
+<text x="239.60000000000002" y="64" text-anchor="middle" font-size="11" font-weight="700" fill="#2e7d32">✓</text>
+<text class="s" x="253.60000000000002" y="64">expected, not tested</text>
+<circle cx="415.6" cy="60" r="8" fill="#c8701e"/>
+<text x="415.6" y="64" text-anchor="middle" font-size="11" font-weight="700" fill="#ffffff">!</text>
+<text class="s" x="429.6" y="64">works, with a gap</text>
+<circle cx="572.4000000000001" cy="60" r="8" fill="#b3261e"/>
+<text x="572.4000000000001" y="64" text-anchor="middle" font-size="11" font-weight="700" fill="#ffffff">✕</text>
+<text class="s" x="586.4000000000001" y="64">does not run / not built</text>
+<text class="h2" x="30" y="98">Build environments: what scripts/build-release.bat and the workflows make</text>
+<rect x="30" y="112" width="1040" height="28" rx="6" fill="#1f3b5c"/>
+<text class="th" x="36" y="131">Build environment</text>
+<text class="th" x="336" y="131">ARM64 CA host</text>
+<text class="th" x="466" y="131">win-x64.zip</text>
+<text class="th" x="584" y="131">win-x86.zip</text>
+<text class="th" x="702" y="131">win-arm64.zip</text>
+<text class="th" x="826" y="131">Tests</text>
+<rect x="30" y="144" width="1040" height="48" rx="6" fill="#f7f9fb"/>
+<text class="n" x="36" y="164">GitHub Actions windows-latest (x64)</text>
+<text class="s" x="36" y="180">release.yml makes the zips; ci.yml builds and tests</text>
+<circle cx="344" cy="167" r="8" fill="#2e7d32"/>
+<text x="344" y="171" text-anchor="middle" font-size="11" font-weight="700" fill="#ffffff">✓</text>
+<text class="s" x="360" y="164">built, embedded</text>
+<text class="s" x="360" y="179">in all three</text>
+<circle cx="474" cy="167" r="8" fill="#2e7d32"/>
+<text x="474" y="171" text-anchor="middle" font-size="11" font-weight="700" fill="#ffffff">✓</text>
+<text class="s" x="490" y="171">release.yml</text>
+<circle cx="592" cy="167" r="8" fill="#2e7d32"/>
+<text x="592" y="171" text-anchor="middle" font-size="11" font-weight="700" fill="#ffffff">✓</text>
+<text class="s" x="608" y="171">release.yml</text>
+<circle cx="710" cy="167" r="8" fill="#2e7d32"/>
+<text x="710" y="171" text-anchor="middle" font-size="11" font-weight="700" fill="#ffffff">✓</text>
+<text class="s" x="726" y="171">release.yml</text>
+<circle cx="834" cy="167" r="8" fill="#2e7d32"/>
+<text x="834" y="171" text-anchor="middle" font-size="11" font-weight="700" fill="#ffffff">✓</text>
+<text class="s" x="850" y="171">x64 native, x86 under WOW64</text>
+<rect x="30" y="196" width="1040" height="48" rx="6" fill="#ffffff"/>
+<text class="n" x="36" y="216">GitHub Actions windows-11-arm (Arm64)</text>
+<text class="s" x="36" y="232">the arm64 jobs of release.yml and ci.yml</text>
+<text class="s" x="336" y="223"></text>
+<text class="s" x="466" y="223"></text>
+<text class="s" x="584" y="223"></text>
+<text class="s" x="702" y="216">runs the build</text>
+<text class="s" x="702" y="231">from above</text>
+<circle cx="834" cy="219" r="8" fill="#2e7d32"/>
+<text x="834" y="223" text-anchor="middle" font-size="11" font-weight="700" fill="#ffffff">✓</text>
+<text class="s" x="850" y="216">ARM64: every sample and example,</text>
+<text class="s" x="850" y="231">install/uninstall with script CAs</text>
+<rect x="30" y="248" width="1040" height="48" rx="6" fill="#f7f9fb"/>
+<text class="n" x="36" y="268">x64 PC, MSVC ARM64 build tools</text>
+<text class="s" x="36" y="284">scripts/build-release.bat</text>
+<circle cx="344" cy="271" r="7.3" fill="#ffffff" stroke="#2e7d32" stroke-width="1.4"/>
+<text x="344" y="275" text-anchor="middle" font-size="11" font-weight="700" fill="#2e7d32">✓</text>
+<text class="s" x="360" y="275">built, embedded</text>
+<circle cx="474" cy="271" r="7.3" fill="#ffffff" stroke="#2e7d32" stroke-width="1.4"/>
+<text x="474" y="275" text-anchor="middle" font-size="11" font-weight="700" fill="#2e7d32">✓</text>
+<text class="s" x="490" y="275">built</text>
+<circle cx="592" cy="271" r="7.3" fill="#ffffff" stroke="#2e7d32" stroke-width="1.4"/>
+<text x="592" y="275" text-anchor="middle" font-size="11" font-weight="700" fill="#2e7d32">✓</text>
+<text class="s" x="608" y="275">built</text>
+<circle cx="710" cy="271" r="7.3" fill="#ffffff" stroke="#2e7d32" stroke-width="1.4"/>
+<text x="710" y="275" text-anchor="middle" font-size="11" font-weight="700" fill="#2e7d32">✓</text>
+<text class="s" x="726" y="275">built</text>
+<circle cx="834" cy="271" r="8" fill="#c8701e"/>
+<text x="834" y="275" text-anchor="middle" font-size="11" font-weight="700" fill="#ffffff">!</text>
+<text class="s" x="850" y="268">x64 and x86; ARM64 not run</text>
+<text class="s" x="850" y="283">(needs an Arm64 PC)</text>
+<rect x="30" y="300" width="1040" height="48" rx="6" fill="#ffffff"/>
+<text class="n" x="36" y="320">x64 PC, no ARM64 build tools</text>
+<text class="s" x="36" y="336">scripts/build-release.bat warns and skips ARM64</text>
+<circle cx="344" cy="323" r="8" fill="#b3261e"/>
+<text x="344" y="327" text-anchor="middle" font-size="11" font-weight="700" fill="#ffffff">✕</text>
+<text class="s" x="360" y="327">skipped</text>
+<circle cx="474" cy="323" r="8" fill="#c8701e"/>
+<text x="474" y="327" text-anchor="middle" font-size="11" font-weight="700" fill="#ffffff">!</text>
+<text class="s" x="490" y="320">no ARM64 host</text>
+<text class="s" x="490" y="335">(KOMPOU1300)</text>
+<circle cx="592" cy="323" r="8" fill="#c8701e"/>
+<text x="592" y="327" text-anchor="middle" font-size="11" font-weight="700" fill="#ffffff">!</text>
+<text class="s" x="608" y="320">no ARM64 host</text>
+<text class="s" x="608" y="335">(KOMPOU1300)</text>
+<circle cx="710" cy="323" r="8" fill="#b3261e"/>
+<text x="710" y="327" text-anchor="middle" font-size="11" font-weight="700" fill="#ffffff">✕</text>
+<text class="s" x="726" y="327">not built</text>
+<circle cx="834" cy="323" r="8" fill="#2e7d32"/>
+<text x="834" y="327" text-anchor="middle" font-size="11" font-weight="700" fill="#ffffff">✓</text>
+<text class="s" x="850" y="327">x64 and x86</text>
+<rect x="30" y="352" width="1040" height="48" rx="6" fill="#f7f9fb"/>
+<text class="n" x="36" y="372">Arm64 PC, MSVC x64/x86 build tools</text>
+<text class="s" x="36" y="388">scripts/build-release.bat; esbuild x64 and ia32 downloaded</text>
+<circle cx="344" cy="375" r="7.3" fill="#ffffff" stroke="#2e7d32" stroke-width="1.4"/>
+<text x="344" y="379" text-anchor="middle" font-size="11" font-weight="700" fill="#2e7d32">✓</text>
+<text class="s" x="360" y="379">built natively</text>
+<circle cx="474" cy="375" r="7.3" fill="#ffffff" stroke="#2e7d32" stroke-width="1.4"/>
+<text x="474" y="379" text-anchor="middle" font-size="11" font-weight="700" fill="#2e7d32">✓</text>
+<text class="s" x="490" y="379">built</text>
+<circle cx="592" cy="375" r="7.3" fill="#ffffff" stroke="#2e7d32" stroke-width="1.4"/>
+<text x="592" y="379" text-anchor="middle" font-size="11" font-weight="700" fill="#2e7d32">✓</text>
+<text class="s" x="608" y="379">built</text>
+<circle cx="710" cy="375" r="7.3" fill="#ffffff" stroke="#2e7d32" stroke-width="1.4"/>
+<text x="710" y="379" text-anchor="middle" font-size="11" font-weight="700" fill="#2e7d32">✓</text>
+<text class="s" x="726" y="379">built</text>
+<circle cx="834" cy="375" r="7.3" fill="#ffffff" stroke="#2e7d32" stroke-width="1.4"/>
+<text x="834" y="379" text-anchor="middle" font-size="11" font-weight="700" fill="#2e7d32">✓</text>
+<text class="s" x="850" y="372">all three (x64 and x86</text>
+<text class="s" x="850" y="387">under emulation)</text>
+<rect x="30" y="404" width="1040" height="48" rx="6" fill="#ffffff"/>
+<text class="n" x="36" y="424">32-bit Windows</text>
+<text class="s" x="36" y="440">Visual Studio 2022 runs on 64-bit Windows only</text>
+<circle cx="344" cy="427" r="8" fill="#b3261e"/>
+<text x="344" y="431" text-anchor="middle" font-size="11" font-weight="700" fill="#ffffff">✕</text>
+<text class="s" x="360" y="431">-</text>
+<circle cx="474" cy="427" r="8" fill="#b3261e"/>
+<text x="474" y="431" text-anchor="middle" font-size="11" font-weight="700" fill="#ffffff">✕</text>
+<text class="s" x="490" y="431">-</text>
+<circle cx="592" cy="427" r="8" fill="#b3261e"/>
+<text x="592" y="431" text-anchor="middle" font-size="11" font-weight="700" fill="#ffffff">✕</text>
+<text class="s" x="608" y="431">-</text>
+<circle cx="710" cy="427" r="8" fill="#b3261e"/>
+<text x="710" y="431" text-anchor="middle" font-size="11" font-weight="700" fill="#ffffff">✕</text>
+<text class="s" x="726" y="431">-</text>
+<circle cx="834" cy="427" r="8" fill="#b3261e"/>
+<text x="834" y="431" text-anchor="middle" font-size="11" font-weight="700" fill="#ffffff">✕</text>
+<text class="s" x="850" y="431">not a build environment</text>
+<text class="h2" x="30" y="478">User environments: which zip runs</text>
+<rect x="30" y="492" width="1040" height="28" rx="6" fill="#1f3b5c"/>
+<text class="th" x="36" y="511">Windows of the user</text>
+<text class="th" x="336" y="511">win-x64.zip</text>
+<text class="th" x="521" y="511">win-x86.zip</text>
+<text class="th" x="706" y="511">win-arm64.zip</text>
+<text class="th" x="891" y="511">Use</text>
+<rect x="30" y="524" width="1040" height="48" rx="6" fill="#f7f9fb"/>
+<text class="n" x="36" y="544">Windows 10 / 11, x64</text>
+<text class="s" x="36" y="560">64-bit Windows on an Intel or AMD CPU</text>
+<circle cx="344" cy="547" r="8" fill="#2e7d32"/>
+<text x="344" y="551" text-anchor="middle" font-size="11" font-weight="700" fill="#ffffff">✓</text>
+<text class="s" x="360" y="551">native</text>
+<circle cx="529" cy="547" r="8" fill="#2e7d32"/>
+<text x="529" y="551" text-anchor="middle" font-size="11" font-weight="700" fill="#ffffff">✓</text>
+<text class="s" x="545" y="551">under WOW64</text>
+<circle cx="714" cy="547" r="8" fill="#b3261e"/>
+<text x="714" y="551" text-anchor="middle" font-size="11" font-weight="700" fill="#ffffff">✕</text>
+<text class="s" x="730" y="551">ARM64 program</text>
+<text class="s" x="891" y="551">win-x64.zip</text>
+<rect x="30" y="576" width="1040" height="48" rx="6" fill="#ffffff"/>
+<text class="n" x="36" y="596">Windows 11, Arm64</text>
+<text class="s" x="36" y="612">emulates x64 and x86 programs</text>
+<circle cx="344" cy="599" r="7.3" fill="#ffffff" stroke="#2e7d32" stroke-width="1.4"/>
+<text x="344" y="603" text-anchor="middle" font-size="11" font-weight="700" fill="#2e7d32">✓</text>
+<text class="s" x="360" y="603">x64 emulation</text>
+<circle cx="529" cy="599" r="7.3" fill="#ffffff" stroke="#2e7d32" stroke-width="1.4"/>
+<text x="529" y="603" text-anchor="middle" font-size="11" font-weight="700" fill="#2e7d32">✓</text>
+<text class="s" x="545" y="603">x86 emulation</text>
+<circle cx="714" cy="599" r="8" fill="#2e7d32"/>
+<text x="714" y="603" text-anchor="middle" font-size="11" font-weight="700" fill="#ffffff">✓</text>
+<text class="s" x="730" y="603">native</text>
+<text class="s" x="891" y="603">win-arm64.zip</text>
+<rect x="30" y="628" width="1040" height="48" rx="6" fill="#f7f9fb"/>
+<text class="n" x="36" y="648">Windows 10, Arm64</text>
+<text class="s" x="36" y="664">emulates x86 programs only, not x64</text>
+<circle cx="344" cy="651" r="8" fill="#b3261e"/>
+<text x="344" y="655" text-anchor="middle" font-size="11" font-weight="700" fill="#ffffff">✕</text>
+<text class="s" x="360" y="655">no x64 emulation</text>
+<circle cx="529" cy="651" r="7.3" fill="#ffffff" stroke="#2e7d32" stroke-width="1.4"/>
+<text x="529" y="655" text-anchor="middle" font-size="11" font-weight="700" fill="#2e7d32">✓</text>
+<text class="s" x="545" y="655">x86 emulation</text>
+<circle cx="714" cy="651" r="7.3" fill="#ffffff" stroke="#2e7d32" stroke-width="1.4"/>
+<text x="714" y="655" text-anchor="middle" font-size="11" font-weight="700" fill="#2e7d32">✓</text>
+<text class="s" x="730" y="655">native</text>
+<text class="s" x="891" y="655">win-arm64.zip</text>
+<rect x="30" y="680" width="1040" height="48" rx="6" fill="#ffffff"/>
+<text class="n" x="36" y="700">Windows 10, 32-bit</text>
+<text class="s" x="36" y="716">x86 only (Windows 11 has no 32-bit edition)</text>
+<circle cx="344" cy="703" r="8" fill="#b3261e"/>
+<text x="344" y="707" text-anchor="middle" font-size="11" font-weight="700" fill="#ffffff">✕</text>
+<text class="s" x="360" y="707">x64 program</text>
+<circle cx="529" cy="703" r="7.3" fill="#ffffff" stroke="#2e7d32" stroke-width="1.4"/>
+<text x="529" y="707" text-anchor="middle" font-size="11" font-weight="700" fill="#2e7d32">✓</text>
+<text class="s" x="545" y="707">native</text>
+<circle cx="714" cy="703" r="8" fill="#b3261e"/>
+<text x="714" y="707" text-anchor="middle" font-size="11" font-weight="700" fill="#ffffff">✕</text>
+<text class="s" x="730" y="707">ARM64 program</text>
+<text class="s" x="891" y="707">win-x86.zip</text>
+<rect x="30" y="744" width="1040" height="50" rx="8" fill="#f7f9fb"/>
+<text class="note" x="46" y="764">Every zip builds x64, x86 and ARM64 packages (each kompou.exe embeds the three CA hosts). ICE validation needs the Windows SDK's MsiVal2</text>
+<text class="note" x="46" y="782">package, and kompou-gui.exe needs the WebView2 Runtime. Kompou is not published to npm: the zips need no Node.js.</text>
+</svg>

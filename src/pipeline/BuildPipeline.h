@@ -1,0 +1,52 @@
+// The whole `kompou build` pipeline as one call, shared by the CLI and kompou-gui:
+//
+//   installer.ts --frontend--> definition JSON --FromJson--> IR --lint--> MSI back end --> .msi
+//   (+ optional code signing, table dump, baseline upgrade check and ICE validation)
+//
+// Progress messages ("built ...", "signed ...") go to the log callback; problems go to the
+// diagnostics. Nothing is printed directly.
+#pragma once
+
+#include "core/Diagnostics.h"
+
+#include <functional>
+#include <string>
+
+namespace kompou::pipeline {
+
+struct BuildRequest {
+    std::string entry;          // installer.ts / .js / .json (absolute or relative to the current folder)
+    std::string outputPath;     // empty = <entry name>.msi next to the entry
+    std::string culture;        // "de-DE"; empty = from product.language, else en-US
+    std::string stringsDir;     // strings files; empty = strings/ next to the entry
+    // "{culture}" in outputPath, dumpTablesPath, dumpIrPath and baselinePath is replaced by the
+    // culture of the build.
+    std::string esbuildPath;    // empty = search (see frontend::findEsbuild)
+    std::string caHostDll;      // empty = the CA host embedded in the running executable
+    std::string dumpTablesPath; // empty = no table dump
+    std::string dumpIrPath;     // empty = no IR dump
+    std::string baselinePath;   // empty = no upgrade check
+    // Code signing (src/sign, docs/signing.md).
+    std::string signingConfig;  // signing.json: sign the payload, the cabinets and the package (empty = no signing)
+    std::string stagingDir;     // where the payload is copied and signed (empty = a folder of the work folder)
+    std::string payloadDir;     // build from this staging folder, signed by `kompou sign --stage payload`
+    bool stageOnly = false;     // `kompou stage`: copy the payload into stagingDir and stop
+    bool dryRun = false;        // print the signing plan and stop
+    bool validate = false;      // run ICE validation
+    std::string cubPath;        // empty = darice.cub from the Windows SDK
+};
+
+struct BuildResult {
+    bool built = false;         // the .msi was written (diagnostics may still contain errors from validation)
+    std::string outputPath;
+    std::string culture;        // the culture that was built ("en-US")
+    size_t components = 0;
+    size_t files = 0;
+};
+
+using Log = std::function<void(const std::string&)>;
+
+/// Runs the pipeline. Returns what was built; check diags.hasErrors() for the overall result.
+BuildResult runBuild(const BuildRequest& request, Diagnostics& diags, const Log& log);
+
+} // namespace kompou::pipeline

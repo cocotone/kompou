@@ -1,0 +1,59 @@
+--- a/libmsi/string.c
++++ b/libmsi/string.c
+@@ -548,7 +548,9 @@
+             break;
+         }
+ 
+-        r = msi_addstring( st, n, data+offset, len, refs, StringPersistent );
++        /* Bit 15 of the refcount marks a string with bytes >= 0x80 (see
++         * msi_save_string_table); it is not part of the count. */
++        r = msi_addstring( st, n, data+offset, len, refs & 0x7fff, StringPersistent );
+         if( r != n )
+             g_critical("Failed to add string %d\n", n );
+         n++;
+@@ -569,7 +571,7 @@
+ 
+ unsigned msi_save_string_table( const string_table *st, LibmsiDatabase *db, unsigned *bytes_per_strref )
+ {
+-    unsigned i, datasize = 0, poolsize = 0, sz, used, r, codepage, n;
++    unsigned i, datasize = 0, poolsize = 0, sz, used, r, codepage, n, refs, k;
+     unsigned ret = LIBMSI_RESULT_FUNCTION_FAILED;
+     char *data = NULL;
+     uint8_t *pool = NULL;
+@@ -637,6 +639,14 @@
+             i++;
+             continue;
+         }
++
++        /* Windows Installer sets bit 15 of the refcount when the string has
++         * bytes >= 0x80 in the database codepage. Without it, msi.dll treats
++         * the string as single-byte, and a DBCS string comes back padded with
++         * NUL characters up to its length in bytes. */
++        refs = st->strings[n].persistent_refcount & 0x7fff;
++        for (k = 0; k < sz; k++)
++            if ((unsigned char)data[used + k] >= 0x80) { refs |= 0x8000; break; }
+ 
+         if (sz >= 0x10000)
+         {
+@@ -644,8 +654,8 @@
+              * in the reference count.  */
+             pool[ i*4 ] = 0;
+             pool[ i*4 + 1 ] = 0;
+-            pool[ i*4 + 2 ] = st->strings[n].persistent_refcount;
+-            pool[ i*4 + 3 ] = st->strings[n].persistent_refcount >> 8;
++            pool[ i*4 + 2 ] = refs;
++            pool[ i*4 + 3 ] = refs >> 8;
+             i++;
+             pool[ i*4 ]     = sz;
+             pool[ i*4 + 1 ] = sz >> 8;
+@@ -657,8 +667,8 @@
+         {
+             pool[ i*4 ]     = sz;
+             pool[ i*4 + 1 ] = sz >> 8;
+-            pool[ i*4 + 2 ] = st->strings[n].persistent_refcount;
+-            pool[ i*4 + 3 ] = st->strings[n].persistent_refcount >> 8;
++            pool[ i*4 + 2 ] = refs;
++            pool[ i*4 + 3 ] = refs >> 8;
+             i++;
+         }
+         used += sz;

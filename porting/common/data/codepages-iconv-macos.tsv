@@ -1,0 +1,8 @@
+codepage	code_point	kind
+936	U+01F9	converter_only
+936	U+20AC	different_bytes
+949	U+327E	converter_only
+950	U+256D	different_bytes
+950	U+256E	different_bytes
+950	U+256F	different_bytes
+950	U+2570	different_bytes

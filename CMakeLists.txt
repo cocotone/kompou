@@ -1,0 +1,58 @@
+cmake_minimum_required(VERSION 3.25)
+
+project(kompou
+    VERSION 0.16.0
+    DESCRIPTION "Build Windows Installer packages from TypeScript"
+    LANGUAGES C CXX)
+
+if(NOT WIN32 OR NOT MSVC)
+    message(FATAL_ERROR "Kompou targets Windows with MSVC only (it calls msi.dll and cabinet.dll).")
+endif()
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+
+# Static CRT: the custom-action host DLL is embedded in generated MSIs and must not
+# depend on a VC++ redistributable being present on the target machine.
+set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+
+option(KOMPOU_BUILD_TESTS "Build Kompou tests" ON)
+option(KOMPOU_BUILD_GUI "Build kompou-gui.exe (Editor and Previewer)" ON)
+
+include(cmake/Dependencies.cmake)
+include(cmake/EmbedFile.cmake)
+
+# Target architecture of this build tree: x64, x86 or arm64 (MSVC reports x64 / X86 / ARM64).
+string(TOLOWER "${CMAKE_CXX_COMPILER_ARCHITECTURE_ID}" kompou_arch_id)
+if(kompou_arch_id STREQUAL "arm64")
+    set(KOMPOU_ARCH arm64)
+elseif(kompou_arch_id STREQUAL "x86" OR CMAKE_SIZEOF_VOID_P EQUAL 4)
+    set(KOMPOU_ARCH x86)
+else()
+    set(KOMPOU_ARCH x64)
+endif()
+message(STATUS "Kompou target architecture: ${KOMPOU_ARCH}")
+
+add_compile_definitions(
+    UNICODE _UNICODE
+    WIN32_LEAN_AND_MEAN NOMINMAX
+    _CRT_SECURE_NO_WARNINGS
+    KOMPOU_VERSION="${PROJECT_VERSION}")
+# /Zc:char8_t-: keep std::filesystem::path::u8string() returning std::string (UTF-8).
+add_compile_options(/utf-8 /permissive- /Zc:__cplusplus /Zc:char8_t- /EHsc /W4 /wd4100 /wd4127)
+add_compile_definitions(_SILENCE_CXX20_U8PATH_DEPRECATION_WARNING)
+
+# QuickJS (via choc) compiled once into a static library shared by the CLI and the CA host.
+add_library(kompou_quickjs STATIC src/js/QuickJS.cpp)
+target_link_libraries(kompou_quickjs PUBLIC choc)
+target_include_directories(kompou_quickjs PUBLIC ${PROJECT_SOURCE_DIR}/src)
+target_compile_options(kompou_quickjs PRIVATE /W0 /bigobj)
+
+add_subdirectory(cahost)
+add_subdirectory(src)
+
+if(KOMPOU_BUILD_TESTS)
+    enable_testing()
+    add_subdirectory(tests)
+endif()

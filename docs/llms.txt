@@ -1,0 +1,173 @@
+# Kompou
+
+> Kompou builds Windows Installer (.msi) packages from a TypeScript definition. `kompou build installer.ts`
+> bundles the definition with esbuild and evaluates it in QuickJS. It then writes the package with the
+> Windows Installer API (msi.dll) and an embedded cabinet (cabinet.dll). Every definition key maps 1:1
+> to an MSI table, and any table can be written directly through `product.table(name).add(row)`.
+> Kompou is not affiliated with Microsoft or Micro-Star International.
+
+Key facts for writing definitions:
+
+- File: `installer.ts`, ending in `export default defineProduct({...})`, with `import { defineProduct } from "kompou"`.
+  The types are in `types/msi.d.ts` (`kompou init` copies them as `msi.d.ts`). Unknown keys are build errors.
+- Required: `product: { name, manufacturer, version: "1.2.3", upgradeCode: "{GUID}" }`. Generate
+  upgradeCode once with `kompou guid` and never change it. Do NOT set productCode: it is derived per
+  version, and every version is a major upgrade of the previous one.
+- `directories: { ID: { parent: "<ID or standard folder>", name: "Folder" } }`. Standard folders include
+  ProgramFiles64Folder, ProgramMenuFolder, DesktopFolder, CommonAppDataFolder, LocalAppDataFolder,
+  AppDataFolder and SystemFolder. Use UPPERCASE ids for folders users may override.
+- `features: { Main: { title: "..." } }`. Every component needs `feature` or `features`.
+  `level: 1000` makes a feature optional (off by default); `conditions: [{ level: 1, condition: "EXTRAS = \"1\"" }]`
+  changes the level on the target machine. Level 0 disables a feature; write it as `"NOT Installed AND ..."`.
+- `components: { Id: { directory, feature, file | files | registry | shortcuts | environment | removeFiles | createFolders | services | iniFiles | extensions | classes | firewall | configEdits | scheduledTasks } }`.
+  - Exactly one key path: a single file or registry value is automatic. Otherwise mark one with `keyPath: true`.
+  - Prefer one component per executable or library: `file: "bin/app.exe"`.
+  - Paths are relative to installer.ts. Use `importDirectory("dir", { directory, feature, exclude?: ["*.pdb", "obj/**"], file?: { readOnly: true } })`
+    for folder trees (spread `.directories` and `.components`).
+  - `...importRegFile("settings.reg", { keyPath: true })` in a component turns a regedit export into `registry`/`removeRegistry` entries.
+  - Components in per-user folders (ProgramMenuFolder, DesktopFolder, AppDataFolder, …) need a HKCU
+    registry key path. For shortcuts, use `shortcutComponent({ directory, feature, registryKey, shortcuts })`.
+  - `condition: "MODE = \"server\""` installs a component only when true (`transitive: true` re-checks it on repair);
+    `neverOverwrite: true` keeps an existing key path file (user-edited settings); `permanent: true` keeps it after uninstall.
+  - A file shared by several products (e.g. in CommonFiles64Folder) needs the same explicit `guid: "{...}"` in every
+    product plus `sharedDllRefCount: true`; derived GUIDs differ per product (warning KOMPOU1046).
+  - Shortcut target: `{ file: "<FileId>" }` (set `id` on the file) or `"[INSTALLFOLDER]app.exe"`.
+- Registry: `{ root: "HKMU", key: "Software\\Co\\App", name, value, type?: "string"|"expandString"|"integer"|"binary"|"multiString" }`.
+  HKMU means HKLM for per-machine installs and HKCU for per-user installs.
+  `removeRegistry: [{ root, key, name? }]` on a component deletes old values (no name = the whole key) when it installs.
+- Services: `services: [{ name, displayName?, start?: "auto"|"demand"|"disabled"|"delayedAuto", account?, dependencies? }]`
+  on the component whose single `file` is the service .exe. Per-machine only.
+- File types / COM: `extensions: [{ extension: "mydoc", progId?, description?, contentType?, verbs?: [{ verb: "open" }] }]`,
+  `classes: [{ clsid: "{GUID}", context?: "inprocServer32"|"localServer32", progId?, threadingModel? }]`,
+  on the component whose key path file opens the documents / serves the class. Do not write HKCR registry rows for these.
+- Fonts: a component with `directory: "FontsFolder"` and `file: { source: "x.ttf", font: true }` (per-machine).
+  Type libraries: `typeLibs: [{ libId: "{GUID}", version: "1.0" }]` on the component whose key path is the .tlb/.dll.
+- Copies: `duplicateFiles: [{ file: "<FileId>", directory?, name? }]` (removed on uninstall). Files already on the
+  machine: `moveFiles: [{ sourceFolder: "<DIR or PROPERTY>", sourceName?: "*.cfg", destFolder, move? }]` (not undone).
+- Permissions (MsiLockPermissionsEx): `permissions: "<SDDL>"` on a file, registry entry or service, or
+  `createFolders: [{ directory, permissions }]`. E.g. users may write a ProgramData folder:
+  `"D:(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;0x1301bf;;;BU)"`. Keep SY in a protected (`D:P`) list.
+- .ini lines: `iniFiles: [{ file: "app.ini", section, key, value: "[INSTALLFOLDER]" }]` (removed on uninstall).
+- Firewall, configuration files, scheduled tasks (declare them; do not write custom actions with netsh,
+  schtasks or file edits). On a component, with rollback and removal on uninstall:
+  `firewall: [{ name, program?: "[#AppExe]", port?: 8080 | "[PORT]", protocol?, profiles? }]` (per-machine only);
+  `configEdits: [{ file: "[#AppConfig]" | "[INSTALLFOLDER]appsettings.json", path: "<XPath>" | "/json/pointer", value?, action?: "set"|"remove", type? }]`
+  (the old value comes back on uninstall);
+  `scheduledTasks: [{ name, folder?, program, arguments?, runAs?: "system"|"users"|"installingUser"|..., triggers: [{ daily: { at: "03:00" } } | { weekly: { at, days } } | { logon: true } | { boot: true }] }]`
+  (per-user packages: runAs "installingUser" only).
+  Top level: `closeApplications: { App: { target: "[#AppExe]" | "app.exe", terminate?: true, timeout?: 10 } }`
+  closes a running program before the files change.
+- Read the machine before installing: `searches: { PROP: { registry: { root, key, name?, as?: "raw"|"directory" } } | { directory: { path } } | { file: { name, path, minVersion? } } }`.
+  PROP must be UPPERCASE; it stays unset when nothing is found, so use it in `launchConditions`.
+- `product.scope: "perUser"` installs into %LOCALAPPDATA%\Programs without elevation. The default is perMachine.
+- `launchConditions: [{ condition: "VersionNT >= 603", message: "..." }]`, `properties: { NAME: "value" }`,
+  `secureProperties: ["NAME"]`, `hiddenProperties: ["PASSWORD"]` (values kept out of the install log).
+- Version from CI: `version: env("APP_VERSION", "1.0.0") as ProductVersion`. Node APIs (fs, path,
+  process) are NOT available while a definition is evaluated.
+- Raw rows: `product.table("Property").add({ Property: "X", Value: "1" })` (typed), or a custom table:
+  `product.table("T", { columns: { Id: "s72*", V: "S255" } }).add({...})`. Assign `defineProduct(...)`
+  to a const, call `.table()`, then `export default` the const.
+- Custom actions (avoid when a table can do it):
+  `customActions: { Id: { script: "ca/x.ts", execute?: "immediate"|"deferred"|"rollback"|"commit", data?: "[INSTALLFOLDER]", hideData?: true, sequence: { after: "InstallFiles", condition?: "NOT REMOVE" } } }`.
+  The script is `export default defineCustomAction((session) => { session.log(...); return "success"; })`.
+  Deferred actions only see `session.data`. Declare the rollback action before the deferred action it
+  undoes. Scripts are synchronous: no fs or network access.
+- Build: `kompou build installer.ts --validate --dump-tables`. `--validate` runs the ICE rules, and
+  `--dump-tables` writes every table as JSON for checking. `--json-diagnostics` prints
+  machine-readable errors, each with `code`, `where`, `message` and `fix`. Apply the `fix` text.
+- macOS and Linux (platforms.md): `kompou build` writes the same package, but ICE validation needs Windows
+  (`--validate` gives KOMPOU5003: validate on Windows), `media.compression: "lzx"` is not available (KOMPOU4004),
+  and paths in the definition must use `/` with the exact case of the files.
+- Releases: `kompou build --baseline previous.msi` (or `kompou diff old.msi new.msi`) checks the upgrade:
+  stable upgradeCode, higher version, component GUIDs still describing the same key paths.
+- Code signing (signing.md): `kompou build --signing signing.json [--dry-run]`. Definition: `signing: { description?, url?,
+  include?: [glob], exclude?: [glob], alreadySigned?: "skip"|"replace"|"append", verifyExternalCabinets?: true }`.
+  signing.json: `{ signer: "jsign"|"signtool"|"command", keystore: { type: "pkcs12"|"certStore"|"artifactSigning"|"esigner",
+  ...Env: "VARIABLE_NAME" }, timestamp: { urls: [...] } | "none" }`; secrets only as environment variable names.
+  Order: payload copies (PE files, .ps1/.psm1/.psd1/.vbs/.wsf, CA host) -> external cabinets -> package, then checks
+  (KOMPOU0412 when anything stays unsigned). CI split: `kompou stage`, `kompou sign --stage payload|msi`.
+- `product.platform: "x86"|"arm64"` builds 32-bit / ARM64 packages; script custom actions use the matching host DLL.
+- Dialogs: `ui: { dialogs: "simple"|"folder"|"features"|"setupType"|"scope", license?: "LICENSE.rtf"|"LICENSE.txt",
+  installDirectory?: "INSTALLFOLDER", launch?: { file: "<FileId>" }, strings?: { WelcomeTitle: "..." } }`.
+  "scope" needs `product.scope: "perUserOrMachine"`. English and Japanese dialog texts are built in.
+  Own pages: `ui.pages: { ServerDlg: { after?: "FolderDlg", title, description?, nextCondition?: 'SERVER <> ""',
+  controls: [{ type: "text", text }, { type: "edit", property: "SERVER", label?, value?, password? },
+  { type: "checkBox", property, text, checked? }, { type: "radioButtons"|"comboBox", property, choices: [{ value, text }] }] } }`.
+  Properties must be UPPERCASE; they become secure properties. Without `after` a page comes before the ready page.
+  `kompou preview app.msi -o dir [--state install|change|repair|remove|resume]` renders every dialog as SVG without installing.
+- Languages: one package per culture. `kompou build installer.ts --culture ja-JP` (or `--culture en-US,ja-JP,de-DE`,
+  writing installer-<culture>.msi). The culture sets ProductLanguage and the code page: leave `product.language` and
+  `product.codepage` out. `loc("Id")` (imported from "kompou") reads `strings.Id` from `strings/<culture>.json` next to
+  installer.ts, in any string (names, descriptions, file sources). Other languages than en/ja need all dialog texts in the
+  file's `ui` and `uiText` sections: `kompou strings de-DE -o strings/de-DE.json` writes them in English to translate.
+  No multi-language packages (language transforms).
+- `kompou inspect app.msi [-o report.json] [--scope machine|user] [--set PROP=value]` writes JSON describing what any
+  package installs on this PC (resolved paths, registry, shortcuts, services, custom actions, uninstall leftovers).
+  `kompou-gui.exe` shows the same report (Previewer) and edits/builds definitions (Editor).
+- `kompou import old.msi -o installer.ts` turns any package into a definition (files extracted next to it; explicit
+  productCode, upgradeCode, component guids and table keys; rows without a declarative form in `tables`). Check with
+  `kompou build installer.ts -o rebuilt.msi` + `kompou diff old.msi rebuilt.msi --no-upgrade-check`. Moving a product:
+  docs/migration.md (keep upgradeCode, scope and component GUIDs; drop productCode for the next version).
+- Test: `msiexec /i app.msi /l*v install.log` and `msiexec /x app.msi`. In a clean, disposable Windows
+  (Windows 11 Pro/Enterprise/Education with Windows Sandbox): `extras\sandbox-e2e\try-sandbox-e2e.bat app.msi`
+  from the release zip installs it, checks what inspect says it installs, uninstalls it and lists leftovers;
+  a scenario (`try-sandbox-e2e.bat steps.json`) runs install/upgrade/repair/modify/downgrade/uninstall steps
+  with checks (extras/sandbox-e2e/README.md).
+  Exit code 0 passed, 1 a check failed, 2 the PC or the input needs fixing (the message says how).
+- VC++ runtime (programs built with /MD need vcruntime140.dll, msvcp140.dll; Windows lacks them): docs/cookbook.md
+  "VC++ runtime". `extras\vcredist\find-dependency.bat app.msi` (or .exe/.dll/folder) shows the DLLs, the package
+  (vc_redist.<arch>.exe, https://aka.ms/vc14/), the minimum version and the way that suits; `make-template.bat` writes
+  `vcruntime.ts` (`vcRuntimeCheck({ arch, minVersion })` returns searches + launchConditions on the Version value;
+  `vcRuntimeAppLocal(...)` one component per DLL) or a setup folder (install.cmd: vc_redist when needed, then the
+  .msi). vcruntime.ts is not part of the "kompou" module: copy it next to installer.ts.
+
+## Docs
+
+- [Installing Kompou](install.md): one line, `irm .../install.ps1 | iex` or `curl -fsSL .../install.sh | sh` (raw.githubusercontent.com/cocotone/kompou/main); KOMPOU_VERSION pins a version, e.g. in CI
+- [Getting started](getting-started.md): create, build, install and upgrade a package
+- [Definition reference](definition.md): every key of defineProduct and its MSI table
+- [Cookbook](cookbook.md): recipes (desktop application, COM server, multi-feature product, VC++ runtime without a bootstrapper, service product, per-user product, conditional install, shared components, keeping the install folder) and what is out of scope
+- [Installer dialogs](ui.md): dialog sets, options, texts, preview and the UI diagnostics
+- [Localization](localization.md): one package per language, `--culture`, strings files, `loc()`, `kompou strings`
+- [Custom actions](custom-actions.md): script actions, the session API, execution modes and generated rows
+- [CLI](cli.md): build (signing, baseline), stage, sign, strings, validate, dump, diff, preview, inspect, import, init and guid
+- [Code signing](signing.md): what is signed and in which order, signing.json (jsign, signtool, commands; PFX, Azure Artifact Signing, SSL.com eSigner), secrets, timestamps, CI
+- [Migration](migration.md): move a product built with another tool to Kompou without breaking upgrades
+- [Desktop app](gui.md): kompou-gui Editor and Previewer
+- [Diagnostics](diagnostics.md): error code ranges, ICE policy and lint rules
+- [Compatibility](compatibility.md): what stays compatible in 1.x, deprecated names
+- [Security](security.md): custom actions and native actions as LocalSystem, signing, pinned dependencies, SBOM
+- [Architecture](architecture.md): pipeline and design decisions
+- [Building](build.md): build and user environments, presets, release files (win-x64, win-x86, win-arm64 zips)
+- [Releasing](releasing.md): the release workflows (release.yml, release-windows/macos/linux.yml) and their signing secrets
+- [macOS and Linux](platforms.md): the packages for macOS and Linux, and what differs there (no ICE validation, no LZX, `/` in paths, `inspect --target`)
+- [Sandbox E2E test](../extras/sandbox-e2e/README.md): install, check, uninstall and find leftovers in Windows Sandbox; scenarios and results
+- [VC++ runtime tools](../extras/vcredist/README.md): find what programs need; write the check, app-local DLLs or a setup folder; try each way in Windows Sandbox
+- [Type definitions](../types/msi.d.ts): the complete API, with standard table row types
+
+## Samples
+
+- [01-minimal.ts](samples/01-minimal.ts): one file, per-machine
+- [02-per-user-shortcut.ts](samples/02-per-user-shortcut.ts): per-user install and Start menu shortcut
+- [03-registry-env.ts](samples/03-registry-env.ts): registry value types, removeRegistry, importRegFile, environment variables, PATH
+- [04-import-directory.ts](samples/04-import-directory.ts): importDirectory (exclude patterns, attributes for every file) and a multi-file component
+- [05-raw-tables.ts](samples/05-raw-tables.ts): product.table(), AppSearch/RegLocator, custom tables
+- [06-custom-actions.ts](samples/06-custom-actions.ts): immediate, deferred and rollback script actions
+- [07-upgrade.ts](samples/07-upgrade.ts): versions from the environment and major upgrade options
+- [08-plain.js](samples/08-plain.js): CommonJS definition without esbuild
+- [09-service-file-types.ts](samples/09-service-file-types.ts): Windows service, file association, COM class
+- [examples/ui-showcase](../examples/ui-showcase/README.md): one package per dialog set, Japanese and branded dialogs
+- [examples/localized](../examples/localized/installer.ts): one package per language (en-US, ja-JP, de-DE) with strings files and loc()
+- [10-ini-search.ts](samples/10-ini-search.ts): AppSearch (registry, folder, file) and .ini entries
+- [11-conditions.ts](samples/11-conditions.ts): feature conditions, component conditions, transitive, neverOverwrite, permanent
+- [12-permissions.ts](samples/12-permissions.ts): permissions (SDDL) of a folder, a file and a registry key
+- [13-fonts-typelib.ts](samples/13-fonts-typelib.ts): a font in the Fonts folder and a COM type library
+- [14-copy-move-files.ts](samples/14-copy-move-files.ts): duplicateFiles and moveFiles (settings of an older version)
+- [15-media.ts](samples/15-media.ts): external cabinets split by file count, and an uncompressed layout
+- [16-config-edits.ts](samples/16-config-edits.ts): configEdits of an XML and a JSON file from properties
+- [17-firewall-tasks.ts](samples/17-firewall-tasks.ts): a firewall rule, scheduled tasks and closeApplications
+
+## Optional
+
+- [examples/full](../examples/full/installer.ts): a complete per-user product with every feature
+- [examples/hello](../examples/hello/installer.ts): the smallest project layout

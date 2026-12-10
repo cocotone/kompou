@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 320" width="1280" height="320">
+  <title>Kompou: Windows Installer packages from TypeScript</title>
+  <defs>
+    <radialGradient id="bloom" cx="1040" cy="40" r="620" gradientUnits="userSpaceOnUse">
+    <stop offset="0" stop-color="#3361D8" stop-opacity="0.55"/>
+    <stop offset="0.45" stop-color="#1A47B8" stop-opacity="0.22"/>
+    <stop offset="1" stop-color="#1A47B8" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="bloom2" cx="1180" cy="360" r="380" gradientUnits="userSpaceOnUse">
+    <stop offset="0" stop-color="#5F84E6" stop-opacity="0.25"/>
+    <stop offset="1" stop-color="#5F84E6" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="l-body" x1="0" y1="0" x2="1" y2="1" gradientTransform="rotate(-15 .5 .5)">
+    <stop offset="0" stop-color="#4A74E4"/><stop offset="1" stop-color="#3361D8"/>
+    </linearGradient>
+    <linearGradient id="l-lid" x1="0" y1="0" x2="1" y2="1" gradientTransform="rotate(-15 .5 .5)">
+    <stop offset="0" stop-color="#5F84E6"/><stop offset="1" stop-color="#4A74E4"/>
+    </linearGradient>
+    <linearGradient id="l-tape" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#E8EEFD"/><stop offset="1" stop-color="#C9D6F7"/>
+    </linearGradient>
+    <filter id="l-shadow" x="-10%" y="-20%" width="120%" height="160%">
+    <feDropShadow dx="0" dy="0.5" stdDeviation="0.6" flood-color="#14398F" flood-opacity="0.45"/>
+    </filter>
+    <filter id="l-ground" x="-20%" y="-20%" width="140%" height="160%">
+    <feDropShadow dx="0" dy="0.75" stdDeviation="0.75" flood-color="#000" flood-opacity="0.22"/>
+    </filter>
+  </defs>
+  <rect width="1280" height="320" rx="8" fill="#1C1C1C"/>
+  <rect width="1280" height="320" rx="8" fill="url(#bloom)"/>
+  <rect width="1280" height="320" rx="8" fill="url(#bloom2)"/>
+  <rect x="0.5" y="0.5" width="1279" height="319" rx="7.5" fill="none" stroke="#FFF" stroke-opacity="0.08"/>
+  <g transform="translate(104 60)"><g transform="translate(-28.65 -45.84) scale(5.73083)">
+  <g filter="url(#l-ground)">
+  <rect x="6" y="15" width="36" height="27" rx="2" fill="url(#l-body)"/>
+  <path d="M21,15 H27 V23.5 L21,25 Z" fill="url(#l-tape)"/>
+  <rect x="29" y="31" width="9" height="7" rx="1" fill="#E8EEFD"/>
+  <rect x="31" y="33" width="5" height="1" rx="0.5" fill="#4A74E4"/>
+  <rect x="31" y="35" width="3" height="1" rx="0.5" fill="#4A74E4"/>
+  <g filter="url(#l-shadow)">
+  <rect x="5" y="8" width="38" height="10" rx="2" fill="url(#l-lid)"/>
+  <rect x="21" y="8" width="6" height="10" fill="url(#l-tape)"/>
+  </g>
+  </g>
+  </g>
+  <g transform="translate(248.97 -2.23) scale(1.3)"><g fill="#FFFFFF"><path transform="translate(-7.02 100) scale(0.056818 -0.056818)" d="M312.1 349.3V682.2Q363.4 742.7 414.9 802.2Q466.3 861.8 517.9 921.5Q569.5 981.2 621.4 1041.1L1017.3 1490H1342.8L711.4 780H692ZM123.5 0V1490H388.5V1042.6V686V558.7V0ZM1045.2 0 565.8 705.2 726.2 908.4 1352.8 0Z"/><path transform="translate(133.89 100) scale(0.056818 -0.056818)" d="M111.6 0V1056H356.1V825.6H337.2Q366.1 909.8 416.8 965.7Q467.4 1021.6 533.9 1049.5Q600.3 1077.4 673.8 1077.4Q795.6 1077.4 883.9 1007.5Q972.2 937.5 991.8 825.6H959.3Q980.1 901 1030.6 957.6Q1081 1014.2 1153.9 1045.8Q1226.9 1077.4 1313.9 1077.4Q1413.9 1077.4 1494.1 1034Q1574.3 990.6 1620.9 905.9Q1667.6 821.3 1667.6 697V0H1414.8V661Q1414.8 765.3 1357.4 814.2Q1300 863.1 1219.3 863.1Q1155.7 863.1 1109.4 835.8Q1063.1 808.4 1037.8 760.1Q1012.4 711.8 1012.4 648.2V0H766.8V672.6Q766.8 759.3 713 811.2Q659.2 863.1 575.1 863.1Q518.5 863.1 470.4 836.4Q422.4 809.8 393.4 757.9Q364.4 706 364.4 630.3V0Z"/><path transform="translate(234.17 100) scale(0.056818 -0.056818)" d="M111.6 -418V1056H360.4V908.6H363.5Q396.4 965.1 445 1002.5Q493.6 1039.9 554.5 1058.7Q615.4 1077.4 683.4 1077.4Q819.6 1077.4 922.1 1008.1Q1024.6 938.7 1081.9 815Q1139.3 691.4 1139.3 528.7Q1139.3 364.6 1082.5 240.7Q1025.6 116.8 923 47.7Q820.4 -21.4 682 -21.4Q613.3 -21.4 554.1 -1.4Q494.9 18.6 447.5 58.6Q400.1 98.6 367.1 158.6H364.4V-418ZM622.5 189.5Q701.2 189.5 759.7 228.9Q818.2 268.4 851 344.1Q883.8 419.9 883.8 528.7Q883.8 638.2 851 713.6Q818.2 789 759.7 828.4Q701.2 867.8 622.5 867.8Q540.4 867.8 479 825.9Q417.6 783.9 384 707.8Q350.4 631.8 350.4 528.7Q350.4 426.3 384 349.9Q417.6 273.5 479 231.5Q540.4 189.5 622.5 189.5Z"/><path transform="translate(367.19 100) scale(0.056818 -0.056818)" d="M488.1 -21.4Q378.1 -21.4 292.9 26.5Q207.6 74.4 159.6 167.8Q111.6 261.1 111.6 396.4V1056H364.4V436.5Q364.4 320.4 420.5 260.2Q476.6 200.1 577.3 200.1Q643.5 200.1 695.7 227.1Q747.9 254.2 778 311.6Q808.2 369.1 808.2 458.9V1056H1061V0H812.5V268.6H862Q811 128 718.5 53.3Q626 -21.4 488.1 -21.4Z"/></g><g fill="#5F84E6"><path transform="translate(68.38 100) scale(0.056818 -0.056818)" d="M583.6 -24Q428.6 -24 311.1 45.4Q193.6 114.8 128.1 238.8Q62.6 362.8 62.6 526.7Q62.6 691.2 128.1 815.7Q193.6 940.2 311.1 1010.1Q428.6 1080 583.6 1080Q739.6 1080 856.6 1010.1Q973.6 940.2 1039.1 815.7Q1104.6 691.2 1104.6 526.7Q1104.6 362.8 1039.1 238.8Q973.6 114.8 856.6 45.4Q739.6 -24 583.6 -24ZM583.6 186.9Q664.9 186.9 724.4 228Q783.8 269 816.4 345.6Q849 422.1 849 526.7Q849 633 816.4 709.3Q783.8 785.7 724.4 827.4Q664.9 869.1 583.6 869.1Q503.3 869.1 443.3 827.7Q383.4 786.3 350.8 709.6Q318.2 633 318.2 526.7Q318.2 421.5 350.8 345.3Q383.4 269 443 228Q502.7 186.9 583.6 186.9Z"/><path transform="translate(301.67 100) scale(0.056818 -0.056818)" d="M583.6 -24Q428.6 -24 311.1 45.4Q193.6 114.8 128.1 238.8Q62.6 362.8 62.6 526.7Q62.6 691.2 128.1 815.7Q193.6 940.2 311.1 1010.1Q428.6 1080 583.6 1080Q739.6 1080 856.6 1010.1Q973.6 940.2 1039.1 815.7Q1104.6 691.2 1104.6 526.7Q1104.6 362.8 1039.1 238.8Q973.6 114.8 856.6 45.4Q739.6 -24 583.6 -24ZM583.6 186.9Q664.9 186.9 724.4 228Q783.8 269 816.4 345.6Q849 422.1 849 526.7Q849 633 816.4 709.3Q783.8 785.7 724.4 827.4Q664.9 869.1 583.6 869.1Q503.3 869.1 443.3 827.7Q383.4 786.3 350.8 709.6Q318.2 633 318.2 526.7Q318.2 421.5 350.8 345.3Q383.4 269 443 228Q502.7 186.9 583.6 186.9Z"/></g></g>
+  <text x="249.97" y="194.85" fill="#C8C8C8" font-family="'Segoe UI Variable Text', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="23.4">Windows Installer packages from TypeScript</text></g>
+</svg>

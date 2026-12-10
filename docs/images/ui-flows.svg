@@ -1,0 +1,174 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1142 876" width="1142" height="876" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="12">
+  <title>The pages of each dialog set (ui.dialogs)</title>
+  <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#6b7785"/></marker></defs>
+  <rect width="1142" height="876" rx="14" fill="#ffffff"/>
+  <text x="30" y="38" font-size="18" font-weight="700" fill="#1d2733">ui.dialogs: the install wizard of each dialog set</text>
+  <rect x="30" y="58" width="22" height="14" rx="4" fill="#e7f0fa" stroke="#2f6fb3"/>
+  <text x="58" y="69" font-size="11.5" fill="#1d2733">wizard page</text>
+  <rect x="151.1" y="58" width="22" height="14" rx="4" fill="#ffffff" stroke="#2f6fb3" stroke-dasharray="4 3"/>
+  <text x="179.1" y="69" font-size="11.5" fill="#1d2733">only when ui.license is set</text>
+  <rect x="369.79999999999995" y="58" width="22" height="14" rx="4" fill="#f3f5f7" stroke="#9aa5b1"/>
+  <text x="397.79999999999995" y="69" font-size="11.5" fill="#1d2733">the same in every set</text>
+  <rect x="551.9" y="58" width="22" height="14" rx="4" fill="#fdf0e2" stroke="#c8701e"/>
+  <text x="579.9" y="69" font-size="11.5" fill="#1d2733">opened from a page (Browse…, Disk Usage)</text>
+  <rect x="18" y="96" width="1106" height="130" rx="10" fill="#f7f9fb"/>
+  <text x="32" y="156" font-size="15" font-weight="700" fill="#1f3b5c" font-family="Consolas, 'Cascadia Mono', monospace">"simple"</text>
+  <text x="32" y="175" font-size="11.5" fill="#5b6775">license + Install on one page</text>
+  <rect x="190" y="134" width="96" height="44" rx="8" fill="#e7f0fa" stroke="#2f6fb3" stroke-width="1.3"/>
+  <text x="238.0" y="153" text-anchor="middle" font-size="11.5" font-weight="600" fill="#1d2733">Welcome · EULA</text>
+  <text x="238.0" y="168" text-anchor="middle" font-size="9" fill="#5b6775" font-family="Consolas, 'Cascadia Mono', monospace">WelcomeLicenseDlg</text>
+  <rect x="308" y="134" width="96" height="44" rx="8" fill="#f3f5f7" stroke="#9aa5b1" stroke-width="1.3"/>
+  <text x="356.0" y="153" text-anchor="middle" font-size="12.5" font-weight="600" fill="#1d2733">Progress</text>
+  <text x="356.0" y="168" text-anchor="middle" font-size="10" fill="#5b6775" font-family="Consolas, 'Cascadia Mono', monospace">ProgressDlg</text>
+  <path d="M288 156.0 H306" stroke="#6b7785" stroke-width="1.5" marker-end="url(#a)"/>
+  <rect x="426" y="134" width="96" height="44" rx="8" fill="#f3f5f7" stroke="#9aa5b1" stroke-width="1.3"/>
+  <text x="474.0" y="153" text-anchor="middle" font-size="12.5" font-weight="600" fill="#1d2733">Finish</text>
+  <text x="474.0" y="168" text-anchor="middle" font-size="10" fill="#5b6775" font-family="Consolas, 'Cascadia Mono', monospace">ExitDlg</text>
+  <path d="M406 156.0 H424" stroke="#6b7785" stroke-width="1.5" marker-end="url(#a)"/>
+  <text x="190" y="196" font-size="10.5" fill="#5b6775">Install button on the first page; without a license: WelcomeDlg</text>
+  <rect x="18" y="238" width="1106" height="130" rx="10" fill="#ffffff"/>
+  <text x="32" y="298" font-size="15" font-weight="700" fill="#1f3b5c" font-family="Consolas, 'Cascadia Mono', monospace">"folder"</text>
+  <text x="32" y="317" font-size="11.5" fill="#5b6775">choose the folder</text>
+  <rect x="190" y="276" width="96" height="44" rx="8" fill="#e7f0fa" stroke="#2f6fb3" stroke-width="1.3"/>
+  <text x="238.0" y="295" text-anchor="middle" font-size="12.5" font-weight="600" fill="#1d2733">Welcome</text>
+  <text x="238.0" y="310" text-anchor="middle" font-size="10" fill="#5b6775" font-family="Consolas, 'Cascadia Mono', monospace">WelcomeDlg</text>
+  <rect x="308" y="276" width="96" height="44" rx="8" fill="#ffffff" stroke="#2f6fb3" stroke-width="1.3" stroke-dasharray="5 3"/>
+  <text x="356.0" y="295" text-anchor="middle" font-size="12.5" font-weight="600" fill="#1d2733">License</text>
+  <text x="356.0" y="310" text-anchor="middle" font-size="10" fill="#5b6775" font-family="Consolas, 'Cascadia Mono', monospace">LicenseDlg</text>
+  <path d="M288 298.0 H306" stroke="#6b7785" stroke-width="1.5" marker-end="url(#a)"/>
+  <rect x="426" y="276" width="96" height="44" rx="8" fill="#e7f0fa" stroke="#2f6fb3" stroke-width="1.3"/>
+  <text x="474.0" y="295" text-anchor="middle" font-size="12.5" font-weight="600" fill="#1d2733">Folder</text>
+  <text x="474.0" y="310" text-anchor="middle" font-size="10" fill="#5b6775" font-family="Consolas, 'Cascadia Mono', monospace">FolderDlg</text>
+  <path d="M406 298.0 H424" stroke="#6b7785" stroke-width="1.5" marker-end="url(#a)"/>
+  <path d="M474.0 320 V338" stroke="#c8701e" stroke-width="1.2" stroke-dasharray="3 3"/>
+  <rect x="439.0" y="338" width="70" height="22" rx="5" fill="#fdf0e2" stroke="#c8701e"/>
+  <text x="474.0" y="353" text-anchor="middle" font-size="9.5" fill="#6b3a0c" font-family="Consolas, 'Cascadia Mono', monospace">BrowseDlg</text>
+  <rect x="544" y="276" width="96" height="44" rx="8" fill="#e7f0fa" stroke="#2f6fb3" stroke-width="1.3"/>
+  <text x="592.0" y="295" text-anchor="middle" font-size="12.5" font-weight="600" fill="#1d2733">Ready</text>
+  <text x="592.0" y="310" text-anchor="middle" font-size="10" fill="#5b6775" font-family="Consolas, 'Cascadia Mono', monospace">VerifyReadyDlg</text>
+  <path d="M524 298.0 H542" stroke="#6b7785" stroke-width="1.5" marker-end="url(#a)"/>
+  <rect x="662" y="276" width="96" height="44" rx="8" fill="#f3f5f7" stroke="#9aa5b1" stroke-width="1.3"/>
+  <text x="710.0" y="295" text-anchor="middle" font-size="12.5" font-weight="600" fill="#1d2733">Progress</text>
+  <text x="710.0" y="310" text-anchor="middle" font-size="10" fill="#5b6775" font-family="Consolas, 'Cascadia Mono', monospace">ProgressDlg</text>
+  <path d="M642 298.0 H660" stroke="#6b7785" stroke-width="1.5" marker-end="url(#a)"/>
+  <rect x="780" y="276" width="96" height="44" rx="8" fill="#f3f5f7" stroke="#9aa5b1" stroke-width="1.3"/>
+  <text x="828.0" y="295" text-anchor="middle" font-size="12.5" font-weight="600" fill="#1d2733">Finish</text>
+  <text x="828.0" y="310" text-anchor="middle" font-size="10" fill="#5b6775" font-family="Consolas, 'Cascadia Mono', monospace">ExitDlg</text>
+  <path d="M760 298.0 H778" stroke="#6b7785" stroke-width="1.5" marker-end="url(#a)"/>
+  <rect x="18" y="380" width="1106" height="130" rx="10" fill="#f7f9fb"/>
+  <text x="32" y="440" font-size="15" font-weight="700" fill="#1f3b5c" font-family="Consolas, 'Cascadia Mono', monospace">"features"</text>
+  <text x="32" y="459" font-size="11.5" fill="#5b6775">choose features</text>
+  <rect x="190" y="418" width="96" height="44" rx="8" fill="#e7f0fa" stroke="#2f6fb3" stroke-width="1.3"/>
+  <text x="238.0" y="437" text-anchor="middle" font-size="12.5" font-weight="600" fill="#1d2733">Welcome</text>
+  <text x="238.0" y="452" text-anchor="middle" font-size="10" fill="#5b6775" font-family="Consolas, 'Cascadia Mono', monospace">WelcomeDlg</text>
+  <rect x="308" y="418" width="96" height="44" rx="8" fill="#ffffff" stroke="#2f6fb3" stroke-width="1.3" stroke-dasharray="5 3"/>
+  <text x="356.0" y="437" text-anchor="middle" font-size="12.5" font-weight="600" fill="#1d2733">License</text>
+  <text x="356.0" y="452" text-anchor="middle" font-size="10" fill="#5b6775" font-family="Consolas, 'Cascadia Mono', monospace">LicenseDlg</text>
+  <path d="M288 440.0 H306" stroke="#6b7785" stroke-width="1.5" marker-end="url(#a)"/>
+  <rect x="426" y="418" width="96" height="44" rx="8" fill="#e7f0fa" stroke="#2f6fb3" stroke-width="1.3"/>
+  <text x="474.0" y="437" text-anchor="middle" font-size="12.5" font-weight="600" fill="#1d2733">Features</text>
+  <text x="474.0" y="452" text-anchor="middle" font-size="10" fill="#5b6775" font-family="Consolas, 'Cascadia Mono', monospace">CustomizeDlg</text>
+  <path d="M406 440.0 H424" stroke="#6b7785" stroke-width="1.5" marker-end="url(#a)"/>
+  <path d="M436.0 462 V480" stroke="#c8701e" stroke-width="1.2" stroke-dasharray="3 3"/>
+  <rect x="401.0" y="480" width="70" height="22" rx="5" fill="#fdf0e2" stroke="#c8701e"/>
+  <text x="436.0" y="495" text-anchor="middle" font-size="9.5" fill="#6b3a0c" font-family="Consolas, 'Cascadia Mono', monospace">BrowseDlg</text>
+  <path d="M512.0 462 V480" stroke="#c8701e" stroke-width="1.2" stroke-dasharray="3 3"/>
+  <rect x="477.0" y="480" width="70" height="22" rx="5" fill="#fdf0e2" stroke="#c8701e"/>
+  <text x="512.0" y="495" text-anchor="middle" font-size="9.5" fill="#6b3a0c" font-family="Consolas, 'Cascadia Mono', monospace">DiskCostDlg</text>
+  <rect x="544" y="418" width="96" height="44" rx="8" fill="#e7f0fa" stroke="#2f6fb3" stroke-width="1.3"/>
+  <text x="592.0" y="437" text-anchor="middle" font-size="12.5" font-weight="600" fill="#1d2733">Ready</text>
+  <text x="592.0" y="452" text-anchor="middle" font-size="10" fill="#5b6775" font-family="Consolas, 'Cascadia Mono', monospace">VerifyReadyDlg</text>
+  <path d="M524 440.0 H542" stroke="#6b7785" stroke-width="1.5" marker-end="url(#a)"/>
+  <rect x="662" y="418" width="96" height="44" rx="8" fill="#f3f5f7" stroke="#9aa5b1" stroke-width="1.3"/>
+  <text x="710.0" y="437" text-anchor="middle" font-size="12.5" font-weight="600" fill="#1d2733">Progress</text>
+  <text x="710.0" y="452" text-anchor="middle" font-size="10" fill="#5b6775" font-family="Consolas, 'Cascadia Mono', monospace">ProgressDlg</text>
+  <path d="M642 440.0 H660" stroke="#6b7785" stroke-width="1.5" marker-end="url(#a)"/>
+  <rect x="780" y="418" width="96" height="44" rx="8" fill="#f3f5f7" stroke="#9aa5b1" stroke-width="1.3"/>
+  <text x="828.0" y="437" text-anchor="middle" font-size="12.5" font-weight="600" fill="#1d2733">Finish</text>
+  <text x="828.0" y="452" text-anchor="middle" font-size="10" fill="#5b6775" font-family="Consolas, 'Cascadia Mono', monospace">ExitDlg</text>
+  <path d="M760 440.0 H778" stroke="#6b7785" stroke-width="1.5" marker-end="url(#a)"/>
+  <rect x="18" y="522" width="1106" height="130" rx="10" fill="#ffffff"/>
+  <text x="32" y="582" font-size="15" font-weight="700" fill="#1f3b5c" font-family="Consolas, 'Cascadia Mono', monospace">"setupType"</text>
+  <text x="32" y="601" font-size="11.5" fill="#5b6775">Typical / Custom / Complete</text>
+  <rect x="190" y="560" width="96" height="44" rx="8" fill="#e7f0fa" stroke="#2f6fb3" stroke-width="1.3"/>
+  <text x="238.0" y="579" text-anchor="middle" font-size="12.5" font-weight="600" fill="#1d2733">Welcome</text>
+  <text x="238.0" y="594" text-anchor="middle" font-size="10" fill="#5b6775" font-family="Consolas, 'Cascadia Mono', monospace">WelcomeDlg</text>
+  <rect x="308" y="560" width="96" height="44" rx="8" fill="#ffffff" stroke="#2f6fb3" stroke-width="1.3" stroke-dasharray="5 3"/>
+  <text x="356.0" y="579" text-anchor="middle" font-size="12.5" font-weight="600" fill="#1d2733">License</text>
+  <text x="356.0" y="594" text-anchor="middle" font-size="10" fill="#5b6775" font-family="Consolas, 'Cascadia Mono', monospace">LicenseDlg</text>
+  <path d="M288 582.0 H306" stroke="#6b7785" stroke-width="1.5" marker-end="url(#a)"/>
+  <rect x="426" y="560" width="96" height="44" rx="8" fill="#e7f0fa" stroke="#2f6fb3" stroke-width="1.3"/>
+  <text x="474.0" y="579" text-anchor="middle" font-size="12.5" font-weight="600" fill="#1d2733">Setup type</text>
+  <text x="474.0" y="594" text-anchor="middle" font-size="10" fill="#5b6775" font-family="Consolas, 'Cascadia Mono', monospace">SetupTypeDlg</text>
+  <path d="M406 582.0 H424" stroke="#6b7785" stroke-width="1.5" marker-end="url(#a)"/>
+  <rect x="544" y="560" width="96" height="44" rx="8" fill="#e7f0fa" stroke="#2f6fb3" stroke-width="1.3"/>
+  <text x="592.0" y="579" text-anchor="middle" font-size="12.5" font-weight="600" fill="#1d2733">Features</text>
+  <text x="592.0" y="594" text-anchor="middle" font-size="10" fill="#5b6775" font-family="Consolas, 'Cascadia Mono', monospace">CustomizeDlg</text>
+  <path d="M524 582.0 H542" stroke="#6b7785" stroke-width="1.5" marker-end="url(#a)"/>
+  <path d="M554.0 604 V622" stroke="#c8701e" stroke-width="1.2" stroke-dasharray="3 3"/>
+  <rect x="519.0" y="622" width="70" height="22" rx="5" fill="#fdf0e2" stroke="#c8701e"/>
+  <text x="554.0" y="637" text-anchor="middle" font-size="9.5" fill="#6b3a0c" font-family="Consolas, 'Cascadia Mono', monospace">BrowseDlg</text>
+  <path d="M630.0 604 V622" stroke="#c8701e" stroke-width="1.2" stroke-dasharray="3 3"/>
+  <rect x="595.0" y="622" width="70" height="22" rx="5" fill="#fdf0e2" stroke="#c8701e"/>
+  <text x="630.0" y="637" text-anchor="middle" font-size="9.5" fill="#6b3a0c" font-family="Consolas, 'Cascadia Mono', monospace">DiskCostDlg</text>
+  <rect x="662" y="560" width="96" height="44" rx="8" fill="#e7f0fa" stroke="#2f6fb3" stroke-width="1.3"/>
+  <text x="710.0" y="579" text-anchor="middle" font-size="12.5" font-weight="600" fill="#1d2733">Ready</text>
+  <text x="710.0" y="594" text-anchor="middle" font-size="10" fill="#5b6775" font-family="Consolas, 'Cascadia Mono', monospace">VerifyReadyDlg</text>
+  <path d="M642 582.0 H660" stroke="#6b7785" stroke-width="1.5" marker-end="url(#a)"/>
+  <rect x="780" y="560" width="96" height="44" rx="8" fill="#f3f5f7" stroke="#9aa5b1" stroke-width="1.3"/>
+  <text x="828.0" y="579" text-anchor="middle" font-size="12.5" font-weight="600" fill="#1d2733">Progress</text>
+  <text x="828.0" y="594" text-anchor="middle" font-size="10" fill="#5b6775" font-family="Consolas, 'Cascadia Mono', monospace">ProgressDlg</text>
+  <path d="M760 582.0 H778" stroke="#6b7785" stroke-width="1.5" marker-end="url(#a)"/>
+  <rect x="898" y="560" width="96" height="44" rx="8" fill="#f3f5f7" stroke="#9aa5b1" stroke-width="1.3"/>
+  <text x="946.0" y="579" text-anchor="middle" font-size="12.5" font-weight="600" fill="#1d2733">Finish</text>
+  <text x="946.0" y="594" text-anchor="middle" font-size="10" fill="#5b6775" font-family="Consolas, 'Cascadia Mono', monospace">ExitDlg</text>
+  <path d="M878 582.0 H896" stroke="#6b7785" stroke-width="1.5" marker-end="url(#a)"/>
+  <path d="M474.0 560 C474.0 526, 710.0 526, 710.0 558" fill="none" stroke="#2e8b6e" stroke-width="1.5" marker-end="url(#a)"/>
+  <text x="592.0" y="530" text-anchor="middle" font-size="10.5" fill="#2e8b6e" font-weight="600">Typical / Complete</text>
+  <text x="533.0" y="555" text-anchor="middle" font-size="10.5" fill="#2e8b6e" font-weight="600">Custom</text>
+  <rect x="18" y="664" width="1106" height="130" rx="10" fill="#f7f9fb"/>
+  <text x="32" y="724" font-size="15" font-weight="700" fill="#1f3b5c" font-family="Consolas, 'Cascadia Mono', monospace">"scope"</text>
+  <text x="32" y="743" font-size="11.5" fill="#5b6775">per-user or per-machine</text>
+  <rect x="190" y="702" width="96" height="44" rx="8" fill="#e7f0fa" stroke="#2f6fb3" stroke-width="1.3"/>
+  <text x="238.0" y="721" text-anchor="middle" font-size="12.5" font-weight="600" fill="#1d2733">Welcome</text>
+  <text x="238.0" y="736" text-anchor="middle" font-size="10" fill="#5b6775" font-family="Consolas, 'Cascadia Mono', monospace">WelcomeDlg</text>
+  <rect x="308" y="702" width="96" height="44" rx="8" fill="#ffffff" stroke="#2f6fb3" stroke-width="1.3" stroke-dasharray="5 3"/>
+  <text x="356.0" y="721" text-anchor="middle" font-size="12.5" font-weight="600" fill="#1d2733">License</text>
+  <text x="356.0" y="736" text-anchor="middle" font-size="10" fill="#5b6775" font-family="Consolas, 'Cascadia Mono', monospace">LicenseDlg</text>
+  <path d="M288 724.0 H306" stroke="#6b7785" stroke-width="1.5" marker-end="url(#a)"/>
+  <rect x="426" y="702" width="96" height="44" rx="8" fill="#e7f0fa" stroke="#2f6fb3" stroke-width="1.3"/>
+  <text x="474.0" y="721" text-anchor="middle" font-size="12.5" font-weight="600" fill="#1d2733">Scope</text>
+  <text x="474.0" y="736" text-anchor="middle" font-size="10" fill="#5b6775" font-family="Consolas, 'Cascadia Mono', monospace">ScopeDlg</text>
+  <path d="M406 724.0 H424" stroke="#6b7785" stroke-width="1.5" marker-end="url(#a)"/>
+  <rect x="544" y="702" width="96" height="44" rx="8" fill="#e7f0fa" stroke="#2f6fb3" stroke-width="1.3"/>
+  <text x="592.0" y="721" text-anchor="middle" font-size="12.5" font-weight="600" fill="#1d2733">Folder</text>
+  <text x="592.0" y="736" text-anchor="middle" font-size="10" fill="#5b6775" font-family="Consolas, 'Cascadia Mono', monospace">FolderDlg</text>
+  <path d="M524 724.0 H542" stroke="#6b7785" stroke-width="1.5" marker-end="url(#a)"/>
+  <path d="M592.0 746 V764" stroke="#c8701e" stroke-width="1.2" stroke-dasharray="3 3"/>
+  <rect x="557.0" y="764" width="70" height="22" rx="5" fill="#fdf0e2" stroke="#c8701e"/>
+  <text x="592.0" y="779" text-anchor="middle" font-size="9.5" fill="#6b3a0c" font-family="Consolas, 'Cascadia Mono', monospace">BrowseDlg</text>
+  <rect x="662" y="702" width="96" height="44" rx="8" fill="#e7f0fa" stroke="#2f6fb3" stroke-width="1.3"/>
+  <text x="710.0" y="721" text-anchor="middle" font-size="12.5" font-weight="600" fill="#1d2733">Features</text>
+  <text x="710.0" y="736" text-anchor="middle" font-size="10" fill="#5b6775" font-family="Consolas, 'Cascadia Mono', monospace">CustomizeDlg</text>
+  <path d="M642 724.0 H660" stroke="#6b7785" stroke-width="1.5" marker-end="url(#a)"/>
+  <path d="M672.0 746 V764" stroke="#c8701e" stroke-width="1.2" stroke-dasharray="3 3"/>
+  <rect x="637.0" y="764" width="70" height="22" rx="5" fill="#fdf0e2" stroke="#c8701e"/>
+  <text x="672.0" y="779" text-anchor="middle" font-size="9.5" fill="#6b3a0c" font-family="Consolas, 'Cascadia Mono', monospace">BrowseDlg</text>
+  <path d="M748.0 746 V764" stroke="#c8701e" stroke-width="1.2" stroke-dasharray="3 3"/>
+  <rect x="713.0" y="764" width="70" height="22" rx="5" fill="#fdf0e2" stroke="#c8701e"/>
+  <text x="748.0" y="779" text-anchor="middle" font-size="9.5" fill="#6b3a0c" font-family="Consolas, 'Cascadia Mono', monospace">DiskCostDlg</text>
+  <rect x="780" y="702" width="96" height="44" rx="8" fill="#e7f0fa" stroke="#2f6fb3" stroke-width="1.3"/>
+  <text x="828.0" y="721" text-anchor="middle" font-size="12.5" font-weight="600" fill="#1d2733">Ready</text>
+  <text x="828.0" y="736" text-anchor="middle" font-size="10" fill="#5b6775" font-family="Consolas, 'Cascadia Mono', monospace">VerifyReadyDlg</text>
+  <path d="M760 724.0 H778" stroke="#6b7785" stroke-width="1.5" marker-end="url(#a)"/>
+  <rect x="898" y="702" width="96" height="44" rx="8" fill="#f3f5f7" stroke="#9aa5b1" stroke-width="1.3"/>
+  <text x="946.0" y="721" text-anchor="middle" font-size="12.5" font-weight="600" fill="#1d2733">Progress</text>
+  <text x="946.0" y="736" text-anchor="middle" font-size="10" fill="#5b6775" font-family="Consolas, 'Cascadia Mono', monospace">ProgressDlg</text>
+  <path d="M878 724.0 H896" stroke="#6b7785" stroke-width="1.5" marker-end="url(#a)"/>
+  <rect x="1016" y="702" width="96" height="44" rx="8" fill="#f3f5f7" stroke="#9aa5b1" stroke-width="1.3"/>
+  <text x="1064.0" y="721" text-anchor="middle" font-size="12.5" font-weight="600" fill="#1d2733">Finish</text>
+  <text x="1064.0" y="736" text-anchor="middle" font-size="10" fill="#5b6775" font-family="Consolas, 'Cascadia Mono', monospace">ExitDlg</text>
+  <path d="M996 724.0 H1014" stroke="#6b7785" stroke-width="1.5" marker-end="url(#a)"/>
+  <text x="32" y="824" font-size="12" fill="#1d2733"><tspan font-weight="600">Every set also has: </tspan>maintenance (MaintenanceWelcomeDlg → MaintenanceTypeDlg → VerifyReadyDlg), ResumeDlg, PrepareDlg, UserExitDlg, FatalErrorDlg,</text>
+  <text x="32" y="842" font-size="12" fill="#1d2733">CancelDlg, ErrorDlg, FilesInUse, MsiRMFilesInUse, WaitForCostingDlg, DiskCostDlg, OutOfDiskDlg and OutOfRbDiskDlg. Change (maintenance) needs a feature tree set.</text>
+</svg>

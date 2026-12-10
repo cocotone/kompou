@@ -1,0 +1,41 @@
+# Diagnostic codes that no test triggers, and why. Every other code that kompou reports must appear in
+# a test under tests/ (an `// expect:` line, a PASS_REGULAR_EXPRESSION, a test script).
+# tests/diagnostics-coverage.cmake (ctest diagnostics.coverage) enforces this both ways: a code that
+# is neither tested nor listed here fails, and so does a listed code that has a test or is gone.
+#
+# Format: one code per line, then the reason.
+
+# The system or the machine
+KOMPOU0001  CreatePipe fails only when the system is out of resources.
+KOMPOU0203  esbuild is found next to kompou.exe, on PATH or in node_modules; a test machine always has one.
+KOMPOU0211  needs a valid CA host DLL whose resources cannot be updated (a DLL that is not valid is KOMPOU0212).
+KOMPOU3000  a Windows Installer database call fails after every check passed.
+KOMPOU3002  Windows Installer refuses a row after every check passed.
+KOMPOU4003  the cabinet library cannot start (out of memory or disk space).
+KOMPOU4004  the cabinet library cannot add a file that every check found readable.
+KOMPOU4005  writing the cabinet fails (disk full).
+KOMPOU5002  darice.cub is not installed; the test machines have the Windows SDK.
+
+# Sizes a test cannot produce
+KOMPOU1045  a file larger than 2 GB.
+KOMPOU1505  more than 32767 cabinets.
+KOMPOU4001  more than 65535 files in one cabinet; the cabinet plan splits them before.
+KOMPOU4002  a cabinet path longer than 256 characters.
+KOMPOU4006  more than 2 GB of embedded cabinets.
+
+# Checked again after the definition reader rejected the value
+KOMPOU1012  directory ids are object keys: a TypeScript object cannot repeat one, a .json definition that does is KOMPOU0100.
+KOMPOU1021  feature ids are object keys (see KOMPOU1012).
+KOMPOU1032  component ids are object keys (see KOMPOU1012).
+KOMPOU1302  custom action ids are object keys (see KOMPOU1012).
+KOMPOU1024  features.X.display is checked when the definition is read (KOMPOU0105).
+KOMPOU1090  majorUpgrade.schedule is checked when the definition is read (KOMPOU0105).
+KOMPOU1303  customActions.X.execute is checked when the definition is read (KOMPOU0105).
+KOMPOU1500  media.compression is checked when the definition is read (KOMPOU0105).
+KOMPOU1308  a sequence entry without after, before or sequence is KOMPOU0140.
+KOMPOU1406  a sequence entry without after, before or sequence is KOMPOU0140.
+
+# Internal errors (bugs in kompou)
+KOMPOU2001  kompou asks for a table that is not in its schema.
+KOMPOU9000  an unexpected exception.
+KOMPOU9001  kompou writes a column that its table does not have.

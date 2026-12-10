@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 400" width="960" height="400" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="13">
+  <title>Localization: one definition, a strings file per culture, one package per language</title>
+  <style>
+    text { white-space: pre; }
+    .n { font-size: 14px; font-weight: 600; fill: #1d2733; }
+    .s { font-size: 11.5px; fill: #5b6775; }
+    .c { font-family: Consolas, 'Cascadia Mono', monospace; font-size: 12px; fill: #1d2733; }
+    .cw { font-family: Consolas, 'Cascadia Mono', monospace; font-size: 12px; fill: #ffffff; }
+    .h { font-size: 13px; font-weight: 700; fill: #1d2733; }
+    .k { font-size: 11px; font-weight: 700; fill: #5b6775; letter-spacing: 0.06em; }
+    .line { fill: none; stroke: #6b7785; stroke-width: 1.6; }
+    .dash { fill: none; stroke: #6b7785; stroke-width: 1.4; stroke-dasharray: 5 4; }
+  </style>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#6b7785"/>
+    </marker>
+  </defs>
+  <rect width="960" height="400" rx="14" fill="#ffffff"/>
+  <text x="30" y="38" font-size="18" font-weight="700" fill="#1d2733">One definition, one package per language</text>
+  <path d="M30 80 h172 l18 18 v94 h-190 z" fill="#f3f5f7" stroke="#9aa5b1" stroke-width="1.4"/>
+  <path d="M202 80 v18 h18" fill="none" stroke="#9aa5b1" stroke-width="1.4"/>
+  <text class="n" x="42" y="104">installer.ts</text>
+  <text class="s" x="42" y="123">one definition</text>
+  <text class="c" x="42" y="138">name: loc("ProductName")</text>
+  <text class="c" x="42" y="153">ui: { dialogs: "folder" }</text>
+  <path d="M30 212 h172 l18 18 v94 h-190 z" fill="#f3f5f7" stroke="#9aa5b1" stroke-width="1.4"/>
+  <path d="M202 212 v18 h18" fill="none" stroke="#9aa5b1" stroke-width="1.4"/>
+  <text class="n" x="42" y="236">strings/&lt;culture&gt;.json</text>
+  <text class="s" x="42" y="255">your texts by id;</text>
+  <text class="s" x="42" y="270">for cultures other than</text>
+  <text class="s" x="42" y="285">en/ja also every dialog</text>
+  <text class="s" x="42" y="300">text (kompou strings)</text>
+  <rect x="290" y="130" width="220" height="140" rx="10" fill="#e3f4ee" stroke="#2e8b6e" stroke-width="1.4"/>
+  <text class="n" x="304" y="156">kompou build</text>
+  <text class="c" x="304" y="176">--culture en-US,ja-JP,de-DE</text>
+  <text class="s" x="304" y="191"></text>
+  <text class="s" x="304" y="206">per culture: ProductLanguage</text>
+  <text class="s" x="304" y="221">(LCID) and the code page,</text>
+  <text class="s" x="304" y="236">loc() ids from its strings</text>
+  <text class="s" x="304" y="251">file, dialog texts built in</text>
+  <text class="s" x="304" y="266">for en and ja</text>
+  <path d="M600 72 h182 l18 18 v58 h-200 z" fill="#f3f5f7" stroke="#9aa5b1" stroke-width="1.4"/>
+  <path d="M782 72 v18 h18" fill="none" stroke="#9aa5b1" stroke-width="1.4"/>
+  <text class="n" x="612" y="96">installer-en-US.msi</text>
+  <text class="s" x="612" y="115">1033, code page 1252</text>
+  <path d="M600 170 h182 l18 18 v58 h-200 z" fill="#f3f5f7" stroke="#9aa5b1" stroke-width="1.4"/>
+  <path d="M782 170 v18 h18" fill="none" stroke="#9aa5b1" stroke-width="1.4"/>
+  <text class="n" x="612" y="194">installer-ja-JP.msi</text>
+  <text class="s" x="612" y="213">1041, code page 932</text>
+  <path d="M600 268 h182 l18 18 v58 h-200 z" fill="#f3f5f7" stroke="#9aa5b1" stroke-width="1.4"/>
+  <path d="M782 268 v18 h18" fill="none" stroke="#9aa5b1" stroke-width="1.4"/>
+  <text class="n" x="612" y="292">installer-de-DE.msi</text>
+  <text class="s" x="612" y="311">1031, code page 1252</text>
+  <g class="line" marker-end="url(#a)">
+    <path d="M220 136 H255 V180 H288"/>
+    <path d="M220 268 H255 V220 H288"/>
+    <path d="M510 200 H550 V110 H598"/>
+    <path d="M510 200 H550 V208 H598"/>
+    <path d="M510 200 H550 V306 H598"/>
+  </g>
+  <rect x="830" y="72" width="100" height="272" rx="10" fill="#f3f5f7" stroke="#9aa5b1" stroke-width="1.4"/>
+  <text class="s" x="844" y="112">one package</text>
+  <text class="s" x="844" y="127">per language:</text>
+  <text class="s" x="844" y="142">no transforms,</text>
+  <text class="s" x="844" y="157">no language</text>
+  <text class="s" x="844" y="172">switch at</text>
+  <text class="s" x="844" y="187">install time</text>
+  <text class="s" x="30" y="368">Paths in the definition may contain {culture} (license/{culture}.rtf); without --culture the build uses product.language, else en-US.</text>
+
+</svg>

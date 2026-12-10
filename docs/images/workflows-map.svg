@@ -1,0 +1,157 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 744" width="1100" height="744" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="13">
+  <title>The GitHub Actions workflows of Kompou: what each one checks or makes, and where the release files go</title>
+  <style>
+    text { white-space: pre; }
+    .t { font-size: 18px; font-weight: 700; fill: #1d2733; }
+    .sub { font-size: 12px; fill: #5b6775; }
+    .k { font-size: 11px; font-weight: 700; fill: #5b6775; letter-spacing: 0.06em; }
+    .n { font-size: 14px; font-weight: 700; fill: #1d2733; }
+    .s { font-size: 11.5px; fill: #5b6775; }
+    .b { font-size: 12px; fill: #1d2733; }
+    .c { font-size: 11.5px; fill: #1f3b5c; font-family: Consolas, 'Cascadia Mono', monospace; }
+    .l { fill: none; stroke: #6b7785; stroke-width: 1.6; }
+    .d { fill: none; stroke: #6b7785; stroke-width: 1.4; stroke-dasharray: 5 4; }
+    .lbl { font-size: 11px; fill: #5b6775; font-style: italic; }
+    .sep { stroke: #cfe0f2; stroke-width: 1; }
+  </style>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="#6b7785"/>
+    </marker>
+  </defs>
+  <rect width="1100" height="744" rx="14" fill="#ffffff"/>
+  <text class="t" x="30" y="38">The GitHub Actions workflows</text>
+  <text class="sub" x="30" y="60">Each one runs only when started by hand: Actions tab → the workflow → Run workflow. Pushes, pull requests and tags start none of them.</text>
+
+  <text class="k" x="30" y="96">TEST · ANY BRANCH · ARTIFACTS ONLY</text>
+  <text class="k" x="400" y="96">RELEASE · WRITES TO THE GITHUB RELEASE</text>
+  <text class="k" x="800" y="96">WHAT USERS GET</text>
+
+  <!-- test workflows -->
+  <rect x="30" y="108" width="330" height="172" rx="10" fill="#e7f0fa" stroke="#2f6fb3" stroke-width="1.4"/>
+  <text class="n" x="46" y="134">ci.yml</text>
+  <text class="s" x="46" y="152">CI · the Windows build</text>
+  <text class="b" x="46" y="176">build: x64, x86 and ARM64; unit and sample tests,</text>
+  <text class="b" x="46" y="194">  ICE validation, install round trips</text>
+  <text class="b" x="46" y="212">arm64: the ARM64 kompou.exe on an Arm64 runner</text>
+  <text class="b" x="46" y="230">lifecycle: Server 2022 / 2025, Windows 11 Arm64</text>
+  <text class="b" x="46" y="248">ui-walk: clicks through the installer dialogs</text>
+  <text class="s" x="46" y="268">artifacts: kompou-x64, release-zips (not published)</text>
+
+  <rect x="30" y="296" width="330" height="150" rx="10" fill="#e7f0fa" stroke="#2f6fb3" stroke-width="1.4"/>
+  <text class="n" x="46" y="322">porting.yml</text>
+  <text class="s" x="46" y="340">Porting · the macOS and Linux builds and tests</text>
+  <text class="b" x="46" y="364">build: linux-rust (x64, arm64), linux-gnome;</text>
+  <text class="b" x="46" y="382">  macos-universal, macos-gnome (input macos)</text>
+  <text class="b" x="46" y="400">linux-musl: the static Linux build, in Alpine</text>
+  <text class="b" x="46" y="418">windows: tables, code pages, PE, SDDL and fonts</text>
+  <text class="s" x="46" y="436">  against Windows (input font-tables)</text>
+
+  <rect x="30" y="462" width="330" height="150" rx="10" fill="#e7f0fa" stroke="#2f6fb3" stroke-width="1.4"/>
+  <text class="n" x="46" y="488">porting-cross.yml</text>
+  <text class="s" x="46" y="506">Porting cross test · the same results on every OS</text>
+  <text class="c" x="46" y="530">windows → porting → windows-check</text>
+  <text class="b" x="46" y="550">every definition built on Windows and Linux</text>
+  <text class="b" x="46" y="568">  (and macOS): the same tables, the same packages;</text>
+  <text class="b" x="46" y="586">  msi.dll reads, validates and installs theirs</text>
+  <text class="s" x="46" y="604">  (porting/README.md)</text>
+
+  <rect x="30" y="628" width="330" height="96" rx="10" fill="#f3f5f7" stroke="#9aa5b1" stroke-width="1.2"/>
+  <text class="s" x="46" y="652">The test workflows run on the branch picked in</text>
+  <text class="s" x="46" y="670">"Use workflow from". The release-&lt;os&gt; workflows</text>
+  <text class="s" x="46" y="688">refuse anything but main: main's workflow file</text>
+  <text class="s" x="46" y="706">builds the tag's code, and only it gets the secrets.</text>
+
+  <!-- release workflows -->
+  <rect x="400" y="108" width="330" height="130" rx="10" fill="#fdf0e2" stroke="#c8701e" stroke-width="1.4"/>
+  <text class="n" x="416" y="134">release.yml</text>
+  <text class="s" x="416" y="152">Release · any branch, with the version</text>
+  <text class="b" x="416" y="176">builds and tests on Windows (x64, x86, ARM64)</text>
+  <text class="b" x="416" y="194">creates the tag v&lt;version&gt; on the built commit,</text>
+  <text class="b" x="416" y="212">  and the release with the three zips, not signed</text>
+  <text class="s" x="416" y="230">optional: push the tag yourself instead</text>
+
+  <path class="l" d="M565 238 V254 H382 V538"/>
+  <text class="lbl" x="574" y="252">the tag v&lt;version&gt;</text>
+  <g class="l" marker-end="url(#a)">
+    <path d="M382 318 H398"/>
+    <path d="M382 428 H398"/>
+    <path d="M382 538 H398"/>
+  </g>
+
+  <rect x="400" y="270" width="330" height="96" rx="10" fill="#fdf0e2" stroke="#c8701e" stroke-width="1.4"/>
+  <text class="n" x="416" y="294">release-windows.yml</text>
+  <text class="s" x="416" y="312">Release (Windows) · from main, with the tag</text>
+  <text class="b" x="416" y="334">signs kompou.exe and kompou-gui.exe (Authenticode)</text>
+  <text class="b" x="416" y="352">replaces the zips and SHA256SUMS.txt</text>
+
+  <rect x="400" y="380" width="330" height="96" rx="10" fill="#fdf0e2" stroke="#c8701e" stroke-width="1.4"/>
+  <text class="n" x="416" y="404">release-macos.yml</text>
+  <text class="s" x="416" y="422">Release (macOS) · from main, with the tag</text>
+  <text class="b" x="416" y="444">signs with the Developer ID, notarizes</text>
+  <text class="b" x="416" y="462">adds the macOS zip and SHA256SUMS-macos.txt</text>
+
+  <rect x="400" y="490" width="330" height="96" rx="10" fill="#fdf0e2" stroke="#c8701e" stroke-width="1.4"/>
+  <text class="n" x="416" y="514">release-linux.yml</text>
+  <text class="s" x="416" y="532">Release (Linux) · from main, with the tag</text>
+  <text class="b" x="416" y="554">static, -gui and .deb packages; GPG .asc</text>
+  <text class="b" x="416" y="572">adds them and SHA256SUMS-linux.txt</text>
+
+  <rect x="400" y="628" width="330" height="96" rx="10" fill="#f3f5f7" stroke="#9aa5b1" stroke-width="1.4"/>
+  <text class="n" x="416" y="652">release-cahosts.yml</text>
+  <text class="s" x="416" y="670">called first by release-macos and release-linux</text>
+  <text class="b" x="416" y="692">the CA hosts x64, x86, ARM64 (MSVC), which the</text>
+  <text class="b" x="416" y="710">  packages embed; the tables checked against Windows</text>
+
+  <path class="d" d="M565 586 V626" marker-end="url(#a)"/>
+  <path class="d" d="M730 458 H752 V676 H732" marker-end="url(#a)"/>
+  <text class="lbl" x="574" y="612">calls</text>
+  <text class="lbl" x="758" y="612">calls</text>
+
+  <!-- the GitHub release -->
+  <rect x="800" y="108" width="270" height="478" rx="10" fill="#f3f8fd" stroke="#2f6fb3" stroke-width="1.4"/>
+  <text class="n" x="816" y="134">GitHub release v&lt;version&gt;</text>
+  <text class="s" x="816" y="152">made by release.yml, or else by the first</text>
+  <text class="s" x="816" y="168">release-&lt;os&gt; to finish (generated notes)</text>
+  <text class="s" x="816" y="194">The newest release is "latest": what the</text>
+  <text class="s" x="816" y="210">install scripts take when no version is given.</text>
+
+  <line class="sep" x1="812" y1="262" x2="1058" y2="262"/>
+  <text class="k" x="816" y="284">WINDOWS</text>
+  <text class="c" x="816" y="304">kompou-&lt;v&gt;-win-x64.zip, -x86, -arm64</text>
+  <text class="c" x="816" y="322">SHA256SUMS.txt</text>
+  <text class="s" x="816" y="342">signed once release-windows.yml has run</text>
+
+  <line class="sep" x1="812" y1="372" x2="1058" y2="372"/>
+  <text class="k" x="816" y="394">MACOS</text>
+  <text class="c" x="816" y="414">kompou-&lt;v&gt;-macos-universal.zip</text>
+  <text class="c" x="816" y="432">SHA256SUMS-macos.txt</text>
+
+  <line class="sep" x1="812" y1="482" x2="1058" y2="482"/>
+  <text class="k" x="816" y="504">LINUX</text>
+  <text class="c" x="816" y="522">kompou-&lt;v&gt;-linux-&lt;cpu&gt;.tar.gz</text>
+  <text class="c" x="816" y="538">kompou-&lt;v&gt;-linux-&lt;cpu&gt;-gui.tar.gz</text>
+  <text class="c" x="816" y="554">kompou_&lt;v&gt;_&lt;amd64|arm64&gt;.deb</text>
+  <text class="c" x="816" y="570">SHA256SUMS-linux.txt (+ .asc)</text>
+
+  <g class="l" marker-end="url(#a)">
+    <path d="M730 180 H798"/>
+    <path d="M730 318 H798"/>
+    <path d="M730 428 H798"/>
+  </g>
+  <path d="M730 538 H798" fill="none" stroke="#ffffff" stroke-width="6"/>
+  <path class="l" d="M730 538 H798" marker-end="url(#a)"/>
+  <text class="lbl" x="744" y="174">creates</text>
+  <text class="lbl" x="742" y="312">replaces</text>
+  <text class="lbl" x="752" y="422">adds</text>
+  <text class="lbl" x="764" y="532">adds</text>
+
+  <!-- install scripts -->
+  <rect x="800" y="628" width="270" height="96" rx="10" fill="#e3f4ee" stroke="#2e8b6e" stroke-width="1.4"/>
+  <text class="n" x="816" y="652">install.sh · install.ps1</text>
+  <text class="s" x="816" y="670">take the package for the system from the</text>
+  <text class="s" x="816" y="688">release, check it against its SHA256SUMS,</text>
+  <text class="s" x="816" y="706">and put kompou on PATH (install.md)</text>
+  <path class="l" d="M935 586 V626" marker-end="url(#a)"/>
+  <text class="lbl" x="944" y="612">download</text>
+</svg>

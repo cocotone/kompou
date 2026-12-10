@@ -1,0 +1,114 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 640" width="1100" height="640" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="13">
+  <title>The jobs of porting.yml and porting-cross.yml: the macOS and Linux builds, and the same results on every OS</title>
+  <style>
+    text { white-space: pre; }
+    .t { font-size: 18px; font-weight: 700; fill: #1d2733; }
+    .sub { font-size: 12px; fill: #5b6775; }
+    .h { font-size: 12px; font-weight: 700; fill: #5b6775; }
+    .n { font-size: 13.5px; font-weight: 700; fill: #1d2733; }
+    .s { font-size: 11.5px; fill: #5b6775; }
+    .b { font-size: 12px; fill: #1d2733; }
+    .w { font-size: 15px; font-weight: 700; fill: #ffffff; }
+    .ws { font-size: 11.5px; fill: #cfe0f2; }
+    .wt { font-size: 12px; fill: #ffffff; }
+    .l { fill: none; stroke: #6b7785; stroke-width: 1.6; }
+    .lbl { font-size: 11px; fill: #5b6775; font-style: italic; }
+    .pill { font-size: 11px; fill: #ffffff; }
+    .num { font-size: 11px; font-weight: 700; fill: #ffffff; }
+  </style>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="#6b7785"/>
+    </marker>
+  </defs>
+  <rect width="1100" height="640" rx="14" fill="#ffffff"/>
+  <text class="t" x="30" y="38">The porting workflows: macOS and Linux</text>
+  <text class="sub" x="30" y="60">Started by hand on any branch. The input macos adds the macOS entries (macos-latest); without it they are built and tested on a Mac.</text>
+
+  <!-- porting.yml -->
+  <text class="h" x="30" y="94">porting.yml  ·  Porting: build and test each entry (three independent jobs)</text>
+
+  <rect x="30" y="104" width="400" height="190" rx="10" fill="#1f3b5c"/>
+  <text class="w" x="46" y="130">build</text>
+  <text class="ws" x="46" y="148">one job per entry porting/&lt;os&gt;/&lt;backend&gt;</text>
+  <text class="wt" x="46" y="172">linux-rust (ubuntu-24.04, x64 and arm64), linux-gnome</text>
+  <text class="wt" x="46" y="190">macos-universal, macos-gnome (input macos)</text>
+  <text class="wt" x="46" y="214">CheckRoot (strict): the root sources and the hashes</text>
+  <text class="wt" x="46" y="232">  behind the replacements and patches</text>
+  <text class="wt" x="46" y="250">ctest: the Win32 layer, the backend, the root's unit</text>
+  <text class="wt" x="46" y="268">  tests, the CLI, the installed layout, code pages</text>
+
+  <rect x="450" y="104" width="300" height="190" rx="10" fill="#1f3b5c"/>
+  <text class="w" x="466" y="130">windows</text>
+  <text class="ws" x="466" y="148">windows-latest</text>
+  <text class="wt" x="466" y="172">what the layer takes from Windows,</text>
+  <text class="wt" x="466" y="190">  against Windows itself:</text>
+  <text class="wt" x="466" y="208">  the cultures, the known folders,</text>
+  <text class="wt" x="466" y="226">  code pages, PE, SDDL, font widths</text>
+  <text class="wt" x="466" y="250">input font-tables: the font width</text>
+  <text class="wt" x="466" y="268">  tables made again with GDI (slow)</text>
+
+  <rect x="770" y="104" width="300" height="190" rx="10" fill="#1f3b5c"/>
+  <text class="w" x="786" y="130">linux-musl</text>
+  <text class="ws" x="786" y="148">ubuntu-24.04, -arm · x64, arm64</text>
+  <text class="wt" x="786" y="172">what the Linux packages are:</text>
+  <text class="wt" x="786" y="190">  rust, linked statically with musl,</text>
+  <text class="wt" x="786" y="208">  built, tested and packaged in</text>
+  <text class="wt" x="786" y="226">  Alpine (Docker)</text>
+  <text class="wt" x="786" y="250">the package then run on the</text>
+  <text class="wt" x="786" y="268">  runner's Ubuntu, outside Alpine</text>
+
+  <!-- porting-cross.yml -->
+  <text class="h" x="30" y="336">porting-cross.yml  ·  Porting cross test: every definition, built and read on every OS</text>
+
+  <rect x="30" y="346" width="300" height="170" rx="10" fill="#1f3b5c"/>
+  <text class="w" x="46" y="372">windows</text>
+  <text class="ws" x="46" y="390">windows-latest · reference packages</text>
+  <text class="wt" x="46" y="414">kompou.exe with the three CA hosts,</text>
+  <text class="wt" x="46" y="432">  as ci.yml builds it</text>
+  <text class="wt" x="46" y="456">builds every definition: samples,</text>
+  <text class="wt" x="46" y="474">  integration tests, cookbook, examples,</text>
+  <text class="wt" x="46" y="492">  tests/platforms (x64, x86, arm64)</text>
+
+  <rect x="414" y="346" width="306" height="170" rx="10" fill="#1f3b5c"/>
+  <text class="w" x="428" y="372">porting</text>
+  <text class="ws" x="428" y="390">linux rust, gnome · macos rust, gnome</text>
+  <rect x="624" y="357" width="88" height="20" rx="10" fill="#2f6fb3"/><text class="pill" x="633" y="371">needs: windows</text>
+  <text class="wt" x="428" y="414">kompou with the CA hosts of the windows</text>
+  <text class="wt" x="428" y="432">  job embedded; the same definitions</text>
+  <text class="wt" x="428" y="456">compares with Windows: 1, 2, 4, 5</text>
+  <text class="wt" x="428" y="474">kompou import of each package builds</text>
+  <text class="wt" x="428" y="492">  the same package again</text>
+
+  <rect x="790" y="346" width="280" height="170" rx="10" fill="#1f3b5c"/>
+  <text class="w" x="806" y="372">windows-check</text>
+  <text class="ws" x="806" y="390">windows-latest</text>
+  <rect x="980" y="357" width="84" height="20" rx="10" fill="#2f6fb3"/><text class="pill" x="990" y="371">needs: porting</text>
+  <text class="wt" x="806" y="414">msi.dll on the porting packages: 3</text>
+  <text class="wt" x="806" y="432">  read as Windows' own, ICE-validated</text>
+  <text class="wt" x="806" y="450">  as its own, some installed and</text>
+  <text class="wt" x="806" y="468">  removed (roundtrip.ps1)</text>
+  <text class="ws" x="806" y="496">runs also when a porting entry failed</text>
+
+  <g class="l" marker-end="url(#a)">
+    <path d="M330 431 H412"/>
+    <path d="M720 431 H788"/>
+  </g>
+  <text class="lbl" x="337" y="425">cross-windows</text>
+  <text class="lbl" x="730" y="425">packages</text>
+
+  <!-- the five checks -->
+  <rect x="30" y="532" width="1040" height="92" rx="10" fill="#f3f5f7" stroke="#9aa5b1" stroke-width="1.2"/>
+  <circle cx="50" cy="552" r="9" fill="#2f6fb3"/><text class="num" x="46.5" y="556">1</text>
+  <text class="b" x="66" y="556">the tables each definition is lowered to (--dump-tables) are the same everywhere</text>
+  <circle cx="50" cy="574" r="9" fill="#2f6fb3"/><text class="num" x="46.5" y="578">2</text>
+  <text class="b" x="66" y="578">each package, read back by the kompou that wrote it, is what Windows' package reads as</text>
+  <circle cx="50" cy="596" r="9" fill="#2f6fb3"/><text class="num" x="46.5" y="600">3</text>
+  <text class="b" x="66" y="600">Windows (msi.dll) reads, validates and installs the macOS and Linux packages as its own</text>
+  <circle cx="590" cy="552" r="9" fill="#2f6fb3"/><text class="num" x="586.5" y="556">4</text>
+  <text class="b" x="606" y="556">macOS and Linux read Windows' packages as Windows does</text>
+  <circle cx="590" cy="574" r="9" fill="#2f6fb3"/><text class="num" x="586.5" y="578">5</text>
+  <text class="b" x="606" y="578">kompou preview draws the same SVGs (96 and 144 DPI)</text>
+  <text class="s" x="590" y="602">allowed differences, each with its reason:</text>
+  <text class="s" x="590" y="618">porting/common/tests/cross/known-differences.txt</text>
+</svg>

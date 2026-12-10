@@ -1,0 +1,68 @@
+# Kompou documentation
+
+| Page | |
+| ---- | - |
+| [install.md](install.md) | installing Kompou with one line (`install.sh`, `install.ps1`): what goes where, options, CI, uninstalling |
+| [getting-started.md](getting-started.md) | first package, build, install, upgrade |
+| [definition.md](definition.md) | every key of `defineProduct()` and the MSI table it maps to |
+| [cookbook.md](cookbook.md) | recipes: desktop application, service, COM server, per-user and multi-feature products, VC++ runtime, conditional install, shared components, keeping the install folder; what Kompou does not build |
+| [ui.md](ui.md) | installer dialogs: dialog sets, options, branding, texts, `kompou preview` |
+| [localization.md](localization.md) | one package per language: `--culture`, strings files, `loc()`, dialog texts for other languages |
+| [custom-actions.md](custom-actions.md) | JavaScript/TypeScript custom actions |
+| [cli.md](cli.md) | `kompou` commands and options |
+| [signing.md](signing.md) | code signing: what is signed and in which order, signing.json, secrets, timestamps, signing in CI |
+| [migration.md](migration.md) | moving a product built with another tool to Kompou (`kompou import`), without breaking upgrades |
+| [gui.md](gui.md) | `kompou-gui`: the Editor (edit and build) and the Previewer (what a package does to the system) |
+| [diagnostics.md](diagnostics.md) | error codes, ICE validation policy, custom action lint rules |
+| [compatibility.md](compatibility.md) | what stays compatible in 1.x, deprecated names, how the API may change |
+| [security.md](security.md) | the security model: custom actions and native actions as LocalSystem, signing, license texts, pinned dependencies and the SBOM |
+| [architecture.md](architecture.md) | how it works, design decisions, limitations |
+| [build.md](build.md) | build and user environments, presets, release files (x64, x86, ARM64) |
+| [releasing.md](releasing.md) | how Kompou is released: the release workflows, and the signing secrets for Windows, macOS and Linux |
+| [platforms.md](platforms.md) | Kompou on macOS and Linux: packages, what differs from Windows, building from source |
+| [samples/](samples/) | short buildable samples |
+| [llms.txt](llms.txt) | compact overview for AI assistants and tools |
+| [../examples/](../examples/) | complete sample projects, with [build-all.bat](../examples/build-all.bat); the [dialog showcase](../examples/ui-showcase/README.md) |
+| [../extras/sandbox-e2e/](../extras/sandbox-e2e/README.md) | install, check and uninstall a package in Windows Sandbox, and list what stays |
+| [../extras/vcredist/](../extras/vcredist/README.md) | which Visual C++ runtime a program needs, and five ways to deliver it |
+| [../porting/](../porting/README.md) | the macOS and Linux builds: how the Windows-only parts are replaced (in Japanese) |
+
+The API itself is documented in [types/msi.d.ts](../types/msi.d.ts).
+
+## Pictures
+
+| | |
+| - | - |
+| [getting-started.svg](images/getting-started.svg) | the first package, step by step |
+| [commands.svg](images/commands.svg) | the `kompou` commands and what each one reads and writes |
+| [pipeline.svg](images/pipeline.svg) | how `kompou build` turns installer.ts into a package |
+| [definition-to-tables.svg](images/definition-to-tables.svg) | which definition key writes which table |
+| [sequences.svg](images/sequences.svg) | what runs when during an installation |
+| [custom-actions.svg](images/custom-actions.svg) | how a script custom action is packaged and run |
+| [cahost.svg](images/cahost.svg) | the custom action host for x64, x86 and ARM64 |
+| [build-pipeline.svg](images/build-pipeline.svg) | the release build: presets, build trees and release files |
+| [environments.svg](images/environments.svg) | build environments and user environments: what is built where, which zip runs where |
+| [workflows-map.svg](images/workflows-map.svg) | all the GitHub Actions workflows: tests, releases, the GitHub release and the install scripts |
+| [workflows.svg](images/workflows.svg) | ci.yml and release.yml: jobs, runners, artifacts and publishing |
+| [porting-workflows.svg](images/porting-workflows.svg) | porting.yml and porting-cross.yml: the macOS and Linux builds, and the same results on every OS |
+| [release-sequence.svg](images/release-sequence.svg) | making a release: the steps, the files on the release after each one, what the install scripts get |
+| [release-jobs.svg](images/release-jobs.svg) | the jobs of release-windows, release-macos and release-linux, with release-cahosts |
+| [release-signing.svg](images/release-signing.svg) | signing in the release workflows: secrets, signed files, checks, and what happens without secrets |
+| [install-layout.svg](images/install-layout.svg) | what the install scripts put where, and the PATH entry, per system |
+| [install-flow.svg](images/install-flow.svg) | how install.sh and install.ps1 work, step by step, and where they stop |
+| [upgrades.svg](images/upgrades.svg) | product codes, major upgrades and component GUIDs |
+| [scope.svg](images/scope.svg) | per-machine, per-user and dual-purpose packages |
+| [ui-flows.svg](images/ui-flows.svg) | the pages of each dialog set |
+| [ui-states.svg](images/ui-states.svg) | install, resume and maintenance paths through the dialogs |
+| [ui-anatomy.svg](images/ui-anatomy.svg) | page layout, bitmap sizes, buttons |
+| [ui-tables.svg](images/ui-tables.svg) | how the UI tables refer to each other |
+| [localization.svg](images/localization.svg) | one definition and a strings file per culture, one package per language |
+| [gui.svg](images/gui.svg) | `kompou-gui`: the Editor and the Previewer |
+| [migration.svg](images/migration.svg) | moving a released product to Kompou: import, rebuild and diff, next release |
+| [diagnostics.svg](images/diagnostics.svg) | diagnostic codes by stage, and the parts of a diagnostic |
+| [security.svg](images/security.svg) | the security model: build time, the package, install time |
+| [signing-order.svg](images/signing-order.svg) | code signing: the payload, the cabinets and the package, in one process or split for CI |
+| [platforms.svg](images/platforms.svg) | Windows, macOS and Linux: what each platform does |
+| [sandbox-e2e.svg](images/sandbox-e2e.svg) | the Windows Sandbox end-to-end test of extras/sandbox-e2e |
+| [vcredist.svg](images/vcredist.svg) | the tools of extras/vcredist and the ways to deliver the VC++ runtime |
+| [images/ui/](images/ui/) | previews of the showcase dialogs (`kompou preview`) |

@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 560" width="1000" height="560" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="13">
+  <title>Layout of the generated dialogs: sizes, bitmaps and buttons</title>
+  <defs>
+    <linearGradient id="ext" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1f3b5c"/><stop offset="1" stop-color="#3f7fc0"/>
+    </linearGradient>
+    <linearGradient id="ban" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0.6" stop-color="#ffffff"/><stop offset="1" stop-color="#d8ecf5"/>
+    </linearGradient>
+    <marker id="d" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#c8701e"/>
+    </marker>
+  </defs>
+  <style>
+    .dim { stroke: #c8701e; stroke-width: 1.2; fill: none; }
+    .dt { font-size: 11.5px; fill: #a0520e; }
+    .cap { font-size: 14px; font-weight: 700; fill: #1d2733; }
+    .bar { fill: #c5ccd4; }
+    .btn { fill: #e1e1e1; stroke: #adadad; stroke-width: 0.8; }
+    .bt { font-size: 8px; fill: #1d2733; text-anchor: middle; }
+  </style>
+  <rect width="1000" height="560" rx="14" fill="#ffffff"/>
+  <text x="30" y="38" font-size="18" font-weight="700" fill="#1d2733">Anatomy of a page (370 × 270 dialog units)</text>
+  <text x="30" y="58" font-size="12" fill="#5b6775">493 px ≈ 370 dialog units at 96 DPI with the default fonts. Bitmaps are stretched to the control, so keep these sizes.</text>
+
+  <!-- ===== exterior page ===== -->
+  <text class="cap" x="40" y="86">Exterior page — WelcomeDlg, ExitDlg, MaintenanceWelcomeDlg …</text>
+  <g transform="translate(40 116) scale(1.1)">
+    <rect x="0" y="0" width="370" height="270" fill="#f0f0f0" stroke="#7a7a7a" stroke-width="0.9"/>
+    <rect x="0" y="0" width="370" height="234" fill="#ffffff"/>
+    <rect x="0" y="0" width="122" height="234" fill="url(#ext)"/>
+    <rect x="122" y="0" width="3" height="234" fill="#5fb3d9"/>
+    <circle cx="70" cy="70" r="26" fill="#ffffff" opacity="0.18"/>
+    <circle cx="40" cy="180" r="44" fill="#ffffff" opacity="0.12"/>
+    <rect x="135" y="96" width="215" height="5" class="bar"/>
+    <rect x="135" y="105" width="200" height="5" class="bar"/>
+    <rect x="135" y="114" width="120" height="5" class="bar"/>
+    <line x1="0" y1="234.5" x2="370" y2="234.5" stroke="#a0a0a0" stroke-width="0.8"/>
+    <rect class="btn" x="180" y="243" width="56" height="17" rx="1"/><text class="bt" x="208" y="254.5">Back</text>
+    <rect class="btn" x="236" y="243" width="56" height="17" rx="1" stroke="#0078d7"/><text class="bt" x="264" y="254.5">Next</text>
+    <rect class="btn" x="304" y="243" width="56" height="17" rx="1"/><text class="bt" x="332" y="254.5">Cancel</text>
+  </g>
+  <!-- dims (exterior): positions in px = 40 + du * 1.1, 116 + du * 1.1 -->
+  <path class="dim" d="M40 420 H447" marker-start="url(#d)" marker-end="url(#d)"/>
+  <text class="dt" x="243" y="436" text-anchor="middle">dialogBitmap: 493 × 312 px (370 × 234 du), whole top area</text>
+  <path class="dim" d="M40 104 H188.5" marker-start="url(#d)" marker-end="url(#d)"/>
+  <text class="dt" x="194" y="108">text starts 180 px (135 du) from the left: keep it plain there</text>
+  <path class="dim" d="M454 116 V373.4" marker-start="url(#d)" marker-end="url(#d)"/>
+  <text class="dt" transform="translate(466 245) rotate(90)" text-anchor="middle">234 du</text>
+  <text x="189" y="150" font-size="15" fill="#1f3b5c" font-weight="700">Title — KompouUI_Font_Bigger</text>
+  <text x="189" y="214" font-size="11.5" fill="#1d2733">Description — DefaultUIFont</text>
+
+  <!-- ===== interior page ===== -->
+  <text class="cap" x="540" y="86">Interior page — license, folder, features, ready …</text>
+  <g transform="translate(540 116) scale(1.1)">
+    <rect x="0" y="0" width="370" height="270" fill="#f0f0f0" stroke="#7a7a7a" stroke-width="0.9"/>
+    <rect x="0" y="0" width="370" height="44" fill="url(#ban)"/>
+    <circle cx="340" cy="22" r="16" fill="#9ed1e6" opacity="0.7"/>
+    <circle cx="322" cy="34" r="9" fill="#7cc4a4" opacity="0.7"/>
+    <rect x="25" y="25" width="170" height="5" class="bar"/>
+    <line x1="0" y1="44.5" x2="370" y2="44.5" stroke="#a0a0a0" stroke-width="0.8"/>
+    <rect x="20" y="60" width="330" height="140" fill="#ffffff" stroke="#c5ccd4" stroke-dasharray="4 3" stroke-width="0.8"/>
+    <text x="185" y="133" font-size="9" fill="#5b6775" text-anchor="middle">controls of the page</text>
+    <line x1="0" y1="234.5" x2="370" y2="234.5" stroke="#a0a0a0" stroke-width="0.8"/>
+    <rect class="btn" x="180" y="243" width="56" height="17" rx="1"/><text class="bt" x="208" y="254.5">Back</text>
+    <rect class="btn" x="236" y="243" width="56" height="17" rx="1" stroke="#0078d7"/><text class="bt" x="264" y="254.5">Next</text>
+    <rect class="btn" x="304" y="243" width="56" height="17" rx="1"/><text class="bt" x="332" y="254.5">Cancel</text>
+  </g>
+  <path class="dim" d="M947 116 V164.4" marker-start="url(#d)" marker-end="url(#d)"/>
+  <text class="dt" x="953" y="144">44 du</text>
+  <path class="dim" d="M540 420 H947" marker-start="url(#d)" marker-end="url(#d)"/>
+  <text class="dt" x="743" y="436" text-anchor="middle">bannerBitmap: 493 × 58 px (370 × 44 du), the top strip</text>
+  <text x="557" y="136" font-size="12" fill="#1f3b5c" font-weight="700">Title — KompouUI_Font_Title</text>
+
+  <!-- buttons explanation -->
+  <rect x="30" y="456" width="940" height="88" rx="10" fill="#f7f9fb"/>
+  <text x="48" y="480" font-size="12.5" font-weight="700" fill="#1d2733">Buttons (every page)</text>
+  <text x="48" y="500" font-size="12" fill="#1d2733">y = 243 du, 56 × 17 du: Back x = 180, Next x = 236, Cancel x = 304. The last page's Next becomes Install / Change / Repair / Remove;</text>
+  <text x="48" y="518" font-size="12" fill="#1d2733">it shows the UAC shield when the package needs elevation. Disabled buttons stay visible (Back on the first page, Next until the license is accepted).</text>
+  <text x="48" y="536" font-size="12" fill="#1d2733">Default bitmaps are generated by kompou; ui.bannerBitmap / ui.dialogBitmap replace them, ui.font changes the face and size of every text.</text>
+</svg>

@@ -1,0 +1,4 @@
+Windows Registry Editor Version 5.00
+
+[HKEY_LOCAL_MACHINE\Software\Kompou tests\UTF-8]
+"Name"="漢字とかな"

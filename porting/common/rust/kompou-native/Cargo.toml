@@ -1,0 +1,27 @@
+[package]
+name = "kompou-native"
+version = "0.0.0"
+edition = "2021"
+rust-version = "1.85"
+publish = false
+license = "MIT"
+description = "The rust backend of kompou on macOS / Linux: a C ABI over the msi and cab crates (porting/common/rust)."
+
+# A static library linked into kompou (porting/common/rust/Backend.cmake). Its C ABI is include/kompou_native.h.
+[lib]
+crate-type = ["staticlib"]
+
+# Exact versions; Cargo.lock pins the rest with checksums. The msi crate is not the released 0.11.1: Backend.cmake
+# builds it from a pinned commit of its main branch with porting/common/rust/patches/msi applied and points cargo at
+# it with --config 'patch.crates-io.msi.path="..."' (the patches go upstream).
+[dependencies]
+msi = "=0.11.1"
+cfb = "=0.16.0"
+cab = "=0.6.0"
+encoding_rs = "=0.8.44"
+time = "=0.3.55"
+
+[profile.release]
+# Panics are caught at every entry point (catch_unwind) and returned to C++ as errors, so they must unwind.
+panic = "unwind"
+debug = false

@@ -1,0 +1,18 @@
+{
+  "$schema": "../schema/scenario.schema.json",
+  "format": "kompou-sandbox-scenario/1",
+  "name": "my-product",
+  "description": "An example for your own product: copy it next to your packages, change the file names, properties and checks, and drop it on try-sandbox-e2e.bat. Leave out the steps you do not need.",
+  "networking": false,
+  "stopOnFailure": false,
+  "failOnLeftovers": false,
+  "steps": [
+    { "action": "install", "msi": "app-1.0.0.msi", "properties": { "INSTALLFOLDER": "C:\\Apps\\Sample\\" }, "expect": "auto" },
+    { "action": "run", "command": "\"C:\\Apps\\Sample\\app.exe\" --self-test", "expectExitCode": 0 },
+    { "action": "repair", "removeFirst": ["C:\\Apps\\Sample\\app.exe"], "expect": { "auto": true, "paths": ["C:\\Apps\\Sample\\app.exe"] } },
+    { "action": "modify", "properties": { "ADDLOCAL": "Tools" }, "expect": "auto" },
+    { "action": "upgrade", "msi": "app-2.0.0.msi", "expect": { "auto": true, "registryValues": ["HKLM:\\Software\\Sample|^Version=2\\.0\\.0$"] } },
+    { "action": "downgrade", "msi": "app-1.0.0.msi", "expectExitCode": 1603 },
+    { "action": "uninstall", "expect": "auto" }
+  ]
+}

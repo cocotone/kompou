@@ -1,0 +1,37 @@
+diff --git a/src/internal/stringpool.rs b/src/internal/stringpool.rs
+index fa4e0d1..fbbc556 100644
+--- a/src/internal/stringpool.rs
++++ b/src/internal/stringpool.rs
+@@ -201,20 +201,29 @@ impl StringPool {
+         self.is_modified = true;
+         // TODO: change the internal representation of StringPool to make this
+         // more efficient.
++        // Look for the string itself before reusing a free slot: a free slot
++        // in front of the existing entry would otherwise put the same string
++        // in the pool twice, and Windows Installer compares strings by index.
++        let mut free = None;
+         for (index, &mut (ref mut st, ref mut refcount)) in
+             self.strings.iter_mut().enumerate()
+         {
+             if *refcount == 0 {
+                 debug_assert_eq!(st, "");
+-                *st = string;
+-                *refcount = 1;
+-                return StringRef((index + 1) as i32);
++                if free.is_none() {
++                    free = Some(index);
++                }
++                continue;
+             }
+             if *st == string && *refcount < u16::MAX {
+                 *refcount += 1;
+                 return StringRef((index + 1) as i32);
+             }
+         }
++        if let Some(index) = free {
++            self.strings[index] = (string, 1);
++            return StringRef((index + 1) as i32);
++        }
+         if self.strings.len() >= u16::MAX as usize && !self.long_string_refs {
+             // TODO: If this happens, we need to rewrite all database tables
+             // from short to long string refs.

@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 440" width="960" height="440" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="13">
+  <title>Sandbox E2E test: what runs on this PC and what runs in Windows Sandbox</title>
+  <style>
+    text { white-space: pre; }
+    .n { font-size: 14px; font-weight: 600; fill: #1d2733; }
+    .s { font-size: 11.5px; fill: #5b6775; }
+    .c { font-family: Consolas, 'Cascadia Mono', monospace; font-size: 12px; fill: #1d2733; }
+    .cw { font-family: Consolas, 'Cascadia Mono', monospace; font-size: 12px; fill: #ffffff; }
+    .h { font-size: 13px; font-weight: 700; fill: #1d2733; }
+    .k { font-size: 11px; font-weight: 700; fill: #5b6775; letter-spacing: 0.06em; }
+    .line { fill: none; stroke: #6b7785; stroke-width: 1.6; }
+    .dash { fill: none; stroke: #6b7785; stroke-width: 1.4; stroke-dasharray: 5 4; }
+  </style>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#6b7785"/>
+    </marker>
+  </defs>
+  <rect width="960" height="440" rx="14" fill="#ffffff"/>
+  <text x="30" y="38" font-size="18" font-weight="700" fill="#1d2733">Sandbox E2E: install, check, uninstall, list leftovers</text>
+  <rect x="30" y="64" width="290" height="330" rx="12" fill="#f7f8fa" stroke="#dde1e5"/>
+  <text class="k" x="44" y="86">THIS PC (not changed)</text>
+  <rect x="350" y="64" width="580" height="330" rx="12" fill="#eef3fb" stroke="#2f6fb3" stroke-dasharray="6 4"/>
+  <text class="k" x="364" y="86">WINDOWS SANDBOX (clean, deleted when it closes)</text>
+  <rect x="44" y="100" width="262" height="80" rx="10" fill="#e7f0fa" stroke="#2f6fb3" stroke-width="1.4"/>
+  <text class="n" x="58" y="126">try-sandbox-e2e.bat</text>
+  <text class="s" x="58" y="146">drop a .msi (or a scenario .json)</text>
+  <text class="s" x="58" y="161">on it, or Invoke-SandboxE2E.ps1</text>
+  <rect x="44" y="196" width="262" height="80" rx="10" fill="#f3f5f7" stroke="#9aa5b1" stroke-width="1.4"/>
+  <text class="n" x="58" y="222">read-only folders</text>
+  <text class="s" x="58" y="242">the packages, the scripts,</text>
+  <text class="s" x="58" y="257">kompou.exe for inspect</text>
+  <rect x="44" y="292" width="262" height="88" rx="10" fill="#e3f4ee" stroke="#2e8b6e" stroke-width="1.4"/>
+  <text class="n" x="58" y="318">results folder</text>
+  <text class="s" x="58" y="338">result.json, progress, msiexec</text>
+  <text class="s" x="58" y="353">logs; %LOCALAPPDATA%\kompou-e2e\</text>
+  <text class="s" x="58" y="368">runs\&lt;time&gt;</text>
+  <rect x="372" y="100" width="250" height="46" rx="10" fill="#f3f5f7" stroke="#9aa5b1" stroke-width="1.4"/>
+  <text class="n" x="386" y="120">Smart App Control off</text>
+  <text class="s" x="386" y="137">only in the sandbox</text>
+  <rect x="372" y="156" width="250" height="46" rx="10" fill="#f3f5f7" stroke="#9aa5b1" stroke-width="1.4"/>
+  <text class="n" x="386" y="176">snapshot</text>
+  <text class="s" x="386" y="193">files, registry, services, …</text>
+  <rect x="372" y="212" width="250" height="46" rx="10" fill="#fdf0e2" stroke="#c8701e" stroke-width="1.4"/>
+  <text class="n" x="386" y="232">install</text>
+  <text class="s" x="386" y="249">msiexec, then checks from inspect</text>
+  <rect x="372" y="268" width="250" height="46" rx="10" fill="#fdf0e2" stroke="#c8701e" stroke-width="1.4"/>
+  <text class="n" x="386" y="288">uninstall</text>
+  <text class="s" x="386" y="305">everything gone but kept parts</text>
+  <rect x="372" y="324" width="250" height="46" rx="10" fill="#fbe9e7" stroke="#b3261e" stroke-width="1.4"/>
+  <text class="n" x="386" y="344">leftovers</text>
+  <text class="s" x="386" y="361">new items not in noise.json</text>
+  <g class="line" marker-end="url(#a)">
+    <path d="M497 146 V154"/>
+    <path d="M497 202 V210"/>
+    <path d="M497 258 V266"/>
+    <path d="M497 314 V322"/>
+  </g>
+  <rect x="650" y="100" width="266" height="148" rx="10" fill="#fdf0e2" stroke="#c8701e" stroke-width="1.4"/>
+  <text class="n" x="664" y="126">what install checks</text>
+  <text class="s" x="664" y="146">registration and the Apps entry;</text>
+  <text class="s" x="664" y="161">per installed component: files,</text>
+  <text class="s" x="664" y="176">shortcuts, fonts, folders, registry,</text>
+  <text class="s" x="664" y="191">environment, PATH, services,</text>
+  <text class="s" x="664" y="206">COM, ProgIds, file types, .ini</text>
+  <rect x="650" y="262" width="266" height="118" rx="10" fill="#efeaf8" stroke="#6b4fa3" stroke-width="1.4"/>
+  <text class="n" x="664" y="288">scenarios (.json)</text>
+  <text class="s" x="664" y="308">several steps (install, upgrade,</text>
+  <text class="s" x="664" y="323">repair, change, uninstall),</text>
+  <text class="s" x="664" y="338">properties, expected exit codes,</text>
+  <text class="s" x="664" y="353">expect objects, failOnLeftovers</text>
+  <g class="line" marker-end="url(#a)">
+    <path d="M306 140 H370"/>
+    <path d="M306 236 H340 V168 H370"/>
+    <path d="M372 336 H308"/>
+  </g>
+  <g class="dash" marker-end="url(#a)">
+    <path d="M622 228 H648"/>
+  </g>
+  <text class="s" x="30" y="418">Needs Windows 11 22H2 or later (Pro, Enterprise or Education) with Windows Sandbox; the sandbox runs as an administrator, so per-machine packages install too.</text>
+
+</svg>

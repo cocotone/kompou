@@ -1,0 +1,84 @@
+diff --git a/src/internal/column.rs b/src/internal/column.rs
+index 9d2f350..273a4fd 100644
+--- a/src/internal/column.rs
++++ b/src/internal/column.rs
+@@ -94,10 +94,11 @@ impl ColumnType {
+                 Some(string_ref) => Ok(ValueRef::Str(string_ref)),
+                 None => Ok(ValueRef::Null),
+             },
+-            Self::Binary => {
+-                let _ = reader.read_i16::<LittleEndian>()?;
+-                Ok(ValueRef::Binary)
+-            }
++            // A non-zero cell has a stream; zero is a NULL in a nullable column.
++            Self::Binary => match reader.read_i16::<LittleEndian>()? {
++                0 => Ok(ValueRef::Null),
++                _ => Ok(ValueRef::Binary),
++            },
+         }
+     }
+ 
+@@ -150,6 +151,7 @@ impl ColumnType {
+                 // for this so I'm just assuming the MSIs I checked are
+                 // representative.
+                 ValueRef::Binary => writer.write_i16::<LittleEndian>(1)?,
++                ValueRef::Null => writer.write_i16::<LittleEndian>(0)?,
+                 _ => invalid_input!(
+                     "Cannot write {:?} to {} column",
+                     value_ref,
+@@ -333,9 +335,7 @@ impl Column {
+     #[must_use]
+     pub fn is_valid_value(&self, value: &Value) -> bool {
+         match *value {
+-            Value::Null => {
+-                self.is_nullable && self.coltype != ColumnType::Binary
+-            }
++            Value::Null => self.is_nullable,
+             Value::Int(number) => {
+                 if let Some((min, max)) = self.value_range {
+                     if number < min || number > max {
+@@ -619,6 +619,12 @@ mod tests {
+             ColumnType::Binary.read_value(&mut input, false).unwrap(),
+             ValueRef::Binary
+         );
++
++        let mut input: &[u8] = b"\x00\x00";
++        assert_eq!(
++            ColumnType::Binary.read_value(&mut input, false).unwrap(),
++            ValueRef::Null
++        );
+     }
+ 
+     #[test]
+@@ -676,6 +682,16 @@ mod tests {
+         let value_ref = ValueRef::Str(string_ref);
+         ColumnType::Str(9).write_value(&mut output, value_ref, true).unwrap();
+         assert_eq!(&output as &[u8], b"\x01\x00\x00");
++
++        let mut output = Vec::<u8>::new();
++        let value_ref = ValueRef::Binary;
++        ColumnType::Binary.write_value(&mut output, value_ref, false).unwrap();
++        assert_eq!(&output as &[u8], b"\x01\x00");
++
++        let mut output = Vec::<u8>::new();
++        let value_ref = ValueRef::Null;
++        ColumnType::Binary.write_value(&mut output, value_ref, false).unwrap();
++        assert_eq!(&output as &[u8], b"\x00\x00");
+     }
+ 
+     #[test]
+@@ -695,6 +711,14 @@ mod tests {
+         assert!(!column.is_valid_value(&Value::Int(-0x8000_0000)));
+         assert!(!column.is_valid_value(&Value::Str("1234".to_string())));
+ 
++        let column = Column::build("Data").nullable().binary();
++        assert!(column.is_valid_value(&Value::Null));
++        assert!(column.is_valid_value(&Value::Binary));
++
++        let column = Column::build("Data").binary();
++        assert!(!column.is_valid_value(&Value::Null));
++        assert!(column.is_valid_value(&Value::Binary));
++
+         let column = Column::build("Bar").range(1, 32).int32();
+         assert!(!column.is_valid_value(&Value::Int(0)));
+         assert!(column.is_valid_value(&Value::Int(1)));

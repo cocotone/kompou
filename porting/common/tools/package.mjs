@@ -1,0 +1,342 @@
+// Packages a porting build for distribution (Phase 7), as the root's
+// tools/package-release.ps1 packages the Windows build:
+//
+//   node porting/common/tools/package.mjs --build build/<preset> [--out dist] [--sign <identity>] [--notarize]
+//                                         [--deb] [--incomplete]
+//
+// <out>/kompou-<version>-<os>-<arch>.zip (macOS) or .tar.gz (Linux), and <out>/SHA256SUMS.txt (every package of the
+// version in <out>). <arch> is x64, arm64 or universal (macOS: arm64 and x86_64 in one binary). The released packages
+// use the rust backend; a gnome build is named -gnome after <arch>. A Linux build with kompou-gui (the
+// glibc build of the rust entry; the static musl one has none) is named -gui after <arch>.
+// The package:
+//   bin/kompou, bin/esbuild           `cmake --install` (Linux: --strip); esbuild of the root's package-lock.json for
+//                                    the package's CPU
+//   lib/                             gnome: the shared libraries kompou loads (LGPL: replaceable)
+//   kompou-gui.app                    macOS: the GUI, with its own Contents/MacOS/esbuild (kompou-gui looks for esbuild
+//                                    next to itself, and the app is used on its own, e.g. moved to /Applications)
+//   bin/kompou-gui, share/           Linux (-gui): the GUI, which links the distribution's GTK 3 and WebKitGTK 4.1, and
+//                                    its desktop file and icons (share/applications, share/icons/hicolor)
+//   msi.d.ts, LICENSE, README.md, docs/, examples/   as in the Windows zip (each examples/*/tsconfig.json refers to
+//                                    the msi.d.ts at the package's root); docs/platforms.md describes macOS and Linux
+//   licenses/, sbom.spdx.json        porting/common/tools/third-party.mjs, with esbuild and the CA hosts
+// gnome also writes <out>/kompou-<version>-<os>-<arch>-gnome-sources.tar.gz: the sources of the LGPL libraries (the
+// target kompou_gnome_sources), to publish next to the package.
+//
+// A release needs what the Windows jobs make: the three CA hosts embedded (-DKOMPOU_CAHOST_X64/X86/ARM64) and the tables
+// of porting/common/data (lcid.tsv, fonts/*.txt). Without them the package is refused; --incomplete packages anyway
+// (a local check of the layout; the name gets "-incomplete").
+//
+// Linux: --deb also writes <out>/kompou_<version>_<amd64|arm64>.deb, the same programs for apt / dpkg:
+//   /usr/lib/kompou/kompou, kompou-gui, esbuild   (not esbuild in /usr/bin: Debian has an esbuild package of its own;
+//                                                  kompou and kompou-gui find the esbuild next to their real path)
+//   /usr/bin/kompou, /usr/bin/kompou-gui           links to them
+//   /usr/share/applications, /usr/share/icons      the desktop file and icons
+//   /usr/share/doc/kompou/                         copyright (Debian's format, with the LICENSE), README.md, docs/,
+//                                                  examples/, msi.d.ts, licenses/, sbom.spdx.json
+// Depends comes from dpkg-shlibdeps (dpkg-dev) on the build machine: build on the oldest distribution the package is
+// for (release-linux.yml: Ubuntu 22.04), as its package names and versions are what the package asks for. The
+// Maintainer field is KOMPOU_DEB_MAINTAINER ("Name <address>"), else "Kompou <https://github.com/cocotone/kompou>".
+//
+// macOS: --sign <identity> signs the code (porting/macos/common/sign.sh; "-" for ad hoc). --notarize also sends the
+// package to Apple's notary service and staples the ticket to kompou-gui.app (xcrun notarytool), with the first of:
+//   KOMPOU_NOTARY_PROFILE                                   a profile of `xcrun notarytool store-credentials`
+//   KOMPOU_NOTARY_KEY, KOMPOU_NOTARY_KEY_ID, KOMPOU_NOTARY_ISSUER   an App Store Connect API key (the .p8 file)
+//   KOMPOU_NOTARY_APPLE_ID, KOMPOU_NOTARY_TEAM_ID, KOMPOU_NOTARY_PASSWORD   an Apple ID and its app-specific password
+//                                                           (passed to notarytool as an argument)
+//
+// Needs `npm ci` in the root first (node_modules/esbuild: its version and license text); the esbuild for another
+// CPU is downloaded with `npm pack` into build/esbuild/<version>/<package>/ and checked against the integrity of
+// package-lock.json (the root's tools/verify-npm-tarball.mjs).
+import { createHash } from "node:crypto";
+import { execFileSync } from "node:child_process";
+import { chmodSync, copyFileSync, cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { basename, dirname, join, relative, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
+const porting = join(root, "porting");
+
+function fail(message) {
+  console.error(`package: ${message}`);
+  process.exit(1);
+}
+const run = (cmd, argv, options = {}) => {
+  try {
+    return execFileSync(cmd, argv, { encoding: "utf8", stdio: ["ignore", "pipe", "inherit"], maxBuffer: 1 << 28, ...options });
+  } catch (e) {
+    // The app-specific password of notarization is not shown.
+    const secret = process.env.KOMPOU_NOTARY_PASSWORD;
+    const shown = argv.map((a) => (secret && a === secret ? "***" : a)).join(" ");
+    fail(`${cmd} ${shown} failed${e.status != null ? ` (exit ${e.status})` : `: ${e.message?.split(secret || "\0").join("***")}`}`);
+  }
+};
+
+// ---- arguments
+const args = { out: "dist" };
+const flags = new Set(["notarize", "incomplete", "deb"]);
+for (let i = 2; i < process.argv.length; i++) {
+  const key = process.argv[i].replace(/^--/, "");
+  if (flags.has(key)) args[key] = true;
+  else if (["build", "out", "sign"].includes(key) && i + 1 < process.argv.length) args[key] = process.argv[++i];
+  else fail("usage: --build <build dir> [--out <dir>] [--sign <identity>] [--notarize] [--deb] [--incomplete]");
+}
+if (!args.build) fail("--build is required");
+const build = resolve(args.build);
+const out = resolve(args.out);
+const manifestPath = join(build, "third-party", "manifest.json");
+if (!existsSync(manifestPath)) fail(`${manifestPath} not found: configure and build ${build} first`);
+const m = JSON.parse(readFileSync(manifestPath, "utf8"));
+if (m.os !== "macos" && m.os !== "linux") fail(`unexpected os ${m.os}`);
+if ((args.sign || args.notarize) && m.os !== "macos") fail("--sign and --notarize are for macOS");
+if (args.notarize && (!args.sign || args.sign === "-")) fail("--notarize needs --sign with a Developer ID identity");
+if (args.deb && m.os !== "linux") fail("--deb is for Linux");
+
+// ---- the CPU: from the rust targets, or the compiler's machine (gnome)
+const cpuOf = (triple) => (/^(aarch64|arm64)/.test(triple) ? "arm64" : /^x86_64/.test(triple) ? "x64" : fail(`unexpected target ${triple}`));
+const cpus = [...new Set(m.rust ? m.rust.targets.map(cpuOf) : [cpuOf(m.runtime.machine)])].sort();
+const arch = cpus.length > 1 ? "universal" : cpus[0];
+
+// ---- what a release needs
+const missing = [];
+const cahosts = (m.cahost || []).map((c) => c.arch);
+for (const a of ["x64", "x86", "arm64"]) if (!cahosts.includes(a)) missing.push(`the ${a} CA host (configure with -DKOMPOU_CAHOST_${a.toUpperCase()}=<dll>)`);
+const data = join(porting, "common", "data");
+if (!existsSync(join(data, "lcid.tsv"))) missing.push("porting/common/data/lcid.tsv");
+if (!existsSync(join(data, "fonts")) || !readdirSync(join(data, "fonts")).some((f) => f.endsWith(".txt"))) missing.push("porting/common/data/fonts/*.txt");
+if (missing.length && !args.incomplete) fail(`not a release build, it lacks:\n  ${missing.join("\n  ")}\n(--incomplete packages anyway)`);
+for (const what of missing) console.warn(`package: warning: without ${what}`);
+
+// A Linux build with kompou-gui: the install rules of its configuration have it (porting/linux/common/Gui.cmake).
+const installRules = join(build, "cmake_install.cmake");
+const linuxGui = m.os === "linux" && existsSync(installRules) && /kompou-gui\.desktop/.test(readFileSync(installRules, "utf8"));
+const name = `kompou-${m.version}-${m.os}-${arch}${m.backend === "rust" ? "" : `-${m.backend}`}${linuxGui ? "-gui" : ""}` +
+  `${missing.length ? "-incomplete" : ""}`;
+const stage = join(out, name);
+rmSync(stage, { recursive: true, force: true });
+mkdirSync(out, { recursive: true });
+
+// ---- the build, installed. Linux: stripped (--strip), as the Rust standard library brings its debug information into
+// the static program (24.8 MB with it), which the users have no use for. macOS stays as linked: its programs carry no
+// DWARF (strip saved 7%), and the ad hoc signatures of the linker and of the gnome rewriting would need renewing.
+const strip = m.os === "linux" ? ["--strip"] : [];
+run("cmake", ["--install", build, "--prefix", stage, ...strip], { stdio: ["ignore", "ignore", "inherit"] });
+const kompou = join(stage, "bin", "kompou");
+if (!existsSync(kompou)) fail(`${kompou} was not installed`);
+const app = join(stage, "kompou-gui.app");
+const gui = m.os === "macos" ? (existsSync(app) ? join(app, "Contents", "MacOS", "kompou-gui") : null)
+  : linuxGui ? join(stage, "bin", "kompou-gui") : null;
+if (m.os === "macos" && !gui) fail(`${app} was not installed (configure with KOMPOU_BUILD_GUI=ON)`);
+if (linuxGui && !existsSync(gui)) fail(`${gui} was not installed`);
+
+// ---- esbuild for the package's CPU (both for universal)
+const lock = JSON.parse(readFileSync(join(root, "package-lock.json"), "utf8"));
+const pinned = lock.packages?.["node_modules/esbuild"]?.version || fail("esbuild is not in package-lock.json");
+const installed = existsSync(join(root, "node_modules", "esbuild", "package.json"))
+  ? JSON.parse(readFileSync(join(root, "node_modules", "esbuild", "package.json"), "utf8")).version
+  : fail("node_modules/esbuild not found: run npm ci in the root first");
+if (installed !== pinned) fail(`node_modules has esbuild ${installed} but package-lock.json pins ${pinned}: run npm ci`);
+const npmPackages = cpus.map((c) => `@esbuild/${m.os === "macos" ? "darwin" : "linux"}-${c}`);
+function resolveEsbuild(pkg) {
+  const local = join(root, "node_modules", pkg, "bin", "esbuild");
+  if (existsSync(local) && JSON.parse(readFileSync(join(root, "node_modules", pkg, "package.json"), "utf8")).version === pinned) return local;
+  const dir = join(root, "build", "esbuild", pinned, pkg.split("/")[1]);
+  const exe = join(dir, "esbuild");
+  if (existsSync(exe)) return exe;
+  mkdirSync(dir, { recursive: true });
+  console.log(`package: downloading ${pkg}@${pinned}`);
+  run("npm", ["pack", `${pkg}@${pinned}`, "--pack-destination", dir, "--loglevel=warn"]);
+  const tgz = join(dir, `esbuild-${pkg.split("/")[1]}-${pinned}.tgz`);
+  // Only the tarball package-lock.json pins (its sha512 integrity), not any the registry serves.
+  run(process.execPath, [join(root, "tools", "verify-npm-tarball.mjs"), pkg, pinned, tgz], { stdio: ["ignore", "inherit", "inherit"] });
+  run("tar", ["-xzf", tgz, "-C", dir, "--strip-components=2", "package/bin/esbuild"]);
+  rmSync(tgz);
+  if (!existsSync(exe)) fail(`${exe} was not extracted`);
+  return exe;
+}
+const esbuilds = npmPackages.map(resolveEsbuild);
+const esbuild = join(stage, "bin", "esbuild");
+if (esbuilds.length > 1) run("lipo", ["-create", ...esbuilds, "-output", esbuild]);
+else copyFileSync(esbuilds[0], esbuild);
+chmodSync(esbuild, 0o755);
+const shippedEsbuild = [esbuild];
+if (gui && m.os === "macos") {
+  copyFileSync(esbuild, join(app, "Contents", "MacOS", "esbuild"));
+  chmodSync(join(app, "Contents", "MacOS", "esbuild"), 0o755);
+  shippedEsbuild.push(join(app, "Contents", "MacOS", "esbuild"));
+}
+
+// ---- the files of the Windows zip that apply here
+copyFileSync(join(root, "types", "msi.d.ts"), join(stage, "msi.d.ts"));
+copyFileSync(join(root, "LICENSE"), join(stage, "LICENSE"));
+copyFileSync(join(root, "README.md"), join(stage, "README.md"));
+cpSync(join(root, "docs"), join(stage, "docs"), { recursive: true });
+cpSync(join(root, "examples"), join(stage, "examples"), { recursive: true });
+for (const dir of readdirSync(join(stage, "examples"))) {
+  const tsconfig = join(stage, "examples", dir, "tsconfig.json");
+  if (!existsSync(tsconfig)) continue;
+  const text = readFileSync(tsconfig, "utf8");
+  if (!text.includes("../../types/msi.d.ts")) fail(`${tsconfig} does not include ../../types/msi.d.ts`);
+  writeFileSync(tsconfig, text.replaceAll("../../types/msi.d.ts", "../../msi.d.ts"));
+}
+// Windows' batch files of the examples do not run here.
+for (const f of readdirSync(join(stage, "examples"))) if (f.endsWith(".bat")) rmSync(join(stage, "examples", f));
+
+// ---- license texts and the SBOM
+const binaries = [kompou, ...(gui ? [gui] : [])];
+run(process.execPath, [join(porting, "common", "tools", "third-party.mjs"), "--manifest", manifestPath,
+  ...binaries.flatMap((b) => ["--binary", b]), ...shippedEsbuild.flatMap((e) => ["--esbuild", e]),
+  ...npmPackages.flatMap((p) => ["--esbuild-package", p]), "--out", stage], { stdio: ["ignore", "inherit", "inherit"] });
+
+// ---- gnome: the source offer of the LGPL libraries
+const files = [];
+if (m.backend === "gnome") {
+  run("cmake", ["--build", build, "--target", "kompou_gnome_sources"], { stdio: ["ignore", "ignore", "inherit"] });
+  const sources = join(build, "kompou-gnome-sources.tar.gz");
+  if (!existsSync(sources)) fail(`${sources} was not written`);
+  const offered = `${name}-sources.tar.gz`;
+  copyFileSync(sources, join(out, offered));
+  files.push(offered);
+}
+
+// ---- signing, the archive, notarization
+if (args.sign) run("sh", [join(porting, "macos", "common", "sign.sh"), stage, args.sign], { stdio: ["ignore", "inherit", "inherit"] });
+const archive = `${name}.${m.os === "macos" ? "zip" : "tar.gz"}`;
+function pack() {
+  rmSync(join(out, archive), { force: true });
+  // Without extended attributes and resource forks (they would be ._ files in the zip); signatures and the stapled
+  // ticket are files of the bundle.
+  if (m.os === "macos") run("ditto", ["-c", "-k", "--norsrc", "--noextattr", "--noqtn", "--noacl", "--keepParent", stage, join(out, archive)]);
+  else run("tar", ["-czf", join(out, archive), "--owner=0", "--group=0", "--sort=name", "-C", out, name]);
+}
+pack();
+if (args.notarize) {
+  run("xcrun", ["notarytool", "submit", join(out, archive), ...notaryCredentials(), "--wait", "--timeout", "1h"],
+    { stdio: ["ignore", "inherit", "inherit"] });
+  // The ticket is stapled to the app (a bare program cannot hold one; Gatekeeper looks its ticket up online).
+  run("xcrun", ["stapler", "staple", app], { stdio: ["ignore", "inherit", "inherit"] });
+  run("xcrun", ["stapler", "validate", app], { stdio: ["ignore", "inherit", "inherit"] });
+  pack();
+}
+files.unshift(archive);
+
+// notarytool's credentials, from the first of: a keychain profile, an App Store Connect API key, an Apple ID with an
+// app-specific password.
+function notaryCredentials() {
+  const env = process.env;
+  if (env.KOMPOU_NOTARY_PROFILE) return ["--keychain-profile", env.KOMPOU_NOTARY_PROFILE];
+  if (env.KOMPOU_NOTARY_KEY) {
+    for (const v of ["KOMPOU_NOTARY_KEY_ID", "KOMPOU_NOTARY_ISSUER"]) if (!env[v]) fail(`KOMPOU_NOTARY_KEY needs ${v}`);
+    return ["--key", env.KOMPOU_NOTARY_KEY, "--key-id", env.KOMPOU_NOTARY_KEY_ID, "--issuer", env.KOMPOU_NOTARY_ISSUER];
+  }
+  if (env.KOMPOU_NOTARY_APPLE_ID) {
+    for (const v of ["KOMPOU_NOTARY_TEAM_ID", "KOMPOU_NOTARY_PASSWORD"]) if (!env[v]) fail(`KOMPOU_NOTARY_APPLE_ID needs ${v}`);
+    return ["--apple-id", env.KOMPOU_NOTARY_APPLE_ID, "--team-id", env.KOMPOU_NOTARY_TEAM_ID, "--password", env.KOMPOU_NOTARY_PASSWORD];
+  }
+  fail("--notarize needs KOMPOU_NOTARY_PROFILE, KOMPOU_NOTARY_KEY (with _KEY_ID and _ISSUER) or KOMPOU_NOTARY_APPLE_ID (with _TEAM_ID and _PASSWORD)");
+}
+
+// ---- Linux: the .deb
+if (args.deb) files.push(makeDeb());
+function makeDeb() {
+  const debArch = { x64: "amd64", arm64: "arm64" }[arch] || fail(`no Debian architecture for ${arch}`);
+  // A package without what a release needs gets a version below the release's (~ sorts first).
+  const version = `${m.version}${missing.length ? "~incomplete" : ""}`;
+  const deb = `kompou_${version}_${debArch}.deb`;
+  const tree = join(out, `${name}.deb-tree`);
+  rmSync(tree, { recursive: true, force: true });
+  mkdirSync(tree, { mode: 0o755 });
+  chmodSync(tree, 0o755);
+  const lib = join(tree, "usr", "lib", "kompou");
+  const usrBin = join(tree, "usr", "bin");
+  const doc = join(tree, "usr", "share", "doc", "kompou");
+  for (const d of [lib, usrBin, doc]) mkdirSync(d, { recursive: true });
+  const programs = ["kompou", "esbuild", ...(gui ? ["kompou-gui"] : [])];
+  for (const p of programs) {
+    copyFileSync(join(stage, "bin", p), join(lib, p));
+    chmodSync(join(lib, p), 0o755);
+  }
+  for (const p of programs.filter((p) => p !== "esbuild")) symlinkSync(`../lib/kompou/${p}`, join(usrBin, p));
+  if (gui) for (const d of ["applications", "icons"]) cpSync(join(stage, "share", d), join(tree, "usr", "share", d), { recursive: true });
+  for (const f of ["README.md", "msi.d.ts", "sbom.spdx.json"]) copyFileSync(join(stage, f), join(doc, f));
+  for (const d of ["docs", "examples", "licenses"]) cpSync(join(stage, d), join(doc, d), { recursive: true });
+  // Debian's machine-readable copyright file: Kompou's MIT license; the components inside are in licenses/ and the SBOM.
+  const license = readFileSync(join(root, "LICENSE"), "utf8").replace(/\r\n/g, "\n").trim();
+  const holder = (/^Copyright \(c\) (.+)$/m.exec(license) || fail("no Copyright line in LICENSE"))[1];
+  writeFileSync(join(doc, "copyright"), [
+    "Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/",
+    "Upstream-Name: Kompou",
+    "Source: https://github.com/cocotone/kompou",
+    "Comment: The third-party components inside kompou and kompou-gui, with their licenses, are listed in",
+    " /usr/share/doc/kompou/sbom.spdx.json; their license texts are in /usr/share/doc/kompou/licenses/.",
+    "",
+    "Files: *",
+    `Copyright: ${holder}`,
+    "License: MIT",
+    ...license.split("\n").map((l) => (l.trim() ? ` ${l}` : " .")),
+    "",
+  ].join("\n"));
+
+  // Depends: the shared libraries of the programs, as packages of this machine's distribution.
+  const shlibs = join(out, `${name}.shlibdeps`);
+  rmSync(shlibs, { recursive: true, force: true });
+  mkdirSync(join(shlibs, "debian"), { recursive: true });
+  writeFileSync(join(shlibs, "debian", "control"), "Source: kompou\n\nPackage: kompou\nArchitecture: any\n");
+  const elf = programs.filter((p) => p !== "esbuild").map((p) => `-e${join(lib, p)}`);
+  const substvars = run("dpkg-shlibdeps", ["-O", ...elf], { cwd: shlibs });
+  rmSync(shlibs, { recursive: true, force: true });
+  const depends = (/^shlibs:Depends=(.*)$/m.exec(substvars) || [])[1] || "";
+
+  // Sizes in KiB (Installed-Size) and the md5sums of the files, as dpkg-gencontrol and dh_md5sums write them.
+  let bytes = 0;
+  const sums = [];
+  const walk = (dir) => {
+    for (const e of readdirSync(dir).sort()) {
+      const path = join(dir, e);
+      const st = lstatSync(path);
+      if (st.isDirectory()) {
+        chmodSync(path, 0o755);
+        walk(path);
+      } else if (st.isFile()) {
+        if (!programs.some((p) => path === join(lib, p))) chmodSync(path, 0o644);
+        bytes += st.size;
+        sums.push(`${createHash("md5").update(readFileSync(path)).digest("hex")}  ${relative(tree, path).split("\\").join("/")}`);
+      }
+    }
+  };
+  walk(tree);
+  const maintainer = process.env.KOMPOU_DEB_MAINTAINER || "Kompou <https://github.com/cocotone/kompou>";
+  mkdirSync(join(tree, "DEBIAN"));
+  writeFileSync(join(tree, "DEBIAN", "md5sums"), sums.join("\n") + "\n");
+  writeFileSync(join(tree, "DEBIAN", "control"), [
+    "Package: kompou",
+    `Version: ${version}`,
+    `Architecture: ${debArch}`,
+    `Maintainer: ${maintainer}`,
+    `Installed-Size: ${Math.ceil(bytes / 1024)}`,
+    ...(depends ? [`Depends: ${depends}`] : []),
+    "Section: devel",
+    "Priority: optional",
+    "Homepage: https://github.com/cocotone/kompou",
+    "Description: Build Windows Installer packages from TypeScript",
+    " Kompou builds Windows Installer packages (.msi) from definitions written in",
+    " TypeScript, JavaScript or JSON, on Windows, macOS and Linux.",
+    ...(gui ? [" .", " This package has the kompou command and kompou-gui, the Editor and Previewer,",
+      " in a GTK window with the distribution's WebKitGTK."] : [" .", " This package has the kompou command."]),
+    "",
+  ].join("\n"));
+  rmSync(join(out, deb), { force: true });
+  run("dpkg-deb", ["--root-owner-group", "-Zxz", "--build", tree, join(out, deb)], { stdio: ["ignore", "ignore", "inherit"] });
+  rmSync(tree, { recursive: true, force: true });
+  console.log(`package: ${deb}: Depends: ${depends || "(none)"}`);
+  return deb;
+}
+
+// ---- SHA256SUMS.txt: every package of this version in <out>
+const sums = readdirSync(out)
+  .filter((f) => ((f.startsWith(`kompou-${m.version}-`) && /\.(zip|tar\.gz)$/.test(f)) ||
+    (f.startsWith(`kompou_${m.version}`) && f.endsWith(".deb"))) && statSync(join(out, f)).isFile())
+  .sort()
+  .map((f) => `${createHash("sha256").update(readFileSync(join(out, f))).digest("hex")}  ${f}`);
+writeFileSync(join(out, "SHA256SUMS.txt"), sums.join("\n") + "\n");
+for (const f of files) console.log(`package: ${join(out, f)}`);
+console.log(`package: ${join(out, "SHA256SUMS.txt")}`);

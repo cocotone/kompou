@@ -1,0 +1,53 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://github.com/cocotone/kompou/extras/sandbox-e2e/schema/result.schema.json",
+  "title": "Kompou sandbox E2E result (kompou-sandbox-result/1)",
+  "description": "out\\result.json of a run: written in the sandbox before \"done\".",
+  "type": "object",
+  "required": ["format", "passed", "startedAt", "finishedAt", "scenarios"],
+  "properties": {
+    "format": { "const": "kompou-sandbox-result/1" },
+    "passed": { "type": "boolean" },
+    "environmentProblem": { "type": ["string", "null"], "description": "The sandbox could not run the test (for example the logon command was not elevated)." },
+    "preconditionProblem": { "type": ["string", "null"], "description": "A step marked precondition failed: the sandbox is not as the scenarios assume, so the run stopped there." },
+    "error": { "type": ["string", "null"], "description": "An unexpected error in the sandbox, with its script stack." },
+    "startedAt": { "type": "string" },
+    "finishedAt": { "type": ["string", "null"] },
+    "scenarios": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "passed", "steps", "leftovers"],
+        "properties": {
+          "name": { "type": "string" },
+          "passed": { "type": "boolean" },
+          "snapshotSeconds": { "type": "number" },
+          "leftovers": { "type": "array", "items": { "type": "string" }, "description": "Snapshot entries that appeared and were not removed: \"file:\", \"key:\", \"value:\", \"service:\", \"task:\", \"firewall:\", \"env:\", \"pathentry:\"." },
+          "steps": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["index", "action", "passed", "problems"],
+              "properties": {
+                "index": { "type": "integer" },
+                "action": { "type": "string" },
+                "msi": { "type": ["string", "null"] },
+                "description": { "type": ["string", "null"] },
+                "exitCode": { "type": ["integer", "null"] },
+                "expectedExitCodes": { "type": "array", "items": { "type": "integer" } },
+                "seconds": { "type": "number" },
+                "passed": { "type": "boolean" },
+                "checked": { "type": "integer", "description": "How many items were checked." },
+                "problems": { "type": "array", "items": { "type": "string" } },
+                "notes": { "type": "array", "items": { "type": "string" } },
+                "log": { "type": ["string", "null"], "description": "The log file in the step's folder." },
+                "output": { "type": ["string", "null"], "description": "run: the command's output and error output (the first 4000 characters)." },
+                "directory": { "type": "string" }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

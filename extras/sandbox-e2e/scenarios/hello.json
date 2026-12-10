@@ -1,0 +1,10 @@
+{
+  "$schema": "../schema/scenario.schema.json",
+  "format": "kompou-sandbox-scenario/1",
+  "name": "hello",
+  "description": "examples\\hello: a per-machine package with one file. Install it, check what kompou inspect says it installs, uninstall it, check that nothing is left.",
+  "steps": [
+    { "action": "install", "msi": "hello.msi", "expect": "auto" },
+    { "action": "uninstall", "expect": "auto" }
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "name": "kompou-workspace",
+  "private": true,
+  "description": "Development dependencies for Kompou examples and type checks (esbuild is invoked by kompou.exe), and the CodeMirror packages bundled into kompou-gui's code editor (tools/bundle-codemirror.mjs).",
+  "license": "MIT",
+  "scripts": {
+    "api": "node tools/api-surface.mjs",
+    "typecheck": "tsc -p examples/hello && tsc -p examples/full && tsc -p examples/start-menu && tsc -p examples/multi-folder && tsc -p examples/localized && tsc -p docs/samples && tsc -p docs/cookbook && tsc -p tests/types && tsc -p tests/integration && tsc -p tests/platforms && tsc -p tests/lifecycle && tsc -p tests/signing && tsc -p tests/security && tsc -p tests/lint && tsc -p examples/ui-showcase && tsc -p extras/vcredist"
+  },
+  "devDependencies": {
+    "@codemirror/autocomplete": "6.20.4",
+    "@codemirror/commands": "6.11.2",
+    "@codemirror/lang-javascript": "6.2.5",
+    "@codemirror/lang-json": "6.0.2",
+    "@codemirror/language": "6.13.1",
+    "@codemirror/lint": "6.9.8",
+    "@codemirror/search": "6.7.3",
+    "@codemirror/state": "6.7.6",
+    "@codemirror/view": "6.44.2",
+    "@lezer/highlight": "1.2.5",
+    "esbuild": "0.28.2",
+    "typescript": "^5.9.0"
+  }
+}

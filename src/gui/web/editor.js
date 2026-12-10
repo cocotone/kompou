@@ -1,0 +1,643 @@
+// kompou-gui Editor: edit the files of a package definition, build it, and read the diagnostics.
+"use strict";
+
+(() => {
+  // ------------------------------------------------------------ code view
+  // CodeMirror 6 (codemirror.js, the global CM: tools/bundle-codemirror.mjs). Each file keeps its own
+  // EditorState, and with it its undo history, selection and folds; the view shows the current one.
+  const language = new CM.Compartment();
+  const whitespace = new CM.Compartment();
+  const darkTheme = new CM.Compartment();
+  const darkQuery = matchMedia("(prefers-color-scheme: dark)");
+
+  const highlightStyle = CM.HighlightStyle.define([
+    { tag: [CM.tags.keyword, CM.tags.controlKeyword, CM.tags.operatorKeyword, CM.tags.definitionKeyword, CM.tags.moduleKeyword,
+            CM.tags.bool, CM.tags.null, CM.tags.self], color: "var(--tok-keyword)" },
+    { tag: [CM.tags.string, CM.tags.special(CM.tags.string), CM.tags.regexp], color: "var(--tok-string)" },
+    { tag: [CM.tags.number], color: "var(--tok-number)" },
+    { tag: [CM.tags.comment, CM.tags.lineComment, CM.tags.blockComment], color: "var(--tok-comment)", fontStyle: "italic" },
+    { tag: [CM.tags.propertyName, CM.tags.definition(CM.tags.propertyName)], color: "var(--tok-prop)" },
+    { tag: [CM.tags.invalid], color: "var(--err)" },
+  ]);
+
+  // The page's colours (style.css), light or dark; `dark` only picks CodeMirror's defaults for what is not set here.
+  const theme = dark => CM.EditorView.theme({
+    "&": { height: "100%", color: "var(--text)", backgroundColor: "var(--code-bg)", fontSize: "13px" },
+    "&.cm-focused": { outline: "none" },
+    ".cm-scroller": { fontFamily: "var(--mono)", lineHeight: "var(--line)" },
+    ".cm-content": { padding: "8px 0", caretColor: "var(--text)" },
+    ".cm-line": { padding: "0 12px 0 4px" },
+    ".cm-cursor, .cm-dropCursor": { borderLeftColor: "var(--text)" },
+    "&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground, .cm-selectionBackground, .cm-content ::selection":
+      { backgroundColor: "var(--sel)" },
+    ".cm-gutters": { backgroundColor: "var(--code-bg)", color: "var(--dim)", border: "none" },
+    ".cm-lineNumbers .cm-gutterElement": { minWidth: "40px", padding: "0 8px 0 8px" },
+    ".cm-activeLine": { backgroundColor: "var(--subtle-hover)" },
+    ".cm-activeLineGutter": { backgroundColor: "transparent", color: "var(--text)" },
+    ".cm-matchingBracket, &.cm-focused .cm-matchingBracket": { backgroundColor: "var(--accent-soft)", outline: "1px solid var(--dim)" },
+    ".cm-selectionMatch": { backgroundColor: "var(--accent-soft)" },
+    ".cm-searchMatch": { backgroundColor: "var(--warn-soft)", outline: "1px solid var(--warn)" },
+    ".cm-searchMatch.cm-searchMatch-selected": { backgroundColor: "var(--sel)" },
+    ".cm-trailingSpace": { backgroundColor: "var(--err-soft)" },
+    ".cm-target": { backgroundColor: "var(--accent-soft)" },
+    ".cm-panels": { backgroundColor: "var(--layer)", color: "var(--text)" },
+    ".cm-panels.cm-panels-bottom": { borderTop: "1px solid var(--stroke-divider)" },
+    ".cm-panels.cm-panels-top": { borderBottom: "1px solid var(--stroke-divider)" },
+    ".cm-tooltip": { backgroundColor: "var(--flyout)", color: "var(--text)", border: "1px solid var(--stroke-card)" },
+    ".cm-foldPlaceholder": { backgroundColor: "var(--accent-soft)", border: "none", color: "var(--muted)" },
+  }, { dark });
+
+  // A line a diagnostic's "Line n" led to, shown for a moment.
+  const setTarget = CM.StateEffect.define();
+  const targetLine = CM.StateField.define({
+    create: () => CM.Decoration.none,
+    update(marks, tr) {
+      marks = marks.map(tr.changes);
+      for (const e of tr.effects) if (e.is(setTarget)) marks = e.value == null ? CM.Decoration.none :
+        CM.Decoration.set([CM.Decoration.line({ class: "cm-target" }).range(e.value)]);
+      return marks;
+    },
+    provide: f => CM.EditorView.decorations.from(f),
+  });
+
+  function languageFor(path) {
+    if (/\.(ts|mts|cts)$/i.test(path)) return CM.javascript({ typescript: true });
+    if (/\.(js|mjs|cjs)$/i.test(path)) return CM.javascript();
+    if (/\.json$/i.test(path)) return CM.json();
+    return [];
+  }
+
+  const whitespaceShown = () => settings.get("showWhitespace", true);
+  const whitespaceExtension = () => (whitespaceShown() ? [CM.highlightWhitespace(), CM.highlightTrailingWhitespace()] : []);
+
+  function newState(path, text) {
+    return CM.EditorState.create({
+      doc: text,
+      extensions: [
+        CM.lineNumbers(),
+        CM.highlightActiveLineGutter(),
+        CM.foldGutter(),
+        CM.lintGutter(),
+        CM.highlightSpecialChars(),
+        CM.history(),
+        CM.drawSelection(),
+        CM.dropCursor(),
+        CM.EditorState.allowMultipleSelections.of(true),
+        CM.indentOnInput(),
+        CM.indentUnit.of("  "),
+        CM.EditorState.tabSize.of(2),
+        CM.syntaxHighlighting(highlightStyle),
+        CM.bracketMatching(),
+        CM.closeBrackets(),
+        CM.rectangularSelection(),
+        CM.crosshairCursor(),
+        CM.highlightActiveLine(),
+        CM.highlightSelectionMatches(),
+        CM.keymap.of([
+          ...CM.closeBracketsKeymap,
+          ...CM.defaultKeymap,
+          ...CM.searchKeymap,
+          ...CM.historyKeymap,
+          ...CM.foldKeymap,
+          ...CM.lintKeymap,
+          CM.indentWithTab,
+        ]),
+        language.of(languageFor(path)),
+        whitespace.of(whitespaceExtension()),
+        darkTheme.of(theme(darkQuery.matches)),
+        targetLine,
+        CM.EditorView.updateListener.of(onUpdate),
+      ],
+    });
+  }
+
+  // The settings that are the same for every file, applied to the state the view shows.
+  function applySettings() {
+    view.dispatch({ effects: [whitespace.reconfigure(whitespaceExtension()), darkTheme.reconfigure(theme(darkQuery.matches))] });
+  }
+
+  let view = null;
+
+  // -------------------------------------------------- diagnostics -> location
+  function escapeRe(s) {
+    return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  }
+
+  /// Finds the line a diagnostic is about: "file:line:col" in the message (esbuild), otherwise the
+  /// keys of its `where` path (components.App.files[0]) searched in order in the entry file.
+  /// The end of the value that starts at `i` (after a key's colon): the matching bracket of an
+  /// object or array, otherwise the end of the line. Strings and comments are skipped.
+  function valueEnd(text, i) {
+    while (i < text.length && /\s/.test(text[i])) ++i;
+    if (text[i] !== "{" && text[i] !== "[") {
+      const nl = text.indexOf("\n", i);
+      return nl < 0 ? text.length : nl;
+    }
+    let depth = 0;
+    for (; i < text.length; ++i) {
+      const c = text[i];
+      if (c === '"' || c === "'" || c === "`") {
+        for (++i; i < text.length && text[i] !== c; ++i) if (text[i] === "\\") ++i;
+      } else if (c === "/" && text[i + 1] === "/") {
+        i = text.indexOf("\n", i);
+        if (i < 0) return text.length;
+      } else if (c === "/" && text[i + 1] === "*") {
+        i = text.indexOf("*/", i + 2);
+        if (i < 0) return text.length;
+        ++i;
+      } else if (c === "{" || c === "[") {
+        ++depth;
+      } else if (c === "}" || c === "]") {
+        if (--depth === 0) return i;
+      }
+    }
+    return text.length;
+  }
+
+  /// Resolves "." and ".." in a Windows path.
+  function normalizePath(p) {
+    const out = [];
+    for (const part of p.replace(/\//g, "\\").split("\\")) {
+      if (part === "." || part === "") continue;
+      if (part === "..") out.pop();
+      else out.push(part);
+    }
+    return (p.startsWith("\\\\") ? "\\\\" : "") + out.join("\\");
+  }
+
+  /// The project file a path printed by esbuild refers to. esbuild prints paths relative to the
+  /// working folder of kompou-gui; when that does not lead to a project file, match the file name.
+  function resolveReported(file) {
+    const candidates = /^[A-Za-z]:/.test(file) ? [file] : [App.info.cwd + "\\" + file, E.root + "\\" + file];
+    const known = E.sources.map(abs);
+    for (const c of candidates) {
+      const n = normalizePath(c);
+      const hit = known.find(k => k.toLowerCase() === n.toLowerCase());
+      if (hit) return hit;
+    }
+    const byName = known.filter(k => basename(k).toLowerCase() === basename(file).toLowerCase());
+    return byName.length === 1 ? byName[0] : normalizePath(candidates[0]);
+  }
+
+  function locate(diag, entryText) {
+    const m = /([A-Za-z]:[\\/][^\s:]+|[^\s:"']+)\.(ts|mts|cts|js|mjs|cjs|json):(\d+):(\d+)/.exec(diag.message || "");
+    if (m) return { file: resolveReported(m[1] + "." + m[2]), line: +m[3], col: +m[4] };
+    const where = diag.where || "";
+    if (!where || where.startsWith("-")) return null;
+    const tokens = where.split(/\.|\[(\d+)\]/).filter(t => t && !/^\d+$/.test(t));
+    let pos = -1;
+    let from = 0;
+    let to = entryText.length;
+    for (const tok of tokens) {
+      const re = new RegExp(`(^|[^\\w$])(["']?)${escapeRe(tok)}\\2\\s*:`, "gm");
+      re.lastIndex = from;
+      let hit = re.exec(entryText);
+      if (hit && hit.index >= to) hit = null;
+      if (!hit) {
+        // An id given as a value ({ id: "App" }) rather than as a key.
+        const re2 = new RegExp(`["']${escapeRe(tok)}["']`, "g");
+        re2.lastIndex = from;
+        hit = re2.exec(entryText);
+        if (hit && hit.index >= to) hit = null;
+        if (hit) hit = { index: hit.index, 1: "" };
+      }
+      if (hit) {
+        pos = hit.index + (hit[1] || "").length;
+        from = pos + 1;
+        to = valueEnd(entryText, entryText.indexOf(":", pos) + 1);
+      }
+    }
+    if (pos < 0) return null;
+    const before = entryText.slice(0, pos);
+    const line = before.split("\n").length;
+    return { file: null, line, col: pos - before.lastIndexOf("\n") };
+  }
+
+  // ----------------------------------------------------------------- state
+  const E = {
+    entry: null,          // absolute path of installer.ts
+    root: null,           // its folder
+    sources: [],          // relative paths
+    buffers: new Map(),   // abs path -> { state, saved (the doc on disk), eol, mtime }
+    current: null,        // abs path shown
+    times: {},            // abs path -> mtime seen on disk
+    building: false,
+    buildAgain: false,
+    lastBuild: null,
+    marks: [],            // { file, line, col, severity, message }
+    esbuild: "",
+    pollTimer: 0,
+    pollCount: 0,
+    target: 0,
+  };
+
+  const els = {};
+
+  function abs(rel) {
+    return E.root + "\\" + rel.replace(/\//g, "\\");
+  }
+
+  function docOf(path) {
+    const b = E.buffers.get(path);
+    return !b ? null : path === E.current && view ? view.state.doc : b.state.doc;
+  }
+
+  function isDirty(path) {
+    const b = E.buffers.get(path);
+    return !!b && !docOf(path).eq(b.saved);
+  }
+
+  /// The file's text as it is written: with the line ends it had when read (CRLF or LF).
+  function textOf(path) {
+    const b = E.buffers.get(path);
+    const text = docOf(path).toString();
+    return b.eol === "\n" ? text : text.split("\n").join(b.eol);
+  }
+
+  // ------------------------------------------------------------ code view
+  function onUpdate(u) {
+    if (u.docChanged) updateDirty();
+    if (u.docChanged || u.selectionSet) cursorStatus();
+  }
+
+  /// The diagnostics of the build, on the lines of the file shown.
+  function renderMarks() {
+    if (!view) return;
+    const doc = view.state.doc;
+    const diagnostics = [];
+    for (const m of E.marks) {
+      if (m.file.toLowerCase() !== (E.current || "").toLowerCase() || m.line > doc.lines) continue;
+      const line = doc.line(m.line);
+      const from = Math.min(line.to, line.from + Math.max(0, m.col - 1));
+      diagnostics.push({ from, to: line.to, severity: m.severity, message: m.message });
+    }
+    view.dispatch(CM.setDiagnostics(view.state, diagnostics));
+  }
+
+  function cursorStatus() {
+    if (!view) return 1;
+    const head = view.state.selection.main.head;
+    const line = view.state.doc.lineAt(head);
+    els.status.textContent = `Ln ${line.number}, Col ${head - line.from + 1}` + (E.current ? `   ·   ${E.current}` : "");
+    return line.number;
+  }
+
+  function goTo(lineNumber, col = 1) {
+    const doc = view.state.doc;
+    const line = doc.line(Math.max(1, Math.min(lineNumber, doc.lines)));
+    const pos = Math.min(line.to, line.from + Math.max(0, col - 1));
+    view.dispatch({
+      selection: { anchor: pos },
+      effects: [CM.EditorView.scrollIntoView(pos, { y: "center" }), setTarget.of(line.from)],
+    });
+    view.focus();
+    const target = line.from;
+    setTimeout(() => {
+      const field = view.state.field(targetLine);
+      if (field.size && field.iter().from === target) view.dispatch({ effects: setTarget.of(null) });
+    }, 2500);
+  }
+
+  // ---------------------------------------------------------------- files
+  async function loadBuffer(path) {
+    const r = await host.call("readText", path);
+    if (r.error) throw new Error(r.error);
+    const state = newState(path, r.text);
+    const b = { state, saved: state.doc, eol: /\r\n/.test(r.text) ? "\r\n" : "\n", mtime: r.mtime };
+    E.buffers.set(path, b);
+    E.times[path] = r.mtime;
+    return b;
+  }
+
+  async function show(path) {
+    if (E.current && E.buffers.has(E.current)) E.buffers.get(E.current).state = view.state;
+    let b = E.buffers.get(path);
+    if (!b) {
+      try {
+        b = await loadBuffer(path);
+      } catch (e) {
+        toast(e.message);
+        return;
+      }
+    }
+    E.current = path;
+    view.setState(b.state);
+    applySettings();
+    els.fileName.textContent = basename(path);
+    els.banner.hidden = true;
+    renderMarks();
+    renderSources();
+    updateDirty();
+    cursorStatus();
+  }
+
+  function updateDirty() {
+    els.dirty.hidden = !isDirty(E.current);
+    for (const li of $$("li", els.sourceList)) li.textContent = li.dataset.rel + (isDirty(abs(li.dataset.rel)) ? " ●" : "");
+    App.updateTitle();
+  }
+
+  async function save(path = E.current) {
+    if (!path) return;
+    const b = E.buffers.get(path);
+    const doc = docOf(path);
+    const r = await host.call("writeText", path, textOf(path));
+    if (r.error) return toast(r.error);
+    b.saved = doc;
+    b.mtime = r.mtime;
+    E.times[path] = r.mtime;
+    updateDirty();
+    if (els.autobuild.checked) build();
+  }
+
+  async function saveAll() {
+    for (const [path, b] of E.buffers) {
+      if (isDirty(path)) {
+        const doc = docOf(path);
+        const r = await host.call("writeText", path, textOf(path));
+        if (r.error) {
+          toast(r.error);
+          return false;
+        }
+        b.saved = doc;
+        b.mtime = r.mtime;
+        E.times[path] = r.mtime;
+      }
+    }
+    updateDirty();
+    return true;
+  }
+
+  async function refreshSources() {
+    E.sources = await host.call("listSources", E.entry);
+    const entryRel = basename(E.entry);
+    if (!E.sources.includes(entryRel)) E.sources.unshift(entryRel);
+    renderSources();
+  }
+
+  function renderSources() {
+    const entryRel = basename(E.entry);
+    els.sourceList.innerHTML = E.sources
+      .map(rel => {
+        const p = abs(rel);
+        const cls = ["nav-item", p === E.current ? "active" : "", rel === entryRel ? "entry" : ""].join(" ");
+        return `<li class="${cls}" data-rel="${esc(rel)}" title="${esc(p)}">${esc(rel)}${isDirty(p) ? " ●" : ""}</li>`;
+      })
+      .join("");
+    for (const li of $$("li", els.sourceList)) li.onclick = () => show(abs(li.dataset.rel));
+  }
+
+  async function open(path) {
+    if (E.entry && [...E.buffers.keys()].some(isDirty) && E.entry.toLowerCase() !== path.toLowerCase()) {
+      if (!confirm("There are unsaved changes. Open another definition and discard them?")) return;
+    }
+    E.entry = path;
+    E.root = dirname(path);
+    E.buffers.clear();
+    E.times = {};
+    E.marks = [];
+    E.lastBuild = null;
+    recent.add("definitions", path);
+    els.welcome.hidden = true;
+    els.layout.hidden = false;
+    els.projectRoot.textContent = E.root;
+    els.outputPath.textContent = "Output: " + E.root + "\\" + basename(path).replace(/\.[^.]+$/, "") + ".msi";
+    renderBuild(null);
+    await refreshSources();
+    await show(path);
+    await updateEsbuild();
+    for (const rel of E.sources) if (!(abs(rel) in E.times)) E.times[abs(rel)] = undefined;
+    poll(true);
+    if (settings.get("buildOnOpen", false)) build();
+  }
+
+  async function updateEsbuild() {
+    const needs = /\.(ts|mts|cts)$/i.test(E.entry || "");
+    E.esbuild = await host.call("findEsbuild", E.entry || "", settings.get("esbuild", ""));
+    if (!needs) {
+      els.esbuild.className = "esbuild";
+      els.esbuild.innerHTML = "";
+      return;
+    }
+    if (E.esbuild) {
+      els.esbuild.className = "esbuild";
+      els.esbuild.innerHTML = `esbuild: ${esc(E.esbuild)} <button class="link" id="choose-esbuild">change</button>`;
+    } else {
+      els.esbuild.className = "esbuild missing";
+      els.esbuild.innerHTML =
+        `esbuild was not found. Put esbuild.exe next to kompou-gui.exe (the release zip has it) or on PATH, set KOMPOU_ESBUILD, ` +
+        `<button class="link" id="choose-esbuild">choose esbuild.exe…</button>, or with Node.js run <code>npm install --save-dev esbuild</code> in the project.`;
+    }
+    $("#choose-esbuild").onclick = async () => {
+      const r = await host.job("pickFile", "exe", "");
+      if (r.path) {
+        settings.set("esbuild", r.path);
+        updateEsbuild();
+      }
+    };
+  }
+
+  /// Reads the file shown again, keeping the cursor and the scroll position where they can be.
+  async function reload(path) {
+    const r = await host.call("readText", path);
+    if (r.error) return toast(r.error);
+    const b = E.buffers.get(path);
+    const scroll = view.scrollSnapshot();
+    const head = view.state.selection.main.head;
+    view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: r.text }, effects: scroll });
+    view.dispatch({ selection: { anchor: Math.min(head, view.state.doc.length) } });
+    b.saved = view.state.doc;
+    b.eol = /\r\n/.test(r.text) ? "\r\n" : "\n";
+    b.mtime = r.mtime;
+    E.times[path] = r.mtime;
+    els.banner.hidden = true;
+    updateDirty();
+    renderMarks();
+  }
+
+  // ---------------------------------------------------------------- watch
+  async function poll(initial = false) {
+    clearTimeout(E.pollTimer);
+    if (!E.entry) return;
+    try {
+      if (++E.pollCount % 4 === 0) await refreshSources();
+      const paths = E.sources.map(abs);
+      const times = await host.call("stat", paths);
+      let changed = false;
+      for (const p of paths) {
+        const t = times[p];
+        if (E.times[p] === undefined) {
+          E.times[p] = t;
+          continue;
+        }
+        if (t === E.times[p] || initial) continue;
+        E.times[p] = t;
+        changed = true;
+        const b = E.buffers.get(p);
+        if (!b) continue;
+        if (!isDirty(p)) {
+          // Not edited here: take the new content, in the same state (undo goes back to what was there).
+          if (p === E.current) await reload(p);
+          else E.buffers.delete(p);
+        } else if (p === E.current) {
+          els.banner.hidden = false;
+        }
+      }
+      if (changed && els.autobuild.checked) build();
+    } catch (e) {
+      console.warn(e);
+    }
+    E.pollTimer = setTimeout(() => poll(), 1500);
+  }
+
+  // ---------------------------------------------------------------- build
+  async function build() {
+    if (!E.entry) return;
+    if (E.building) {
+      E.buildAgain = true;
+      return;
+    }
+    if (!(await saveAll())) return;
+    E.building = true;
+    els.build.disabled = true;
+    els.buildStatus.innerHTML = `<span class="running"><span class="spinner small" role="progressbar" aria-label="Building"></span>Building…</span>`;
+    let result;
+    try {
+      result = await host.job("build", {
+        entry: E.entry,
+        validate: els.validate.checked,
+        esbuild: settings.get("esbuild", ""),
+      });
+    } catch (e) {
+      result = { ok: false, built: false, diagnostics: [{ severity: "error", code: e.code || "", where: "", message: e.message, fix: e.fix || "" }], log: [] };
+    }
+    E.building = false;
+    els.build.disabled = false;
+    E.lastBuild = result;
+    renderBuild(result);
+    if (result.built) App.views.previewer.open(result.output, { fromBuild: E.entry, background: App.mode !== "previewer" });
+    if (E.buildAgain) {
+      E.buildAgain = false;
+      build();
+    }
+  }
+
+  function renderBuild(r) {
+    els.diagnostics.innerHTML = "";
+    els.log.textContent = "";
+    els.buildActions.hidden = true;
+    E.marks = [];
+    if (!r) {
+      els.buildStatus.innerHTML = `<span class="note">Not built yet. Ctrl+B builds.</span>`;
+      renderMarks();
+      return;
+    }
+    const errors = r.diagnostics.filter(d => d.severity === "error").length;
+    const warnings = r.diagnostics.filter(d => d.severity === "warning").length;
+    const time = r.milliseconds != null ? ` in ${(r.milliseconds / 1000).toFixed(1)} s` : "";
+    els.buildStatus.innerHTML = r.ok
+      ? `<span class="ok"><span class="icon" aria-hidden="true">&#xE930;</span>Built${time}</span><span class="note">${r.components} components, ${r.files} files` +
+        (warnings ? `, ${warnings} warning(s)` : "") + `</span>`
+      : `<span class="fail"><span class="icon" aria-hidden="true">&#xEA39;</span>${r.built ? "Built with errors" : "Build failed"}</span><span class="note">${errors} error(s), ${warnings} warning(s)</span>`;
+    els.buildActions.hidden = !r.built;
+    els.log.textContent = (r.log || []).join("\n");
+
+    const entryText = E.buffers.has(E.entry) ? docOf(E.entry).toString() : "";
+    if (!r.diagnostics.length) els.diagnostics.innerHTML = `<li class="empty">No diagnostics.</li>`;
+    r.diagnostics.forEach(d => {
+      const loc = locate(d, entryText);
+      if (loc)
+        E.marks.push({
+          file: loc.file || E.entry,
+          line: loc.line,
+          col: loc.col,
+          severity: d.severity === "error" ? "error" : d.severity === "warning" ? "warning" : "info",
+          message: (d.code ? d.code + ": " : "") + d.message + (d.fix ? "\n" + d.fix : ""),
+        });
+      const li = document.createElement("li");
+      li.className = d.severity;
+      li.innerHTML =
+        `<div class="head">${badge(d.severity, d.severity === "error" ? "err" : d.severity === "warning" ? "warn" : "accent")}` +
+        `<span class="code-id">${esc(d.code)}</span><span class="where">${esc(d.where)}</span>` +
+        (loc ? `<button class="link goto">Line ${loc.line}</button>` : "") +
+        `</div><div class="msg">${esc(d.message)}</div>` +
+        (d.fix ? `<div class="fix">${esc(d.fix)}</div>` : "");
+      if (loc)
+        li.querySelector(".goto").onclick = async () => {
+          const file = loc.file || E.entry;
+          if (file.toLowerCase() !== (E.current || "").toLowerCase()) await show(file);
+          goTo(loc.line, loc.col);
+        };
+      els.diagnostics.appendChild(li);
+    });
+    renderMarks();
+  }
+
+  // ------------------------------------------------------------- the view
+  App.views.editor = {
+    init() {
+      Object.assign(els, {
+        welcome: $("#editor-welcome"),
+        layout: $("#editor-layout"),
+        projectRoot: $("#project-root"),
+        sourceList: $("#source-list"),
+        fileName: $("#file-name"),
+        dirty: $("#dirty-mark"),
+        banner: $("#disk-banner"),
+        code: $("#code"),
+        whitespace: $("#opt-whitespace"),
+        status: $("#cursor-status"),
+        build: $("#build"),
+        validate: $("#opt-validate"),
+        autobuild: $("#opt-autobuild"),
+        outputPath: $("#build-output-path"),
+        esbuild: $("#esbuild-status"),
+        buildStatus: $("#build-status"),
+        buildActions: $("#build-actions"),
+        diagnostics: $("#diagnostics"),
+        log: $("#build-log"),
+      });
+      els.validate.checked = settings.get("validate", false);
+      els.autobuild.checked = settings.get("autobuild", true);
+      els.validate.onchange = () => settings.set("validate", els.validate.checked);
+      els.autobuild.onchange = () => settings.set("autobuild", els.autobuild.checked);
+
+      view = new CM.EditorView({ state: newState("", ""), parent: els.code });
+      els.whitespace.checked = whitespaceShown();
+      els.whitespace.onchange = () => {
+        settings.set("showWhitespace", els.whitespace.checked);
+        applySettings();
+        view.focus();
+      };
+      darkQuery.addEventListener("change", applySettings);
+
+      $("#save-file").onclick = () => save();
+      $("#open-in-editor").onclick = () => host.call("openInEditor", E.current, cursorStatus());
+      $("#reload-file").onclick = () => reload(E.current);
+      $("#keep-mine").onclick = () => (els.banner.hidden = true);
+      els.build.onclick = build;
+      $("#show-in-previewer").onclick = () => {
+        App.setMode("previewer");
+      };
+      $("#reveal-msi").onclick = () => E.lastBuild && host.call("reveal", E.lastBuild.output);
+      document.addEventListener("keydown", e => {
+        if (App.mode !== "editor") return;
+        if (e.ctrlKey && e.key.toLowerCase() === "b") (e.preventDefault(), build());
+        if (e.ctrlKey && e.key.toLowerCase() === "s") (e.preventDefault(), save());
+      });
+      recent.render("definitions", $("#recent-definitions"), p => App.openPath(p));
+    },
+    shown() {
+      if (!E.entry) recent.render("definitions", $("#recent-definitions"), p => App.openPath(p));
+      else view.focus();
+    },
+    open,
+    title() {
+      if (!E.entry) return "";
+      return basename(E.entry) + ([...E.buffers.keys()].some(isDirty) ? " ●" : "") + "  —  " + E.root;
+    },
+    lastDir() {
+      return E.root || "";
+    },
+  };
+})();

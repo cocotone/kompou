@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Kompou
+GenericName=Windows Installer Package Editor
+Comment=Edit and build Windows Installer packages, and see what a package does
+Exec=kompou-gui %f
+TryExec=kompou-gui
+Icon=kompou-gui
+Terminal=false
+Categories=Development;
+MimeType=application/x-msi;
+Keywords=msi;installer;package;Windows;
+StartupWMClass=kompou-gui
