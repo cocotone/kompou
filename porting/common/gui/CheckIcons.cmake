@@ -2,6 +2,7 @@
 # (&#xE838;), a CSS escape (content: "\E946") or a JavaScript escape (), has a drawing in porting/common/gui/posix.js
 # (its ICONS, "    E838: "). macOS and Linux have no such font, so a glyph without a drawing shows as an empty box.
 #   cmake -DWEB=<root>/src/gui/web -DPOSIX_JS=<porting>/common/gui/posix.js -P CheckIcons.cmake
+cmake_minimum_required(VERSION 3.25)  # policies for a script (IN_LIST needs CMP0057 on CMake 3.x)
 file(READ "${POSIX_JS}" js)
 string(REGEX MATCHALL "\n    [EF][0-9A-F][0-9A-F][0-9A-F]:" drawn "${js}")
 string(REGEX REPLACE "[\n :]" "" drawn "${drawn}")
