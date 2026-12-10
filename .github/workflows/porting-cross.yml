@@ -1,0 +1,335 @@
+name: Porting cross test
+
+# The OS and backend cross test: every definition the root's CI
+# builds (docs/samples, tests/integration, docs/cookbook, the examples, tests/platforms for x64 / x86 / arm64) is built
+# with Windows' kompou.exe and with the porting builds, and
+#   1. what kompou lowered each definition to (--dump-tables) must be the same everywhere;
+#   2. each package read back by the kompou that wrote it (`kompou dump --all`) must be what Windows' package reads as;
+#   3. Windows (msi.dll) must read the packages of macOS / Linux as its own, ICE-validate them as its own, and install
+#      and remove some of them (tests/smoke/roundtrip.ps1, as ci.yml does);
+#   4. macOS / Linux must read Windows' packages as Windows does;
+#   and `kompou import` of each porting package must build the same package again;
+#   5. `kompou preview` of Windows' packages of examples/ui-showcase (at 96 and 144 DPI) must draw the same SVGs on
+#      macOS / Linux (the font width tables and the layer's PNG writer against GDI and WIC).
+# porting/common/tests/cross/build-all.mjs builds and reads, compare.mjs compares, preview.mjs previews and compares
+# the SVGs; the differences allowed are in porting/common/tests/cross/known-differences.txt (with the reason of each).
+#
+# The jobs: windows (Windows' kompou.exe with the three CA hosts, as ci.yml builds it, and its packages), then the
+# porting entries (the CA hosts and the sample programs of the windows job embedded and used; the tables of
+# porting/common/data/, which porting.yml compares with Windows), then windows-check (msi.dll on their packages). All
+# checkouts use LF line ends, so that the payloads (text files) are the same bytes on every OS.
+#
+# Runs by hand: Actions tab -> Porting cross test -> Run workflow, or `gh workflow run porting-cross.yml --ref <branch>`
+# (the macOS entries with `-f macos=true`).
+
+on:
+  workflow_dispatch:
+    inputs:
+      macos:
+        description: Also the macOS entries
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    name: windows / reference packages
+    runs-on: windows-latest
+    steps:
+      - name: LF line ends
+        run: |
+          git config --global core.autocrlf false
+          git config --global core.eol lf
+
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install esbuild
+        run: npm ci
+
+      # As ci.yml: the x86 and ARM64 CA hosts first, embedded in the x64 kompou.exe with its own.
+      - name: Build kompou.exe (x64, the three CA hosts) and the sample programs
+        shell: pwsh
+        run: |
+          cmake --preset x86; if ($LASTEXITCODE -ne 0) { exit 1 }
+          cmake --build --preset x86-release; if ($LASTEXITCODE -ne 0) { exit 1 }
+          cmake --preset arm64; if ($LASTEXITCODE -ne 0) { exit 1 }
+          cmake --build --preset arm64-release; if ($LASTEXITCODE -ne 0) { exit 1 }
+          cmake --preset x64-all-hosts; if ($LASTEXITCODE -ne 0) { exit 1 }
+          cmake --build build/x64 --config Release --parallel --target kompou kompou_sample_service kompou_sample_app kompou_sample_com
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          New-Item -ItemType Directory -Force cross/bin, cross/cahost | Out-Null
+          Copy-Item build/x64/src/Release/kompou.exe cross/bin/
+          Copy-Item build/x64/tests/Release/sample-service.exe, build/x64/tests/Release/sample-app.exe, `
+            build/x64/tests/Release/sample-com-server.dll cross/bin/
+          Copy-Item build/x64/cahost/Release/kompou-cahost-x64.dll, build/x86/cahost/Release/kompou-cahost-x86.dll, `
+            build/arm64/cahost/Release/kompou-cahost-arm64.dll cross/cahost/
+
+      - name: Build every definition
+        run: node porting/common/tests/cross/build-all.mjs --kompou cross/bin/kompou.exe --sample-bin cross/bin --out cross/windows
+
+      # Every definition must build on Windows: the reference of the others.
+      - name: Every definition built
+        run: node porting/common/tests/cross/compare.mjs cross/windows cross/windows --kind tables --require-all
+
+      # 5 of the header: the reference previews.
+      - name: Build and preview examples/ui-showcase
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force cross/ui | Out-Null
+          foreach ($ts in Get-ChildItem examples/ui-showcase/*.ts | Where-Object Name -notlike "_*") {
+            cross/bin/kompou.exe build $ts.FullName -o "cross/ui/$($ts.BaseName).msi"
+            if ($LASTEXITCODE -ne 0) { exit 1 }
+          }
+          node porting/common/tests/cross/preview.mjs run --kompou cross/bin/kompou.exe --packages cross/ui --out cross/preview
+          exit $LASTEXITCODE
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: cross-windows
+          path: cross/
+
+  porting:
+    name: ${{ matrix.os }} / ${{ matrix.backend }}
+    needs: windows
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include: >-
+          ${{ fromJSON(format('[{0}{1}]', inputs.macos && '{"os": "macos", "backend": "rust", "preset": "macos-universal", "runner": "macos-latest"}, {"os": "macos", "backend": "gnome", "preset": "macos-gnome", "runner": "macos-latest"}, ' || '', '{"os": "linux", "backend": "rust", "preset": "linux-rust", "runner": "ubuntu-24.04"}, {"os": "linux", "backend": "gnome", "preset": "linux-gnome", "runner": "ubuntu-24.04"}')) }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v7
+        with:
+          name: cross-windows
+          path: cross
+
+      - name: Rust toolchain
+        if: matrix.backend == 'rust'
+        working-directory: porting/common/rust
+        run: |
+          rustup toolchain install "$(sed -n 's/^channel *= *"\(.*\)"/\1/p' rust-toolchain.toml)" --profile minimal
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install esbuild
+        run: npm ci
+
+      - name: meson, ninja and pkg-config (gnome)
+        if: matrix.backend == 'gnome'
+        run: |
+          python3 -m venv "$RUNNER_TEMP/gnome-tools"
+          "$RUNNER_TEMP/gnome-tools/bin/pip" install --quiet meson ninja pkgconf
+          echo "$RUNNER_TEMP/gnome-tools/bin" >> "$GITHUB_PATH"
+
+      - uses: actions/cache@v6
+        if: matrix.backend == 'gnome'
+        with:
+          path: build/gnome-deps
+          key: gnome-deps-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('porting/common/gnome/deps/build-deps.sh', 'porting/common/gnome/deps/patches/**') }}
+
+      - name: Build kompou with the CA hosts of the windows job
+        run: |
+          cmake --preset ${{ matrix.preset }} -S porting/${{ matrix.os }}/${{ matrix.backend }} -DKOMPOU_BUILD_GUI=OFF \
+            -DKOMPOU_CAHOST_X64=$PWD/cross/cahost/kompou-cahost-x64.dll -DKOMPOU_CAHOST_X86=$PWD/cross/cahost/kompou-cahost-x86.dll \
+            -DKOMPOU_CAHOST_ARM64=$PWD/cross/cahost/kompou-cahost-arm64.dll \
+            ${{ matrix.backend == 'gnome' && format('-DKOMPOU_GNOME_DEPS_PREFIX={0}/build/gnome-deps', github.workspace) || '' }}
+          cmake --build build/${{ matrix.preset }} --parallel --target kompou
+
+      - name: Build every definition
+        run: |
+          node porting/common/tests/cross/build-all.mjs --kompou build/${{ matrix.preset }}/kompou --sample-bin cross/bin \
+            --out out/${{ matrix.preset }}
+
+      - name: Read the packages of Windows
+        run: |
+          node porting/common/tests/cross/build-all.mjs --kompou build/${{ matrix.preset }}/kompou \
+            --read cross/windows --out out/${{ matrix.preset }}-reads-windows
+
+      # 1, 2 and 4 of the header. Each comparison runs even when an earlier one failed.
+      - name: The tables kompou lowered the definitions to (1)
+        run: |
+          node porting/common/tests/cross/compare.mjs cross/windows out/${{ matrix.preset }} --kind tables \
+            --label ${{ matrix.preset }} --known porting/common/tests/cross/known-differences.txt
+
+      - name: The packages read back by this kompou (2)
+        if: always()
+        run: |
+          node porting/common/tests/cross/compare.mjs cross/windows out/${{ matrix.preset }} --kind dump \
+            --label ${{ matrix.preset }} --known porting/common/tests/cross/known-differences.txt
+
+      - name: The packages of Windows read here (4)
+        if: always()
+        run: |
+          node porting/common/tests/cross/compare.mjs cross/windows out/${{ matrix.preset }}-reads-windows --kind dump \
+            --label ${{ matrix.preset }}-reads-windows --known porting/common/tests/cross/known-differences.txt
+
+      # `kompou import` of each package, built again: the same package (`kompou diff`), as the root's
+      # tests/import-roundtrip.cmake checks on Windows.
+      - name: Import round trip of each package
+        if: always()
+        run: |
+          failed=
+          for msi in out/${{ matrix.preset }}/*.msi; do
+            stem=$(basename "$msi" .msi)
+            if ! cmake -DKOMPOU=$PWD/build/${{ matrix.preset }}/kompou -DMSI=$PWD/$msi -DOUT=$PWD/out/import/$stem \
+                -P tests/import-roundtrip.cmake > out/import-$stem.log 2>&1; then
+              echo "FAILED  $stem"; cat out/import-$stem.log; failed="$failed $stem"
+            fi
+          done
+          [ -z "$failed" ] || { echo "import round trip failed:$failed"; exit 1; }
+
+      # 5 of the header: Windows' packages previewed here, against Windows' previews.
+      - name: The previews of examples/ui-showcase (5)
+        if: always()
+        run: |
+          node porting/common/tests/cross/preview.mjs run --kompou build/${{ matrix.preset }}/kompou --packages cross/ui \
+            --out out/preview-${{ matrix.preset }}
+          node porting/common/tests/cross/preview.mjs compare cross/preview out/preview-${{ matrix.preset }}
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: cross-${{ matrix.preset }}
+          path: out/${{ matrix.preset }}/
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: preview-${{ matrix.preset }}
+          path: out/preview-${{ matrix.preset }}/
+          if-no-files-found: ignore
+
+  windows-check:
+    name: windows / the porting packages (msi.dll, ICE, install)
+    needs: porting
+    if: always() && needs.porting.result != 'skipped'
+    runs-on: windows-latest
+    steps:
+      - name: LF line ends
+        run: |
+          git config --global core.autocrlf false
+          git config --global core.eol lf
+
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - uses: actions/download-artifact@v7
+        with:
+          path: artifacts
+
+      - name: Locate ICE rules (Windows SDK MsiVal2)
+        shell: pwsh
+        run: |
+          $msi = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x86\MsiVal2*.msi" -ErrorAction SilentlyContinue
+          if (-not $msi) { throw "MsiVal2*.msi (darice.cub) not found in the Windows SDK" }
+
+      # 3 of the header: msi.dll reads each package of macOS / Linux as Windows' own.
+      - name: msi.dll on the porting packages (3)
+        shell: pwsh
+        run: |
+          $failed = $false
+          foreach ($dir in Get-ChildItem artifacts -Directory -Filter "cross-*" | Where-Object Name -ne "cross-windows") {
+            $preset = $dir.Name.Substring(6)
+            node porting/common/tests/cross/build-all.mjs --kompou artifacts/cross-windows/bin/kompou.exe --read $dir.FullName --out "read/$preset"
+            node porting/common/tests/cross/compare.mjs artifacts/cross-windows/windows "read/$preset" --kind dump `
+              --label "windows-reads-$preset" --known porting/common/tests/cross/known-differences.txt
+            if ($LASTEXITCODE -ne 0) { $failed = $true }
+          }
+          if ($failed) { exit 1 }
+
+      # 3: ICE validation (kompou validate: msi.dll with darice.cub) of each porting package must give what it gives
+      # for Windows' package of the same definition.
+      - name: ICE validation of the porting packages (3)
+        if: always()
+        shell: pwsh
+        run: |
+          $kompou = "artifacts/cross-windows/bin/kompou.exe"
+          $reference = @{}
+          $failed = $false
+          foreach ($dir in Get-ChildItem artifacts -Directory -Filter "cross-*" | Where-Object Name -ne "cross-windows") {
+            foreach ($msi in Get-ChildItem $dir.FullName -Filter *.msi) {
+              $stem = $msi.BaseName
+              $windowsMsi = "artifacts/cross-windows/windows/$stem.msi"
+              if (-not (Test-Path $windowsMsi)) { continue }
+              if (-not $reference.ContainsKey($stem)) {
+                $ErrorActionPreference = "Continue"
+                $out = & $kompou validate $windowsMsi 2>&1 | ForEach-Object { "$_" }
+                $ErrorActionPreference = "Stop"
+                $reference[$stem] = @{ Code = $LASTEXITCODE; Ices = @($out | Select-String -Pattern "ICE\d+" -AllMatches | ForEach-Object { $_.Line -replace [regex]::Escape($windowsMsi), "" } | Sort-Object) }
+              }
+              $ErrorActionPreference = "Continue"
+              $out = & $kompou validate $msi.FullName 2>&1 | ForEach-Object { "$_" }
+              $ErrorActionPreference = "Stop"
+              $code = $LASTEXITCODE
+              $ices = @($out | Select-String -Pattern "ICE\d+" -AllMatches | ForEach-Object { $_.Line -replace [regex]::Escape($msi.FullName), "" } | Sort-Object)
+              $ref = $reference[$stem]
+              if ($code -ne $ref.Code -or (Compare-Object $ref.Ices $ices)) {
+                Write-Host "DIFFERS  $($dir.Name)/$stem (exit $code, Windows' package: $($ref.Code))"
+                Compare-Object $ref.Ices $ices | ForEach-Object { Write-Host "           $($_.SideIndicator) $($_.InputObject)" }
+                $failed = $true
+              } else {
+                Write-Host "same     $($dir.Name)/$stem (exit $code)"
+              }
+            }
+          }
+          if ($failed) { exit 1 }
+
+      # 3: some packages of each porting entry installed and removed, as ci.yml does with Windows' ones (the files, the
+      # shortcuts, the registry, and the script custom actions with the embedded CA host).
+      - name: Install / uninstall round trip of the porting packages (3)
+        if: always()
+        shell: pwsh
+        run: |
+          $menu = "$env:APPDATA\Microsoft\Windows\Start Menu\Programs"
+          $commonMenu = "$env:ProgramData\Microsoft\Windows\Start Menu\Programs"
+          foreach ($dir in Get-ChildItem artifacts -Directory -Filter "cross-*" | Where-Object Name -ne "cross-windows") {
+            $out = $dir.FullName
+            $logs = "smoke-logs/$($dir.Name)"
+            Write-Host "== $($dir.Name)"
+            ./tests/smoke/roundtrip.ps1 -Msi "$out/01-minimal.msi" -LogDir $logs `
+              -Paths "$env:ProgramFiles\Sample Minimal\app.txt", "$env:ProgramFiles\Sample Minimal"
+            $sm = "$env:ProgramFiles\Kompou Start Menu Example"
+            ./tests/smoke/roundtrip.ps1 -Msi "$out/start-menu.msi" -LogDir $logs `
+              -Paths "$sm\app.cmd", "$sm\README.txt", "$sm", `
+                     "$commonMenu\Kompou Start Menu Example\Kompou Start Menu Example.lnk", `
+                     "$commonMenu\Kompou Start Menu Example\README.lnk", "$commonMenu\Kompou Start Menu Example" `
+              -RegistryKeys "HKCU:\Software\Kompou examples\StartMenu"
+            $mf = "$env:ProgramFiles\Kompou Multi-Folder Example"
+            $mfShared = "$env:CommonProgramFiles\Kompou examples"
+            $mfData = "$env:ProgramData\Kompou Multi-Folder Example"
+            ./tests/smoke/roundtrip.ps1 -Msi "$out/multi-folder.msi" -LogDir $logs `
+              -Paths "$mf\app.cmd", "$mf", "$mfShared\Shared\kompou-example-shared.dll", "$mfShared\Shared", "$mfShared", `
+                     "$mfData\assets\manifest.json", "$mfData\assets\levels\level1.txt", "$mfData\assets\text\ja.txt", `
+                     "$mfData\assets\levels", "$mfData\assets", "$mfData" `
+              -RegistryKeys "HKLM:\Software\Kompou examples\MultiFolder", "HKLM:\Software\Kompou examples"
+            foreach ($p in "x64", "x86") {
+              ./tests/smoke/roundtrip.ps1 -Msi "$out/platform-$p.msi" -LogDir $logs `
+                -Paths "$env:LOCALAPPDATA\Programs\Kompou platform test\hello.txt", "$env:LOCALAPPDATA\Programs\Kompou platform test" `
+                -LogPatterns "kompou: \[Detect\] first install", "kompou: \[Note\] deferred: "
+            }
+          }
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: cross-windows-check
+          path: |
+            read/
+            smoke-logs/
+          if-no-files-found: ignore

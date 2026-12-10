@@ -1,0 +1,208 @@
+name: Release (macOS)
+
+# The macOS package of a tag, kompou-<version>-macos-universal.zip (rust backend, Apple silicon and Intel). Started by
+# hand from main: Actions tab -> Release (macOS) -> Run workflow, with the tag (e.g. v1.2.0).
+#   cahosts   release-cahosts.yml: the trigger and the tag checked, the three CA hosts, the tables against Windows
+#             (the font widths only with the input font-tables)
+#   macos     builds and tests macos-universal with the CA hosts (strict), then scripts/workflow-macos.sh, the script that
+#             makes signed releases locally (docs/build.md#local-signed-releases): signs with the Developer ID,
+#             notarizes, staples the ticket to kompou-gui.app, checks the signatures, the ticket and Gatekeeper
+#   publish   uploads the zip and SHA256SUMS-macos.txt to the GitHub release of the tag (replacing files of the same
+#             name; creates the release when there is none)
+#
+# Secrets (docs/releasing.md says how to make them; all optional):
+#   KOMPOU_MACOS_CERTIFICATE           the "Developer ID Application" certificate and key, .p12, base64
+#   KOMPOU_MACOS_CERTIFICATE_PASSWORD  its password
+#   KOMPOU_MACOS_SIGN_IDENTITY         its name, e.g. "Developer ID Application: Example (TEAMID)"
+#   notarization, either an App Store Connect API key:
+#     KOMPOU_NOTARY_KEY                  the .p8 file, base64
+#     KOMPOU_NOTARY_KEY_ID, KOMPOU_NOTARY_ISSUER   its key ID and issuer ID
+#   or an Apple ID with an app-specific password:
+#     KOMPOU_NOTARY_APPLE_ID, KOMPOU_NOTARY_TEAM_ID, KOMPOU_NOTARY_PASSWORD
+# Without KOMPOU_MACOS_CERTIFICATE the package is signed ad hoc and not notarized; with the certificate but without
+# notarization secrets it is signed and not notarized (a warning each: macOS then asks before opening a downloaded
+# copy). A certificate without its password or identity, or half of a notarization pair, is an error.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag to release, e.g. v1.2.0 (its CMakeLists.txt must say project(VERSION 1.2.0))"
+        required: true
+        type: string
+      publish:
+        description: "Upload to the GitHub release of the tag (off: only the artifact)"
+        type: boolean
+        default: true
+      font-tables:
+        description: "Also make the font width tables again on Windows (tens of minutes; off: the committed ones are used)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  cahosts:
+    uses: ./.github/workflows/release-cahosts.yml
+    with:
+      tag: ${{ inputs.tag }}
+      font-tables: ${{ inputs.font-tables }}
+
+  macos:
+    name: macos / universal
+    needs: cahosts
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: refs/tags/${{ inputs.tag }}
+
+      - name: The tag has scripts/workflow-macos.sh
+        run: |
+          [ -f scripts/workflow/main.mjs ] || { echo "::error::tag ${{ needs.cahosts.outputs.version }} predates scripts/workflow-macos.sh"; exit 1; }
+
+      - uses: actions/download-artifact@v7
+        with:
+          name: cahost
+          path: cahost
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install esbuild
+        run: npm ci
+
+      - name: Rust toolchain
+        working-directory: porting/common/rust
+        run: rustup toolchain install "$(sed -n 's/^channel *= *"\(.*\)"/\1/p' rust-toolchain.toml)" --profile minimal
+
+      - name: Build and test
+        run: |
+          cmake --preset macos-universal -S porting/macos/rust -DKOMPOU_PORTING_STRICT=ON \
+            -DKOMPOU_CAHOST_X64=$PWD/cahost/kompou-cahost-x64.dll -DKOMPOU_CAHOST_X86=$PWD/cahost/kompou-cahost-x86.dll \
+            -DKOMPOU_CAHOST_ARM64=$PWD/cahost/kompou-cahost-arm64.dll
+          cmake --build build/macos-universal --parallel
+          ctest --test-dir build/macos-universal --output-on-failure
+
+      # The certificate goes to a keychain of this job only; the notary key and the settings of
+      # scripts/workflow-macos.sh go to .secrets/ (ignored by git).
+      - name: Signing certificate and notarization
+        id: cert
+        env:
+          CERTIFICATE: ${{ secrets.KOMPOU_MACOS_CERTIFICATE }}
+          PASSWORD: ${{ secrets.KOMPOU_MACOS_CERTIFICATE_PASSWORD }}
+          IDENTITY: ${{ secrets.KOMPOU_MACOS_SIGN_IDENTITY }}
+          NOTARY_KEY: ${{ secrets.KOMPOU_NOTARY_KEY }}
+          NOTARY_KEY_ID: ${{ secrets.KOMPOU_NOTARY_KEY_ID }}
+          NOTARY_ISSUER: ${{ secrets.KOMPOU_NOTARY_ISSUER }}
+          NOTARY_APPLE_ID: ${{ secrets.KOMPOU_NOTARY_APPLE_ID }}
+          NOTARY_TEAM_ID: ${{ secrets.KOMPOU_NOTARY_TEAM_ID }}
+          NOTARY_PASSWORD: ${{ secrets.KOMPOU_NOTARY_PASSWORD }}
+        run: |
+          missing() { echo "::error::$1 is set but $2 is not (docs/releasing.md)"; exit 1; }
+          if [ -z "$CERTIFICATE" ]; then
+            echo "::warning::No Developer ID certificate (secret KOMPOU_MACOS_CERTIFICATE): the package is signed ad hoc and not notarized. docs/releasing.md says how to add it."
+            echo "flags=--no-sign" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          [ -n "$PASSWORD" ] || missing KOMPOU_MACOS_CERTIFICATE KOMPOU_MACOS_CERTIFICATE_PASSWORD
+          [ -n "$IDENTITY" ] || missing KOMPOU_MACOS_CERTIFICATE KOMPOU_MACOS_SIGN_IDENTITY
+          keychain="$RUNNER_TEMP/kompou-sign.keychain-db"
+          kpass=$(uuidgen)
+          security create-keychain -p "$kpass" "$keychain"
+          security set-keychain-settings -lut 3600 "$keychain"
+          security unlock-keychain -p "$kpass" "$keychain"
+          echo "$CERTIFICATE" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          security import "$RUNNER_TEMP/cert.p12" -k "$keychain" -P "$PASSWORD" -T /usr/bin/codesign
+          rm "$RUNNER_TEMP/cert.p12"
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$kpass" "$keychain" > /dev/null
+          security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
+
+          mkdir -p .secrets
+          flags=""
+          if [ -n "$NOTARY_KEY" ]; then
+            [ -n "$NOTARY_KEY_ID" ] || missing KOMPOU_NOTARY_KEY KOMPOU_NOTARY_KEY_ID
+            [ -n "$NOTARY_ISSUER" ] || missing KOMPOU_NOTARY_KEY KOMPOU_NOTARY_ISSUER
+            echo "$NOTARY_KEY" | base64 --decode > .secrets/notary.p8
+            NOTARY=key
+          elif [ -n "$NOTARY_APPLE_ID" ]; then
+            [ -n "$NOTARY_TEAM_ID" ] || missing KOMPOU_NOTARY_APPLE_ID KOMPOU_NOTARY_TEAM_ID
+            [ -n "$NOTARY_PASSWORD" ] || missing KOMPOU_NOTARY_APPLE_ID KOMPOU_NOTARY_PASSWORD
+            NOTARY=appleid
+          else
+            echo "::warning::No notarization secrets (KOMPOU_NOTARY_KEY or KOMPOU_NOTARY_APPLE_ID): the package is signed but not notarized"
+            NOTARY=none
+            flags="--no-notarize"
+          fi
+          # The settings, written by Node from the environment (no quoting of the values). The app-specific password
+          # stays in the environment (notaryPasswordEnv).
+          NOTARY=$NOTARY node -e '
+            const e = process.env;
+            const macos = { signIdentity: e.IDENTITY };
+            if (e.NOTARY === "key") Object.assign(macos, { notaryKey: "notary.p8", notaryKeyId: e.NOTARY_KEY_ID, notaryIssuer: e.NOTARY_ISSUER });
+            if (e.NOTARY === "appleid") Object.assign(macos, { notaryAppleId: e.NOTARY_APPLE_ID, notaryTeamId: e.NOTARY_TEAM_ID, notaryPasswordEnv: "KOMPOU_NOTARY_PASSWORD" });
+            require("fs").writeFileSync(".secrets/workflow.json", JSON.stringify({ macos }, null, 2), { mode: 0o600 });
+          '
+          echo "flags=$flags" >> "$GITHUB_OUTPUT"
+
+      - name: Sign, notarize, package and verify
+        env:
+          KOMPOU_NOTARY_PASSWORD: ${{ secrets.KOMPOU_NOTARY_PASSWORD }}
+        run: sh scripts/workflow-macos.sh --skip build ${{ steps.cert.outputs.flags }}
+
+      - name: Remove the keychain and the secrets
+        if: always()
+        run: |
+          security delete-keychain "$RUNNER_TEMP/kompou-sign.keychain-db" 2>/dev/null || true
+          rm -rf .secrets
+
+      - name: SHA256SUMS-macos.txt
+        working-directory: .out/porting
+        run: |
+          shasum -a 256 kompou-${{ needs.cahosts.outputs.version }}-macos-*.zip > SHA256SUMS-macos.txt
+          cat SHA256SUMS-macos.txt
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-macos
+          path: |
+            .out/porting/kompou-${{ needs.cahosts.outputs.version }}-macos-*.zip
+            .out/porting/SHA256SUMS-macos.txt
+          if-no-files-found: error
+
+      - name: Upload the workflow's log
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: workflow-log-macos
+          path: .out/workflow/logs/
+          if-no-files-found: ignore
+
+  publish:
+    needs: [cahosts, macos]
+    if: inputs.publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write   # the GitHub release
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: release-macos
+          path: dist
+
+      # Into the release of the tag, replacing files of the same name; a release is created when the tag has none
+      # (another release workflow may create it at the same moment: then the files are uploaded to that one).
+      - name: Upload to the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          TAG: ${{ inputs.tag }}
+          VERSION: ${{ needs.cahosts.outputs.version }}
+        run: |
+          if gh release view "$TAG" --repo "$REPO" > /dev/null 2>&1 ||
+            ! gh release create "$TAG" --verify-tag --repo "$REPO" --title "Kompou $VERSION" --generate-notes dist/*; then
+            gh release upload "$TAG" --repo "$REPO" --clobber dist/*
+          fi
+          gh release view "$TAG" --repo "$REPO" --json assets --jq '.assets[].name'

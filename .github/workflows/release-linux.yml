@@ -1,0 +1,305 @@
+name: Release (Linux)
+
+# The Linux packages of a tag (rust backend). Started by hand from main: Actions tab -> Release (Linux) -> Run workflow,
+# with the tag (e.g. v1.2.0).
+#   cahosts   release-cahosts.yml: the trigger and the tag checked, the three CA hosts, the tables against Windows
+#             (the font widths only with the input font-tables)
+#   linux     x64 and arm64, fully static with musl, tested and packaged in Alpine (Docker;
+#             porting/linux/common/build-static.sh), then the package run on the runner's Ubuntu, outside Alpine
+#             (porting/linux/common/check-static.sh): kompou without kompou-gui
+#   linux-gui x64 and arm64 with kompou-gui, built with glibc on Ubuntu 22.04 (the oldest system the packages are for:
+#             its glibc and its package names are what they ask for), linking the system's GTK 3 and WebKitGTK 4.1;
+#             tested, then packaged as kompou-<version>-linux-<arch>-gui.tar.gz and kompou_<version>_<amd64|arm64>.deb
+#             (Depends from dpkg-shlibdeps), both run there (porting/linux/common/check-gui.sh, kompou-gui under Xvfb)
+#   linux-deb the .deb installed with apt and run on the newer systems: Ubuntu 24.04 (x64, arm64), and in Docker
+#             Ubuntu 26.04, Debian 12 and Debian 13 (x64)
+#   sign      SHA256SUMS-linux.txt, and with the GPG key below a detached signature <file>.asc of it and of each package
+#   publish   uploads them to the GitHub release of the tag (replacing files of the same name; creates the release when
+#             there is none)
+#
+# Variable (optional): KOMPOU_DEB_MAINTAINER, the .deb's Maintainer field ("Name <address>"; package.mjs has a default).
+# Secrets (docs/releasing.md says how to make them; optional):
+#   KOMPOU_GPG_PRIVATE_KEY   the signing key, ASCII-armored (gpg --armor --export-secret-keys <key>)
+#   KOMPOU_GPG_PASSPHRASE    its passphrase (leave it out for a key without one)
+# Without KOMPOU_GPG_PRIVATE_KEY the packages have no .asc signatures, with a warning. The packages themselves are not
+# signed either way (as the local script, scripts/workflow-linux.sh, makes them).
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag to release, e.g. v1.2.0 (its CMakeLists.txt must say project(VERSION 1.2.0))"
+        required: true
+        type: string
+      publish:
+        description: "Upload to the GitHub release of the tag (off: only the artifact)"
+        type: boolean
+        default: true
+      font-tables:
+        description: "Also make the font width tables again on Windows (tens of minutes; off: the committed ones are used)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  cahosts:
+    uses: ./.github/workflows/release-cahosts.yml
+    with:
+      tag: ${{ inputs.tag }}
+      font-tables: ${{ inputs.font-tables }}
+
+  linux:
+    name: linux / ${{ matrix.arch }}
+    needs: cahosts
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: x64, runner: ubuntu-24.04, rust_target: x86_64-unknown-linux-musl }
+          - { arch: arm64, runner: ubuntu-24.04-arm, rust_target: aarch64-unknown-linux-musl }
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: refs/tags/${{ inputs.tag }}
+
+      - uses: actions/download-artifact@v7
+        with:
+          name: cahost
+          path: cahost
+
+      # One static program with musl, built, tested and packaged in Alpine (porting/linux/common/build-static.sh).
+      - name: Build, test and package in Alpine
+        run: >
+          docker run --rm -v "$PWD:/w" -w /w alpine:3.22
+          sh porting/linux/common/build-static.sh ${{ matrix.rust_target }} "$(id -u):$(id -g)"
+          -DKOMPOU_CAHOST_X64=/w/cahost/kompou-cahost-x64.dll -DKOMPOU_CAHOST_X86=/w/cahost/kompou-cahost-x86.dll
+          -DKOMPOU_CAHOST_ARM64=/w/cahost/kompou-cahost-arm64.dll
+
+      # The package as it is used: unpacked on the runner's Ubuntu, outside Alpine, its bin/kompou (no interpreter, no
+      # library, stripped by package.mjs) builds its examples/hello with its bin/esbuild.
+      - name: Run the package on Ubuntu, outside Alpine
+        run: |
+          mkdir -p "$RUNNER_TEMP/package"
+          tar -xzf dist/kompou-*-linux-*.tar.gz -C "$RUNNER_TEMP/package" --strip-components=1
+          sh porting/linux/common/check-static.sh "$RUNNER_TEMP/package/bin" "$RUNNER_TEMP/package/examples/hello"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: package-linux-${{ matrix.arch }}
+          path: dist/kompou-*
+          if-no-files-found: error
+
+  # kompou and kompou-gui with glibc, for the systems' GTK and WebKitGTK (porting/linux/common/Gui.cmake). Ubuntu 22.04
+  # (glibc 2.35, WebKitGTK 4.1 in its archive) is the oldest system: a package built there runs on the newer ones, the
+  # other way it would not. g++ 12 (in 22.04's archive; its libstdc++ is 22.04's) for C++20.
+  linux-gui:
+    name: linux / ${{ matrix.arch }} / gui
+    needs: cahosts
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: x64, runner: ubuntu-22.04 }
+          - { arch: arm64, runner: ubuntu-22.04-arm }
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: refs/tags/${{ inputs.tag }}
+
+      - uses: actions/download-artifact@v7
+        with:
+          name: cahost
+          path: cahost
+
+      # desktop-file-utils for porting.install; dpkg-dev for dpkg-shlibdeps; xvfb and xauth for check-gui.sh.
+      - name: GTK, WebKitGTK and the tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends g++-12 libgtk-3-dev libwebkit2gtk-4.1-dev \
+            desktop-file-utils dpkg-dev xvfb xauth python3
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install esbuild
+        run: npm ci
+
+      - name: Rust toolchain
+        working-directory: porting/common/rust
+        run: rustup toolchain install "$(sed -n 's/^channel *= *"\(.*\)"/\1/p' rust-toolchain.toml)" --profile minimal
+
+      - name: Build and test
+        run: |
+          cmake --preset linux-rust -S porting/linux/rust -DKOMPOU_PORTING_STRICT=ON -DKOMPOU_BUILD_GUI=ON \
+            -DCMAKE_C_COMPILER=gcc-12 -DCMAKE_CXX_COMPILER=g++-12 \
+            -DKOMPOU_CAHOST_X64=$PWD/cahost/kompou-cahost-x64.dll -DKOMPOU_CAHOST_X86=$PWD/cahost/kompou-cahost-x86.dll \
+            -DKOMPOU_CAHOST_ARM64=$PWD/cahost/kompou-cahost-arm64.dll
+          cmake --build build/linux-rust --parallel
+          ctest --test-dir build/linux-rust --output-on-failure
+
+      - name: Package
+        env:
+          KOMPOU_DEB_MAINTAINER: ${{ vars.KOMPOU_DEB_MAINTAINER }}
+        run: |
+          node porting/common/tools/package.mjs --build build/linux-rust --out dist --deb
+          rm -rf dist/kompou-*/
+          dpkg-deb --info dist/kompou_*.deb
+
+      # The tar.gz unpacked, and the .deb installed with apt (which installs what its Depends name), each with
+      # check-gui.sh; then kompou from /usr/bin (a link: esbuild is found next to the real program), and the removal.
+      - name: Run the packages on Ubuntu 22.04
+        run: |
+          mkdir -p "$RUNNER_TEMP/package" capture
+          tar -xzf dist/kompou-*-linux-*-gui.tar.gz -C "$RUNNER_TEMP/package" --strip-components=1
+          sh porting/linux/common/check-gui.sh "$RUNNER_TEMP/package/bin" "$RUNNER_TEMP/package/examples/hello" \
+            capture/tar-ubuntu-22.04-${{ matrix.arch }}.ppm
+          sudo apt-get install -y -qq ./dist/kompou_*.deb
+          sh porting/linux/common/check-gui.sh /usr/lib/kompou /usr/share/doc/kompou/examples/hello \
+            capture/deb-ubuntu-22.04-${{ matrix.arch }}.ppm
+          desktop-file-validate /usr/share/applications/kompou-gui.desktop
+          work=$(mktemp -d) && cp -R examples/hello "$work/" && (cd "$work/hello" && kompou build installer.ts -o hello.msi)
+          sudo apt-get remove -y -qq kompou
+          if [ -e /usr/bin/kompou ] || [ -e /usr/lib/kompou ]; then echo "::error::kompou remains after its removal"; exit 1; fi
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: package-linux-gui-${{ matrix.arch }}
+          path: dist/kompou*
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: capture-linux-gui-${{ matrix.arch }}
+          path: capture/
+          if-no-files-found: ignore
+
+  # The .deb of linux-gui on the newer systems, installed with apt: its Depends (22.04's package names) must be met
+  # there too (the t64 packages of Ubuntu 24.04 and Debian 13 provide the old names). Installed as users do, with the
+  # recommended packages (fonts, icons). In Docker the images have no
+  # documentation (dpkg leaves /usr/share/doc out), so the hello example is the repository's.
+  linux-deb:
+    name: linux / ${{ matrix.arch }} / .deb on ${{ matrix.system }}
+    needs: linux-gui
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: x64, runner: ubuntu-24.04, system: ubuntu-24.04 }
+          - { arch: arm64, runner: ubuntu-24.04-arm, system: ubuntu-24.04 }
+          - { arch: x64, runner: ubuntu-24.04, system: ubuntu-26.04, image: "ubuntu:26.04" }
+          - { arch: x64, runner: ubuntu-24.04, system: debian-12, image: "debian:12" }
+          - { arch: x64, runner: ubuntu-24.04, system: debian-13, image: "debian:13" }
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: refs/tags/${{ inputs.tag }}
+
+      - uses: actions/download-artifact@v7
+        with:
+          name: package-linux-gui-${{ matrix.arch }}
+          path: dist
+
+      - name: Install and run
+        env:
+          IMAGE: ${{ matrix.image }}
+          CAPTURE: capture/deb-${{ matrix.system }}-${{ matrix.arch }}.ppm
+        run: |
+          mkdir -p capture
+          if [ -z "$IMAGE" ]; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq ./dist/kompou_*.deb xvfb xauth python3
+            sh porting/linux/common/check-gui.sh /usr/lib/kompou examples/hello "$CAPTURE"
+          else
+            docker run --rm -v "$PWD:/w" -w /w -e DEBIAN_FRONTEND=noninteractive "$IMAGE" sh -euc '
+              apt-get update -qq
+              apt-get install -y -qq ./dist/kompou_*.deb xvfb xauth python3
+              sh porting/linux/common/check-gui.sh /usr/lib/kompou examples/hello "$0"
+              chown -R "$1" capture' "$CAPTURE" "$(id -u):$(id -g)"
+          fi
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: capture-linux-deb-${{ matrix.system }}-${{ matrix.arch }}
+          path: capture/
+          if-no-files-found: ignore
+
+  sign:
+    needs: [cahosts, linux, linux-gui, linux-deb]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: package-linux-*
+          path: dist
+          merge-multiple: true
+
+      # The key is imported into a keyring of this job only, and removed after.
+      - name: SHA256SUMS-linux.txt and the GPG signatures
+        working-directory: dist
+        env:
+          GPG_KEY: ${{ secrets.KOMPOU_GPG_PRIVATE_KEY }}
+          GPG_PASSPHRASE: ${{ secrets.KOMPOU_GPG_PASSPHRASE }}
+        run: |
+          sha256sum kompou-* kompou_*.deb > SHA256SUMS-linux.txt
+          cat SHA256SUMS-linux.txt
+          if [ -z "$GPG_KEY" ]; then
+            echo "::warning::No GPG key (secret KOMPOU_GPG_PRIVATE_KEY): the packages have no .asc signatures. docs/releasing.md says how to add it."
+            exit 0
+          fi
+          export GNUPGHOME="$RUNNER_TEMP/gnupg"
+          mkdir -m 700 -p "$GNUPGHOME"
+          trap 'gpgconf --kill gpg-agent; rm -rf "$GNUPGHOME"' EXIT
+          printf '%s\n' "$GPG_KEY" | gpg --batch --import
+          fpr=$(gpg --batch --list-secret-keys --with-colons | awk -F: '/^fpr/ { print $10; exit }')
+          [ -n "$fpr" ] || { echo "::error::KOMPOU_GPG_PRIVATE_KEY holds no secret key"; exit 1; }
+          echo "signing with $fpr"
+          for f in SHA256SUMS-linux.txt kompou-* kompou_*.deb; do
+            if [ -n "$GPG_PASSPHRASE" ]; then
+              printf '%s\n' "$GPG_PASSPHRASE" | gpg --batch --yes --pinentry-mode loopback --passphrase-fd 0 \
+                --local-user "$fpr" --armor --detach-sign --output "$f.asc" "$f"
+            else
+              gpg --batch --yes --local-user "$fpr" --armor --detach-sign --output "$f.asc" "$f"
+            fi
+            gpg --batch --verify "$f.asc" "$f"
+          done
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-linux
+          path: dist/
+          if-no-files-found: error
+
+  publish:
+    needs: [cahosts, sign]
+    if: inputs.publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write   # the GitHub release
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: release-linux
+          path: dist
+
+      # Into the release of the tag, replacing files of the same name; a release is created when the tag has none
+      # (another release workflow may create it at the same moment: then the files are uploaded to that one).
+      - name: Upload to the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          TAG: ${{ inputs.tag }}
+          VERSION: ${{ needs.cahosts.outputs.version }}
+        run: |
+          if gh release view "$TAG" --repo "$REPO" > /dev/null 2>&1 ||
+            ! gh release create "$TAG" --verify-tag --repo "$REPO" --title "Kompou $VERSION" --generate-notes dist/*; then
+            gh release upload "$TAG" --repo "$REPO" --clobber dist/*
+          fi
+          gh release view "$TAG" --repo "$REPO" --json assets --jq '.assets[].name'

@@ -1,0 +1,573 @@
+name: CI
+
+# Runs only when started by hand: Actions tab -> CI -> Run workflow (pick the branch there).
+# Pushes and pull requests do not start it.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install esbuild and TypeScript
+        run: npm ci
+
+      - name: Type-check definitions, samples and msi.d.ts
+        run: npm run typecheck
+
+      # The x86 and ARM64 custom action hosts are cross-built first and embedded in the x64 kompou.exe,
+      # so one kompou.exe can build packages with script custom actions for every platform.
+      - name: Build the x86 and ARM64 CA hosts
+        run: |
+          cmake --preset x86
+          cmake --build --preset x86-release
+          cmake --preset arm64
+          cmake --build --preset arm64-release
+
+      # The signing tests (ctest sign.e2e) sign with jsign and a throwaway certificate and check the
+      # signatures with osslsigncode; CMake finds both in %LOCALAPPDATA%\kompou-test-tools when it
+      # configures. Java and openssl (Git for Windows) are on the runner. Pinned by SHA-256.
+      - name: Download the signing test tools (jsign, osslsigncode)
+        shell: pwsh
+        run: |
+          $tools = Join-Path $env:LOCALAPPDATA "kompou-test-tools"
+          function Get-Pinned($url, $file, $sha256) {
+            New-Item -ItemType Directory -Force (Split-Path $file) | Out-Null
+            Invoke-WebRequest $url -OutFile $file
+            $actual = (Get-FileHash -Algorithm SHA256 $file).Hash
+            if ($actual -ne $sha256) { throw "$url has SHA-256 $actual, expected $sha256" }
+          }
+          Get-Pinned "https://repo1.maven.org/maven2/net/jsign/jsign/7.6/jsign-7.6.jar" `
+            (Join-Path $tools "jsign\jsign-7.6.jar") "6CF58AA080E7FF82656F320CFF8D4A3BFF30408DF8766806DCBA3740DD839FA5"
+          $zip = Join-Path $env:RUNNER_TEMP "osslsigncode.zip"
+          Get-Pinned "https://github.com/mtrojnar/osslsigncode/releases/download/2.16/osslsigncode-2.16-windows-amd64.zip" `
+            $zip "125903750DEB7B633C57A81FE3C6AE945A271C30E382B9413A2AF4E4D6248EE3"
+          Expand-Archive $zip -DestinationPath (Join-Path $tools "osslsigncode") -Force
+          java -version
+
+      - name: Configure
+        run: cmake --preset x64-all-hosts
+
+      - name: Build
+        run: cmake --build --preset x64-all-hosts-release
+
+      - name: Locate ICE rules (Windows SDK MsiVal2)
+        shell: pwsh
+        run: |
+          $msi = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x86\MsiVal2*.msi" -ErrorAction SilentlyContinue
+          if (-not $msi) { throw "MsiVal2*.msi (darice.cub) not found in the Windows SDK; ICE validation tests need it" }
+          $msi | ForEach-Object { Write-Host $_.FullName }
+
+      - name: Test (unit, samples + examples with ICE validation, negative cases)
+        run: ctest --preset x64-all-hosts-release
+
+      # The 32-bit kompou.exe and kompou-gui.exe of the release's win-x86 zip: the x86 tree again, now
+      # with the x64 CA host built above, and the same tests.
+      - name: Build and test kompou and kompou-gui (x86)
+        run: |
+          cmake --preset x86-all-hosts
+          cmake --build --preset x86-all-hosts-release
+          ctest --preset x86-all-hosts-release
+
+      # The ARM64 kompou.exe and kompou-gui.exe of the release's win-arm64 zip. They cannot run here;
+      # the arm64 job below runs them on an Arm64 runner, with the ARM64 esbuild.exe next to them.
+      - name: Build kompou and kompou-gui (ARM64)
+        shell: pwsh
+        run: |
+          cmake --preset arm64-all-hosts
+          cmake --build --preset arm64-all-hosts-release
+          $esbuild = (& cmd /c "tools\resolve-esbuild.bat arm64")
+          if ($LASTEXITCODE -ne 0) { throw "esbuild.exe for arm64 not found" }
+          New-Item -ItemType Directory -Force arm64-bin | Out-Null
+          Copy-Item build/arm64/src/Release/kompou.exe, build/arm64/src/Release/kompou-gui.exe, build/arm64/tests/Release/sample-service.exe, `
+            build/arm64/tests/Release/sample-app.exe, build/arm64/tests/Release/sample-com-server.dll arm64-bin
+          Copy-Item "$esbuild".Trim() arm64-bin/esbuild.exe
+
+      - name: Upload the ARM64 kompou.exe
+        uses: actions/upload-artifact@v7
+        with:
+          name: kompou-arm64
+          path: arm64-bin/
+          if-no-files-found: error
+
+      # The three release zips, made as release.yml makes them (tools/package-release.ps1, the version
+      # of project(VERSION)): their layout, the esbuild.exe of each CPU, the license texts and the SBOM
+      # of each zip. Nothing is published.
+      - name: Package the release zips (x64, x86, ARM64)
+        shell: pwsh
+        run: ./tools/package-release.ps1 -Arch x64,x86,arm64 -Out dist
+
+      - name: Upload the release zips
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-zips
+          path: |
+            dist/*.zip
+            dist/SHA256SUMS.txt
+          if-no-files-found: error
+
+      - name: Install / uninstall round trip
+        shell: pwsh
+        run: |
+          $out = "build/x64/tests/out"
+          $menu = "$env:APPDATA\Microsoft\Windows\Start Menu\Programs"
+
+          # Per-machine packages (the runner is elevated).
+          ./tests/smoke/roundtrip.ps1 -Msi "$out/01-minimal.msi" -LogDir smoke-logs `
+            -Paths "$env:ProgramFiles\Sample Minimal\app.txt", "$env:ProgramFiles\Sample Minimal"
+          # The key an "older version" left behind is removed by the install (removeRegistry).
+          $old = "HKLM:\Software\Kompou samples\Registry (old)"
+          New-Item -Path $old -Force | Out-Null
+          New-ItemProperty -Path $old -Name "Leftover" -Value "1" | Out-Null
+          # payload/defaults.reg removes "Defaults (old)" and writes the values checked below.
+          $oldDefaults = "HKLM:\Software\Kompou samples\Registry\Defaults (old)"
+          New-Item -Path $oldDefaults -Force | Out-Null
+          $defaults = "HKLM:\Software\Kompou samples\Registry\Defaults"
+          ./tests/smoke/roundtrip.ps1 -Msi "$out/03-registry-env.msi" -LogDir smoke-logs `
+            -AbsentRegistryKeys $old, $oldDefaults `
+            -RegistryValues "$defaults|^Server=https://example\.com/\[api\]$", "$defaults|^DataPath=C:\\Data\\$", `
+                            "$defaults|^Retries=3$", "$defaults|^Hosts=alpha beta$", "$defaults|^Home=.*\\Sample$", `
+                            "$defaults|^=Imported from defaults\.reg$" `
+            -RegistryKeys "HKLM:\Software\Kompou samples\Registry\Plugins", "HKLM:\Software\Kompou samples\Registry", "HKLM:\Software\Kompou samples" `
+            -EnvironmentVariables "Machine:SAMPLE_HOME" `
+            -PathEntries "Machine:$env:ProgramFiles\Sample Registry"
+
+          # Service, file association and COM class (HKCR = HKLM\Software\Classes for per-machine installs).
+          $classes = "HKLM:\Software\Classes"
+          ./tests/smoke/roundtrip.ps1 -Msi "$out/09-service-file-types.msi" -LogDir smoke-logs `
+            -Paths "$env:ProgramFiles\Sample Service\sample-service.exe", "$env:ProgramFiles\Sample Service" `
+            -Services "KompouSampleService" -RunningServices "KompouSampleService" `
+            -RegistryKeys "$classes\.kompoudoc", "$classes\KompouSample.Document\shell\open\command", `
+                          "$classes\CLSID\{A40B910E-08E8-41A4-8887-BAC986C6556D}\LocalServer32", `
+                          "$classes\KompouSample.Object.1", "$classes\KompouSample.Object" `
+            -Acls "service:KompouSampleService|\(A;;LCRPWP;;;BU\)"
+
+          # Start menu folder of all users with shortcuts to the program and its README.
+          $commonMenu = "$env:ProgramData\Microsoft\Windows\Start Menu\Programs"
+          $sm = "$env:ProgramFiles\Kompou Start Menu Example"
+          ./tests/smoke/roundtrip.ps1 -Msi "$out/start-menu.msi" -LogDir smoke-logs `
+            -Paths "$sm\app.cmd", "$sm\README.txt", "$sm", `
+                   "$commonMenu\Kompou Start Menu Example\Kompou Start Menu Example.lnk", `
+                   "$commonMenu\Kompou Start Menu Example\README.lnk", "$commonMenu\Kompou Start Menu Example" `
+            -RegistryKeys "HKCU:\Software\Kompou examples\StartMenu"
+
+          # One package, three folders: Program Files, Common Files (shared DLL) and ProgramData (assets).
+          $mf = "$env:ProgramFiles\Kompou Multi-Folder Example"
+          $mfShared = "$env:CommonProgramFiles\Kompou examples"
+          $mfData = "$env:ProgramData\Kompou Multi-Folder Example"
+          ./tests/smoke/roundtrip.ps1 -Msi "$out/multi-folder.msi" -LogDir smoke-logs `
+            -Paths "$mf\app.cmd", "$mf", "$mfShared\Shared\kompou-example-shared.dll", "$mfShared\Shared", "$mfShared", `
+                   "$mfData\assets\manifest.json", "$mfData\assets\levels\level1.txt", "$mfData\assets\text\ja.txt", `
+                   "$mfData\assets\levels", "$mfData\assets", "$mfData" `
+            -RegistryKeys "HKLM:\Software\Kompou examples\MultiFolder", "HKLM:\Software\Kompou examples"
+
+          # AppSearch results end up in the .ini file (IniFile table).
+          ./tests/smoke/roundtrip.ps1 -Msi "$out/10-ini-search.msi" -LogDir smoke-logs `
+            -Paths "$env:ProgramFiles\Sample Ini Search\settings.ini", "$env:ProgramFiles\Sample Ini Search" `
+            -LogPatterns "Property\(S\): WINDOWS_PRODUCT_NAME = Windows", "Property\(S\): NOTEPAD_EXE = .*notepad\.exe", `
+                         "Property\(S\): FONTS_DIR = .*Fonts"
+
+          # Feature and component conditions, twice: the defaults, then server mode with the extras
+          # and without the docs. The permanent FirstInstall value survives the uninstall.
+          $cond = "$env:ProgramFiles\Sample Conditions"
+          $condKey = "HKLM:\Software\Kompou samples\Conditions"
+          ./tests/smoke/roundtrip.ps1 -Msi "$out/11-conditions.msi" -LogDir smoke-logs `
+            -Paths "$cond\app.txt", "$cond\settings.ini", "$cond\readme.txt", "$cond" `
+            -RegistryKeys "$condKey\Client", "$condKey" -AbsentPaths "$cond\extras.txt" -AbsentRegistryKeys "$condKey\Server" `
+            -KeptRegistryKeys "$condKey (kept)"
+          ./tests/smoke/roundtrip.ps1 -Msi "$out/11-conditions.msi" -LogDir smoke-logs `
+            -Properties "MODE=server", "EXTRAS=1", "NODOCS=1" `
+            -Paths "$cond\app.txt", "$cond\settings.ini", "$cond\extras.txt", "$cond" `
+            -RegistryKeys "$condKey\Server", "$condKey" -AbsentPaths "$cond\readme.txt" -AbsentRegistryKeys "$condKey\Client" `
+            -KeptRegistryKeys "$condKey (kept)"
+
+          # Permissions (MsiLockPermissionsEx): users may write the log folder and the settings key; only
+          # administrators (and SYSTEM) can read the notes, which no longer inherit from ProgramData.
+          $perm = "$env:ProgramData\Sample Permissions"
+          $permKey = "HKLM:\Software\Kompou samples\Permissions"
+          ./tests/smoke/roundtrip.ps1 -Msi "$out/12-permissions.msi" -LogDir smoke-logs `
+            -Paths "$env:ProgramFiles\Sample Permissions\app.txt", "$env:ProgramFiles\Sample Permissions", `
+                   "$perm\Logs", "$perm\admin-notes.txt", "$perm" `
+            -RegistryKeys $permKey `
+            -Acls "$perm\Logs|\(A;OICI;0x1301bf;;;BU\)", `
+                  "$perm\admin-notes.txt|D:P[^(]*\(A;;FA;;;(SY|BA)\)\(A;;FA;;;(SY|BA)\)$", `
+                  "$permKey|\(A;CI;[^;]+;;;BU\)"
+
+          # A font (RegisterFonts) and a type library with its interface (RegisterTypeLibraries).
+          ./tests/smoke/roundtrip.ps1 -Msi "$out/13-fonts-typelib.msi" -LogDir smoke-logs `
+            -Paths "$env:windir\Fonts\kompou-sample.ttf", "$env:ProgramFiles\Sample Fonts and Type Library\kompou-sample.tlb", `
+                   "$env:ProgramFiles\Sample Fonts and Type Library" `
+            -RegistryValues "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Fonts|=kompou-sample\.ttf$" `
+            -RegistryKeys "HKLM:\SOFTWARE\Classes\TypeLib\{58525714-16CE-4CB2-862B-243D75498D1E}", `
+                          "HKLM:\SOFTWARE\Classes\Interface\{955D0305-2609-426F-9093-8C815FDA2D2D}"
+
+          # A copy of an installed file (DuplicateFile), and the settings an "older version" left in
+          # ProgramData moved into the new data folder (MoveFile); removeFiles deletes them on uninstall.
+          $cm = "$env:ProgramFiles\Sample Copy Move"
+          $cmData = "$env:ProgramData\Sample Copy Move"
+          $cmOld = "$env:ProgramData\Sample Copy Move (old)"
+          New-Item -ItemType Directory -Force -Path $cmOld | Out-Null
+          Set-Content -LiteralPath "$cmOld\user.cfg" -Value "theme=dark"
+          ./tests/smoke/roundtrip.ps1 -Msi "$out/14-copy-move-files.msi" -LogDir smoke-logs `
+            -Paths "$cm\readme.txt", "$cm\Docs\README (copy).txt", "$cm\Docs", "$cm", "$cmData\user.cfg", "$cmData" `
+            -AbsentPaths "$cmOld\user.cfg"
+          Remove-Item -LiteralPath $cmOld -Recurse -Force
+
+          # Files outside the package: two external cabinets next to the .msi (readme and app in
+          # the first, the imported tree in the second), then an uncompressed source image.
+          $sm = "$env:ProgramFiles\Sample Media"
+          $smPaths = "$sm\readme.txt", "$sm\app.txt", "$sm\a.txt", "$sm\sub\b.txt", "$sm\sub", "$sm"
+          ./tests/smoke/roundtrip.ps1 -Msi "$out/15-media.msi" -LogDir smoke-logs -Paths $smPaths
+          ./tests/smoke/roundtrip.ps1 -Msi "$out/loose/15-media.msi" -LogDir smoke-logs/uncompressed -Paths $smPaths
+
+          # Native actions of the CA host, per machine: a firewall rule for the program on the port
+          # given on the command line, a nightly task as LocalSystem and a logon task for all users.
+          $fw = "$env:ProgramFiles\Sample Firewall Tasks"
+          ./tests/smoke/roundtrip.ps1 -Msi "$out/17-firewall-tasks.msi" -LogDir smoke-logs -Properties "PORT=9000" `
+            -Paths "$fw\sample-server.exe", "$fw" `
+            -FirewallRules "Kompou Sample Server" `
+            -ScheduledTasks "\Kompou samples\Sample Server Maintenance", "\Kompou samples\Sample Server Check" `
+            -LogPatterns "kompou: added firewall rule 'Kompou Sample Server'", `
+                         "kompou: registered scheduled task \\Kompou samples\\Sample Server Maintenance \(runs as [^)]*SYSTEM\)"
+
+          # Representative products (docs/cookbook.md, "Product shapes"); the per-user one is below.
+          # Desktop application: Start menu and desktop shortcuts, its own file type; then again
+          # without the desktop shortcut (DESKTOP_SHORTCUT=0).
+          $da = "$env:ProgramFiles\Cookbook Desktop App"
+          $daMenu = "$commonMenu\Cookbook Desktop App"
+          $daCommon = @("$da\cookbook-desktop-app.exe", "$da\readme.txt", "$da",
+                        "$daMenu\Cookbook Desktop App.lnk", "$daMenu\Read me.lnk", $daMenu)
+          $daKeys = "$classes\.kompounote", "$classes\KompouCookbook.Note.1\shell\open\command", "HKCU:\Software\Kompou cookbook\Desktop App"
+          ./tests/smoke/roundtrip.ps1 -Msi "$out/desktop-app.msi" -LogDir smoke-logs `
+            -Paths ($daCommon + "$env:PUBLIC\Desktop\Cookbook Desktop App.lnk") -RegistryKeys $daKeys
+          ./tests/smoke/roundtrip.ps1 -Msi "$out/desktop-app.msi" -LogDir smoke-logs -Properties "DESKTOP_SHORTCUT=0" `
+            -Paths $daCommon -RegistryKeys $daKeys -AbsentPaths "$env:PUBLIC\Desktop\Cookbook Desktop App.lnk"
+
+          # Service: running as LocalService, users may start and stop it; a data folder in ProgramData.
+          $cs = "$env:ProgramFiles\Cookbook Service"
+          ./tests/smoke/roundtrip.ps1 -Msi "$out/service-product.msi" -LogDir smoke-logs `
+            -Paths "$cs\sample-service.exe", "$cs\settings.ini", "$cs", "$env:ProgramData\Cookbook Service" `
+            -Services "KompouCookbookService" -RunningServices "KompouCookbookService" `
+            -Acls "service:KompouCookbookService|\(A;;LCRPWP;;;BU\)", "$env:ProgramData\Cookbook Service|\(A;OICI;0x1301bf;;;LS\)"
+
+          # In-process COM server: another process creates the class by CLSID and by ProgId.
+          $com = "$env:ProgramFiles\Cookbook COM Server"
+          $clsid = "{6E0F2B4A-93D1-4C57-8A2E-5B1D7C3F9E60}"
+          ./tests/smoke/roundtrip.ps1 -Msi "$out/com-server.msi" -LogDir smoke-logs `
+            -Paths "$com\sample-com-server.dll", "$com\readme.txt", "$com" `
+            -RegistryValues "$classes\CLSID\$clsid\InprocServer32|^ThreadingModel=Both$" `
+            -RegistryKeys "$classes\CLSID\$clsid", "$classes\KompouCookbook.Greeter.1", "$classes\KompouCookbook.Greeter" `
+            -ComClasses $clsid, "KompouCookbook.Greeter"
+
+          # Several features: the defaults (no samples), then only some of them, with the tools
+          # in another folder (ADDLOCAL, TOOLSFOLDER).
+          $mfp = "$env:ProgramFiles\Cookbook Multi-Feature"
+          ./tests/smoke/roundtrip.ps1 -Msi "$out/multi-feature-product.msi" -LogDir smoke-logs `
+            -Paths "$mfp\app.txt", "$mfp\Documentation\readme.txt", "$mfp\Documentation", "$mfp\Plug-ins\client-plugin.txt", `
+                   "$mfp\Plug-ins\plugins.ini", "$mfp\Plug-ins", "$mfp\Tools\tool.txt", "$mfp\Tools", "$mfp" `
+            -AbsentPaths "$mfp\Samples"
+          $mfpTools = "$env:SystemDrive\Cookbook Tools"
+          ./tests/smoke/roundtrip.ps1 -Msi "$out/multi-feature-product.msi" -LogDir smoke-logs `
+            -Properties "ADDLOCAL=Core,Samples,Tools", "TOOLSFOLDER=$mfpTools" `
+            -Paths "$mfp\app.txt", "$mfp\Samples\a.txt", "$mfp\Samples\b.txt", "$mfp\Samples", "$mfp", `
+                   "$mfpTools\tool.txt", "$mfpTools" `
+            -AbsentPaths "$mfp\Documentation", "$mfp\Plug-ins", "$mfp\Tools"
+
+          # Per-user packages: Start menu shortcuts with HKCU key paths.
+          ./tests/smoke/roundtrip.ps1 -Msi "$out/per-user-product.msi" -LogDir smoke-logs `
+            -Paths "$env:LOCALAPPDATA\Programs\Cookbook Per-User\app.txt", "$env:LOCALAPPDATA\Programs\Cookbook Per-User", `
+                   "$menu\Cookbook Per-User\Cookbook Per-User.lnk", "$menu\Cookbook Per-User" `
+            -RegistryKeys "HKCU:\Software\Kompou cookbook\Per-User"
+          ./tests/smoke/roundtrip.ps1 -Msi "$out/02-per-user-shortcut.msi" -LogDir smoke-logs `
+            -Paths "$env:LOCALAPPDATA\Programs\Sample Per-User\app.txt", "$env:LOCALAPPDATA\Programs\Sample Per-User", `
+                   "$menu\Sample Per-User\Sample App.lnk", "$menu\Sample Per-User" `
+            -RegistryKeys "HKCU:\Software\Kompou samples\PerUser", "HKCU:\Software\Kompou samples"
+
+          # Edited XML and JSON configuration files (PORT from the command line).
+          $ce = "$env:LOCALAPPDATA\Programs\Sample Config Edits"
+          ./tests/smoke/roundtrip.ps1 -Msi "$out/16-config-edits.msi" -LogDir smoke-logs -Properties "PORT=9000" `
+            -Paths "$ce\app.config", "$ce\appsettings.json", "$ce" `
+            -FileContents "$ce\app.config|<add key=`"Port`" value=`"9000`" />", `
+                          "$ce\app.config|<add key=`"DataFolder`" value=`"[^`"]*\\Sample Config Edits\\data`"", `
+                          "$ce\appsettings.json|`"Default`": `"Information`"", "$ce\appsettings.json|`"Port`": 9000"
+          # Edits of files the package does not install (undone on uninstall), a task of the
+          # installing user, closeApplications, and the rollback of all of them.
+          ./tests/smoke/native.ps1 -Msi "$out/native-per-user.msi" -LogDir smoke-logs/native
+
+          # Japanese names in a code page 932 package.
+          $jp = "$env:LOCALAPPDATA\Programs\Kompou 日本語テスト"
+          ./tests/smoke/roundtrip.ps1 -Msi "$out/japanese-932.msi" -LogDir smoke-logs `
+            -Paths "$jp\資料\説明書.txt", "$jp", "$menu\Kompou 日本語テスト\説明書.lnk", "$menu\Kompou 日本語テスト" `
+            -RegistryKeys "HKCU:\Software\Kompou tests\日本語", "HKCU:\Software\Kompou tests"
+
+          # The German build of examples/localized (--culture de-DE): names from strings/de-DE.json.
+          $de = "$env:ProgramFiles\Kompou Lokalisierungsbeispiel"
+          ./tests/smoke/roundtrip.ps1 -Msi "$out/localized-de-DE.msi" -LogDir smoke-logs `
+            -Paths "$de\Übersicht\LIESMICH.txt", "$de\Übersicht", "$de\app.cmd", "$de"
+
+          # Per-user package with script custom actions.
+          $app = "$env:LOCALAPPDATA\Programs\Kompou Full Example"
+          ./tests/smoke/roundtrip.ps1 -Msi "$out/full.msi" -LogDir smoke-logs `
+            -Paths "$app\bin\hello.cmd", "$app\bin", "$app\Documentation\guide.md", "$app\Documentation", "$app\README.txt", "$app", `
+                   "$menu\Kompou Full Example\Kompou Hello.lnk", "$menu\Kompou Full Example" `
+            -RegistryKeys "HKCU:\Software\Kompou examples\Full\Empty", "HKCU:\Software\Kompou examples\Full", "HKCU:\Software\Kompou examples" `
+            -EnvironmentVariables "User:KOMPOU_FULL_EXAMPLE_HOME" `
+            -LogPatterns "kompou: \[CheckEnvironment\] installing into", "kompou: \[RecordInstall\] recorded install of version 1.0.0"
+
+          # Hidden properties and hidden CustomActionData never reach the log; deferred scripts still
+          # get their data (the script logs only its length).
+          ./tests/smoke/roundtrip.ps1 -Msi "$out/hidden-data.msi" -LogDir smoke-logs `
+            -Paths "$env:LOCALAPPDATA\Programs\Kompou hidden data test\hello.txt", "$env:LOCALAPPDATA\Programs\Kompou hidden data test" `
+            -LogPatterns "kompou: \[Visible\] deferred: \d+ characters", "kompou: \[Secret\] deferred: 17 characters", `
+                         "kompou: \[Explicit\] deferred: 44 characters", "Property\(S\): DB_PASSWORD = \*{10}", `
+                         "Action=Secret,.*CustomActionData=\*{10}" `
+            -AbsentLogPatterns "not-a-real-secret", "token=\{", "defineCustomAction"
+
+          # x86 package: the 32-bit CA host runs in the WOW64 custom action server. (ARM64 packages
+          # cannot be installed on an x64 runner; platform.arm64 builds and ICE-validates them.)
+          ./tests/smoke/roundtrip.ps1 -Msi "$out/platform-x86.msi" -LogDir smoke-logs `
+            -Paths "$env:LOCALAPPDATA\Programs\Kompou platform test\hello.txt", "$env:LOCALAPPDATA\Programs\Kompou platform test" `
+            -LogPatterns "kompou: \[Detect\] first install", "kompou: \[Note\] deferred: "
+
+      # A user who controls the immediate phase forges the CustomActionData of a deferred script
+      # action: a forged script must be ignored, and an action without embedded code refused.
+      - name: Tampered CustomActionData (x64, x86)
+        shell: pwsh
+        run: |
+          ./tests/security/tamper.ps1 -Msi build/x64/tests/out/platform-x64.msi -WorkDir smoke-logs/tamper-x64
+          ./tests/security/tamper.ps1 -Msi build/x64/tests/out/platform-x86.msi -WorkDir smoke-logs/tamper-x86
+
+      - name: Upload kompou.exe, kompou-gui.exe and packages
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: kompou-x64
+          path: |
+            build/x64/src/Release/kompou.exe
+            build/x64/src/Release/kompou-gui.exe
+            build/x64/tests/Release/kompou_dialogshot.exe
+            build/x64/tests/out/*.msi
+            build/x64/tests/out/*.tables.json
+            smoke-logs/
+          if-no-files-found: ignore
+
+      - name: Upload dialog previews (kompou preview)
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ui-previews
+          path: build/x64/tests/out/preview-*/
+          if-no-files-found: ignore
+
+  # The ARM64 kompou.exe on Arm64 Windows: builds every sample and example (ICE validation when the
+  # runner has the Windows SDK's MsiVal2), then installs and uninstalls the ARM64 package with script
+  # custom actions, so the ARM64 CA host runs natively. Needs GitHub's Arm64 Windows runners.
+  arm64:
+    needs: build
+    runs-on: windows-11-arm
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v7
+        with:
+          name: kompou-arm64
+          path: arm64-bin
+
+      - name: Build every sample and example with the ARM64 kompou.exe
+        shell: pwsh
+        run: |
+          $validate = $false
+          if (Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\*\MsiVal2*.msi" -ErrorAction SilentlyContinue) {
+            $validate = $true
+          } else {
+            Write-Host "::warning::MsiVal2 (Windows SDK) not found on this runner: building without ICE validation"
+          }
+          ./tests/smoke/build-all.ps1 -Kompou arm64-bin/kompou.exe -Out smoke-out -SampleBinDir arm64-bin -Validate:$validate
+
+      - name: Install / uninstall round trip (ARM64 package, ARM64 CA host)
+        shell: pwsh
+        run: |
+          ./tests/smoke/roundtrip.ps1 -Msi smoke-out/platform-arm64.msi -LogDir smoke-logs `
+            -Paths "$env:LOCALAPPDATA\Programs\Kompou platform test\hello.txt", "$env:LOCALAPPDATA\Programs\Kompou platform test" `
+            -LogPatterns "kompou: \[Detect\] first install", "kompou: \[Note\] deferred: "
+
+      - name: Tampered CustomActionData (ARM64 CA host)
+        shell: pwsh
+        run: ./tests/security/tamper.ps1 -Msi smoke-out/platform-arm64.msi -WorkDir smoke-logs/tamper-arm64
+
+      - name: Upload logs
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: smoke-arm64
+          path: smoke-logs/
+          if-no-files-found: ignore
+
+  # The lifecycle of a product (tests/smoke/lifecycle-all.mjs): failed first installation, install,
+  # repair, change, failed upgrade, upgrade, refused downgrade and uninstallation, each checked for
+  # leftovers, for per-user, per-machine and dual-purpose installations. On Windows Server 2022 and
+  # 2025 with x64 and x86 packages, and on Windows 11 on Arm64 with ARM64 packages and the ARM64
+  # kompou.exe. GitHub has no Windows 10 or x64 Windows 11 runners: docs/build.md, "Clean
+  # environments", runs the same script in Windows Sandbox there.
+  lifecycle:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-2022, platform: x64, artifact: kompou-x64, kompou: bin/build/x64/src/Release/kompou.exe }
+          - { os: windows-2022, platform: x86, artifact: kompou-x64, kompou: bin/build/x64/src/Release/kompou.exe }
+          - { os: windows-2025, platform: x64, artifact: kompou-x64, kompou: bin/build/x64/src/Release/kompou.exe }
+          - { os: windows-2025, platform: x86, artifact: kompou-x64, kompou: bin/build/x64/src/Release/kompou.exe }
+          - { os: windows-11-arm, platform: arm64, artifact: kompou-arm64, kompou: bin/kompou.exe }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      # esbuild for the custom action of the test package (the ARM64 artifact also has its own).
+      - name: Install esbuild
+        run: npm ci
+
+      - uses: actions/download-artifact@v7
+        with:
+          name: ${{ matrix.artifact }}
+          path: bin
+
+      - name: Lifecycles (${{ matrix.platform }})
+        run: node tests/smoke/lifecycle-all.mjs --kompou ${{ matrix.kompou }} --platform ${{ matrix.platform }} --out lifecycle-out
+
+      - name: Upload logs
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: lifecycle-${{ matrix.os }}-${{ matrix.platform }}
+          path: lifecycle-out/logs/
+          if-no-files-found: ignore
+
+  # Clicks through the installer dialogs of the UI showcase packages (full UI, msiexec /i) and
+  # keeps a screenshot of every page. The runner is elevated, so per-machine packages install
+  # without a UAC prompt.
+  ui-walk:
+    needs: build
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v7
+        with:
+          name: kompou-x64
+          path: artifact
+
+      - name: Walk the installer dialogs
+        shell: pwsh
+        run: |
+          $out = (Resolve-Path "artifact/build/x64/tests/out").Path
+          $shots = "ui-shots"
+          function Walk([string] $name, [string[]] $steps, [string[]] $arguments = @(), [int] $exit = 0) {
+            $msi = Join-Path $out "ui-$name.msi"
+            if (-not $arguments) { $arguments = @("/i", "`"$msi`"") }
+            ./tests/smoke/uiwalk.ps1 -Arguments $arguments -OutDir "$shots/$name" -Log "$name.log" -Steps $steps -ExpectExitCode $exit
+          }
+          function Assert-Path([string] $path, [bool] $exists = $true) {
+            if ((Test-Path $path) -ne $exists) { throw "expected '$path' to $(if ($exists) { 'exist' } else { 'be gone' })" }
+          }
+          $pf = $env:ProgramFiles
+          $accept = "I agree to these license terms"
+
+          # simple: license + Install on one page
+          Walk "simple" @("wait:$accept", "shot:01-welcome-eula", "click:$accept", "click:Install",
+                           "wait:Finish", "shot:02-finish", "click:View the README", "click:Finish")
+          Assert-Path "$pf\Kompou Showcase Simple\README.txt"
+
+          # folder: destination folder and the Browse dialog
+          Walk "folder" @("wait:Next", "shot:01-welcome", "click:Next", "shot:02-license", "click:$accept", "click:Next",
+                               "shot:03-folder", "click:Change...", "shot:04-browse", "click:OK", "click:Next",
+                               "shot:05-verify", "click:Install", "wait:Finish", "shot:06-finish", "click:Finish")
+          Assert-Path "$pf\Kompou Showcase Folder\README.txt"
+
+          # setupType: setup type -> custom -> disk usage, then maintenance: repair, and remove through the dialogs
+          Walk "setup-type" @("wait:Next", "shot:01-welcome", "click:Next", "click:$accept", "click:Next", "shot:02-setup-type",
+                         "click:Custom", "shot:03-customize", "click:Disk Usage", "shot:04-disk-cost", "click:OK",
+                         "click:Next", "shot:05-verify", "click:Install", "wait:Finish", "click:View the README",
+                         "click:Finish")
+          Assert-Path "$pf\Kompou Showcase SetupType\README.txt"
+          Walk "setup-type-repair" @("wait:Next", "click:Next", "click:Repair", "shot:01-verify-repair", "click:Repair",
+                                "wait:Finish", "shot:02-finish", "click:Finish") -arguments @("/i", "`"$out\ui-setup-type.msi`"")
+          Assert-Path "$pf\Kompou Showcase SetupType\README.txt"
+          Walk "setup-type-remove" @("wait:Next", "shot:01-maintenance-welcome", "click:Next", "shot:02-maintenance-type",
+                                "click:Remove", "shot:03-verify-remove", "click:Remove", "wait:Finish", "shot:04-finish",
+                                "click:Finish") -arguments @("/i", "`"$out\ui-setup-type.msi`"")
+          Assert-Path "$pf\Kompou Showcase SetupType\README.txt" $false
+
+          # scope: choose "everyone" -> installs per-machine into Program Files
+          Walk "scope" @("wait:Next", "shot:01-welcome", "click:Next", "click:$accept", "click:Next", "shot:02-scope",
+                            "click:Everyone who uses this computer", "shot:03-scope-machine", "click:Next",
+                            "shot:04-folder", "click:Next", "shot:05-customize", "click:Next", "shot:06-verify",
+                            "click:Install", "wait:Finish", "click:View the README", "click:Finish")
+          Assert-Path "$pf\Kompou Showcase Scope\README.txt"
+
+          # pages (ui.pages): edition page after the license, connection page before the ready page;
+          # Typical skips the feature tree. The choices end up in the registry.
+          Walk "pages" @("wait:Next", "click:Next", "click:$accept", "click:Next", "shot:01-edition",
+                         "click:Team: shared settings for a group", "click:Next", "click:Typical", "shot:02-connection",
+                         "click:Next", "shot:03-verify", "click:Install", "wait:Finish", "click:Finish")
+          $settings = Get-ItemProperty "HKLM:\Software\Kompou examples\UI Showcase (pages)"
+          if ($settings.Edition -ne "team" -or $settings.Region -ne "eu" -or $settings.Server -ne "data.example.com" -or
+              $settings.UseTls -ne "1") { throw "unexpected settings: $($settings | Out-String)" }
+
+          # features: cancel -> "are you sure" -> interrupted page (exit code 1602)
+          Walk "features" @("wait:Next", "shot:01-welcome", "click:Next", "click:$accept", "click:Next",
+                                "shot:02-customize", "click:Cancel", "shot:03-cancel", "click:Yes", "wait:Finish",
+                                "shot:04-user-exit", "click:Finish") -exit 1602
+
+          # Japanese texts (code page 932)
+          Walk "japanese" @("wait:次へ", "shot:01-welcome", "click:次へ", "shot:02-license",
+                            "click:これらの使用許諾条件に同意する", "click:次へ", "shot:03-setup-type", "click:標準",
+                            "shot:04-verify", "click:インストール", "wait:完了", "shot:05-finish", "click:README を表示する",
+                            "click:完了")
+
+          # Branded bitmaps, font and texts (screenshots only)
+          Walk "branded" @("wait:Next", "shot:01-welcome", "click:Next", "shot:02-license", "click:Cancel", "click:Yes",
+                           "wait:Finish", "shot:03-user-exit", "click:Finish") -exit 1602
+
+          # Clean up the remaining packages.
+          foreach ($n in "simple", "folder", "scope", "japanese", "pages") {
+            $p = Start-Process msiexec.exe -ArgumentList "/x", "`"$out\ui-$n.msi`"", "/qn" -Wait -PassThru
+            if ($p.ExitCode -ne 0) { throw "uninstalling $n failed: $($p.ExitCode)" }
+          }
+          Assert-Path "$pf\Kompou Showcase Scope" $false
+
+      # The previews against the real dialogs (kompou_dialogshot shows them without installing): fails
+      # when a dialog differs in more than 2.5 % of its pixels beyond anti-aliasing (about 1.5 % today).
+      - name: Compare the previews with the real dialogs
+        if: always()
+        shell: pwsh
+        run: |
+          python -m pip install --quiet pillow
+          python tests/tools/compare-preview.py --build artifact/build/x64 --out preview-compare --max 2.5
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ui-screenshots
+          path: |
+            ui-shots/
+            preview-compare/*.cmp.png
+          if-no-files-found: ignore
