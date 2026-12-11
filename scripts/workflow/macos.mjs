@@ -7,6 +7,7 @@
 //   verify   the signatures of the disk image and of the code in it, the stapled tickets and Gatekeeper's assessment,
 //            and SHA256SUMS.txt
 // The Developer ID certificate must be in a keychain of this Mac (Keychain Access, or `security import`).
+import { spawnSync } from "node:child_process";
 import { mkdirSync, readFileSync, rmSync } from "node:fs";
 import { join, relative } from "node:path";
 import { exists, fail, shown, which } from "./lib.mjs";
@@ -118,7 +119,7 @@ export async function verify(ctx) {
     const mount = join(ctx.work, "verify", name);
     rmSync(mount, { recursive: true, force: true });
     mkdirSync(mount, { recursive: true });
-    await ctx.run("hdiutil", ["attach", "-nobrowse", "-readonly", "-noautoopen", "-mountpoint", mount, image], { quiet: true });
+    const unmount = await mountImage(ctx, image, mount);
     try {
       const root = join(mount, name);
       const app = join(root, "kompou-gui.app");
@@ -135,9 +136,26 @@ export async function verify(ctx) {
         await ctx.run("spctl", ["--assess", "--type", "execute", "--verbose=2", app]);
       }
     } finally {
-      await ctx.run("hdiutil", ["detach", mount, "-force"], { quiet: true, allowFail: true });
+      await unmount();
     }
   }
+}
+
+// Mounts a disk image read-only, without a Finder window, at mount; returns the function that unmounts it.
+// Newer macOS deprecates hdiutil attach and detach -force for diskutil image attach and diskutil eject force, which
+// older macOS lacks: diskutil when it has the image verb, hdiutil otherwise. Forced only when a plain unmount fails.
+async function mountImage(ctx, image, mount) {
+  const quiet = { quiet: true, allowFail: true };
+  if (spawnSync("diskutil", ["image", "attach", "--help"], { stdio: "ignore" }).status === 0) {
+    await ctx.run("diskutil", ["image", "attach", "--readOnly", "--nobrowse", "--mountPoint", mount, image], { quiet: true });
+    return async () => {
+      if ((await ctx.run("diskutil", ["eject", mount], quiet)).code !== 0) await ctx.run("diskutil", ["eject", "force", mount], quiet);
+    };
+  }
+  await ctx.run("hdiutil", ["attach", "-nobrowse", "-readonly", "-noautoopen", "-mountpoint", mount, image], { quiet: true });
+  return async () => {
+    if ((await ctx.run("hdiutil", ["detach", mount], quiet)).code !== 0) await ctx.run("hdiutil", ["detach", mount, "-force"], quiet);
+  };
 }
 
 export function report(ctx) {

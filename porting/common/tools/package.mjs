@@ -277,6 +277,32 @@ function makeDmg(dmg) {
   rmSync(volume, { recursive: true, force: true });
 }
 
+// Mounts a disk image read-only, without a Finder window, at mount; returns the function that unmounts it.
+// Newer macOS deprecates hdiutil attach and detach -force for diskutil image attach and diskutil eject force, which
+// older macOS lacks: diskutil when it has the image verb, hdiutil otherwise. Forced only when a plain unmount fails.
+function mountImage(image, mount) {
+  const quiet = { stdio: "ignore" };
+  const unmountWith = (plain, forced) => () => {
+    try {
+      execFileSync(plain[0], plain.slice(1), quiet);
+    } catch {
+      execFileSync(forced[0], forced.slice(1), quiet);
+    }
+  };
+  let modern = true;
+  try {
+    execFileSync("diskutil", ["image", "attach", "--help"], quiet);
+  } catch {
+    modern = false;
+  }
+  if (modern) {
+    run("diskutil", ["image", "attach", "--readOnly", "--nobrowse", "--mountPoint", mount, image]);
+    return unmountWith(["diskutil", "eject", mount], ["diskutil", "eject", "force", mount]);
+  }
+  run("hdiutil", ["attach", "-quiet", "-nobrowse", "-readonly", "-noautoopen", "-mountpoint", mount, image]);
+  return unmountWith(["hdiutil", "detach", "-quiet", mount], ["hdiutil", "detach", "-quiet", "-force", mount]);
+}
+
 // The code as the disk image holds it must verify as sign.sh verified it in the stage, before the image goes to the
 // notary service (minutes, and a rejection says only "The signature of the binary is invalid"). The file system of the
 // image can change what a signature seals: HFS+ stored the names of the files in kompou-gui.app decomposed (NFD), which
@@ -285,7 +311,7 @@ function verifyDmgCode(dmg) {
   const mount = join(out, `${name}.dmg-verify`);
   rmSync(mount, { recursive: true, force: true });
   mkdirSync(mount);
-  run("hdiutil", ["attach", "-quiet", "-nobrowse", "-readonly", "-noautoopen", "-mountpoint", mount, dmg]);
+  const unmount = mountImage(dmg, mount);
   const failed = [];
   try {
     const root = join(mount, name);
@@ -301,11 +327,7 @@ function verifyDmgCode(dmg) {
       }
     }
   } finally {
-    try {
-      execFileSync("hdiutil", ["detach", "-quiet", mount], { stdio: "ignore" });
-    } catch {
-      execFileSync("hdiutil", ["detach", "-quiet", "-force", mount], { stdio: "ignore" });
-    }
+    unmount();
     rmSync(mount, { recursive: true, force: true });
   }
   if (failed.length) {
