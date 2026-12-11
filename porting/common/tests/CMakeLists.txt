@@ -9,6 +9,12 @@ add_test(NAME porting.check-root-selftest
     COMMAND ${CMAKE_COMMAND} -DPORTING=${KOMPOU_PORTING_DIR} -DWORK=${CMAKE_CURRENT_BINARY_DIR}/check-root-selftest
             -P "${CMAKE_CURRENT_SOURCE_DIR}/CheckRootSelfTest.cmake")
 
+# The root's practices (practices/*.json): data, checked the same way everywhere (the root's practices.check).
+find_program(KOMPOU_NODE node)
+if(KOMPOU_NODE)
+    add_test(NAME practices.check COMMAND "${KOMPOU_NODE}" "${KOMPOU_ROOT}/tools/check-practices.mjs")
+endif()
+
 # The Win32 compatibility layer against the behavior of the Windows API.
 add_executable(kompou_winapi_tests winapi_tests.cpp)
 target_link_libraries(kompou_winapi_tests PRIVATE kompou_winapi choc)

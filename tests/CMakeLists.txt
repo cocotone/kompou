@@ -409,6 +409,11 @@ else()
   message(STATUS "api.surface test skipped: needs node and `npm ci` (node_modules/typescript)")
 endif()
 
+# The practices (practices/*.json) against their schema, their sources and facts, and msi.d.ts. Needs Node.js only.
+if(KOMPOU_NODE)
+  add_test(NAME practices.check COMMAND "${KOMPOU_NODE}" "${PROJECT_SOURCE_DIR}/tools/check-practices.mjs")
+endif()
+
 # Definitions that must be rejected; the expected code is on the first line: `// expect: CODE`.
 # A definition that checks several codes at once lists them: `// expect: KOMPOU1010 KOMPOU1011 ...`;
 # each code gets its own test, so a code that is no longer reported shows up by name.
