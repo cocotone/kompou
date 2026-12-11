@@ -1,0 +1,115 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 470" width="960" height="470" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="13">
+  <title>kompou-gui: a new installer from a practice, in three steps</title>
+  <style>
+    text { white-space: pre; }
+    .n { font-size: 14px; font-weight: 600; fill: #1d2733; }
+    .t { font-size: 11px; font-weight: 600; fill: #1d2733; }
+    .s { font-size: 11.5px; fill: #5b6775; }
+    .u { font-size: 10px; fill: #1d2733; }
+    .m { font-size: 10px; fill: #5b6775; }
+    .uw { font-size: 10px; fill: #ffffff; }
+    .mw { font-size: 10px; fill: #ffffff; }
+    .code { font-family: Consolas, 'Cascadia Mono', monospace; font-size: 9.5px; fill: #1d2733; }
+    .cm { fill: #5f8a54; }
+    .k { font-size: 11px; font-weight: 700; fill: #5b6775; letter-spacing: 0.06em; }
+    .num { font-size: 12px; font-weight: 700; fill: #ffffff; }
+    .win { fill: #ffffff; stroke: #9aa5b1; stroke-width: 1.2; }
+    .bar { fill: #eef1f4; }
+    .field { fill: #ffffff; stroke: #c3cbd4; stroke-width: 1; }
+    .btn { fill: #f3f5f7; stroke: #c3cbd4; stroke-width: 1; }
+    .pri { fill: #2f6fb3; }
+    .line { fill: none; stroke: #6b7785; stroke-width: 1.6; }
+  </style>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#6b7785"/>
+    </marker>
+  </defs>
+  <rect width="960" height="470" rx="14" fill="#ffffff"/>
+  <text x="30" y="38" font-size="18" font-weight="700" fill="#1d2733">kompou-gui: a new installer from a practice</text>
+
+  <!-- step labels -->
+  <circle cx="42" cy="74" r="11" fill="#2f6fb3"/><text class="num" x="38" y="78">1</text>
+  <text class="n" x="60" y="79">Practices › New installer…</text>
+  <circle cx="352" cy="74" r="11" fill="#2f6fb3"/><text class="num" x="348" y="78">2</text>
+  <text class="n" x="370" y="79">Answer, choose a folder, Create</text>
+  <circle cx="662" cy="74" r="11" fill="#2e8b6e"/><text class="num" x="658" y="78">3</text>
+  <text class="n" x="680" y="79">It opens in the Editor</text>
+
+  <!-- window 1: Practices -->
+  <rect class="win" x="30" y="96" width="270" height="300" rx="8"/>
+  <path class="bar" d="M30.6 104 a8 8 0 0 1 8 -7.4 h253 a8 8 0 0 1 8 7.4 v20 h-269 z"/>
+  <text class="t" x="42" y="116">Practices</text>
+  <rect x="42" y="136" width="246" height="76" rx="6" fill="#f7f8fa" stroke="#e1e6eb"/>
+  <text class="t" x="52" y="154">Audio plug-ins for Windows</text>
+  <text class="m" x="52" y="168">Windows 向けオーディオプラグイン</text>
+  <rect x="52" y="176" width="40" height="14" rx="3" fill="#e1e6eb"/><text class="m" x="57" y="187">Kompou</text>
+  <text class="m" x="98" y="187">audio-plugin · 2026-12-11</text>
+  <rect x="150" y="194" width="84" height="14" rx="3" fill="#ffffff" stroke="#2f6fb3" stroke-width="1.6"/>
+  <text class="u" x="157" y="205" style="fill:#2f6fb3">New installer…</text>
+  <text class="u" x="244" y="205">Show</text>
+  <text class="t" x="42" y="236">Your practices</text>
+  <text class="m" x="42" y="252">Put practice files (&lt;id&gt;.json) in</text>
+  <text class="m" x="42" y="265">Documents\Kompou Practices, or add</text>
+  <text class="m" x="42" y="278">files and folders from anywhere.</text>
+  <rect class="btn" x="42" y="322" width="84" height="22" rx="4"/><text class="u" x="48" y="337">Open my folder</text>
+  <rect class="btn" x="114" y="350" width="80" height="22" rx="4"/><text class="u" x="120" y="365">Add a folder…</text>
+  <rect class="pri" x="200" y="350" width="88" height="22" rx="4"/><text class="uw" x="206" y="365">Add a practice…</text>
+
+  <!-- window 2: form -->
+  <rect class="win" x="340" y="96" width="280" height="300" rx="8"/>
+  <path class="bar" d="M340.6 104 a8 8 0 0 1 8 -7.4 h263 a8 8 0 0 1 8 7.4 v20 h-279 z"/>
+  <text class="t" x="352" y="116">New installer: Audio plug-ins</text>
+  <text class="m" x="352" y="146">Company</text><rect class="field" x="440" y="136" width="168" height="16" rx="3"/><text class="u" x="446" y="148">My Company</text>
+  <text class="m" x="352" y="170">Plug-in name</text><rect class="field" x="440" y="160" width="168" height="16" rx="3"/><text class="u" x="446" y="172">My Plug-in</text>
+  <text class="m" x="352" y="194">Formats</text>
+  <g class="u">
+    <rect x="440" y="185" width="10" height="10" rx="2" fill="#2f6fb3"/><text x="454" y="194">VST3</text>
+    <rect x="484" y="185" width="10" height="10" rx="2" fill="#2f6fb3"/><text x="498" y="194">CLAP</text>
+    <rect x="530" y="185" width="10" height="10" rx="2" fill="#2f6fb3"/><text x="544" y="194">AAX</text>
+    <rect x="572" y="185" width="10" height="10" rx="2" fill="#ffffff" stroke="#9aa5b1"/><text x="586" y="194">LV2</text>
+  </g>
+  <text class="m" x="440" y="208">Audio Unit is not offered: macOS only.</text>
+  <text class="m" x="352" y="226">Installed for</text><rect class="field" x="440" y="216" width="168" height="16" rx="3"/><text class="u" x="446" y="228">perMachine</text>
+  <rect x="346" y="238" width="268" height="40" rx="5" fill="#fdf0e2" stroke="#c8701e" stroke-width="1.2"/>
+  <text class="m" x="352" y="252">AAX folder</text><rect class="field" x="440" y="242" width="168" height="16" rx="3"/><text class="u" x="446" y="254">%CommonProgramFiles%\…</text>
+  <text class="m" x="440" y="272">look it up in the AAX SDK</text>
+  <text class="m" x="352" y="298">Project folder</text><rect class="field" x="440" y="288" width="118" height="16" rx="3"/><text class="u" x="446" y="300">…\my-plugin</text>
+  <rect class="btn" x="562" y="288" width="46" height="16" rx="3"/><text class="u" x="566" y="300">Choose…</text>
+  <text class="m" x="352" y="322">Comments in</text><rect class="field" x="440" y="312" width="168" height="16" rx="3"/><text class="u" x="446" y="324">English / 日本語</text>
+  <rect class="btn" x="472" y="350" width="62" height="22" rx="4"/><text class="u" x="489" y="365">Back</text>
+  <rect class="pri" x="540" y="350" width="68" height="22" rx="4"/><text class="uw" x="557" y="365">Create</text>
+
+  <!-- window 3: editor -->
+  <rect class="win" x="650" y="96" width="280" height="300" rx="8"/>
+  <path class="bar" d="M650.6 104 a8 8 0 0 1 8 -7.4 h263 a8 8 0 0 1 8 7.4 v20 h-279 z"/>
+  <text class="t" x="662" y="116">Editor · my-plugin\installer.ts</text>
+  <rect x="662" y="134" width="62" height="20" rx="4" fill="#2e8b6e"/><text class="uw" x="678" y="148">Build</text>
+  <text class="m" x="732" y="148">ICE validation  ·  Build on save</text>
+  <rect x="662" y="162" width="256" height="170" rx="4" fill="#f7f8fa" stroke="#e1e6eb"/>
+  <g class="code">
+    <text x="670" y="178"><tspan fill="#2f6fb3">import</tspan> { defineProduct, … } …</text>
+    <text x="670" y="192" class="cm">// My Plug-in, installed as the …</text>
+    <text x="670" y="206" class="cm">// ---- What your build makes</text>
+    <text x="670" y="220"><tspan fill="#2f6fb3">const</tspan> VST3_BUNDLE = <tspan fill="#a3502a">"build/…vst3"</tspan>;</text>
+    <text x="670" y="234"><tspan fill="#2f6fb3">const</tspan> CLAP_FILE = <tspan fill="#a3502a">"build/…clap"</tspan>;</text>
+    <text x="670" y="248"><tspan fill="#2f6fb3">const</tspan> AAX_BUNDLE = <tspan fill="#a3502a">"build/…aaxplugin"</tspan>;</text>
+    <text x="670" y="262" class="cm">// ---- VST3: CommonFiles64Folder\VST3\…</text>
+    <text x="670" y="276" class="cm">// - Hosts look for VST3 plug-ins in …</text>
+    <text x="670" y="290" class="cm">// ---- AAX: CommonFiles64Folder\Avid\…</text>
+    <text x="670" y="304"><tspan fill="#2f6fb3">export default</tspan> defineProduct({ …</text>
+  </g>
+  <rect x="662" y="342" width="256" height="40" rx="5" fill="#1d2733"/>
+  <text class="mw" x="672" y="358">Put the files your build makes where the paths</text>
+  <text class="mw" x="672" y="372">at the top of installer.ts say, then build.</text>
+
+  <g class="line" marker-end="url(#a)">
+    <path d="M234 201 H316 V246 H338"/>
+    <path d="M608 361 H630 V246 H648"/>
+  </g>
+
+  <!-- notes -->
+  <text class="s" x="30" y="420">The AAX folder is asked only while AAX is checked. Missing answers are listed under the form, as Kompou words them; nothing is written.</text>
+  <text class="s" x="30" y="438">Create writes installer.ts, msi.d.ts and tsconfig.json into the folder (not over an installer.ts that is there) and opens installer.ts.</text>
+  <text class="s" x="30" y="456">The same as: kompou init &lt;folder&gt; --practice audio-plugin --set … (docs/cli.md).</text>
+</svg>

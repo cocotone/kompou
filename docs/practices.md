@@ -1,0 +1,201 @@
+# Practices
+
+A practice says how one kind of product is installed on Windows: where each part goes, what the code
+depends on, and what to check before a release. Every fact in it comes with its source. Kompou ships
+with the practice for audio plug-ins (`audio-plugin`: VST3, CLAP, AAX and LV2) and you can add your own.
+
+From a practice and a few answers, Kompou writes the `installer.ts` of your product. It is an ordinary
+definition: you build it with `kompou build` and change it as you like.
+
+![A practice and your answers make an installer.ts; kompou build makes the package](images/practices-overview.svg)
+
+- [What is in a practice](#what-is-in-a-practice)
+- [Make an installer.ts from a practice](#make-an-installerts-from-a-practice): on the command line, in kompou-gui
+- [The installer.ts it writes](#the-installerts-it-writes)
+- [Audio plug-ins](#audio-plug-ins)
+- [Where Kompou finds practices](#where-kompou-finds-practices)
+- [Your own practices](#your-own-practices)
+- [Not done yet](#not-done-yet)
+
+## What is in a practice
+
+A practice is one JSON file in the format `kompou-practice/1`. Its `facts` are short statements in
+English and Japanese, each with the source it comes from. Everything else (the questions, the folders,
+the content, the dependencies and the checks) refers to facts by id, so every rule leads back to a page
+of the format's or the platform's own documentation.
+
+![The parts of a practice: sources, facts, and what refers to them](images/practices-anatomy.svg)
+
+A `public` source can be read by anyone. A `restricted` source is an SDK whose documentation is for
+registered developers only, such as the AAX SDK. Kompou never gives a folder from a restricted source:
+the practice asks you for it, and tells you where to look it up.
+
+The format, key by key, is in [practices/README.md](../practices/README.md) and
+[practice.schema.json](../practices/practice.schema.json).
+
+## Make an installer.ts from a practice
+
+### On the command line
+
+`kompou practices` lists the practices Kompou finds:
+
+```console
+> kompou practices
+audio-plugin  Audio plug-ins for Windows (VST3, CLAP, AAX, LV2)
+              vendor: C:\tools\kompou\practices\audio-plugin.json
+
+searched, in this order:
+  documents     C:\Users\me\Documents\Kompou Practices
+  vendor        C:\tools\kompou\practices
+added paths are kept in C:\Users\me\AppData\Roaming\kompou\practices.json
+```
+
+`kompou init --practice <id>` makes a project from one. Give each answer with `--set`; a question with
+several answers takes them separated by commas:
+
+```console
+> kompou init my-plugin --practice audio-plugin --set "vendor=My Company" --set "plugin=My Plug-in" --set formats=vst3,clap,lv2 --set scope=perUser
+practice: C:\tools\kompou\practices\audio-plugin.json
+create my-plugin/installer.ts
+create my-plugin/msi.d.ts
+create my-plugin/tsconfig.json
+create my-plugin/package.json
+next: kompou build --validate
+```
+
+When an answer is missing or wrong, nothing is written. `init` exits with code 2 and lists what is
+missing, then every question of the practice with its values and default:
+
+```console
+> kompou init my-plugin --practice audio-plugin --set formats=vst3,aax
+kompou init: give vendor (Company, as the plug-in reports it), such as "My Company"
+kompou init: give plugin (Plug-in name (the name of its files)), such as "My Plug-in"
+kompou init: give aaxFolder (Folder of AAX plug-ins, as the AAX SDK documentation gives it): look it up in https://developer.avid.com/aax/; Kompou does not know it
+
+the parameters of audio-plugin (Audio plug-ins for Windows (VST3, CLAP, AAX, LV2)):
+  vendor  Company, as the plug-in reports it
+      e.g. My Company
+  ...
+  formats  Formats
+      some of: vst3, clap, aax, lv2
+      default: vst3,clap
+      not au: Audio Unit is for macOS only, not in a Windows Installer package
+  ...
+```
+
+`--practice` also takes a practice file. `--lang ja` writes the comments in Japanese. `--force` writes
+over files that are there (without it, `init` skips them). All the options: [cli.md](cli.md#init-from-a-practice).
+
+### In kompou-gui
+
+Open **Practices** in the top bar and choose **New installer…** on a practice. The form asks the same
+questions. A question that belongs to one format (the AAX folder) appears only while that format is
+checked, and a format of another platform, such as Audio Unit, is not offered: the form says why.
+Choose the project folder and **Create**. The app writes `installer.ts`, `msi.d.ts` and
+`tsconfig.json` there and opens `installer.ts` in the Editor. It does not write over an `installer.ts`
+that is there already.
+
+![kompou-gui: Practices › New installer…, the form, and the new installer.ts in the Editor](images/gui-new-installer.svg)
+
+## The installer.ts it writes
+
+![The parts of the installer.ts made from a practice](images/practice-installer.svg)
+
+1. **The header** names the practice, the date its facts were last checked and your answers.
+2. **What your build makes**: one constant per artifact, with the path where your build puts it,
+   relative to `installer.ts` (`build/My Plug-in.vst3`). Put the files there or change the paths.
+   Content such as factory presets is installed only when you set its constant to a folder.
+3. **One section per format**: its folder, then each fact the section follows, with the page it comes
+   from. A bundle (a folder such as `My Plug-in.vst3`) is imported as a whole with `importDirectory`.
+   Files that need attributes (`desktop.ini` in a VST3 bundle) get them.
+4. **Before you ship**: the practice's checks, as comments. Kompou does not run them yet.
+5. **The definition**: a new `upgradeCode` (keep it for every later version), the scope, a folder and a
+   feature per format. Per user, each component gets a value under `HKEY_CURRENT_USER` as its key path
+   (ICE38), through the `userKeyPaths` function at the top of the file.
+
+Then:
+
+```console
+> cd my-plugin
+> kompou build --validate
+```
+
+The definition is yours from here: add a license and dialogs (`ui`), shortcuts, or anything else of
+[definition.md](definition.md). Running `init --practice` again skips the `installer.ts` that is there, or writes over it with
+`--force`; it never merges your changes.
+
+## Audio plug-ins
+
+The practice `audio-plugin` covers the plug-in formats a Windows Installer package can install. Each
+format goes to the folder that its own documentation names, for all users or for the user who installs it:
+
+![Where each audio plug-in format goes, per machine and per user](images/audio-plugin-folders.svg)
+
+| Question | Answers | Default |
+| -------- | ------- | ------- |
+| `vendor` | your company, as the plug-in reports it | none |
+| `plugin` | the plug-in's name, which is also the name of its files | none |
+| `formats` | some of `vst3`, `clap`, `aax`, `lv2` | `vst3,clap` |
+| `archs` | some of `x64`, `arm64x`, `arm64ec`: the architecture folders inside a VST3 bundle | `x64` |
+| `scope` | `perMachine` or `perUser` | `perMachine` |
+| `aaxFolder` | only with `aax`: the folder of AAX plug-ins, from the AAX SDK | none |
+
+- **VST3** and **LV2** are bundles: folders installed as they are, with the code for each
+  architecture inside (`Contents/x86_64-win/` for x64 in a VST3 bundle).
+- **CLAP** is one file.
+- **AAX** is a bundle too. Sign it with PACE's tools before the build: shipping versions of Pro Tools
+  load only signed plug-ins, and Kompou installs the files as they are. Avid documents
+  its folder in the AAX SDK, which only registered developers can read, so the practice asks you for
+  it. Enter it as a Windows path below a standard folder (`%CommonProgramFiles%\...`,
+  `C:\Program Files\Common Files\...` or `CommonFiles64Folder\...`). The package finds the standard
+  folder on the PC that installs it.
+- **Audio Unit** is for macOS only, so it is not in a Windows Installer package. The practice says so,
+  and neither `init` nor the form offers it.
+- **Factory presets** are installed when you set `FACTORY_PRESETS` to a folder of them.
+
+## Where Kompou finds practices
+
+![Where Kompou finds practices, in order](images/practices-search.svg)
+
+Yours are read first. A practice of yours with the same `id` as one of Kompou's is used instead of it;
+`kompou practices` and the **Practices** dialog list the one that is not used, and why, and every file
+they could not read.
+
+Kompou's practices are files next to the program, not built into it:
+
+| Release | Folder |
+| ------- | ------ |
+| Windows zip, Linux `tar.gz` | `practices\` next to `kompou.exe` |
+| macOS | `kompou-gui.app/Contents/Resources/practices` |
+| Debian package | `/usr/share/kompou/practices` |
+| the source tree | `practices/` |
+
+`KOMPOU_PRACTICES_DIRECTORY` names another folder for them.
+
+## Your own practices
+
+1. Copy a practice, such as [audio-plugin.json](../practices/audio-plugin.json), and give it a new
+   `id`. Name the file after it: `<id>.json`.
+2. Write its sources, facts, questions and targets. Every fact needs a source; every folder is a
+   standard folder of [msi.d.ts](../types/msi.d.ts) and the folders below it, or a question.
+3. Put the file in `Documents\Kompou Practices`, or add it where it is:
+
+   ```console
+   > kompou practices add D:\work\my-practices
+   > kompou practices
+   ```
+
+   In kompou-gui: **Add a practice…** or **Add a folder…** in the **Practices** dialog. Both programs
+   keep the same list. `kompou practices remove <path>` takes a path off it.
+4. Make an `installer.ts` from it and build it.
+
+Kompou reads a file in the format `kompou-practice/1` with an `id` and an English `title`, and lists
+any other file with the reason. For practices in this repository, `node tools/check-practices.mjs`
+checks the whole format: every fact, source and placeholder that is referred to exists, every folder is
+a standard folder, and every fact from a restricted source says to look it up in the SDK.
+
+## Not done yet
+
+- **Checks.** A practice lists what a build is checked for (`bundleLayout`, `peMachine`, …). Kompou
+  does not run them on your build yet: the `installer.ts` lists them as comments, for you to check.
+- **One practice so far.** `audio-plugin` is the only practice that comes with Kompou.

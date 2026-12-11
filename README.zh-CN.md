@@ -51,6 +51,7 @@ ICE validation: 0 error(s), 0 warning(s)
 - **用于现有安装包的工具。** `kompou validate` 对任意 `.msi` 运行 ICE 规则，`kompou dump` 将其表写为 JSON，`kompou strings` 生成用于翻译对话框的字符串文件，`kompou guid` 输出新的 GUID（[命令行](docs/cli.md)）。
 - **安装程序对话框。** `ui: { dialogs: "setupType" }` 会加入一套完整的向导（欢迎、许可协议、文件夹或功能选择、进度、完成、更改/修复/删除），语言为英文或日文，可使用你自己的位图和文字，还可以加入自定义页面（`ui.pages`：编辑框、复选框、选项）。其他语言来自字符串文件：用 `--culture` 为每种语言构建一个安装包（[本地化](docs/localization.md)）。`kompou preview` 无需安装任何东西即可把对话框绘制为 SVG。
 - **桌面应用。** `kompou-gui.exe` 包含编辑器（编辑、构建、跳转到诊断位置）和预览器。预览器显示任意 `.msi` 会对这台电脑做什么：文件、注册表、快捷方式、服务、自定义操作、序列、对话框，以及卸载后残留的内容，而无需安装。`kompou inspect` 以 JSON 输出同样的报告。
+- **从示例和实践开始。** 有 6 个完整的[示例项目](examples/README.md)。实践（practice）说明某类产品如何安装，每条事实都注明出处。`kompou init --practice audio-plugin` 根据你的回答写出音频插件（VST3、CLAP、AAX、LV2）的 `installer.ts`（[实践](docs/practices.md)）。
 
 不在范围内：捆绑包（引导程序）、合并模块、补丁、转换和嵌入式 UI 处理程序（[替代做法](docs/cookbook.md#what-kompou-does-not-build)）。
 
@@ -106,6 +107,7 @@ curl -fsSL https://raw.githubusercontent.com/cocotone/kompou/main/install.sh | s
 - [docs/signing.md](docs/signing.md)：代码签名（签名的对象、signing.json、CI）
 - [docs/releasing.md](docs/releasing.md)：Kompou 本身如何发布和签名（发布工作流及其机密）
 - [docs/gui.md](docs/gui.md)：桌面应用（编辑器和预览器）
+- [docs/practices.md](docs/practices.md)：实践，以及由实践生成的 `installer.ts`（音频插件和你自己的实践）
 - [docs/diagnostics.md](docs/diagnostics.md)：错误代码、lint 规则和 ICE 验证策略
 - [docs/migration.md](docs/migration.md)：把已发布的产品从其他工具迁移到 Kompou
 - [docs/compatibility.md](docs/compatibility.md)：1.x 中保持兼容的内容和已弃用的内容
@@ -115,9 +117,28 @@ curl -fsSL https://raw.githubusercontent.com/cocotone/kompou/main/install.sh | s
 - [docs/platforms.md](docs/platforms.md)：macOS 和 Linux 上的 Kompou，以及与 Windows 的差异
 - [docs/llms.txt](docs/llms.txt)：面向 AI 代理和其他工具的简明摘要
 - [docs/samples/](docs/samples/)：可构建的简短示例
-- [examples/](examples/)：完整的示例项目，包括[对话框展示](examples/ui-showcase/README.md)
+- [examples/](examples/README.md)：完整的示例项目及各自展示的内容，包括[对话框展示](examples/ui-showcase/README.md)
 - [extras/sandbox-e2e](extras/sandbox-e2e/README.md)：在 Windows 沙盒中安装、检查并卸载安装包
 - [extras/vcredist](extras/vcredist/README.md)：找出程序需要哪个 Visual C++ 运行库，并随安装包提供
+
+## 从示例或实践开始
+
+**示例。** [examples/](examples/README.md) 中有 6 个完整的项目：从只有一个文件的 `hello`，到使用大多数功能的 `full`、每种语言一个安装包的 `localized`，以及展示所有对话框集的 `ui-showcase`。可以直接构建，也可以复制一个再修改。在 kompou-gui 中，**Examples** 菜单会把示例复制到 `Documents\Kompou Examples` 并打开。
+
+![示例及各自展示的内容](docs/images/examples-catalog.svg)
+
+**实践。** 实践说明某类产品在 Windows 上如何安装，每条事实都注明出处。`kompou init --practice` 根据实践和你的回答写出产品的 `installer.ts`，每个文件夹都附有其依据的事实作为注释。Kompou 自带音频插件（VST3、CLAP、AAX、LV2）的实践，你也可以添加自己的实践（[docs/practices.md](docs/practices.md)）。
+
+```console
+> kompou practices
+> kompou init my-plugin --practice audio-plugin --set "vendor=My Company" --set "plugin=My Plug-in" --set formats=vst3,clap
+> cd my-plugin
+> kompou build --validate
+```
+
+在 kompou-gui 中：**Practices** › **New installer…**。
+
+![实践和你的回答生成 installer.ts，kompou build 生成安装包](docs/images/practices-overview.svg)
 
 ## 代码签名
 

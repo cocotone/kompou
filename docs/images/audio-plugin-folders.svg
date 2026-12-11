@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540" width="960" height="540" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="13">
+  <title>Where the audio-plugin practice installs each format, per machine and per user</title>
+  <style>
+    text { white-space: pre; }
+    .n { font-size: 14px; font-weight: 600; fill: #1d2733; }
+    .s { font-size: 11.5px; fill: #5b6775; }
+    .c { font-family: Consolas, 'Cascadia Mono', monospace; font-size: 11.5px; fill: #1d2733; }
+    .k { font-size: 11px; font-weight: 700; fill: #5b6775; letter-spacing: 0.06em; }
+    .row { fill: #ffffff; stroke: #d5dbe2; stroke-width: 1; }
+  </style>
+  <rect width="960" height="540" rx="14" fill="#ffffff"/>
+  <text x="30" y="38" font-size="18" font-weight="700" fill="#1d2733">Audio plug-ins: where each format goes</text>
+  <text class="s" x="30" y="58">practices/audio-plugin.json. Each format is one feature, installed into the folder its hosts scan; &lt;plugin&gt; and &lt;vendor&gt; are your answers.</text>
+
+  <!-- header -->
+  <text class="k" x="30" y="94">FORMAT</text>
+  <rect x="200" y="80" width="360" height="24" rx="6" fill="#e7f0fa"/>
+  <text class="k" x="212" y="96" fill="#2f6fb3">PER MACHINE  (administrator rights)</text>
+  <rect x="570" y="80" width="360" height="24" rx="6" fill="#e3f4ee"/>
+  <text class="k" x="582" y="96" fill="#2e8b6e">PER USER  (no administrator rights)</text>
+
+  <!-- VST3 -->
+  <rect class="row" x="30" y="112" width="900" height="56" rx="8"/>
+  <text class="n" x="44" y="136">VST3</text><text class="s" x="44" y="154">a bundle (folder)</text>
+  <text class="c" x="212" y="136">C:\Program Files\Common Files\VST3\</text>
+  <text class="c" x="212" y="154">  &lt;plugin&gt;.vst3\</text>
+  <text class="c" x="582" y="136">%LOCALAPPDATA%\Programs\Common\VST3\</text>
+  <text class="c" x="582" y="154">  &lt;plugin&gt;.vst3\</text>
+  <!-- CLAP -->
+  <rect class="row" x="30" y="174" width="900" height="56" rx="8"/>
+  <text class="n" x="44" y="198">CLAP</text><text class="s" x="44" y="216">one file (the DLL)</text>
+  <text class="c" x="212" y="198">C:\Program Files\Common Files\CLAP\</text>
+  <text class="c" x="212" y="216">  &lt;plugin&gt;.clap</text>
+  <text class="c" x="582" y="198">%LOCALAPPDATA%\Programs\Common\CLAP\</text>
+  <text class="c" x="582" y="216">  &lt;plugin&gt;.clap</text>
+  <!-- LV2 -->
+  <rect class="row" x="30" y="236" width="900" height="56" rx="8"/>
+  <text class="n" x="44" y="260">LV2</text><text class="s" x="44" y="278">a bundle (folder)</text>
+  <text class="c" x="212" y="260">C:\Program Files\Common Files\LV2\</text>
+  <text class="c" x="212" y="278">  &lt;plugin&gt;.lv2\</text>
+  <text class="c" x="582" y="260">%APPDATA%\LV2\</text>
+  <text class="c" x="582" y="278">  &lt;plugin&gt;.lv2\</text>
+  <!-- AAX -->
+  <rect class="row" x="30" y="298" width="900" height="56" rx="8"/>
+  <text class="n" x="44" y="322">AAX</text><text class="s" x="44" y="340">a bundle, PACE-signed</text>
+  <text class="s" x="212" y="322">the folder the AAX SDK gives, which you enter:</text>
+  <text class="c" x="212" y="340">%CommonProgramFiles%\…\&lt;plugin&gt;.aaxplugin\</text>
+  <text class="s" x="582" y="331">not in this practice: AAX is installed per machine only</text>
+  <!-- presets -->
+  <rect class="row" x="30" y="360" width="900" height="56" rx="8"/>
+  <text class="n" x="44" y="384">Factory presets</text><text class="s" x="44" y="402">with VST3; optional</text>
+  <text class="c" x="212" y="384">C:\ProgramData\VST3 Presets\</text>
+  <text class="c" x="212" y="402">  &lt;vendor&gt;\&lt;plugin&gt;\</text>
+  <text class="c" x="582" y="384">%APPDATA%\VST3 Presets\</text>
+  <text class="c" x="582" y="402">  &lt;vendor&gt;\&lt;plugin&gt;\</text>
+  <!-- AU -->
+  <rect x="30" y="422" width="900" height="40" rx="8" fill="#f3f5f7" stroke="#9aa5b1" stroke-width="1" stroke-dasharray="5 4"/>
+  <text class="n" x="44" y="447" fill="#5b6775">Audio Unit</text>
+  <text class="s" x="212" y="447">macOS only: described in the practice, not offered for a Windows Installer package</text>
+
+  <!-- notes -->
+  <text class="s" x="30" y="490">Inside a VST3 bundle: Contents\x86_64-win\&lt;plugin&gt;.vst3 (x64), arm64x-win, arm64ec-win; Contents\Resources\moduleinfo.json;</text>
+  <text class="s" x="30" y="506">desktop.ini (system, read-only, hidden) and Plugin.ico (read-only, hidden) give the folder its icon. In folder names, "\*?/:&lt;&gt;| become _.</text>
+  <text class="s" x="30" y="522">Per user, each component's key path is a value under HKEY_CURRENT_USER (ICE38). The VC++ runtime: link it statically, or check for it.</text>
+</svg>

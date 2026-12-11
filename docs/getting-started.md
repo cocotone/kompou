@@ -129,6 +129,8 @@ version: env("APP_VERSION", "0.0.1") as ProductVersion,
 
 ## Next
 
+- [examples/](../examples/README.md): complete projects to build and copy from
+- [practices.md](practices.md): an `installer.ts` for a kind of product, such as an audio plug-in, from a few answers
 - [definition.md](definition.md): all keys
 - [ui.md](ui.md): installer dialogs
 - [samples/](samples/): registry, environment variables, importing folders, raw tables, custom actions

@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 470" width="960" height="470" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="13">
+  <title>kompou-gui: opening an example copies it to Documents\Kompou Examples first</title>
+  <style>
+    text { white-space: pre; }
+    .n { font-size: 14px; font-weight: 600; fill: #1d2733; }
+    .s { font-size: 11.5px; fill: #5b6775; }
+    .c { font-family: Consolas, 'Cascadia Mono', monospace; font-size: 11.5px; fill: #1d2733; }
+    .k { font-size: 11px; font-weight: 700; fill: #5b6775; letter-spacing: 0.06em; }
+    .b { font-size: 11px; fill: #1d2733; }
+    .bw { font-size: 11px; fill: #ffffff; }
+    .line { fill: none; stroke: #6b7785; stroke-width: 1.6; }
+  </style>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#6b7785"/>
+    </marker>
+  </defs>
+  <rect width="960" height="470" rx="14" fill="#ffffff"/>
+  <text x="30" y="38" font-size="18" font-weight="700" fill="#1d2733">kompou-gui: opening an example</text>
+  <text class="s" x="30" y="58">The example is copied to your Documents folder first, and the copy is opened. The release's folder stays as it was shipped.</text>
+
+  <!-- column 1: the release -->
+  <text class="k" x="30" y="96">WITH KOMPOU (CAN BE READ-ONLY)</text>
+  <rect x="30" y="106" width="250" height="200" rx="10" fill="#f3f5f7" stroke="#9aa5b1" stroke-width="1.2"/>
+  <text class="c" x="46" y="132">examples/</text>
+  <text class="c" x="62" y="152">hello/</text>
+  <text class="c" x="62" y="170">full/</text>
+  <text class="c" x="62" y="188">start-menu/</text>
+  <text class="c" x="62" y="206">multi-folder/</text>
+  <text class="c" x="62" y="224">localized/</text>
+  <text class="c" x="62" y="242">ui-showcase/</text>
+  <text class="c" x="46" y="268">msi.d.ts</text>
+  <text class="s" x="112" y="268">(types/ in the repository)</text>
+  <text class="s" x="30" y="326">Windows zip, Linux tar.gz: next to the program</text>
+  <text class="s" x="30" y="344">macOS: kompou-gui.app/Contents/Resources</text>
+  <text class="s" x="30" y="362">.deb: /usr/share/kompou/examples</text>
+  <text class="s" x="30" y="380">KOMPOU_EXAMPLES: another folder</text>
+
+  <!-- column 2: where to open -->
+  <text class="k" x="330" y="96">OPEN ONE</text>
+  <rect x="330" y="106" width="270" height="92" rx="10" fill="#e7f0fa" stroke="#2f6fb3" stroke-width="1.4"/>
+  <text class="n" x="346" y="130">Examples menu in the top bar</text>
+  <rect x="346" y="142" width="238" height="44" rx="6" fill="#ffffff" stroke="#c9d1da"/>
+  <text class="b" x="356" y="160" font-weight="600">hello</text>
+  <text class="s" x="356" y="177">The smallest useful package: one file…</text>
+  <rect x="330" y="212" width="270" height="56" rx="10" fill="#e7f0fa" stroke="#2f6fb3" stroke-width="1.4"/>
+  <text class="n" x="346" y="236">or the Editor's start page</text>
+  <text class="s" x="346" y="254">a card for each, with the same first line</text>
+
+  <path class="line" d="M280 200 L326 160" marker-end="url(#a)"/>
+  <path class="line" d="M280 220 L326 238" marker-end="url(#a)"/>
+
+  <!-- column 3: the copy -->
+  <text class="k" x="650" y="96">YOUR COPY</text>
+  <rect x="650" y="106" width="280" height="200" rx="10" fill="#e3f4ee" stroke="#2e8b6e" stroke-width="1.4"/>
+  <text class="c" x="666" y="132">Documents/Kompou Examples/</text>
+  <text class="c" x="682" y="152">msi.d.ts</text>
+  <text class="s" x="746" y="152">of this version</text>
+  <text class="c" x="682" y="172">hello/</text>
+  <text class="c" x="698" y="190">installer.ts</text>
+  <text class="c" x="698" y="208">tsconfig.json</text>
+  <text class="s" x="800" y="208">→ ../msi.d.ts</text>
+  <text class="c" x="698" y="226">hello.txt</text>
+  <text class="c" x="682" y="246">hello 2/</text>
+  <text class="s" x="746" y="246">a new copy, if asked for</text>
+  <text class="s" x="666" y="274">not copied: *.msi, *.tables.json, *.ir.json,</text>
+  <text class="s" x="666" y="290">*.log, node_modules, *-preview, .folders</text>
+
+  <path class="line" d="M600 152 L646 152" marker-end="url(#a)"/>
+  <text class="s" x="606" y="144">copy</text>
+
+  <!-- the second time -->
+  <text class="k" x="330" y="326">THE SECOND TIME</text>
+  <rect x="330" y="336" width="600" height="72" rx="10" fill="#fdf0e2" stroke="#c8701e" stroke-width="1.4"/>
+  <text class="n" x="346" y="360">Open the hello example</text>
+  <text class="s" x="346" y="378">You copied this example before: open that copy, with your changes, or make a new copy?</text>
+  <rect x="346" y="386" width="100" height="16" rx="4" fill="#2f6fb3"/><text class="bw" x="362" y="398">Open my copy</text>
+  <rect x="452" y="386" width="112" height="16" rx="4" fill="#ffffff" stroke="#9aa5b1"/><text class="b" x="466" y="398">Make a new copy</text>
+  <text class="s" x="576" y="398">→ hello 2, hello 3, …</text>
+
+  <text class="s" x="30" y="436">The copy opens in the Editor: build it, change it, keep it. It finds the types through its tsconfig.json, so the editor checks installer.ts.</text>
+  <text class="s" x="30" y="454">Without examples next to the program, the Examples menu is not shown.</text>
+</svg>

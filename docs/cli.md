@@ -46,7 +46,7 @@ kompou init [dir] --practice <id|file> [--set <parameter>=<value>]... [--lang en
 ```
 
 Writes an `installer.ts` that installs your product as a practice says
-([practices/README.md](../practices/README.md)), instead of the example one, with the same
+([practices.md](practices.md)), instead of the example one, with the same
 `msi.d.ts`, `tsconfig.json` and `package.json` (no `README.txt`). `--practice` takes the id of a
 practice Kompou finds (`kompou practices` lists them) or a practice file. Each `--set` answers one
 of the practice's parameters; a parameter with several values takes them separated by commas. A
@@ -349,7 +349,7 @@ kompou practices remove <file|folder>...
 ```
 
 Lists the practices: how a kind of product is installed, with the sources of each fact
-([practices/README.md](../practices/README.md)). For each practice it prints its id, its title and
+([practices.md](practices.md); the format: [practices/README.md](../practices/README.md)). For each practice it prints its id, its title and
 where it was found. Then it prints the practices that are not used, because one of yours with the same
 id comes first, and the places it searched, in order. Kompou's own practices come with it. Yours
 are read first:

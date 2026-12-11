@@ -3,7 +3,8 @@
 A practice says how one kind of product is installed on Windows. It covers where each part goes,
 what the code depends on and what a build should be checked for, with the source of every fact.
 Each practice is one JSON file in the format `kompou-practice/1`
-([practice.schema.json](practice.schema.json)).
+([practice.schema.json](practice.schema.json)). This page is the format; how to use practices is in
+[docs/practices.md](../docs/practices.md).
 
 | Practice | For |
 | -------- | --- |
@@ -14,6 +15,10 @@ Kompou turns a practice and the user's answers to its `parameters` into a defini
 and **New installer…** in the **Practices** dialog of kompou-gui. Checking a build against the
 practice's `checks` is not built yet: the definition lists them as comments. `kompou practices` and
 the **Practices** dialog list the practices.
+
+![A practice and your answers make an installer.ts; kompou build makes the package](../docs/images/practices-overview.svg)
+
+![Where each audio plug-in format goes, per machine and per user](../docs/images/audio-plugin-folders.svg)
 
 ## Kompou's practices and yours
 
@@ -42,6 +47,8 @@ reads, in this order:
 4. `Kompou Practices` in your Documents folder;
 5. Kompou's practices.
 
+![Where Kompou finds practices, in order](../docs/images/practices-search.svg)
+
 A path is a practice file or a folder of them: its `*.json` files, without those of its subfolders
 and without `*.schema.json`. Name each file after its `id` (`<id>.json`). Kompou reads only files in
 the format `kompou-practice/1` with an `id` and an English `title`; it lists any other file as not
@@ -49,6 +56,8 @@ read and gives the reason. `node tools/check-practices.mjs` checks the whole for
 files of this folder.
 
 ## What a practice holds
+
+![The parts of a practice: sources, facts, and what refers to them](../docs/images/practices-anatomy.svg)
 
 | Key | What it is |
 | --- | ---------- |
