@@ -647,11 +647,15 @@ struct App::Impl {
         wv.bind("kompou_createFromPractice", [](const ValueView& args) -> Value {
             std::string file = argString(args, 0), folder = argString(args, 2), lang = argString(args, 3);
             std::map<std::string, std::string> answers;
-            if (args.isArray() && args.size() > 1 && args[1].isObject())
-                for (uint32_t i = 0; i < args[1].size(); ++i) {
-                    auto m = args[1].getObjectMemberAt(i);
+            if (args.isArray() && args.size() > 1 && args[1].isObject()) {
+                // Held in a local: a member's name points into its view's own copy of the type, which a temporary
+                // args[1] would free before the name is read.
+                auto given = args[1];
+                for (uint32_t i = 0; i < given.size(); ++i) {
+                    auto m = given.getObjectMemberAt(i);
                     if (m.value.isString()) answers[m.name] = std::string(m.value.getString());
                 }
+            }
             auto fail = [](const std::vector<std::string>& messages) {
                 auto o = choc::value::createObject("Failed");
                 auto list = choc::value::createEmptyArray();
