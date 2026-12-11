@@ -441,7 +441,8 @@ node porting/common/tools/package.mjs --build build/linux-rust --out dist --deb
   bin/kompou）。Developer ID では hardened runtime と時刻印を付ける。利用者が LGPL のライブラリを差し替えられるように、
   gnome では kompou と kompou-gui に `com.apple.security.cs.disable-library-validation`
   （replaceable-libraries.entitlements）を付ける（同じ Team ID の署名でないライブラリを、ライブラリの検証が拒むため）。
-  macOS の配布物は、パッケージのフォルダーを入れたディスクイメージ（.dmg、UDZO）。Developer ID のときは .dmg にも
+  macOS の配布物は、パッケージのフォルダーを入れたディスクイメージ（.dmg、UDZO、APFS。HFS+ はファイル名を NFD にするので、
+  NFC のまま署名された .app のファイル名が合わなくなる）。Developer ID のときは .dmg にも
   署名する。`--sign -` は ad-hoc（.dmg には署名しない）。`--notarize` は公証を 2 回行う。まず中身を zip にして
   notarytool に送り（公開しない）、.app に staple する。次に、それを入れた .dmg を作って署名し、送って .dmg に staple
   する。bin/kompou と bin/esbuild は単体のプログラムなので staple できない（.dmg の中にある間は .dmg のチケットが効き、

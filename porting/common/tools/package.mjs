@@ -242,14 +242,17 @@ if (m.os === "macos") {
 files.unshift(archive);
 
 // The disk image holds the package's folder (<name>/bin/kompou, ..., as the zip of earlier versions did), so that it is
-// copied out as a whole: kompou finds esbuild next to itself. Compressed (UDZO: macOS 10.11 and later).
+// copied out as a whole: kompou finds esbuild next to itself. Compressed (UDZO: macOS 10.11 and later). APFS, not HFS+:
+// HFS+ stores file names decomposed (NFD), so a name codesign sealed precomposed (NFC, as APFS keeps it), such as
+// examples/localized/payload/ja/はじめにお読みください.txt in kompou-gui.app, is missing from the image and the app's
+// signature is invalid there (notarization rejects the .dmg). APFS keeps names as written (macOS 10.13 and later).
 function makeDmg(dmg) {
   rmSync(dmg, { force: true });
   const volume = join(out, `${name}.dmg-root`);
   rmSync(volume, { recursive: true, force: true });
   mkdirSync(volume);
   renameSync(stage, join(volume, name));
-  const argv = ["create", "-quiet", "-volname", `Kompou ${m.version}`, "-srcfolder", volume, "-fs", "HFS+",
+  const argv = ["create", "-quiet", "-volname", `Kompou ${m.version}`, "-srcfolder", volume, "-fs", "APFS",
     "-format", "UDZO", "-imagekey", "zlib-level=9", "-ov", dmg];
   // hdiutil fails now and then with "Resource busy" on CI runners; it is tried again.
   for (let attempt = 1; ; attempt++) {
