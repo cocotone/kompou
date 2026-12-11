@@ -11,6 +11,10 @@
     "ja": "形式ごとに 1 つの機能として、ホストが探すフォルダーに入れる。VST3・AAX・LV2 のプラグインはフォルダー（バンドル）で、まるごと入れる。CLAP のプラグインは 1 つの DLL。AAX のフォルダーは AAX SDK にしか書かれていないので、利用者が入力する。ファクトリープリセットは共有のプリセットフォルダーに入れる。コードはホストのプロセスに読み込まれるので、依存する DLL はそこから見つかる必要がある。VC++ ランタイムは静的リンクするか前提条件にする。"
   },
   "checkedOn": "2026-12-11",
+  "product": {
+    "name": "${plugin}",
+    "manufacturer": "${vendor}"
+  },
   "sources": {
     "vst3-locations": {
       "url": "https://steinbergmedia.github.io/vst3_dev_portal/pages/Technical+Documentation/Locations+Format/Plugin+Locations.html",

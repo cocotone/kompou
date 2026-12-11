@@ -50,6 +50,11 @@ come with it. Yours are read first, and one with the same id is used instead of 
 practice file or a folder of them with **Add a practice…** or **Add a folder…** (the same list as
 `kompou practices add`), or put them in `Documents\Kompou Practices` (**Open my folder**). The dialog
 also lists the practices that are not used and the files it could not read, with the reason.
+**New installer…** on a practice asks its questions (the names, the formats, the scope, and a folder
+only an SDK documents when that format is chosen; a format of another platform, such as Audio Unit, is
+not offered, and the form says why) and the project folder, then writes `installer.ts`,
+`msi.d.ts` and `tsconfig.json` there, as `kompou init --practice` does, and opens the definition. It
+does not write over an `installer.ts` that is there already.
 
 ![kompou-gui: the Editor with its Project, Code, Build and Diagnostics panes](images/gui.svg)
 

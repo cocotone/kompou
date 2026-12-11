@@ -1,9 +1,12 @@
 // `kompou init [dir]`: scaffolds installer.ts, msi.d.ts, tsconfig.json, README.txt and package.json.
+// `kompou init [dir] --practice <id|file> --set <parameter>=<value>...`: the installer.ts made from a practice
+// (practice/Generate.h) instead of the example one.
 #include "cli/Commands.h"
 
 #include "core/Text.h"
 #include "core/Uuid.h"
 #include "frontend/Frontend.h"
+#include "practice/Generate.h"
 
 #include <filesystem>
 #include <fstream>
@@ -38,19 +41,6 @@ export default defineProduct({
     Readme: { directory: "INSTALLFOLDER", feature: "Main", file: "README.txt" },
   },
 });
-)";
-
-const char* kTsconfig = R"({
-  "compilerOptions": {
-    "target": "ES2020",
-    "module": "ESNext",
-    "moduleResolution": "Bundler",
-    "strict": true,
-    "noEmit": true,
-    "skipLibCheck": false
-  },
-  "include": ["installer.ts", "msi.d.ts", "**/*.ts"]
-}
 )";
 
 // esbuild compiles installer.ts (kompou build), TypeScript only type-checks it (npm run typecheck).
@@ -97,22 +87,13 @@ bool writeIfMissing(const fs::path& p, const std::string& content, bool force) {
     return true;
 }
 
-} // namespace
-
-int cmdInit(const ParsedArgs& a) {
-    fs::path dir = a.positional.empty() ? fs::current_path() : fs::u8path(a.positional[0]);
-    std::error_code ec;
-    fs::create_directories(dir, ec);
-    bool force = a.has("--force");
+/// The project around installer.ts: msi.d.ts, tsconfig.json, package.json (and the README.txt the example one installs).
+int scaffold(const fs::path& dir, const std::string& installerTs, bool exampleReadme, bool force) {
     std::string dts(reinterpret_cast<const char*>(kompou_types_dts), size_t(kompou_types_dts_size));
-    if (a.has("--types-only")) {
-        writeIfMissing(dir / "msi.d.ts", dts, true);
-        return 0;
-    }
-    writeIfMissing(dir / "installer.ts", replaceAll(kInstallerTemplate, "@UPGRADE_CODE@", formatGuid(uuidV4())), force);
+    writeIfMissing(dir / "installer.ts", installerTs, force);
     writeIfMissing(dir / "msi.d.ts", dts, true);  // always refresh the types
-    writeIfMissing(dir / "tsconfig.json", kTsconfig, force);
-    writeIfMissing(dir / "README.txt", "Installed by Kompou.\r\n", force);
+    writeIfMissing(dir / "tsconfig.json", practice::kProjectTsconfig, force);
+    if (exampleReadme) writeIfMissing(dir / "README.txt", "Installed by Kompou.\r\n", force);
     std::string pkg = replaceAll(kPackageJson, "@NAME@", packageName(dir));
     pkg = replaceAll(pkg, "@ESBUILD@", KOMPOU_ESBUILD_VERSION);
     pkg = replaceAll(pkg, "@TYPESCRIPT@", KOMPOU_TYPESCRIPT_VERSION);
@@ -136,6 +117,97 @@ int cmdInit(const ParsedArgs& a) {
                 npmStep.c_str());
     }
     return 0;
+}
+
+const char* kPracticeUsage =
+    "usage: kompou init [dir] --practice <id|file> [--set <parameter>=<value>]... [--lang en|ja] [--force]\n"
+    "       a choices parameter takes its values separated by commas: --set formats=vst3,clap\n";
+
+/// The questions of a practice, as `kompou init --practice` prints them when answers are missing.
+void printQuestions(const practice::Form& f) {
+    fprintf(stderr, "\nthe parameters of %s (%s):\n", f.id.c_str(), f.titleEn.c_str());
+    for (const auto& q : f.questions) {
+        std::string line = "  " + q.id + "  " + q.titleEn;
+        if (!q.values.empty()) line += "\n      " + std::string(q.type == "choices" ? "some of: " : "one of: ") + join(q.values, ", ");
+        if (!q.defaults.empty()) line += "\n      default: " + join(q.defaults, ",");
+        if (!q.example.empty()) line += "\n      e.g. " + q.example;
+        if (!q.target.empty()) line += "\n      only with " + q.target;
+        if (q.role == "targets")
+            for (const auto& u : f.unsupported)
+                line += "\n      not " + u.id + ": " + u.title + " is for " + (u.platformName.empty() ? "another platform" : u.platformName + " only") +
+                        ", not in a Windows Installer package";
+        if (!q.sourceUrl.empty()) line += "\n      look it up in " + q.sourceUrl;
+        fprintf(stderr, "%s\n", line.c_str());
+    }
+}
+
+} // namespace
+
+int cmdInit(const ParsedArgs& a) {
+    fs::path dir = a.positional.empty() ? fs::current_path() : fs::u8path(a.positional[0]);
+    std::error_code ec;
+    fs::create_directories(dir, ec);
+    bool force = a.has("--force");
+    if (a.has("--types-only")) {
+        std::string dts(reinterpret_cast<const char*>(kompou_types_dts), size_t(kompou_types_dts_size));
+        writeIfMissing(dir / "msi.d.ts", dts, true);
+        return 0;
+    }
+    return scaffold(dir, replaceAll(kInstallerTemplate, "@UPGRADE_CODE@", formatGuid(uuidV4())), true, force);
+}
+
+int cmdInitFromPractice(const std::vector<std::string>& in) {
+    // in[0] is "init".
+    std::string practiceArg, lang = "en", dirArg;
+    std::map<std::string, std::string> answers;
+    bool force = false;
+    for (size_t i = 1; i < in.size(); ++i) {
+        std::string arg = in[i], value;
+        auto valued = [&](const char* name) {
+            std::string n = name;
+            if (arg == n && i + 1 < in.size()) return value = in[++i], true;
+            if (startsWith(arg, n + "=")) return value = arg.substr(n.size() + 1), true;
+            return false;
+        };
+        if (valued("--practice")) {
+            practiceArg = value;
+        } else if (valued("--lang")) {
+            lang = value;
+        } else if (valued("--set")) {
+            size_t eq = value.find('=');
+            if (eq == std::string::npos || eq == 0) {
+                fprintf(stderr, "kompou init: --set takes <parameter>=<value>, not '%s'\n%s", value.c_str(), kPracticeUsage);
+                return 2;
+            }
+            answers[value.substr(0, eq)] = value.substr(eq + 1);
+        } else if (arg == "--force") {
+            force = true;
+        } else if (startsWith(arg, "-") || !dirArg.empty()) {
+            fprintf(stderr, "kompou init: unknown argument '%s'\n%s", arg.c_str(), kPracticeUsage);
+            return 2;
+        } else {
+            dirArg = arg;
+        }
+    }
+    if (practiceArg.empty() || (lang != "en" && lang != "ja")) return fputs(kPracticeUsage, stderr), 2;
+    std::string error;
+    std::string file = practice::findPractice(practiceArg, error);
+    if (file.empty()) {
+        fprintf(stderr, "kompou init: %s\n", error.c_str());
+        return 1;
+    }
+    auto g = practice::generate(file, answers, lang);
+    if (!g.errors.empty()) {
+        for (const auto& e : g.errors) fprintf(stderr, "kompou init: %s\n", e.c_str());
+        printQuestions(practice::readForm(file));
+        fprintf(stderr, "\n%s", kPracticeUsage);
+        return 2;
+    }
+    fs::path dir = dirArg.empty() ? fs::current_path() : fs::u8path(dirArg);
+    std::error_code ec;
+    fs::create_directories(dir, ec);
+    fprintf(stderr, "practice: %s\n", file.c_str());
+    return scaffold(dir, g.installerTs, false, force);
 }
 
 } // namespace kompou::cli

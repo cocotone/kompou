@@ -9,10 +9,11 @@ Each practice is one JSON file in the format `kompou-practice/1`
 | -------- | --- |
 | [audio-plugin.json](audio-plugin.json) | audio plug-ins: VST3, CLAP, AAX and LV2 on Windows (Audio Unit is described as macOS-only) |
 
-The format is data only. Kompou is meant to turn a practice and the user's answers to its
-`parameters` into a definition (`installer.ts`), and to check a build against the practice's
-`checks`. Neither is built yet. Today the files are reference material and a format to review,
-which `kompou practices` and the **Practices** dialog of kompou-gui list.
+Kompou turns a practice and the user's answers to its `parameters` into a definition
+(`installer.ts`): `kompou init --practice <id>` ([docs/cli.md](../docs/cli.md#init-from-a-practice))
+and **New installer…** in the **Practices** dialog of kompou-gui. Checking a build against the
+practice's `checks` is not built yet: the definition lists them as comments. `kompou practices` and
+the **Practices** dialog list the practices.
 
 ## Kompou's practices and yours
 
@@ -58,7 +59,12 @@ files of this folder.
 | `targets` | the kinds of artifacts. Each has the artifact's shape (a `bundle` folder installed as a whole, or one `file`), the architecture folders inside a bundle, and where it goes for each scope. That is a standard folder of `msi.d.ts` and the folders below it, or a `folder` parameter (`{ "parameter": "aaxFolder" }`). A target with `"supported": false` is described but cannot be installed by a Windows Installer package. |
 | `content` | data that goes with the targets, such as presets, and where an installer puts it. |
 | `dependencies` | runtimes the code needs. A practice names a knowledge file (for example [extras/vcredist](../extras/vcredist/knowledge/vcredist.json)) and the strategies from it that suit this kind of product and those that do not. |
+| `product` | the name and the manufacturer of a definition made from the practice, with placeholders of name parameters (`"${plugin}"`). Optional: without it, the definition says `My Product` and `My Company`. |
 | `checks` | what a build is checked for. Each check has a kind from a fixed set (`bundleLayout`, `singleFile`, `fileAt`, `fileNotAt`, `peMachine`, `peImports`) or is `manual`, a reminder that cannot be checked from the files. |
+
+A parameter's values say what it is for: a choice or choices among the `targets` chooses the targets
+(the others are not installed), a choice among the `scopes` the scope, choices among the
+architectures of `archFolders` the architectures.
 
 Placeholders such as `${plugin}` stand for a name parameter. `${archFolder}` stands for the folder of
 each architecture in a bundle.

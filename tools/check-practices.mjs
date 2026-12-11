@@ -5,7 +5,7 @@
 // 1. Each file against practices/practice.schema.json, with the part of JSON Schema (draft-07) the schema uses.
 // 2. What the schema cannot say:
 //    - every fact, source and target a practice refers to exists, and every fact and source is used;
-//    - the ${...} placeholders of folders, artifacts and checks name a parameter of type "name" (or ${archFolder},
+//    - the ${...} placeholders of the product, folders, artifacts and checks name a parameter of type "name" (or ${archFolder},
 //      in a target with archFolders), and archFolders has a folder for each value of the archs parameter;
 //    - every parent folder is a StandardDirectory of types/msi.d.ts, and a folder given by a parameter is a folder
 //      parameter of that target, documented in a restricted source (an SDK that is not public);
@@ -148,6 +148,7 @@ function consistency(p, errors) {
     for (const m of String(text).matchAll(/\$\{([^}]*)\}/g))
       if (!names.has(m[1]) && !extra.includes(m[1])) errors.push(`${where}: \${${m[1]}} is not a name parameter`);
   };
+  if (p.product) for (const k of ["name", "manufacturer"]) placeholders(`product.${k}`, p.product[k]);
   const location = (where, loc, target) => {
     if (loc.parameter !== undefined) {
       if (!folders.has(loc.parameter)) errors.push(`${where}.parameter: ${loc.parameter} is not a folder parameter`);

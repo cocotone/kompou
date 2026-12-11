@@ -66,6 +66,7 @@ kompou_root_source(pipeline/BuildPipeline.cpp   LIB AS_IS)
 # `kompou sign --stage msi` records external cabinets by opening the finished package with MSIDBOPEN_TRANSACT,
 # which the MSI layer of the port does not offer yet: KOMPOU0420 there (`kompou build --signing` records them
 # before the package is written, and works).
+kompou_root_source(practice/Generate.cpp        LIB AS_IS)
 kompou_root_source(practice/Practices.cpp       LIB AS_IS)
 kompou_root_source(sign/Config.cpp              LIB AS_IS)
 kompou_root_source(sign/Detect.cpp              LIB AS_IS)

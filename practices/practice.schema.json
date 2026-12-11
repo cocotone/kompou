@@ -253,6 +253,16 @@
         }
       }
     },
+    "product": {
+      "description": "The product of a definition made from this practice (kompou init --practice, kompou-gui): its name and its manufacturer, with ${parameter} placeholders of name parameters.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "manufacturer"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "manufacturer": { "type": "string", "minLength": 1 }
+      }
+    },
     "folderNames": {
       "description": "How a name parameter becomes a folder name: each character of replace becomes with.",
       "type": "object",

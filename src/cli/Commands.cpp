@@ -28,6 +28,8 @@ const char* kUsage = R"(kompou - build Windows Installer (.msi) packages from Ty
 
 usage:
   kompou init [dir] [--force] [--types-only]           scaffold installer.ts, msi.d.ts, tsconfig.json, package.json
+  kompou init [dir] --practice <id|file> [--set <parameter>=<value>]... [--lang en|ja]
+                                                       the same, with an installer.ts made from a practice
   kompou build [installer.ts] [-o out.msi] [options]   build a package
   kompou stage [installer.ts] -o <dir>                 copy the files to sign into a staging folder
   kompou sign --stage payload <dir> --signing <file>   sign the staged files
@@ -412,7 +414,12 @@ int dispatch(const std::vector<std::string>& args) {
     }
     const std::string& cmd = args[0];
     if (cmd == "build") return cmdBuild(parse(args, 1));
-    if (cmd == "init") return cmdInit(parse(args, 1));
+    if (cmd == "init") {
+        // From a practice: --set is given once per parameter, which parse() does not keep.
+        for (const auto& arg : args)
+            if (arg == "--practice" || startsWith(arg, "--practice=")) return cmdInitFromPractice(args);
+        return cmdInit(parse(args, 1));
+    }
     if (cmd == "strings") return cmdStrings(parse(args, 1));
     if (cmd == "stage") return cmdStage(parse(args, 1));
     if (cmd == "sign") return cmdSign(parse(args, 1));

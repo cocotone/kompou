@@ -332,6 +332,17 @@ set_tests_properties(init.keep-package-json PROPERTIES DEPENDS init.package-json
 add_test(NAME init.build COMMAND kompou build "${_out}/Init Test/installer.ts" -o "${_out}/init-test.msi")
 set_tests_properties(init.build PROPERTIES DEPENDS init.scaffold)
 
+# `kompou init --practice`: a definition from practices/audio-plugin.json, type-checked when Node.js and TypeScript
+# are there, and built (tests/CliPractice.cmake; the porting's tests run it too).
+find_program(KOMPOU_NODE node)
+set(_practice_tsc "")
+if(KOMPOU_NODE AND EXISTS "${PROJECT_SOURCE_DIR}/node_modules/typescript/bin/tsc")
+  set(_practice_tsc -DNODE=${KOMPOU_NODE} "-DTSC=${PROJECT_SOURCE_DIR}/node_modules/typescript/bin/tsc")
+endif()
+add_test(NAME init.practice
+         COMMAND ${CMAKE_COMMAND} -DKOMPOU=$<TARGET_FILE:kompou> "-DPRACTICE=${PROJECT_SOURCE_DIR}/practices/audio-plugin.json"
+                 "-DWORK=${_out}/init-practice" ${_practice_tsc} -P "${CMAKE_CURRENT_SOURCE_DIR}/CliPractice.cmake")
+
 # Script custom actions for every platform whose CA host is embedded in kompou.exe
 # (x86 / arm64: configure with KOMPOU_CAHOST_X86 / KOMPOU_CAHOST_ARM64, see CMakePresets.json).
 foreach(_arch x64 x86 arm64)
