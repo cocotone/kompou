@@ -388,7 +388,7 @@ const practices = {
       `</span>` +
       `<span class="practice-path" title="${esc(p.path)}">${esc(p.path)}</span>` +
       (p.hiddenBy ? `<span class="practice-sub">Not used: ${esc(p.hiddenBy)} has the same id and comes first.</span>` : "") +
-      `</span><button class="subtle" data-reveal="${i}" title="Show the file in Explorer">Show</button></li>`;
+      `</span><button class="subtle" data-reveal="${i}" title="Show in Explorer" data-page-text>Show</button></li>`;
     const index = p => list.indexOf(p);
     let html =
       `<p class="question">A practice says how a kind of product is installed — the folders, the files and what to check — ` +

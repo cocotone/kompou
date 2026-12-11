@@ -105,7 +105,8 @@
     return out.replace(projectPath, (_, before, path) => before + path.replace(/\\/g, "/"));
   };
   // The page's own words only: not the code, the package's report or the build's output. A dialog of the page's own
-  // in the modal (the examples' question) marks its words with data-page-text.
+  // in the modal (the examples' question, the Practices dialog's buttons) marks its words with data-page-text, at any
+  // depth.
   const skip = el => {
     const other = el.closest?.("#code, #report-body, #diagnostics, #build-log, #modal-body");
     const own = el.closest?.("[data-page-text]");
@@ -119,7 +120,11 @@
       }
       return;
     }
-    if (node.nodeType !== Node.ELEMENT_NODE || skip(node)) return;
+    if (node.nodeType !== Node.ELEMENT_NODE) return;
+    if (skip(node)) {
+      for (const own of node.querySelectorAll("[data-page-text]")) if (!skip(own)) fix(own);
+      return;
+    }
     if (node.hasAttribute("title")) {
       const t = rewrite(node.getAttribute("title"));
       if (t !== node.getAttribute("title")) node.setAttribute("title", t);

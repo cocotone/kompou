@@ -34,9 +34,10 @@
 //                                                  kompou and kompou-gui find the esbuild next to their real path)
 //   /usr/bin/kompou, /usr/bin/kompou-gui           links to them
 //   /usr/share/applications, /usr/share/icons      the desktop file and icons
-//   /usr/share/kompou/practices                    Kompou's practices (data the programs read, not documentation)
+//   /usr/share/kompou/                             practices/, examples/ and msi.d.ts (data the programs read, not
+//                                                  documentation: /usr/share/doc may be left out of an installation)
 //   /usr/share/doc/kompou/                         copyright (Debian's format, with the LICENSE), README.md, docs/,
-//                                                  examples/, msi.d.ts, licenses/, sbom.spdx.json
+//                                                  licenses/, sbom.spdx.json, and links to examples/ and msi.d.ts
 // Depends comes from dpkg-shlibdeps (dpkg-dev) on the build machine: build on the oldest distribution the package is
 // for (release-linux.yml: Ubuntu 22.04), as its package names and versions are what the package asks for. The
 // Maintainer field is KOMPOU_DEB_MAINTAINER ("Name <address>"), else "Kompou <https://github.com/cocotone/kompou>".
@@ -353,10 +354,18 @@ function makeDeb() {
   }
   for (const p of programs.filter((p) => p !== "esbuild")) symlinkSync(`../lib/kompou/${p}`, join(usrBin, p));
   if (gui) for (const d of ["applications", "icons"]) cpSync(join(stage, "share", d), join(tree, "usr", "share", d), { recursive: true });
-  for (const f of ["README.md", "msi.d.ts", "sbom.spdx.json"]) copyFileSync(join(stage, f), join(doc, f));
-  for (const d of ["docs", "examples", "licenses"]) cpSync(join(stage, d), join(doc, d), { recursive: true });
-  // The practices are read by kompou and kompou-gui (from /usr/lib/kompou they find ../../share/kompou/practices).
-  cpSync(join(stage, "practices"), join(tree, "usr", "share", "kompou", "practices"), { recursive: true });
+  for (const f of ["README.md", "sbom.spdx.json"]) copyFileSync(join(stage, f), join(doc, f));
+  for (const d of ["docs", "licenses"]) cpSync(join(stage, d), join(doc, d), { recursive: true });
+  // Data the programs read, in /usr/share/kompou (from /usr/lib/kompou they find ../../share/kompou): the practices,
+  // and the examples with the msi.d.ts their tsconfig.json refer to (../../msi.d.ts), for kompou-gui's Examples menu.
+  // Not in /usr/share/doc, which an installation may leave out (dpkg's path-exclude, as minimal and container images
+  // of Ubuntu do); the documentation folder links to them.
+  const data = join(tree, "usr", "share", "kompou");
+  cpSync(join(stage, "practices"), join(data, "practices"), { recursive: true });
+  cpSync(join(stage, "examples"), join(data, "examples"), { recursive: true });
+  copyFileSync(join(stage, "msi.d.ts"), join(data, "msi.d.ts"));
+  symlinkSync("../../kompou/examples", join(doc, "examples"));
+  symlinkSync("../../kompou/msi.d.ts", join(doc, "msi.d.ts"));
   // Debian's machine-readable copyright file: Kompou's MIT license; the components inside are in licenses/ and the SBOM.
   const license = readFileSync(join(root, "LICENSE"), "utf8").replace(/\r\n/g, "\n").trim();
   const holder = (/^Copyright \(c\) (.+)$/m.exec(license) || fail("no Copyright line in LICENSE"))[1];

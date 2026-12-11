@@ -202,17 +202,19 @@ bool isExamplesFolder(const fs::path& dir) {
 /// The examples folder: KOMPOU_EXAMPLES, else examples/ next to the program or a folder above it, which finds
 ///   the Windows zip and the Linux tar.gz   <package>/examples (the program in <package> or <package>/bin)
 ///   kompou-gui.app (macOS)                Contents/Resources/examples (package.mjs copies them in)
-///   the Debian package                    /usr/share/doc/kompou/examples (the program in /usr/lib/kompou)
+///   the Debian package                    /usr/share/kompou/examples (the program in /usr/lib/kompou), as data:
+///                                         /usr/share/doc can be left out of an installation (dpkg's path-exclude)
 ///   a build of the source tree            <source>/examples
 fs::path findExamplesFolder() {
-    if (const char* env = std::getenv("KOMPOU_EXAMPLES"); env && *env) {
+    // environmentVariable, not getenv: UTF-8 on Windows too (getenv gives the ANSI code page there).
+    if (std::string env = environmentVariable("KOMPOU_EXAMPLES"); !env.empty()) {
         fs::path p = fs::u8path(env);
         std::error_code ec;
         return fs::is_directory(p, ec) ? p : fs::path();
     }
     fs::path dir = fs::u8path(executableDir());
     for (int up = 0; up < 6 && !dir.empty(); ++up) {
-        for (const fs::path& c : {dir / "examples", dir / "Resources" / "examples", dir / "share" / "doc" / "kompou" / "examples"})
+        for (const fs::path& c : {dir / "examples", dir / "Resources" / "examples", dir / "share" / "kompou" / "examples"})
             if (isExamplesFolder(c)) return c;
         if (dir.parent_path() == dir) break;
         dir = dir.parent_path();
