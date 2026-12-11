@@ -40,6 +40,8 @@ usage:
   kompou preview <package.msi> [-o dir] [options]      render the installer dialogs as SVG
   kompou inspect <package.msi> [-o report.json] [...]  report what the package does to the system
   kompou import <package.msi> [-o installer.ts]        turn a package into a definition and its files
+  kompou practices [add|remove <path>] [--json]        list the practices (how a kind of product is installed),
+                                                       or use your own from a file or folder (see practices options)
   kompou guid [count]                                  print new GUIDs
   kompou --version
 
@@ -89,6 +91,13 @@ sign options:
   --payload <dir>           (msi) the staging folder the package was built from: also check the files
                             inside the package
   --dry-run                 print what would be signed
+
+practices options:
+  --path <file|folder>      also read these practices, before all others (repeatable)
+  --json                    print the list as JSON
+  Kompou's own practices come with it (practices/ next to the program). Yours are read first and take the place
+  of one with the same id: --path, then KOMPOU_PRACTICE_PATH (paths separated by ; on Windows, : elsewhere),
+  then the paths added with `kompou practices add`, then "Kompou Practices" in your Documents folder.
 
 import options:
   -o, --out <file>          definition to write (default: <package name>/installer.ts); the files
@@ -414,6 +423,7 @@ int dispatch(const std::vector<std::string>& args) {
     if (cmd == "preview") return cmdPreview(args);
     if (cmd == "inspect") return cmdInspect(args);
     if (cmd == "import") return cmdImport(parse(args, 1));
+    if (cmd == "practices") return cmdPractices(args);
     fprintf(stderr, "kompou: unknown command '%s'\n\n%s", cmd.c_str(), kUsage);
     return 2;
 }

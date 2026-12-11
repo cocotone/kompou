@@ -1,0 +1,577 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://github.com/cocotone/kompou/practices/practice.schema.json",
+  "title": "Kompou practice (kompou-practice/1)",
+  "description": "How a kind of product is installed on Windows: where its parts go, what it depends on, and what to check, with the source of every fact. Kompou turns a practice and the values of its parameters into a definition (installer.ts) and checks a build against it. tools/check-practices.mjs checks a practice for what this schema cannot: references, placeholders and standard folders.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "format",
+    "id",
+    "title",
+    "summary",
+    "checkedOn",
+    "sources",
+    "parameters",
+    "targets",
+    "facts",
+    "checks"
+  ],
+  "definitions": {
+    "date": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$"
+    },
+    "texts": {
+      "description": "The same text in English and Japanese.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "en",
+        "ja"
+      ],
+      "properties": {
+        "en": {
+          "type": "string",
+          "minLength": 1
+        },
+        "ja": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "factIds": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/id"
+      },
+      "uniqueItems": true
+    },
+    "location": {
+      "description": "A folder: a standard folder of Windows Installer (a StandardDirectory of msi.d.ts) and the names of the folders below it, which may hold ${parameter} placeholders. Or, where no public documentation gives the folder, a parameter of type folder: the user enters the folder they looked up in the SDK.",
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "parent",
+            "path"
+          ],
+          "properties": {
+            "parent": {
+              "type": "string"
+            },
+            "path": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "parameter"
+          ],
+          "properties": {
+            "parameter": {
+              "type": "string"
+            }
+          }
+        }
+      ]
+    },
+    "install": {
+      "description": "Where it goes for each product.scope the practice allows. A scope that is left out is not possible for this target.",
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "properties": {
+        "perMachine": {
+          "$ref": "#/definitions/location"
+        },
+        "perUser": {
+          "$ref": "#/definitions/location"
+        }
+      }
+    }
+  },
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "format": {
+      "const": "kompou-practice/1"
+    },
+    "id": {
+      "$ref": "#/definitions/id"
+    },
+    "title": {
+      "$ref": "#/definitions/texts"
+    },
+    "summary": {
+      "$ref": "#/definitions/texts"
+    },
+    "checkedOn": {
+      "$ref": "#/definitions/date",
+      "description": "When every source was last read again. Read them again before each release."
+    },
+    "sources": {
+      "description": "The documentation the facts come from, by the owner of the format or the platform only (its SDK documentation, its developer pages): not other companies' pages. public: anyone can read it. restricted: an SDK whose documentation is for registered developers only; note says how to get it, and every fact from it tells the reader to look it up in the SDK.",
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "url",
+          "checkedOn",
+          "kind"
+        ],
+        "properties": {
+          "url": {
+            "type": "string",
+            "pattern": "^https?://"
+          },
+          "checkedOn": {
+            "$ref": "#/definitions/date"
+          },
+          "kind": {
+            "enum": [
+              "public",
+              "restricted"
+            ]
+          },
+          "note": {
+            "type": "string"
+          }
+        },
+        "if": {
+          "properties": {
+            "kind": {
+              "const": "restricted"
+            }
+          }
+        },
+        "then": {
+          "required": [
+            "note"
+          ]
+        }
+      }
+    },
+    "parameters": {
+      "description": "What the user answers. name: a name used in folder names (made safe with folderNames). choice: one of values. choices: some of values. folder: a folder the user looks up in the documentation of source (an SDK that is not public), entered as a Windows path; it has no default and no example, so that no folder is given without a source. target: the parameter is asked only when that target is chosen.",
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "type",
+          "title"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "name",
+              "choice",
+              "choices",
+              "folder"
+            ]
+          },
+          "title": {
+            "$ref": "#/definitions/texts"
+          },
+          "example": {
+            "type": "string"
+          },
+          "values": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1,
+            "uniqueItems": true
+          },
+          "default": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            ]
+          },
+          "source": {
+            "type": "string",
+            "description": "folder: the key of the source (restricted) where the folder is documented."
+          },
+          "target": {
+            "type": "string",
+            "description": "Asked only when this target is chosen."
+          }
+        },
+        "if": {
+          "properties": {
+            "type": {
+              "const": "folder"
+            }
+          }
+        },
+        "then": {
+          "required": [
+            "source"
+          ],
+          "not": {
+            "anyOf": [
+              {
+                "required": [
+                  "default"
+                ]
+              },
+              {
+                "required": [
+                  "example"
+                ]
+              }
+            ],
+            "description": "a folder has no default and no example: no folder is given without a source"
+          }
+        }
+      }
+    },
+    "folderNames": {
+      "description": "How a name parameter becomes a folder name: each character of replace becomes with.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "replace",
+        "with",
+        "source"
+      ],
+      "properties": {
+        "replace": {
+          "type": "string"
+        },
+        "with": {
+          "type": "string"
+        },
+        "source": {
+          "type": "string"
+        }
+      }
+    },
+    "scopes": {
+      "description": "Facts about each product.scope the practice offers: what choosing it means for the user and for the definition.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "perMachine": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "facts"
+          ],
+          "properties": {
+            "facts": {
+              "$ref": "#/definitions/factIds"
+            }
+          }
+        },
+        "perUser": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "facts"
+          ],
+          "properties": {
+            "facts": {
+              "$ref": "#/definitions/factIds"
+            }
+          }
+        }
+      }
+    },
+    "targets": {
+      "description": "The kinds of artifacts (plug-in formats, programs, ...). A target with supported false is described for completeness but cannot be installed by a Windows Installer package.",
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "title",
+          "supported",
+          "facts"
+        ],
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "supported": {
+            "type": "boolean"
+          },
+          "platform": {
+            "enum": [
+              "windows",
+              "macos",
+              "linux"
+            ]
+          },
+          "artifact": {
+            "description": "What the build of the product gives. bundle: a folder installed as a whole; binary is the path of the code inside it, with ${archFolder}. file: one file.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "kind",
+              "name"
+            ],
+            "properties": {
+              "kind": {
+                "enum": [
+                  "bundle",
+                  "file"
+                ]
+              },
+              "name": {
+                "type": "string"
+              },
+              "binary": {
+                "type": "string"
+              },
+              "archFolders": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string"
+                }
+              },
+              "optional": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "attributes": {
+                "description": "File attributes for files of the artifact, by path (File.Attributes: readOnly, hidden, system).",
+                "type": "object",
+                "additionalProperties": {
+                  "type": "array",
+                  "items": {
+                    "enum": [
+                      "readOnly",
+                      "hidden",
+                      "system"
+                    ]
+                  },
+                  "uniqueItems": true
+                }
+              }
+            }
+          },
+          "install": {
+            "$ref": "#/definitions/install"
+          },
+          "requires": {
+            "$ref": "#/definitions/factIds",
+            "description": "Facts about steps outside Kompou that must happen before the build (signing by a third party)."
+          },
+          "facts": {
+            "$ref": "#/definitions/factIds"
+          }
+        },
+        "if": {
+          "properties": {
+            "supported": {
+              "const": true
+            }
+          }
+        },
+        "then": {
+          "required": [
+            "platform",
+            "artifact",
+            "install"
+          ]
+        }
+      }
+    },
+    "content": {
+      "description": "Data that goes with the targets (presets, samples): where an installer puts it.",
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "title",
+          "for",
+          "install",
+          "facts"
+        ],
+        "properties": {
+          "title": {
+            "$ref": "#/definitions/texts"
+          },
+          "for": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1
+          },
+          "install": {
+            "$ref": "#/definitions/install"
+          },
+          "facts": {
+            "$ref": "#/definitions/factIds"
+          }
+        }
+      }
+    },
+    "dependencies": {
+      "description": "Runtimes the code needs, with the strategies of their knowledge file that suit this kind of product and those that do not work for it.",
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "knowledge",
+          "use",
+          "avoid",
+          "facts"
+        ],
+        "properties": {
+          "knowledge": {
+            "type": "string",
+            "description": "The knowledge file, relative to the root of the source tree."
+          },
+          "use": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "avoid": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "facts": {
+            "$ref": "#/definitions/factIds"
+          }
+        }
+      }
+    },
+    "facts": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "source",
+          "en",
+          "ja"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/definitions/id"
+          },
+          "source": {
+            "type": "string",
+            "description": "A key of sources."
+          },
+          "en": {
+            "type": "string",
+            "minLength": 1
+          },
+          "ja": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "checks": {
+      "description": "What a build is checked for. kind is one of a fixed set that Kompou implements: bundleLayout (the code of each architecture at path), singleFile (a file where a folder belongs), fileAt (a file that must be at path), fileNotAt (a file that must not be at path), peMachine, peImports (forbid: DLL names) and manual (a reminder that cannot be checked from the files).",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "kind",
+          "severity",
+          "targets",
+          "fact",
+          "en",
+          "ja"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/definitions/id"
+          },
+          "kind": {
+            "enum": [
+              "bundleLayout",
+              "singleFile",
+              "fileAt",
+              "fileNotAt",
+              "peMachine",
+              "peImports",
+              "manual"
+            ]
+          },
+          "severity": {
+            "enum": [
+              "error",
+              "warning",
+              "info"
+            ]
+          },
+          "targets": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1
+          },
+          "fact": {
+            "$ref": "#/definitions/id"
+          },
+          "path": {
+            "type": "string"
+          },
+          "forbid": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "en": {
+            "type": "string",
+            "minLength": 1
+          },
+          "ja": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    }
+  }
+}

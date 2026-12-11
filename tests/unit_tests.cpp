@@ -1,6 +1,7 @@
 // Unit tests for the middle layer: GUIDs, short names, sequences, definition
 // parsing and lowering. A tiny self-contained harness keeps the dependency list
 // at choc + QuickJS.
+#include "core/Process.h"
 #include "core/Text.h"
 #include "core/Uuid.h"
 #include "ir/FromJson.h"
@@ -8,9 +9,12 @@
 #include "msi/Lower.h"
 #include "msi/Sequences.h"
 #include "msi/ShortNames.h"
+#include "practice/Practices.h"
 
 #include <cstdio>
+#include <cstdlib>
 #include <filesystem>
+#include <fstream>
 #include <functional>
 #include <map>
 #include <set>
@@ -589,6 +593,111 @@ TEST(loc_tokens_are_replaced) {
     CHECK(!kompou::ir::substituteLoc(bad, c, sf, "strings", uses, d2));
     CHECK(d2.hasErrors());
 }
+
+// Practices (practice/Practices.h): paths given to a command come first and take the place of a practice with the
+// same id; a file that is not a practice is reported, not used.
+TEST(practices_from_a_path_come_first) {
+    namespace fs = std::filesystem;
+    fs::path dir = fs::temp_directory_path() / ("kompou-practices-" + kompou::formatGuid(kompou::uuidV4()));
+    fs::create_directories(dir);
+    auto write = [&](const char* name, const std::string& text) { std::ofstream(dir / name, std::ios::binary) << text; };
+    write("audio-plugin.json", R"({"format":"kompou-practice/1","id":"audio-plugin","title":{"en":"Mine","ja":"自分の"}})");
+    write("service.json", R"({"format":"kompou-practice/1","id":"service","title":{"en":"Services"}})");
+    write("broken.json", R"({"format": )");
+    write("future.json", R"({"format":"kompou-practice/9","id":"future","title":{"en":"x"}})");
+    write("misnamed.json", R"({"format":"kompou-practice/1","id":"other","title":{"en":"x"}})");
+    write("practice.schema.json", R"({"$schema":"http://json-schema.org/draft-07/schema#"})");
+
+    // The folder twice (as a folder and through one of its files): each file is listed once.
+    auto c = kompou::practice::load({dir.u8string(), (dir / "service.json").u8string()});
+    auto find = [&](const std::string& id, bool used) -> const kompou::practice::Practice* {
+        for (const auto& p : c.practices)
+            if (p.id == id && p.hiddenBy.empty() == used && fs::u8path(p.path).parent_path() == dir) return &p;
+        return nullptr;
+    };
+    const auto* mine = find("audio-plugin", true);
+    CHECK(mine != nullptr);
+    if (mine) {
+        CHECK(mine->origin == kompou::practice::Origin::CommandLine);
+        CHECK_EQ(mine->titleJa, std::string("自分の"));
+    }
+    CHECK(find("service", true) != nullptr);
+    int services = 0;
+    for (const auto& p : c.practices) services += p.id == "service" && fs::u8path(p.path).parent_path() == dir;
+    CHECK_EQ(services, 1);
+    // Kompou's own audio-plugin, when this build finds it, is listed as not used.
+    for (const auto& p : c.practices)
+        if (p.id == "audio-plugin" && p.isVendor()) CHECK(!p.hiddenBy.empty());
+    auto problem = [&](const char* name) {
+        for (const auto& p : c.problems)
+            if (fs::u8path(p.path).filename() == name) return true;
+        return false;
+    };
+    CHECK(problem("broken.json"));
+    CHECK(problem("future.json"));
+    CHECK(problem("misnamed.json"));
+    CHECK(!problem("practice.schema.json"));
+    CHECK(!c.places.empty() && c.places[0].origin == kompou::practice::Origin::CommandLine);
+    std::error_code ec;
+    fs::remove_all(dir, ec);
+}
+
+#if defined(__linux__)
+// The user's folders on Linux (porting/common/src/core/Process.cpp): settings in $XDG_CONFIG_HOME, else ~/.config;
+// Documents from XDG_DOCUMENTS_DIR of user-dirs.dirs ("$HOME/..." or absolute), else ~/Documents, else the home folder.
+TEST(user_folders_follow_xdg) {
+    namespace fs = std::filesystem;
+    fs::path home = fs::temp_directory_path() / ("kompou-home-" + kompou::formatGuid(kompou::uuidV4()));
+    fs::create_directories(home / ".config");
+    auto saved = [](const char* name) {
+        const char* v = std::getenv(name);
+        return std::make_pair(v != nullptr, std::string(v ? v : ""));
+    };
+    auto savedHome = saved("HOME"), savedConfig = saved("XDG_CONFIG_HOME");
+    setenv("HOME", home.c_str(), 1);
+    unsetenv("XDG_CONFIG_HOME");
+    auto dirs = [&](const std::string& line) {
+        std::ofstream(home / ".config" / "user-dirs.dirs", std::ios::binary | std::ios::trunc)
+            << "# written by xdg-user-dirs-update\nXDG_DESKTOP_DIR=\"$HOME/Desktop\"\n" << line << "\n";
+    };
+
+    CHECK_EQ(kompou::userSettingsFolder(), (home / ".config").string());
+    // No user-dirs.dirs and no ~/Documents: the home folder.
+    CHECK_EQ(kompou::documentsFolder(), home.string());
+    fs::create_directories(home / "Documents");
+    CHECK_EQ(kompou::documentsFolder(), (home / "Documents").string());
+    dirs("XDG_DOCUMENTS_DIR=\"$HOME/ドキュメント\"");
+    CHECK_EQ(kompou::documentsFolder(), (home / "ドキュメント").string());
+    dirs("  XDG_DOCUMENTS_DIR=\"/srv/docs/\"");
+    CHECK_EQ(kompou::documentsFolder(), std::string("/srv/docs"));
+    // Documents set to the home folder means none: ~/Documents as without the line.
+    dirs("XDG_DOCUMENTS_DIR=\"$HOME/\"");
+    CHECK_EQ(kompou::documentsFolder(), (home / "Documents").string());
+    // A relative path is not one (xdg-user-dirs writes "$HOME/..." or an absolute path).
+    dirs("XDG_DOCUMENTS_DIR=\"docs\"");
+    CHECK_EQ(kompou::documentsFolder(), (home / "Documents").string());
+
+    // $XDG_CONFIG_HOME (absolute) is the settings folder, and user-dirs.dirs is read from there.
+    fs::path config = home / "config";
+    fs::create_directories(config);
+    setenv("XDG_CONFIG_HOME", config.c_str(), 1);
+    CHECK_EQ(kompou::userSettingsFolder(), config.string());
+    std::ofstream(config / "user-dirs.dirs", std::ios::binary) << "XDG_DOCUMENTS_DIR=\"$HOME/Papers\"\n";
+    CHECK_EQ(kompou::documentsFolder(), (home / "Papers").string());
+    CHECK_EQ(kompou::practice::addedPathsFile(), (config / "kompou" / "practices.json").string());
+    setenv("XDG_CONFIG_HOME", "relative", 1);
+    CHECK_EQ(kompou::userSettingsFolder(), (home / ".config").string());
+
+    auto restore = [](const char* name, const std::pair<bool, std::string>& v) {
+        if (v.first) setenv(name, v.second.c_str(), 1);
+        else unsetenv(name);
+    };
+    restore("HOME", savedHome);
+    restore("XDG_CONFIG_HOME", savedConfig);
+    std::error_code ec;
+    fs::remove_all(home, ec);
+}
+#endif
 
 } // namespace
 

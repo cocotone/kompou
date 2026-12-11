@@ -427,8 +427,9 @@ node porting/common/tools/package.mjs --build build/linux-rust --out dist --deb
 - `--deb`（Linux）: 同じものを `kompou_<版>_<amd64|arm64>.deb` にもする。本体は /usr/lib/kompou/（kompou、kompou-gui、
   esbuild）に置き、/usr/bin には kompou と kompou-gui へのリンクだけを置く（Debian には esbuild のパッケージがあり、
   /usr/bin/esbuild はそれのもの。kompou は /proc/self/exe で本当の場所を知り、その横の esbuild を使う）。
-  /usr/share/applications と /usr/share/icons にデスクトップファイルとアイコン、/usr/share/doc/kompou/ に
-  copyright（Debian の書式。LICENSE の MIT の文）・README.md・docs/・examples/・msi.d.ts・licenses/・sbom.spdx.json。
+  /usr/share/applications と /usr/share/icons にデスクトップファイルとアイコン、/usr/share/kompou/ にプログラムが読む
+  practices/・examples/・msi.d.ts（/usr/share/doc は dpkg の path-exclude で入らないことがあるため）、/usr/share/doc/kompou/ に
+  copyright（Debian の書式。LICENSE の MIT の文）・README.md・docs/・licenses/・sbom.spdx.json と examples/・msi.d.ts へのリンク。
   Depends はビルドしたマシンの `dpkg-shlibdeps`（dpkg-dev）が出すもので、そのディストリビューションのパッケージ名と
   版になるので、対象のうち一番古いもの（Ubuntu 22.04）でビルドする。Maintainer は環境変数 `KOMPOU_DEB_MAINTAINER`
   （「名前 <アドレス>」。なければ `Kompou <https://github.com/cocotone/kompou>`）。`--incomplete` の版は
@@ -441,8 +442,11 @@ node porting/common/tools/package.mjs --build build/linux-rust --out dist --deb
   bin/kompou）。Developer ID では hardened runtime と時刻印を付ける。利用者が LGPL のライブラリを差し替えられるように、
   gnome では kompou と kompou-gui に `com.apple.security.cs.disable-library-validation`
   （replaceable-libraries.entitlements）を付ける（同じ Team ID の署名でないライブラリを、ライブラリの検証が拒むため）。
-  macOS の配布物は、パッケージのフォルダーを入れたディスクイメージ（.dmg、UDZO）。Developer ID のときは .dmg にも
-  署名する。`--sign -` は ad-hoc（.dmg には署名しない）。`--notarize` は公証を 2 回行う。まず中身を zip にして
+  macOS の配布物は、パッケージのフォルダーを入れたディスクイメージ（.dmg、UDZO、APFS。HFS+ はファイル名を NFD にするので、
+  NFC のまま署名された .app のファイル名が合わなくなる）。`--sign` のときは、作った .dmg を読み取り専用でマウントし、
+  中のコード（lib/*.dylib、bin/esbuild、bin/kompou、kompou-gui.app は --deep）を `codesign --verify --strict` で
+  確かめてから先に進む（公証に送る前に、イメージのファイルシステムが壊した署名を見つける。通らなければ .dmg を消して止まる）。
+  Developer ID のときは .dmg にも署名する。`--sign -` は ad-hoc（.dmg には署名しない）。`--notarize` は公証を 2 回行う。まず中身を zip にして
   notarytool に送り（公開しない）、.app に staple する。次に、それを入れた .dmg を作って署名し、送って .dmg に staple
   する。bin/kompou と bin/esbuild は単体のプログラムなので staple できない（.dmg の中にある間は .dmg のチケットが効き、
   取り出した後は Gatekeeper がオンラインで確かめる）。notarytool の資格情報は

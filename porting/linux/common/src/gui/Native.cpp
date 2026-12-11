@@ -3,6 +3,7 @@
 //
 //   Windows (gui/Native.cpp)               Linux (here)
 //   IFileOpenDialog                        GtkFileChooserNative (the desktop portal's dialog where there is one)
+//   the Documents known folder             the XDG documents folder (xdg-user-dirs), else the home folder
 //   ShellExecuteW "open"                   GIO: the default application of the URL or the file's type
 //   explorer.exe /select                   the file manager over D-Bus (org.freedesktop.FileManager1.ShowItems: Files,
 //                                          Dolphin, Nemo, ...), else the folder opened as above
@@ -195,12 +196,17 @@ void openParentFolder(const std::string& path) {
 
 } // namespace
 
-std::optional<std::string> showOpenDialog(void* owner, FileDialogKind kind, const std::string& initialDir) {
+std::optional<std::string> showOpenDialog(void* owner, FileDialogKind kind, const std::string& initialDir,
+                                          const std::vector<std::string>& places) {
     const char* title = kind == FileDialogKind::Definition ? "Open a package definition"
                         : kind == FileDialogKind::Package  ? "Open a Windows Installer package"
+                        : kind == FileDialogKind::Practice ? "Add a practice"
+                        : kind == FileDialogKind::Folder   ? "Add a folder of practices"
                                                            : "Choose a file";
-    GtkFileChooserNative* dialog = gtk_file_chooser_native_new(title, owner ? GTK_WINDOW(owner) : nullptr,
-                                                               GTK_FILE_CHOOSER_ACTION_OPEN, "_Open", "_Cancel");
+    GtkFileChooserNative* dialog = gtk_file_chooser_native_new(
+        title, owner ? GTK_WINDOW(owner) : nullptr,
+        kind == FileDialogKind::Folder ? GTK_FILE_CHOOSER_ACTION_SELECT_FOLDER : GTK_FILE_CHOOSER_ACTION_OPEN, "_Open",
+        "_Cancel");
     GtkFileChooser* chooser = GTK_FILE_CHOOSER(dialog);
     gtk_file_chooser_set_local_only(chooser, TRUE);
     auto addFilter = [&](const char* name, std::initializer_list<const char*> patterns) {
@@ -212,16 +218,23 @@ std::optional<std::string> showOpenDialog(void* owner, FileDialogKind kind, cons
     // GTK 3's patterns are case-sensitive: [mM] for both (packages made on Windows are often *.MSI).
     switch (kind) {
         case FileDialogKind::Definition:
-            addFilter("Package definitions (*.ts, *.mts, *.js, *.mjs, *.json)",
-                      {"*.[tT][sS]", "*.[mM][tT][sS]", "*.[jJ][sS]", "*.[mM][jJ][sS]", "*.[jJ][sS][oO][nN]"});
+            addFilter("Package definitions (*.ts, *.mts, *.cts, *.js, *.mjs, *.cjs, *.json)",
+                      {"*.[tT][sS]", "*.[mM][tT][sS]", "*.[cC][tT][sS]", "*.[jJ][sS]", "*.[mM][jJ][sS]", "*.[cC][jJ][sS]",
+                       "*.[jJ][sS][oO][nN]"});
             break;
         case FileDialogKind::Package:
             addFilter("Windows Installer packages (*.msi)", {"*.[mM][sS][iI]"});
             break;
         case FileDialogKind::AnyFile:
+        case FileDialogKind::Folder:
+            break;
+        case FileDialogKind::Practice:
+            addFilter("Practices (*.json)", {"*.[jJ][sS][oO][nN]"});
             break;
     }
     if (!initialDir.empty()) gtk_file_chooser_set_current_folder(chooser, initialDir.c_str());
+    // The recent folders in the sidebar. GTK's own dialog shows them; a desktop portal's dialog may leave them out.
+    for (const auto& place : places) gtk_file_chooser_add_shortcut_folder(chooser, place.c_str(), nullptr);
     // Modal over the window, as the Windows dialog is: gtk_native_dialog_run runs the main loop until it closes.
     std::optional<std::string> result;
     if (gtk_native_dialog_run(GTK_NATIVE_DIALOG(dialog)) == GTK_RESPONSE_ACCEPT) {

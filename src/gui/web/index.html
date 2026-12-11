@@ -15,6 +15,8 @@
   </nav>
   <div class="topbar-title" id="topbar-title"></div>
   <div class="topbar-actions">
+    <button class="subtle" id="examples-button" hidden aria-haspopup="menu" title="Open a copy of an example that comes with Kompou"><span class="icon" aria-hidden="true">&#xE8F1;</span>Examples</button>
+    <button class="subtle" id="practices-button" title="How kinds of products are installed: Kompou's practices and yours"><span class="icon" aria-hidden="true">&#xE73E;</span>Practices</button>
     <button id="open-definition" title="Open installer.ts (Ctrl+O)"><span class="icon" aria-hidden="true">&#xE8E5;</span>Open definition…</button>
     <button id="open-msi" title="Open a .msi in the Previewer (Ctrl+Shift+O)"><span class="icon" aria-hidden="true">&#xE7B8;</span>Open .msi…</button>
   </div>
@@ -30,6 +32,7 @@
       <p><button class="primary" data-action="open-definition">Open definition…</button></p>
       <p class="hint">You can also drop a file on this window, or start <code>kompou-gui.exe path\to\installer.ts</code>.</p>
       <div id="recent-definitions"></div>
+      <div id="welcome-examples"></div>
     </div>
 
     <div class="editor-layout" id="editor-layout" hidden>
@@ -116,6 +119,7 @@
     <div class="modal-body" id="modal-body"></div>
   </div>
 </div>
+<div class="menu" id="examples-menu" role="menu" aria-label="Examples" hidden></div>
 <div class="toast" id="toast" role="status" hidden></div>
 
 <script src="/app.js"></script>

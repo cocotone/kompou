@@ -14,10 +14,13 @@
 //   lib/                             gnome: the shared libraries kompou loads (LGPL: replaceable)
 //   kompou-gui.app                    macOS: the GUI, with its own Contents/MacOS/esbuild (kompou-gui looks for esbuild
 //                                    next to itself, and the app is used on its own, e.g. moved to /Applications)
+//                                    and its own Contents/Resources/examples and msi.d.ts (its Examples menu) and
+//                                    Contents/Resources/practices (Kompou's practices, which it finds there)
 //   bin/kompou-gui, share/           Linux (-gui): the GUI, which links the distribution's GTK 3 and WebKitGTK 4.1, and
 //                                    its desktop file and icons (share/applications, share/icons/hicolor)
-//   msi.d.ts, LICENSE, README.md, docs/, examples/   as in the Windows zip (each examples/*/tsconfig.json refers to
-//                                    the msi.d.ts at the package's root); docs/platforms.md describes macOS and Linux
+//   msi.d.ts, LICENSE, README.md, docs/, examples/, practices/   as in the Windows zip (each examples/*/tsconfig.json
+//                                    refers to the msi.d.ts at the package's root); docs/platforms.md describes macOS
+//                                    and Linux
 //   licenses/, sbom.spdx.json        porting/common/tools/third-party.mjs, with esbuild and the CA hosts
 // gnome also writes <out>/kompou-<version>-<os>-<arch>-gnome-sources.tar.gz: the sources of the LGPL libraries (the
 // target kompou_gnome_sources), to publish next to the package.
@@ -31,8 +34,10 @@
 //                                                  kompou and kompou-gui find the esbuild next to their real path)
 //   /usr/bin/kompou, /usr/bin/kompou-gui           links to them
 //   /usr/share/applications, /usr/share/icons      the desktop file and icons
+//   /usr/share/kompou/                             practices/, examples/ and msi.d.ts (data the programs read, not
+//                                                  documentation: /usr/share/doc may be left out of an installation)
 //   /usr/share/doc/kompou/                         copyright (Debian's format, with the LICENSE), README.md, docs/,
-//                                                  examples/, msi.d.ts, licenses/, sbom.spdx.json
+//                                                  licenses/, sbom.spdx.json, and links to examples/ and msi.d.ts
 // Depends comes from dpkg-shlibdeps (dpkg-dev) on the build machine: build on the oldest distribution the package is
 // for (release-linux.yml: Ubuntu 22.04), as its package names and versions are what the package asks for. The
 // Maintainer field is KOMPOU_DEB_MAINTAINER ("Name <address>"), else "Kompou <https://github.com/cocotone/kompou>".
@@ -173,6 +178,7 @@ copyFileSync(join(root, "LICENSE"), join(stage, "LICENSE"));
 copyFileSync(join(root, "README.md"), join(stage, "README.md"));
 cpSync(join(root, "docs"), join(stage, "docs"), { recursive: true });
 cpSync(join(root, "examples"), join(stage, "examples"), { recursive: true });
+cpSync(join(root, "practices"), join(stage, "practices"), { recursive: true });
 for (const dir of readdirSync(join(stage, "examples"))) {
   const tsconfig = join(stage, "examples", dir, "tsconfig.json");
   if (!existsSync(tsconfig)) continue;
@@ -182,6 +188,16 @@ for (const dir of readdirSync(join(stage, "examples"))) {
 }
 // Windows' batch files of the examples do not run here.
 for (const f of readdirSync(join(stage, "examples"))) if (f.endsWith(".bat")) rmSync(join(stage, "examples", f));
+// macOS: kompou-gui lists the examples in its Examples menu and is often used on its own (moved to /Applications), so
+// the app has them too, with the msi.d.ts beside them as at the package's root: Contents/Resources/examples and
+// Contents/Resources/msi.d.ts; and Kompou's practices, Contents/Resources/practices. Before signing: the signature
+// seals them with the rest of the bundle.
+if (gui && m.os === "macos") {
+  const resources = join(app, "Contents", "Resources");
+  cpSync(join(stage, "examples"), join(resources, "examples"), { recursive: true });
+  copyFileSync(join(stage, "msi.d.ts"), join(resources, "msi.d.ts"));
+  cpSync(join(stage, "practices"), join(resources, "practices"), { recursive: true });
+}
 
 // ---- license texts and the SBOM
 const binaries = [kompou, ...(gui ? [gui] : [])];
@@ -220,6 +236,7 @@ if (m.os === "macos") {
   }
   // 2. The disk image, of the signed (and stapled) stage; signed itself, then notarized and stapled.
   makeDmg(join(out, archive));
+  if (args.sign) verifyDmgCode(join(out, archive));
   if (args.sign && args.sign !== "-") run("codesign", ["--force", "--sign", args.sign, "--timestamp", join(out, archive)], loud);
   if (args.notarize) {
     run("xcrun", ["notarytool", "submit", join(out, archive), ...notaryCredentials(), "--wait", "--timeout", "1h"], loud);
@@ -233,14 +250,17 @@ if (m.os === "macos") {
 files.unshift(archive);
 
 // The disk image holds the package's folder (<name>/bin/kompou, ..., as the zip of earlier versions did), so that it is
-// copied out as a whole: kompou finds esbuild next to itself. Compressed (UDZO: macOS 10.11 and later).
+// copied out as a whole: kompou finds esbuild next to itself. Compressed (UDZO: macOS 10.11 and later). APFS, not HFS+:
+// HFS+ stores file names decomposed (NFD), so a name codesign sealed precomposed (NFC, as APFS keeps it), such as
+// examples/localized/payload/ja/はじめにお読みください.txt in kompou-gui.app, is missing from the image and the app's
+// signature is invalid there (notarization rejects the .dmg). APFS keeps names as written (macOS 10.13 and later).
 function makeDmg(dmg) {
   rmSync(dmg, { force: true });
   const volume = join(out, `${name}.dmg-root`);
   rmSync(volume, { recursive: true, force: true });
   mkdirSync(volume);
   renameSync(stage, join(volume, name));
-  const argv = ["create", "-quiet", "-volname", `Kompou ${m.version}`, "-srcfolder", volume, "-fs", "HFS+",
+  const argv = ["create", "-quiet", "-volname", `Kompou ${m.version}`, "-srcfolder", volume, "-fs", "APFS",
     "-format", "UDZO", "-imagekey", "zlib-level=9", "-ov", dmg];
   // hdiutil fails now and then with "Resource busy" on CI runners; it is tried again.
   for (let attempt = 1; ; attempt++) {
@@ -255,6 +275,45 @@ function makeDmg(dmg) {
   }
   renameSync(join(volume, name), stage);
   rmSync(volume, { recursive: true, force: true });
+}
+
+// The code as the disk image holds it must verify as sign.sh verified it in the stage, before the image goes to the
+// notary service (minutes, and a rejection says only "The signature of the binary is invalid"). The file system of the
+// image can change what a signature seals: HFS+ stored the names of the files in kompou-gui.app decomposed (NFD), which
+// broke the app's signature in the image while the stage's verified. Mounted read-only, without a Finder window.
+function verifyDmgCode(dmg) {
+  const mount = join(out, `${name}.dmg-verify`);
+  rmSync(mount, { recursive: true, force: true });
+  mkdirSync(mount);
+  run("hdiutil", ["attach", "-quiet", "-nobrowse", "-readonly", "-noautoopen", "-mountpoint", mount, dmg]);
+  const failed = [];
+  try {
+    const root = join(mount, name);
+    const app = join(root, "kompou-gui.app");
+    const libs = (dir) => (existsSync(dir) ? readdirSync(dir).filter((f) => f.endsWith(".dylib")).map((f) => join(dir, f)) : []);
+    const code = [...libs(join(root, "lib")), join(root, "bin", "esbuild"), join(root, "bin", "kompou")].filter((f) => existsSync(f));
+    for (const file of [...code, ...(existsSync(app) ? [app] : [])]) {
+      try {
+        execFileSync("codesign", ["--verify", "--strict", ...(file === app ? ["--deep"] : []), file], { stdio: ["ignore", "ignore", "pipe"] });
+      } catch (e) {
+        const why = String(e.stderr || e.message).trim().replaceAll(`${root}/`, "").replaceAll("\n", "\n    ");
+        failed.push(`  ${relative(root, file)}: ${why}`);
+      }
+    }
+  } finally {
+    try {
+      execFileSync("hdiutil", ["detach", "-quiet", mount], { stdio: "ignore" });
+    } catch {
+      execFileSync("hdiutil", ["detach", "-quiet", "-force", mount], { stdio: "ignore" });
+    }
+    rmSync(mount, { recursive: true, force: true });
+  }
+  if (failed.length) {
+    rmSync(dmg, { force: true });  // not to be published by mistake
+    fail(`the code in ${basename(dmg)} does not verify, although it did in the stage (sign.sh):\n${failed.join("\n")}\n` +
+      "Look for what the image's file system changes: the names of files (normalization, case) or their attributes.");
+  }
+  console.log(`package: the code in ${basename(dmg)} verifies`);
 }
 
 // notarytool's credentials, from the first of: a keychain profile, an App Store Connect API key, an Apple ID with an
@@ -295,8 +354,18 @@ function makeDeb() {
   }
   for (const p of programs.filter((p) => p !== "esbuild")) symlinkSync(`../lib/kompou/${p}`, join(usrBin, p));
   if (gui) for (const d of ["applications", "icons"]) cpSync(join(stage, "share", d), join(tree, "usr", "share", d), { recursive: true });
-  for (const f of ["README.md", "msi.d.ts", "sbom.spdx.json"]) copyFileSync(join(stage, f), join(doc, f));
-  for (const d of ["docs", "examples", "licenses"]) cpSync(join(stage, d), join(doc, d), { recursive: true });
+  for (const f of ["README.md", "sbom.spdx.json"]) copyFileSync(join(stage, f), join(doc, f));
+  for (const d of ["docs", "licenses"]) cpSync(join(stage, d), join(doc, d), { recursive: true });
+  // Data the programs read, in /usr/share/kompou (from /usr/lib/kompou they find ../../share/kompou): the practices,
+  // and the examples with the msi.d.ts their tsconfig.json refer to (../../msi.d.ts), for kompou-gui's Examples menu.
+  // Not in /usr/share/doc, which an installation may leave out (dpkg's path-exclude, as minimal and container images
+  // of Ubuntu do); the documentation folder links to them.
+  const data = join(tree, "usr", "share", "kompou");
+  cpSync(join(stage, "practices"), join(data, "practices"), { recursive: true });
+  cpSync(join(stage, "examples"), join(data, "examples"), { recursive: true });
+  copyFileSync(join(stage, "msi.d.ts"), join(data, "msi.d.ts"));
+  symlinkSync("../../kompou/examples", join(doc, "examples"));
+  symlinkSync("../../kompou/msi.d.ts", join(doc, "msi.d.ts"));
   // Debian's machine-readable copyright file: Kompou's MIT license; the components inside are in licenses/ and the SBOM.
   const license = readFileSync(join(root, "LICENSE"), "utf8").replace(/\r\n/g, "\n").trim();
   const holder = (/^Copyright \(c\) (.+)$/m.exec(license) || fail("no Copyright line in LICENSE"))[1];

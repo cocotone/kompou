@@ -410,6 +410,81 @@ main { flex: 1; min-height: 0; position: relative; }
 .recent li button:hover { text-decoration: underline; }
 .recent li .path { color: var(--muted); font-size: 12px; line-height: 16px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
+/* The examples on the Editor's start page: cards of two columns. */
+.examples { margin-top: 32px; }
+.examples h3 { margin-bottom: 4px; }
+.examples .hint { margin: 0 0 12px; color: var(--muted); }
+.example-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 8px; }
+.example-card {
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-start;
+  white-space: normal;
+  gap: 12px;
+  text-align: left;
+  padding: 12px;
+  min-height: 0;
+  background: var(--card);
+  border: 1px solid var(--stroke-card);
+  color: var(--text);
+}
+.example-card:hover { background: var(--card-hover); }
+.example-card .icon, .menu-item .icon { color: var(--muted); margin-top: 2px; }
+.example-text { display: flex; flex-direction: column; min-width: 0; }
+.example-name { font-weight: 600; }
+.example-description { color: var(--muted); font-size: 12px; line-height: 16px; }
+.example-card .example-description { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+
+/* A menu flyout under its button (the Examples menu). */
+.menu {
+  position: fixed;
+  z-index: 40;
+  width: 420px;
+  max-height: min(560px, 80vh);
+  overflow: auto;
+  padding: 4px;
+  background: var(--flyout);
+  border: 1px solid var(--stroke-flyout);
+  border-radius: var(--r-ovl);
+  box-shadow: var(--shadow-flyout);
+}
+.menu-head { padding: 8px 12px 4px; font-weight: 600; }
+.menu-note { display: block; font-weight: 400; color: var(--muted); font-size: 12px; line-height: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.menu-item {
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 12px;
+  width: 100%;
+  text-align: left;
+  padding: 6px 12px;
+  min-height: 0;
+  border: none;
+  background: transparent;
+  color: var(--text);
+}
+.menu-item:hover, .menu-item:focus-visible { background: var(--subtle-hover); }
+.menu-item .example-description { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* The Practices dialog: the practices found, the ones not used or not read, and the user's paths. */
+.modal-body .practice-list, .modal-body .practice-problems, .modal-body .practice-paths { list-style: none; margin: 0; padding: 0; max-width: 720px; }
+.practice { display: flex; align-items: flex-start; gap: 12px; padding: 8px 12px; border-radius: var(--r-ctl); }
+.practice:hover { background: var(--subtle-hover); }
+.practice .icon { color: var(--muted); margin-top: 2px; }
+.practice button { margin-left: auto; flex: none; }
+.practice-text { display: flex; flex-direction: column; min-width: 0; gap: 2px; }
+.practice-name { font-weight: 600; }
+.practice-sub { color: var(--muted); font-size: 12px; line-height: 16px; }
+.practice-path { color: var(--muted); font: 12px/16px var(--mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hidden-practice .practice-name { color: var(--muted); }
+.badge { display: inline-block; padding: 0 6px; border-radius: 4px; background: var(--subtle-hover); color: var(--text); }
+.badge-user { background: var(--accent-soft); color: var(--accent-text); }
+.practice-problems li { display: flex; gap: 8px; padding: 4px 12px; font-size: 12px; line-height: 16px; }
+.practice-problems .icon { color: var(--warn); }
+.practice-paths li { display: flex; align-items: center; gap: 12px; padding: 2px 12px; }
+.practice-paths code { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.practice-paths button { margin-left: auto; flex: none; }
+
 /* Pane headers: Body Strong, sentence case. */
 .pane-title {
   font-size: 14px;
@@ -777,6 +852,7 @@ pre.script {
 .modal-head button { min-height: 32px; width: 40px; padding: 0; }
 .modal-body { padding: 12px 24px 24px; overflow: auto; }
 .modal-body > p:first-child { margin-top: 0; }
+.modal-body .question { max-width: 540px; }
 .modal-body .dialog-commands {
   display: flex;
   gap: 8px;

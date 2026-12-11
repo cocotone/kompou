@@ -309,6 +309,32 @@ lists the differences that remain and why.
 | `KOMPOU8003` | warning | files could not be extracted (no cabinet next to the package, a cached package from `C:\Windows\Installer`); the definition is written, with each `source` where the file should be |
 | `KOMPOU8004` | error | a file cannot be written |
 
+## practices
+
+```
+kompou practices [--path <file|folder>]... [--json]
+kompou practices add <file|folder>...
+kompou practices remove <file|folder>...
+```
+
+Lists the practices: how a kind of product is installed, with the sources of each fact
+([practices/README.md](../practices/README.md)). For each practice it prints its id, its title and
+where it was found. Then it prints the practices that are not used, because one of yours with the same
+id comes first, and the places it searched, in order. Kompou's own practices come with it. Yours
+are read first:
+
+1. the paths given with `--path`;
+2. `KOMPOU_PRACTICE_PATH` (separated by `;` on Windows, `:` elsewhere);
+3. the paths added with `kompou practices add`, kept in `%APPDATA%\kompou\practices.json` (macOS:
+   `~/Library/Application Support/kompou`, Linux: `$XDG_CONFIG_HOME/kompou` or `~/.config/kompou`) and
+   shared with kompou-gui;
+4. `Documents\Kompou Practices`.
+
+`add` takes a practice file or a folder of them. It does not copy them, so later changes to the files
+are used. `remove` stops using a path and leaves the files where they are. A file that is not a
+practice of this version (not JSON, another `format`, an `id` that is not its file name) is listed
+as a warning, and the exit code is 1. `--json` prints the same list as JSON.
+
 ## guid
 
 Prints new random GUIDs in the form Windows Installer expects (`{XXXXXXXX-...}`, uppercase).

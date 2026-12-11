@@ -90,7 +90,8 @@ ICE rules on Windows and install some of them there.
 ## kompou-gui on macOS
 
 `kompou-gui.app` is the [Editor and Previewer](gui.md) in a macOS window. It can be moved to `/Applications` on its
-own (it has its own esbuild inside).
+own (it has its own esbuild inside, and a copy of `examples/` and `msi.d.ts` in `Contents/Resources` for its
+Examples menu).
 
 ```console
 $ open kompou-gui.app --args "$PWD/installer.ts"
@@ -116,8 +117,9 @@ updates. So it needs GTK 3 and WebKitGTK 4.1 installed: on Debian and Ubuntu the
 
 On Debian and Ubuntu, install the `.deb`: `apt` installs what it needs, and Kompou appears with the desktop's
 applications. The programs are in `/usr/lib/kompou/`, with `kompou` and `kompou-gui` on the `PATH` (`/usr/bin`);
-`esbuild` stays next to them, out of the way of Debian's own `esbuild` package. The documentation and the examples
-are in `/usr/share/doc/kompou/`.
+`esbuild` stays next to them, out of the way of Debian's own `esbuild` package. The documentation is in
+`/usr/share/doc/kompou/`; the examples, `msi.d.ts` and the practices are in `/usr/share/kompou/` (linked from the
+documentation folder).
 
 ```console
 $ sudo apt install ./kompou_<version>_amd64.deb

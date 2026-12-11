@@ -1,0 +1,603 @@
+{
+  "$schema": "practice.schema.json",
+  "format": "kompou-practice/1",
+  "id": "audio-plugin",
+  "title": {
+    "en": "Audio plug-ins for Windows (VST3, CLAP, AAX, LV2)",
+    "ja": "Windows 向けオーディオプラグイン（VST3・CLAP・AAX・LV2）"
+  },
+  "summary": {
+    "en": "Each format goes to the folder its hosts scan, as one feature. VST3, AAX and LV2 plug-ins are folders (bundles) installed as a whole; a CLAP plug-in is one DLL. The AAX folder is documented in the AAX SDK only, so the user enters it. Factory presets go to the shared preset folders. The code is loaded into the host's process, so the DLLs it depends on must be found from there: link the VC++ runtime statically or make it a prerequisite.",
+    "ja": "形式ごとに 1 つの機能として、ホストが探すフォルダーに入れる。VST3・AAX・LV2 のプラグインはフォルダー（バンドル）で、まるごと入れる。CLAP のプラグインは 1 つの DLL。AAX のフォルダーは AAX SDK にしか書かれていないので、利用者が入力する。ファクトリープリセットは共有のプリセットフォルダーに入れる。コードはホストのプロセスに読み込まれるので、依存する DLL はそこから見つかる必要がある。VC++ ランタイムは静的リンクするか前提条件にする。"
+  },
+  "checkedOn": "2026-12-11",
+  "sources": {
+    "vst3-locations": {
+      "url": "https://steinbergmedia.github.io/vst3_dev_portal/pages/Technical+Documentation/Locations+Format/Plugin+Locations.html",
+      "checkedOn": "2026-12-11",
+      "kind": "public"
+    },
+    "vst3-format": {
+      "url": "https://steinbergmedia.github.io/vst3_dev_portal/pages/Technical+Documentation/Locations+Format/Plugin+Format.html",
+      "checkedOn": "2026-12-11",
+      "kind": "public"
+    },
+    "vst3-presets": {
+      "url": "https://steinbergmedia.github.io/vst3_dev_portal/pages/Technical+Documentation/Locations+Format/Preset+Locations.html",
+      "checkedOn": "2026-12-11",
+      "kind": "public"
+    },
+    "vst3-moduleinfo": {
+      "url": "https://steinbergmedia.github.io/vst3_dev_portal/pages/Technical+Documentation/VST+Module+Architecture/ModuleInfo-JSON.html",
+      "checkedOn": "2026-12-11",
+      "kind": "public"
+    },
+    "clap-entry": {
+      "url": "https://github.com/free-audio/clap/blob/main/include/clap/entry.h",
+      "checkedOn": "2026-12-11",
+      "kind": "public"
+    },
+    "lv2-locations": {
+      "url": "https://lv2plug.in/pages/filesystem-hierarchy-standard.html",
+      "checkedOn": "2026-12-11",
+      "kind": "public"
+    },
+    "lv2-bundle": {
+      "url": "https://lv2plug.in/pages/bundle-definition.html",
+      "checkedOn": "2026-12-11",
+      "kind": "public"
+    },
+    "lv2-core": {
+      "url": "https://lv2plug.in/ns/lv2core",
+      "checkedOn": "2026-12-11",
+      "kind": "public"
+    },
+    "dll-search": {
+      "url": "https://learn.microsoft.com/en-us/windows/win32/dlls/dynamic-link-library-search-order",
+      "checkedOn": "2026-12-11",
+      "kind": "public"
+    },
+    "aax-overview": {
+      "url": "https://developer.avid.com/aax/",
+      "checkedOn": "2026-12-11",
+      "kind": "public"
+    },
+    "aax-sdk": {
+      "url": "https://developer.avid.com/aax/",
+      "checkedOn": "2026-12-11",
+      "kind": "restricted",
+      "note": "The AAX SDK and its documentation are for developers registered with Avid; the page in url says how to get them."
+    },
+    "ice38": {
+      "url": "https://learn.microsoft.com/en-us/windows/win32/msi/ice38",
+      "checkedOn": "2026-12-11",
+      "kind": "public"
+    },
+    "installation-context": {
+      "url": "https://learn.microsoft.com/en-us/windows/win32/msi/installation-context",
+      "checkedOn": "2026-12-11",
+      "kind": "public"
+    },
+    "au-folders": {
+      "url": "https://developer.apple.com/library/archive/documentation/MusicAudio/Conceptual/AudioUnitProgrammingGuide/AudioUnitDevelopmentFundamentals/AudioUnitDevelopmentFundamentals.html",
+      "checkedOn": "2026-12-11",
+      "kind": "public"
+    }
+  },
+  "parameters": {
+    "vendor": {
+      "type": "name",
+      "title": {
+        "en": "Company, as the plug-in reports it",
+        "ja": "会社名（プラグインが報告する名前）"
+      },
+      "example": "My Company"
+    },
+    "plugin": {
+      "type": "name",
+      "title": {
+        "en": "Plug-in name (the name of its files)",
+        "ja": "プラグイン名（ファイルの名前）"
+      },
+      "example": "My Plug-in"
+    },
+    "formats": {
+      "type": "choices",
+      "title": {
+        "en": "Formats",
+        "ja": "形式"
+      },
+      "values": [
+        "vst3",
+        "clap",
+        "aax",
+        "lv2"
+      ],
+      "default": [
+        "vst3",
+        "clap"
+      ]
+    },
+    "archs": {
+      "type": "choices",
+      "title": {
+        "en": "Architectures of the code",
+        "ja": "コードのアーキテクチャ"
+      },
+      "values": [
+        "x64",
+        "arm64x",
+        "arm64ec"
+      ],
+      "default": [
+        "x64"
+      ]
+    },
+    "scope": {
+      "type": "choice",
+      "title": {
+        "en": "Installed for",
+        "ja": "インストールの対象"
+      },
+      "values": [
+        "perMachine",
+        "perUser"
+      ],
+      "default": "perMachine"
+    },
+    "aaxFolder": {
+      "type": "folder",
+      "title": {
+        "en": "Folder of AAX plug-ins, as the AAX SDK documentation gives it",
+        "ja": "AAX プラグインのフォルダー（AAX SDK のドキュメントにあるもの）"
+      },
+      "source": "aax-sdk",
+      "target": "aax"
+    }
+  },
+  "scopes": {
+    "perMachine": {
+      "facts": [
+        "per-machine-rights"
+      ]
+    },
+    "perUser": {
+      "facts": [
+        "per-user-key-paths"
+      ]
+    }
+  },
+  "folderNames": {
+    "replace": "\"\\*?/:<>|",
+    "with": "_",
+    "source": "vst3-presets"
+  },
+  "targets": {
+    "vst3": {
+      "title": "VST3",
+      "supported": true,
+      "platform": "windows",
+      "artifact": {
+        "kind": "bundle",
+        "name": "${plugin}.vst3",
+        "binary": "Contents/${archFolder}/${plugin}.vst3",
+        "archFolders": {
+          "x64": "x86_64-win",
+          "arm64x": "arm64x-win",
+          "arm64ec": "arm64ec-win"
+        },
+        "optional": [
+          "Contents/Resources/moduleinfo.json",
+          "desktop.ini",
+          "Plugin.ico"
+        ],
+        "attributes": {
+          "desktop.ini": [
+            "system",
+            "readOnly",
+            "hidden"
+          ],
+          "Plugin.ico": [
+            "readOnly",
+            "hidden"
+          ]
+        }
+      },
+      "install": {
+        "perMachine": {
+          "parent": "CommonFiles64Folder",
+          "path": [
+            "VST3"
+          ]
+        },
+        "perUser": {
+          "parent": "LocalAppDataFolder",
+          "path": [
+            "Programs",
+            "Common",
+            "VST3"
+          ]
+        }
+      },
+      "facts": [
+        "vst3-folders",
+        "vst3-bundle",
+        "vst3-archs",
+        "vst3-moduleinfo",
+        "vst3-icon"
+      ]
+    },
+    "clap": {
+      "title": "CLAP",
+      "supported": true,
+      "platform": "windows",
+      "artifact": {
+        "kind": "file",
+        "name": "${plugin}.clap"
+      },
+      "install": {
+        "perMachine": {
+          "parent": "CommonFiles64Folder",
+          "path": [
+            "CLAP"
+          ]
+        },
+        "perUser": {
+          "parent": "LocalAppDataFolder",
+          "path": [
+            "Programs",
+            "Common",
+            "CLAP"
+          ]
+        }
+      },
+      "facts": [
+        "clap-folders",
+        "clap-file"
+      ]
+    },
+    "aax": {
+      "title": "AAX",
+      "supported": true,
+      "platform": "windows",
+      "artifact": {
+        "kind": "bundle",
+        "name": "${plugin}.aaxplugin"
+      },
+      "install": {
+        "perMachine": {
+          "parameter": "aaxFolder"
+        }
+      },
+      "requires": [
+        "aax-signing"
+      ],
+      "facts": [
+        "aax-folder",
+        "aax-per-machine"
+      ]
+    },
+    "lv2": {
+      "title": "LV2",
+      "supported": true,
+      "platform": "windows",
+      "artifact": {
+        "kind": "bundle",
+        "name": "${plugin}.lv2"
+      },
+      "install": {
+        "perMachine": {
+          "parent": "CommonFiles64Folder",
+          "path": [
+            "LV2"
+          ]
+        },
+        "perUser": {
+          "parent": "AppDataFolder",
+          "path": [
+            "LV2"
+          ]
+        }
+      },
+      "facts": [
+        "lv2-folders",
+        "lv2-bundle",
+        "lv2-binary",
+        "lv2-self-contained"
+      ]
+    },
+    "au": {
+      "title": "Audio Unit",
+      "supported": false,
+      "platform": "macos",
+      "facts": [
+        "au-macos"
+      ]
+    }
+  },
+  "content": {
+    "factoryPresets": {
+      "title": {
+        "en": "Factory presets",
+        "ja": "ファクトリープリセット"
+      },
+      "for": [
+        "vst3"
+      ],
+      "install": {
+        "perMachine": {
+          "parent": "CommonAppDataFolder",
+          "path": [
+            "VST3 Presets",
+            "${vendor}",
+            "${plugin}"
+          ]
+        },
+        "perUser": {
+          "parent": "AppDataFolder",
+          "path": [
+            "VST3 Presets",
+            "${vendor}",
+            "${plugin}"
+          ]
+        }
+      },
+      "facts": [
+        "vst3-presets",
+        "vst3-preset-names"
+      ]
+    }
+  },
+  "dependencies": {
+    "vcruntime": {
+      "knowledge": "extras/vcredist/knowledge/vcredist.json",
+      "use": [
+        "static",
+        "prerequisite-check"
+      ],
+      "avoid": [
+        "app-local"
+      ],
+      "facts": [
+        "dll-search",
+        "vcruntime-plugin"
+      ]
+    }
+  },
+  "facts": [
+    {
+      "id": "vst3-folders",
+      "source": "vst3-locations",
+      "en": "Hosts look for VST3 plug-ins in %LOCALAPPDATA%\\Programs\\Common\\VST3 (this user, first), C:\\Program Files\\Common Files\\VST3 (all users; C:\\Program Files (x86)\\Common Files\\VST3 for 32-bit plug-ins on 64-bit Windows) and their own folder, with sub-folders. The first plug-in found for a processor UID is used.",
+      "ja": "ホストは VST3 プラグインを %LOCALAPPDATA%\\Programs\\Common\\VST3（このユーザー、最初）、C:\\Program Files\\Common Files\\VST3（全ユーザー。64 ビット Windows の 32 ビットプラグインは C:\\Program Files (x86)\\Common Files\\VST3）と自分のフォルダーで、サブフォルダーも含めて探す。同じプロセッサー UID では最初に見つけたものを使う。"
+    },
+    {
+      "id": "vst3-bundle",
+      "source": "vst3-format",
+      "en": "A VST3 plug-in is a folder, MyPlugin.vst3, with its DLL in Contents\\<architecture>-win\\MyPlugin.vst3. The folder and the DLL have the same name. A single DLL named .vst3 is deprecated since VST 3.6.10.",
+      "ja": "VST3 プラグインはフォルダー MyPlugin.vst3 で、DLL は Contents\\<アーキテクチャ>-win\\MyPlugin.vst3 にある。フォルダーと DLL は同じ名前。.vst3 という名前の DLL 1 つだけの形は VST 3.6.10 から非推奨。"
+    },
+    {
+      "id": "vst3-archs",
+      "source": "vst3-format",
+      "en": "Architecture folders: x86_64-win (x64), arm64x-win (Arm64 and Arm64EC code in one DLL, loaded by Arm64, Arm64EC and x64 hosts; recommended for Windows on Arm), arm64ec-win (Arm64EC and x64 hosts), arm64-win (Arm64 hosts only) and x86-win (32-bit).",
+      "ja": "アーキテクチャのフォルダー: x86_64-win（x64）、arm64x-win（Arm64 と Arm64EC のコードを 1 つの DLL に持ち、Arm64・Arm64EC・x64 のホストが読み込む。Windows on Arm に推奨）、arm64ec-win（Arm64EC と x64 のホスト）、arm64-win（Arm64 のホストのみ）、x86-win（32 ビット）。"
+    },
+    {
+      "id": "vst3-moduleinfo",
+      "source": "vst3-moduleinfo",
+      "en": "moduleinfo.json (JSON5) describes the plug-in without loading it. Since VST SDK 3.7.8 it is in Contents\\Resources; from 3.7.5 to 3.7.7 it was in Contents.",
+      "ja": "moduleinfo.json（JSON5）は、読み込まずにプラグインを説明する。VST SDK 3.7.8 から Contents\\Resources にある。3.7.5〜3.7.7 では Contents にあった。"
+    },
+    {
+      "id": "vst3-icon",
+      "source": "vst3-format",
+      "en": "desktop.ini and Plugin.ico at the top of the bundle give its folder an icon in Explorer. desktop.ini is a system, read-only and hidden file; Plugin.ico is read-only and hidden.",
+      "ja": "バンドルの最上位の desktop.ini と Plugin.ico で、エクスプローラーでのフォルダーのアイコンが付く。desktop.ini はシステム・読み取り専用・隠し、Plugin.ico は読み取り専用・隠しのファイル。"
+    },
+    {
+      "id": "vst3-presets",
+      "source": "vst3-presets",
+      "en": "Preset folders, first to last: Documents\\VST3 Presets\\<company>\\<plug-in> (the user's own, writable), %APPDATA%\\VST3 Presets\\... (factory, this user), %PROGRAMDATA%\\VST3 Presets\\... (factory, all users) and the host's folder. An installer puts factory presets in the factory folders and leaves Documents to the user.",
+      "ja": "プリセットのフォルダー（優先順）: Documents\\VST3 Presets\\<会社>\\<プラグイン>（ユーザー自身のもの、書き込み可）、%APPDATA%\\VST3 Presets\\...（ファクトリー、このユーザー）、%PROGRAMDATA%\\VST3 Presets\\...（ファクトリー、全ユーザー）、ホストのフォルダー。インストーラーはファクトリープリセットをファクトリーのフォルダーに入れ、Documents はユーザーに任せる。"
+    },
+    {
+      "id": "vst3-preset-names",
+      "source": "vst3-presets",
+      "en": "In the company and plug-in folder names, each of the characters \"\\*?/:<>| is replaced with _.",
+      "ja": "会社とプラグインのフォルダー名では、\"\\*?/:<>| の各文字を _ にする。"
+    },
+    {
+      "id": "clap-folders",
+      "source": "clap-entry",
+      "en": "Hosts look for CLAP plug-ins in %COMMONPROGRAMFILES%\\CLAP and %LOCALAPPDATA%\\Programs\\Common\\CLAP, with sub-folders, and in the folders of the CLAP_PATH environment variable (separated by ;).",
+      "ja": "ホストは CLAP プラグインを %COMMONPROGRAMFILES%\\CLAP と %LOCALAPPDATA%\\Programs\\Common\\CLAP で（サブフォルダーも含めて）探し、環境変数 CLAP_PATH のフォルダー（; 区切り）も探す。"
+    },
+    {
+      "id": "clap-file",
+      "source": "clap-entry",
+      "en": "On Windows a .clap is the DLL itself: the host passes the path of the DLL to the plug-in (on macOS, of the bundle).",
+      "ja": "Windows では .clap は DLL そのもの。ホストは DLL のパスをプラグインに渡す（macOS ではバンドルのパス）。"
+    },
+    {
+      "id": "lv2-folders",
+      "source": "lv2-locations",
+      "en": "Hosts look for LV2 bundles in %APPDATA%\\LV2 (this user) and %COMMONPROGRAMFILES%\\LV2 (all users), and in the folders of the LV2_PATH environment variable (separated by ; on Windows, searched from left to right). User bundles are writable by the user; system-wide bundles are read-only to users.",
+      "ja": "ホストは LV2 のバンドルを %APPDATA%\\LV2（このユーザー）と %COMMONPROGRAMFILES%\\LV2（全ユーザー）、および環境変数 LV2_PATH のフォルダー（Windows では ; 区切りで、左から順に）で探す。ユーザーのバンドルはユーザーが書き込め、システム全体のバンドルはユーザーには読み取り専用。"
+    },
+    {
+      "id": "lv2-bundle",
+      "source": "lv2-bundle",
+      "en": "An LV2 bundle is a folder with manifest.ttl (Turtle) at its top, usually named like MyPlugin.lv2. Put each plug-in, and each set of presets, in its own bundle. Users may rename bundles: nothing may depend on a bundle's name.",
+      "ja": "LV2 のバンドルは最上位に manifest.ttl（Turtle）を持つフォルダーで、ふつう MyPlugin.lv2 のように名付ける。プラグインごと、プリセットのまとまりごとに別のバンドルにする。ユーザーはバンドルの名前を変えてよく、何もバンドルの名前に頼ってはならない。"
+    },
+    {
+      "id": "lv2-binary",
+      "source": "lv2-core",
+      "en": "manifest.ttl names the plug-in's DLL with lv2:binary, relative to the bundle. The specification fixes neither its name nor folders per architecture: a bundle has the code of one architecture, so build one package per architecture.",
+      "ja": "manifest.ttl が lv2:binary でプラグインの DLL をバンドルからの相対で示す。仕様は DLL の名前もアーキテクチャごとのフォルダーも決めていない。バンドルは 1 つのアーキテクチャのコードを持つので、アーキテクチャごとにパッケージを作る。"
+    },
+    {
+      "id": "lv2-self-contained",
+      "source": "lv2-locations",
+      "en": "LV2 bundles are self-contained: everything a plug-in needs (code, data, waveforms) is shipped in its bundle. Hosts save the user's presets as bundles of their own in the user's LV2 folder; an installer leaves that folder's other bundles alone.",
+      "ja": "LV2 のバンドルは自己完結している。プラグインに要るもの（コード、データ、波形）はすべてバンドルに入れて配る。ホストはユーザーのプリセットを、ユーザーの LV2 フォルダーに独自のバンドルとして保存する。インストーラーはそのフォルダーのほかのバンドルに触れない。"
+    },
+    {
+      "id": "aax-folder",
+      "source": "aax-sdk",
+      "en": "Pro Tools loads AAX plug-ins from a folder that Avid documents in the AAX SDK, whose documentation is not public. This practice gives no folder: look it up in the AAX SDK and enter it (aaxFolder).",
+      "ja": "Pro Tools が AAX プラグインを読み込むフォルダーは、Avid が AAX SDK に書いていて、そのドキュメントは公開されていない。このプラクティスはフォルダーを示さない。AAX SDK で調べて入力する（aaxFolder）。"
+    },
+    {
+      "id": "aax-per-machine",
+      "source": "aax-sdk",
+      "en": "This practice installs AAX plug-ins per machine only, which needs administrator rights. Whether Pro Tools also loads plug-ins from a folder per user is in the AAX SDK: look it up there before offering a per-user package.",
+      "ja": "このプラクティスは AAX プラグインを per-machine でだけ入れ、管理者の権限が要る。Pro Tools がユーザーごとのフォルダーからも読み込むかは AAX SDK に書かれている。per-user のパッケージにする前に SDK で確かめる。"
+    },
+    {
+      "id": "aax-signing",
+      "source": "aax-overview",
+      "en": "Shipping versions of Pro Tools load only AAX plug-ins signed with PACE's tools (which need an iLok); unsigned ones run in Pro Tools Developer only. Kompou installs the files as they are, so sign the .aaxplugin before the build.",
+      "ja": "製品版の Pro Tools は、PACE のツール（iLok が要る）で署名した AAX プラグインだけを読み込む。署名していないものは Pro Tools Developer でのみ動く。Kompou はファイルをそのまま入れるので、.aaxplugin はビルドの前に署名する。"
+    },
+    {
+      "id": "au-macos",
+      "source": "au-folders",
+      "en": "Audio Units are macOS plug-ins: .component bundles in ~/Library/Audio/Plug-Ins/Components (for the owner of the home folder) or /Library/Audio/Plug-Ins/Components (for all users). A Windows Installer package cannot install them: ship them with a macOS installer.",
+      "ja": "Audio Unit は macOS のプラグインで、~/Library/Audio/Plug-Ins/Components（ホームフォルダーの持ち主用）か /Library/Audio/Plug-Ins/Components（全ユーザー用）の .component バンドル。Windows Installer のパッケージでは入れられない。macOS のインストーラーで配る。"
+    },
+    {
+      "id": "per-machine-rights",
+      "source": "installation-context",
+      "en": "A per-machine package installs for every user of the PC. Standard users may be prevented from installing it without permission (an administrator's consent).",
+      "ja": "per-machine のパッケージは PC の全ユーザーのために入る。標準ユーザーは、許可（管理者の同意）なしにはインストールを止められることがある。"
+    },
+    {
+      "id": "per-user-key-paths",
+      "source": "ice38",
+      "en": "Each component installed into the user's profile (such as %LOCALAPPDATA% and %APPDATA%) needs a registry value under HKEY_CURRENT_USER as its key path, not a file (ICE38). Kompou stops the build with KOMPOU1040 otherwise.",
+      "ja": "ユーザーのプロファイル（%LOCALAPPDATA%、%APPDATA% など）に入れるコンポーネントは、キーパスにファイルではなく HKEY_CURRENT_USER のレジストリ値が要る（ICE38）。ないと Kompou は KOMPOU1040 でビルドを止める。"
+    },
+    {
+      "id": "dll-search",
+      "source": "dll-search",
+      "en": "Windows looks for the DLLs a plug-in imports as if they were loaded by name, even though the host loaded the plug-in by its full path: in the host's folder, the system folders and PATH, not in the plug-in's folder (unless the host loads it with LOAD_WITH_ALTERED_SEARCH_PATH or LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR, which hosts do not promise). A DLL put next to the plug-in is usually not found.",
+      "ja": "プラグインがインポートする DLL を、Windows は名前だけで読み込むときと同じように探す。ホストがプラグインをフルパスで読み込んでも同じで、探すのはホストのフォルダー、システムのフォルダー、PATH で、プラグインのフォルダーではない（ホストが LOAD_WITH_ALTERED_SEARCH_PATH か LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR で読み込めば別だが、ホストはそれを約束しない）。プラグインの隣に置いた DLL はふつう見つからない。"
+    },
+    {
+      "id": "vcruntime-plugin",
+      "source": "dll-search",
+      "en": "So the VC++ runtime cannot be app-local for a plug-in: link it statically (/MT), or check for the redistributable as a prerequisite (a per-machine package). Other DLLs of your own: link them statically, or load them yourself from the plug-in's folder (LoadLibraryEx with the full path, or delay-loading after AddDllDirectory).",
+      "ja": "そのため、プラグインでは VC++ ランタイムをアプリローカルにできない。静的リンク（/MT）するか、再頒布パッケージを前提条件として確かめる（per-machine のパッケージ）。自分のほかの DLL は、静的リンクするか、プラグインのフォルダーから自分で読み込む（フルパスで LoadLibraryEx、または AddDllDirectory の後で遅延読み込み）。"
+    }
+  ],
+  "checks": [
+    {
+      "id": "vst3-bundle-layout",
+      "kind": "bundleLayout",
+      "severity": "error",
+      "targets": [
+        "vst3"
+      ],
+      "fact": "vst3-bundle",
+      "path": "Contents/${archFolder}/${plugin}.vst3",
+      "en": "The VST3 bundle has its DLL for each architecture of the package, with the bundle's name.",
+      "ja": "VST3 バンドルに、パッケージの各アーキテクチャの DLL がバンドルと同じ名前である。"
+    },
+    {
+      "id": "vst3-single-file",
+      "kind": "singleFile",
+      "severity": "warning",
+      "targets": [
+        "vst3"
+      ],
+      "fact": "vst3-bundle",
+      "en": "A .vst3 that is a file, not a folder, is the deprecated format: build the bundle.",
+      "ja": "フォルダーではなくファイルの .vst3 は非推奨の形。バンドルをビルドする。"
+    },
+    {
+      "id": "vst3-moduleinfo-place",
+      "kind": "fileNotAt",
+      "severity": "warning",
+      "targets": [
+        "vst3"
+      ],
+      "fact": "vst3-moduleinfo",
+      "path": "Contents/moduleinfo.json",
+      "en": "moduleinfo.json is in Contents\\Resources since VST SDK 3.7.8, not in Contents.",
+      "ja": "moduleinfo.json は VST SDK 3.7.8 から Contents\\Resources にあり、Contents ではない。"
+    },
+    {
+      "id": "lv2-manifest",
+      "kind": "fileAt",
+      "severity": "error",
+      "targets": [
+        "lv2"
+      ],
+      "fact": "lv2-bundle",
+      "path": "manifest.ttl",
+      "en": "The LV2 bundle has manifest.ttl at its top.",
+      "ja": "LV2 のバンドルの最上位に manifest.ttl がある。"
+    },
+    {
+      "id": "pe-machine",
+      "kind": "peMachine",
+      "severity": "error",
+      "targets": [
+        "vst3",
+        "clap",
+        "aax",
+        "lv2"
+      ],
+      "fact": "vst3-archs",
+      "en": "Each DLL is built for the architecture of its folder and of the package (an x64 DLL in x86_64-win, an Arm64X DLL in arm64x-win).",
+      "ja": "各 DLL は、そのフォルダーとパッケージのアーキテクチャ向けにビルドされている（x86_64-win には x64 の DLL、arm64x-win には Arm64X の DLL）。"
+    },
+    {
+      "id": "vcruntime-imports",
+      "kind": "peImports",
+      "severity": "warning",
+      "targets": [
+        "vst3",
+        "clap",
+        "aax",
+        "lv2"
+      ],
+      "fact": "vcruntime-plugin",
+      "forbid": [
+        "vcruntime140*.dll",
+        "msvcp140*.dll",
+        "concrt140.dll",
+        "vcomp140.dll"
+      ],
+      "en": "A plug-in that imports the VC++ runtime DLLs needs the redistributable on the PC: link the runtime statically, or add the prerequisite check (extras/vcredist).",
+      "ja": "VC++ ランタイムの DLL をインポートするプラグインは、PC に再頒布パッケージが要る。ランタイムを静的リンクするか、前提条件チェックを入れる（extras/vcredist）。"
+    },
+    {
+      "id": "private-imports",
+      "kind": "peImports",
+      "severity": "warning",
+      "targets": [
+        "vst3",
+        "clap",
+        "aax",
+        "lv2"
+      ],
+      "fact": "dll-search",
+      "en": "A plug-in that imports a DLL of the package (not of Windows) will usually not find it: load it yourself, or link it statically.",
+      "ja": "パッケージの（Windows のではない）DLL をインポートするプラグインは、ふつうそれを見つけられない。自分で読み込むか、静的リンクする。"
+    },
+    {
+      "id": "aax-signed",
+      "kind": "manual",
+      "severity": "info",
+      "targets": [
+        "aax"
+      ],
+      "fact": "aax-signing",
+      "en": "Sign the .aaxplugin with PACE's tools before the build: Kompou cannot check it.",
+      "ja": ".aaxplugin はビルドの前に PACE のツールで署名する。Kompou では確かめられない。"
+    }
+  ]
+}

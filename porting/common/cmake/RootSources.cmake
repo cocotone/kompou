@@ -37,7 +37,7 @@ kompou_root_source(core/Text.cpp                LIB AS_IS)
 kompou_root_source(core/Uuid.cpp                LIB AS_IS)
 kompou_root_source(core/Diagnostics.cpp         LIB AS_IS)
 kompou_root_source(core/Process.cpp             LIB REPLACED common/src/core/Process.cpp
-    f84a0c90b89134845355d747a747a49706d2f13cdcfa9ae52e33c87d42dc7a65)   # posix_spawn, PATH search, no shell, environment overrides
+    b132a52c9d56c88c11035757d9b6e2a5de76a378073b36fae5c482cba2cee8b6)   # posix_spawn, PATH search, no shell, environment overrides
 kompou_root_source(ir/FromJson.cpp              LIB AS_IS)
 kompou_root_source(ir/Localization.cpp          LIB AS_IS)
 kompou_root_source(frontend/Frontend.cpp        LIB REPLACED common/src/frontend/Frontend.cpp
@@ -66,6 +66,7 @@ kompou_root_source(pipeline/BuildPipeline.cpp   LIB AS_IS)
 # `kompou sign --stage msi` records external cabinets by opening the finished package with MSIDBOPEN_TRANSACT,
 # which the MSI layer of the port does not offer yet: KOMPOU0420 there (`kompou build --signing` records them
 # before the package is written, and works).
+kompou_root_source(practice/Practices.cpp       LIB AS_IS)
 kompou_root_source(sign/Config.cpp              LIB AS_IS)
 kompou_root_source(sign/Detect.cpp              LIB AS_IS)
 kompou_root_source(sign/Glob.cpp                LIB AS_IS)
@@ -81,6 +82,7 @@ kompou_root_source(cli/Commands.cpp             CLI AS_IS)
 kompou_root_source(cli/BuildCommand.cpp         CLI AS_IS)
 kompou_root_source(cli/InitCommand.cpp          CLI AS_IS)
 kompou_root_source(cli/SignCommand.cpp          CLI AS_IS)
+kompou_root_source(cli/PracticesCommand.cpp     CLI AS_IS)
 
 # kompou-gui (Phase 6): macOS, and Linux with the rust backend (Porting.cmake). GuiApp.cpp takes
 # common/src/gui/SystemWebView.h first (<os>/common/Gui.cmake).
@@ -88,7 +90,7 @@ kompou_root_source(gui/GuiApp.cpp               GUI AS_IS)
 kompou_root_source(gui/Native.cpp               GUI REPLACED
     macos:macos/common/src/gui/Native.mm        # AppKit
     linux:linux/common/src/gui/Native.cpp       # GTK 3, GIO and the desktop portal
-    3b7180f745b3b85d13bf15e0c36482e3faee6206e6e37ed291ea87aca41f9756)
+    9a469b16044f91f3ab5f82220e57b430ebcc918882882b1965c6bb6be2ddbdba)
 kompou_root_source(gui/main.cpp                 GUI REPLACED
     macos:macos/common/src/gui/main.cpp         # main(), the application menu
     linux:linux/common/src/gui/main.cpp         # main(), the program's name for the desktop file
