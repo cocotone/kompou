@@ -4,6 +4,7 @@
 #include "core/Text.h"
 
 #include <windows.h>
+#include <shlobj.h>
 
 #include <algorithm>
 #include <cwchar>
@@ -139,6 +140,37 @@ std::string executableDir() {
     wchar_t buf[MAX_PATH * 4];
     DWORD n = GetModuleFileNameW(nullptr, buf, DWORD(std::size(buf)));
     return fs::path(std::wstring(buf, n)).parent_path().u8string();
+}
+
+std::string environmentVariable(const std::string& name) {
+    std::wstring wname = widen(name);
+    DWORD n = GetEnvironmentVariableW(wname.c_str(), nullptr, 0);
+    if (n == 0) return {};
+    std::wstring value(n, L'\0');
+    n = GetEnvironmentVariableW(wname.c_str(), value.data(), n);
+    value.resize(n);
+    return narrow(value);
+}
+
+namespace {
+
+std::string knownFolder(const KNOWNFOLDERID& id) {
+    PWSTR path = nullptr;
+    std::string result;
+    if (SUCCEEDED(SHGetKnownFolderPath(id, KF_FLAG_DEFAULT, nullptr, &path)) && path) result = narrow(path);
+    CoTaskMemFree(path);
+    return result;
+}
+
+} // namespace
+
+std::string documentsFolder() {
+    std::string docs = knownFolder(FOLDERID_Documents);
+    return docs.empty() ? knownFolder(FOLDERID_Profile) : docs;
+}
+
+std::string userSettingsFolder() {
+    return knownFolder(FOLDERID_RoamingAppData);
 }
 
 } // namespace kompou

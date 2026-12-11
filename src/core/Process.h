@@ -28,4 +28,14 @@ std::string findOnPath(const std::string& name);
 /// Directory containing the running executable.
 std::string executableDir();
 
+/// The value of an environment variable (UTF-8); empty if it is not set.
+std::string environmentVariable(const std::string& name);
+
+/// The user's Documents folder (UTF-8), else their home folder; empty if neither is known.
+std::string documentsFolder();
+
+/// The folder where programs keep a user's settings: %APPDATA% (Windows), ~/Library/Application Support (macOS),
+/// $XDG_CONFIG_HOME or ~/.config (Linux). Empty if it is not known.
+std::string userSettingsFolder();
+
 } // namespace kompou

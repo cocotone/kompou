@@ -11,6 +11,7 @@
 #include "msi/Inspect.h"
 #include "msi/Preview.h"
 #include "pipeline/BuildPipeline.h"
+#include "practice/Practices.h"
 
 #include <choc/gui/choc_DesktopWindow.h>
 #include <choc/gui/choc_MessageLoop.h>
@@ -610,6 +611,40 @@ struct App::Impl {
             }
         });
 
+        // The practices (practice/Practices.h): Kompou's own and the user's, with the places searched and the user's
+        // folder in Documents. The same list as `kompou practices --json`.
+        wv.bind("kompou_practices", [](const ValueView&) -> Value {
+            auto v = choc::json::parse(practice::toJson(practice::load()));
+            v.addMember("userFolder", choc::value::createString(practice::userFolder()));
+            auto added = choc::value::createEmptyArray();
+            for (const auto& p : practice::addedPaths()) added.addArrayElement(choc::value::createString(p));
+            v.addMember("added", added);
+            return v;
+        });
+
+        // Adds a practice file or a folder of them to the user's paths (kept for kompou and kompou-gui alike), or
+        // removes one: ("add" | "remove", path). Answers { error } when it cannot.
+        wv.bind("kompou_practicePath", [](const ValueView& args) -> Value {
+            std::string action = argString(args, 0), path = argString(args, 1);
+            std::string message = action == "add" ? practice::addPath(path) : action == "remove" ? practice::removePath(path)
+                                                                                                 : "unknown action " + action;
+            if (!message.empty()) return error(message);
+            return choc::value::createObject("Done");
+        });
+
+        // Opens "Kompou Practices" in the user's Documents folder, made first if it is not there.
+        wv.bind("kompou_openPracticesFolder", [](const ValueView&) -> Value {
+            std::string folder = practice::userFolder();
+            if (folder.empty()) return error("Kompou could not find your Documents folder.");
+            std::error_code ec;
+            fs::create_directories(fs::u8path(folder), ec);
+            if (ec) return error("Kompou could not make " + folder + ": " + ec.message());
+            shellOpen(folder);
+            auto o = choc::value::createObject("Opened");
+            o.addMember("path", choc::value::createString(folder));
+            return o;
+        });
+
         wv.bind("kompou_findEsbuild", [](const ValueView& args) -> Value {
             std::string entry = argString(args, 0), explicitPath = argString(args, 1);
             std::string dir = entry.empty() ? std::string() : fs::u8path(entry).parent_path().u8string();
@@ -646,7 +681,11 @@ struct App::Impl {
                 }
             // Show the dialog after this call returns (no modal loop inside a WebView2 event).
             choc::messageloop::postMessage([this, id, kind, initialDir, places] {
-                auto k = kind == "msi" ? FileDialogKind::Package : kind == "exe" ? FileDialogKind::AnyFile : FileDialogKind::Definition;
+                auto k = kind == "msi"        ? FileDialogKind::Package
+                         : kind == "exe"      ? FileDialogKind::AnyFile
+                         : kind == "practice" ? FileDialogKind::Practice
+                         : kind == "folder"   ? FileDialogKind::Folder
+                                              : FileDialogKind::Definition;
                 auto path = showOpenDialog(window->getWindowHandle(), k, initialDir, places);
                 JsonWriter w;
                 w.beginObject().key("path");

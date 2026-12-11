@@ -31,5 +31,6 @@ int cmdInit(const ParsedArgs& a);
 int cmdStrings(const ParsedArgs& a);
 int cmdStage(const ParsedArgs& a);
 int cmdSign(const ParsedArgs& a);
+int cmdPractices(const std::vector<std::string>& args);
 
 } // namespace kompou::cli

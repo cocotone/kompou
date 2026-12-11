@@ -466,6 +466,25 @@ main { flex: 1; min-height: 0; position: relative; }
 .menu-item:hover, .menu-item:focus-visible { background: var(--subtle-hover); }
 .menu-item .example-description { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
+/* The Practices dialog: the practices found, the ones not used or not read, and the user's paths. */
+.modal-body .practice-list, .modal-body .practice-problems, .modal-body .practice-paths { list-style: none; margin: 0; padding: 0; max-width: 720px; }
+.practice { display: flex; align-items: flex-start; gap: 12px; padding: 8px 12px; border-radius: var(--r-ctl); }
+.practice:hover { background: var(--subtle-hover); }
+.practice .icon { color: var(--muted); margin-top: 2px; }
+.practice button { margin-left: auto; flex: none; }
+.practice-text { display: flex; flex-direction: column; min-width: 0; gap: 2px; }
+.practice-name { font-weight: 600; }
+.practice-sub { color: var(--muted); font-size: 12px; line-height: 16px; }
+.practice-path { color: var(--muted); font: 12px/16px var(--mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hidden-practice .practice-name { color: var(--muted); }
+.badge { display: inline-block; padding: 0 6px; border-radius: 4px; background: var(--subtle-hover); color: var(--text); }
+.badge-user { background: var(--accent-soft); color: var(--accent-text); }
+.practice-problems li { display: flex; gap: 8px; padding: 4px 12px; font-size: 12px; line-height: 16px; }
+.practice-problems .icon { color: var(--warn); }
+.practice-paths li { display: flex; align-items: center; gap: 12px; padding: 2px 12px; }
+.practice-paths code { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.practice-paths button { margin-left: auto; flex: none; }
+
 /* Pane headers: Body Strong, sentence case. */
 .pane-title {
   font-size: 14px;

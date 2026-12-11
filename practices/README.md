@@ -11,7 +11,41 @@ Each practice is one JSON file in the format `kompou-practice/1`
 
 The format is data only. Kompou is meant to turn a practice and the user's answers to its
 `parameters` into a definition (`installer.ts`), and to check a build against the practice's
-`checks`. Neither is built yet. Today the files are reference material and a format to review.
+`checks`. Neither is built yet. Today the files are reference material and a format to review,
+which `kompou practices` and the **Practices** dialog of kompou-gui list.
+
+## Kompou's practices and yours
+
+Kompou's own practices (this folder) come with every release as files next to the program. They are not
+built into it, so they can be read, and corrected between releases:
+
+| Release | Folder |
+| ------- | ------ |
+| Windows zip, Linux `tar.gz` | `practices\` at the package's root |
+| macOS | `kompou-gui.app/Contents/Resources/practices` (and `practices/` at the disk image's root for `bin/kompou`) |
+| Debian package | `/usr/share/kompou/practices` |
+| a build of the source tree | `practices/` of the source tree |
+
+`KOMPOU_PRACTICES_DIRECTORY` names another folder for them.
+
+Your own practices are read before Kompou's. A practice of yours with the same `id` as one of
+Kompou's is used instead of it (`kompou practices` lists the one that is not used, and why). Kompou
+reads, in this order:
+
+1. the paths given with `kompou practices --path <file|folder>`;
+2. `KOMPOU_PRACTICE_PATH`: paths separated by `;` on Windows and `:` on macOS and Linux;
+3. the paths added with `kompou practices add <file|folder>` or with **Add a practice…** and **Add a
+   folder…** in kompou-gui; both programs keep them in the same file, `kompou\practices.json` in the
+   folder for your settings (`%APPDATA%`, `~/Library/Application Support`, `$XDG_CONFIG_HOME` or
+   `~/.config`);
+4. `Kompou Practices` in your Documents folder;
+5. Kompou's practices.
+
+A path is a practice file or a folder of them: its `*.json` files, without those of its subfolders
+and without `*.schema.json`. Name each file after its `id` (`<id>.json`). Kompou reads only files in
+the format `kompou-practice/1` with an `id` and an English `title`; it lists any other file as not
+read and gives the reason. `node tools/check-practices.mjs` checks the whole format, but only for the
+files of this folder.
 
 ## What a practice holds
 

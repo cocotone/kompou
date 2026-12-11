@@ -52,10 +52,18 @@ std::optional<std::string> showOpenDialog(void* owner, FileDialogKind kind, cons
         case FileDialogKind::AnyFile:
             filters = {{L"Programs (*.exe)", L"*.exe"}, {L"All files", L"*.*"}};
             break;
+        case FileDialogKind::Practice:
+            filters = {{L"Practices (*.json)", L"*.json"}};
+            dlg->SetTitle(L"Add a practice");
+            break;
+        case FileDialogKind::Folder:
+            dlg->SetTitle(L"Add a folder of practices");
+            break;
     }
-    dlg->SetFileTypes(UINT(filters.size()), filters.data());
+    if (!filters.empty()) dlg->SetFileTypes(UINT(filters.size()), filters.data());
     DWORD flags = 0;
     dlg->GetOptions(&flags);
+    if (kind == FileDialogKind::Folder) flags |= FOS_PICKFOLDERS;
     dlg->SetOptions(flags | FOS_FORCEFILESYSTEM | FOS_FILEMUSTEXIST | FOS_PATHMUSTEXIST);
 
     if (!initialDir.empty()) {
@@ -77,19 +85,6 @@ std::optional<std::string> showOpenDialog(void* owner, FileDialogKind kind, cons
     std::string result = narrow(path);
     CoTaskMemFree(path);
     return result;
-}
-
-std::string documentsFolder() {
-    for (const KNOWNFOLDERID* id : {&FOLDERID_Documents, &FOLDERID_Profile}) {
-        PWSTR path = nullptr;
-        if (SUCCEEDED(SHGetKnownFolderPath(*id, KF_FLAG_DEFAULT, nullptr, &path)) && path) {
-            std::string result = narrow(path);
-            CoTaskMemFree(path);
-            return result;
-        }
-        CoTaskMemFree(path);
-    }
-    return {};
 }
 
 void shellOpen(const std::string& target) {

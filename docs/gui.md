@@ -44,6 +44,13 @@ Linux `tar.gz`, `kompou-gui.app/Contents/Resources` on macOS, `/usr/share/doc/ko
 Debian package, and the source tree. `KOMPOU_EXAMPLES` sets another folder. Without examples, the menu
 is not shown.
 
+**Practices.** The **Practices** dialog in the top bar lists the practices: how a kind of product is
+installed, with the sources of each fact ([practices/README.md](../practices/README.md)). Kompou's own
+come with it. Yours are read first, and one with the same id is used instead of Kompou's. Add a
+practice file or a folder of them with **Add a practice…** or **Add a folder…** (the same list as
+`kompou practices add`), or put them in `Documents\Kompou Practices` (**Open my folder**). The dialog
+also lists the practices that are not used and the files it could not read, with the reason.
+
 ![kompou-gui: the Editor with its Project, Code, Build and Diagnostics panes](images/gui.svg)
 
 The app is a separate executable from `kompou.exe`, so no console window opens. It has the same

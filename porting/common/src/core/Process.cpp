@@ -1,17 +1,21 @@
 // Replacement of src/core/Process.cpp for macOS / Linux: the
-// functions of core/Process.h with posix_spawn, the PATH search of execvp and the path of the running executable.
+// functions of core/Process.h with posix_spawn, the PATH search of execvp and the path of the running executable, and
+// the user's folders (Documents, settings) as the platform defines them.
 // Like the root, nothing here goes through a shell: the signing tools (src/sign) get their arguments as an array.
 #include "core/Process.h"
 
 #include "core/Diagnostics.h"
 
 #include <cerrno>
+#include <cstdlib>
 #include <cstring>
 #include <filesystem>
+#include <fstream>
 #include <string>
 #include <vector>
 
 #include <fcntl.h>
+#include <pwd.h>
 #include <spawn.h>
 #include <sys/stat.h>
 #include <sys/wait.h>
@@ -151,6 +155,68 @@ std::string executableDir() {
     if (ec) return {};
 #endif
     return exe.parent_path().u8string();
+}
+
+std::string environmentVariable(const std::string& name) {
+    const char* v = std::getenv(name.c_str());
+    return v ? v : "";
+}
+
+namespace {
+
+std::string homeFolder() {
+    std::string home = environmentVariable("HOME");
+    if (home.empty())
+        if (const passwd* pw = getpwuid(getuid()); pw && pw->pw_dir) home = pw->pw_dir;
+    return home;
+}
+
+#if !defined(__APPLE__)
+/// XDG_DOCUMENTS_DIR of $XDG_CONFIG_HOME/user-dirs.dirs (xdg-user-dirs), as GLib reads it: a line
+/// XDG_DOCUMENTS_DIR="$HOME/Documents" or ="/absolute/path". Empty if there is none.
+std::string xdgDocumentsFolder(const std::string& home) {
+    std::ifstream f(fs::u8path(userSettingsFolder()) / "user-dirs.dirs");
+    std::string line;
+    while (std::getline(f, line)) {
+        const std::string key = "XDG_DOCUMENTS_DIR=";
+        size_t at = line.find_first_not_of(" \t");
+        if (at == std::string::npos || line.compare(at, key.size(), key) != 0) continue;
+        std::string v = line.substr(at + key.size());
+        if (v.size() < 2 || v.front() != '"') return {};
+        v = v.substr(1, v.find('"', 1) == std::string::npos ? std::string::npos : v.find('"', 1) - 1);
+        if (v.rfind("$HOME", 0) == 0) v = home + v.substr(5);
+        else if (v.empty() || v.front() != '/') return {};
+        // Documents set to the home folder itself means "no Documents folder".
+        while (v.size() > 1 && v.back() == '/') v.pop_back();
+        return v == home ? std::string() : v;
+    }
+    return {};
+}
+#endif
+
+} // namespace
+
+std::string documentsFolder() {
+    std::string home = homeFolder();
+    if (home.empty()) return {};
+#if !defined(__APPLE__)
+    if (std::string xdg = xdgDocumentsFolder(home); !xdg.empty()) return xdg;
+#endif
+    std::error_code ec;
+    fs::path docs = fs::u8path(home) / "Documents";
+    return fs::is_directory(docs, ec) ? docs.u8string() : home;
+}
+
+std::string userSettingsFolder() {
+#if defined(__APPLE__)
+    std::string home = homeFolder();
+    return home.empty() ? std::string() : (fs::u8path(home) / "Library" / "Application Support").u8string();
+#else
+    std::string xdg = environmentVariable("XDG_CONFIG_HOME");
+    if (!xdg.empty() && xdg.front() == '/') return xdg;
+    std::string home = homeFolder();
+    return home.empty() ? std::string() : (fs::u8path(home) / ".config").u8string();
+#endif
 }
 
 } // namespace kompou

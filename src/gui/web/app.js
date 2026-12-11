@@ -343,6 +343,117 @@ const examples = {
   },
 };
 
+// --------------------------------------------------------------- practices
+// How a kind of product is installed (practices/README.md), in the Practices dialog of the top bar. Kompou's own
+// practices come with it (practices/ next to the program; on macOS inside kompou-gui.app). The user's own are read
+// first and take the place of one with the same id: the files and folders they add here (kept by the host for
+// kompou and kompou-gui alike, as `kompou practices add` does) and "Kompou Practices" in their Documents folder.
+// The paths here are the host's, as it gives them: the page only shows them and hands them back.
+const practices = {
+  info: null,
+
+  init() {
+    $("#practices-button").onclick = () => this.show();
+  },
+
+  async load() {
+    try {
+      this.info = await host.call("practices");
+    } catch (e) {
+      this.info = { practices: [], problems: [{ path: "", message: String(e.message || e) }], places: [], added: [] };
+    }
+  },
+
+  async show() {
+    await this.load();
+    showModal("Practices", this.html());
+    this.bind();
+  },
+
+  originLabel(p) {
+    return { vendor: "Kompou", added: "Added by you", documents: "Your folder", environment: "KOMPOU_PRACTICE_PATH", "command line": "Command line" }[p.origin] || p.origin;
+  },
+
+  html() {
+    const { practices: list = [], problems = [], added = [], userFolder = "" } = this.info;
+    const used = list.filter(p => !p.hiddenBy);
+    const hidden = list.filter(p => p.hiddenBy);
+    const row = (p, i) =>
+      `<li class="practice${p.hiddenBy ? " hidden-practice" : ""}">` +
+      `<span class="icon" aria-hidden="true">&#xE73E;</span>` +
+      `<span class="practice-text"><span class="practice-name">${esc(p.title.en || p.id)}</span>` +
+      (p.title.ja ? `<span class="practice-sub" lang="ja">${esc(p.title.ja)}</span>` : "") +
+      `<span class="practice-sub"><span class="badge${p.vendor ? "" : " badge-user"}">${esc(this.originLabel(p))}</span> ${esc(p.id)}` +
+      (p.checkedOn ? ` · checked on ${esc(p.checkedOn)}` : "") +
+      `</span>` +
+      `<span class="practice-path" title="${esc(p.path)}">${esc(p.path)}</span>` +
+      (p.hiddenBy ? `<span class="practice-sub">Not used: ${esc(p.hiddenBy)} has the same id and comes first.</span>` : "") +
+      `</span><button class="subtle" data-reveal="${i}" title="Show the file in Explorer">Show</button></li>`;
+    const index = p => list.indexOf(p);
+    let html =
+      `<p class="question">A practice says how a kind of product is installed — the folders, the files and what to check — ` +
+      `with the documents it comes from. Kompou's own come with it; yours are read first and take the place of one with the same id.</p>`;
+    html += used.length
+      ? `<ul class="practice-list">${used.map(p => row(p, index(p))).join("")}</ul>`
+      : `<p class="hint">No practices were found.</p>`;
+    if (hidden.length) html += `<h3>Not used</h3><ul class="practice-list">${hidden.map(p => row(p, index(p))).join("")}</ul>`;
+    if (problems.length)
+      html +=
+        `<h3>Not read</h3><ul class="practice-problems">` +
+        problems.map(p => `<li><span class="icon" aria-hidden="true">&#xE7BA;</span><span><code>${esc(p.path)}</code>: ${esc(p.message)}</span></li>`).join("") +
+        `</ul>`;
+    html += `<h3>Your practices</h3>`;
+    html += userFolder
+      ? `<p class="hint">Put practice files (<code>&lt;id&gt;.json</code>) in <code>${esc(userFolder)}</code>, or add files and folders from anywhere.</p>`
+      : `<p class="hint">Add practice files (<code>&lt;id&gt;.json</code>) or folders of them.</p>`;
+    if (added.length)
+      html +=
+        `<ul class="practice-paths">` +
+        added.map((p, i) => `<li><code title="${esc(p)}">${esc(p)}</code><button class="subtle" data-remove="${i}" title="Stop using this path (the files stay)">Remove</button></li>`).join("") +
+        `</ul>`;
+    html +=
+      `<div class="dialog-commands">` +
+      (userFolder ? `<button data-command="folder" title="${esc(userFolder)}">Open my folder</button>` : "") +
+      `<button data-command="add-folder">Add a folder…</button><button class="primary" data-command="add-file">Add a practice…</button></div>`;
+    return html;
+  },
+
+  bind() {
+    const body = $("#modal-body");
+    for (const b of $$("button[data-reveal]", body)) b.onclick = () => host.call("reveal", this.info.practices[+b.dataset.reveal].path);
+    for (const b of $$("button[data-remove]", body)) b.onclick = () => this.change("remove", this.info.added[+b.dataset.remove]);
+    for (const b of $$("button[data-command]", body))
+      b.onclick = async () => {
+        const c = b.dataset.command;
+        if (c === "folder") {
+          const r = await host.call("openPracticesFolder");
+          if (r.error) toast(r.error, 8000);
+          return this.refresh();
+        }
+        const kind = c === "add-folder" ? "folder" : "practice";
+        const r = await host.job("pickFile", kind, settings.get("folder.practice", "") || this.info.userFolder || "", []);
+        if (!r.path) return;
+        settings.set("folder.practice", kind === "folder" ? r.path : r.path.replace(/[\\/][^\\/]*$/, ""));
+        await this.change("add", r.path);
+      };
+  },
+
+  async change(action, path) {
+    const r = await host.call("practicePath", action, path);
+    if (r.error) toast(r.error, 8000);
+    await this.refresh();
+  },
+
+  async refresh() {
+    if ($("#modal").hidden) return;
+    const scroll = $("#modal-body").scrollTop;
+    await this.load();
+    $("#modal-body").innerHTML = this.html();
+    $("#modal-body").scrollTop = scroll;
+    this.bind();
+  },
+};
+
 // --------------------------------------------------------------------- app
 const App = {
   views: {},
@@ -440,6 +551,7 @@ const App = {
 
     for (const v of Object.values(this.views)) await v.init?.();
     await examples.init();
+    practices.init();
     // The start-up path picks the mode; a folder, a file that is gone or one of another kind leaves the last mode.
     const initial = this.info.initialPath;
     if (!(initial && fileKind(initial))) this.setMode(settings.get("mode", "editor"));

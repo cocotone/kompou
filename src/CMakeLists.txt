@@ -26,6 +26,7 @@ add_library(kompou_lib STATIC
     msi/Inspect.cpp
     msi/Import.cpp
     pipeline/BuildPipeline.cpp
+    practice/Practices.cpp
     sign/Config.cpp
     sign/Detect.cpp
     sign/Glob.cpp
@@ -69,7 +70,7 @@ endforeach()
 set(rc_file "${CMAKE_CURRENT_BINARY_DIR}/kompou_$<CONFIG>.rc")
 file(GENERATE OUTPUT "${rc_file}" CONTENT "${rc_content}")
 
-add_executable(kompou cli/main.cpp cli/Commands.cpp cli/BuildCommand.cpp cli/InitCommand.cpp cli/SignCommand.cpp "${rc_file}")
+add_executable(kompou cli/main.cpp cli/Commands.cpp cli/BuildCommand.cpp cli/InitCommand.cpp cli/SignCommand.cpp cli/PracticesCommand.cpp "${rc_file}")
 target_link_libraries(kompou PRIVATE kompou_lib)
 
 # `kompou init` writes a package.json that pins the esbuild version this repository builds and tests

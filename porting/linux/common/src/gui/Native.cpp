@@ -200,9 +200,13 @@ std::optional<std::string> showOpenDialog(void* owner, FileDialogKind kind, cons
                                           const std::vector<std::string>& places) {
     const char* title = kind == FileDialogKind::Definition ? "Open a package definition"
                         : kind == FileDialogKind::Package  ? "Open a Windows Installer package"
+                        : kind == FileDialogKind::Practice ? "Add a practice"
+                        : kind == FileDialogKind::Folder   ? "Add a folder of practices"
                                                            : "Choose a file";
-    GtkFileChooserNative* dialog = gtk_file_chooser_native_new(title, owner ? GTK_WINDOW(owner) : nullptr,
-                                                               GTK_FILE_CHOOSER_ACTION_OPEN, "_Open", "_Cancel");
+    GtkFileChooserNative* dialog = gtk_file_chooser_native_new(
+        title, owner ? GTK_WINDOW(owner) : nullptr,
+        kind == FileDialogKind::Folder ? GTK_FILE_CHOOSER_ACTION_SELECT_FOLDER : GTK_FILE_CHOOSER_ACTION_OPEN, "_Open",
+        "_Cancel");
     GtkFileChooser* chooser = GTK_FILE_CHOOSER(dialog);
     gtk_file_chooser_set_local_only(chooser, TRUE);
     auto addFilter = [&](const char* name, std::initializer_list<const char*> patterns) {
@@ -222,6 +226,10 @@ std::optional<std::string> showOpenDialog(void* owner, FileDialogKind kind, cons
             addFilter("Windows Installer packages (*.msi)", {"*.[mM][sS][iI]"});
             break;
         case FileDialogKind::AnyFile:
+        case FileDialogKind::Folder:
+            break;
+        case FileDialogKind::Practice:
+            addFilter("Practices (*.json)", {"*.[jJ][sS][oO][nN]"});
             break;
     }
     if (!initialDir.empty()) gtk_file_chooser_set_current_folder(chooser, initialDir.c_str());
@@ -237,12 +245,6 @@ std::optional<std::string> showOpenDialog(void* owner, FileDialogKind kind, cons
     }
     g_object_unref(dialog);
     return result;
-}
-
-std::string documentsFolder() {
-    const char* dir = g_get_user_special_dir(G_USER_DIRECTORY_DOCUMENTS);
-    if (!dir || !*dir) dir = g_get_home_dir();
-    return dir ? dir : "";
 }
 
 void shellOpen(const std::string& target) {

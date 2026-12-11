@@ -89,6 +89,15 @@ std::optional<std::string> showOpenDialog(void* owner, FileDialogKind kind, cons
                 break;
             case FileDialogKind::AnyFile:
                 break;
+            case FileDialogKind::Practice:
+                panel.message = @"Add a practice";
+                extensions = {"json"};
+                break;
+            case FileDialogKind::Folder:
+                panel.message = @"Add a folder of practices";
+                panel.canChooseFiles = NO;
+                panel.canChooseDirectories = YES;
+                break;
         }
         NSMutableArray<UTType*>* types = [NSMutableArray array];
         for (const char* e : extensions)
@@ -99,13 +108,6 @@ std::optional<std::string> showOpenDialog(void* owner, FileDialogKind kind, cons
         (void)owner;  // app-modal: the panel comes up over the window and blocks the page as the Windows dialog does
         if ([panel runModal] != NSModalResponseOK || !panel.URL) return std::nullopt;
         return utf8(panel.URL.path);
-    }
-}
-
-std::string documentsFolder() {
-    @autoreleasepool {
-        NSArray<NSString*>* dirs = NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, YES);
-        return utf8(dirs.firstObject ?: NSHomeDirectory());
     }
 }
 
