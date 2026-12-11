@@ -54,7 +54,19 @@
   wrap("openExternal", (original, target) => original(isUrl(target) ? target : toHost(target)));
   wrap("reveal", (original, path) => original(toHost(path)));
   wrap("openInEditor", (original, path, line) => original(toHost(path), line));
-  wrap("pickFile", (original, id, kind, initialDir) => original(id, kind, toHost(initialDir)));
+  wrap("pickFile", (original, id, kind, initialDir, places) => original(id, kind, toHost(initialDir), (places || []).map(toHost)));
+  wrap("probe", async (original, path) => {
+    const r = await original(toHost(path));
+    return Object.assign({}, r, { definition: toPage(r.definition) });
+  });
+  wrap("examples", async original => {
+    const r = await original();
+    return Object.assign({}, r, { root: toPage(r.root), workspace: toPage(r.workspace) });
+  });
+  wrap("copyExample", async (original, folder, mode) => {
+    const r = await original(folder, mode);
+    return r && r.path ? Object.assign({}, r, { path: toPage(r.path) }) : r;
+  });
   wrap("build", (original, id, request) => {
     const r = Object.assign({}, request);
     for (const k of ["entry", "output", "esbuild", "baseline"]) if (r[k]) r[k] = toHost(r[k]);
@@ -92,8 +104,13 @@
     for (const [from, to] of P.words) out = out.split(from).join(to);
     return out.replace(projectPath, (_, before, path) => before + path.replace(/\\/g, "/"));
   };
-  // The page's own words only: not the code, the package's report or the build's output.
-  const skip = el => !!el.closest?.("#code, #report-body, #diagnostics, #build-log, #modal-body");
+  // The page's own words only: not the code, the package's report or the build's output. A dialog of the page's own
+  // in the modal (the examples' question) marks its words with data-page-text.
+  const skip = el => {
+    const other = el.closest?.("#code, #report-body, #diagnostics, #build-log, #modal-body");
+    const own = el.closest?.("[data-page-text]");
+    return !!other && !(own && other.contains(own));
+  };
   const fix = node => {
     if (node.nodeType === Node.TEXT_NODE) {
       if (node.parentElement && !skip(node.parentElement)) {
@@ -136,6 +153,7 @@
     E8A7: '<path d="M7 2.5H2.5v11h11V9"/><path d="M9.5 2.5h4v4M13.5 2.5l-6 6"/>', // OpenInNewWindow
     E8D7: '<circle cx="5" cy="11" r="2.75"/><path d="M7 9l6.5-6.5M11 4.5l1.75 1.75"/>', // Permissions (a key)
     E8E5: '<path d="M1.5 3.5H6L7.5 5h7v8h-13z"/>', // OpenFile (a folder)
+    E8F1: '<path d="M2.5 2.5h3v11h-3zM6.5 2.5h3v11h-3z"/><path d="M10.4 3.4l2.4-.7l2.7 10.1l-2.4.7z"/>', // Library (books)
     E930: '<circle cx="8" cy="8" r="6.5"/><path d="M5 8.25l2 2l4-4.25"/>', // Completed
     E946: '<circle cx="8" cy="8" r="6.5"/><path d="M8 7.25v4M8 4.75v.01"/>', // Info
     EA39: '<circle cx="8" cy="8" r="6.5"/><path d="M5.75 5.75l4.5 4.5M10.25 5.75l-4.5 4.5"/>', // ErrorBadge

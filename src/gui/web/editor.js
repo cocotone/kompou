@@ -429,7 +429,7 @@
         `<button class="link" id="choose-esbuild">choose esbuild.exe…</button>, or with Node.js run <code>npm install --save-dev esbuild</code> in the project.`;
     }
     $("#choose-esbuild").onclick = async () => {
-      const r = await host.job("pickFile", "exe", "");
+      const r = await host.job("pickFile", "exe", E.esbuild ? dirname(E.esbuild) : "", []);
       if (r.path) {
         settings.set("esbuild", r.path);
         updateEsbuild();

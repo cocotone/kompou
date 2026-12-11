@@ -13,8 +13,15 @@ enum class FileDialogKind {
     AnyFile,     // anything (e.g. an esbuild executable)
 };
 
-/// Shows the standard Open dialog. Returns the chosen path (UTF-8), or nothing if cancelled.
-std::optional<std::string> showOpenDialog(void* owner, FileDialogKind kind, const std::string& initialDir);
+/// Shows the standard Open dialog in `initialDir` (a folder that exists, or empty for the system's choice). Its
+/// filter shows only the files of `kind`. `places` are folders the user worked in lately (that exist): they are added
+/// to the dialog's navigation pane where the platform lets an app do that. Returns the chosen path (UTF-8), or
+/// nothing if cancelled.
+std::optional<std::string> showOpenDialog(void* owner, FileDialogKind kind, const std::string& initialDir,
+                                          const std::vector<std::string>& places);
+
+/// The user's Documents folder (UTF-8), else their home folder; empty if neither is known.
+std::string documentsFolder();
 
 /// Opens a URL or a document with its default program.
 void shellOpen(const std::string& target);

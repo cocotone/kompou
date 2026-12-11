@@ -17,6 +17,33 @@ You can also drop a file on the window. Ctrl+1 and Ctrl+2 switch modes, Ctrl+O o
 and Ctrl+Shift+O opens a package. Before a file is open, each mode lists the files opened last (up to
 eight definitions and eight packages); click one to open it again.
 
+**What opens.** The app opens package definitions (`.ts`, `.mts`, `.cts`, `.js`, `.mjs`, `.cjs` and
+`.json`) in the Editor and `.msi` packages in the Previewer. The Open dialogs show only these files.
+Other files, dropped or given on the command line, are refused with a message. So are the project's
+other files: `tsconfig.json`, `package.json`, `msi.d.ts`, and the `.tables.json` and `.ir.json` that a
+build writes. A dropped folder opens its `installer.ts` (or another `installer.*`, or its only
+definition). If the folder has several definitions, the Open dialog starts in it. A recent file that
+no longer exists is removed from the list when you click it.
+
+**Where the Open dialogs start.** Definitions and packages each have their own folder: the folder of
+the last file of that kind that you opened yourself (with the dialog, from the recent list, by
+dropping it, or on the command line). A package that a build opens does not count. Before there is
+one, the dialog starts at the open project or package, or at the folder of the latest recent file. If
+the folder no longer exists, the dialog starts in the nearest folder above it. On Windows (and with
+GTK's own dialog on Linux), the folders of the recent files are also listed in the dialog's navigation
+pane. The esbuild dialog starts in the folder of the esbuild in use.
+
+**Examples.** The **Examples** menu in the top bar, and the Editor's start page, list the examples
+that come with Kompou (`examples/` in the release), each with the first line of its comment. Opening
+one copies its folder to `Documents\Kompou Examples\<name>`, with the `msi.d.ts` of this version
+next to it for the copy's `tsconfig.json`, and opens the copy. The copy is yours to edit and build;
+the release's folder can be read-only and stays as it was shipped. If you copied the example before,
+the app asks whether to open that copy (with your changes) or to make a new copy (`<name> 2`, ...).
+The app finds the examples next to the program, or in a folder above it: the Windows zip and the
+Linux `tar.gz`, `kompou-gui.app/Contents/Resources` on macOS, `/usr/share/doc/kompou/examples` for the
+Debian package, and the source tree. `KOMPOU_EXAMPLES` sets another folder. Without examples, the menu
+is not shown.
+
 ![kompou-gui: the Editor with its Project, Code, Build and Diagnostics panes](images/gui.svg)
 
 The app is a separate executable from `kompou.exe`, so no console window opens. It has the same

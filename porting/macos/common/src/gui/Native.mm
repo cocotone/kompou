@@ -2,7 +2,8 @@
 // functions of gui/Native.h with AppKit, the alert of MessageBoxW (MessageBox.cpp) and the application menu.
 //
 //   Windows (gui/Native.cpp)               macOS (here)
-//   IFileOpenDialog                        NSOpenPanel
+//   IFileOpenDialog                        NSOpenPanel (no recent folders in its sidebar: macOS has no API for it)
+//   the Documents known folder             NSDocumentDirectory
 //   ShellExecuteW "open"                   NSWorkspace (the default application of the file or URL)
 //   explorer.exe /select                   Finder, the file selected (activateFileViewerSelectingURLs)
 //   code.cmd -g, the "edit" verb, Notepad  code -g (on PATH or in Visual Studio Code.app), else open -t
@@ -68,7 +69,8 @@ std::string mix(NSColor* c, double with, double amount) {
 
 } // namespace
 
-std::optional<std::string> showOpenDialog(void* owner, FileDialogKind kind, const std::string& initialDir) {
+std::optional<std::string> showOpenDialog(void* owner, FileDialogKind kind, const std::string& initialDir,
+                                          const std::vector<std::string>& places) {
     @autoreleasepool {
         NSOpenPanel* panel = [NSOpenPanel openPanel];
         panel.canChooseFiles = YES;
@@ -79,7 +81,7 @@ std::optional<std::string> showOpenDialog(void* owner, FileDialogKind kind, cons
         switch (kind) {
             case FileDialogKind::Definition:
                 panel.message = @"Open a package definition";
-                extensions = {"ts", "mts", "js", "mjs", "json"};
+                extensions = {"ts", "mts", "cts", "js", "mjs", "cjs", "json"};
                 break;
             case FileDialogKind::Package:
                 panel.message = @"Open a Windows Installer package";
@@ -93,9 +95,17 @@ std::optional<std::string> showOpenDialog(void* owner, FileDialogKind kind, cons
             if (UTType* t = [UTType typeWithFilenameExtension:@(e)]) [types addObject:t];
         if (types.count) panel.allowedContentTypes = types;
         if (!initialDir.empty()) panel.directoryURL = [NSURL fileURLWithPath:ns(initialDir) isDirectory:YES];
+        (void)places;  // NSOpenPanel has no API for the sidebar: the panel's own Recents covers it
         (void)owner;  // app-modal: the panel comes up over the window and blocks the page as the Windows dialog does
         if ([panel runModal] != NSModalResponseOK || !panel.URL) return std::nullopt;
         return utf8(panel.URL.path);
+    }
+}
+
+std::string documentsFolder() {
+    @autoreleasepool {
+        NSArray<NSString*>* dirs = NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, YES);
+        return utf8(dirs.firstObject ?: NSHomeDirectory());
     }
 }
 

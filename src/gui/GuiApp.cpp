@@ -2,6 +2,7 @@
 
 #include "core/Diagnostics.h"
 #include "core/JsonWriter.h"
+#include "core/Process.h"
 #include "core/Text.h"
 #include "frontend/Frontend.h"
 #include "gui/Native.h"
@@ -45,6 +46,9 @@ extern const unsigned char kompou_gui_editor_js[];
 extern const unsigned long long kompou_gui_editor_js_size;
 extern const unsigned char kompou_gui_previewer_js[];
 extern const unsigned long long kompou_gui_previewer_js_size;
+// types/msi.d.ts (kompou_lib), written next to the copies of the examples.
+extern const unsigned char kompou_types_dts[];
+extern const unsigned long long kompou_types_dts_size;
 
 namespace fs = std::filesystem;
 using choc::value::Value;
@@ -152,6 +156,156 @@ bool isDefinitionFile(const fs::path& p) {
     for (auto ext : {".ts", ".mts", ".cts", ".js", ".mjs", ".cjs"})
         if (endsWith(name, ext)) return true;
     return false;
+}
+
+/// The nearest folder of `dir` that exists: the folder itself, else its parent, and so on. Empty if none does.
+std::string existingFolder(const std::string& dir) {
+    if (dir.empty()) return {};
+    std::error_code ec;
+    for (fs::path p = fs::u8path(dir); !p.empty(); p = p.parent_path()) {
+        if (fs::is_directory(p, ec)) return p.u8string();
+        if (p.parent_path() == p) break;
+    }
+    return {};
+}
+
+/// The definition a folder stands for: its installer.ts (what `kompou build` takes there) or another installer.*,
+/// else its one definition file. Empty if it has none or several.
+std::string definitionInFolder(const fs::path& dir) {
+    std::error_code ec;
+    for (auto name : {"installer.ts", "installer.mts", "installer.cts", "installer.js", "installer.mjs", "installer.cjs",
+                      "installer.json"})
+        if (fs::is_regular_file(dir / name, ec)) return (dir / name).u8string();
+    std::string only;
+    for (auto it = fs::directory_iterator(dir, fs::directory_options::skip_permission_denied, ec);
+         it != fs::directory_iterator(); it.increment(ec)) {
+        if (ec) break;
+        if (!it->is_regular_file(ec) || !isDefinitionFile(it->path())) continue;
+        if (!only.empty()) return {};
+        only = it->path().u8string();
+    }
+    return only;
+}
+
+// ---- the examples of the release (examples/), opened from a copy in the user's Documents folder
+
+/// Whether `dir` is the examples folder of a release or of the source tree: next to it is the msi.d.ts its
+/// tsconfig.json files refer to (../../msi.d.ts in a release, ../../types/msi.d.ts in the source tree).
+bool isExamplesFolder(const fs::path& dir) {
+    std::error_code ec;
+    if (!fs::is_directory(dir, ec)) return false;
+    return fs::is_regular_file(dir.parent_path() / "msi.d.ts", ec) ||
+           fs::is_regular_file(dir.parent_path() / "types" / "msi.d.ts", ec);
+}
+
+/// The examples folder: KOMPOU_EXAMPLES, else examples/ next to the program or a folder above it, which finds
+///   the Windows zip and the Linux tar.gz   <package>/examples (the program in <package> or <package>/bin)
+///   kompou-gui.app (macOS)                Contents/Resources/examples (package.mjs copies them in)
+///   the Debian package                    /usr/share/doc/kompou/examples (the program in /usr/lib/kompou)
+///   a build of the source tree            <source>/examples
+fs::path findExamplesFolder() {
+    if (const char* env = std::getenv("KOMPOU_EXAMPLES"); env && *env) {
+        fs::path p = fs::u8path(env);
+        std::error_code ec;
+        return fs::is_directory(p, ec) ? p : fs::path();
+    }
+    fs::path dir = fs::u8path(executableDir());
+    for (int up = 0; up < 6 && !dir.empty(); ++up) {
+        for (const fs::path& c : {dir / "examples", dir / "Resources" / "examples", dir / "share" / "doc" / "kompou" / "examples"})
+            if (isExamplesFolder(c)) return c;
+        if (dir.parent_path() == dir) break;
+        dir = dir.parent_path();
+    }
+    return {};
+}
+
+/// Where examples are copied to: "Kompou Examples" in the user's Documents folder.
+fs::path examplesWorkspace() {
+    std::string docs = documentsFolder();
+    return docs.empty() ? fs::path() : fs::u8path(docs) / "Kompou Examples";
+}
+
+/// The first paragraph of the comment at the top of a definition, as one line: what the example shows. It stops at
+/// an empty comment line and at an indented one (a command such as "//   kompou build ...").
+std::string leadingComment(const fs::path& file) {
+    std::ifstream f(file, std::ios::binary);
+    std::string line, out;
+    for (int n = 0; n < 40 && std::getline(f, line); ++n) {
+        if (!line.empty() && line.back() == '\r') line.pop_back();
+        if (n == 0 && startsWith(line, "\xEF\xBB\xBF")) line.erase(0, 3);
+        if (startsWith(line, "//")) {
+            std::string text = line.substr(2);
+            size_t start = text.find_first_not_of(" \t");
+            if (start == std::string::npos || start > 1) {
+                if (!out.empty()) break;
+                continue;
+            }
+            // Lines of English join with a space; lines of Japanese (non-ASCII on both sides) without one.
+            bool joined = !out.empty() && (unsigned char)out.back() >= 0x80 && (unsigned char)text[start] >= 0x80;
+            out += (out.empty() || joined ? "" : " ") + text.substr(start);
+        } else if (!out.empty()) {
+            break;
+        } else if (!line.empty() && !startsWith(line, "import ")) {
+            break;
+        }
+    }
+    return out;
+}
+
+/// The definitions of one example: installer.* first, then the others by name; not the shared modules (_*.ts).
+std::vector<fs::path> exampleEntries(const fs::path& dir) {
+    std::vector<fs::path> found;
+    std::error_code ec;
+    for (auto it = fs::directory_iterator(dir, fs::directory_options::skip_permission_denied, ec);
+         it != fs::directory_iterator(); it.increment(ec)) {
+        if (ec) break;
+        auto name = it->path().filename().u8string();
+        if (it->is_regular_file(ec) && isDefinitionFile(it->path()) && !startsWith(name, "_")) found.push_back(it->path());
+    }
+    std::sort(found.begin(), found.end(), [](const fs::path& a, const fs::path& b) {
+        bool ia = startsWith(a.filename().u8string(), "installer."), ib = startsWith(b.filename().u8string(), "installer.");
+        return ia != ib ? ia : a.filename().u8string() < b.filename().u8string();
+    });
+    return found;
+}
+
+/// Copies an example's folder, without what a build left in it (packages, table dumps, logs, previews). The copies
+/// are writable whatever the originals were (a disk image, /usr/share/doc).
+void copyExampleTree(const fs::path& from, const fs::path& to) {
+    fs::create_directories(to);
+    for (auto it = fs::recursive_directory_iterator(from); it != fs::recursive_directory_iterator(); ++it) {
+        auto name = toLowerAscii(it->path().filename().u8string());
+        fs::path target = to / fs::relative(it->path(), from);
+        if (it->is_directory()) {
+            if (name == "node_modules" || startsWith(name, ".") || endsWith(name, "-preview")) {
+                it.disable_recursion_pending();
+                continue;
+            }
+            fs::create_directories(target);
+            continue;
+        }
+        if (endsWith(name, ".msi") || endsWith(name, ".tables.json") || endsWith(name, ".ir.json") || endsWith(name, ".log"))
+            continue;
+        fs::copy_file(it->path(), target, fs::copy_options::overwrite_existing);
+        fs::permissions(target, fs::perms::owner_read | fs::perms::owner_write, fs::perm_options::add);
+    }
+}
+
+/// The copy's tsconfig.json refers to the msi.d.ts of the workspace (one folder up) instead of the release's.
+void pointTsconfigAtWorkspace(const fs::path& dir) {
+    fs::path tsconfig = dir / "tsconfig.json";
+    std::error_code ec;
+    if (!fs::is_regular_file(tsconfig, ec)) return;
+    std::string text;
+    {
+        std::ifstream f(tsconfig, std::ios::binary);
+        std::stringstream ss;
+        ss << f.rdbuf();
+        text = ss.str();
+    }
+    for (std::string from : {"../../types/msi.d.ts", "../../msi.d.ts"})
+        for (size_t at; (at = text.find(from)) != std::string::npos;) text.replace(at, from.size(), "../msi.d.ts");
+    std::ofstream(tsconfig, std::ios::binary | std::ios::trunc) << text;
 }
 
 } // namespace
@@ -367,6 +521,95 @@ struct App::Impl {
             return list;
         });
 
+        // What a path is, before the page opens it: whether it exists, whether it is a folder, and for a folder the
+        // definition it stands for (definitionInFolder).
+        wv.bind("kompou_probe", [](const ValueView& args) -> Value {
+            fs::path p = fs::u8path(argString(args, 0));
+            std::error_code ec;
+            auto o = choc::value::createObject("Probe");
+            bool directory = fs::is_directory(p, ec);
+            o.addMember("exists", choc::value::createBool(directory || fs::is_regular_file(p, ec)));
+            o.addMember("directory", choc::value::createBool(directory));
+            o.addMember("definition", choc::value::createString(directory ? definitionInFolder(p) : std::string()));
+            return o;
+        });
+
+        // The examples of the release: one per folder of examples/, with its definitions and what each shows, and
+        // whether the user's Documents folder has a copy of it already.
+        wv.bind("kompou_examples", [](const ValueView&) -> Value {
+            fs::path root = findExamplesFolder(), workspace = examplesWorkspace();
+            auto o = choc::value::createObject("Examples");
+            o.addMember("root", choc::value::createString(root.u8string()));
+            o.addMember("workspace", choc::value::createString(workspace.u8string()));
+            auto items = choc::value::createEmptyArray();
+            std::vector<fs::path> folders;
+            std::error_code ec;
+            if (!root.empty())
+                for (auto it = fs::directory_iterator(root, fs::directory_options::skip_permission_denied, ec);
+                     it != fs::directory_iterator(); it.increment(ec)) {
+                    if (ec) break;
+                    if (it->is_directory(ec) && !startsWith(it->path().filename().u8string(), ".")) folders.push_back(it->path());
+                }
+            std::sort(folders.begin(), folders.end());
+            for (const auto& folder : folders) {
+                auto entries = exampleEntries(folder);
+                if (entries.empty()) continue;
+                auto item = choc::value::createObject("Example");
+                std::string name = folder.filename().u8string();
+                item.addMember("folder", choc::value::createString(name));
+                item.addMember("copied", choc::value::createBool(!workspace.empty() && fs::is_directory(workspace / fs::u8path(name), ec)));
+                auto list = choc::value::createEmptyArray();
+                for (const auto& e : entries) {
+                    auto entry = choc::value::createObject("Entry");
+                    entry.addMember("file", choc::value::createString(e.filename().u8string()));
+                    entry.addMember("description", choc::value::createString(leadingComment(e)));
+                    list.addArrayElement(entry);
+                }
+                item.addMember("entries", list);
+                items.addArrayElement(item);
+            }
+            o.addMember("items", items);
+            return o;
+        });
+
+        // Copies an example to the workspace and answers the copy's folder. With "open", an earlier copy is used as it
+        // is (the user's edits stay); with "new", a new copy is made next to it ("hello 2", "hello 3", ...). The
+        // workspace gets the msi.d.ts of this version, which the copies' tsconfig.json refer to.
+        wv.bind("kompou_copyExample", [](const ValueView& args) -> Value {
+            std::string folder = argString(args, 0), mode = argString(args, 1);
+            fs::path root = findExamplesFolder(), workspace = examplesWorkspace();
+            fs::path from = root / fs::u8path(folder);
+            std::error_code ec;
+            // One folder of examples/, by its name: nothing above it or below it.
+            if (root.empty() || folder.empty() || folder == "." || folder == ".." ||
+                folder.find_first_of("/\\:") != std::string::npos || !fs::is_directory(from, ec))
+                return error("There is no example " + folder + ".");
+            if (workspace.empty()) return error("Kompou could not find your Documents folder to copy the example to.");
+            try {
+                fs::path to = workspace / fs::u8path(folder);
+                if (mode == "new")
+                    for (int n = 2; fs::exists(to, ec); ++n) to = workspace / fs::u8path(folder + " " + std::to_string(n));
+                if (!fs::exists(to, ec)) {
+                    copyExampleTree(from, to);
+                    pointTsconfigAtWorkspace(to);
+                }
+                std::string dts(reinterpret_cast<const char*>(kompou_types_dts), size_t(kompou_types_dts_size));
+                fs::path dtsPath = workspace / "msi.d.ts";
+                std::string current;
+                if (std::ifstream f(dtsPath, std::ios::binary); f) {
+                    std::stringstream ss;
+                    ss << f.rdbuf();
+                    current = ss.str();
+                }
+                if (current != dts) std::ofstream(dtsPath, std::ios::binary | std::ios::trunc) << dts;
+                auto o = choc::value::createObject("Copied");
+                o.addMember("path", choc::value::createString(to.u8string()));
+                return o;
+            } catch (const std::exception& e) {
+                return error("The example could not be copied to " + workspace.u8string() + ": " + e.what());
+            }
+        });
+
         wv.bind("kompou_findEsbuild", [](const ValueView& args) -> Value {
             std::string entry = argString(args, 0), explicitPath = argString(args, 1);
             std::string dir = entry.empty() ? std::string() : fs::u8path(entry).parent_path().u8string();
@@ -390,11 +633,21 @@ struct App::Impl {
 
         wv.bind("kompou_pickFile", [this](const ValueView& args) -> Value {
             int64_t id = argInt(args, 0);
-            std::string kind = argString(args, 1), initialDir = argString(args, 2);
+            std::string kind = argString(args, 1), initialDir = existingFolder(argString(args, 2));
+            // The page's recent folders that still exist, each once, in its order.
+            std::vector<std::string> places;
+            if (args.isArray() && args.size() > 3 && args[3].isArray())
+                for (uint32_t i = 0; i < args[3].size() && places.size() < 6; ++i) {
+                    std::error_code ec;
+                    if (!args[3][i].isString()) continue;
+                    std::string p(args[3][i].getString());
+                    if (fs::is_directory(fs::u8path(p), ec) && std::find(places.begin(), places.end(), p) == places.end())
+                        places.push_back(p);
+                }
             // Show the dialog after this call returns (no modal loop inside a WebView2 event).
-            choc::messageloop::postMessage([this, id, kind, initialDir] {
+            choc::messageloop::postMessage([this, id, kind, initialDir, places] {
                 auto k = kind == "msi" ? FileDialogKind::Package : kind == "exe" ? FileDialogKind::AnyFile : FileDialogKind::Definition;
-                auto path = showOpenDialog(window->getWindowHandle(), k, initialDir);
+                auto path = showOpenDialog(window->getWindowHandle(), k, initialDir, places);
                 JsonWriter w;
                 w.beginObject().key("path");
                 if (path) w.value(*path);

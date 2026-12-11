@@ -14,6 +14,7 @@
 //   lib/                             gnome: the shared libraries kompou loads (LGPL: replaceable)
 //   kompou-gui.app                    macOS: the GUI, with its own Contents/MacOS/esbuild (kompou-gui looks for esbuild
 //                                    next to itself, and the app is used on its own, e.g. moved to /Applications)
+//                                    and its own Contents/Resources/examples and msi.d.ts (its Examples menu)
 //   bin/kompou-gui, share/           Linux (-gui): the GUI, which links the distribution's GTK 3 and WebKitGTK 4.1, and
 //                                    its desktop file and icons (share/applications, share/icons/hicolor)
 //   msi.d.ts, LICENSE, README.md, docs/, examples/   as in the Windows zip (each examples/*/tsconfig.json refers to
@@ -182,6 +183,14 @@ for (const dir of readdirSync(join(stage, "examples"))) {
 }
 // Windows' batch files of the examples do not run here.
 for (const f of readdirSync(join(stage, "examples"))) if (f.endsWith(".bat")) rmSync(join(stage, "examples", f));
+// macOS: kompou-gui lists the examples in its Examples menu and is often used on its own (moved to /Applications), so
+// the app has them too, with the msi.d.ts beside them as at the package's root: Contents/Resources/examples and
+// Contents/Resources/msi.d.ts. Before signing: the signature seals them with the rest of the bundle.
+if (gui && m.os === "macos") {
+  const resources = join(app, "Contents", "Resources");
+  cpSync(join(stage, "examples"), join(resources, "examples"), { recursive: true });
+  copyFileSync(join(stage, "msi.d.ts"), join(resources, "msi.d.ts"));
+}
 
 // ---- license texts and the SBOM
 const binaries = [kompou, ...(gui ? [gui] : [])];

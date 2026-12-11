@@ -90,7 +90,8 @@ ICE rules on Windows and install some of them there.
 ## kompou-gui on macOS
 
 `kompou-gui.app` is the [Editor and Previewer](gui.md) in a macOS window. It can be moved to `/Applications` on its
-own (it has its own esbuild inside).
+own (it has its own esbuild inside, and a copy of `examples/` and `msi.d.ts` in `Contents/Resources` for its
+Examples menu).
 
 ```console
 $ open kompou-gui.app --args "$PWD/installer.ts"

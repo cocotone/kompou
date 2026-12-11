@@ -6,6 +6,7 @@
 #include <windows.h>
 #include <dwmapi.h>
 #include <shellapi.h>
+#include <shlobj.h>
 #include <shobjidl.h>
 
 #include <chrono>
@@ -31,19 +32,21 @@ struct ComPtr {
 
 } // namespace
 
-std::optional<std::string> showOpenDialog(void* owner, FileDialogKind kind, const std::string& initialDir) {
+std::optional<std::string> showOpenDialog(void* owner, FileDialogKind kind, const std::string& initialDir,
+                                          const std::vector<std::string>& places) {
     ComPtr<IFileOpenDialog> dlg;
     if (FAILED(CoCreateInstance(CLSID_FileOpenDialog, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(dlg.put()))))
         return std::nullopt;
 
+    // No "All files" for definitions and packages: the page opens nothing else (app.js, fileKind).
     std::vector<COMDLG_FILTERSPEC> filters;
     switch (kind) {
         case FileDialogKind::Definition:
-            filters = {{L"Package definitions (*.ts;*.js;*.json)", L"*.ts;*.mts;*.js;*.mjs;*.json"}, {L"All files", L"*.*"}};
+            filters = {{L"Package definitions (*.ts;*.js;*.json)", L"*.ts;*.mts;*.cts;*.js;*.mjs;*.cjs;*.json"}};
             dlg->SetTitle(L"Open a package definition");
             break;
         case FileDialogKind::Package:
-            filters = {{L"Windows Installer packages (*.msi)", L"*.msi"}, {L"All files", L"*.*"}};
+            filters = {{L"Windows Installer packages (*.msi)", L"*.msi"}};
             dlg->SetTitle(L"Open a Windows Installer package");
             break;
         case FileDialogKind::AnyFile:
@@ -60,6 +63,12 @@ std::optional<std::string> showOpenDialog(void* owner, FileDialogKind kind, cons
         if (SUCCEEDED(SHCreateItemFromParsingName(widen(initialDir).c_str(), nullptr, IID_PPV_ARGS(folder.put()))))
             dlg->SetFolder(folder.p);
     }
+    // The recent folders at the top of the navigation pane, in their order (each FDAP_TOP goes above the last).
+    for (auto it = places.rbegin(); it != places.rend(); ++it) {
+        ComPtr<IShellItem> place;
+        if (SUCCEEDED(SHCreateItemFromParsingName(widen(*it).c_str(), nullptr, IID_PPV_ARGS(place.put()))))
+            dlg->AddPlace(place.p, FDAP_TOP);
+    }
     if (FAILED(dlg->Show(static_cast<HWND>(owner)))) return std::nullopt;
     ComPtr<IShellItem> item;
     if (FAILED(dlg->GetResult(item.put()))) return std::nullopt;
@@ -68,6 +77,19 @@ std::optional<std::string> showOpenDialog(void* owner, FileDialogKind kind, cons
     std::string result = narrow(path);
     CoTaskMemFree(path);
     return result;
+}
+
+std::string documentsFolder() {
+    for (const KNOWNFOLDERID* id : {&FOLDERID_Documents, &FOLDERID_Profile}) {
+        PWSTR path = nullptr;
+        if (SUCCEEDED(SHGetKnownFolderPath(*id, KF_FLAG_DEFAULT, nullptr, &path)) && path) {
+            std::string result = narrow(path);
+            CoTaskMemFree(path);
+            return result;
+        }
+        CoTaskMemFree(path);
+    }
+    return {};
 }
 
 void shellOpen(const std::string& target) {
