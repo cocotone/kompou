@@ -39,6 +39,37 @@ esbuild in the project and `npm run typecheck` runs `tsc`. An existing `package.
 it is, and init prints the `npm install --save-dev` command that adds esbuild to it. When no
 esbuild is found, init says so and prints the npm command as the next step.
 
+### init from a practice
+
+```
+kompou init [dir] --practice <id|file> [--set <parameter>=<value>]... [--lang en|ja] [--force]
+```
+
+Writes an `installer.ts` that installs your product as a practice says
+([practices.md](practices.md)), instead of the example one, with the same
+`msi.d.ts`, `tsconfig.json` and `package.json` (no `README.txt`). `--practice` takes the id of a
+practice Kompou finds (`kompou practices` lists them) or a practice file. Each `--set` answers one
+of the practice's parameters; a parameter with several values takes them separated by commas. A
+parameter that is not given takes its default; names and folders have none. When an answer is
+missing or wrong, init writes nothing, exits with code 2, and lists what is missing and every
+parameter with its values and default.
+
+```
+kompou init my-plugin --practice audio-plugin --set "vendor=My Company" --set "plugin=My Plug-in" \
+    --set formats=vst3,clap,lv2 --set scope=perUser
+```
+
+The `installer.ts` has, at its top, one constant per artifact for the path where your build puts it
+(`build/My Plug-in.vst3`, relative to the file). Put the files there, or change the paths, then
+`kompou build`. Each folder comes with the practice's facts as comments, with their sources, in
+English or in Japanese (`--lang ja`). Content such as factory presets is installed only when you set
+its constant to a folder. A per-user package gives each component in the user's profile a value under
+`HKEY_CURRENT_USER` as its key path (ICE38). A folder that the practice leaves to the user, such as
+AAX's, is entered as a Windows path below a standard folder: `%CommonProgramFiles%\...`,
+`C:\Program Files\Common Files\...` or `CommonFiles64Folder\...`. The package resolves the
+standard folder on the PC that installs it. The definition does not check your build against the
+practice's checks: they are listed at the end as comments.
+
 ## build
 
 | Option | Meaning |
@@ -318,7 +349,7 @@ kompou practices remove <file|folder>...
 ```
 
 Lists the practices: how a kind of product is installed, with the sources of each fact
-([practices/README.md](../practices/README.md)). For each practice it prints its id, its title and
+([practices.md](practices.md); the format: [practices/README.md](../practices/README.md)). For each practice it prints its id, its title and
 where it was found. Then it prints the practices that are not used, because one of yours with the same
 id comes first, and the places it searched, in order. Kompou's own practices come with it. Yours
 are read first:

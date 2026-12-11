@@ -28,6 +28,7 @@ int finishDiagnostics(const Diagnostics& d, bool json);
 
 int cmdBuild(const ParsedArgs& a);
 int cmdInit(const ParsedArgs& a);
+int cmdInitFromPractice(const std::vector<std::string>& args);
 int cmdStrings(const ParsedArgs& a);
 int cmdStage(const ParsedArgs& a);
 int cmdSign(const ParsedArgs& a);

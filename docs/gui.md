@@ -42,14 +42,23 @@ the app asks whether to open that copy (with your changes) or to make a new copy
 The app finds the examples next to the program, or in a folder above it: the Windows zip and the
 Linux `tar.gz`, `kompou-gui.app/Contents/Resources` on macOS, `/usr/share/kompou/examples` for the
 Debian package, and the source tree. `KOMPOU_EXAMPLES` sets another folder. Without examples, the menu
-is not shown.
+is not shown. What each example shows: [examples/README.md](../examples/README.md).
+
+![kompou-gui: opening an example copies it to Documents\Kompou Examples first](images/examples-workspace.svg)
 
 **Practices.** The **Practices** dialog in the top bar lists the practices: how a kind of product is
-installed, with the sources of each fact ([practices/README.md](../practices/README.md)). Kompou's own
+installed, with the sources of each fact ([practices.md](practices.md)). Kompou's own
 come with it. Yours are read first, and one with the same id is used instead of Kompou's. Add a
 practice file or a folder of them with **Add a practice…** or **Add a folder…** (the same list as
 `kompou practices add`), or put them in `Documents\Kompou Practices` (**Open my folder**). The dialog
 also lists the practices that are not used and the files it could not read, with the reason.
+**New installer…** on a practice asks its questions (the names, the formats, the scope, and a folder
+only an SDK documents when that format is chosen; a format of another platform, such as Audio Unit, is
+not offered, and the form says why) and the project folder, then writes `installer.ts`,
+`msi.d.ts` and `tsconfig.json` there, as `kompou init --practice` does, and opens the definition. It
+does not write over an `installer.ts` that is there already.
+
+![kompou-gui: Practices › New installer…, the form, and the new installer.ts in the Editor](images/gui-new-installer.svg)
 
 ![kompou-gui: the Editor with its Project, Code, Build and Diagnostics panes](images/gui.svg)
 

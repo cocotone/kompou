@@ -388,7 +388,9 @@ const practices = {
       `</span>` +
       `<span class="practice-path" title="${esc(p.path)}">${esc(p.path)}</span>` +
       (p.hiddenBy ? `<span class="practice-sub">Not used: ${esc(p.hiddenBy)} has the same id and comes first.</span>` : "") +
-      `</span><button class="subtle" data-reveal="${i}" title="Show in Explorer" data-page-text>Show</button></li>`;
+      `</span><span class="practice-commands">` +
+      (p.hiddenBy ? "" : `<button class="subtle" data-create="${i}" title="Make a new installer.ts from this practice">New installer…</button>`) +
+      `<button class="subtle" data-reveal="${i}" title="Show in Explorer" data-page-text>Show</button></span></li>`;
     const index = p => list.indexOf(p);
     let html =
       `<p class="question">A practice says how a kind of product is installed — the folders, the files and what to check — ` +
@@ -421,6 +423,7 @@ const practices = {
   bind() {
     const body = $("#modal-body");
     for (const b of $$("button[data-reveal]", body)) b.onclick = () => host.call("reveal", this.info.practices[+b.dataset.reveal].path);
+    for (const b of $$("button[data-create]", body)) b.onclick = () => practiceForm.show(this.info.practices[+b.dataset.create]);
     for (const b of $$("button[data-remove]", body)) b.onclick = () => this.change("remove", this.info.added[+b.dataset.remove]);
     for (const b of $$("button[data-command]", body))
       b.onclick = async () => {
@@ -451,6 +454,142 @@ const practices = {
     $("#modal-body").innerHTML = this.html();
     $("#modal-body").scrollTop = scroll;
     this.bind();
+  },
+};
+
+// ------------------------------------------------------- new installer from a practice
+// The practice's questions as a form (kompou_practiceForm), and a new project made from the answers
+// (kompou_createFromPractice: installer.ts, msi.d.ts, tsconfig.json), which then opens in the Editor. A question for one
+// target (the AAX folder) is shown only while that target is chosen. The paths are the host's, as the Practices
+// dialog's are.
+const practiceForm = {
+  form: null,
+  practice: null,
+
+  async show(p) {
+    const form = await host.call("practiceForm", p.path);
+    if (form.error) return toast(form.error, 8000);
+    this.form = form;
+    this.practice = p;
+    showModal(`New installer: ${p.title.en || p.id}`, this.html());
+    this.bind();
+    this.update();
+  },
+
+  html() {
+    const f = this.form;
+    const lang = settings.get("practice.lang", navigator.language?.startsWith("ja") ? "ja" : "en");
+    let h =
+      `<p class="question">Kompou writes an <code>installer.ts</code> that installs your product as this practice says, with ` +
+      `the facts it follows and their sources as comments. At its top you say where your build puts its files.</p>` +
+      `<div class="practice-form">`;
+    for (const q of f.questions) {
+      const id = `pq-${q.id}`;
+      h += `<div class="form-row" data-q="${esc(q.id)}"${q.target ? ` data-target="${esc(q.target)}"` : ""}>`;
+      h +=
+        `<label class="form-label" for="${esc(id)}">${esc(q.title.en || q.id)}` +
+        (q.title.ja ? `<span class="practice-sub" lang="ja">${esc(q.title.ja)}</span>` : "") +
+        `</label><div class="form-control">`;
+      if (q.type === "name") {
+        h += `<input type="text" id="${esc(id)}" placeholder="${esc(q.example ? "e.g. " + q.example : "")}" spellcheck="false">`;
+      } else if (q.type === "folder") {
+        h +=
+          `<input type="text" id="${esc(id)}" placeholder="%CommonProgramFiles%\\…" spellcheck="false">` +
+          `<span class="hint">Kompou does not know this folder: look it up in ` +
+          (q.sourceUrl ? `<button class="link" data-url="${esc(q.sourceUrl)}">${esc(q.sourceUrl)}</button>` : "the SDK") +
+          ` and enter it as a Windows path.</span>`;
+      } else if (q.type === "choice") {
+        h +=
+          `<select id="${esc(id)}">` +
+          q.values.map(v => `<option value="${esc(v.value)}"${q.defaults.includes(v.value) ? " selected" : ""}>${esc(v.title)}</option>`).join("") +
+          `</select>`;
+      } else if (q.type === "choices") {
+        h +=
+          `<div class="form-choices" id="${esc(id)}">` +
+          q.values
+            .map(v => `<label><input type="checkbox" value="${esc(v.value)}"${q.defaults.includes(v.value) ? " checked" : ""}>${esc(v.title)}</label>`)
+            .join("") +
+          `</div>`;
+      }
+      // The targets the practice describes but a Windows Installer package cannot install (Audio Unit: macOS only).
+      if (q.role === "targets")
+        for (const u of f.unsupported || [])
+          h += `<span class="hint">${esc(u.title)} is not offered: it is for ${esc(u.platformName ? u.platformName + " only" : "another platform")}, and this package is for Windows.</span>`;
+      if (q.note?.en)
+        h += `<span class="hint">${esc(q.note.en)}</span>` + (q.note.ja ? `<span class="hint" lang="ja">${esc(q.note.ja)}</span>` : "");
+      h += `</div></div>`;
+    }
+    h +=
+      `<div class="form-row"><label class="form-label" for="pq-folder">Project folder<span class="practice-sub">installer.ts and its files go here</span></label>` +
+      `<div class="form-control form-folder"><input type="text" id="pq-folder" placeholder="Choose a folder" spellcheck="false" value="${esc(settings.get("folder.newProject", ""))}">` +
+      `<button data-command="choose">Choose…</button></div></div>` +
+      `<div class="form-row"><label class="form-label" for="pq-lang">Comments in</label><div class="form-control">` +
+      `<select id="pq-lang"><option value="en"${lang === "en" ? " selected" : ""}>English</option><option value="ja"${lang === "ja" ? " selected" : ""}>日本語</option></select>` +
+      `</div></div></div>` +
+      `<ul class="practice-problems" id="pq-errors" hidden></ul>` +
+      `<div class="dialog-commands"><button data-command="back">Back</button><button class="primary" data-command="create">Create</button></div>`;
+    return h;
+  },
+
+  /// The element of a question's control.
+  control(q) {
+    return document.getElementById(`pq-${q.id}`);
+  },
+
+  /// The targets chosen now (from the question that chooses them), or null if the practice has none.
+  chosenTargets() {
+    const q = this.form.questions.find(x => x.role === "targets");
+    if (!q) return null;
+    const el = this.control(q);
+    if (q.type === "choice") return [el.value];
+    return $$("input:checked", el).map(i => i.value);
+  },
+
+  update() {
+    const targets = this.chosenTargets();
+    for (const row of $$("#modal-body .form-row[data-target]")) row.hidden = !!targets && !targets.includes(row.dataset.target);
+  },
+
+  answers() {
+    const out = {};
+    for (const q of this.form.questions) {
+      const el = this.control(q);
+      if (el.closest(".form-row").hidden) continue;
+      if (q.type === "choices") out[q.id] = $$("input:checked", el).map(i => i.value).join(",");
+      else if (el.value.trim()) out[q.id] = el.value.trim();
+    }
+    return out;
+  },
+
+  showErrors(errors) {
+    const list = $("#pq-errors");
+    list.innerHTML = errors.map(e => `<li><span class="icon" aria-hidden="true">&#xE7BA;</span><span>${esc(e)}</span></li>`).join("");
+    list.hidden = !errors.length;
+    if (errors.length) list.scrollIntoView({ block: "nearest" });
+  },
+
+  bind() {
+    const body = $("#modal-body");
+    body.onchange = () => this.update();
+    for (const b of $$("button[data-url]", body)) b.onclick = () => host.call("openExternal", b.dataset.url);
+    $('button[data-command="back"]', body).onclick = () => practices.show();
+    $('button[data-command="choose"]', body).onclick = async () => {
+      const input = $("#pq-folder");
+      const r = await host.job("pickFile", "folder", input.value || settings.get("folder.newProject", "") || "", []);
+      if (r.path) input.value = r.path;
+    };
+    $('button[data-command="create"]', body).onclick = async () => {
+      const folder = $("#pq-folder").value.trim();
+      const lang = $("#pq-lang").value;
+      if (!folder) return this.showErrors(["Choose the project folder."]);
+      const r = await host.call("createFromPractice", this.practice.path, this.answers(), folder, lang);
+      if (r.errors) return this.showErrors(r.errors);
+      settings.set("folder.newProject", folder);
+      settings.set("practice.lang", lang);
+      closeModal();
+      await App.openPath(r.path);
+      toast("Put the files your build makes where the paths at the top of installer.ts say, then build.", 8000);
+    };
   },
 };
 

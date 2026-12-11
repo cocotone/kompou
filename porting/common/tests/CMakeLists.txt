@@ -15,6 +15,16 @@ if(KOMPOU_NODE)
     add_test(NAME practices.check COMMAND "${KOMPOU_NODE}" "${KOMPOU_ROOT}/tools/check-practices.mjs")
 endif()
 
+# `kompou init --practice` (the root's tests/CliPractice.cmake): a definition from a practice, type-checked when
+# Node.js and TypeScript are there, and built.
+set(_practice_tsc "")
+if(KOMPOU_NODE AND EXISTS "${KOMPOU_ROOT}/node_modules/typescript/bin/tsc")
+    set(_practice_tsc -DNODE=${KOMPOU_NODE} "-DTSC=${KOMPOU_ROOT}/node_modules/typescript/bin/tsc")
+endif()
+add_test(NAME init.practice
+    COMMAND ${CMAKE_COMMAND} -DKOMPOU=$<TARGET_FILE:kompou> "-DPRACTICE=${KOMPOU_ROOT}/practices/audio-plugin.json"
+            "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/init-practice" ${_practice_tsc} -P "${KOMPOU_ROOT}/tests/CliPractice.cmake")
+
 # The Win32 compatibility layer against the behavior of the Windows API.
 add_executable(kompou_winapi_tests winapi_tests.cpp)
 target_link_libraries(kompou_winapi_tests PRIVATE kompou_winapi choc)

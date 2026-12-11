@@ -471,12 +471,24 @@ main { flex: 1; min-height: 0; position: relative; }
 .practice { display: flex; align-items: flex-start; gap: 12px; padding: 8px 12px; border-radius: var(--r-ctl); }
 .practice:hover { background: var(--subtle-hover); }
 .practice .icon { color: var(--muted); margin-top: 2px; }
-.practice button { margin-left: auto; flex: none; }
+.practice-commands { margin-left: auto; flex: none; display: flex; gap: 4px; }
 .practice-text { display: flex; flex-direction: column; min-width: 0; gap: 2px; }
 .practice-name { font-weight: 600; }
 .practice-sub { color: var(--muted); font-size: 12px; line-height: 16px; }
 .practice-path { color: var(--muted); font: 12px/16px var(--mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hidden-practice .practice-name { color: var(--muted); }
+
+/* The form of a new installer from a practice: a label column and a control column. */
+.practice-form { display: grid; grid-template-columns: minmax(160px, 220px) minmax(0, 1fr); gap: 12px 16px; max-width: 720px; margin: 0 0 16px; }
+.practice-form .form-row { display: contents; }
+.practice-form .form-row[hidden] { display: none; }
+.practice-form .form-label { display: flex; flex-direction: column; gap: 2px; padding-top: 6px; }
+.practice-form .form-control { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.practice-form .form-control .hint { color: var(--muted); }
+.practice-form .form-choices { display: flex; flex-wrap: wrap; gap: 8px 16px; padding-top: 6px; }
+.practice-form .form-folder { flex-direction: row; }
+.practice-form .form-folder input { flex: 1; min-width: 0; }
+#pq-errors { margin: 0 0 12px; }
 .badge { display: inline-block; padding: 0 6px; border-radius: 4px; background: var(--subtle-hover); color: var(--text); }
 .badge-user { background: var(--accent-soft); color: var(--accent-text); }
 .practice-problems li { display: flex; gap: 8px; padding: 4px 12px; font-size: 12px; line-height: 16px; }

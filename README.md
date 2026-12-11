@@ -83,6 +83,10 @@ ICE validation: 0 error(s), 0 warning(s)
   Previewer that shows what any `.msi` would do to this PC: files, registry, shortcuts, services,
   custom actions, sequences, dialogs and what stays after uninstall, without installing it.
   `kompou inspect` writes the same report as JSON.
+- **Examples and practices to start from.** Six complete [example projects](examples/README.md), and
+  practices: how a kind of product is installed, with the source of every fact. `kompou init --practice
+  audio-plugin` writes the `installer.ts` of an audio plug-in (VST3, CLAP, AAX, LV2) from your
+  answers ([practices](docs/practices.md)).
 
 Out of scope: bundles (bootstrappers), merge modules, patches, transforms and embedded UI handlers
 ([what to do instead](docs/cookbook.md#what-kompou-does-not-build)).
@@ -158,6 +162,7 @@ few other things differ: see [docs/platforms.md](docs/platforms.md).
 - [docs/signing.md](docs/signing.md): code signing (what is signed, signing.json, CI)
 - [docs/releasing.md](docs/releasing.md): how Kompou itself is released and signed (the release workflows and their secrets)
 - [docs/gui.md](docs/gui.md): the desktop app (Editor and Previewer)
+- [docs/practices.md](docs/practices.md): practices, and an `installer.ts` made from one (audio plug-ins, your own)
 - [docs/diagnostics.md](docs/diagnostics.md): error codes, lint rules and the ICE validation policy
 - [docs/migration.md](docs/migration.md): moving a released product from another tool to Kompou
 - [docs/compatibility.md](docs/compatibility.md): what stays compatible in 1.x and what is deprecated
@@ -168,10 +173,35 @@ few other things differ: see [docs/platforms.md](docs/platforms.md).
 - [docs/platforms.md](docs/platforms.md): Kompou on macOS and Linux, and what differs from Windows
 - [docs/llms.txt](docs/llms.txt): a compact summary for AI agents and other tools
 - [docs/samples/](docs/samples/): short, buildable samples
-- [examples/](examples/): complete sample projects, including the
+- [examples/](examples/README.md): complete sample projects and what each one shows, including the
   [dialog showcase](examples/ui-showcase/README.md)
 - [extras/sandbox-e2e](extras/sandbox-e2e/README.md): install, check and uninstall a package in Windows Sandbox
 - [extras/vcredist](extras/vcredist/README.md): find which Visual C++ runtime a program needs, and deliver it
+
+## Start from an example or a practice
+
+**Examples.** [examples/](examples/README.md) has six complete projects, from `hello` (one file) to
+`full` (most features), `localized` (one package per language) and `ui-showcase` (every dialog set).
+Build them as they are, or copy one and change it. In kompou-gui, the **Examples** menu copies one to
+`Documents\Kompou Examples` and opens it.
+
+![The examples and what each one shows](docs/images/examples-catalog.svg)
+
+**Practices.** A practice says how a kind of product is installed on Windows, with the source of every
+fact. From a practice and your answers, `kompou init --practice` writes the `installer.ts` of your
+product, with each folder and the facts behind it as comments. Kompou comes with the practice for audio
+plug-ins (VST3, CLAP, AAX, LV2), and you can add your own ([docs/practices.md](docs/practices.md)).
+
+```console
+> kompou practices
+> kompou init my-plugin --practice audio-plugin --set "vendor=My Company" --set "plugin=My Plug-in" --set formats=vst3,clap
+> cd my-plugin
+> kompou build --validate
+```
+
+In kompou-gui: **Practices** › **New installer…**.
+
+![A practice and your answers make an installer.ts; kompou build makes the package](docs/images/practices-overview.svg)
 
 ## Code signing
 

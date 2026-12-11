@@ -9,6 +9,7 @@
 #include "msi/Lower.h"
 #include "msi/Sequences.h"
 #include "msi/ShortNames.h"
+#include "practice/Generate.h"
 #include "practice/Practices.h"
 
 #include <cstdio>
@@ -640,6 +641,86 @@ TEST(practices_from_a_path_come_first) {
     CHECK(!c.places.empty() && c.places[0].origin == kompou::practice::Origin::CommandLine);
     std::error_code ec;
     fs::remove_all(dir, ec);
+}
+
+// A definition from a practice (practice/Generate.h), with Kompou's audio-plugin practice: what each parameter is for,
+// the folders of each format and scope, a folder the user enters, the names made safe for folders, and the answers
+// that are missing or wrong.
+TEST(practice_makes_a_definition) {
+    namespace practice = kompou::practice;
+    const std::string file = std::string(KOMPOU_TEST_FIXTURES) + "/../../practices/audio-plugin.json";
+    auto form = practice::readForm(file);
+    CHECK(form.error.empty());
+    std::map<std::string, std::string> roles;
+    for (const auto& q : form.questions) roles[q.id] = q.role + "/" + q.type + "/" + q.target;
+    CHECK_EQ(roles["formats"], std::string("targets/choices/"));
+    CHECK_EQ(roles["scope"], std::string("scope/choice/"));
+    CHECK_EQ(roles["archs"], std::string("archs/choices/"));
+    CHECK_EQ(roles["aaxFolder"], std::string("/folder/aax"));
+    CHECK_EQ(roles["plugin"], std::string("/name/"));
+    // A note goes with the question, in en and ja: archs warns that 32-bit hosts do not find x86 per machine.
+    for (const auto& q : form.questions)
+        if (q.id == "archs") CHECK(q.noteEn.find("x86-win") != std::string::npos && !q.noteJa.empty());
+    CHECK(practice::toJson(form).find("\"note\":{\"en\":\"x86 (x86-win)") != std::string::npos);
+    // Audio Unit is described but not offered: macOS only.
+    CHECK(form.unsupported.size() == 1 && form.unsupported[0].id == "au" && form.unsupported[0].platformName == "macOS");
+
+    auto has = [](const practice::Generated& g, const std::string& text) { return g.installerTs.find(text) != std::string::npos; };
+    auto error = [](const practice::Generated& g, const std::string& text) {
+        for (const auto& e : g.errors)
+            if (e.find(text) != std::string::npos) return true;
+        return false;
+    };
+    std::map<std::string, std::string> base = {{"vendor", "Kompou tests"}, {"plugin", "A/B: C"}};
+
+    // Per machine, the default formats (VST3, CLAP): Common Files; "/" and ":" become "_" in the names of folders and
+    // files, not in the product's name.
+    auto g = practice::generate(file, base);
+    CHECK(g.errors.empty());
+    CHECK(has(g, "Vst3Folder: { parent: \"CommonFiles64Folder\", name: \"VST3\" }"));
+    CHECK(has(g, "Vst3Bundle: { parent: \"Vst3Folder\", name: \"A_B_ C.vst3\" }"));
+    CHECK(has(g, "ClapFolder: { parent: \"CommonFiles64Folder\", name: \"CLAP\" }"));
+    CHECK(has(g, "name: \"A/B: C\","));
+    CHECK(has(g, "manufacturer: \"Kompou tests\","));
+    CHECK(has(g, "include: [\"desktop.ini\"], file: { system: true, readOnly: true, hidden: true }"));
+    CHECK(!has(g, "userKeyPaths"));
+    CHECK(!has(g, "Lv2Folder"));
+
+    // Per user: %LOCALAPPDATA%\Programs\Common, and a HKCU key path for each component.
+    auto user = base;
+    user["scope"] = "perUser";
+    g = practice::generate(file, user);
+    CHECK(g.errors.empty());
+    CHECK(has(g, "ProgramsFolder: { parent: \"LocalAppDataFolder\", name: \"Programs\" }"));
+    CHECK(has(g, "...userKeyPaths(vst3.components)"));
+    CHECK(has(g, "scope: \"perUser\""));
+
+    // AAX: the folder the user entered, below a standard folder whichever way it is written.
+    auto aax = base;
+    aax["formats"] = "aax";
+    for (const char* folder : {"%CommonProgramFiles%\\Avid\\Audio\\Plug-Ins", "C:\\Program Files\\Common Files\\Avid\\Audio\\Plug-Ins\\",
+                               "CommonFiles64Folder/Avid/Audio/Plug-Ins"}) {
+        aax["aaxFolder"] = folder;
+        g = practice::generate(file, aax);
+        CHECK(g.errors.empty());
+        CHECK(has(g, "AvidFolder: { parent: \"CommonFiles64Folder\", name: \"Avid\" }"));
+        CHECK(has(g, "AaxFolder: { parent: \"AudioFolder\", name: \"Plug-Ins\" }"));
+    }
+
+    // What is missing or wrong, all of it at once.
+    g = practice::generate(file, {{"formats", "vst3,au"}, {"color", "red"}});
+    CHECK(g.installerTs.empty());
+    CHECK(error(g, "give vendor"));
+    CHECK(error(g, "give plugin"));
+    CHECK(error(g, "au is not one of"));
+    CHECK(error(g, "no parameter color"));
+    aax.erase("aaxFolder");
+    CHECK(error(practice::generate(file, aax), "give aaxFolder"));
+    aax["aaxFolder"] = "D:\\Plug-Ins";
+    CHECK(error(practice::generate(file, aax), "below a standard folder"));
+    aax["aaxFolder"] = "%CommonProgramFiles%\\Avid";
+    aax["scope"] = "perUser";
+    CHECK(error(practice::generate(file, aax), "AAX is not installed per user"));
 }
 
 #if defined(__linux__)

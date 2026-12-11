@@ -12,7 +12,8 @@
 | [cli.md](cli.md) | `kompou` commands and options |
 | [signing.md](signing.md) | code signing: what is signed and in which order, signing.json, secrets, timestamps, signing in CI |
 | [migration.md](migration.md) | moving a product built with another tool to Kompou (`kompou import`), without breaking upgrades |
-| [gui.md](gui.md) | `kompou-gui`: the Editor (edit and build) and the Previewer (what a package does to the system) |
+| [gui.md](gui.md) | `kompou-gui`: the Editor (edit and build) and the Previewer (what a package does to the system); the Examples menu and the Practices dialog |
+| [practices.md](practices.md) | practices: how a kind of product is installed, with sources; `installer.ts` from a practice (`kompou init --practice`, **New installer…**); audio plug-ins; your own practices |
 | [diagnostics.md](diagnostics.md) | error codes, ICE validation policy, custom action lint rules |
 | [compatibility.md](compatibility.md) | what stays compatible in 1.x, deprecated names, how the API may change |
 | [security.md](security.md) | the security model: custom actions and native actions as LocalSystem, signing, license texts, pinned dependencies and the SBOM |
@@ -22,7 +23,8 @@
 | [platforms.md](platforms.md) | Kompou on macOS and Linux: packages, what differs from Windows, building from source |
 | [samples/](samples/) | short buildable samples |
 | [llms.txt](llms.txt) | compact overview for AI assistants and tools |
-| [../examples/](../examples/) | complete sample projects, with [build-all.bat](../examples/build-all.bat); the [dialog showcase](../examples/ui-showcase/README.md) |
+| [../examples/](../examples/README.md) | complete sample projects and what each one shows, with [build-all.bat](../examples/build-all.bat); the [dialog showcase](../examples/ui-showcase/README.md) |
+| [../practices/](../practices/README.md) | Kompou's practices and their format (`kompou-practice/1`) |
 | [../extras/sandbox-e2e/](../extras/sandbox-e2e/README.md) | install, check and uninstall a package in Windows Sandbox, and list what stays |
 | [../extras/vcredist/](../extras/vcredist/README.md) | which Visual C++ runtime a program needs, and five ways to deliver it |
 | [../porting/](../porting/README.md) | the macOS and Linux builds: how the Windows-only parts are replaced (in Japanese) |
@@ -58,6 +60,14 @@ The API itself is documented in [types/msi.d.ts](../types/msi.d.ts).
 | [ui-tables.svg](images/ui-tables.svg) | how the UI tables refer to each other |
 | [localization.svg](images/localization.svg) | one definition and a strings file per culture, one package per language |
 | [gui.svg](images/gui.svg) | `kompou-gui`: the Editor and the Previewer |
+| [examples-catalog.svg](images/examples-catalog.svg) | the examples and what each one shows |
+| [examples-workspace.svg](images/examples-workspace.svg) | `kompou-gui`: opening an example copies it to `Documents\Kompou Examples` |
+| [practices-overview.svg](images/practices-overview.svg) | a practice and your answers make an `installer.ts` |
+| [practices-anatomy.svg](images/practices-anatomy.svg) | the parts of a practice: sources, facts, and what refers to them |
+| [practices-search.svg](images/practices-search.svg) | where Kompou finds practices, in order |
+| [practice-installer.svg](images/practice-installer.svg) | the parts of the `installer.ts` made from a practice |
+| [gui-new-installer.svg](images/gui-new-installer.svg) | `kompou-gui`: a new installer from a practice |
+| [audio-plugin-folders.svg](images/audio-plugin-folders.svg) | where each audio plug-in format goes, per machine and per user |
 | [migration.svg](images/migration.svg) | moving a released product to Kompou: import, rebuild and diff, next release |
 | [diagnostics.svg](images/diagnostics.svg) | diagnostic codes by stage, and the parts of a diagnostic |
 | [security.svg](images/security.svg) | the security model: build time, the package, install time |

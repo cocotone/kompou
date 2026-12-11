@@ -222,6 +222,10 @@
           "target": {
             "type": "string",
             "description": "Asked only when this target is chosen."
+          },
+          "note": {
+            "$ref": "#/definitions/texts",
+            "description": "What to know before answering, shown with the question: a value with a limit, for example."
           }
         },
         "if": {
@@ -251,6 +255,16 @@
             "description": "a folder has no default and no example: no folder is given without a source"
           }
         }
+      }
+    },
+    "product": {
+      "description": "The product of a definition made from this practice (kompou init --practice, kompou-gui): its name and its manufacturer, with ${parameter} placeholders of name parameters.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "manufacturer"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "manufacturer": { "type": "string", "minLength": 1 }
       }
     },
     "folderNames": {

@@ -11,6 +11,7 @@
 #include "msi/Inspect.h"
 #include "msi/Preview.h"
 #include "pipeline/BuildPipeline.h"
+#include "practice/Generate.h"
 #include "practice/Practices.h"
 
 #include <choc/gui/choc_DesktopWindow.h>
@@ -635,6 +636,55 @@ struct App::Impl {
         });
 
         // Opens "Kompou Practices" in the user's Documents folder, made first if it is not there.
+        // The questions of a practice (practice/Generate.h): its parameters, with what each is for.
+        wv.bind("kompou_practiceForm", [](const ValueView& args) -> Value {
+            return choc::json::parse(practice::toJson(practice::readForm(argString(args, 0))));
+        });
+
+        // A new project from a practice: (practice file, { parameter: value }, folder, "en" | "ja"). Writes installer.ts
+        // (not over one that is there), the msi.d.ts of this version and a tsconfig.json, as `kompou init --practice`
+        // does, and answers { path } of the installer.ts, or { errors: [...] } for what the answers lack.
+        wv.bind("kompou_createFromPractice", [](const ValueView& args) -> Value {
+            std::string file = argString(args, 0), folder = argString(args, 2), lang = argString(args, 3);
+            std::map<std::string, std::string> answers;
+            if (args.isArray() && args.size() > 1 && args[1].isObject()) {
+                // Held in a local: a member's name points into its view's own copy of the type, which a temporary
+                // args[1] would free before the name is read.
+                auto given = args[1];
+                for (uint32_t i = 0; i < given.size(); ++i) {
+                    auto m = given.getObjectMemberAt(i);
+                    if (m.value.isString()) answers[m.name] = std::string(m.value.getString());
+                }
+            }
+            auto fail = [](const std::vector<std::string>& messages) {
+                auto o = choc::value::createObject("Failed");
+                auto list = choc::value::createEmptyArray();
+                for (const auto& m : messages) list.addArrayElement(choc::value::createString(m));
+                o.addMember("errors", list);
+                return o;
+            };
+            auto g = practice::generate(file, answers, lang);
+            if (!g.errors.empty()) return fail(g.errors);
+            if (folder.empty()) return fail({"choose the folder for the new project"});
+            fs::path dir = fs::u8path(folder), installer = dir / "installer.ts";
+            std::error_code ec;
+            if (fs::exists(installer, ec))
+                return fail({installer.u8string() + " is there already: choose an empty folder, or a new one"});
+            try {
+                fs::create_directories(dir);
+                std::ofstream(installer, std::ios::binary) << g.installerTs;
+                std::string dts(reinterpret_cast<const char*>(kompou_types_dts), size_t(kompou_types_dts_size));
+                std::ofstream(dir / "msi.d.ts", std::ios::binary | std::ios::trunc) << dts;
+                if (!fs::exists(dir / "tsconfig.json", ec)) std::ofstream(dir / "tsconfig.json", std::ios::binary) << practice::kProjectTsconfig;
+                if (!fs::is_regular_file(installer, ec)) return fail({"cannot write " + installer.u8string()});
+            } catch (const std::exception& e) {
+                return fail({std::string("cannot write the project in ") + folder + ": " + e.what()});
+            }
+            auto o = choc::value::createObject("Created");
+            o.addMember("path", choc::value::createString(installer.u8string()));
+            return o;
+        });
+
         wv.bind("kompou_openPracticesFolder", [](const ValueView&) -> Value {
             std::string folder = practice::userFolder();
             if (folder.empty()) return error("Kompou could not find your Documents folder.");

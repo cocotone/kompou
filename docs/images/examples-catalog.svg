@@ -1,0 +1,97 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 520" width="960" height="520" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="13">
+  <title>The examples that come with Kompou: what each one shows</title>
+  <style>
+    text { white-space: pre; }
+    .n { font-size: 14px; font-weight: 600; fill: #1d2733; }
+    .s { font-size: 11.5px; fill: #5b6775; }
+    .c { font-family: Consolas, 'Cascadia Mono', monospace; font-size: 11px; fill: #1d2733; }
+    .k { font-size: 11px; font-weight: 700; fill: #5b6775; letter-spacing: 0.06em; }
+    .name { font-family: Consolas, 'Cascadia Mono', monospace; font-size: 15px; font-weight: 700; fill: #1d2733; }
+    .pill { font-size: 10.5px; font-weight: 600; }
+    .card { fill: #ffffff; stroke: #c9d1da; stroke-width: 1.2; }
+    .cmd { fill: #f3f5f7; }
+  </style>
+  <rect width="960" height="520" rx="14" fill="#ffffff"/>
+  <text x="30" y="38" font-size="18" font-weight="700" fill="#1d2733">The examples</text>
+  <text class="s" x="30" y="58">examples/ in the release and in the repository. Each folder is a project: installer.ts, tsconfig.json and the files it installs.</text>
+
+  <!-- hello -->
+  <rect class="card" x="30" y="78" width="290" height="186" rx="10"/>
+  <rect x="30" y="78" width="6" height="186" rx="3" fill="#2f6fb3"/>
+  <text class="name" x="50" y="104">hello</text>
+  <rect x="230" y="90" width="76" height="20" rx="10" fill="#e7f0fa"/><text class="pill" x="241" y="104" fill="#2f6fb3">per machine</text>
+  <text class="n" x="50" y="130">The smallest useful package</text>
+  <text class="s" x="50" y="150">One file, hello.txt, into Program Files.</text>
+  <text class="s" x="50" y="168">product, directories, one component:</text>
+  <text class="s" x="50" y="186">start here to see the shape of installer.ts.</text>
+  <rect class="cmd" x="44" y="228" width="262" height="24" rx="5"/>
+  <text class="c" x="52" y="244">kompou build hello/installer.ts</text>
+
+  <!-- full -->
+  <rect class="card" x="335" y="78" width="290" height="186" rx="10"/>
+  <rect x="335" y="78" width="6" height="186" rx="3" fill="#2e8b6e"/>
+  <text class="name" x="355" y="104">full</text>
+  <rect x="547" y="90" width="64" height="20" rx="10" fill="#e3f4ee"/><text class="pill" x="558" y="104" fill="#2e8b6e">per user</text>
+  <text class="n" x="355" y="130">Most features, no admin rights</text>
+  <text class="s" x="355" y="150">Nested folders, multi-file components,</text>
+  <text class="s" x="355" y="168">registry, environment variables, a Start</text>
+  <text class="s" x="355" y="186">menu shortcut, major upgrades, raw table</text>
+  <text class="s" x="355" y="204">rows, JavaScript custom actions (ca/).</text>
+  <rect class="cmd" x="349" y="228" width="262" height="24" rx="5"/>
+  <text class="c" x="357" y="244">kompou build full/installer.ts</text>
+
+  <!-- start-menu -->
+  <rect class="card" x="640" y="78" width="290" height="186" rx="10"/>
+  <rect x="640" y="78" width="6" height="186" rx="3" fill="#2f6fb3"/>
+  <text class="name" x="660" y="104">start-menu</text>
+  <rect x="840" y="90" width="76" height="20" rx="10" fill="#e7f0fa"/><text class="pill" x="851" y="104" fill="#2f6fb3">per machine</text>
+  <text class="n" x="660" y="130">A folder in the Start menu</text>
+  <text class="s" x="660" y="150">Two shortcuts, to the program and to its</text>
+  <text class="s" x="660" y="168">README, made with shortcutComponent().</text>
+  <text class="s" x="660" y="186">Start menu (all users) › Kompou Start</text>
+  <text class="s" x="660" y="204">Menu Example › …</text>
+  <rect class="cmd" x="654" y="228" width="262" height="24" rx="5"/>
+  <text class="c" x="662" y="244">kompou build start-menu/installer.ts</text>
+
+  <!-- multi-folder -->
+  <rect class="card" x="30" y="278" width="290" height="186" rx="10"/>
+  <rect x="30" y="278" width="6" height="186" rx="3" fill="#2f6fb3"/>
+  <text class="name" x="50" y="304">multi-folder</text>
+  <rect x="230" y="290" width="76" height="20" rx="10" fill="#e7f0fa"/><text class="pill" x="241" y="304" fill="#2f6fb3">per machine</text>
+  <text class="n" x="50" y="330">Three folders and HKLM</text>
+  <text class="s" x="50" y="350">Program Files: the program</text>
+  <text class="s" x="50" y="368">Common Files: a shared library (DLL)</text>
+  <text class="s" x="50" y="386">ProgramData: data files, importDirectory()</text>
+  <text class="s" x="50" y="404">The three folders are recorded in HKLM.</text>
+  <rect class="cmd" x="44" y="428" width="262" height="24" rx="5"/>
+  <text class="c" x="52" y="444">kompou build multi-folder/installer.ts</text>
+
+  <!-- localized -->
+  <rect class="card" x="335" y="278" width="290" height="186" rx="10"/>
+  <rect x="335" y="278" width="6" height="186" rx="3" fill="#6b4fa3"/>
+  <text class="name" x="355" y="304">localized</text>
+  <rect x="525" y="290" width="86" height="20" rx="10" fill="#efeaf8"/><text class="pill" x="536" y="304" fill="#6b4fa3">3 languages</text>
+  <text class="n" x="355" y="330">One package per language</text>
+  <text class="s" x="355" y="350">Texts come from strings/&lt;culture&gt;.json</text>
+  <text class="s" x="355" y="368">through loc("Id"); the culture also sets</text>
+  <text class="s" x="355" y="386">ProductLanguage and the code page.</text>
+  <text class="s" x="355" y="404">→ installer-en-US.msi, -ja-JP, -de-DE</text>
+  <rect class="cmd" x="349" y="428" width="262" height="24" rx="5"/>
+  <text class="c" x="357" y="444">… --culture en-US,ja-JP,de-DE</text>
+
+  <!-- ui-showcase -->
+  <rect class="card" x="640" y="278" width="290" height="186" rx="10"/>
+  <rect x="640" y="278" width="6" height="186" rx="3" fill="#c8701e"/>
+  <text class="name" x="660" y="304">ui-showcase</text>
+  <rect x="830" y="290" width="86" height="20" rx="10" fill="#fdf0e2"/><text class="pill" x="841" y="304" fill="#c8701e">8 packages</text>
+  <text class="n" x="660" y="330">The installer dialogs, side by side</text>
+  <text class="s" x="660" y="350">simple · folder · features · setupType</text>
+  <text class="s" x="660" y="368">scope · japanese · branded · pages</text>
+  <text class="s" x="660" y="386">The same four features in each, so the</text>
+  <text class="s" x="660" y="404">wizards can be compared (README.md).</text>
+  <rect class="cmd" x="654" y="428" width="262" height="24" rx="5"/>
+  <text class="c" x="662" y="444">kompou preview out/simple.msi</text>
+
+  <text class="s" x="30" y="490">All at once: examples\build-all.bat in the release zip (scripts\build-examples.bat in the repository) builds every package into examples\out\.</text>
+  <text class="s" x="30" y="508">In kompou-gui, the Examples menu copies one to Documents\Kompou Examples\&lt;name&gt; and opens it.</text>
+</svg>

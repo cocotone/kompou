@@ -108,6 +108,10 @@ Key facts for writing definitions:
   productCode, upgradeCode, component guids and table keys; rows without a declarative form in `tables`). Check with
   `kompou build installer.ts -o rebuilt.msi` + `kompou diff old.msi rebuilt.msi --no-upgrade-check`. Moving a product:
   docs/migration.md (keep upgradeCode, scope and component GUIDs; drop productCode for the next version).
+- Practices (practices.md): JSON files (`kompou-practice/1`) saying how a kind of product is installed, every fact with
+  its source. `kompou practices` lists them; `kompou init <dir> --practice audio-plugin --set vendor=... --set plugin=...
+  --set formats=vst3,clap,aax,lv2 --set scope=perMachine|perUser [--set aaxFolder=...]` writes installer.ts (VST3/CLAP/
+  AAX/LV2 audio plug-ins; Audio Unit is macOS-only). Missing answers: exit 2 and a list of the parameters.
 - Test: `msiexec /i app.msi /l*v install.log` and `msiexec /x app.msi`. In a clean, disposable Windows
   (Windows 11 Pro/Enterprise/Education with Windows Sandbox): `extras\sandbox-e2e\try-sandbox-e2e.bat app.msi`
   from the release zip installs it, checks what inspect says it installs, uninstalls it and lists leftovers;
@@ -130,10 +134,12 @@ Key facts for writing definitions:
 - [Installer dialogs](ui.md): dialog sets, options, texts, preview and the UI diagnostics
 - [Localization](localization.md): one package per language, `--culture`, strings files, `loc()`, `kompou strings`
 - [Custom actions](custom-actions.md): script actions, the session API, execution modes and generated rows
-- [CLI](cli.md): build (signing, baseline), stage, sign, strings, validate, dump, diff, preview, inspect, import, init and guid
+- [CLI](cli.md): build (signing, baseline), stage, sign, strings, validate, dump, diff, preview, inspect, import, init (also from a practice), practices and guid
 - [Code signing](signing.md): what is signed and in which order, signing.json (jsign, signtool, commands; PFX, Azure Artifact Signing, SSL.com eSigner), secrets, timestamps, CI
 - [Migration](migration.md): move a product built with another tool to Kompou without breaking upgrades
-- [Desktop app](gui.md): kompou-gui Editor and Previewer
+- [Desktop app](gui.md): kompou-gui Editor and Previewer, the Examples menu and the Practices dialog
+- [Practices](practices.md): how a kind of product is installed, with sources; installer.ts from a practice (`kompou init --practice`); audio plug-ins; your own practices
+- [Practice format](../practices/README.md): the keys of `kompou-practice/1`, the search order, tools/check-practices.mjs
 - [Diagnostics](diagnostics.md): error code ranges, ICE policy and lint rules
 - [Compatibility](compatibility.md): what stays compatible in 1.x, deprecated names
 - [Security](security.md): custom actions and native actions as LocalSystem, signing, pinned dependencies, SBOM
@@ -171,3 +177,4 @@ Key facts for writing definitions:
 
 - [examples/full](../examples/full/installer.ts): a complete per-user product with every feature
 - [examples/hello](../examples/hello/installer.ts): the smallest project layout
+- [examples/](../examples/README.md): all the examples and what each one shows

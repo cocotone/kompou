@@ -1,0 +1,55 @@
+# Examples
+
+Complete projects to build, read and copy from. Each folder holds an `installer.ts`, its
+`tsconfig.json` and the files it installs. The first lines of each `installer.ts` say what it
+shows and how to build it.
+
+![The examples and what each one shows](../docs/images/examples-catalog.svg)
+
+| Example | What it shows | Scope |
+| ------- | ------------- | ----- |
+| [hello](hello/installer.ts) | the smallest useful package: one file into Program Files | per machine |
+| [full](full/installer.ts) | most features: nested folders, multi-file components, registry, environment variables, a Start menu shortcut, major upgrades, raw table rows, JavaScript custom actions | per user |
+| [start-menu](start-menu/installer.ts) | a Start menu folder with two shortcuts, to the program and to its README | per machine |
+| [multi-folder](multi-folder/installer.ts) | one package, three folders (Program Files, Common Files, ProgramData) recorded in HKLM | per machine |
+| [localized](localized/installer.ts) | one package per language from `strings/<culture>.json` and `loc()`: en-US, ja-JP, de-DE | per machine |
+| [ui-showcase](ui-showcase/README.md) | eight packages, one per dialog set and three customisations, to compare the installer dialogs | various |
+
+## Build them
+
+From the repository (after `npm ci` at its root, for esbuild) or from the release zip's folder:
+
+```console
+> kompou build examples/hello/installer.ts --validate
+> kompou build examples/localized/installer.ts --culture en-US,ja-JP,de-DE
+> kompou build examples/ui-showcase/setup-type.ts -o out/setup-type.msi
+> kompou preview out/setup-type.msi -o out/setup-type-preview
+```
+
+All at once:
+
+| Where | Command | Packages go to |
+| ----- | ------- | -------------- |
+| the release zip | `examples\build-all.bat [--validate]` | `examples\out\` |
+| the repository | `scripts\build-examples.bat [--validate]` | `examples\out\` |
+
+`--validate` runs the ICE rules on each package and needs the Windows SDK (its `MsiVal2` package).
+On macOS and Linux, build them one by one with `kompou build`; ICE validation and installing need
+Windows ([platforms.md](../docs/platforms.md)).
+
+## Open them in kompou-gui
+
+The **Examples** menu in the top bar, and the Editor's start page, list these examples. Opening one
+copies its folder to `Documents\Kompou Examples\<name>`, with the `msi.d.ts` of this version next to
+it, and opens the copy. The copy is yours to edit and build; the folder of the release can be read-only
+and stays as it was shipped. When you open an example a second time, the app asks whether to open your
+copy or to make a new one (`hello 2`, …).
+
+![kompou-gui: opening an example copies it to Documents\Kompou Examples first](../docs/images/examples-workspace.svg)
+
+## Start your own
+
+- `kompou init my-installer` writes a project like `hello` ([getting-started.md](../docs/getting-started.md)).
+- `kompou init my-plugin --practice audio-plugin --set …` writes one for a kind of product, from a
+  practice ([practices.md](../docs/practices.md)).
+- Short samples of single features are in [docs/samples](../docs/samples/).

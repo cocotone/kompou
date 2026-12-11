@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 616" width="960" height="616" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="13">
+  <title>The installer.ts made from a practice, part by part</title>
+  <style>
+    text { white-space: pre; }
+    .n { font-size: 14px; font-weight: 600; fill: #1d2733; }
+    .s { font-size: 11.5px; fill: #5b6775; }
+    .k { font-size: 11px; font-weight: 700; fill: #5b6775; letter-spacing: 0.06em; }
+    .code { font-family: Consolas, 'Cascadia Mono', monospace; font-size: 11px; fill: #1d2733; }
+    .cm { fill: #5f8a54; }
+    .str { fill: #a3502a; }
+    .kw { fill: #2f6fb3; }
+    .num { font-size: 12px; font-weight: 700; fill: #ffffff; }
+  </style>
+  <rect width="960" height="616" rx="14" fill="#ffffff"/>
+  <text x="30" y="38" font-size="18" font-weight="700" fill="#1d2733">The installer.ts made from a practice</text>
+  <text class="s" x="30" y="58">kompou init my-plugin --practice audio-plugin --set "vendor=My Company" --set "plugin=My Plug-in" (shortened)</text>
+
+  <rect x="30" y="76" width="580" height="516" rx="10" fill="#f7f8fa" stroke="#d5dbe2"/>
+  <!-- bars -->
+  <rect x="30" y="86" width="4" height="56" fill="#2f6fb3"/>
+  <rect x="30" y="152" width="4" height="72" fill="#c8701e"/>
+  <rect x="30" y="234" width="4" height="122" fill="#2e8b6e"/>
+  <rect x="30" y="366" width="4" height="40" fill="#6b4fa3"/>
+  <rect x="30" y="416" width="4" height="166" fill="#2f6fb3"/>
+
+  <g class="code">
+    <text x="46" y="100"><tspan class="kw">import</tspan> { defineProduct, importDirectory } <tspan class="kw">from</tspan> <tspan class="str">"kompou"</tspan>;</text>
+    <text x="46" y="116" class="cm">// My Plug-in, installed as the practice "audio-plugin" says: …</text>
+    <text x="46" y="132" class="cm">// Answers: vendor=My Company; plugin=My Plug-in; formats=vst3,clap; …</text>
+
+    <text x="46" y="166" class="cm">// ---- What your build makes</text>
+    <text x="46" y="182"><tspan class="kw">const</tspan> VST3_BUNDLE = <tspan class="str">"build/My Plug-in.vst3"</tspan>;</text>
+    <text x="46" y="198"><tspan class="kw">const</tspan> CLAP_FILE = <tspan class="str">"build/My Plug-in.clap"</tspan>;</text>
+    <text x="46" y="214"><tspan class="kw">const</tspan> FACTORY_PRESETS: string | undefined = <tspan class="kw">undefined</tspan>;</text>
+
+    <text x="46" y="248" class="cm">// ---- VST3: CommonFiles64Folder\VST3\My Plug-in.vst3</text>
+    <text x="46" y="264" class="cm">// - Hosts look for VST3 plug-ins in %LOCALAPPDATA%\Programs\Common\VST3</text>
+    <text x="46" y="280" class="cm">//   (this user, first), C:\Program Files\Common Files\VST3 (all users) …</text>
+    <text x="46" y="296" class="cm">//   (https://steinbergmedia.github.io/vst3_dev_portal/…)</text>
+    <text x="46" y="312"><tspan class="kw">const</tspan> vst3 = importDirectory(VST3_BUNDLE, { directory: <tspan class="str">"Vst3Bundle"</tspan>,</text>
+    <text x="46" y="328">  feature: <tspan class="str">"Vst3"</tspan>, exclude: [<tspan class="str">"desktop.ini"</tspan>, <tspan class="str">"Plugin.ico"</tspan>] });</text>
+    <text x="46" y="344" class="cm">// desktop.ini, if the bundle has it: system, readOnly, hidden</text>
+
+    <text x="46" y="380" class="cm">// ---- Before you ship</text>
+    <text x="46" y="396" class="cm">// - The VST3 bundle has its DLL for each architecture of the package …</text>
+
+    <text x="46" y="430"><tspan class="kw">export default</tspan> defineProduct({</text>
+    <text x="46" y="446">  product: { name: <tspan class="str">"My Plug-in"</tspan>, manufacturer: <tspan class="str">"My Company"</tspan>,</text>
+    <text x="46" y="462">    upgradeCode: <tspan class="str">"{4F85…}"</tspan>, scope: <tspan class="str">"perMachine"</tspan> },</text>
+    <text x="46" y="478">  directories: {</text>
+    <text x="46" y="494">    Vst3Folder: { parent: <tspan class="str">"CommonFiles64Folder"</tspan>, name: <tspan class="str">"VST3"</tspan> },</text>
+    <text x="46" y="510">    Vst3Bundle: { parent: <tspan class="str">"Vst3Folder"</tspan>, name: <tspan class="str">"My Plug-in.vst3"</tspan> }, …</text>
+    <text x="46" y="526">  features: { Vst3: { title: <tspan class="str">"VST3"</tspan> }, Clap: { title: <tspan class="str">"CLAP"</tspan> } },</text>
+    <text x="46" y="542">  components: { ...vst3.components, Clap: { directory: <tspan class="str">"ClapFolder"</tspan>,</text>
+    <text x="46" y="558">    feature: <tspan class="str">"Clap"</tspan>, file: { source: CLAP_FILE, name: <tspan class="str">"My Plug-in.clap"</tspan> } } },</text>
+    <text x="46" y="574">});</text>
+  </g>
+
+  <!-- callouts -->
+  <circle cx="652" cy="100" r="11" fill="#2f6fb3"/><text class="num" x="648" y="104">1</text>
+  <text class="n" x="672" y="104">What it is made from</text>
+  <text class="s" x="672" y="122">the practice, its date and your answers</text>
+
+  <circle cx="652" cy="166" r="11" fill="#c8701e"/><text class="num" x="648" y="170">2</text>
+  <text class="n" x="672" y="170">Where your build puts its files</text>
+  <text class="s" x="672" y="188">edit these paths (relative to installer.ts).</text>
+  <text class="s" x="672" y="204">Presets: set a folder to install them.</text>
+
+  <circle cx="652" cy="248" r="11" fill="#2e8b6e"/><text class="num" x="648" y="252">3</text>
+  <text class="n" x="672" y="252">One section per format</text>
+  <text class="s" x="672" y="270">its folder, then each fact it follows with</text>
+  <text class="s" x="672" y="286">the page it comes from. The bundle is</text>
+  <text class="s" x="672" y="302">imported as a whole; files that need</text>
+  <text class="s" x="672" y="318">attributes get them. Comments in English,</text>
+  <text class="s" x="672" y="334">or Japanese with --lang ja.</text>
+
+  <circle cx="652" cy="380" r="11" fill="#6b4fa3"/><text class="num" x="648" y="384">4</text>
+  <text class="n" x="672" y="384">Before you ship</text>
+  <text class="s" x="672" y="402">the practice's checks, to do yourself</text>
+
+  <circle cx="652" cy="430" r="11" fill="#2f6fb3"/><text class="num" x="648" y="434">5</text>
+  <text class="n" x="672" y="434">The definition</text>
+  <text class="s" x="672" y="452">a new upgradeCode (keep it), your scope,</text>
+  <text class="s" x="672" y="468">a folder per format and one feature per</text>
+  <text class="s" x="672" y="484">format. Per user, each component gets a</text>
+  <text class="s" x="672" y="500">HKEY_CURRENT_USER value as its key path.</text>
+  <text class="s" x="672" y="528">It is an ordinary definition: change</text>
+  <text class="s" x="672" y="544">anything, add shortcuts, dialogs, a license.</text>
+</svg>
