@@ -658,6 +658,10 @@ TEST(practice_makes_a_definition) {
     CHECK_EQ(roles["archs"], std::string("archs/choices/"));
     CHECK_EQ(roles["aaxFolder"], std::string("/folder/aax"));
     CHECK_EQ(roles["plugin"], std::string("/name/"));
+    // A note goes with the question, in en and ja: archs warns that 32-bit hosts do not find x86 per machine.
+    for (const auto& q : form.questions)
+        if (q.id == "archs") CHECK(q.noteEn.find("x86-win") != std::string::npos && !q.noteJa.empty());
+    CHECK(practice::toJson(form).find("\"note\":{\"en\":\"x86 (x86-win)") != std::string::npos);
     // Audio Unit is described but not offered: macOS only.
     CHECK(form.unsupported.size() == 1 && form.unsupported[0].id == "au" && form.unsupported[0].platformName == "macOS");
 

@@ -136,7 +136,7 @@ format goes to the folder that its own documentation names, for all users or for
 | `vendor` | your company, as the plug-in reports it | none |
 | `plugin` | the plug-in's name, which is also the name of its files | none |
 | `formats` | some of `vst3`, `clap`, `aax`, `lv2` | `vst3,clap` |
-| `archs` | some of `x64`, `arm64x`, `arm64ec`: the architecture folders inside a VST3 bundle | `x64` |
+| `archs` | some of `x64`, `arm64x`, `arm64ec`, `arm64`, `x86`: the architecture folders inside a VST3 bundle (per machine, 32-bit hosts do not find `x86`) | `x64` |
 | `scope` | `perMachine` or `perUser` | `perMachine` |
 | `aaxFolder` | only with `aax`: the folder of AAX plug-ins, from the AAX SDK | none |
 

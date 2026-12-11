@@ -27,6 +27,7 @@ struct Question {
     std::string example;                  // name
     std::string target;                   // asked only when this target is chosen
     std::string sourceUrl, sourceNote;    // folder: the restricted source to look the folder up in
+    std::string noteEn, noteJa;           // what to know before answering (a value with a limit), or empty
 };
 
 /// A target the practice describes that a Windows Installer package cannot install ("supported": false), such as

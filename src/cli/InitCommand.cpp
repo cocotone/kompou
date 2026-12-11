@@ -137,6 +137,7 @@ void printQuestions(const practice::Form& f) {
                 line += "\n      not " + u.id + ": " + u.title + " is for " + (u.platformName.empty() ? "another platform" : u.platformName + " only") +
                         ", not in a Windows Installer package";
         if (!q.sourceUrl.empty()) line += "\n      look it up in " + q.sourceUrl;
+        if (!q.noteEn.empty()) line += "\n      note: " + q.noteEn;
         fprintf(stderr, "%s\n", line.c_str());
     }
 }

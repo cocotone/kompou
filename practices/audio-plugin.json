@@ -131,11 +131,17 @@
       "values": [
         "x64",
         "arm64x",
-        "arm64ec"
+        "arm64ec",
+        "arm64",
+        "x86"
       ],
       "default": [
         "x64"
-      ]
+      ],
+      "note": {
+        "en": "x86 (x86-win): per machine, the bundle goes to C:\\Program Files\\Common Files\\VST3, where 32-bit hosts on 64-bit Windows do not look (theirs is C:\\Program Files (x86)\\Common Files\\VST3).",
+        "ja": "x86（x86-win）: 全ユーザー向けでは、バンドルは C:\\Program Files\\Common Files\\VST3 に入るが、64 ビット Windows の 32 ビットホストはそこを探さない（探すのは C:\\Program Files (x86)\\Common Files\\VST3）。"
+      }
     },
     "scope": {
       "type": "choice",
@@ -188,7 +194,9 @@
         "archFolders": {
           "x64": "x86_64-win",
           "arm64x": "arm64x-win",
-          "arm64ec": "arm64ec-win"
+          "arm64ec": "arm64ec-win",
+          "arm64": "arm64-win",
+          "x86": "x86-win"
         },
         "optional": [
           "Contents/Resources/moduleinfo.json",

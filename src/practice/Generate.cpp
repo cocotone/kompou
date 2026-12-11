@@ -125,6 +125,8 @@ std::vector<Question> questionsOf(const ValueView& p) {
         else q.defaults = strings(def);
         q.example = str(v, "example");
         q.target = str(v, "target");
+        q.noteEn = str(member(v, "note"), "en");
+        q.noteJa = str(member(v, "note"), "ja");
         if (std::string source = str(v, "source"); !source.empty()) {
             q.sourceUrl = str(member(sources, source.c_str()), "url");
             q.sourceNote = str(member(sources, source.c_str()), "note");
@@ -871,6 +873,7 @@ std::string toJson(const Form& f) {
         for (const auto& d : q.defaults) w.value(d);
         w.endArray();
         w.field("example", q.example).field("target", q.target).field("sourceUrl", q.sourceUrl).field("sourceNote", q.sourceNote);
+        w.key("note").beginObject().field("en", q.noteEn).field("ja", q.noteJa).endObject();
         w.endObject();
     }
     w.endArray();

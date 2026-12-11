@@ -222,6 +222,10 @@
           "target": {
             "type": "string",
             "description": "Asked only when this target is chosen."
+          },
+          "note": {
+            "$ref": "#/definitions/texts",
+            "description": "What to know before answering, shown with the question: a value with a limit, for example."
           }
         },
         "if": {

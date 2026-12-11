@@ -59,7 +59,7 @@
   <text class="s" x="212" y="447">macOS only: described in the practice, not offered for a Windows Installer package</text>
 
   <!-- notes -->
-  <text class="s" x="30" y="490">Inside a VST3 bundle: Contents\x86_64-win\&lt;plugin&gt;.vst3 (x64), arm64x-win, arm64ec-win; Contents\Resources\moduleinfo.json;</text>
+  <text class="s" x="30" y="490">Inside a VST3 bundle: Contents\x86_64-win\&lt;plugin&gt;.vst3 (x64), arm64x-win, arm64ec-win, arm64-win, x86-win; Contents\Resources\moduleinfo.json;</text>
   <text class="s" x="30" y="506">desktop.ini (system, read-only, hidden) and Plugin.ico (read-only, hidden) give the folder its icon. In folder names, "\*?/:&lt;&gt;| become _.</text>
   <text class="s" x="30" y="522">Per user, each component's key path is a value under HKEY_CURRENT_USER (ICE38). The VC++ runtime: link it statically, or check for it.</text>
 </svg>

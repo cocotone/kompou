@@ -515,6 +515,8 @@ const practiceForm = {
       if (q.role === "targets")
         for (const u of f.unsupported || [])
           h += `<span class="hint">${esc(u.title)} is not offered: it is for ${esc(u.platformName ? u.platformName + " only" : "another platform")}, and this package is for Windows.</span>`;
+      if (q.note?.en)
+        h += `<span class="hint">${esc(q.note.en)}</span>` + (q.note.ja ? `<span class="hint" lang="ja">${esc(q.note.ja)}</span>` : "");
       h += `</div></div>`;
     }
     h +=
