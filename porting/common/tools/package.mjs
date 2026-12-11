@@ -229,6 +229,7 @@ if (m.os === "macos") {
   }
   // 2. The disk image, of the signed (and stapled) stage; signed itself, then notarized and stapled.
   makeDmg(join(out, archive));
+  if (args.sign) verifyDmgCode(join(out, archive));
   if (args.sign && args.sign !== "-") run("codesign", ["--force", "--sign", args.sign, "--timestamp", join(out, archive)], loud);
   if (args.notarize) {
     run("xcrun", ["notarytool", "submit", join(out, archive), ...notaryCredentials(), "--wait", "--timeout", "1h"], loud);
@@ -267,6 +268,45 @@ function makeDmg(dmg) {
   }
   renameSync(join(volume, name), stage);
   rmSync(volume, { recursive: true, force: true });
+}
+
+// The code as the disk image holds it must verify as sign.sh verified it in the stage, before the image goes to the
+// notary service (minutes, and a rejection says only "The signature of the binary is invalid"). The file system of the
+// image can change what a signature seals: HFS+ stored the names of the files in kompou-gui.app decomposed (NFD), which
+// broke the app's signature in the image while the stage's verified. Mounted read-only, without a Finder window.
+function verifyDmgCode(dmg) {
+  const mount = join(out, `${name}.dmg-verify`);
+  rmSync(mount, { recursive: true, force: true });
+  mkdirSync(mount);
+  run("hdiutil", ["attach", "-quiet", "-nobrowse", "-readonly", "-noautoopen", "-mountpoint", mount, dmg]);
+  const failed = [];
+  try {
+    const root = join(mount, name);
+    const app = join(root, "kompou-gui.app");
+    const libs = (dir) => (existsSync(dir) ? readdirSync(dir).filter((f) => f.endsWith(".dylib")).map((f) => join(dir, f)) : []);
+    const code = [...libs(join(root, "lib")), join(root, "bin", "esbuild"), join(root, "bin", "kompou")].filter((f) => existsSync(f));
+    for (const file of [...code, ...(existsSync(app) ? [app] : [])]) {
+      try {
+        execFileSync("codesign", ["--verify", "--strict", ...(file === app ? ["--deep"] : []), file], { stdio: ["ignore", "ignore", "pipe"] });
+      } catch (e) {
+        const why = String(e.stderr || e.message).trim().replaceAll(`${root}/`, "").replaceAll("\n", "\n    ");
+        failed.push(`  ${relative(root, file)}: ${why}`);
+      }
+    }
+  } finally {
+    try {
+      execFileSync("hdiutil", ["detach", "-quiet", mount], { stdio: "ignore" });
+    } catch {
+      execFileSync("hdiutil", ["detach", "-quiet", "-force", mount], { stdio: "ignore" });
+    }
+    rmSync(mount, { recursive: true, force: true });
+  }
+  if (failed.length) {
+    rmSync(dmg, { force: true });  // not to be published by mistake
+    fail(`the code in ${basename(dmg)} does not verify, although it did in the stage (sign.sh):\n${failed.join("\n")}\n` +
+      "Look for what the image's file system changes: the names of files (normalization, case) or their attributes.");
+  }
+  console.log(`package: the code in ${basename(dmg)} verifies`);
 }
 
 // notarytool's credentials, from the first of: a keychain profile, an App Store Connect API key, an Apple ID with an
