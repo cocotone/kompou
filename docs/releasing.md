@@ -10,7 +10,7 @@ to the workflows. To make the same packages on your own machine, see
 - [How signing works](#how-signing-works)
 - [Without secrets](#without-secrets)
 - [Setting a secret](#setting-a-secret)
-- [Windows: KOMPOU_WINDOWS_*](#windows-kompou_windows_)
+- [Windows: Azure Artifact Signing or KOMPOU_WINDOWS_*](#windows-azure-artifact-signing-or-kompou_windows_)
 - [macOS: KOMPOU_MACOS_* and KOMPOU_NOTARY_*](#macos-kompou_macos_-and-kompou_notary_)
 - [Linux: KOMPOU_GPG_*](#linux-kompou_gpg_)
 - [How the secrets are handled](#how-the-secrets-are-handled)
@@ -115,13 +115,14 @@ Each workflow signs with what is set, and goes on without what is not:
 
 | Not set | Result |
 | ------- | ------ |
-| `KOMPOU_WINDOWS_CERTIFICATE` | the zips are made unsigned (Windows has no ad hoc signature): a warning. SmartScreen shows "Unknown publisher" |
+| the Azure Artifact Signing set and `KOMPOU_WINDOWS_CERTIFICATE` | the zips are made unsigned (Windows has no ad hoc signature): a warning. SmartScreen shows "Unknown publisher" |
 | `KOMPOU_MACOS_CERTIFICATE` | signed ad hoc, not notarized: a warning. macOS asks before opening a downloaded copy ([platforms.md](platforms.md)) |
 | the notarization secrets (with the certificate) | signed with the Developer ID, not notarized: a warning |
 | `KOMPOU_GPG_PRIVATE_KEY` | no `.asc` signatures: a warning |
 
 Half a set is an error, not a quiet fallback. This covers a certificate without its password or its
-identity, and half of a notarization pair: the run stops and names the missing secret.
+identity, half of a notarization pair, and part of the Azure Artifact Signing set: the run stops and
+names the missing secret or variable. Both Windows sets at once is an error too.
 
 ## Setting a secret
 
@@ -153,26 +154,90 @@ To require an approval before a workflow may use the secrets, put them in an env
 → Environments → New environment, with required reviewers) and add `environment: <name>` to the job
 that signs. The workflows do not name an environment, so repository secrets work as they are.
 
-## Windows: KOMPOU_WINDOWS_*
+## Windows: Azure Artifact Signing or KOMPOU_WINDOWS_*
+
+release-windows.yml signs with one of two sets: Azure Artifact Signing, or a `.pfx` file. Either way,
+the job writes a `.secrets/workflow.json` and runs `scripts\workflow-windows.bat --skip build`. That
+signs `kompou.exe` and `kompou-gui.exe` with signtool (SHA-256, with an RFC 3161 time stamp) and
+checks that the signatures in the zips are valid and trusted on the runner.
+
+Since June 2023, publicly trusted code signing certificates must keep their key in hardware (a token
+or a cloud HSM), so a new certificate usually cannot be exported as a `.pfx`. Such a certificate is
+used through its vendor's signing service. The workflow supports Azure Artifact Signing. For another
+service (SSL.com eSigner, DigiCert KeyLocker, ...), the *Signing certificate* step would write that
+service's `signtoolArgs` in the same way, after a login step for the service.
+[signing.md](signing.md#azure-artifact-signing) describes the services.
+
+### Azure Artifact Signing
+
+[Azure Artifact Signing](https://learn.microsoft.com/azure/artifact-signing/) (formerly Trusted
+Signing) keeps the key in Azure. The job signs in to Azure with GitHub's OpenID Connect token, so no
+key, password or client secret is stored in GitHub.
+
+| Variable (not secret) | Value |
+| --------------------- | ----- |
+| `KOMPOU_AZURE_SIGNING_ENDPOINT` | the account's region endpoint, e.g. `https://weu.codesigning.azure.net` (the account's *Overview* page shows it as *Account URI*) |
+| `KOMPOU_AZURE_SIGNING_ACCOUNT` | the Artifact Signing account name |
+| `KOMPOU_AZURE_SIGNING_PROFILE` | the certificate profile name |
+
+| Secret | Value |
+| ------ | ----- |
+| `KOMPOU_AZURE_CLIENT_ID` | the application (client) ID of the Entra ID app registration (or the managed identity) that signs |
+| `KOMPOU_AZURE_TENANT_ID` | the directory (tenant) ID |
+| `KOMPOU_AZURE_SUBSCRIPTION_ID` | the subscription that holds the Artifact Signing account |
+
+In Azure, once:
+
+1. **The identity.** Make an app registration in Entra ID (or a user-assigned managed identity).
+   Under *Certificates & secrets → Federated credentials* (for a managed identity, *Federated
+   credentials*), add a credential for GitHub Actions:
+   - Issuer: `https://token.actions.githubusercontent.com`
+   - Subject: `repo:<owner>/<repository>:ref:refs/heads/main`. The workflow runs only from main. If you
+     add `environment: <name>` to the job (see [Setting a secret](#setting-a-secret)), the subject is
+     `repo:<owner>/<repository>:environment:<name>` instead.
+   - Audience: `api://AzureADTokenExchange`
+2. **The role.** On the certificate profile (or the account), give that identity the role
+   *Artifact Signing Certificate Profile Signer* (named *Trusted Signing Certificate Profile Signer*
+   before the rename). The identity can then sign with that profile and do nothing else.
+
+```console
+$ gh variable set KOMPOU_AZURE_SIGNING_ENDPOINT --body https://weu.codesigning.azure.net
+$ gh variable set KOMPOU_AZURE_SIGNING_ACCOUNT --body contoso-signing
+$ gh variable set KOMPOU_AZURE_SIGNING_PROFILE --body contoso-public
+$ gh secret set KOMPOU_AZURE_CLIENT_ID
+$ gh secret set KOMPOU_AZURE_TENANT_ID
+$ gh secret set KOMPOU_AZURE_SUBSCRIPTION_ID
+```
+
+The job then does the following:
+
+- It downloads Microsoft's dlib, the NuGet package Microsoft.ArtifactSigning.Client, which is pinned
+  by version and SHA-256 in the workflow. It writes the dlib's metadata file (endpoint, account,
+  profile) to `.secrets/`. The settings give signtool `/dlib` and `/dmdf` through `signtoolArgs`, and
+  the time stamp server `http://timestamp.acs.microsoft.com`.
+- It installs the .NET 10 runtime, which the dlib needs (`actions/setup-dotnet`).
+- It signs in with `azure/login`. The job's `id-token: write` permission lets it ask GitHub for the
+  OpenID Connect token. The metadata file excludes the other credentials that `DefaultAzureCredential`
+  would try, so the dlib uses only this Azure CLI sign-in.
+
+Artifact Signing certificates are valid for three days, and a new one is made as they expire. The
+time stamp keeps a signature valid after its certificate has expired. To update the dlib, change
+`$version` and `$sha256` in the *Signing certificate* step. The SHA-256 is that of the `.nupkg` file
+from `https://api.nuget.org/v3-flatcontainer/microsoft.artifactsigning.client/<version>/microsoft.artifactsigning.client.<version>.nupkg`.
+
+To try it locally, run `az login` and use the same `signtoolArgs` in your own `.secrets/workflow.json`
+([build.md](build.md#local-signed-releases)).
+
+### A .pfx file: KOMPOU_WINDOWS_*
 
 | Secret | Value |
 | ------ | ----- |
 | `KOMPOU_WINDOWS_CERTIFICATE` | the code signing certificate with its private key, a `.pfx` (PKCS #12) file, base64 |
 | `KOMPOU_WINDOWS_CERTIFICATE_PASSWORD` | the `.pfx` password (leave it out for a `.pfx` without one) |
 
-The job writes the `.pfx` and a `.secrets/workflow.json` that points at it, then runs
-`scripts\workflow-windows.bat --skip build`. That signs with signtool (SHA-256, an RFC 3161 time
-stamp from DigiCert or else Sectigo) and checks that the signatures in the zips are valid and trusted
-on the runner. Check the file locally first: `scripts\workflow-windows.bat --doctor` opens it with the
-password and shows its subject, issuer and expiry.
-
-Since June 2023, publicly trusted code signing certificates must keep their key in hardware (a token
-or a cloud HSM), so a new certificate usually cannot be exported as a `.pfx`. Such a certificate is
-used through its vendor's signing service: Azure Artifact Signing, SSL.com eSigner, DigiCert KeyLocker,
-and so on. The local script takes it through `signtoolArgs` (for example signtool's `/dlib` and
-`/dmdf` for Azure Artifact Signing). For CI, the *Signing certificate* step of release-windows.yml
-would write those arguments instead of the `.pfx`, after a login step for the service.
-[signing.md](signing.md#azure-artifact-signing) describes the services.
+The job writes the `.pfx` and a `.secrets/workflow.json` that points at it. The time stamp comes from
+DigiCert, or else Sectigo. Check the file locally first: `scripts\workflow-windows.bat --doctor` opens
+it with the password and shows its subject, issuer and expiry.
 
 ## macOS: KOMPOU_MACOS_* and KOMPOU_NOTARY_*
 
@@ -252,6 +317,10 @@ not of a `.deb` installed from a file.
 - Certificates and keys are written to `.secrets/` (ignored by git), to a keychain made for the job,
   or to a GnuPG home in the runner's temporary folder. All of them are removed when the job ends,
   even when it fails.
+- With Azure Artifact Signing, no key or password reaches GitHub or the runner. The job gets a
+  short-lived token from GitHub, `azure/login` exchanges it for an Azure sign-in, and that sign-in
+  works only from main (the federated credential's subject). The identity's role lets it sign with the
+  one certificate profile, nothing else. `azure/login` signs out again when the job ends.
 - GitHub masks secrets in the logs. `scripts/workflow-*` masks them again in its own log, which each
   run uploads as the artifact `workflow-log-<os>`.
 - The `release-<os>` workflows run only from main, on a tag. A pull request cannot change the
