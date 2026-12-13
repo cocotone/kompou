@@ -65,14 +65,14 @@ EDGE = [r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
 
 
 def render(svg, width, height, png, scale=1.0):
-    """The client area of the preview (the drawn title bar cropped) as Edge shows it at `scale`."""
+    """The client area of the preview (the drawn title bar and frame cropped) as Edge shows it at `scale`."""
     edge = next((e for e in EDGE if os.path.exists(e)), None)
     if not edge:
         sys.exit("compare-preview: Microsoft Edge not found")
     html = png[:-4] + ".html"
     with open(html, "w", encoding="utf-8") as f:
         f.write('<!DOCTYPE html><html><body style="margin:0;overflow:hidden;background:#fff">'
-                f'<img src="{pathlib.Path(svg).resolve().as_uri()}" style="position:absolute;left:0;top:-30px">'
+                f'<img src="{pathlib.Path(svg).resolve().as_uri()}" style="position:absolute;left:-1px;top:-30px">'
                 '</body></html>')
     subprocess.run([edge, "--headless=new", "--disable-gpu", "--hide-scrollbars", f"--force-device-scale-factor={scale}",
                     f"--window-size={round(width / scale)},{round(height / scale)}", f"--screenshot={os.path.abspath(png)}",

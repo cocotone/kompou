@@ -225,6 +225,9 @@ bool previewStateProperties(const std::string& state, std::map<std::string, std:
 namespace {
 
 constexpr double kTitleBar = 30;
+/// The 1 px window frame to the left of the client area: the controls start inside it, so a bitmap at
+/// X 0 (a banner, the side picture of the welcome page) does not cover the frame.
+constexpr double kFrame = 1;
 
 /// The display scale the dialogs are laid out for. An installer unit is 1/12 of the height of the
 /// 10-point MS Sans Serif font: 16 / 12 = 4/3 px at 96 DPI. At another DPI the controls and fonts are
@@ -815,7 +818,7 @@ public:
             C c;
             c.name = ct->get(key, "Control");
             c.type = ct->get(key, "Type");
-            c.x = du(ct->get(key, "X"));
+            c.x = du(ct->get(key, "X")) + kFrame;
             c.y = du(ct->get(key, "Y")) + kTitleBar;
             c.w = du(ct->get(key, "Width"));
             c.h = du(ct->get(key, "Height"));
@@ -899,7 +902,7 @@ public:
         std::stable_sort(ctls.begin(), ctls.end(), [&](const C& a, const C& b) { return rank(a.type) < rank(b.type); });
 
         out.clear();
-        double W = w + 2, H = h + kTitleBar + 1;
+        double W = w + 2 * kFrame, H = h + kTitleBar + kFrame;
         out += "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"" + num(W) + "\" height=\"" + num(H) + "\" viewBox=\"0 0 " +
                num(W) + " " + num(H) + "\" font-family=\"" + esc(fontFamily(defaultStyle.face)) + "\">\n";
         out += "<style>text{white-space:pre}</style>\n";
