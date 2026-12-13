@@ -7,11 +7,17 @@
 <meta name="description" content="Kompou は、TypeScript の定義から Windows Installer（.msi）をビルドする無料のオープンソースのツールです。llms.txt、厳密な型定義、修正提案を含むエラー出力を備え、コーディングエージェントが ICE 検証まで通せます。オーディオプラグイン（VST3・CLAP・AAX・LV2）のプラクティス、出荷済みの MSI の取り込みにも対応。株式会社COCOTONE">
 
 <link rel="canonical" href="https://cocotone.github.io/kompou/">
+<link rel="alternate" hreflang="ja" href="https://cocotone.github.io/kompou/">
+<link rel="alternate" hreflang="en" href="https://cocotone.github.io/kompou/en/">
+<link rel="alternate" hreflang="zh-Hans" href="https://cocotone.github.io/kompou/zh/">
+<link rel="alternate" hreflang="x-default" href="https://cocotone.github.io/kompou/en/">
 <link rel="alternate" type="text/plain" href="llms.txt" title="llms.txt: Kompou for AI agents">
 <link rel="alternate" type="text/markdown" href="ai-integration.md" title="Kompou AI integration guide">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://cocotone.github.io/kompou/">
 <meta property="og:locale" content="ja_JP">
+<meta property="og:locale:alternate" content="en_US">
+<meta property="og:locale:alternate" content="zh_CN">
 <meta property="og:title" content="Kompou ── コーディングエージェントが ICE 検証まで通せる MSI ビルダー">
 <meta property="og:description" content="Kompou は、TypeScript の定義から Windows Installer（.msi）をビルドする無料のオープンソースのツールです。llms.txt、厳密な型定義、修正提案を含むエラー出力を備え、コーディングエージェントが ICE 検証まで通せます。オーディオプラグイン（VST3・CLAP・AAX・LV2）のプラクティス、出荷済みの MSI の取り込みにも対応。株式会社COCOTONE">
 <meta property="og:site_name" content="COCOTONE">
@@ -75,6 +81,7 @@
   {
    "@type": "FAQPage",
    "inLanguage": "ja",
+   "url": "https://cocotone.github.io/kompou/",
    "mainEntity": [
     {
      "@type": "Question",
@@ -136,6 +143,7 @@
   }
  ]
 }</script>
+<script>/* インストールのコマンドの OS。最初の描画の前に決める */(function(){try{var u=navigator.userAgent||"",p=(navigator.userAgentData&&navigator.userAgentData.platform)||navigator.platform||u;document.documentElement.setAttribute("data-os",/mac|linux|x11/i.test(p)&&!/android|iphone|ipad/i.test(u)?"unix":"win")}catch(e){}})();</script>
 <script>/* 対象：?for=dev|audio で切り替え（既定は dev） */(function(){var p=null;try{p=new URLSearchParams(location.search).get("for")}catch(e){}if(p==="dev"||p==="audio")document.documentElement.setAttribute("data-for",p);document.documentElement.classList.add("js")})();</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -850,6 +858,11 @@ html{scroll-padding-top:84px}
 .get .os button{font:inherit;font-size:13px;font-weight:700;letter-spacing:.08em;padding:8px 20px;cursor:pointer;background:#fff;color:var(--blue);border:1px solid var(--blue-deep);border-bottom:0;transition:background .2s,color .2s}
 .get .os button+button{border-left:0}
 .get .os button[aria-selected="true"]{background:var(--blue-deep);color:#fff}
+/* html[data-os] があれば、選ばれたタブと見せるコマンドはそれに従う（最初の描画から合わせ、読み込み後の切り替えと点滅をなくす） */
+html[data-os] .get .os button[aria-selected]{background:#fff;color:var(--blue)}
+html[data-os="win"] .get .os button[data-os="win"],html[data-os="unix"] .get .os button[data-os="unix"]{background:var(--blue-deep);color:#fff}
+html[data-os="win"] .cmdbox[data-os="unix"],html[data-os="unix"] .cmdbox[data-os="win"]{display:none}
+html[data-os="win"] .cmdbox[data-os="win"],html[data-os="unix"] .cmdbox[data-os="unix"]{display:flex}
 .get .os button:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
 .cmdbox{display:flex;align-items:center;background:var(--blue-deep);box-shadow:0 14px 34px rgba(20,57,143,.18);min-width:0}
 .cmdbox[hidden]{display:none}
@@ -958,6 +971,8 @@ html{scroll-padding-top:84px}
 .cta .get{margin-top:28px}
 .cta .get .os button{background:transparent;color:#fff;border-color:rgba(255,255,255,.4)}
 .cta .get .os button[aria-selected="true"]{background:#fff;color:var(--blue-deep);border-color:#fff}
+html[data-os] .cta .get .os button[aria-selected]{background:transparent;color:#fff;border-color:rgba(255,255,255,.4)}
+html[data-os="win"] .cta .get .os button[data-os="win"],html[data-os="unix"] .cta .get .os button[data-os="unix"]{background:#fff;color:var(--blue-deep);border-color:#fff}
 .cta .cmdbox{background:rgba(255,255,255,.08);box-shadow:none;border:1px solid rgba(255,255,255,.4)}
 .cta .cmdbox code{font-size:13px}
 .cta .copy:hover{background:rgba(255,255,255,.16)}
@@ -1009,6 +1024,26 @@ html{scroll-padding-top:84px}
   .rlog{font-size:11.5px;padding:14px 16px}
   .run-p figcaption{padding:12px 16px 14px;font-size:13px}
 }
+
+/* ---------- 言語の切り替え（ヘッダー。狭い画面でも出す） ---------- */
+.top .langs{display:flex;gap:2px;margin-left:22px;font-size:12.5px;font-weight:700;letter-spacing:.04em;line-height:1}
+.top .langs a{color:var(--sub);text-decoration:none;padding:6px 8px;border:1px solid transparent;white-space:nowrap}
+.top .langs a:hover{color:var(--blue)}
+.top .langs a[aria-current]{color:var(--blue);border-color:var(--line);background:#fff}
+@media (max-width:940px){.top .langs{margin-left:auto}}
+@media (max-width:480px){.top .langs a{padding:5px 5px;font-size:11.5px}}
+
+/* ---------- 英語と中国語のページ：和文向けの字間と字詰めを外す ---------- */
+html:lang(en){--sans:"Inter","Helvetica Neue","Arial","Hiragino Sans","Noto Sans JP",system-ui,sans-serif}
+html:lang(zh-Hans){--sans:"Noto Sans SC","PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif}
+html:lang(en) body,html:lang(zh-Hans) body{font-feature-settings:normal}
+html:lang(en) body{letter-spacing:0;line-height:1.7}
+html:lang(zh-Hans) body{letter-spacing:.02em;line-height:1.85}
+html:lang(en) :is(h1,h2,h3,p,li,dt,dd,summary,small,figcaption,.st-label,.ask-text,.lp-hero .h1,.lp-id .yomi,.cascade .cap,.cc-card .more,.decide dt,.copy,.get .os button,.replay,.top nav){letter-spacing:0;font-feature-settings:normal}
+html:lang(zh-Hans) :is(h1,h2,h3,p,li,dt,dd,summary,small,figcaption,.st-label,.ask-text,.lp-hero .h1,.lp-id .yomi,.cascade .cap,.cc-card .more,.decide dt,.copy,.get .os button,.replay,.top nav){letter-spacing:.02em;font-feature-settings:normal}
+html:lang(en) .lp-hero .h1{line-height:1.2;letter-spacing:-.01em}
+html:lang(en) .lp-hero .h1 span{display:inline}
+html:lang(en) .lp-id .yomi{font-weight:500}
 </style>
 </head>
 <body class="lp">
@@ -1054,6 +1089,7 @@ html{scroll-padding-top:84px}
     <nav aria-label="目次">
       <a href="#agents">AI と使う</a><a href="#cases">実例</a><a href="#builtin">機能</a><a href="#faq">FAQ</a><a href="https://github.com/cocotone/kompou" class="ext">GitHub</a>
     </nav>
+    <nav class="langs" aria-label="言語"><a href="./" hreflang="ja" lang="ja" aria-current="page">日本語</a><a href="en/" hreflang="en" lang="en">English</a><a href="zh/" hreflang="zh-Hans" lang="zh-Hans">简体中文</a></nav>
   </div>
 </header>
 
@@ -1068,7 +1104,7 @@ html{scroll-padding-top:84px}
   <div class="wrap">
     <div class="lp-head">
       <h1 class="lp-id"><svg viewBox="0 0 580.8 125.3" role="img" aria-label="Kompou"><use href="#kompou-logo"/></svg><span class="yomi">（梱包）</span></h1>
-      <p class="h1"><span>コーディングエージェントが、</span><span>ICE 検証まで通せる MSI ビルダー。</span></p>
+      <p class="h1"><span>コーディングエージェントが、</span><span>ICE 検証まで通せる MSI ビルダー</span></p>
       <p class="lead">Kompou は、TypeScript・JavaScript・JSON の定義から .msi をビルドするコマンドです。エージェント向けに llms.txt と厳密な型定義（msi.d.ts）を用意しています。Kompou のエラーには、コード、定義内の場所、修正提案が含まれます。ライセンスは MIT です。</p>
     </div>
 
@@ -1230,7 +1266,7 @@ ICE validation: <b>0 error(s), 0 warning(s)</b></pre>
     <div class="cc grid">
       <article class="cc-card">
         <div class="tag">PRACTICE / AUDIO PLUG-IN</div>
-        <h3>プラクティスが、プラグインの置き場所を出典つきで書き込む。</h3>
+        <h3>プラクティスが、プラグインの置き場所を出典つきで書き込む</h3>
         <p class="say">「audio-plugin のプラクティスで、My Reverb の VST3 と CLAP を入れる MSI を作って」</p>
 <div class="term"><span class="pr">&gt;</span> <span class="cmd">kompou init my-reverb --practice audio-plugin --set "vendor=My Company" --set "plugin=My Reverb" --set formats=vst3,clap</span></div>
         <div class="fmt mini-fmt" role="table" aria-label="フォーマットごとの置き場所（マシン単位）">
@@ -1243,7 +1279,7 @@ ICE validation: <b>0 error(s), 0 warning(s)</b></pre>
       </article>
       <article class="cc-card">
         <div class="tag">IMPORT / EXISTING MSI</div>
-        <h3>kompou import が、既存の .msi を定義に戻す。</h3>
+        <h3>kompou import が、既存の .msi を定義に戻す</h3>
         <p class="say">「この MSI を Kompou のプロジェクトにして、ビルドし直したら元と一致するか確かめて」</p>
 <div class="term"><span class="pr">&gt;</span> <span class="cmd">kompou import ExampleApp-2.3.0.msi -o app/installer.ts</span>
 <span class="out">imported ExampleApp-2.3.0.msi -&gt; app/installer.ts</span>
@@ -1546,6 +1582,7 @@ ICE validation: <b>0 error(s), 0 warning(s)</b></pre>
 
   /* OS のタブ。ページ内のすべてのコマンド欄をそろえる */
   function setOS(os){
+    document.documentElement.setAttribute("data-os",os);
     document.querySelectorAll("[data-get]").forEach(function(g){
       g.querySelectorAll(".os [data-os]").forEach(function(b){
         var on=b.getAttribute("data-os")===os;
@@ -1554,8 +1591,7 @@ ICE validation: <b>0 error(s), 0 warning(s)</b></pre>
       g.querySelectorAll(".cmdbox").forEach(function(p){p.hidden=p.getAttribute("data-os")!==os;});
     });
   }
-  var ua=navigator.userAgent||"", plat=(navigator.userAgentData&&navigator.userAgentData.platform)||navigator.platform||ua;
-  setOS(/mac|linux|x11/i.test(plat)&&!/android|iphone|ipad/i.test(ua)?"unix":"win");
+  setOS(document.documentElement.getAttribute("data-os")||"win"); /* head のスクリプトが決めた OS。見た目はもう合っている */
   document.querySelectorAll(".os").forEach(function(list){
     var tabs=[].slice.call(list.querySelectorAll("[data-os]"));
     tabs.forEach(function(b,i){
@@ -1568,7 +1604,8 @@ ICE validation: <b>0 error(s), 0 warning(s)</b></pre>
     });
   });
 
-  /* コピー */
+  /* コピー。押したあとの文言はページの言語ごとに build.py が入れる */
+  var COPIED="コピーしました";
   function fallback(t){
     var ta=document.createElement("textarea"); ta.value=t; ta.setAttribute("readonly","");
     ta.style.position="fixed"; ta.style.opacity="0"; document.body.appendChild(ta); ta.select();
@@ -1581,10 +1618,11 @@ ICE validation: <b>0 error(s), 0 warning(s)</b></pre>
   document.querySelectorAll("[data-copy]").forEach(function(btn){
     btn.addEventListener("click",function(){
       var src=btn.parentNode.querySelector("code,[data-copy-src]"), label=btn.querySelector("span"), use=btn.querySelector("use");
+      if(!btn._label) btn._label=label.textContent;
       copyText(src.textContent.replace(/\s+/g," ").trim(),function(){
-        btn.classList.add("done"); label.textContent="コピーしました"; use.setAttribute("href","#i-check");
+        btn.classList.add("done"); label.textContent=COPIED; use.setAttribute("href","#i-check");
         clearTimeout(btn._t);
-        btn._t=setTimeout(function(){btn.classList.remove("done");label.textContent="コピー";use.setAttribute("href","#i-copy");},1800);
+        btn._t=setTimeout(function(){btn.classList.remove("done");label.textContent=btn._label;use.setAttribute("href","#i-copy");},1800);
       });
     });
   });

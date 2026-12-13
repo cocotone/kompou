@@ -1,4 +1,18 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url><loc>https://cocotone.github.io/kompou/</loc></url>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
+  <url><loc>https://cocotone.github.io/kompou/</loc>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://cocotone.github.io/kompou/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://cocotone.github.io/kompou/en/"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hans" href="https://cocotone.github.io/kompou/zh/"/>
+  </url>
+  <url><loc>https://cocotone.github.io/kompou/en/</loc>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://cocotone.github.io/kompou/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://cocotone.github.io/kompou/en/"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hans" href="https://cocotone.github.io/kompou/zh/"/>
+  </url>
+  <url><loc>https://cocotone.github.io/kompou/zh/</loc>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://cocotone.github.io/kompou/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://cocotone.github.io/kompou/en/"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hans" href="https://cocotone.github.io/kompou/zh/"/>
+  </url>
 </urlset>
