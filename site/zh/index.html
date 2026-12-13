@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Kompou ── AI 编程智能体能一路做到 ICE 验证通过的 MSI 构建工具 | COCOTONE</title>
-<meta name="description" content="Kompou 是一款免费开源工具，可从 TypeScript 定义构建 Windows Installer（.msi）安装包。它提供 llms.txt、严格的类型定义和附带修复建议的错误输出，AI 编程智能体可以一路做到 ICE 验证通过。还支持音频插件（VST3、CLAP、AAX、LV2）的 practice，以及导入已发布的 MSI。COCOTONE, Inc.（株式会社COCOTONE）">
+<title>Kompou ── 让 AI 编程智能体一路跑通 ICE 验证的 MSI 构建工具 | COCOTONE</title>
+<meta name="description" content="Kompou 是一款免费开源工具，可从 TypeScript 定义构建 Windows Installer（.msi）安装包。它提供 llms.txt、严格的类型定义和附带修复建议的错误输出，AI 编程智能体可以一路跑通 ICE 验证。还支持音频插件（VST3、CLAP、AAX、LV2）的 practice，以及导入已发布的 MSI。COCOTONE, Inc.（株式会社COCOTONE）">
 
 <link rel="canonical" href="https://cocotone.github.io/kompou/zh/">
 <link rel="alternate" hreflang="ja" href="https://cocotone.github.io/kompou/">
@@ -18,8 +18,8 @@
 <meta property="og:locale" content="zh_CN">
 <meta property="og:locale:alternate" content="ja_JP">
 <meta property="og:locale:alternate" content="en_US">
-<meta property="og:title" content="Kompou ── AI 编程智能体能一路做到 ICE 验证通过的 MSI 构建工具">
-<meta property="og:description" content="Kompou 是一款免费开源工具，可从 TypeScript 定义构建 Windows Installer（.msi）安装包。它提供 llms.txt、严格的类型定义和附带修复建议的错误输出，AI 编程智能体可以一路做到 ICE 验证通过。还支持音频插件（VST3、CLAP、AAX、LV2）的 practice，以及导入已发布的 MSI。COCOTONE, Inc.（株式会社COCOTONE）">
+<meta property="og:title" content="Kompou ── 让 AI 编程智能体一路跑通 ICE 验证的 MSI 构建工具">
+<meta property="og:description" content="Kompou 是一款免费开源工具，可从 TypeScript 定义构建 Windows Installer（.msi）安装包。它提供 llms.txt、严格的类型定义和附带修复建议的错误输出，AI 编程智能体可以一路跑通 ICE 验证。还支持音频插件（VST3、CLAP、AAX、LV2）的 practice，以及导入已发布的 MSI。COCOTONE, Inc.（株式会社COCOTONE）">
 <meta property="og:site_name" content="COCOTONE">
 <script type="application/ld+json">{
  "@context": "https://schema.org",
@@ -120,12 +120,12 @@
      "name": "能迁移用其他工具制作的 MSI 吗？",
      "acceptedAnswer": {
       "@type": "Answer",
-      "text": "可以。kompou import 会把已发布的安装包还原为定义和文件，并原样保留 UpgradeCode、ProductCode、安装范围、组件 GUID 和表的键。重新构建的安装包与原包的表行相同，kompou diff 中剩下的差异只有摘要信息、标准操作的序号等在导入说明中写明原因的项目。下一次发布时，去掉 productCode 并提升版本即可。"
+      "text": "可以。kompou import 会把已发布的安装包还原为定义和文件，并原样保留 UpgradeCode、ProductCode、安装范围、组件 GUID 和表的键。重新构建的安装包与原包的表行相同，kompou diff 中只剩摘要信息、标准操作序号等差异，其原因都写在导入说明中。下一次发布时，去掉 productCode 并提升版本即可。"
      }
     },
     {
      "@type": "Question",
-     "name": "有不能制作的东西吗？",
+     "name": "有 Kompou 做不了的吗？",
      "acceptedAnswer": {
       "@type": "Answer",
       "text": "有。Kompou 不能制作用于安装前置软件的 setup.exe（捆绑包）、补丁（.msp）和 MSIX。Kompou 为一个产品构建一个 .msi，修复通过主要升级发布。"
@@ -1087,7 +1087,7 @@ html:lang(en) .lp-id .yomi{font-weight:500}
     <a class="logo" href="https://www.cocotone.jp/" aria-label="COCOTONE, Inc."><svg viewBox="0 0 182 26" role="img" aria-hidden="true"><use href="#cctn-logo"/></svg></a>
     <span class="prod" aria-label="Kompou"><svg viewBox="0 0 580.8 125.3" aria-hidden="true"><use href="#kompou-logo"/></svg></span>
     <nav aria-label="目录">
-      <a href="#agents">与 AI 配合</a><a href="#cases">实例</a><a href="#builtin">功能</a><a href="#faq">FAQ</a><a href="https://github.com/cocotone/kompou" class="ext">GitHub</a>
+      <a href="#agents">AI 智能体</a><a href="#cases">实例</a><a href="#builtin">功能</a><a href="#faq">FAQ</a><a href="https://github.com/cocotone/kompou" class="ext">GitHub</a>
     </nav>
     <nav class="langs" aria-label="语言"><a href="../" hreflang="ja" lang="ja">日本語</a><a href="../en/" hreflang="en" lang="en">English</a><a href="../zh/" hreflang="zh-Hans" lang="zh-Hans" aria-current="page">简体中文</a></nav>
   </div>
@@ -1103,9 +1103,9 @@ html:lang(en) .lp-id .yomi{font-weight:500}
   </div>
   <div class="wrap">
     <div class="lp-head">
-      <h1 class="lp-id"><svg viewBox="0 0 580.8 125.3" role="img" aria-label="Kompou"><use href="#kompou-logo"/></svg><span class="yomi">（日语“梱包”，即打包）</span></h1>
-      <p class="h1"><span>AI 编程智能体能一路做到</span><span>ICE 验证通过的 MSI 构建工具</span></p>
-      <p class="lead">Kompou 是一个命令行工具，可从 TypeScript、JavaScript 或 JSON 定义构建 .msi。它为智能体提供 llms.txt 和严格的类型定义（msi.d.ts）。Kompou 的错误信息包含错误代码、在定义中的位置和修复建议。许可证为 MIT。</p>
+      <h1 class="lp-id"><svg viewBox="0 0 580.8 125.3" role="img" aria-label="Kompou"><use href="#kompou-logo"/></svg><span class="yomi">（日语“梱包”，意为打包）</span></h1>
+      <p class="h1"><span>让 AI 编程智能体</span><span>一路跑通 ICE 验证的 MSI 构建工具</span></p>
+      <p class="lead">Kompou 是一个命令行工具，可从 TypeScript、JavaScript 或 JSON 定义构建 .msi。它为智能体提供 llms.txt 和严格的类型定义（msi.d.ts）。Kompou 的错误信息包含错误代码、在定义中的位置和修复建议。采用 MIT 许可证。</p>
     </div>
 
     <ol class="lp-steps">
@@ -1123,7 +1123,7 @@ html:lang(en) .lp-id .yomi{font-weight:500}
       <li class="st-ask">
         <div class="st-label"><b>02</b>交给智能体</div>
         <div class="ask">
-          <p class="ask-text" data-copy-src>用 Kompou 制作一个安装 bin/MyTool.exe 的 MSI。先阅读 cocotone.github.io/kompou/ai-integration.md 再编写，一直修改到 kompou build 通过为止。</p>
+          <p class="ask-text" data-copy-src>用 Kompou 制作一个安装 bin/MyTool.exe 的 MSI。先阅读 cocotone.github.io/kompou/ai-integration.md 再编写定义，一直修改到 kompou build 通过为止。</p>
           <button type="button" class="copy" data-copy aria-label="复制提示词"><svg aria-hidden="true"><use href="#i-copy"/></svg><span>复制</span></button>
         </div>
       </li>
@@ -1132,14 +1132,14 @@ html:lang(en) .lp-id .yomi{font-weight:500}
         <figure class="agentwin" data-agent aria-label="AI 智能体用 Kompou 制作 MSI 的流程示例">
           <div class="aw-bar"><span>agent ─ my-tool</span><button type="button" class="replay" data-replay hidden>重播</button></div>
           <div class="aw-log">
-            <p class="u" data-type>制作一个安装 bin/MyTool.exe 的 MSI。先阅读 ai-integration.md 再编写，一直修改到 kompou build 通过为止。</p>
+            <p class="u" data-type>制作一个安装 bin/MyTool.exe 的 MSI。先阅读 ai-integration.md 再编写定义，一直修改到 kompou build 通过为止。</p>
             <p class="a">已阅读 ai-integration.md。先生成模板。</p>
             <p class="c" data-type>kompou init installer</p>
             <p class="o">create installer\installer.ts<br>create installer\msi.d.ts ...</p>
             <p class="a">把 MyTool.exe 和配置文件写进定义，然后构建。</p>
             <p class="c" data-type>kompou build installer\installer.ts --validate --json-diagnostics</p>
             <p class="o err">{"severity":"error","code":"KOMPOU1037","where":"definition.components.App","message":"component 'App' has 2 files but no key path","fix":"Mark exactly one file with `keyPath: true` ..."}</p>
-            <p class="a">按照 fix，把每个文件放进单独的组件。</p>
+            <p class="a">按照 fix 的建议，把每个文件拆分到单独的组件中。</p>
             <p class="c" data-type>kompou build installer\installer.ts --validate</p>
             <p class="o">built installer.msi (2 components, 2 files)<br>ICE validation: <b>0 error(s), 0 warning(s)</b></p>
             <p class="done">✓ 已生成 installer\installer.msi</p>
@@ -1159,15 +1159,15 @@ html:lang(en) .lp-id .yomi{font-weight:500}
     <div class="why grid">
       <div class="w">
         <h3>阅读</h3>
-        <p>智能体通过 llms.txt 和 AI 集成指南了解 Kompou 能做什么、定义该怎么写。类型定义很严格，写入类型定义中没有的键会导致构建错误。</p>
+        <p>智能体通过 llms.txt 和 AI 集成指南了解 Kompou 能做什么、定义该怎么写。类型定义很严格，未知的键会直接导致构建错误。</p>
 <pre class="mini"><span class="c"># Kompou</span>
 <span class="c">&gt; Kompou builds Windows Installer (.msi)</span>
 <span class="c">&gt; packages from a TypeScript definition.</span></pre>
         <div class="links"><a href="../llms.txt">llms.txt</a><a href="../ai-integration.md">ai-integration.md</a><a href="https://github.com/cocotone/kompou/blob/main/types/msi.d.ts">msi.d.ts</a></div>
       </div>
       <div class="w">
-        <h3>修改</h3>
-        <p>Kompou 以每行一条的 JSON（code、where、message、fix）输出诊断信息。智能体按照 fix 修改定义。</p>
+        <h3>修正</h3>
+        <p>Kompou 以每行一条的 JSON（code、where、message、fix）输出诊断信息。智能体按照 fix 修正定义。</p>
 <pre class="mini">{"code":<span class="s">"KOMPOU0102"</span>,
  "message":<span class="s">"unknown key 'componets'"</span>,
  "fix":<span class="s">"Did you mean 'components'?"</span>}</pre>
@@ -1189,7 +1189,7 @@ ICE validation: <b>0 error(s), 0 warning(s)</b></pre>
   <div class="wrap">
     <div class="head2">
       <div class="num"><b>02</b>Definition</div>
-      <p>定义中的键会写入对应的 MSI 表。只需写一行 <code>ui</code>，Kompou 就会附带一整套英文或日文的安装向导。</p>
+      <p>定义中的键会写入对应的 MSI 表。只需写一行 <code>ui</code>，Kompou 就会生成一整套英文或日文的安装向导。</p>
     </div>
     <div class="codepair">
       <div class="file">
@@ -1228,7 +1228,7 @@ ICE validation: <b>0 error(s), 0 warning(s)</b></pre>
       <div class="cascade" aria-label="ui: { dialogs: &quot;setupType&quot; } 附带的对话框示例">
         <img class="d1" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI0OTUiIGhlaWdodD0iMzkxIiB2aWV3Qm94PSIwIDAgNDk1IDM5MSIgZm9udC1mYW1pbHk9IidUYWhvbWEnLCBUYWhvbWEsICdTZWdvZSBVSScsIFZlcmRhbmEsIHNhbnMtc2VyaWYiPgo8c3R5bGU+dGV4dHt3aGl0ZS1zcGFjZTpwcmU7Zm9udC1mZWF0dXJlLXNldHRpbmdzOiJwYWx0In08L3N0eWxlPgo8dGl0bGU+V2VsY29tZURsZyAtIEtvbXBvdSBVSSBTaG93Y2FzZSAoc2V0dXBUeXBlKSBTZXR1cDwvdGl0bGU+CjxkZWZzPjxsaW5lYXJHcmFkaWVudCBpZD0icGIiIHgxPSIwIiB5MT0iMCIgeDI9IjAiIHkyPSIxIj48c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiMzZWM5NGEiLz48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiMwNmIwMjUiLz48L2xpbmVhckdyYWRpZW50PjwvZGVmcz4KPHJlY3QgeD0iMC41IiB5PSIwLjUiIHdpZHRoPSI0OTQiIGhlaWdodD0iMzkwIiBmaWxsPSIjZjBmMGYwIiBzdHJva2U9IiM3YTdhN2EiLz4KPHJlY3QgeD0iMSIgeT0iMSIgd2lkdGg9IjQ5MyIgaGVpZ2h0PSIyOSIgZmlsbD0iI2ZmZmZmZiIvPgo8dGV4dCB4PSIxMCIgeT0iMjAiIGZvbnQtc2l6ZT0iMTIiIGZpbGw9IiMwMDAiIGZvbnQtZmFtaWx5PSJTZWdvZSBVSSwgc2Fucy1zZXJpZiI+S29tcG91IFVJIFNob3djYXNlIChzZXR1cFR5cGUpIFNldHVwPC90ZXh0Pgo8cGF0aCBkPSJNNDcwIDEwIGwxMCAxMCBNNDgwIDEwIGwtMTAgMTAiIHN0cm9rZT0iIzMzMyIgc3Ryb2tlLXdpZHRoPSIxIi8+CjxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKDEgMCkiPgo8aW1hZ2UgeD0iMCIgeT0iMzAiIHdpZHRoPSI0OTMiIGhlaWdodD0iMzEyIiBwcmVzZXJ2ZUFzcGVjdFJhdGlvPSJub25lIiBocmVmPSJkYXRhOmltYWdlL3BuZztiYXNlNjQsaVZCT1J3MEtHZ29BQUFBTlNVaEVVZ0FBQWUwQUFBRTRDQUlBQUFENUpUd3dBQUFBQVhOU1IwSUFyczRjNlFBQUFBUm5RVTFCQUFDeGp3djhZUVVBQUFBSmNFaFpjd0FBQ3hNQUFBc1RBUUNhbkJnQUFCWW9TVVJCVkhoZTdkMVpqeDdaWGNmeE91ZlUvdFN6OU9iZHMzcEdaRUdqQ2JsQWs0U1JDRUV3UUFTS2Nna1NFUklLbXhLSkc5NERGN3dFeERXWEtOd0ZjWk5NVUJBU0dTSWlUVEk0Y1k4OTduYTcxMmVyall0MmV1eFR0cWVmcDZ1ZXFqcjEvZWgzOGZoVXQ1L3Vhdm5meC84NnAwb01QLzJPQlhPOS9tZmZPbnY5SDkvK3loUEhBQmhCNmdNQWdGYVJsaVdJMFFGZ09Lbi9xeWVHQllEcDZLc0FRTHZSVnpFK0FBekhmQndBMmswVzUyL0UxQUF3RXRjNVRROEEwOUVmNzFRQUdJaitlTE1JWlN2UHQzdVJNeGk2b3pWM2JjTmIzL1RXdDd6MVRYZHR3eDJ0T1lPaDNZdVU1d3RsNjU4TW9KUEU2TE4vb0k5aFZZU3lsZThyejVldUoxMVB1cTRRQzh5YTh6elA1dk5zUHN2bXMzUTJUYWZUUEUyMGozbjlHMzl6OXZvSDMvNnRKNDRCTUlJWWZmYXIraGlxSkpTMHc1NEtlbllRU3RmVEQxOU1OcDhsazNFNk9VbkdKM21hV1piMStqZisrdXdvZFJ3d2toajlLblY4RllTeW5haHY5L3AyMk5PUFZTTVpueVFuUnk5OTdZOHRLejhkK2NHM3FPT0FnZWlQVjg2SkJ1SFZHLzJYWC9PM3JxeXNpRnVXWlljOWYrdUs5RHpwT0VJcS9UQUFVN0JlcGFvSVpYdnJXLzJYYmdWWHI5dFJ2M0I4VmJFc1N5cmhPS1gzY0FBMEJQUHg4a25IOGJjdTkxOSt6ZHZZRkk2akg2N0xJbGRRQWJRSWRieE1RdG4rMXVYb3BWdnVhTjBTeGJseExRRmdPUFp6bGhadmZhUC84cXZ1YUYwL3h3QlFKZnJqSmNRTys5SE5WN3lOUzViZy96Y0FWbzI2Y3lGQ2lHRHJTbmp0aHZTNGlnaWdIdHp2Y1BrNFlSUzk4SW96SE9rbkZRQldpTDdLa3ZIV3Q4THJOMDkzMGpmYVkxODBBQ054blhQaENDV0RxOWU5alUzOVhBSkFIZWlQTDBaNmZuampSU2ZxNndjQW9DYjBWUmFJSFVhOTZ5OG9Oa1lDYUJMbTQrZmw5QWZodFp0Q3FtSjliMDhBR0lnNmZpN09ZQlJjdnFhUEFrQURVTWMvbVRNY0JaZXU2S01BMEF6U0VvSThKODVnR0d4UnhBRTBGL1B4NTdIREtMaDhWVzh5dHlzQVRFY2RmeWJsK2NHVmE0VzYyTG9BTUJ6ckRwOGVJVlZ3K2FxUS9KNEQwSFRVcWFjTExsL2xBVG9BV2tFV0x1d1J5MXZmdEh1UmZxb0FvSkhvcStoUlllU3RiK2puQ1FDYWlyN0trNFR3Tnk4VmkzdWJBOEJ3MVBFbitKdVhwT3ZxbGRDWUFEQVJkZnhqZGkvaW9SQUFXb2Y5bkIvSFcrZVc0Z0RhaC9uNEkrNW9uV2RzQW1najZyaGxXWlpRdHJlK29jL1BqWWorclFJd0R1c09oV1VKYjIxZENINmxBV2dsaXBjbEhjY2RydW1qQU5BU1BHZlpjb2RyeFVGekFzQjBYZStyQ0dXN3cxRngzS0FBTUZ6WCt5cnVZR1FKaWgyQUZ1dDZIWGNHUTMwSUFGcEZGbGVxZFNkTzFKZTJyWjhTQUdpVlRsL25kUG9EL1h3QVFOdDB0NjhpbEcySGtWN2FEUThBQTNXM2p0dTlTSzl5UmdhQTZicTc3cEFuL2dBd1EwZm40MEpLT3d6MVVRQm9vWTVlNTFSaFR6OFRBTkJPSGUycjJFRllIRFEwQUF6WDBiNktDZ0o5Q0FEYXFZdDFYQ2dsSFZjZkJZQjI2bUpmUlhtK2Zob0FvTFc2ZUoxVGVYNXgwTmdBTUYwWCt5clNkWXYzV2pFMStqY1B3RGl5T0lFelB0S2xPUTdBSEYzc2ozT1JFNEJKT3RkWEViWVNQRGdDZ0VFNmQ1MVRLRWNmTWp3QUROZTV2b3EwbFg0T0FLRE51dGRYa2FwUTI0ME9BTk4xcm81Ymt2azRBS04wcnE4aUpITlVBRWJwM0hWT1MraC9OajBBRE5lNXZncGJIQUVZcG5OMUhBQU0wN24rZUc3bCtqa0FnRGJyM253OHl3dTF2VE1CWUtMT1hlZk04MHdmNmxBQUdFZ1c3M1JxZHZJMDA4OEJBTFJaNS9vcWVaYnFRd0RRWnQycjR3bDFISUJSdXJkZUpVMnRQQytPbXhzQWh1dmNmTnl5ckN5TzlTRUFhSzNPclZleGhKWEZjV0hNMkFBd1hqZm40M085MmhrY0FLYnJYSC9jc2tRMm4rdW5BUUJhcTR2ejhYUTJLeFozY3dQQWNGMnM0M21hWmpGVGNnQ0drSVVOajUxSU9wM3Fad0lBMnFtTDgzSExzdExwUkI4Q2dIYnFhQjFQSnRSeEFJYm8zSDJ5VG1ObGVUcWRGSVpOREFEVGRYUStibGxXTWg3clF3RFFRbDNjejNtYVpIeWlud3dBYUtFdTdnTTZUWjVtVE1rQkdLQzdmUlhMc3BLVFkzMElBTnFtNDNYOEpFL1Q0bFRkckFBd1hLZnJ1R1ZaOGRHUlBnUUFyZExSL1p4bmVWVEhpN05ZWXdMQWRGMmZqK2RaR2g4ZDZxTUEwQjVkcitPV1pjV0hoNFZKcktrQllLRHVyanM4UzVZazhlR0JmbUlBb0NXWWoxdVdaYzBQRHF3ODF3dThFUUZndk83dTUzdzhlWmJPOS9mMWN3TUFiVUJmNVZIbWh3Y3BENWNBMEVKU3IyZE5qVktpTjNCSFc4SG10ZDdXOVdqeldtKzBGZlFHcmxLaStNSExaZjd3WVhGaFl1c0R3SFRpOG05OFV4OXJFdHRWdzAwL1d2T0N5TldQL2RMa2VINzhjSGF3TzAzbXFYNXNRZDdHaHRNZjZLTnRkdW10TDUyOS90NmYvL29UeHdBWW9iblhPUjNmdnZMSzhOYWJXMXMzKzg4cDRwWmxCWkc3ZGJOLzY4MnRLNjhNSGQvV0R5OWk5dkJoRnNmNktBQTBXRVAzYzI1Y2kxNTlZM08wRmVoZjczT050b0pYMzlqY3VCWVYvOEx6SnM5bmUzdjYzd3NBRGRhNCtiaFU0c1pybzYyYmtYN2czTFp1UmpkZUcwbTFaR3M0blU1WXV3S2dSWnBWeHgxWHZmaXA5V2pOMHc4c0tGcnpYdnpVdXVNcS9jRDV6QS8yay9HNGNCMjBwUUZndUFhdE81Ukszbmg5NUlWTzhkQVM4VUxueHVzanFaYjhCbWNQSHRBb0I5QUtEWnFQWDN0MTZJV09Qbm9CWHVoY2UzV29qNTVQbm1YVDNaMDh6L1VEQU5Bd1RkblB1WEd0RjQwdTJrNHBpa2JleHJWZThlM09reXllejNaM2l1TXREZ0FUTGRsMktEZXVaMSs2RWVtakplWFNqY2oxN01Md3VaSk1KdFBkWGYyY0FVQ1ROS0t2c3ZTVStaelp1TmJUMy9MY2twT1QyWU1IK3QvWXBnQXdYUDExM0hIVmFNdlhSMHMxMnZLWFhydGlXVlo4ZkR4NzhFQWZCWUJtcUwrT0R6Yjl3aFN5L0F3MkwvU3JJajQrbXRGZ0FkQklVdFN0WDhIbHphTCt5TlBmZUVISitHUzZjOTlpQlF1QWhxbDVQaTZWQ0tJeTF4bytTeEE1Uysvd1BKTk9KcE9QN21WeFhKenZOemdBREZkekhmZExYVEQrZktXOFZ6YWZUejY2bDA3R2VyVnNiQUNZcnVaMWg0Ni8vT1hIUlRtK0tuNEJ5eVRMcHpzNzhmNSs0VURUQThCSU5jL0hiWHQxdjBoc3U4eHZkbjV3TUxsL1Awc1MvUUFBckZiTit6bUZGTVhCaWxMNmU2WFR5Zmp1aC9IeHNYNVNBV0NGVmpjZGZtcFd1Zm9qejYzaUYzRFI1TlpzYjIreXM5T1NpNThBREZSbXEyRUphWnpwUTVXcDdyM1N5V1I4OSs1cy95SDMxUUt3ZWpYWDhmbnNvay9VUEwrcTN5cytQQngvdUIwZkhlb0hBS0JLTmRmeDJhVGEydnE0RmJ4WG5xYXpody9ISDI3SFIwZFdCVjJjWlFMQWREVS9uek5OODhsSlVxZzk1V2R5a3FScFh2d0Nxa2lXcHJQOWh5ZmJkK2I3QjNsUytTK1BjNkxuQTVpcTV2bTRaVm5IKzNOOXFBS3JlWmZINVZrMlB6dzQrWEI3dXJ1YlRDYkZYeTJyaXBWbldaWWtQTjRJTUZYOWRmend3VXdmcXNCcTN1V3BrdkY0dXJOenNuMW50cmVYVGlmNjRjcWswOGxzYnkrTjUxbVM1RmxWMTNnQjFLN21kWWVXSmVKNWRyQTcxYit1VWgzc1R1TjVWbnpyVlNaUHMvajRlSEovNStUT25lbnVibng4WE1VRU9ZdmorUGg0dXJ0N2N1Zk81UDVPZkh4czBVMEJUQ2YxZWxOSEh0eWI2RU9sNXNHOVNXR3N0bGhabG83SDg3Mjl5ZDI3NCszdDZjN08vT0FnR1krek9GNzRab3A1bnNWeE1oN1BEdzZtT3p2ajdlM0ozYnZ6dmIxMFBMYXk3TkhiQVRDZHVQcmxiK3RqZFZpL0dtN2RXUDZwUGMreGMrZGs3KzVZSDIwcW9kU2pTQ25rTDY5Q244cHpLOC96TE11ekxFL1QwMmlmWHZUQ0gvN1IyZXQzLytwTFR4d0RZSVNhMTZ1Y1plL2VwSXBMa2NmNzg3MTdrK0xiTlRaNWxtVnhuRTZueVhnY0h4L0hSMGZ4NGVHakhCM0Z4OGZKZUp4T3Axa2M1MWxXL1BTbkJJRHA2ci9PZWVidUIwZXpjWm0zblpxTms3c2ZIT21qQUdDV0J0WHhMTTN2dkg4NEd5ZkZudklTbVkyVE8rOGZadW1DSFdjQWFKdjYxNnM4bm1TZS8vd25oMGNYYnJBYzdjOS8vcFBEWko0WDM2SjdBV0M0QnMzSFQyVnB2djMrMGM3MjhsY21kN2JIMis4Zk1STUgwQkUxMzMvOFdYbHdiL0t6OS9iM2QyZjZnZWRtZjNmMnMvZjJxMTdGMkxJQU1GM2o1dU5uNXJQMDN1M2puLzdvNGM3MmVIS1M2T1hwc1V4T2twM3Q4VTkvOVBEZTdlT3FiMm9JQUUwanJuN2xiL1d4UmxKS2VLSHRlbExaVWtncno2dzB5ZWF6YkRaT1Vsb296L2JDVjc5NjlwcjE0NENSbWpzZjE2UnBQajZLOTNkbkQrNU5kaitjUExnMzJkK2RqWTlpaWppQWptdE5IUWNBUEZWVDluT1NWUVNBaVJweG55eXltZ0F3RW4wVkFHaTNadTNuSkJVRWdPR1lqd05BdXpWMFB5Y3BMUUJNeDN3Y0FOcU4vcmp4QVdBNDV1TUEwRzdVY1FCb04vWnptaDRBcG1NK0RnRHRSaDBIZ0haanZZcnhBV0M0YXVmalVncGJTZGRSdm1zSG5oUDZUaTl3ZTRFYkJXNFVlbEhnbnY0eDlKM0FjM3pYZGgxbEt5a2wxUWNBemt0Yy85Mi8wOGVXb3FTMGxWU25rYWU1d0hXMlBFK3pQTTJ5Tk12U05FdlRMRW16Tk12MEQ4TW51Zmw3NzV5OS92NWZmdkdKWXdDTXNQeDhYQ25sZTA0LzlOY0d2VXRyL1kxUk5PeUhVZWdIbnVzNnRsSnkrU0p1V1pZUVNrblhzUVBQalVKLzJBODNSdEdsdGY3YW9OY1BmZDl6bEZMNnB3QkFKeTNXSDFkS0JiNDdqTUxOVVg5ejJCdjJndEIzWFZzSklmUVByU0pDdUxZS2ZYZllDemFIdmMxUmZ4aUZnZThxcFlvZlM1NFdBQVk2MTN6Y2RleCt6OThZOVRhSHZVSG8rNjZ0R3REQ1ZsTDRyajBJL2MxaGIyUFU2L2Q4MTdIMUR3SUEwejJ2am51dVBZaUNyZlgrMmlBTWZkZFdTdDlqMHBqWVNvVyt1ellJdDliN2d5andYQW82Z0s1NHluNU94N0g3UFg5cnJUL3FoNEhueUl1MHVWZE9DaEY0enFnZmJxMzErejNmY2V6aU45aXRBRERkeC9OeFlWbWg1NjRQd3ZWQkdQcHUyeGYvU1NsQy81ZmZqdWUyKzVzQmdHZVRsbVhaU3ZaRGYydXQzKzk1am0zYU9oREhWdjJldDdYVzc0ZStyWjdYUndLQU5wTERLTmdZUnFIdnJtYkpTVjBSUW9TK3V6R01obEhnMkhieEE4d05BTU5KMzNYME1hUDVyck0rQ0VmOXdIVk0rNThIZ0c3cTZQTTVQZGRlRzRTamZ1RFlxbmpVMkFBdzBXTDdnQXlMNXpycnc5Nmc1eXRKM3h4QVcxRy9yTUJ6TjBkUkwvQ0toZDZJQURBY2RmeVJLUEEyaGoyZkRVUUEyb1k2L2pGYnlXRVVES05BU1hQVzdnQXdYcWY3NDArTjd6b2J3OGozSEgxalpFc0R3SFFkWGEveS9BZ3BCbEV3NlBtQ09naWc4V1NoaUpGSENUeG5ZOWpqSG9vQUdvNysrUE1vS2RiNmdVRkxXUUFZaVA3NEp5Y0t2RkUvZU9xTncxNjZ0djcyNTI2OTg5YW4zLzdjclpldXJldUhBYUI2NHRmKzVPLzFNVHhObW1VSEo5TTRTVS8vK0ptWHI3enoxcWRmdkxyMitNZmN2dnZ3TzkvNzhmOThjTy94d1hyZCtKM2ZQbnY5L2I5NDY0bGpBSXpBZGM3elJpbTVQZ2hQYjBmejlwdTN2dm0xTDJoRjNMS3NGNit1ZmZOclgzajd6VnZhT0FCVWg3N0tZaGxHd2VkLzVZV3ZmL2tOL1VRKzV1dGZmdU16TDE4dGZtNU5BV0E0cm5NdTdQZS8rQm43azU3cy9NNFhQcVYvR2dCVWd6cSttSnVYUnpjdURXMGxuLy9BalJldnJML01aVThBSzBFZFg4eU5TNlBURjBxS1R5emwrdGJLV2dMQWRQVEhGMHZnZmZ6WURTWEZjeDVHRWZxdVBnUUFGV0M5eW1LWnpPSW5UcDk0WmlrZlQrZUZ6NjRoQUl4SFgyVXhkM1lPdEZJcGhYeHFLYjk5Yjc5UVZHc0pBTU5SeHhmemk0LzI3K3pzYTROU1NPZkpVbjc3M3NQL3U3djMrQWdBVklUKytNTDU3Zy9mMTgraVpTbnh4QXFXNzN6L2Y1ODREQUNWWVQ2K3NKLzhmT2RmdnZkamZkU3lsSlMyclN6TCt1ZC8rKzhmZi9DUnZtNmtyZ0F3SGZldFhTYnYvdWoyUC8zckQrL3NIR2dIN2owNCtzZnYvUERmLyt0bitta0dnTXFJei8vcFAraGpPTGVibDRiWEw0MUN6eG5QNHUzNys3KzRmMkJaMXNISmRQcmtzcFlhWGYvdDN6eDd6WDJ5QUNQUlY3bVFYOXcvZVBlOTI5Lzl6L2ZmZmUvMmFSRzNMR3ZZODUrL1JRZ0FTa1FkcjhRdzhxVnM0RFZrQUFhaWpsZENTVG5vK1hvVnJUMEFUTlRBT2FNaDhSdzdDdGlhRDZCeTdNdXZNTDNBOHh4YkgxMTFBQmlPdmtxMStqMWZzb2diUUpXbzQ5VlNVdlJEVHg4RmdQTFFINjg4dnVjRW5pTnFvdi9BQVJpSCtmZ3FSS0ZIZHdWQVJhampxeUNGaU9pdUFLaUcxRytyUktxSjd6bWVhK3VuSHdBdWpQbjQ2a1NCVit5ZVZ4OEFocU9PcjQ1U3NoZTRlcG10T2dCTXgzMXJWNXBlNENySjcwNEFaV0xkNFVvakxOSHozZUo0bFFGZ09PYUdxeFo0am1OejJnR1VodnVyMUpEUTUvNVpBRXJEeExBR3ZtdTdqaXF1VGF3a1Qvd09BV0FnK3VQMWhDazVnTEl3SDYrSDU5Z3V6MzREVUFicWVHMEN6OUZuNlJVSGdKRzR6bGxiZk05V1N1bWo1UWVBNGVpUDE1bkFjd3BqWlFlQTZlaXIxQ253SEVHdEJYQXgxUEU2Q1dINW5sT1lRcGNiQUlhanIxSnpBbytiMlFLNEVPYmpOYk9WY2xpQUNPQUNXSzlTZjN6WDFqZGhscG5IM2d1QWliaHZiZjN4WFVmL3NRREF1ZEVmcno5U0NzK2hTdzVnU2ZUSEc0Rkhkd0pZR25XOEVUekhMczdUU3dvQXcxSEhHMEVLeTNPVVhvRkxDUURUeWNMeUJsSlBYRm9yQUpiQ2ZMd3BQRnZwcGIyTU1Ea0hqRWNkYndxbHBGTDhPQUFzakhXSERRcFBsZ0N3QkNhQURWTEpRenNCbUk1OStRMEtOMW9Cc0FUbTR3MGlwYUJGRG1CUjlNZWJGYWY4SjcwQk1CeXp2Mlp4Ykg0aUFCWkQxV2dXVzVXOXF4T0E2Ymh2YmJQQ2ZCekFvdGlYMzZ3SUlXeFo3a1VMQUlaajl0YzRMRmtCc0JCS1J1UFkxSEVBaXlqM3YvQ2toQ2dsOVc3TEJhTC93QUVZaDZsZjR5aFo2aVpiQUthampqZU9rdnhRQUN5ZzFLa2ZLU095d3JXZ0FBeEVmN3h4RVVJSVNjMEZjRjc4Rjc2SkZQZWJCWEJ1MVBFbUVyTHdSTFpTQXNCRTFQRW1rcUpZZzVjT0FNT3hMNytKRWZSVkFKd2I4L0Vtb280RE9EL3FlQk1KWVJYYUkwc0hnT0hLM0FKT1Nvc283em9uQU5NeEh3ZUFkcU9PTjFGNXMzRW01SUQ1MkpmZnlCUUdsZzRBNDdFdnY0bko5UjhUQUR3VGZaV20wbXY3c2dGZ091cDRFK1VXaFJ6QWVWSEhteWluc1FMZzNPaVBOekhVY1FEbngzcVZKaWJMYzMyb25BQXdFSDJWSmlxempBTXdIWDJWSmlhanNRTGczSmlQTjFHV3MxNEZ3SGxSeHhzbnpaaU1BMWdBMXprYmw0dzZEbUFSM0xlMmNVbXp2RmpjbHc4QTA5RlhhWncweTRyRmZlbm9menNBNDFESEd5ZWhyd0pnRWRUeHh1RTZKNENGc0g2OFdja3RLMDFMM0FWRVh3VXdIK3RWbXBVa0xmVWlweFlBSnFLdjBpeEptdWxEQVBCYzlGV2FsVGpOaW9NWEN3RERNUjl2RnViakFCWkZIVytRTE0rVGxNVXFBQlpESFcrUU9Na0srM2d1SEhvc2dPbWsvcytlMUpjNG9ha0NZR0hNeHh0a1RuTWN3T0tvNDAyUlpqa1hPUUVzZ1RyZUZQTWtMU3daTENVQURNZDlhNXVTZVp6cFE2V0VpZzZZam4zNWpVaG01Zk1rMVg4NEFIQU85RlVhWVI2WHZvM3pMQUFNeDc3OFJtUVdNeGtIc0NUbTQvWEw4cHc2RG1CcDFQSDZ6ZUswY0hXeXZBQXdIWFc4ZnRNNWszRUF5Mk5mZnMySjB6eG0rdytBQzJBK1hyTnBuT2hEQUxBSTZuaWQ4dnkwcWFJdlh5azFBQXhISGEvVGRKN2szRzhjd01Xd2Zyek9UT1pwWWF6c0FEQWQ4L0hhek9JMHlmSkMzYTAwQUF6RS9WVnF5M2llRk1iS0R3RGowVmVwSi9NNFMzajZENEF5U0wzQWtKVmtQRXNLWXhVRmdPSG9qOWRnR3FkeG11bjFkZ1VCWUNMcWVBM0dNL2IrQUNnTisvSlhuY2s4NVRtY0FFckVmSHlsOHBWMnhrOER3SERVOFpVYVQrTTBZd2NuZ0RKUngxY25TZk9UV2FKUGw2c09BTk94Zm54MU9abkZ4Y0hxQThCd3pNZFhaQnFuczVqTG13REt4Nzc4VlNUTHJlTnBySjk3QUNnRGZaVlY1SGdhWjVsVkhGOUpBQmlPdmtybHB2TjBHbGQvZjlwbkJZRHBxT1BWeXJMOGVCb1hxK3ZLQXNCNDFQRnFIVTNpbkVmK0FLZ1MvZkVLTTU0bDh5UXJqdGNYQUFhU2hmdC9rSEl5VDlLVEtmZkRBbEE1K2lxVlNMTDhjQkxycytGYUFzQjAxUEZLSEkzalBLOXJvYUVXQUlhalAxNStEaWR4ekoxcEFheksvd1BYUUNtZ3VvbVQ3UUFBQUFCSlJVNUVya0pnZ2c9PSIvPgo8bGluZSB4MT0iMCIgeTE9IjM0Mi41IiB4Mj0iNDkxIiB5Mj0iMzQyLjUiIHN0cm9rZT0iI2EwYTBhMCIvPgo8bGluZSB4MT0iMCIgeTE9IjM0My41IiB4Mj0iNDkxIiB5Mj0iMzQzLjUiIHN0cm9rZT0iI2ZmZmZmZiIvPgo8cmVjdCB4PSIyNDEuNSIgeT0iMzU1LjUiIHdpZHRoPSI3MSIgaGVpZ2h0PSIxOSIgcng9IjMuNSIgZmlsbD0iI2Y5ZjlmOSIgc3Ryb2tlPSIjZTllOWU5IiBzdHJva2Utd2lkdGg9IjEiLz4KPHRleHQgeD0iMjY2IiB5PSIzNjkiIGZvbnQtc2l6ZT0iMTEiIHRleHRMZW5ndGg9IjIyIiBsZW5ndGhBZGp1c3Q9InNwYWNpbmdBbmRHbHlwaHMiIGZpbGw9IiM4MzgzODMiPkJhY2s8L3RleHQ+CjxyZWN0IHg9IjQwNi41IiB5PSIzNTUuNSIgd2lkdGg9IjcxIiBoZWlnaHQ9IjE5IiByeD0iMy41IiBmaWxsPSIjZmRmZGZkIiBzdHJva2U9IiNkMGQwZDAiIHN0cm9rZS13aWR0aD0iMSIvPgo8bGluZSB4MT0iNDA5IiB5MT0iMzc0LjUiIHgyPSI0NzUiIHkyPSIzNzQuNSIgc3Ryb2tlPSIjYmFiYWJhIi8+Cjx0ZXh0IHg9IjQyNiIgeT0iMzY5IiBmb250LXNpemU9IjExIiB0ZXh0TGVuZ3RoPSIzMiIgbGVuZ3RoQWRqdXN0PSJzcGFjaW5nQW5kR2x5cGhzIiBmaWxsPSIjMDAwMDAwIj5DYW5jZWw8L3RleHQ+CjxyZWN0IHg9IjMxNS41IiB5PSIzNTUuNSIgd2lkdGg9IjcxIiBoZWlnaHQ9IjE5IiByeD0iMy41IiBmaWxsPSIjZmRmZGZkIiBzdHJva2U9IiMwMDc4ZDQiIHN0cm9rZS13aWR0aD0iMSIvPgo8bGluZSB4MT0iMzE4IiB5MT0iMzc0LjUiIHgyPSIzODQiIHkyPSIzNzQuNSIgc3Ryb2tlPSIjMDA2YmJlIi8+Cjx0ZXh0IHg9IjMzOSIgeT0iMzY5IiBmb250LXNpemU9IjExIiB0ZXh0TGVuZ3RoPSIyMyIgbGVuZ3RoQWRqdXN0PSJzcGFjaW5nQW5kR2x5cGhzIiBmaWxsPSIjMDAwMDAwIj5OZXh0PC90ZXh0Pgo8dGV4dCB4PSIxODAiIHk9IjE0NyIgZm9udC1zaXplPSIxMSIgdGV4dExlbmd0aD0iMjgwIiBsZW5ndGhBZGp1c3Q9InNwYWNpbmdBbmRHbHlwaHMiIGZpbGw9IiMwMDAwMDAiPlRoaXMgd2l6YXJkIHB1dHMgS29tcG91IFVJIFNob3djYXNlIChzZXR1cFR5cGUpIG9uIHRoaXM8L3RleHQ+Cjx0ZXh0IHg9IjE4MCIgeT0iMTYwIiBmb250LXNpemU9IjExIiB0ZXh0TGVuZ3RoPSIyNzEiIGxlbmd0aEFkanVzdD0ic3BhY2luZ0FuZEdseXBocyIgZmlsbD0iIzAwMDAwMCI+Y29tcHV0ZXIuIFNlbGVjdCBOZXh0IHRvIHN0YXJ0LCBvciBDYW5jZWwgdG8gcXVpdCB3aXRob3V0PC90ZXh0Pgo8dGV4dCB4PSIxODAiIHk9IjE3MyIgZm9udC1zaXplPSIxMSIgdGV4dExlbmd0aD0iOTAiIGxlbmd0aEFkanVzdD0ic3BhY2luZ0FuZEdseXBocyIgZmlsbD0iIzAwMDAwMCI+aW5zdGFsbGluZyBhbnl0aGluZy48L3RleHQ+Cjx0ZXh0IHg9IjE4MCIgeT0iNzIiIGZvbnQtc2l6ZT0iMTYiIGZvbnQtd2VpZ2h0PSJib2xkIiB0ZXh0TGVuZ3RoPSIyNjQiIGxlbmd0aEFkanVzdD0ic3BhY2luZ0FuZEdseXBocyIgZmlsbD0iIzAwMDAwMCI+U2V0dGluZyB1cCBLb21wb3UgVUkgU2hvd2Nhc2U8L3RleHQ+Cjx0ZXh0IHg9IjE4MCIgeT0iOTEiIGZvbnQtc2l6ZT0iMTYiIGZvbnQtd2VpZ2h0PSJib2xkIiB0ZXh0TGVuZ3RoPSI5OSIgbGVuZ3RoQWRqdXN0PSJzcGFjaW5nQW5kR2x5cGhzIiBmaWxsPSIjMDAwMDAwIj4oc2V0dXBUeXBlKTwvdGV4dD4KPC9nPgo8L3N2Zz4K" width="495" height="391" alt="英文的欢迎页面">
         <img class="d2" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI0OTUiIGhlaWdodD0iMzkxIiB2aWV3Qm94PSIwIDAgNDk1IDM5MSIgZm9udC1mYW1pbHk9IidUYWhvbWEnLCBUYWhvbWEsICdTZWdvZSBVSScsIFZlcmRhbmEsIHNhbnMtc2VyaWYiPgo8c3R5bGU+dGV4dHt3aGl0ZS1zcGFjZTpwcmU7Zm9udC1mZWF0dXJlLXNldHRpbmdzOiJwYWx0In08L3N0eWxlPgo8dGl0bGU+U2V0dXBUeXBlRGxnIC0gS29tcG91IFVJIFNob3djYXNlIChzZXR1cFR5cGUpIFNldHVwPC90aXRsZT4KPGRlZnM+PGxpbmVhckdyYWRpZW50IGlkPSJwYiIgeDE9IjAiIHkxPSIwIiB4Mj0iMCIgeTI9IjEiPjxzdG9wIG9mZnNldD0iMCIgc3RvcC1jb2xvcj0iIzNlYzk0YSIvPjxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iIzA2YjAyNSIvPjwvbGluZWFyR3JhZGllbnQ+PC9kZWZzPgo8cmVjdCB4PSIwLjUiIHk9IjAuNSIgd2lkdGg9IjQ5NCIgaGVpZ2h0PSIzOTAiIGZpbGw9IiNmMGYwZjAiIHN0cm9rZT0iIzdhN2E3YSIvPgo8cmVjdCB4PSIxIiB5PSIxIiB3aWR0aD0iNDkzIiBoZWlnaHQ9IjI5IiBmaWxsPSIjZmZmZmZmIi8+Cjx0ZXh0IHg9IjEwIiB5PSIyMCIgZm9udC1zaXplPSIxMiIgZmlsbD0iIzAwMCIgZm9udC1mYW1pbHk9IlNlZ29lIFVJLCBzYW5zLXNlcmlmIj5Lb21wb3UgVUkgU2hvd2Nhc2UgKHNldHVwVHlwZSkgU2V0dXA8L3RleHQ+CjxwYXRoIGQ9Ik00NzAgMTAgbDEwIDEwIE00ODAgMTAgbC0xMCAxMCIgc3Ryb2tlPSIjMzMzIiBzdHJva2Utd2lkdGg9IjEiLz4KPGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMSAwKSI+CjxpbWFnZSB4PSIwIiB5PSIzMCIgd2lkdGg9IjQ5MyIgaGVpZ2h0PSI1OCIgcHJlc2VydmVBc3BlY3RSYXRpbz0ibm9uZSIgaHJlZj0iZGF0YTppbWFnZS9wbmc7YmFzZTY0LGlWQk9SdzBLR2dvQUFBQU5TVWhFVWdBQUFlMEFBQUE2Q0FJQUFBQVNtcGFQQUFBQUFYTlNSMElBcnM0YzZRQUFBQVJuUVUxQkFBQ3hqd3Y4WVFVQUFBQUpjRWhaY3dBQUN4TUFBQXNUQVFDYW5CZ0FBQWFHU1VSQlZIaGU3ZDNOY3hzMUdBWndTYXY5c0JNN1RrTGFBRTFEV3c0ZExzd0FCNFlqSi81a1RqM0RUTW1KS1FINlFVaEo3Yml4MTE3Yis2V1ZPRFIxTnV2WVhuOXNhcm5QNzViWG5veHllVmFSWG1tcFVvb0FBQUFoaEpDLzIwSFRGOW5xYW1QWkFnREFSNndYeTJ4cDVTSEhBUUF1U1VWOGdSd0hBTkJXb0dHSUk4Y0JBSzZFQ1hJY0FFQm5zZFN5N3dNNURnQndTU0RIQVFDMHBtZU1JOGNCQU43VE04YVI0d0FBNzlGc1FRL0ljUUNBUzB6UElFZU9Bd0JjNG5vR09YSWNBT0NTaVJ3SEFOQ2FiV2daaVZvT0dnQ2dDQTdYTWhLMUhEUUFRQkVZSlNVTm81emkvbkVBZ0tFNTdoL3ZlRUhUOWNOSTJCYmZxNVcyS2s3Mkd3VkRqZ01BWEtuMzQ1ZWRNRnNkSXdqRjBYSDk5TnhMRncvdVZMNTV2Ty9ZUEYwc2xINy9RUUFBRktkcUdkblNHRUVvbmp3OXlZUTRJZVQwM0h2eTlDUUlaNXZVTHdJNURnQndwV3l5a3BHcisvRG91TzROb215VkVFS0lONGlPanV2WmFtR1E0d0FBMTJ3NzA1ZEVPbDR3T2hOUE96MzNPbDZRclJZRE9RNEFjTTF1YVhxT04xMC9XeHFSNXp0TGdSd0hnSStYU0dRL0VPMWUyT3dHRGRldnR3Y04xdytDV01VaUNFVXkvdlZBWVRSOStUdlBkNVlDL1NvQThIR0o0cVRyeDcwZ0hnUWlHcFBVRjc0NDYwV0VFRzR3eCtJbG01Y2R6dm5WRnVqejAvWnYwMWJBdjMyOC8rWEJkclphQU9RNEFId1VwRkl0TDJ6M3duNmVUaEpGL21qNW1kY0RPUmF2bEszS2hrVXA3WGpCejcrOFNuODY2cWZ2SDl4T0x6bHlIQURXbkVoa3N4TTB1NEdjSmU3T0IzR2pIMmVyaERCS3R6YnRyVTM3MTkvUEpteDFIdHlwL1BEMXZXeTFHTWh4QUZobkRkZHZ1SU01WHRpbUZEa2VtWklQVVVyTE5qLzZzM0ZqNjJHbGJQMzQzZUd0SFFWQ2pnUEFldkw4K0t6Vjk2TWsrMEZ1dzFYeXNSUTVQZTgyV29OMDdmYlBjeUxIQVdBTjFkdUQrakxhL2w2NllUK2U4aVRnQm91RkxQcCtsVVFLSVVXaWhGU0tFRVVJWlpRYWxIUEdrZU1Bc0ZhVUlpZE56KzFQbkVmbk5vamxDM2Y2Y1o3TmtuVjNwMHhvcm9PZ00xREtUL3dnQ2FJa2xHcnM0d1E1RGdEclF5VHlWY1BMMVpHUzI3Z056d3pINHZ1N0c4YVMza1NSU05FWHZVSGNWMlI2UkNQSEFXQk5pRVMrckh1REFrN2ZuSFRDYm81MWR0dmtuMzZ5Y0pRcjFZMjcvWGhzSjh3bzVEZ0FyQU9seVBNM25lWE94SWNTcVY2NFlUam0wRkNhWS9IUDl6Ym5YbUFKUmRDSjNFVE45bGNzOXR3QUFGZ05KODBsTDZla0dZd2VWQ3lXSTUyRFNHVGFWL0xyUlY0cmZEdHJpQ1BIQVdBZDFOdURaVzFzamxNeTJmMnFsYTNlcE9kSDdlN01yVExkeVBYaVRyYWFEM0ljQVBUbStmRlNXZ3lucWxqR1lkWE9WbS9TNmdaK01IMXJkS2didWYyNGw2M21oaHdIQUwyZHRmclpVbUdxdHZIRmxwMW5nZVdpay9mUjBvdThSVUljT1E0QWVtdTQvaUluTnVkUXNZeUhXN1k5clNrbGpKTjJkM3JqZVNpQ3VaZFRocVlNQlFCZ1pZbEVOdHc1TnhVWFVUTFpvNW85OVUyZWJTK1ljSU01SVlRbzFZbmNiSEYyeUhFQTBGV3pFNHk1eHFwd0JxT0hXL2JkRFRQN1FZcFNxdE1MczlXVWJ0eWRvenNsWTdmRWtlTUFvQ1dwVkRQSHdrV2g3cFROUnpWbnd4dzdNZS8wd25GbmRCSXBaanJzTTZyRTJVSEYybkdRNHdDZ3A1WVh6blNmZUVIS0pudFlzei9idERpN1lmTlRLdVdOYVlqc2kvbjNOZzFLOThybXZZcjFMc09SNHdDZ3BmYkVKWXRidGx2aWozZEtkemZNMFRTLzhZSnlvdFFnbnFmTnhxQjB0OFFmMU95YWZmVlBBTTdsQTRCK29qaDU5bm9KTzRUTHA4aEZJTnFCOE1YVkR1Zmhmalg5Yms5Q2lDOEdidGhLVjZheURWYTFqWFI4RHlISEFVQS9iN3ZCNjR0NTVyTzNaaERMVHBoNFVSSW1jcTlXcm01ZU8wRFVEbHVCeU5WcFl6SzZZUmtWazAxWUJrZU9BNEIrL2psZjJnM2pSUXVGWkNhdmJaVjZzUnhPMGh1RE54UHVFN2NNYWh2TTRhek1tV1ZrRjJwR0ljY0JRRC9QL20xSGsxdXpWNGxsc0svdWJ4TkNwQ0tCa0wwNCtxdjlYNktJSWtvcFFpbWhoQnFVR0l5YWpKcEdqdE9pMTQyZHFBTUFyQ2FSU0kxQ25CQVNKVklra2hEQ0tDbWJ6T0dxYWh2YmpySGo4TjBTMzNINHRtTlViV1BEWk5ic0lZNGNCd0Q5aExGT0lmNU9lc3l4WFBUc1R3WnlIQUEwRTRteEs4c3JLejNtUkM3NU9ZUWNCd0ROaUE5MUdIOEI2VEhuZWVYbVRKRGpBS0FacVdHT3A4ZE15UnhyNEpNZ3h3RkFNenAyMmFYSGJMQWxCKytTZngwQVFOSG9QRDBkSDFoNnpDYmoxejViR0hJY0FEVERSdTR3V1gzcE1UdkdwTnR1NTRBY0J3RE5qTjVGdGZyU1k3WU16dGtOMTZUTURUa09BSnF4cnQ4NXBZWE1tRGROSi8zamdwRGpBS0FaMjlRdnVESmpybGlsOUk4TCtoOGpCK2pudkhwYVBBQUFBQUJKUlU1RXJrSmdnZz09Ii8+CjxsaW5lIHgxPSIwIiB5MT0iODguNSIgeDI9IjQ5MSIgeTI9Ijg4LjUiIHN0cm9rZT0iI2EwYTBhMCIvPgo8bGluZSB4MT0iMCIgeTE9Ijg5LjUiIHgyPSI0OTEiIHkyPSI4OS41IiBzdHJva2U9IiNmZmZmZmYiLz4KPGxpbmUgeDE9IjAiIHkxPSIzNDIuNSIgeDI9IjQ5MSIgeTI9IjM0Mi41IiBzdHJva2U9IiNhMGEwYTAiLz4KPGxpbmUgeDE9IjAiIHkxPSIzNDMuNSIgeDI9IjQ5MSIgeTI9IjM0My41IiBzdHJva2U9IiNmZmZmZmYiLz4KPHJlY3QgeD0iMjQxLjUiIHk9IjM1NS41IiB3aWR0aD0iNzEiIGhlaWdodD0iMTkiIHJ4PSIzLjUiIGZpbGw9IiNmZGZkZmQiIHN0cm9rZT0iI2QwZDBkMCIgc3Ryb2tlLXdpZHRoPSIxIi8+CjxsaW5lIHgxPSIyNDQiIHkxPSIzNzQuNSIgeDI9IjMxMCIgeTI9IjM3NC41IiBzdHJva2U9IiNiYWJhYmEiLz4KPHRleHQgeD0iMjY2IiB5PSIzNjkiIGZvbnQtc2l6ZT0iMTEiIHRleHRMZW5ndGg9IjIyIiBsZW5ndGhBZGp1c3Q9InNwYWNpbmdBbmRHbHlwaHMiIGZpbGw9IiMwMDAwMDAiPkJhY2s8L3RleHQ+CjxyZWN0IHg9IjQwNi41IiB5PSIzNTUuNSIgd2lkdGg9IjcxIiBoZWlnaHQ9IjE5IiByeD0iMy41IiBmaWxsPSIjZmRmZGZkIiBzdHJva2U9IiNkMGQwZDAiIHN0cm9rZS13aWR0aD0iMSIvPgo8bGluZSB4MT0iNDA5IiB5MT0iMzc0LjUiIHgyPSI0NzUiIHkyPSIzNzQuNSIgc3Ryb2tlPSIjYmFiYWJhIi8+Cjx0ZXh0IHg9IjQyNiIgeT0iMzY5IiBmb250LXNpemU9IjExIiB0ZXh0TGVuZ3RoPSIzMiIgbGVuZ3RoQWRqdXN0PSJzcGFjaW5nQW5kR2x5cGhzIiBmaWxsPSIjMDAwMDAwIj5DYW5jZWw8L3RleHQ+CjxyZWN0IHg9IjU0LjUiIHk9IjI1OS41IiB3aWR0aD0iMTAzIiBoZWlnaHQ9IjE5IiByeD0iMy41IiBmaWxsPSIjZmRmZGZkIiBzdHJva2U9IiNkMGQwZDAiIHN0cm9rZS13aWR0aD0iMSIvPgo8bGluZSB4MT0iNTciIHkxPSIyNzguNSIgeDI9IjE1NSIgeTI9IjI3OC41IiBzdHJva2U9IiNiYWJhYmEiLz4KPHRleHQgeD0iODMiIHk9IjI3MyIgZm9udC1zaXplPSIxMSIgdGV4dExlbmd0aD0iNDUiIGxlbmd0aEFkanVzdD0ic3BhY2luZ0FuZEdseXBocyIgZmlsbD0iIzAwMDAwMCI+Q29tcGxldGU8L3RleHQ+CjxyZWN0IHg9IjU0LjUiIHk9IjE4OC41IiB3aWR0aD0iMTAzIiBoZWlnaHQ9IjE5IiByeD0iMy41IiBmaWxsPSIjZmRmZGZkIiBzdHJva2U9IiNkMGQwZDAiIHN0cm9rZS13aWR0aD0iMSIvPgo8bGluZSB4MT0iNTciIHkxPSIyMDcuNSIgeDI9IjE1NSIgeTI9IjIwNy41IiBzdHJva2U9IiNiYWJhYmEiLz4KPHRleHQgeD0iODgiIHk9IjIwMiIgZm9udC1zaXplPSIxMSIgdGV4dExlbmd0aD0iMzYiIGxlbmd0aEFkanVzdD0ic3BhY2luZ0FuZEdseXBocyIgZmlsbD0iIzAwMDAwMCI+Q3VzdG9tPC90ZXh0Pgo8cmVjdCB4PSIzMTUuNSIgeT0iMzU1LjUiIHdpZHRoPSI3MSIgaGVpZ2h0PSIxOSIgcng9IjMuNSIgZmlsbD0iI2Y5ZjlmOSIgc3Ryb2tlPSIjZTllOWU5IiBzdHJva2Utd2lkdGg9IjEiLz4KPHRleHQgeD0iMzM5IiB5PSIzNjkiIGZvbnQtc2l6ZT0iMTEiIHRleHRMZW5ndGg9IjIzIiBsZW5ndGhBZGp1c3Q9InNwYWNpbmdBbmRHbHlwaHMiIGZpbGw9IiM4MzgzODMiPk5leHQ8L3RleHQ+CjxyZWN0IHg9IjU0LjUiIHk9IjExNy41IiB3aWR0aD0iMTAzIiBoZWlnaHQ9IjE5IiByeD0iMy41IiBmaWxsPSIjZmRmZGZkIiBzdHJva2U9IiMwMDc4ZDQiIHN0cm9rZS13aWR0aD0iMSIvPgo8bGluZSB4MT0iNTciIHkxPSIxMzYuNSIgeDI9IjE1NSIgeTI9IjEzNi41IiBzdHJva2U9IiMwMDZiYmUiLz4KPHRleHQgeD0iODkiIHk9IjEzMSIgZm9udC1zaXplPSIxMSIgdGV4dExlbmd0aD0iMzMiIGxlbmd0aEFkanVzdD0ic3BhY2luZ0FuZEdseXBocyIgZmlsbD0iIzAwMDAwMCI+VHlwaWNhbDwvdGV4dD4KPHRleHQgeD0iODAiIHk9IjI5NSIgZm9udC1zaXplPSIxMSIgdGV4dExlbmd0aD0iMjU3IiBsZW5ndGhBZGp1c3Q9InNwYWNpbmdBbmRHbHlwaHMiIGZpbGw9IiMwMDAwMDAiPkV2ZXJ5IGZlYXR1cmUgdGhlcmUgaXMuIFRha2VzIHVwIHRoZSBtb3N0IGRpc2sgc3BhY2UuPC90ZXh0Pgo8dGV4dCB4PSI4MCIgeT0iMjI1IiBmb250LXNpemU9IjExIiB0ZXh0TGVuZ3RoPSIzMzkiIGxlbmd0aEFkanVzdD0ic3BhY2luZ0FuZEdseXBocyIgZmlsbD0iIzAwMDAwMCI+WW91IGRlY2lkZSB3aGljaCBmZWF0dXJlcyBnbyBvbiB0aGUgY29tcHV0ZXIsIGFuZCBpbnRvIHdoaWNoIGZvbGRlcnMuPC90ZXh0Pgo8dGV4dCB4PSIzMyIgeT0iNzEiIGZvbnQtc2l6ZT0iMTEiIHRleHRMZW5ndGg9IjE3MyIgbGVuZ3RoQWRqdXN0PSJzcGFjaW5nQW5kR2x5cGhzIiBmaWxsPSIjMDAwMDAwIj5QaWNrIG9uZSBvZiB0aGUgdGhyZWUgY2hvaWNlcyBiZWxvdy48L3RleHQ+Cjx0ZXh0IHg9IjIwIiB5PSI1MCIgZm9udC1zaXplPSIxMiIgZm9udC13ZWlnaHQ9ImJvbGQiIHRleHRMZW5ndGg9IjEyMyIgbGVuZ3RoQWRqdXN0PSJzcGFjaW5nQW5kR2x5cGhzIiBmaWxsPSIjMDAwMDAwIj5Ib3cgbXVjaCB0byBpbnN0YWxsPC90ZXh0Pgo8dGV4dCB4PSI4MCIgeT0iMTU0IiBmb250LXNpemU9IjExIiB0ZXh0TGVuZ3RoPSIyOTIiIGxlbmd0aEFkanVzdD0ic3BhY2luZ0FuZEdseXBocyIgZmlsbD0iIzAwMDAwMCI+VGhlIGZlYXR1cmVzIG1vc3QgcGVvcGxlIHVzZS4gQSBnb29kIGNob2ljZSB3aGVuIGluIGRvdWJ0LjwvdGV4dD4KPC9nPgo8L3N2Zz4K" width="495" height="391" alt="英文的安装类型页面">
-        <span class="cap">kompou preview 无需安装即可绘制的对话框</span>
+        <span class="cap">kompou preview 在不安装的情况下绘制的对话框</span>
       </div>
     </div>
     <div class="decide">
@@ -1236,21 +1236,21 @@ ICE validation: <b>0 error(s), 0 warning(s)</b></pre>
         <h3>由 Kompou 决定的内容</h3>
         <dl>
           <dt>ProductCode</dt><dd>根据 UpgradeCode、版本和平台，通过 UUID v5 推导。提升版本时会改变，每个版本都是对上一版本的主要升级。</dd>
-          <dt>组件 GUID</dt><dd>根据 UpgradeCode 和键路径的位置，通过 UUID v5 推导。位置不变时，跨版本保持相同的 GUID。</dd>
+          <dt>组件 GUID</dt><dd>根据 UpgradeCode 和键路径的位置，通过 UUID v5 推导。只要位置不变，GUID 就跨版本保持不变。</dd>
           <dt>PackageCode</dt><dd>每次构建都会生成新的随机 GUID。</dd>
           <dt>序列</dt><dd>标准操作按照 Windows Installer 文档中的序号排列。</dd>
           <dt>短文件名</dt><dd>省略时自动生成。</dd>
-          <dt>Upgrade 表</dt><dd>默认写入。已安装新版本的电脑不会再安装旧版本。RemoveExistingProducts 默认位于 afterInstallValidate（可通过 <code>majorUpgrade.schedule</code> 更改）。</dd>
+          <dt>Upgrade 表</dt><dd>默认写入。已安装新版本的电脑上无法再安装旧版本。RemoveExistingProducts 默认调度为 afterInstallValidate（可通过 <code>majorUpgrade.schedule</code> 更改）。</dd>
         </dl>
       </div>
       <div>
-        <h3>需要写在定义中的内容</h3>
+        <h3>需要在定义中编写的内容</h3>
         <dl>
           <dt>UpgradeCode</dt><dd>每个产品系列一个。由 <code>kompou init</code> 生成，之后保持不变。</dd>
           <dt>版本</dt><dd>每次提升版本，安装包都会成为替换上一版本的主要升级。</dd>
           <dt>文件夹、功能、组件</dt><dd>可执行文件和库建议每个文件对应一个组件。</dd>
-          <dt>键路径</dt><dd>仅当组件包含多个文件或注册表值时，才需要指定 <code>keyPath</code>（否则报 KOMPOU1037）。</dd>
-          <dt>共享文件的 GUID</dt><dd>多个产品都会安装的文件，需要显式指定相同的 <code>guid</code>（否则报 KOMPOU1046）。</dd>
+          <dt>键路径</dt><dd>仅当组件包含多个文件或注册表值时，才需要指定 <code>keyPath</code>（缺少时报 KOMPOU1037）。</dd>
+          <dt>共享文件的 GUID</dt><dd>多个产品都会安装的文件，需要显式指定相同的 <code>guid</code>（缺少时报 KOMPOU1046）。</dd>
         </dl>
       </div>
     </div>
@@ -1288,7 +1288,7 @@ ICE validation: <b>0 error(s), 0 warning(s)</b></pre>
 <span class="out">  kompou diff ExampleApp-2.3.0.msi rebuilt.msi</span></div>
         <ul class="pts">
           <li><b>任何工具制作的 .msi 都能导入</b>Kompou 的声明无法表达的行（自定义操作、对话框等）会按原样保留在定义中</li>
-          <li><b>kompou import 会保留标识符和表的键</b>kompou diff 中剩下的差异只有摘要信息等在导入说明中写明原因的项目</li>
+          <li><b>kompou import 会保留标识符和表的键</b>kompou diff 中只剩摘要信息等差异，其原因都写在导入说明中</li>
           <li><b>下一个版本通过主要升级替换已发布的版本</b>去掉 productCode 并提升版本，再把其他工具的 Upgrade 行换成 Kompou 的 majorUpgrade</li>
         </ul>
         <a class="more" href="https://github.com/cocotone/kompou/blob/main/docs/migration.md">详见 migration.md <span aria-hidden="true">→</span></a>
@@ -1309,7 +1309,7 @@ ICE validation: <b>0 error(s), 0 warning(s)</b></pre>
       <figure class="run-p" id="rp-validate" role="region" aria-labelledby="rt-validate"><div class="aw-bar"><span>运行示例 ── Windows</span></div><pre class="rlog"><span class="rp">&gt;</span> <span class="rc">kompou build --validate</span>
 <span class="ro">built installer.msi (1 components, 1 files)</span>
 <span class="rk">ICE validation: 0 error(s), 0 warning(s)</span></pre><figcaption>Kompou 使用 Windows SDK 的 darice.cub 执行 ICE 规则。出现 ICE 错误时构建失败。对于 Kompou 支持的规则，错误信息附带说明和修复建议。</figcaption></figure>
-      <button type="button" class="run-t" id="rt-baseline" aria-controls="rp-baseline" aria-expanded="false"><span class="cmd"><code>build --baseline</code></span><span class="d">与上一次发布比较，指出会导致升级出问题的更改</span></button>
+      <button type="button" class="run-t" id="rt-baseline" aria-controls="rp-baseline" aria-expanded="false"><span class="cmd"><code>build --baseline</code></span><span class="d">与上一次发布比较，指出会破坏升级的更改</span></button>
       <figure class="run-p" id="rp-baseline" role="region" aria-labelledby="rt-baseline" hidden><div class="aw-bar"><span>运行示例 ── macOS</span></div><pre class="rlog"><span class="rp">$</span> <span class="rc">kompou build --baseline v1.0.0.msi</span>
 <span class="ro">built ~/work/my-app/installer.msi (1 components, 1 files)</span>
 <span class="re">baseline check against v1.0.0.msi: 1 error(s), 0 warning(s)</span>
@@ -1348,7 +1348,7 @@ ICE validation: <b>0 error(s), 0 warning(s)</b></pre>
 <span class="ro">  + {C91F279E-FD77-41AC-984D-E8C080A9727A}/1.1.0///2  {UpgradeCode: &quot;{C91F279E-FD77-41AC-984D-E8C080A9727A}&quot;, VersionMin: &quot;1.1.0&quot;, Attributes: 2, ActionProperty: &quot;KOMPOU_DOWNGRADE_DETECTED&quot;}</span>
 <span class="ro">  - {C91F279E-FD77-41AC-984D-E8C080A9727A}//1.0.0//1  {UpgradeCode: &quot;{C91F279E-FD77-41AC-984D-E8C080A9727A}&quot;, VersionMax: &quot;1.0.0&quot;, Attributes: 1, ActionProperty: &quot;KOMPOU_UPGRADE_DETECTED&quot;}</span>
 <span class="ro">  - {C91F279E-FD77-41AC-984D-E8C080A9727A}/1.0.0///2  {UpgradeCode: &quot;{C91F279E-FD77-41AC-984D-E8C080A9727A}&quot;, VersionMin: &quot;1.0.0&quot;, Attributes: 2, ActionProperty: &quot;KOMPOU_DOWNGRADE_DETECTED&quot;}</span></pre><figcaption>比较 1.0.0 和 1.1.0 的示例。kompou diff 输出行的差异后，会检查升级（KOMPOU6001～6012）。本例中检查未发现问题。</figcaption></figure>
-      <button type="button" class="run-t" id="rt-inspect" aria-controls="rp-inspect" aria-expanded="false"><span class="cmd"><code>inspect</code></span><span class="d">无需安装，以 JSON 输出文件、注册表和自定义操作的预定内容</span></button>
+      <button type="button" class="run-t" id="rt-inspect" aria-controls="rp-inspect" aria-expanded="false"><span class="cmd"><code>inspect</code></span><span class="d">无需安装，以 JSON 查看将要安装的文件、注册表和自定义操作</span></button>
       <figure class="run-p" id="rp-inspect" role="region" aria-labelledby="rt-inspect" hidden><div class="aw-bar"><span>运行示例 ── macOS</span></div><pre class="rlog"><span class="rp">$</span> <span class="rc">kompou inspect installer.msi -o report.json</span>
 <span class="ro">kompou inspect: wrote report.json</span>
 <span class="rm"># report.json（节选）</span>
@@ -1362,7 +1362,7 @@ ICE validation: <b>0 error(s), 0 warning(s)</b></pre>
 <span class="ro">    &quot;Files, registry values, shortcuts and folders installed by the package are removed with their components.&quot;,</span>
 <span class="ro">    &quot;Files the application creates later (settings, logs) are not removed: there is no RemoveFile row for uninstall.&quot;</span>
 <span class="ro">  ]</span>
-<span class="ro">}</span></pre><figcaption>Kompou 无需安装，即可以 JSON 写出这个 .msi 会对电脑做什么。在 macOS 和 Linux 上，按 Windows 11（x64）电脑来解析（可用 --target 更改）。</figcaption></figure>
+<span class="ro">}</span></pre><figcaption>Kompou 无需安装，就能以 JSON 写出这个 .msi 会对电脑做什么。在 macOS 和 Linux 上，按 Windows 11（x64）电脑来解析（可用 --target 更改）。</figcaption></figure>
       <button type="button" class="run-t" id="rt-preview" aria-controls="rp-preview" aria-expanded="false"><span class="cmd"><code>preview</code></span><span class="d">把对话框绘制为 SVG</span></button>
       <figure class="run-p" id="rp-preview" role="region" aria-labelledby="rt-preview" hidden><div class="aw-bar"><span>运行示例 ── macOS</span></div><pre class="rlog"><span class="rp">$</span> <span class="rc">kompou preview installer.msi</span>
 <span class="ro">kompou preview: 21 dialog(s) -&gt; installer-preview/index.html</span></pre><figcaption>Kompou 读取 Dialog、Control 等表，把每个对话框绘制为 SVG。不会进行安装。本页定义一节中的对话框图片，也是 kompou preview 的输出。</figcaption></figure>
@@ -1404,7 +1404,7 @@ ICE validation: <b>0 error(s), 0 warning(s)</b></pre>
 <span class="ro">    {&quot;File&quot;: &quot;Readme&quot;, &quot;Component_&quot;: &quot;Readme&quot;, &quot;FileName&quot;: &quot;README.txt&quot;, &quot;FileSize&quot;: 22, &quot;Version&quot;: null, &quot;Language&quot;: null, &quot;Attributes&quot;: 512, &quot;Sequence&quot;: 1}</span>
 <span class="ro">  ]</span>
 <span class="ro">}</span></pre><figcaption>Kompou 把安装包的所有表写出为 JSON，可用于对比不同构建，或检查生成的行。</figcaption></figure>
-      <button type="button" class="run-t" id="rt-stage" aria-controls="rp-stage" aria-expanded="false"><span class="cmd"><code>stage</code>、<code>sign</code></span><span class="d">在 CI 中把签名分开</span></button>
+      <button type="button" class="run-t" id="rt-stage" aria-controls="rp-stage" aria-expanded="false"><span class="cmd"><code>stage</code>、<code>sign</code></span><span class="d">在单独的 CI 作业中签名</span></button>
       <figure class="run-p" id="rp-stage" role="region" aria-labelledby="rt-stage" hidden><div class="aw-bar"><span>运行示例 ── Windows</span></div><pre class="rlog"><span class="rp">&gt;</span> <span class="rc">kompou stage installer.ts -o staging</span>
 <span class="rp">&gt;</span> <span class="rc">kompou sign --stage payload staging --signing signing.json</span>
 <span class="rm"># ↑ 在持有密钥的作业中</span>
@@ -1434,8 +1434,8 @@ ICE validation: <b>0 error(s), 0 warning(s)</b></pre>
       <details><summary>可以交给哪些 AI 智能体？</summary><p>能执行命令、能编辑文件的智能体都可以（Claude Code、Codex、Gemini CLI、Cursor 等）。先让它阅读 docs/llms.txt 或 AI 集成指南，智能体就会按照定义的规则编写，并根据诊断信息修改。</p></details>
       <details><summary>Kompou 会自动决定哪些内容？</summary><p>ProductCode 和组件 GUID 由 Kompou 根据 UpgradeCode、版本和键路径的位置，通过 UUID v5 推导得出。同一份定义每次得到相同的值；键路径位置不变的组件，跨版本保持相同的 GUID。PackageCode 每次构建都是新的随机值。UpgradeCode 不由 Kompou 推导，而是由 kompou init 生成，之后保持不变。</p></details>
       <details><summary>能在 macOS 或 Linux 上使用吗？</summary><p>可以。Kompou 在 macOS 11 及以上版本和 x64、Arm64 的 Linux 上，也能从同一份定义构建出相同的安装包。ICE 验证和安装测试需要 Windows。</p></details>
-      <details><summary>能迁移用其他工具制作的 MSI 吗？</summary><p>可以。kompou import 会把已发布的安装包还原为定义和文件，并原样保留 UpgradeCode、ProductCode、安装范围、组件 GUID 和表的键。重新构建的安装包与原包的表行相同，kompou diff 中剩下的差异只有摘要信息、标准操作的序号等在导入说明中写明原因的项目。下一次发布时，去掉 productCode 并提升版本即可。</p></details>
-      <details><summary>有不能制作的东西吗？</summary><p>有。Kompou 不能制作用于安装前置软件的 setup.exe（捆绑包）、补丁（.msp）和 MSIX。Kompou 为一个产品构建一个 .msi，修复通过主要升级发布。</p></details>
+      <details><summary>能迁移用其他工具制作的 MSI 吗？</summary><p>可以。kompou import 会把已发布的安装包还原为定义和文件，并原样保留 UpgradeCode、ProductCode、安装范围、组件 GUID 和表的键。重新构建的安装包与原包的表行相同，kompou diff 中只剩摘要信息、标准操作序号等差异，其原因都写在导入说明中。下一次发布时，去掉 productCode 并提升版本即可。</p></details>
+      <details><summary>有 Kompou 做不了的吗？</summary><p>有。Kompou 不能制作用于安装前置软件的 setup.exe（捆绑包）、补丁（.msp）和 MSIX。Kompou 为一个产品构建一个 .msi，修复通过主要升级发布。</p></details>
       <details><summary>是 Microsoft 的产品吗？</summary><p>不是。Kompou 是由 COCOTONE, Inc.（株式会社COCOTONE）开发的独立开源项目，与 Microsoft Corporation 及 Micro-Star International Co., Ltd. 无关。这里的“MSI”仅指 Windows Installer 的安装包文件格式（.msi）。</p></details>
     </div>
   </div>
@@ -1459,7 +1459,7 @@ ICE validation: <b>0 error(s), 0 warning(s)</b></pre>
     </div>
     <ol>
       <li><span><a href="https://github.com/cocotone/kompou/blob/main/docs/getting-started.md">入门</a><small>一步步制作第一个安装包（英文）</small></span></li>
-      <li><span><a href="../ai-integration.md">AI 集成指南</a><small>与智能体一起制作时（英文）</small></span></li>
+      <li><span><a href="../ai-integration.md">AI 集成指南</a><small>配合智能体制作时（英文）</small></span></li>
       <li><span><a href="https://github.com/cocotone/kompou/blob/main/docs/cookbook.md">示例集</a><small>常见产品的制作方法（英文）</small></span></li>
     </ol>
   </div>
@@ -1468,7 +1468,7 @@ ICE validation: <b>0 error(s), 0 warning(s)</b></pre>
   <div class="wrap">
     <div>
       <p>Kompou 1.0.0。Kompou 是独立的开源项目，与 Microsoft Corporation 及 Micro-Star International Co., Ltd. 无关，也未获得其认可或赞助。“MSI”仅指 Windows Installer 的安装包文件格式（.msi）。</p>
-      <p>Windows 是 Microsoft 集团的商标。VST 是 Steinberg Media Technologies GmbH 的注册商标，AAX 是 Avid Technology, Inc. 的商标。其他产品名称均为其各自所有者的商标。画面和输出示例仅供说明。</p>
+      <p>Windows 是 Microsoft 集团的商标。VST 是 Steinberg Media Technologies GmbH 的注册商标，AAX 是 Avid Technology, Inc. 的商标。其他产品名称均为其各自所有者的商标。页面中的画面和输出均为示意示例。</p>
       <p class="ai-links">面向 AI 智能体：<a href="../llms.txt">llms.txt</a><a href="../ai-integration.md">ai-integration.md</a></p>
     </div>
     <div class="corp">

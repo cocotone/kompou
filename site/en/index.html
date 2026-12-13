@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Kompou: an MSI builder your coding agent can take through ICE validation | COCOTONE</title>
-<meta name="description" content="Kompou is a free, open-source tool that builds Windows Installer (.msi) packages from a TypeScript definition. With llms.txt, strict type definitions and errors that include a suggested fix, a coding agent can take the package through ICE validation. Also includes an audio plug-in practice (VST3, CLAP, AAX, LV2) and import of released MSIs. COCOTONE, Inc.">
+<title>Kompou: an MSI builder your coding agent can take to a clean ICE validation | COCOTONE</title>
+<meta name="description" content="Kompou is a free, open-source tool that builds Windows Installer (.msi) packages from a TypeScript definition. With llms.txt, strict type definitions and errors that include a suggested fix, a coding agent can take the package all the way to a clean ICE validation. It also includes an audio plug-in practice (VST3, CLAP, AAX, LV2) and import of released MSIs. COCOTONE, Inc.">
 
 <link rel="canonical" href="https://cocotone.github.io/kompou/en/">
 <link rel="alternate" hreflang="ja" href="https://cocotone.github.io/kompou/">
@@ -18,8 +18,8 @@
 <meta property="og:locale" content="en_US">
 <meta property="og:locale:alternate" content="ja_JP">
 <meta property="og:locale:alternate" content="zh_CN">
-<meta property="og:title" content="Kompou: an MSI builder your coding agent can take through ICE validation">
-<meta property="og:description" content="Kompou is a free, open-source tool that builds Windows Installer (.msi) packages from a TypeScript definition. With llms.txt, strict type definitions and errors that include a suggested fix, a coding agent can take the package through ICE validation. Also includes an audio plug-in practice (VST3, CLAP, AAX, LV2) and import of released MSIs. COCOTONE, Inc.">
+<meta property="og:title" content="Kompou: an MSI builder your coding agent can take to a clean ICE validation">
+<meta property="og:description" content="Kompou is a free, open-source tool that builds Windows Installer (.msi) packages from a TypeScript definition. With llms.txt, strict type definitions and errors that include a suggested fix, a coding agent can take the package all the way to a clean ICE validation. It also includes an audio plug-in practice (VST3, CLAP, AAX, LV2) and import of released MSIs. COCOTONE, Inc.">
 <meta property="og:site_name" content="COCOTONE">
 <script type="application/ld+json">{
  "@context": "https://schema.org",
@@ -93,10 +93,10 @@
     },
     {
      "@type": "Question",
-     "name": "Which AI agents can I ask?",
+     "name": "Which AI agents can use it?",
      "acceptedAnswer": {
       "@type": "Answer",
-      "text": "Any agent that can run commands and edit files (Claude Code, Codex, Gemini CLI, Cursor and others). Have it read docs/llms.txt or the AI integration guide first; the agent then writes the definition by its rules and fixes it by the diagnostics."
+      "text": "Any agent that can run commands and edit files (Claude Code, Codex, Gemini CLI, Cursor and others). Have it read docs/llms.txt or the AI integration guide first; it will then follow the definition rules and fix errors from the diagnostics."
      }
     },
     {
@@ -112,7 +112,7 @@
      "name": "Does it work on macOS and Linux?",
      "acceptedAnswer": {
       "@type": "Answer",
-      "text": "Yes. Kompou builds the same package from the same definition on macOS 11 and later and on x64 and Arm64 Linux. ICE validation and testing the install need Windows."
+      "text": "Yes. Kompou builds the same package from the same definition on macOS 11 and later and on x64 and Arm64 Linux. ICE validation and install testing require Windows."
      }
     },
     {
@@ -120,7 +120,7 @@
      "name": "Can I move an MSI built with another tool?",
      "acceptedAnswer": {
       "@type": "Answer",
-      "text": "Yes. kompou import turns a released package back into a definition and files, keeping the UpgradeCode, ProductCode, scope, component GUIDs and table keys as they were. The rebuilt package has the same table rows as the original; the only differences left in kompou diff are ones whose reason appears in the import notes, such as Summary Information and standard action numbers. For the next release, remove productCode and raise the version."
+      "text": "Yes. kompou import turns a released package back into a definition and files, keeping the UpgradeCode, ProductCode, scope, component GUIDs and table keys as they were. The rebuilt package has the same table rows as the original; the only differences kompou diff still reports, such as Summary Information and standard action sequence numbers, are explained in the import notes. For the next release, remove productCode and raise the version."
      }
     },
     {
@@ -128,7 +128,7 @@
      "name": "Is there anything it cannot build?",
      "acceptedAnswer": {
       "@type": "Answer",
-      "text": "Yes. Kompou does not build setup.exe bundles that install prerequisites, patches (.msp) or MSIX. Kompou builds one .msi per product and delivers fixes as major upgrades."
+      "text": "Yes. Kompou does not build setup.exe bundles (bootstrappers that install prerequisites), patches (.msp) or MSIX packages. Kompou builds one .msi per product and delivers fixes as major upgrades."
      }
     },
     {
@@ -1087,7 +1087,7 @@ html:lang(en) .lp-id .yomi{font-weight:500}
     <a class="logo" href="https://www.cocotone.jp/" aria-label="COCOTONE, Inc."><svg viewBox="0 0 182 26" role="img" aria-hidden="true"><use href="#cctn-logo"/></svg></a>
     <span class="prod" aria-label="Kompou"><svg viewBox="0 0 580.8 125.3" aria-hidden="true"><use href="#kompou-logo"/></svg></span>
     <nav aria-label="Contents">
-      <a href="#agents">With AI</a><a href="#cases">Examples</a><a href="#builtin">Features</a><a href="#faq">FAQ</a><a href="https://github.com/cocotone/kompou" class="ext">GitHub</a>
+      <a href="#agents">AI agents</a><a href="#cases">Examples</a><a href="#builtin">Features</a><a href="#faq">FAQ</a><a href="https://github.com/cocotone/kompou" class="ext">GitHub</a>
     </nav>
     <nav class="langs" aria-label="Language"><a href="../" hreflang="ja" lang="ja">日本語</a><a href="../en/" hreflang="en" lang="en" aria-current="page">English</a><a href="../zh/" hreflang="zh-Hans" lang="zh-Hans">简体中文</a></nav>
   </div>
@@ -1103,9 +1103,9 @@ html:lang(en) .lp-id .yomi{font-weight:500}
   </div>
   <div class="wrap">
     <div class="lp-head">
-      <h1 class="lp-id"><svg viewBox="0 0 580.8 125.3" role="img" aria-label="Kompou"><use href="#kompou-logo"/></svg><span class="yomi">(梱包, “packing”)</span></h1>
-      <p class="h1"><span>An MSI builder your coding agent</span> <span>can take through ICE validation</span></p>
-      <p class="lead">Kompou is a command that builds .msi packages from a TypeScript, JavaScript or JSON definition. For agents, it provides llms.txt and strict type definitions (msi.d.ts). Every Kompou error includes a code, the location in the definition and a suggested fix. Kompou is MIT licensed.</p>
+      <h1 class="lp-id"><svg viewBox="0 0 580.8 125.3" role="img" aria-label="Kompou"><use href="#kompou-logo"/></svg><span class="yomi">(梱包, Japanese for “packing”)</span></h1>
+      <p class="h1"><span>An MSI builder your coding agent</span> <span>can take to a clean ICE validation</span></p>
+      <p class="lead">Kompou is a command-line tool that builds .msi packages from a TypeScript, JavaScript or JSON definition. For agents, it provides llms.txt and strict type definitions (msi.d.ts). Every Kompou error includes a code, the location in the definition and a suggested fix. MIT licensed.</p>
     </div>
 
     <ol class="lp-steps">
@@ -1123,7 +1123,7 @@ html:lang(en) .lp-id .yomi{font-weight:500}
       <li class="st-ask">
         <div class="st-label"><b>02</b>Give this to your agent</div>
         <div class="ask">
-          <p class="ask-text" data-copy-src>Use Kompou to make an MSI that installs bin/MyTool.exe. Read cocotone.github.io/kompou/ai-integration.md first, then write it and keep fixing it until kompou build passes.</p>
+          <p class="ask-text" data-copy-src>Use Kompou to make an MSI that installs bin/MyTool.exe. Read cocotone.github.io/kompou/ai-integration.md first, then write the definition and fix it until kompou build passes.</p>
           <button type="button" class="copy" data-copy aria-label="Copy the prompt"><svg aria-hidden="true"><use href="#i-copy"/></svg><span>Copy</span></button>
         </div>
       </li>
@@ -1132,14 +1132,14 @@ html:lang(en) .lp-id .yomi{font-weight:500}
         <figure class="agentwin" data-agent aria-label="Example of an AI agent making an MSI with Kompou">
           <div class="aw-bar"><span>agent ─ my-tool</span><button type="button" class="replay" data-replay hidden>Replay</button></div>
           <div class="aw-log">
-            <p class="u" data-type>Make an MSI that installs bin/MyTool.exe. Read ai-integration.md first, then write it and keep fixing it until kompou build passes.</p>
+            <p class="u" data-type>Make an MSI that installs bin/MyTool.exe. Read ai-integration.md first, then write the definition and fix it until kompou build passes.</p>
             <p class="a">I've read ai-integration.md. Creating the scaffold.</p>
             <p class="c" data-type>kompou init installer</p>
             <p class="o">create installer\installer.ts<br>create installer\msi.d.ts ...</p>
             <p class="a">Adding MyTool.exe and the settings file to the definition, then building.</p>
             <p class="c" data-type>kompou build installer\installer.ts --validate --json-diagnostics</p>
             <p class="o err">{"severity":"error","code":"KOMPOU1037","where":"definition.components.App","message":"component 'App' has 2 files but no key path","fix":"Mark exactly one file with `keyPath: true` ..."}</p>
-            <p class="a">Following fix, I'll put each file in its own component.</p>
+            <p class="a">Following the fix suggestion, I'll put each file in its own component.</p>
             <p class="c" data-type>kompou build installer\installer.ts --validate</p>
             <p class="o">built installer.msi (2 components, 2 files)<br>ICE validation: <b>0 error(s), 0 warning(s)</b></p>
             <p class="done">✓ installer\installer.msi is ready</p>
@@ -1159,7 +1159,7 @@ html:lang(en) .lp-id .yomi{font-weight:500}
     <div class="why grid">
       <div class="w">
         <h3>Read</h3>
-        <p>From llms.txt and the AI integration guide, the agent learns what Kompou can do and how to write a definition. The type definitions are strict: a key they do not declare is a build error.</p>
+        <p>From llms.txt and the AI integration guide, the agent learns what Kompou can do and how to write a definition. The types are strict: an unknown key fails the build.</p>
 <pre class="mini"><span class="c"># Kompou</span>
 <span class="c">&gt; Kompou builds Windows Installer (.msi)</span>
 <span class="c">&gt; packages from a TypeScript definition.</span></pre>
@@ -1167,7 +1167,7 @@ html:lang(en) .lp-id .yomi{font-weight:500}
       </div>
       <div class="w">
         <h3>Fix</h3>
-        <p>Kompou prints diagnostics as JSON, one per line (code, where, message, fix). The agent fixes the definition by following fix.</p>
+        <p>Kompou prints diagnostics as JSON, one per line (code, where, message, fix). The agent follows fix to correct the definition.</p>
 <pre class="mini">{"code":<span class="s">"KOMPOU0102"</span>,
  "message":<span class="s">"unknown key 'componets'"</span>,
  "fix":<span class="s">"Did you mean 'components'?"</span>}</pre>
@@ -1175,7 +1175,7 @@ html:lang(en) .lp-id .yomi{font-weight:500}
       </div>
       <div class="w">
         <h3>Verify</h3>
-        <p>The agent checks the package it built with ICE validation, a JSON dump of every table, and a report written without installing (kompou-inspect/1).</p>
+        <p>The agent checks the package three ways: ICE validation, a JSON dump of every table, and a report produced without installing (kompou-inspect/1).</p>
 <pre class="mini">built installer.msi (2 components, 2 files)
 ICE validation: <b>0 error(s), 0 warning(s)</b></pre>
         <div class="links"><span>--validate</span><span>--dump-tables</span><span>kompou inspect</span></div>
@@ -1189,7 +1189,7 @@ ICE validation: <b>0 error(s), 0 warning(s)</b></pre>
   <div class="wrap">
     <div class="head2">
       <div class="num"><b>02</b>Definition</div>
-      <p>Each key of the definition is written to the matching MSI table. Add one line of <code>ui</code>, and Kompou adds a complete wizard in English or Japanese.</p>
+      <p>Each key in the definition is written to its MSI table. Add a single <code>ui</code> line and Kompou adds a complete wizard in English or Japanese.</p>
     </div>
     <div class="codepair">
       <div class="file">
@@ -1236,21 +1236,21 @@ ICE validation: <b>0 error(s), 0 warning(s)</b></pre>
         <h3>What Kompou decides</h3>
         <dl>
           <dt>ProductCode</dt><dd>Derived with UUID v5 from the UpgradeCode, version and platform. It changes when you raise the version, and every version is a major upgrade of the previous one.</dd>
-          <dt>Component GUIDs</dt><dd>Derived with UUID v5 from the UpgradeCode and where the key path is installed. While that location stays the same, the GUID stays the same across versions.</dd>
+          <dt>Component GUIDs</dt><dd>Derived with UUID v5 from the UpgradeCode and where the key path is installed. As long as that location is unchanged, the GUID stays the same across versions.</dd>
           <dt>PackageCode</dt><dd>A new random GUID on every build.</dd>
-          <dt>Sequences</dt><dd>Standard actions are placed at the numbers given in the Windows Installer documentation.</dd>
+          <dt>Sequences</dt><dd>Standard actions use the sequence numbers from the Windows Installer documentation.</dd>
           <dt>Short file names</dt><dd>Generated when omitted.</dd>
-          <dt>Upgrade table</dt><dd>Written by default. An older version is not installed on a PC that has a newer one. RemoveExistingProducts runs afterInstallValidate by default (change it with <code>majorUpgrade.schedule</code>).</dd>
+          <dt>Upgrade table</dt><dd>Written by default. An older version will not install on a PC that has a newer one. RemoveExistingProducts is scheduled afterInstallValidate by default (change it with <code>majorUpgrade.schedule</code>).</dd>
         </dl>
       </div>
       <div>
         <h3>What you write in the definition</h3>
         <dl>
-          <dt>UpgradeCode</dt><dd>One per product line. <code>kompou init</code> generates it, and you keep it unchanged.</dd>
+          <dt>UpgradeCode</dt><dd>One per product line. <code>kompou init</code> generates it; keep it for the life of the product.</dd>
           <dt>Version</dt><dd>Each time you raise it, the package becomes a major upgrade that replaces the previous version.</dd>
           <dt>Folders, features, components</dt><dd>For executables and libraries, one component per file is recommended.</dd>
-          <dt>Key paths</dt><dd>Set <code>keyPath</code> only on components with more than one file or registry value (otherwise KOMPOU1037).</dd>
-          <dt>GUIDs of shared files</dt><dd>For a file that several products install, set the same <code>guid</code> explicitly (otherwise KOMPOU1046).</dd>
+          <dt>Key paths</dt><dd>Set <code>keyPath</code> only on components with more than one file or registry value (if missing: KOMPOU1037).</dd>
+          <dt>Shared file GUIDs</dt><dd>For a file that several products install, set the same <code>guid</code> explicitly (if missing: KOMPOU1046).</dd>
         </dl>
       </div>
     </div>
@@ -1266,14 +1266,14 @@ ICE validation: <b>0 error(s), 0 warning(s)</b></pre>
     <div class="cc grid">
       <article class="cc-card">
         <div class="tag">PRACTICE / AUDIO PLUG-IN</div>
-        <h3>A practice writes the plug-in locations into the definition, with sources</h3>
+        <h3>A practice writes plug-in install locations into the definition, with sources</h3>
         <p class="say">“Use the audio-plugin practice to make an MSI that installs the VST3 and CLAP versions of My Reverb.”</p>
 <div class="term"><span class="pr">&gt;</span> <span class="cmd">kompou init my-reverb --practice audio-plugin --set "vendor=My Company" --set "plugin=My Reverb" --set formats=vst3,clap</span></div>
         <div class="fmt mini-fmt" role="table" aria-label="Location per format (per machine)">
           <div class="fmt-row" role="row"><span role="cell">VST3</span><span role="cell" class="path">C:\Program Files\Common Files\VST3</span></div>
           <div class="fmt-row" role="row"><span role="cell">CLAP</span><span role="cell" class="path">C:\Program Files\Common Files\CLAP</span></div>
           <div class="fmt-row" role="row"><span role="cell">LV2</span><span role="cell" class="path">C:\Program Files\Common Files\LV2</span></div>
-          <div class="fmt-row" role="row"><span role="cell">AAX</span><span role="cell" class="na">Check the AAX SDK documentation and enter it</span></div>
+          <div class="fmt-row" role="row"><span role="cell">AAX</span><span role="cell" class="na">Look it up in the AAX SDK documentation</span></div>
         </div>
         <a class="more" href="https://github.com/cocotone/kompou/blob/main/docs/practices.md">More in practices.md <span aria-hidden="true">→</span></a>
       </article>
@@ -1287,8 +1287,8 @@ ICE validation: <b>0 error(s), 0 warning(s)</b></pre>
 <span class="out">next: compare a rebuild with the original:</span>
 <span class="out">  kompou diff ExampleApp-2.3.0.msi rebuilt.msi</span></div>
         <ul class="pts">
-          <li><b>Imports an .msi made with any tool</b>Rows that Kompou's declarations cannot express (custom actions, dialogs and so on) stay in the definition as the original rows</li>
-          <li><b>kompou import keeps identifiers and table keys</b>The only differences left in kompou diff, such as Summary Information, are ones whose reason appears in the import notes</li>
+          <li><b>Imports an .msi made with any tool</b>Rows that Kompou's declarations cannot express (custom actions, dialogs and so on) are kept in the definition exactly as they were</li>
+          <li><b>kompou import keeps identifiers and table keys</b>The only differences kompou diff still reports, such as Summary Information, are explained in the import notes</li>
           <li><b>The next version replaces the released one with a major upgrade</b>Remove productCode, raise the version, and replace the other tool's Upgrade rows with Kompou's majorUpgrade</li>
         </ul>
         <a class="more" href="https://github.com/cocotone/kompou/blob/main/docs/migration.md">More in migration.md <span aria-hidden="true">→</span></a>
@@ -1302,13 +1302,13 @@ ICE validation: <b>0 error(s), 0 warning(s)</b></pre>
   <div class="wrap">
     <div class="head2">
       <div class="num"><b>04</b>Built-in</div>
-      <p>Kompou builds on Windows, macOS and Linux. ICE validation and testing the install need Windows.</p>
+      <p>Kompou builds on Windows, macOS and Linux. ICE validation and install testing require Windows.</p>
     </div>
     <div class="runs" data-runs>
       <button type="button" class="run-t" id="rt-validate" aria-controls="rp-validate" aria-expanded="true"><span class="cmd"><code>build --validate</code></span><span class="d">ICE validation (darice.cub from the Windows SDK)</span></button>
       <figure class="run-p" id="rp-validate" role="region" aria-labelledby="rt-validate"><div class="aw-bar"><span>Example ── Windows</span></div><pre class="rlog"><span class="rp">&gt;</span> <span class="rc">kompou build --validate</span>
 <span class="ro">built installer.msi (1 components, 1 files)</span>
-<span class="rk">ICE validation: 0 error(s), 0 warning(s)</span></pre><figcaption>Kompou runs the ICE rules in darice.cub from the Windows SDK. An ICE error fails the build. For the rules Kompou covers, the error includes an explanation and a suggested fix.</figcaption></figure>
+<span class="rk">ICE validation: 0 error(s), 0 warning(s)</span></pre><figcaption>Kompou runs the ICE rules in darice.cub from the Windows SDK. An ICE error fails the build. For rules Kompou knows, the error also includes an explanation and a suggested fix.</figcaption></figure>
       <button type="button" class="run-t" id="rt-baseline" aria-controls="rp-baseline" aria-expanded="false"><span class="cmd"><code>build --baseline</code></span><span class="d">Compare with the previous release and report changes that break upgrades</span></button>
       <figure class="run-p" id="rp-baseline" role="region" aria-labelledby="rt-baseline" hidden><div class="aw-bar"><span>Example ── macOS</span></div><pre class="rlog"><span class="rp">$</span> <span class="rc">kompou build --baseline v1.0.0.msi</span>
 <span class="ro">built ~/work/my-app/installer.msi (1 components, 1 files)</span>
@@ -1317,7 +1317,7 @@ ICE validation: <b>0 error(s), 0 warning(s)</b></pre>
 <span class="rf">  fix: A component GUID must always describe the same resource. Let Kompou derive the GUID (remove</span>
 <span class="rf">       `guid`), or give the moved component a new GUID.</span>
 <span class="re">1 error(s), 0 warning(s)</span></pre><figcaption>A component with an explicit GUID in 1.0.0 was moved to another folder in 1.1.0. The same GUID now points at a different key path, which breaks the component rules, so kompou exits with code 1.</figcaption></figure>
-      <button type="button" class="run-t" id="rt-signing" aria-controls="rp-signing" aria-expanded="false"><span class="cmd"><code>build --signing</code></span><span class="d">Sign everything from the files to the package, and check nothing is missed</span></button>
+      <button type="button" class="run-t" id="rt-signing" aria-controls="rp-signing" aria-expanded="false"><span class="cmd"><code>build --signing</code></span><span class="d">Sign everything, from files to the package, and check nothing was missed</span></button>
       <figure class="run-p" id="rp-signing" role="region" aria-labelledby="rt-signing" hidden><div class="aw-bar"><span>Example ── Windows</span></div><pre class="rlog"><span class="rp">&gt;</span> <span class="rc">kompou build --signing signing.json --dry-run</span>
 <span class="ro">signing plan for My App 1.2.0:</span>
 <span class="ro">  sign  pe      bin/app.exe</span>
@@ -1337,7 +1337,7 @@ ICE validation: <b>0 error(s), 0 warning(s)</b></pre>
 <span class="ro">  - the Upgrade table is kept as rows in `tables` (majorUpgrade: false); ...</span>
 <span class="ro">next: compare a rebuild with the original:</span>
 <span class="ro">  kompou build &quot;installer/installer.ts&quot; -o rebuilt.msi</span>
-<span class="ro">  kompou diff &quot;Example App 2.3.0.msi&quot; rebuilt.msi</span></pre><figcaption>An .msi made with another tool, imported. productCode, upgradeCode, the component GUIDs and the table keys stay as they were.</figcaption></figure>
+<span class="ro">  kompou diff &quot;Example App 2.3.0.msi&quot; rebuilt.msi</span></pre><figcaption>Importing an .msi made with another tool. productCode, upgradeCode, the component GUIDs and the table keys are kept as they were.</figcaption></figure>
       <button type="button" class="run-t" id="rt-diff" aria-controls="rp-diff" aria-expanded="false"><span class="cmd"><code>diff</code></span><span class="d">Compare two MSIs row by row</span></button>
       <figure class="run-p" id="rp-diff" role="region" aria-labelledby="rt-diff" hidden><div class="aw-bar"><span>Example ── macOS</span></div><pre class="rlog"><span class="rp">$</span> <span class="rc">kompou diff v1.0.0.msi v1.1.0.msi</span>
 <span class="ro">table Property</span>
@@ -1347,8 +1347,8 @@ ICE validation: <b>0 error(s), 0 warning(s)</b></pre>
 <span class="ro">  + {C91F279E-FD77-41AC-984D-E8C080A9727A}//1.1.0//1  {UpgradeCode: &quot;{C91F279E-FD77-41AC-984D-E8C080A9727A}&quot;, VersionMax: &quot;1.1.0&quot;, Attributes: 1, ActionProperty: &quot;KOMPOU_UPGRADE_DETECTED&quot;}</span>
 <span class="ro">  + {C91F279E-FD77-41AC-984D-E8C080A9727A}/1.1.0///2  {UpgradeCode: &quot;{C91F279E-FD77-41AC-984D-E8C080A9727A}&quot;, VersionMin: &quot;1.1.0&quot;, Attributes: 2, ActionProperty: &quot;KOMPOU_DOWNGRADE_DETECTED&quot;}</span>
 <span class="ro">  - {C91F279E-FD77-41AC-984D-E8C080A9727A}//1.0.0//1  {UpgradeCode: &quot;{C91F279E-FD77-41AC-984D-E8C080A9727A}&quot;, VersionMax: &quot;1.0.0&quot;, Attributes: 1, ActionProperty: &quot;KOMPOU_UPGRADE_DETECTED&quot;}</span>
-<span class="ro">  - {C91F279E-FD77-41AC-984D-E8C080A9727A}/1.0.0///2  {UpgradeCode: &quot;{C91F279E-FD77-41AC-984D-E8C080A9727A}&quot;, VersionMin: &quot;1.0.0&quot;, Attributes: 2, ActionProperty: &quot;KOMPOU_DOWNGRADE_DETECTED&quot;}</span></pre><figcaption>Comparing 1.0.0 with 1.1.0. kompou diff prints the row differences, then checks the upgrade (KOMPOU6001 to 6012). In this example the checks found no problems.</figcaption></figure>
-      <button type="button" class="run-t" id="rt-inspect" aria-controls="rp-inspect" aria-expanded="false"><span class="cmd"><code>inspect</code></span><span class="d">Files, registry and custom actions the package would apply, as JSON, without installing</span></button>
+<span class="ro">  - {C91F279E-FD77-41AC-984D-E8C080A9727A}/1.0.0///2  {UpgradeCode: &quot;{C91F279E-FD77-41AC-984D-E8C080A9727A}&quot;, VersionMin: &quot;1.0.0&quot;, Attributes: 2, ActionProperty: &quot;KOMPOU_DOWNGRADE_DETECTED&quot;}</span></pre><figcaption>Comparing 1.0.0 with 1.1.0. kompou diff prints the row differences, then checks the upgrade (KOMPOU6001–6012). In this example the checks found no problems.</figcaption></figure>
+      <button type="button" class="run-t" id="rt-inspect" aria-controls="rp-inspect" aria-expanded="false"><span class="cmd"><code>inspect</code></span><span class="d">Planned files, registry values and custom actions as JSON, without installing</span></button>
       <figure class="run-p" id="rp-inspect" role="region" aria-labelledby="rt-inspect" hidden><div class="aw-bar"><span>Example ── macOS</span></div><pre class="rlog"><span class="rp">$</span> <span class="rc">kompou inspect installer.msi -o report.json</span>
 <span class="ro">kompou inspect: wrote report.json</span>
 <span class="rm"># report.json (excerpt)</span>
@@ -1362,11 +1362,11 @@ ICE validation: <b>0 error(s), 0 warning(s)</b></pre>
 <span class="ro">    &quot;Files, registry values, shortcuts and folders installed by the package are removed with their components.&quot;,</span>
 <span class="ro">    &quot;Files the application creates later (settings, logs) are not removed: there is no RemoveFile row for uninstall.&quot;</span>
 <span class="ro">  ]</span>
-<span class="ro">}</span></pre><figcaption>Without installing, Kompou writes what this .msi would do to a PC as JSON. On macOS and Linux it resolves as on a Windows 11 (x64) PC (change it with --target).</figcaption></figure>
+<span class="ro">}</span></pre><figcaption>Without installing, Kompou writes what this .msi would do to a PC as JSON. On macOS and Linux it assumes a Windows 11 (x64) PC (change it with --target).</figcaption></figure>
       <button type="button" class="run-t" id="rt-preview" aria-controls="rp-preview" aria-expanded="false"><span class="cmd"><code>preview</code></span><span class="d">Draw the dialogs as SVG</span></button>
       <figure class="run-p" id="rp-preview" role="region" aria-labelledby="rt-preview" hidden><div class="aw-bar"><span>Example ── macOS</span></div><pre class="rlog"><span class="rp">$</span> <span class="rc">kompou preview installer.msi</span>
-<span class="ro">kompou preview: 21 dialog(s) -&gt; installer-preview/index.html</span></pre><figcaption>Kompou reads the Dialog, Control and related tables and draws each dialog as an SVG. Nothing is installed. The dialog pictures in the Definition section of this page are kompou preview output too.</figcaption></figure>
-      <button type="button" class="run-t" id="rt-practice" aria-controls="rp-practice" aria-expanded="false"><span class="cmd"><code>init --practice</code></span><span class="d">A definition from a practice&#x27;s knowledge</span></button>
+<span class="ro">kompou preview: 21 dialog(s) -&gt; installer-preview/index.html</span></pre><figcaption>Kompou reads the Dialog, Control and related tables and draws each dialog as an SVG. Nothing is installed. The dialog pictures in the Definition section of this page were also produced by kompou preview.</figcaption></figure>
+      <button type="button" class="run-t" id="rt-practice" aria-controls="rp-practice" aria-expanded="false"><span class="cmd"><code>init --practice</code></span><span class="d">Start a definition from a practice</span></button>
       <figure class="run-p" id="rp-practice" role="region" aria-labelledby="rt-practice" hidden><div class="aw-bar"><span>Example ── macOS</span></div><pre class="rlog"><span class="rp">$</span> <span class="rc">kompou init my-plugin --practice audio-plugin --set &quot;vendor=My Company&quot; --set &quot;plugin=My Plug-in&quot; --set formats=vst3,clap</span>
 <span class="ro">practice: ~/.kompou/practices/audio-plugin.json</span>
 <span class="ro">create my-plugin/installer.ts</span>
@@ -1382,13 +1382,13 @@ ICE validation: <b>0 error(s), 0 warning(s)</b></pre>
 <span class="ro">// - Hosts look for VST3 plug-ins in %LOCALAPPDATA%\Programs\Common\VST3 (this user, first), C:\Program Files\Common</span>
 <span class="ro">//   Files\VST3 (all users; C:\Program Files (x86)\Common Files\VST3 for 32-bit plug-ins on 64-bit Windows) and</span>
 <span class="ro">//   their own folder, with sub-folders. The first plug-in found for a processor UID is used.</span>
-<span class="ro">//   (https://steinbergmedia.github.io/vst3_dev_portal/pages/Technical+Documentation/Locations+Format/Plugin+Locations.html)</span></pre><figcaption>A definition created from the audio-plugin practice. For each folder, installer.ts gets comments with the facts it is based on and their sources.</figcaption></figure>
+<span class="ro">//   (https://steinbergmedia.github.io/vst3_dev_portal/pages/Technical+Documentation/Locations+Format/Plugin+Locations.html)</span></pre><figcaption>A definition created from the audio-plugin practice. For each folder, installer.ts gets comments listing the facts it relies on and their sources.</figcaption></figure>
       <button type="button" class="run-t" id="rt-culture" aria-controls="rp-culture" aria-expanded="false"><span class="cmd"><code>build --culture</code></span><span class="d">One package per language</span></button>
       <figure class="run-p" id="rp-culture" role="region" aria-labelledby="rt-culture" hidden><div class="aw-bar"><span>Example ── macOS</span></div><pre class="rlog"><span class="rp">$</span> <span class="rc">kompou build --culture en-US,ja-JP -o out/app.msi</span>
 <span class="ro">culture en-US</span>
 <span class="ro">built ~/work/my-app/out/app-en-US.msi (1 components, 1 files)</span>
 <span class="ro">culture ja-JP</span>
-<span class="ro">built ~/work/my-app/out/app-ja-JP.msi (1 components, 1 files)</span></pre><figcaption>Kompou builds a separate .msi for each language. Dialog text in English and Japanese ships with Kompou. For other languages, kompou strings creates a file to translate.</figcaption></figure>
+<span class="ro">built ~/work/my-app/out/app-ja-JP.msi (1 components, 1 files)</span></pre><figcaption>Kompou builds a separate .msi for each language. Dialog text in English and Japanese ships with Kompou. For other languages, kompou strings creates a file for translators.</figcaption></figure>
       <button type="button" class="run-t" id="rt-tables" aria-controls="rp-tables" aria-expanded="false"><span class="cmd"><code>build --dump-tables</code></span><span class="d">Every table as JSON</span></button>
       <figure class="run-p" id="rp-tables" role="region" aria-labelledby="rt-tables" hidden><div class="aw-bar"><span>Example ── macOS</span></div><pre class="rlog"><span class="rp">$</span> <span class="rc">kompou build --dump-tables</span>
 <span class="ro">built ~/work/my-app/installer.msi (1 components, 1 files)</span>
@@ -1404,22 +1404,22 @@ ICE validation: <b>0 error(s), 0 warning(s)</b></pre>
 <span class="ro">    {&quot;File&quot;: &quot;Readme&quot;, &quot;Component_&quot;: &quot;Readme&quot;, &quot;FileName&quot;: &quot;README.txt&quot;, &quot;FileSize&quot;: 22, &quot;Version&quot;: null, &quot;Language&quot;: null, &quot;Attributes&quot;: 512, &quot;Sequence&quot;: 1}</span>
 <span class="ro">  ]</span>
 <span class="ro">}</span></pre><figcaption>Kompou writes every table of the package as JSON, so you can diff builds or check the generated rows.</figcaption></figure>
-      <button type="button" class="run-t" id="rt-stage" aria-controls="rp-stage" aria-expanded="false"><span class="cmd"><code>stage</code> / <code>sign</code></span><span class="d">Keep signing in a separate CI job</span></button>
+      <button type="button" class="run-t" id="rt-stage" aria-controls="rp-stage" aria-expanded="false"><span class="cmd"><code>stage</code> / <code>sign</code></span><span class="d">Sign in a separate CI job</span></button>
       <figure class="run-p" id="rp-stage" role="region" aria-labelledby="rt-stage" hidden><div class="aw-bar"><span>Example ── Windows</span></div><pre class="rlog"><span class="rp">&gt;</span> <span class="rc">kompou stage installer.ts -o staging</span>
 <span class="rp">&gt;</span> <span class="rc">kompou sign --stage payload staging --signing signing.json</span>
 <span class="rm"># ↑ in the job that holds the key</span>
 <span class="rp">&gt;</span> <span class="rc">kompou build installer.ts -o out/app.msi --payload staging</span>
 <span class="rp">&gt;</span> <span class="rc">kompou sign --stage msi out/app.msi --payload staging --signing signing.json</span></pre><figcaption>The flow when the signing key lives in a separate CI job. The job that holds the key runs only Kompou&#x27;s signing steps.</figcaption></figure>
       <button type="button" class="run-t" id="rt-gui" aria-controls="rp-gui" aria-expanded="false"><span class="cmd"><code>kompou-gui</code></span><span class="d">Editor and previewer</span></button>
-      <figure class="run-p" id="rp-gui" role="region" aria-labelledby="rt-gui" hidden><div class="aw-bar"><span>Example ── Windows</span></div><pre class="rlog"><span class="rm"># open in the last mode used</span>
+      <figure class="run-p" id="rp-gui" role="region" aria-labelledby="rt-gui" hidden><div class="aw-bar"><span>Example ── Windows</span></div><pre class="rlog"><span class="rm"># opens in the last-used mode</span>
 <span class="rp">&gt;</span> <span class="rc">kompou-gui</span>
-<span class="rm"># open a definition in the editor</span>
+<span class="rm"># opens a definition in the editor</span>
 <span class="rp">&gt;</span> <span class="rc">kompou-gui installer.ts</span>
-<span class="rm"># open a package in the previewer</span>
-<span class="rp">&gt;</span> <span class="rc">kompou-gui path\to\package.msi</span></pre><figcaption>kompou-gui is an editor that edits and builds a definition, and a previewer that shows what an .msi would do to a PC. It is available for Windows, macOS and Linux.</figcaption></figure>
+<span class="rm"># opens a package in the previewer</span>
+<span class="rp">&gt;</span> <span class="rc">kompou-gui path\to\package.msi</span></pre><figcaption>kompou-gui combines an editor for writing and building definitions with a previewer that shows what an .msi would do to a PC. Available for Windows, macOS and Linux.</figcaption></figure>
     </div>
     <p class="runs-note">Click a command to see an example run. The output is from kompou 1.0.0, with paths shortened.</p>
-    <p class="daws"><b>Declared in the definition</b>Files / Registry / Shortcuts / Environment variables / Services / File associations / COM / .ini / Fonts / Firewall / Config file edits / Scheduled tasks / Permissions / AppSearch</p>
+    <p class="daws"><b>Declarative support</b>Files / Registry / Shortcuts / Environment variables / Services / File associations / COM / .ini / Fonts / Firewall / Config file edits / Scheduled tasks / Permissions / AppSearch</p>
   </div>
 </section>
 
@@ -1431,11 +1431,11 @@ ICE validation: <b>0 error(s), 0 warning(s)</b></pre>
     </div>
     <div class="faq">
       <details><summary>Does it cost anything?</summary><p>No. Kompou is open source under the MIT license. When you use script custom actions, a host DLL is embedded in the package. That DLL is under 0BSD, so the packages you distribute do not need to carry Kompou&#x27;s copyright notice.</p></details>
-      <details><summary>Which AI agents can I ask?</summary><p>Any agent that can run commands and edit files (Claude Code, Codex, Gemini CLI, Cursor and others). Have it read docs/llms.txt or the AI integration guide first; the agent then writes the definition by its rules and fixes it by the diagnostics.</p></details>
+      <details><summary>Which AI agents can use it?</summary><p>Any agent that can run commands and edit files (Claude Code, Codex, Gemini CLI, Cursor and others). Have it read docs/llms.txt or the AI integration guide first; it will then follow the definition rules and fix errors from the diagnostics.</p></details>
       <details><summary>What does Kompou decide for me?</summary><p>Kompou derives the ProductCode and the component GUIDs with UUID v5 from the UpgradeCode, the version and where each key path is installed. The same definition gives the same values every time, and a component whose key path stays in the same place keeps its GUID across versions. The PackageCode is a new random value on every build. The UpgradeCode is not derived: kompou init generates it, and you keep it unchanged.</p></details>
-      <details><summary>Does it work on macOS and Linux?</summary><p>Yes. Kompou builds the same package from the same definition on macOS 11 and later and on x64 and Arm64 Linux. ICE validation and testing the install need Windows.</p></details>
-      <details><summary>Can I move an MSI built with another tool?</summary><p>Yes. kompou import turns a released package back into a definition and files, keeping the UpgradeCode, ProductCode, scope, component GUIDs and table keys as they were. The rebuilt package has the same table rows as the original; the only differences left in kompou diff are ones whose reason appears in the import notes, such as Summary Information and standard action numbers. For the next release, remove productCode and raise the version.</p></details>
-      <details><summary>Is there anything it cannot build?</summary><p>Yes. Kompou does not build setup.exe bundles that install prerequisites, patches (.msp) or MSIX. Kompou builds one .msi per product and delivers fixes as major upgrades.</p></details>
+      <details><summary>Does it work on macOS and Linux?</summary><p>Yes. Kompou builds the same package from the same definition on macOS 11 and later and on x64 and Arm64 Linux. ICE validation and install testing require Windows.</p></details>
+      <details><summary>Can I move an MSI built with another tool?</summary><p>Yes. kompou import turns a released package back into a definition and files, keeping the UpgradeCode, ProductCode, scope, component GUIDs and table keys as they were. The rebuilt package has the same table rows as the original; the only differences kompou diff still reports, such as Summary Information and standard action sequence numbers, are explained in the import notes. For the next release, remove productCode and raise the version.</p></details>
+      <details><summary>Is there anything it cannot build?</summary><p>Yes. Kompou does not build setup.exe bundles (bootstrappers that install prerequisites), patches (.msp) or MSIX packages. Kompou builds one .msi per product and delivers fixes as major upgrades.</p></details>
       <details><summary>Is this a Microsoft product?</summary><p>No. Kompou is an independent open-source project developed by COCOTONE, Inc. and is not affiliated with Microsoft Corporation or Micro-Star International Co., Ltd. Here &quot;MSI&quot; refers only to the Windows Installer package file format (.msi).</p></details>
     </div>
   </div>
@@ -1459,7 +1459,7 @@ ICE validation: <b>0 error(s), 0 warning(s)</b></pre>
     </div>
     <ol>
       <li><span><a href="https://github.com/cocotone/kompou/blob/main/docs/getting-started.md">Getting started</a><small>Build your first package step by step</small></span></li>
-      <li><span><a href="../ai-integration.md">AI integration guide</a><small>When you build with an agent</small></span></li>
+      <li><span><a href="../ai-integration.md">AI integration guide</a><small>For building with an agent</small></span></li>
       <li><span><a href="https://github.com/cocotone/kompou/blob/main/docs/cookbook.md">Cookbook</a><small>Recipes for common products</small></span></li>
     </ol>
   </div>
@@ -1468,7 +1468,7 @@ ICE validation: <b>0 error(s), 0 warning(s)</b></pre>
   <div class="wrap">
     <div>
       <p>Kompou 1.0.0. Kompou is an independent open-source project. It is not affiliated with, endorsed by or sponsored by Microsoft Corporation or Micro-Star International Co., Ltd. “MSI” refers only to the Windows Installer package file format (.msi).</p>
-      <p>Windows is a trademark of the Microsoft group of companies. VST is a registered trademark of Steinberg Media Technologies GmbH, and AAX is a trademark of Avid Technology, Inc. Other product names are trademarks of their respective owners. The screens and output shown are examples made for illustration.</p>
+      <p>Windows is a trademark of the Microsoft group of companies. VST is a registered trademark of Steinberg Media Technologies GmbH, and AAX is a trademark of Avid Technology, Inc. Other product names are trademarks of their respective owners. Screens and output shown are illustrative examples.</p>
       <p class="ai-links">For AI agents: <a href="../llms.txt">llms.txt</a><a href="../ai-integration.md">ai-integration.md</a></p>
     </div>
     <div class="corp">
