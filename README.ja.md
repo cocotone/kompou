@@ -245,4 +245,5 @@ macOS と Linux のビルドは [porting/](porting/README.md) にあり、上の
 
 - Kompou（ツール、型定義、サンプル）: [MIT](LICENSE)
 - スクリプトのカスタムアクションやネイティブアクションを使うパッケージに埋め込まれる、カスタムアクションのホスト DLL（`cahost/`）: [0BSD](cahost/LICENSE)。このため、配布するパッケージに Kompou の著作権表示を載せる必要はありません。DLL に含まれるコード、QuickJS（MIT）と choc（ISC）のライセンスは、DLL の中にリソースとして収めてあります。
+- `site/` の製品ページ（デザイン、文章、画像、スタイル、スクリプト）: MIT ライセンスの対象外です。著作権は株式会社COCOTONE に帰属します。[site/LICENSE.txt](site/LICENSE.txt) を参照してください。
 - ロゴの文字は、[Inter](https://rsms.me/inter/) SemiBold（[SIL Open Font License 1.1](https://openfontlicense.org)）のアウトラインから描いています。[docs/images/logo/outline-font.py](docs/images/logo/outline-font.py) を参照してください。

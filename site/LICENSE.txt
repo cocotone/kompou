@@ -1,0 +1,28 @@
+Copyright (c) 2026 COCOTONE, Inc. All rights reserved.
+
+The files in this folder (site/) are the Kompou product page, published at
+https://cocotone.github.io/kompou/ : its design, text, pictures, styles and scripts.
+
+They are not covered by the MIT License in the root of this repository (LICENSE), which applies to the
+Kompou software. Do not copy, modify or redistribute them without permission from COCOTONE, Inc.
+
+These may be used freely:
+- the install commands, command lines and code examples shown on the page, to use Kompou;
+- llms.txt and ai-integration.md, read and quoted by people and AI tools to use Kompou.
+
+The names and logos of Kompou and COCOTONE belong to COCOTONE, Inc.
+
+----
+
+このフォルダ（site/）のファイルは、Kompou の製品ページ（https://cocotone.github.io/kompou/）の
+デザイン・文章・画像・スタイル・スクリプトです。著作権は株式会社COCOTONE に帰属します。
+
+これらのファイルは、リポジトリのルートにある MIT ライセンス（LICENSE）の対象ではありません。
+MIT ライセンスは Kompou のソフトウェアに適用されます。株式会社COCOTONE の許可なく、複製・改変・
+再配布しないでください。
+
+次のものは自由に使えます。
+- ページに載っているインストールのコマンド・コマンドライン・コード例（Kompou を使うため）
+- llms.txt と ai-integration.md（人や AI ツールが Kompou を使うために読み、引用すること）
+
+Kompou と COCOTONE の名称とロゴは、株式会社COCOTONE に帰属します。

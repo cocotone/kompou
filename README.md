@@ -348,6 +348,8 @@ unchanged; [docs/platforms.md](docs/platforms.md#building-from-source) shows how
   actions (`cahost/`): [0BSD](cahost/LICENSE), so the packages you ship carry no attribution requirement
   from Kompou. The licenses of the code it includes, QuickJS (MIT) and choc (ISC), are stored as
   resources inside the DLL.
+- The product page in `site/` (its design, text, pictures, styles and scripts): not under the MIT
+  License; © COCOTONE, Inc., all rights reserved. See [site/LICENSE.txt](site/LICENSE.txt).
 - The wordmark of the logo is drawn from the outlines of [Inter](https://rsms.me/inter/) SemiBold
   ([SIL Open Font License 1.1](https://openfontlicense.org)); see
   [docs/images/logo/outline-font.py](docs/images/logo/outline-font.py).

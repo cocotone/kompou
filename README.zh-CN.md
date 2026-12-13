@@ -245,4 +245,5 @@ macOS 和 Linux 的构建来自 [porting/](porting/README.md)，不会改动上�
 
 - Kompou（工具、类型定义和示例）：[MIT](LICENSE)
 - 嵌入在使用脚本自定义操作或原生操作的安装包中的自定义操作宿主 DLL（`cahost/`）：[0BSD](cahost/LICENSE)，因此你发布的安装包无需附带 Kompou 的署名声明。它所包含代码的许可证，即 QuickJS（MIT）和 choc（ISC），作为资源保存在该 DLL 中。
+- `site/` 中的产品页面（设计、文字、图片、样式和脚本）：不适用 MIT 许可证；版权归 COCOTONE, Inc. 所有，保留所有权利。见 [site/LICENSE.txt](site/LICENSE.txt)。
 - 徽标中的文字取自 [Inter](https://rsms.me/inter/) SemiBold 的轮廓（[SIL Open Font License 1.1](https://openfontlicense.org)）；见 [docs/images/logo/outline-font.py](docs/images/logo/outline-font.py)。
