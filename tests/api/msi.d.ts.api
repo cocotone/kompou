@@ -50,7 +50,7 @@ declare module "kompou" {
         maxCabinetFiles?: number;
     }
     export interface DirectorySpec<D extends string> {
-        parent: D | StandardDirectory;
+        parent: D | StandardDirectory | MacFolder;
         name: string;
         shortName?: string;
     }
@@ -328,7 +328,7 @@ declare module "kompou" {
         timeout?: number;
     }
     export interface ComponentSpec<D extends string, F extends string> {
-        directory: D | StandardDirectory;
+        directory: D | StandardDirectory | MacFolder;
         feature?: F | F[];
         features?: F[];
         guid?: Guid | null;
@@ -344,8 +344,8 @@ declare module "kompou" {
         removeRegistry?: RemoveRegistrySpec[];
         shortcuts?: ShortcutSpec<D>[];
         removeFiles?: RemoveFileSpec<D>[];
-        createFolders?: (D | StandardDirectory | {
-            directory: D | StandardDirectory;
+        createFolders?: (D | StandardDirectory | MacFolder | {
+            directory: D | StandardDirectory | MacFolder;
             permissions?: Sddl;
         })[];
         environment?: EnvironmentSpec[];

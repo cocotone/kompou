@@ -34,6 +34,7 @@ Errors stop the build (exit code 1). Warnings and info messages do not.
 | `KOMPOU1400`–`1499` | sequences |
 | `KOMPOU1500`–`1599` | media |
 | `KOMPOU1600`–`1699` | firewall rules, configuration edits, scheduled tasks, closeApplications |
+| `KOMPOU1700`–`1799` | macOS packages (`--target pkg`, `--target dmg`; [macos.md](macos.md)) |
 | `KOMPOU2000`–`2099` | table rows (checked against `_Validation`) |
 | `KOMPOU3000`–`3099` | writing the database |
 | `KOMPOU4000`–`4099` | cabinets and files next to the package |
@@ -403,6 +404,26 @@ See also [ui.md](ui.md#diagnostics).
 | `KOMPOU1624` | error | `every` is not 1–365, or `days` is empty or has an unknown day |
 | `KOMPOU1625` | error | a boot trigger on a task for the installing user |
 | `KOMPOU1630` | error | a `closeApplications` entry with an empty `target` |
+
+### macOS packages (`KOMPOU1700`–`1799`)
+
+Reported by `kompou build --target pkg` and `--target dmg` ([macos.md](macos.md)). The rules that a .msi has too
+keep their codes there: `KOMPOU1011` (a macOS folder is redefined), `KOMPOU1013`, `KOMPOU1014`, `KOMPOU1015`
+(directories), `KOMPOU1022` (features), `KOMPOU1030`, `KOMPOU1033`, `KOMPOU1034`, `KOMPOU1035` (components),
+`KOMPOU1043` (a source file was not found) and `KOMPOU1071` (`createFolders`).
+
+| Code | Severity | Meaning |
+| ---- | -------- | ------- |
+| `KOMPOU1700` | error | `macos.pkg.identifier` is missing |
+| `KOMPOU1701` | error | `macos.pkg.identifier` is not a reverse-DNS identifier (`com.example.product`) |
+| `KOMPOU1702` | error | a key of `macos.pkg.installLocations` is not a macOS folder |
+| `KOMPOU1703` | error | a path of `macos.pkg.installLocations` is not an absolute macOS path |
+| `KOMPOU1704` | error | a folder of Windows (`ProgramFiles64Folder`, …) is used where a macOS folder is needed |
+| `KOMPOU1705` | error | a Windows-only declaration (registry values, services, custom actions, conditions, …) |
+| `KOMPOU1706` | error | a declaration that the macOS targets do not support yet (`duplicateFiles`, `configurableDirectory`) |
+| `KOMPOU1707` | error | `macos.pkg.minimumSystemVersion` is not a macOS version |
+| `KOMPOU1708` | error | a folder of the whole computer (`MacLaunchDaemonsFolder`, `MacUsrLocalBinFolder`) in a per-user package |
+| `KOMPOU1709` | error | a file of `macos.pkg` or `macos.dmg` (a page, a picture, a script) was not found |
 
 ### Table rows (`KOMPOU2000`–`2099`)
 

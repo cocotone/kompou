@@ -11,6 +11,8 @@
 #include "msi/Lower.h"
 #include "msi/Sequences.h"
 #include "msi/ShortNames.h"
+#include "pkg/Check.h"
+#include "pkg/Folders.h"
 #include "practice/Generate.h"
 #include "practice/Practices.h"
 
@@ -839,6 +841,146 @@ TEST(user_folders_follow_xdg) {
     fs::remove_all(home, ec);
 }
 #endif
+
+// ---------------------------------------------------------------------------
+// macOS packages (src/pkg): the folders and the checks of --target pkg / dmg
+
+struct MacChecked {
+    bool ok = false;
+    Diagnostics diags;
+    pkg::Layout layout;
+};
+
+MacChecked macCheck(const std::string& json, const std::string& target = "pkg") {
+    MacChecked m;
+    ir::Package p;
+    if (!ir::packageFromJson(json, fixtures(), p, m.diags)) return m;
+    m.ok = pkg::check(p, target, m.layout, m.diags);
+    return m;
+}
+
+/// A VST3 plug-in bundle in MacVST3Folder; `product`, `macos` and `more` (top-level keys) are added.
+std::string macDefinition(const std::string& more = {}, const std::string& macos = R"("pkg": { "identifier": "com.example.unit" })",
+                          const std::string& product = {}) {
+    return R"({
+      "product": { "name": "Unit", "manufacturer": "Kompou tests", "version": "1.0.0",
+                   "upgradeCode": "{2FA96AF0-60F3-47A9-9B86-62996CE2215B}")" + product + R"( },
+      "directories": { "PLUGIN": { "parent": "MacVST3Folder", "name": "Unit.vst3" },
+                       "CONTENTS": { "parent": "PLUGIN", "name": "Contents" } },
+      "features": { "VST3": { "title": "VST3" } },
+      "macos": { )" + macos + R"( })" + more + "}";
+}
+
+std::string macComponents(const std::string& extra) {
+    return R"(, "components": { "Bin": { "directory": "CONTENTS", "feature": "VST3", "file": "hello.txt" )" + extra + " } }";
+}
+
+TEST(mac_folders_and_paths) {
+    auto m = macCheck(macDefinition(macComponents("")));
+    CHECK(m.ok);
+    CHECK_EQ(m.layout.paths["CONTENTS"], std::string("/Library/Audio/Plug-Ins/VST3/Unit.vst3/Contents"));
+    CHECK_EQ(m.layout.components, size_t(1));
+    CHECK_EQ(m.layout.files, size_t(1));
+    CHECK(pkg::findMacFolder("MacComponentsFolder") != nullptr);
+    CHECK(pkg::findMacFolder("ProgramFiles64Folder") == nullptr);
+    CHECK(pkg::findMacFolder("MacLaunchDaemonsFolder")->systemOnly);
+    // installLocations replaces the path of a folder.
+    auto moved = macCheck(macDefinition(macComponents(""), R"("pkg": { "identifier": "com.example.unit",
+        "installLocations": { "MacVST3Folder": "/Users/Shared/VST3" } })"));
+    CHECK(moved.ok);
+    CHECK_EQ(moved.layout.paths["PLUGIN"], std::string("/Users/Shared/VST3/Unit.vst3"));
+}
+
+TEST(mac_identifier_and_versions) {
+    CHECK(hasCode(macCheck(macDefinition(macComponents(""), R"("dmg": {})")).diags, "KOMPOU1700"));
+    CHECK(hasCode(macCheck(macDefinition(macComponents(""), R"("pkg": { "identifier": "unit" })")).diags, "KOMPOU1701"));
+    CHECK(hasCode(macCheck(macDefinition(macComponents(""), R"("pkg": { "identifier": "com.example.unit",
+        "minimumSystemVersion": "eleven" })")).diags, "KOMPOU1707"));
+    CHECK(macCheck(macDefinition(macComponents(""), R"("pkg": { "identifier": "com.example.unit",
+        "minimumSystemVersion": "10.15.7" })")).ok);
+    CHECK(pkg::isReverseDnsIdentifier("com.example.synth-plugin"));
+    CHECK(!pkg::isReverseDnsIdentifier("com..example"));
+    CHECK(!pkg::isReverseDnsIdentifier("com.example_synth"));
+    // The processors: arm64 and x86_64 only (the reader reports others).
+    CHECK(hasCode(macCheck(macDefinition(macComponents(""), R"("pkg": { "identifier": "com.example.unit",
+        "hostArchitectures": ["x64"] })")).diags, "KOMPOU0105"));
+}
+
+TEST(mac_install_locations) {
+    auto m = macCheck(macDefinition(macComponents(""), R"("pkg": { "identifier": "com.example.unit",
+        "installLocations": { "ProgramFiles64Folder": "/Applications", "MacCLAPFolder": "Library/CLAP" } })"));
+    CHECK(hasCode(m.diags, "KOMPOU1702"));
+    CHECK(hasCode(m.diags, "KOMPOU1703"));
+}
+
+TEST(mac_windows_folders_and_directories) {
+    auto m = macCheck(R"({
+      "product": { "name": "Unit", "manufacturer": "Kompou tests", "version": "1.0.0",
+                   "upgradeCode": "{2FA96AF0-60F3-47A9-9B86-62996CE2215B}" },
+      "directories": { "WIN": { "parent": "ProgramFiles64Folder", "name": "Unit" },
+                       "LOST": { "parent": "NoSuchFolder", "name": "Lost" },
+                       "A": { "parent": "B", "name": "a" }, "B": { "parent": "A", "name": "b" },
+                       "MacVST3Folder": { "parent": "MacLibraryFolder", "name": "VST3" },
+                       "BAD": { "parent": "MacLibraryFolder", "name": "a/b" } },
+      "features": { "Main": { "title": "Main" } },
+      "components": { "C": { "directory": "CommonAppDataFolder", "feature": "Main", "file": "hello.txt" },
+                      "D": { "directory": "Nowhere", "feature": "Main", "file": "hello.txt" } },
+      "macos": { "pkg": { "identifier": "com.example.unit" } } })");
+    CHECK(!m.ok);
+    for (auto code : {"KOMPOU1704", "KOMPOU1013", "KOMPOU1014", "KOMPOU1011", "KOMPOU1015", "KOMPOU1033"}) CHECK(hasCode(m.diags, code));
+}
+
+TEST(mac_windows_only_declarations) {
+    auto m = macCheck(macDefinition(macComponents(R"(, "condition": "VersionNT",
+        "registry": [{ "key": "Software\\Unit", "name": "x", "value": "1" }],
+        "shortcuts": [{ "directory": "ProgramMenuFolder", "name": "Unit", "target": "[#Bin]" }],
+        "duplicateFiles": [{ "file": "Bin", "name": "copy.txt" }])") +
+                                    R"(, "launchConditions": [{ "condition": "VersionNT >= 603", "message": "Windows 8.1" }])"));
+    CHECK(!m.ok);
+    size_t windowsOnly = 0;
+    for (auto& i : m.diags.items) windowsOnly += i.code == "KOMPOU1705";
+    CHECK_EQ(windowsOnly, size_t(4));  // condition, registry, shortcuts, launchConditions
+    CHECK(hasCode(m.diags, "KOMPOU1706"));  // duplicateFiles
+    auto f = macCheck(R"({
+      "product": { "name": "Unit", "manufacturer": "Kompou tests", "version": "1.0.0",
+                   "upgradeCode": "{2FA96AF0-60F3-47A9-9B86-62996CE2215B}" },
+      "features": { "Main": { "conditions": [{ "level": 0, "condition": "NOT X" }], "configurableDirectory": "APPDIR" } },
+      "macos": { "pkg": { "identifier": "com.example.unit" } } })");
+    CHECK(hasCode(f.diags, "KOMPOU1705"));
+    CHECK(hasCode(f.diags, "KOMPOU1706"));
+}
+
+TEST(mac_scope_files_and_features) {
+    // A folder of the whole computer in a package that can be installed for one user.
+    auto user = macCheck(R"({
+      "product": { "name": "Unit", "manufacturer": "Kompou tests", "version": "1.0.0", "scope": "perUser",
+                   "upgradeCode": "{2FA96AF0-60F3-47A9-9B86-62996CE2215B}" },
+      "features": { "Main": { "title": "Main" } },
+      "components": { "Daemon": { "directory": "MacLaunchDaemonsFolder", "feature": "Main", "file": "hello.txt" } },
+      "macos": { "pkg": { "identifier": "com.example.unit" } } })");
+    CHECK(hasCode(user.diags, "KOMPOU1708"));
+    // Missing files: a page of the installer, a payload file, the background of the disk image (dmg only).
+    auto missing = macCheck(macDefinition(R"(, "components": { "Bin": { "directory": "CONTENTS", "feature": "VST3",
+        "file": "no-such-file.bin" } })", R"("pkg": { "identifier": "com.example.unit", "welcome": "no-such-welcome.txt" },
+        "dmg": { "background": "no-such-background.png" })"));
+    CHECK(hasCode(missing.diags, "KOMPOU1709"));
+    CHECK(hasCode(missing.diags, "KOMPOU1043"));
+    size_t pkgMissing = 0;
+    for (auto& i : missing.diags.items) pkgMissing += i.code == "KOMPOU1709";
+    CHECK_EQ(pkgMissing, size_t(1));
+    auto dmg = macCheck(macDefinition(macComponents(""), R"("pkg": { "identifier": "com.example.unit" },
+        "dmg": { "background": "no-such-background.png" })"), "dmg");
+    CHECK(hasCode(dmg.diags, "KOMPOU1709"));
+    // Components need features; the features of a component must exist.
+    auto noFeatures = macCheck(R"({
+      "product": { "name": "Unit", "manufacturer": "Kompou tests", "version": "1.0.0",
+                   "upgradeCode": "{2FA96AF0-60F3-47A9-9B86-62996CE2215B}" },
+      "components": { "Bin": { "directory": "MacApplicationsFolder", "file": "hello.txt" } },
+      "macos": { "pkg": { "identifier": "com.example.unit" } } })");
+    CHECK(hasCode(noFeatures.diags, "KOMPOU1030"));
+    CHECK(hasCode(macCheck(macDefinition(R"(, "components": { "Bin": { "directory": "CONTENTS", "feature": "AU",
+        "file": "hello.txt" } })")).diags, "KOMPOU1035"));
+}
 
 } // namespace
 

@@ -210,9 +210,16 @@ defineProduct({
   },
 });
 
-// The macOS targets (`macos`): the processors, and the folders whose location can be replaced.
+// The macOS targets (`macos`): the folders of macOS, the processors, and the folders whose location
+// can be replaced.
 defineProduct({
   product: { ...base },
+  directories: { PLUGIN: { parent: "MacVST3Folder", name: "Types.vst3" } },
+  features: { Main: { title: "Main" } },
+  components: {
+    Bin: { directory: "PLUGIN", feature: "Main", file: "a.bin" },
+    Presets: { directory: "MacAudioPresetsFolder", feature: "Main", file: "a.vstpreset", createFolders: ["MacFontsFolder"] },
+  },
   macos: {
     pkg: {
       identifier: "com.example.types",

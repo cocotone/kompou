@@ -225,7 +225,8 @@ declare module "kompou" {
 
   /** Directory table row. */
   export interface DirectorySpec<D extends string> {
-    parent: D | StandardDirectory;
+    /** Another directory, a standard folder of Windows, or (`--target pkg` / `dmg`) a folder of macOS. */
+    parent: D | StandardDirectory | MacFolder;
     /** Long folder name. "." means "same folder as parent". */
     name: string;
     /** Explicit 8.3 name; generated when omitted. */
@@ -690,7 +691,7 @@ declare module "kompou" {
    * The GUID is derived from the key path location unless `guid` is given (null = unmanaged component).
    */
   export interface ComponentSpec<D extends string, F extends string> {
-    directory: D | StandardDirectory;
+    directory: D | StandardDirectory | MacFolder;
     /** The feature(s) that install the component; it stays until the last of them is removed. */
     feature?: F | F[];
     /** The same as `feature` with an array; both may be given and are combined. */
@@ -718,7 +719,7 @@ declare module "kompou" {
     shortcuts?: ShortcutSpec<D>[];
     removeFiles?: RemoveFileSpec<D>[];
     /** CreateFolder table: folders created (also when empty), optionally with their permissions. */
-    createFolders?: (D | StandardDirectory | { directory: D | StandardDirectory; permissions?: Sddl })[];
+    createFolders?: (D | StandardDirectory | MacFolder | { directory: D | StandardDirectory | MacFolder; permissions?: Sddl })[];
     environment?: EnvironmentSpec[];
     /** ServiceInstall/ServiceControl (the key path file is the service executable). */
     services?: ServiceSpec[];
