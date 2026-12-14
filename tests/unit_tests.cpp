@@ -6,6 +6,7 @@
 #include "core/Sha1.h"
 #include "core/Text.h"
 #include "core/Uuid.h"
+#include "dmg/DsStore.h"
 #include "dmg/Hfs.h"
 #include "dmg/Udif.h"
 #include "ir/FromJson.h"
@@ -26,6 +27,7 @@
 
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <filesystem>
 #include <fstream>
 #include <functional>
@@ -1521,6 +1523,216 @@ TEST(dmg_udif) {
         CHECK(dmg::writeUdzo(vol.u8string(), (dir / "volume.dmg").u8string(), d));
         CHECK(readUdzo(readBytes(dir / "volume.dmg"), &why) == readBytes(vol));
     }
+}
+
+// A reader of binary property lists with one dictionary (what dmg::binaryPlist writes): each value as
+// text ("true", "7", "1.5", the string, or "data:<size>").
+std::map<std::string, std::string> readPlist(const std::string& b) {
+    std::map<std::string, std::string> out;
+    if (b.size() < 40 || b.compare(0, 8, "bplist00") != 0) return out;
+    size_t t = b.size() - 32;
+    int offsetSize = uint8_t(b[t + 6]), refSize = uint8_t(b[t + 7]);
+    uint64_t count = be64At(b, t + 8), top = be64At(b, t + 16), table = be64At(b, t + 24);
+    auto uint = [&](size_t o, int n) {
+        uint64_t v = 0;
+        for (int k = 0; k < n; ++k) v = v << 8 | uint8_t(b[o + k]);
+        return v;
+    };
+    auto offset = [&](uint64_t ref) { return size_t(uint(size_t(table + ref * offsetSize), offsetSize)); };
+    auto length = [&](size_t& o) {  // the count of an object at o; o moves to its contents
+        size_t n = uint8_t(b[o]) & 0x0F;
+        ++o;
+        if (n == 15) {
+            int size = 1 << (uint8_t(b[o]) & 0x0F);
+            n = size_t(uint(o + 1, size));
+            o += 1 + size;
+        }
+        return n;
+    };
+    auto text = [&](uint64_t ref) -> std::string {
+        size_t o = offset(ref);
+        uint8_t m = uint8_t(b[o]);
+        if (m == 0x08) return "false";
+        if (m == 0x09) return "true";
+        if ((m & 0xF0) == 0x10) return std::to_string(int64_t(uint(o + 1, 1 << (m & 0x0F))));
+        if (m == 0x23) {
+            uint64_t bits = uint(o + 1, 8);
+            double r;
+            std::memcpy(&r, &bits, 8);
+            char buf[32];
+            std::snprintf(buf, sizeof buf, "%g", r);
+            return buf;
+        }
+        size_t n = length(o);
+        if ((m & 0xF0) == 0x40) return "data:" + std::to_string(n);
+        if ((m & 0xF0) == 0x50) return b.substr(o, n);
+        if ((m & 0xF0) == 0x60) {
+            std::string s;
+            for (size_t k = 0; k < n; ++k) {
+                uint16_t c = uint16_t(uint(o + 2 * k, 2));
+                s += c < 0x80 ? std::string(1, char(c)) : "U+" + std::to_string(c);
+            }
+            return s;
+        }
+        return "?";
+    };
+    if (top >= count) return out;
+    size_t o = offset(top);
+    if ((uint8_t(b[o]) & 0xF0) != 0xD0) return out;
+    size_t n = length(o);
+    for (size_t k = 0; k < n; ++k)
+        out[text(uint(o + k * refSize, refSize))] = text(uint(o + (n + k) * refSize, refSize));
+    return out;
+}
+
+struct DsRecord {
+    std::u16string name;
+    std::string code, type, data;
+};
+
+// A reader of a .DS_Store: the Bud1 header, the info block, the DSDB block and its one leaf node.
+std::vector<DsRecord> readDsStore(const std::string& f, std::string* why) {
+    auto fail = [&](const char* m) {
+        *why = m;
+        return std::vector<DsRecord>{};
+    };
+    if (f.size() < 36 || be32At(f, 0) != 1 || f.compare(4, 4, "Bud1") != 0) return fail("no Bud1 header");
+    std::string b = f.substr(4);
+    uint32_t infoOffset = be32At(b, 4), infoSize = be32At(b, 8);
+    if (be32At(b, 12) != infoOffset || infoOffset + infoSize > b.size()) return fail("bad info block");
+    uint32_t blocks = be32At(b, infoOffset);
+    std::vector<uint32_t> address(blocks);
+    for (uint32_t k = 0; k < blocks; ++k) address[k] = be32At(b, infoOffset + 8 + 4 * k);
+    size_t o = infoOffset + 8 + 4 * ((blocks + 255) / 256 * 256);
+    if (be32At(b, o) != 1 || b[o + 4] != 4 || b.compare(o + 5, 4, "DSDB") != 0) return fail("no DSDB entry");
+    uint32_t dsdb = be32At(b, o + 9);
+    // The free lists: each free block is aligned to its size and overlaps no block in use.
+    o += 13;
+    for (int k = 0; k < 32; ++k) {
+        uint32_t n = be32At(b, o);
+        o += 4;
+        for (uint32_t i = 0; i < n; ++i, o += 4) {
+            uint32_t at = be32At(b, o);
+            if (at % (1u << k)) return fail("free block not aligned");
+            for (auto a : address) {
+                uint32_t start = a & ~31u, end = start + (1u << (a & 31));
+                if (at < end && start < at + (1u << k)) return fail("free block in use");
+            }
+        }
+    }
+    auto block = [&](uint32_t id) { return address[id] & ~31u; };
+    if (dsdb >= blocks) return fail("bad DSDB block");
+    size_t d = block(dsdb);
+    uint32_t root = be32At(b, d), levels = be32At(b, d + 4), count = be32At(b, d + 8);
+    if (levels != 0 || be32At(b, d + 12) != 1 || be32At(b, d + 16) != 4096) return fail("bad DSDB");
+    size_t n = block(root);
+    if (be32At(b, n) != 0 || be32At(b, n + 4) != count) return fail("bad leaf");
+    std::vector<DsRecord> records;
+    n += 8;
+    for (uint32_t k = 0; k < count; ++k) {
+        DsRecord r;
+        uint32_t len = be32At(b, n);
+        for (uint32_t i = 0; i < len; ++i) r.name += char16_t(be16At(b, n + 4 + 2 * i));
+        n += 4 + 2 * len;
+        r.code = b.substr(n, 4);
+        r.type = b.substr(n + 4, 4);
+        n += 8;
+        size_t size = r.type == "blob" ? be32At(b, n) : r.type == "long" || r.type == "type" ? 0 : 999999;
+        if (size == 999999) return fail("unknown data type");
+        if (r.type == "blob") n += 4;
+        else size = 4;
+        r.data = b.substr(n, size);
+        n += size;
+        records.push_back(r);
+    }
+    return records;
+}
+
+TEST(dmg_ds_store) {
+    std::string why;
+    // Property lists: values, a long string, and a string that is not ASCII.
+    std::string longText(40, 'w');
+    std::vector<std::pair<std::string, dmg::PlistValue>> dict(5);
+    dict[0] = {"zeta", {dmg::PlistValue::Type::Bool, true}};
+    dict[1] = {"alpha", {dmg::PlistValue::Type::Int, false, 300}};
+    dict[2] = {"mid", {dmg::PlistValue::Type::Real, false, 0, 1.5}};
+    dict[3] = {"text", {dmg::PlistValue::Type::String, false, 0, 0, longText}};
+    dict[4] = {"uni", {dmg::PlistValue::Type::String, false, 0, 0, "\xC3\xA9"}};
+    auto plist = readPlist(dmg::binaryPlist(dict));
+    CHECK_EQ(plist.size(), size_t(5));
+    CHECK_EQ(plist["zeta"], std::string("true"));
+    CHECK_EQ(plist["alpha"], std::string("300"));
+    CHECK_EQ(plist["mid"], std::string("1.5"));
+    CHECK_EQ(plist["text"], longText);
+    CHECK_EQ(plist["uni"], std::string("U+233"));
+
+    // The alias of the background picture.
+    dmg::AliasTarget target;
+    target.volumeName = "Unit Synth";
+    target.volumeCreated = 0x12345678;
+    target.path = ".background/back.png";
+    target.fileId = 18;
+    target.parentId = 17;
+    target.created = 0x12345678;
+    std::string alias = dmg::aliasRecord(target);
+    CHECK_EQ(be16At(alias, 4), uint16_t(alias.size()));
+    CHECK_EQ(be16At(alias, 6), uint16_t(2));
+    CHECK_EQ(alias.substr(10, 11), std::string("\x0AUnit Synth"));
+    CHECK_EQ(alias.substr(42, 2), std::string("H+"));
+    CHECK_EQ(be32At(alias, 46), 17u);
+    CHECK_EQ(alias.substr(50, 9), std::string("\x08" "back.png"));
+    CHECK_EQ(be32At(alias, 114), 18u);
+    std::map<int, std::string> tags;
+    for (size_t o = 150; o + 4 <= alias.size();) {
+        int type = int16_t(be16At(alias, o));
+        uint16_t len = be16At(alias, o + 2);
+        if (type == -1) break;
+        tags[type] = alias.substr(o + 4, len);
+        o += 4 + len + len % 2;
+    }
+    CHECK_EQ(tags[0], std::string(".background"));
+    CHECK_EQ(be32At(tags[1], 0), 17u);
+    CHECK_EQ(tags[2], std::string("Unit Synth:.background:back.png"));
+    CHECK_EQ(tags[18], std::string("/.background/back.png"));
+    CHECK_EQ(tags[19], std::string("/Volumes/Unit Synth"));
+    CHECK_EQ(be16At(tags[14], 0), uint16_t(8));
+    CHECK(alias.compare(alias.size() - 4, 4, std::string("\xFF\xFF\0\0", 4)) == 0);
+
+    // The .DS_Store: the window, the icon view with the picture, and the icons sorted without case.
+    dmg::FinderWindow w;
+    w.width = 600;
+    w.height = 380;
+    w.icons = {{"Unit Synth.pkg", 300, 190}, {"Applications", 450, 190}, {"\xC3\xA9t\xC3\xA9", 10, 20}};
+    w.backgroundAlias = alias;
+    std::string store = dmg::dsStore(w);
+    auto records = readDsStore(store, &why);
+    if (!why.empty()) std::fprintf(stderr, "  readDsStore: %s\n", why.c_str());
+    CHECK_EQ(records.size(), size_t(7));
+    std::vector<std::string> order;
+    for (auto& r : records) order.push_back(std::string(1, char(r.name[0])) + r.code);
+    std::vector<std::string> expected = {".bwsp", ".icvl", ".icvp", ".vSrn", "AIloc", "eIloc", "UIloc"};
+    CHECK(order == expected);
+    CHECK_EQ(records[5].name, std::u16string(u"e\u0301te\u0301"));
+    CHECK_EQ(records[6].data, std::string("\0\0\x01\x2C\0\0\0\xBE\xFF\xFF\xFF\xFF\xFF\xFF\0\0", 16));
+    auto bwsp = readPlist(records[0].data);
+    CHECK_EQ(bwsp["WindowBounds"], std::string("{{200, 120}, {600, 380}}"));
+    CHECK_EQ(bwsp["ShowToolbar"], std::string("false"));
+    auto icvp = readPlist(records[2].data);
+    CHECK_EQ(icvp["backgroundType"], std::string("2"));
+    CHECK_EQ(icvp["backgroundImageAlias"], "data:" + std::to_string(alias.size()));
+    CHECK_EQ(icvp["iconSize"], std::string("128"));
+    CHECK_EQ(icvp["arrangeBy"], std::string("none"));
+    CHECK_EQ(records[1].type + records[1].data, std::string("typeicnv"));
+    // Without a picture.
+    w.backgroundAlias.clear();
+    records = readDsStore(dmg::dsStore(w), &why);
+    CHECK_EQ(readPlist(records[2].data)["backgroundType"], std::string("0"));
+    CHECK_EQ(readPlist(records[2].data).count("backgroundImageAlias"), size_t(0));
+
+    // PNG size.
+    std::string png = std::string("\x89PNG\r\n\x1a\n\0\0\0\x0DIHDR", 16) + std::string("\0\0\x02\x80\0\0\x01\x90", 8);
+    CHECK(dmg::pngSize(png) == std::make_pair(640, 400));
+    CHECK(dmg::pngSize("GIF89a") == std::make_pair(0, 0));
 }
 
 } // namespace

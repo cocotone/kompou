@@ -36,6 +36,7 @@ add_library(kompou_lib STATIC
     pkg/Folders.cpp
     pkg/Lower.cpp
     pkg/Xar.cpp
+    dmg/DsStore.cpp
     dmg/Hfs.cpp
     dmg/Udif.cpp
     practice/Generate.cpp
