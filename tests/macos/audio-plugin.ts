@@ -1,7 +1,8 @@
 // An audio plug-in in three formats, as a .pkg (tests/CMakeLists.txt, macos.audio-plugin): a bundle per
 // format from tests/macos/plugin, imported with importDirectory into its folder, a feature (a package and
-// a choice) per format. The bundles' MacOS/Unit files start like universal Mach-O files, so they are
-// installed executable (0755). They are stand-ins, not programs.
+// a choice) per format. The bundles' MacOS/Unit files are universal Mach-O files (arm64, x86_64) made by
+// tests/macos/tools/make-macho.py, so they are installed executable (0755) and signing tools accept them;
+// their code is one return instruction: stand-ins, not plug-ins.
 import { defineProduct, importDirectory } from "kompou";
 
 const vst3 = importDirectory("plugin/Unit.vst3", { directory: "VST3BUNDLE", feature: "VST3", prefix: "Vst3" });
