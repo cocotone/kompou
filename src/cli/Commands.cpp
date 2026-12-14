@@ -35,6 +35,8 @@ usage:
   kompou sign --stage payload <dir> --signing <file>   sign the staged files
   kompou sign --stage msi <package.msi> --signing <file> [--payload <dir>]
                                                        sign the external cabinets and the package
+  kompou sign --stage pkg <package.pkg> --signing <file>
+                                                       sign the macOS package and notarize it
   kompou strings <culture> [-o file]                   write (or complete) a strings file for a culture
   kompou validate <package.msi> [--cub darice.cub]     run ICE validation
   kompou dump <package.msi> [-o tables.json] [--all]   dump all tables as JSON
@@ -88,9 +90,11 @@ diff options:
 
 stage options:
   -o, --out <dir>           the staging folder (required); also --culture, --strings, --esbuild, --cahost
+  --target msi|pkg          the payload of a Windows Installer package (default) or of a macOS package
 
 sign options:
-  --stage payload|msi       payload: sign the files of a staging folder; msi: sign a built package
+  --stage payload|msi|pkg   payload: sign the files of a staging folder; msi, pkg: sign a built package
+                            (pkg: and notarize it when signing.json has "notarization")
   --signing <file>          signing.json: the signing tool, the key and the timestamp servers
   --payload <dir>           (msi) the staging folder the package was built from: also check the files
                             inside the package

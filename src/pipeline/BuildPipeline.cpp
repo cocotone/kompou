@@ -16,6 +16,7 @@
 #include "pkg/Check.h"
 #include "pkg/Lower.h"
 #include "sign/Config.h"
+#include "sign/MacStage.h"
 #include "sign/Package.h"
 #include "sign/Signer.h"
 #include "sign/Stage.h"
@@ -24,6 +25,7 @@
 
 #include <windows.h>
 
+#include <algorithm>
 #include <atomic>
 #include <cstdlib>
 #include <filesystem>
@@ -256,6 +258,72 @@ void buildMacos(Evaluated& ev, BuildResult& result, Diagnostics& d, const Log& l
     }
     auto product = pkg::lower(ev.pkg, layout, d);
     if (d.hasErrors()) return;
+
+    // Code signing (sign/MacStage.h): the bundles and Mach-O files, then the .pkg is built from the signed
+    // copies, then it is signed and notarized.
+    static std::atomic<unsigned> counter{0};
+    auto work = fs::temp_directory_path() / ("kompou-pkg-" + std::to_string(GetCurrentProcessId()) + "-" + std::to_string(++counter));
+    struct Cleanup {
+        fs::path p;
+        ~Cleanup() {
+            std::error_code e;
+            fs::remove_all(p, e);
+        }
+    } cleanup{work};
+    sign::Config config;
+    sign::Secrets secrets;
+    std::unique_ptr<sign::Signer> signer;
+    sign::Stage stage;
+    bool staged = false;
+    if (!req.signingConfig.empty() && !req.stageOnly) {
+        if (!sign::loadConfig(req.signingConfig, config, d)) return;
+        if (!sign::isAppleSigner(config.signer) && config.signer != sign::SignerType::Command) {
+            d.error("KOMPOU0421", "signing.json.signer", std::string(sign::signerName(config.signer)) + " cannot sign a macOS package",
+                    "Use \"signer\": \"rcodesign\" (every platform) or \"apple\" (on a Mac) in the signing.json of the .pkg build;\n"
+                    "see docs/signing.md#macos-packages.");
+            return;
+        }
+        if (config.timestamp.none)
+            d.warning("KOMPOU0405", "signing.json.timestamp", "the signatures get no timestamp",
+                      "Without a timestamp a signature stops being valid when the certificate expires, and Apple does not\n"
+                      "notarize it. Use \"timestamp\": \"none\" for test builds only.");
+    }
+    auto makeSigner = [&] {
+        fs::create_directories(work, ec);
+        sign::SignerOptions so;
+        so.log = log;
+        so.workDir = work.u8string();
+        signer = sign::makeSigner(config, secrets, so, d);
+        return signer != nullptr;
+    };
+    if (!req.payloadDir.empty()) {
+        if (!sign::readStage(req.payloadDir, stage, d) || !sign::applyMacStage(product, ev.pkg.baseDir, stage, d)) return;
+        staged = true;
+        log("using the signed payload in " + stage.dir);
+        if (!req.signingConfig.empty() && !makeSigner()) return;
+    } else if (!req.signingConfig.empty() || req.stageOnly || req.dryRun) {
+        std::string dir = req.stagingDir.empty() ? (work / "staging").u8string() : req.stagingDir;
+        if (!sign::prepareMacStage(ev.pkg, product, dir, req.dryRun, stage, d)) return;
+        sign::logPlan(stage, log);
+        if (req.dryRun) {
+            log("  " + sign::macPackageStep(req.signingConfig.empty() ? nullptr : &config, out));
+            return;
+        }
+        if (req.stageOnly) {
+            log("staged the payload in " + stage.dir + "; next: kompou sign --stage payload \"" + stage.dir + "\" --signing <signing.json>");
+            return;
+        }
+        if (!makeSigner()) return;
+        bool code = std::any_of(stage.entries.begin(), stage.entries.end(), [](auto& e) { return e.action != sign::Action::Skip; });
+        if (code && signer->adHoc())
+            d.warning("KOMPOU0423", "signing.json.developerIdApplication", "the code of the package is signed ad hoc",
+                      "An ad hoc signature has no certificate: Gatekeeper does not accept it in a downloaded package. Add\n"
+                      "\"developerIdApplication\" to signing.json for a release.");
+        if (!sign::signPayload(stage, *signer, config, secrets, d, log)) return;
+        if (!sign::applyMacStage(product, ev.pkg.baseDir, stage, d)) return;
+        staged = true;
+    }
+
     if (!pkg::build(product, out, *time, d)) return;
     result.built = true;
     result.outputPath = out;
@@ -263,6 +331,10 @@ void buildMacos(Evaluated& ev, BuildResult& result, Diagnostics& d, const Log& l
     result.files = layout.files;
     log("built " + out + " (" + std::to_string(product.packages.size()) + " packages, " + std::to_string(layout.files) +
         " files)");
+    if (signer)
+        sign::signMacPackage(out, *signer, config, secrets, d, log);
+    else if (staged)
+        log("next: kompou sign --stage pkg \"" + out + "\" --signing <signing.json>");
 }
 
 /// The Windows Installer package (.msi): lowering, cabinets, signing, upgrade and ICE checks.
@@ -321,6 +393,12 @@ void buildWindowsInstaller(Evaluated& ev, BuildResult& result, Diagnostics& d, c
     bool staged = false, cabinetsSigned = false;
     if (!req.signingConfig.empty() && !req.stageOnly) {
         if (!sign::loadConfig(req.signingConfig, config, d)) return;
+        if (sign::isAppleSigner(config.signer)) {
+            d.error("KOMPOU0421", "signing.json.signer", std::string(sign::signerName(config.signer)) + " cannot sign a Windows Installer package",
+                    "Use \"signer\": \"jsign\", \"signtool\" or \"command\" in the signing.json of the .msi build\n"
+                    "(rcodesign, quill and apple sign macOS packages: --target pkg).");
+            return;
+        }
         if (config.timestamp.none)
             d.warning("KOMPOU0405", "signing.json.timestamp", "the signatures get no timestamp",
                       "Without a timestamp a signature stops being valid when the certificate expires. Use \"timestamp\": \"none\"\n"
