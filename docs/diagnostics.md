@@ -209,24 +209,27 @@ See [signing.md](signing.md).
 | `KOMPOU0400` | error | `signing.json` was not found or is not valid JSON |
 | `KOMPOU0401` | error | `signing.json` has an unknown key (with the closest key) |
 | `KOMPOU0402` | error | `signing.json` holds a secret (a `password`, `token`, ... key), or an `...Env` key holds something that is not a variable name |
-| `KOMPOU0403` | error | a value in `signing.json` has the wrong type, or the signer and the keystore type do not go together |
+| `KOMPOU0403` | error | a value in `signing.json` has the wrong type, or the signer and the keystore type do not go together; for macOS packages, a Developer ID certificate or `notarization` that the signer cannot use, notarization without both certificates or without timestamps, a `.pkg` to sign without `developerIdInstaller` |
 | `KOMPOU0404` | error | `signing.json` gives no timestamp servers (`"timestamp": "none"` must be explicit) |
 | `KOMPOU0405` | warning | `"timestamp": "none"`: the signatures get no timestamp (test builds only) |
 | `KOMPOU0406` | error | an environment variable named in `signing.json` is not set |
-| `KOMPOU0407` | error | the signing tool, Java, the jsign jar, the PFX or the dlib was not found, or the tool could not be started |
+| `KOMPOU0407` | error | the signing tool, Java, the jsign jar, the PFX, the `.p12` or the dlib was not found, the tool could not be started, or the `apple` signer runs on a machine that is not a Mac |
 | `KOMPOU0408` | error | the signing tool is a `.bat` or `.cmd` file (Windows would run it through cmd.exe) |
 | `KOMPOU0409` | error | the signing tool failed (exit code not 0) |
 | `KOMPOU0410` | error | adding the timestamp failed with every server |
 | `KOMPOU0411` | error | a command template has an unknown placeholder, or lacks `{file}`/`{files}` or `{timestampUrl}` |
 | `KOMPOU0412` | error | a file is not signed after signing, or the finished package contains a file that was to be signed unsigned |
 | `KOMPOU0413` | error | the `verify` command of `signing.json` rejected a signed file |
-| `KOMPOU0414` | error | `signing.include` names a file that is neither a PE file nor a script |
+| `KOMPOU0414` | error | `signing.include` names a file that is neither a PE file nor a script (in a macOS package: neither a Mach-O file nor a bundle) |
 | `KOMPOU0415` | warning | `alreadySigned: "replace"` keeps the signature of a kernel-mode driver |
 | `KOMPOU0416` | warning | a PE file to sign has data after its last section (self-extracting or packed programs) |
 | `KOMPOU0417` | error | the staging folder is not empty and not a staging folder, or cannot be written |
-| `KOMPOU0418` | error | the staging folder does not match the definition (a file was added, or its source changed after staging) |
+| `KOMPOU0418` | error | the staging folder does not match the definition (a file was added, or its source changed after staging), or it was made for the other target (`.msi` or `.pkg`) |
 | `KOMPOU0419` | error | the package is built with `--payload` before `kompou sign --stage payload` |
 | `KOMPOU0420` | error | the signer certificate of an external cabinet could not be read, or could not be recorded in the package |
+| `KOMPOU0421` | error | the signer cannot sign this kind of file or this target (jsign and signtool sign Windows files, rcodesign and apple macOS code and packages, quill Mach-O files only), cannot notarize, `alreadySigned: "append"` meets signed macOS code, or the `.pkg` to sign is signed already |
+| `KOMPOU0422` | error | notarization failed: Apple rejected the package, or submitting, waiting or stapling failed |
+| `KOMPOU0423` | warning | a macOS package that is not ready for release: its code is signed ad hoc, the `.pkg` is not signed (no `developerIdInstaller`), or it is signed but not notarized |
 | `KOMPOU0424` | warning | a `signing.include` or `signing.exclude` pattern matches no file |
 | `KOMPOU0425` | warning | signtool gets the PFX password on its command line |
 
