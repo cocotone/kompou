@@ -4,13 +4,12 @@ Kompou builds Windows Installer packages (`.msi`). The same definition can also 
 installer package (`.pkg`) and the disk image that carries it (`.dmg`) of a product: `kompou build
 --target pkg` and `--target dmg`.
 
-> **Status.** The macOS targets are being built in stages. `--target pkg` writes an installer
-> package, and with `--signing` signs its code and the package and notarizes it
-> ([signing.md](signing.md#macos-packages)). It is read back in Kompou's tests (by libarchive, on
-> every system), and the workflow [macos-pkg.yml](../.github/workflows/macos-pkg.yml) reads it with
-> other readers, checks its signatures and installs it with macOS Installer
-> ([How the packages are checked](#how-the-packages-are-checked)). `--target dmg` checks the
-> definition and stops with `KOMPOU4100`; writing disk images comes later.
+> **Status.** `--target pkg` writes an installer package, and `--target dmg` a disk image with the
+> package; with `--signing` both are signed and notarized ([signing.md](signing.md#macos-packages)).
+> They are read back in Kompou's tests (libarchive, and 7-Zip where it is installed), and the workflow
+> [macos-pkg.yml](../.github/workflows/macos-pkg.yml) reads them with other readers, checks their
+> signatures, mounts the disk images and installs the packages with macOS Installer
+> ([How the packages are checked](#how-the-packages-are-checked)).
 
 - [Building for macOS](#building-for-macos)
 - [One definition, three targets](#one-definition-three-targets)
@@ -19,6 +18,7 @@ installer package (`.pkg`) and the disk image that carries it (`.dmg`) of a prod
 - [Features, components and files](#features-components-and-files)
 - [What a macOS package cannot install](#what-a-macos-package-cannot-install)
 - [Inside a .pkg](#inside-a-pkg)
+- [Inside a .dmg](#inside-a-dmg)
 - [Diagnostics](#diagnostics)
 
 ## Building for macOS
@@ -33,11 +33,12 @@ with the extension of the target. `--culture` works as for `.msi` builds.
 
 The options that belong to Windows Installer packages are refused with `pkg` and `dmg`
 (`KOMPOU0004`): `--validate`, `--cub`, `--baseline`, `--dump-tables` and `--cahost`. The signing
-options `--signing`, `--staging`, `--payload` and `--dry-run` work with `pkg`
-([Code signing: macOS packages](signing.md#macos-packages)), and not yet with `dmg`:
+options `--signing`, `--staging`, `--payload` and `--dry-run` work with both
+([Code signing: macOS packages](signing.md#macos-packages)):
 
 ```console
 kompou build installer.ts --target pkg --signing signing.json   # signed, notarized when signing.json says so
+kompou build installer.ts --target dmg --signing signing.json   # the signed .pkg in a signed, notarized .dmg
 kompou build installer.ts --target pkg --signing signing.json --dry-run   # what would be signed
 ```
 
@@ -107,11 +108,13 @@ Paths are relative to installer.ts, like every path of the definition.
 | Key | |
 | --- | - |
 | `volumeName` | the name of the volume. Default: `product.name` |
-| `background` | the picture of the Finder window |
-| `window` | `{ width, height }`: the size of the Finder window in points |
-| `iconSize` | the size of the icons in the Finder window in points |
+| `background` | the picture of the Finder window (PNG, or any picture the Finder shows) |
+| `window` | `{ width, height }`: the size of the Finder window in points. Default: the size of a PNG `background` in pixels, else 640 × 400 |
+| `iconSize` | the size of the icons in the Finder window in points. Default: 128 |
 
-The disk image holds the installer package. Its files are checked only for `--target dmg`.
+The disk image holds the installer package, `<product.name>.pkg`, with its icon in the middle of
+the window ([Inside a .dmg](#inside-a-dmg)). Its files are checked only for `--target dmg`. Names on
+the volume have at most 255 UTF-16 code units (`KOMPOU4106`).
 
 ## Folders
 
@@ -219,15 +222,40 @@ except for the time written into it: the time of the build, or `SOURCE_DATE_EPOC
 (`git log -1 --format=%ct`), to reproduce a package exactly. The version of Kompou is written into
 each PackageInfo (`generator-version`).
 
+## Inside a .dmg
+
+A `.dmg` is a compressed disk image (UDIF, zlib: the "UDZO" format of `hdiutil`) of one Mac OS
+Extended volume:
+
+```text
+<volumeName>/
+  <product.name>.pkg         the installer package, as --target pkg writes it (signed with --signing)
+  .background/<picture>      macos.dmg.background (hidden)
+  .DS_Store                  the Finder window: its size, the icon view and size, the picture, the
+                             place of the package's icon (hidden)
+```
+
+When the disk image is opened, the Finder shows the window of the volume. The volume is "Mac OS
+Extended (Case-sensitive)" (HFSX) without a journal: it is read-only in a UDZO image, and the
+case-sensitive form keeps the order of names simple, so that every platform writes the same bytes.
+Its files belong to "unknown" (the user who mounts it sees them as their own). As for a `.pkg`, the
+same definition gives the same `.dmg` on Windows, macOS and Linux, and every date in it is the time of
+the build or `SOURCE_DATE_EPOCH`.
+
+Kompou writes the volume (HFS+, Apple's Technical Note TN1150), the `.DS_Store` and the image itself
+on its own, so a `.dmg` can be built on Windows and Linux; `hdiutil` is not needed.
+
 ### How the packages are checked
 
-The tests of every build (`ctest -R macos`) build test packages twice, compare them, and read them
-back with libarchive (`bsdtar`). The workflow
+The tests of every build (`ctest -R macos`) build test packages and disk images twice, compare them,
+and read them back: the packages with libarchive (`bsdtar`), the disk images with 7-Zip where it is
+installed (the image's checksums, its volume, and the `.pkg` on it, which must be the `.pkg` of
+`--target pkg`). The workflow
 [.github/workflows/macos-pkg.yml](../.github/workflows/macos-pkg.yml), started by hand, goes
 further with the packages of [tests/macos/ci/build-pkgs.sh](../tests/macos/ci/build-pkgs.sh) (the
 key test, an audio plug-in in three formats, a package for one user):
 
-- Windows and Linux build them, and they must be the same bytes.
+- Windows and Linux build them, and the disk images of two of them, and they must be the same bytes.
 - On Linux, [tests/macos/pkg-reader](../tests/macos/pkg-reader/src/main.rs) reads the Distribution,
   each PackageInfo and Payload with the Rust crate `apple-flat-package`, and the `lsbom` of
   stuckliste lists each Bom, which must name what its Payload holds. stuckliste is GPL-3.0: the
@@ -237,20 +265,27 @@ key test, an audio plug-in in three formats, a package for one user):
   ([tests/macos/ci/install-check.sh](../tests/macos/ci/install-check.sh)): where the files go, their
   modes and owners, the choices selected by default and changed, the scripts before and after the
   files, and the receipts.
+- The disk images: on Linux, 7-Zip tests them and unpacks their volumes, and `fsck.hfsplus` of
+  hfsprogs checks the volumes ([tests/macos/ci/check-dmgs.sh](../tests/macos/ci/check-dmgs.sh)).
+  On macOS, `hdiutil` verifies and mounts them, the Python packages `ds_store` and `mac_alias` read
+  the `.DS_Store` (the window, the icon, the picture), and `installer` installs the package from the
+  mounted volume ([tests/macos/ci/dmg-check.sh](../tests/macos/ci/dmg-check.sh)). 7-Zip, hfsprogs
+  and the Python packages are run by the workflow only.
 
 Signing is checked the same way. `ctest -R sign.pkg` signs the plug-in package with
 [rcodesign](signing.md#macos-packages) and throwaway certificates, in one build and step by step, and
 reads the signatures back (when rcodesign is installed: CI downloads it). In the workflow, Linux
 builds the plug-in package signed ([tests/macos/ci/sign-pkgs.sh](../tests/macos/ci/sign-pkgs.sh)):
 with the Developer ID certificates of the repository's secrets, notarized when the notary key is
-there too, else with self-signed certificates; and ad hoc. On macOS, `pkgutil --check-signature`
-and `spctl` check the `.pkg` (Gatekeeper accepts only a notarized one), and `codesign` checks the
-bundles that `installer` installs: the hardened runtime, and the certificate or the ad hoc signature
+there too, else with self-signed certificates; and ad hoc; and the signed disk image with it. On
+macOS, `pkgutil --check-signature` and `spctl` check the `.pkg` (Gatekeeper accepts only a notarized
+one), and `codesign` checks the bundles that `installer` installs: the hardened runtime, and the
+certificate or the ad hoc signature; `codesign`, `spctl` and `stapler` check the `.dmg`
 ([tests/macos/ci/signature-check.sh](../tests/macos/ci/signature-check.sh)).
 
 ## Diagnostics
 
 The checks of the macOS targets use the codes `KOMPOU1700`–`1799` (the definition) and
-`KOMPOU4100`–`4199` (writing the package), and the codes of `.msi` builds where the mistake is the
+`KOMPOU4100`–`4199` (writing the package and the disk image), and the codes of `.msi` builds where the mistake is the
 same (a parent that does not exist, a component without a feature, a missing source file): see
 [diagnostics.md](diagnostics.md#macos-packages-kompou17001799).

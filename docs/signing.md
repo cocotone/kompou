@@ -397,7 +397,7 @@ cabinets: build it with `--signing` to record them again.
 ## macOS packages
 
 `kompou build --target pkg --signing signing.json` signs a macOS installer package in the order that
-Apple checks it:
+Apple checks it (`--target dmg`: [disk images](#disk-images) below):
 
 1. **Code.** Kompou copies the bundles (`.app`, `.vst3`, `.component`, `.clap`: any folder of the
    payload with `Contents/Info.plist`) and the Mach-O files outside bundles into the staging folder.
@@ -424,10 +424,10 @@ for signed macOS code (`KOMPOU0421`). When one definition builds both targets, w
 
 | `signer` | Runs on | Signs | Notarizes |
 | -------- | ------- | ----- | --------- |
-| `rcodesign` | Windows, macOS, Linux | Mach-O files, bundles, the `.pkg` | yes, with an App Store Connect API key |
-| `apple` | macOS: Xcode's `codesign`, `productsign`, `notarytool` and `stapler` | Mach-O files, bundles, the `.pkg` | yes, with an API key or a `keychainProfile` |
-| `quill` | macOS, Linux | Mach-O files only; a bundle or the `.pkg` is `KOMPOU0421` | no |
-| `command` | anywhere | what the command does; `{kind}` is `macho`, `bundle` or `pkg` | no |
+| `rcodesign` | Windows, macOS, Linux | Mach-O files, bundles, the `.pkg`, the `.dmg` | yes, with an App Store Connect API key |
+| `apple` | macOS: Xcode's `codesign`, `productsign`, `notarytool` and `stapler` | Mach-O files, bundles, the `.pkg`, the `.dmg` | yes, with an API key or a `keychainProfile` |
+| `quill` | macOS, Linux | Mach-O files only; a bundle, the `.pkg` or the `.dmg` is `KOMPOU0421` | no |
+| `command` | anywhere | what the command does; `{kind}` is `macho`, `bundle`, `pkg` or `dmg` | no |
 
 [rcodesign](https://github.com/indygreg/apple-platform-rs) (apple-codesign) is the recommended
 signer. It signs and notarizes on any system, so a Windows or Linux CI job can make a release
@@ -460,7 +460,7 @@ apple, on a Mac, with identities in a keychain and the credentials that
 
 | Key | Meaning |
 | --- | ------- |
-| `developerIdApplication` | the certificate for code. `"type": "pkcs12"` (rcodesign, quill): `file`, `passwordEnv`; `"type": "keychain"` (apple): `identity` (its name or SHA-1 hash), `keychain` |
+| `developerIdApplication` | the certificate for code and for the `.dmg`. `"type": "pkcs12"` (rcodesign, quill): `file`, `passwordEnv`; `"type": "keychain"` (apple): `identity` (its name or SHA-1 hash), `keychain` |
 | `developerIdInstaller` | the certificate for the `.pkg` (rcodesign, apple), with the same keys |
 | `notarization` | `issuer`, `keyId` and `keyFile` (the `.p8` file of an App Store Connect API key), or `keychainProfile` (apple); `maxWaitSeconds` from 60 to 86400 (default 1800). It needs both certificates and timestamps (`KOMPOU0403`) |
 | `timestamp` | optional: Apple's timestamp server by default; `urls` for other servers; `"none"` for tests only, and not with `notarization` |
@@ -511,7 +511,31 @@ spctl --assess --type install -vv out/plugin.pkg     # accepted, source=Notarize
 xcrun stapler validate out/plugin.pkg
 ```
 
-Signing the `.dmg` comes with the disk images.
+### Disk images
+
+`kompou build --target dmg --signing signing.json` signs the code and the `.pkg` as above, puts the
+signed `.pkg` on the volume of the disk image, and then signs the `.dmg`:
+
+1. **Code**, as for a `.pkg`.
+2. **The package**, signed with the Developer ID Installer certificate. It is not notarized on its
+   own: the notarization of the disk image covers it.
+3. **The disk image**, signed with the Developer ID Application certificate and a timestamp (a code
+   signature in the image, which `codesign` and `spctl` read).
+4. **Notarization.** With `notarization`, the `.dmg` goes to Apple's notary service, which checks the
+   `.pkg` and the code inside it too, and the ticket is stapled to the `.dmg`.
+
+Without `developerIdApplication` the `.dmg` stays unsigned (`KOMPOU0423`): an ad hoc signature of a
+disk image is of no use to Gatekeeper. `--staging`, `--payload` and `--dry-run` work as for a
+`.pkg`. A `.dmg` is signed in the build that writes it: there is no `kompou sign --stage dmg`; sign
+the payload in a separate job and build the disk image with `--payload` and `--signing`.
+
+Check a release on a Mac:
+
+```console
+codesign --verify --verbose=2 out/plugin.dmg
+spctl --assess --type open --context context:primary-signature -vv out/plugin.dmg   # accepted, source=Notarized Developer ID
+xcrun stapler validate out/plugin.dmg
+```
 
 ## Notes
 

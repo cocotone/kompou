@@ -332,8 +332,10 @@ v1.0.0; [cookbook.md](cookbook.md#what-kompou-does-not-build) lists what to do i
 
 The macOS installer package and disk image (`--target pkg`, `--target dmg`, [macos.md](macos.md))
 are a second backend on the same IR: `src/pkg` checks a definition for macOS and writes the product
-archive (xar, Bom, cpio and the Distribution XML, in plain C++ with miniz for deflate), so that every
-platform builds the same bytes. Disk images, signing and notarization follow.
+archive (xar, Bom, cpio and the Distribution XML, in plain C++ with miniz for deflate), and `src/dmg`
+writes the disk image (an HFS+ volume with the `.pkg` and a `.DS_Store`, compressed into UDIF), so that
+every platform builds the same bytes. Signing and notarization go through the macOS signers of
+`src/sign` (rcodesign, apple, quill).
 
 ## Limitations / future work
 
