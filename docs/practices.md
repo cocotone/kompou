@@ -1,11 +1,13 @@
 # Practices
 
-A practice says how one kind of product is installed on Windows: where each part goes, what the code
-depends on, and what to check before a release. Every fact in it comes with its source. Kompou ships
-with the practice for audio plug-ins (`audio-plugin`: VST3, CLAP, AAX and LV2) and you can add your own.
+A practice says how one kind of product is installed on Windows or on macOS: where each part goes,
+what the code depends on, and what to check before a release. Every fact in it comes with its source.
+Kompou ships with the practices for audio plug-ins on Windows (`audio-plugin`: VST3, CLAP, AAX and
+LV2) and on macOS (`audio-plugin-macos`: VST3, Audio Unit, CLAP, AAX and LV2), and you can add your own.
 
 From a practice and a few answers, Kompou writes the `installer.ts` of your product. It is an ordinary
-definition: you build it with `kompou build` and change it as you like.
+definition: you build it with `kompou build` (`--target pkg` or `dmg` for macOS) and change it as you
+like.
 
 ![A practice and your answers make an installer.ts; kompou build makes the package](images/practices-overview.svg)
 
@@ -13,6 +15,7 @@ definition: you build it with `kompou build` and change it as you like.
 - [Make an installer.ts from a practice](#make-an-installerts-from-a-practice): on the command line, in kompou-gui
 - [The installer.ts it writes](#the-installerts-it-writes)
 - [Audio plug-ins](#audio-plug-ins)
+- [Audio plug-ins for macOS](#audio-plug-ins-for-macos)
 - [Where Kompou finds practices](#where-kompou-finds-practices)
 - [Your own practices](#your-own-practices)
 - [Not done yet](#not-done-yet)
@@ -41,8 +44,10 @@ The format, key by key, is in [practices/README.md](../practices/README.md) and
 
 ```console
 > kompou practices
-audio-plugin  Audio plug-ins for Windows (VST3, CLAP, AAX, LV2)
-              vendor: C:\tools\kompou\practices\audio-plugin.json
+audio-plugin        Audio plug-ins for Windows (VST3, CLAP, AAX, LV2)
+                    vendor: C:\tools\kompou\practices\audio-plugin.json
+audio-plugin-macos  Audio plug-ins for macOS (VST3, Audio Unit, CLAP, AAX, LV2)
+                    vendor: C:\tools\kompou\practices\audio-plugin-macos.json
 
 searched, in this order:
   documents     C:\Users\me\Documents\Kompou Practices
@@ -111,7 +116,9 @@ that is there already.
 4. **Before you ship**: the practice's checks, as comments. Kompou does not run them yet.
 5. **The definition**: a new `upgradeCode` (keep it for every later version), the scope, a folder and a
    feature per format. Per user, each component gets a value under `HKEY_CURRENT_USER` as its key path
-   (ICE38), through the `userKeyPaths` function at the top of the file.
+   (ICE38), through the `userKeyPaths` function at the top of the file. A definition from a practice for
+   macOS has the macOS folders (`MacVST3Folder`, ...) and `macos.pkg.identifier` instead, and no key paths:
+   a feature is a package of the installer ([macos.md](macos.md#features-components-and-files)).
 
 Then:
 
@@ -119,6 +126,9 @@ Then:
 > cd my-plugin
 > kompou build --validate
 ```
+
+For macOS: `kompou build --target pkg`, or `--target dmg` for the package in a disk image. A definition
+from a practice for macOS builds no `.msi`: its folders are macOS folders.
 
 The definition is yours from here: add a license and dialogs (`ui`), shortcuts, or anything else of
 [definition.md](definition.md). Running `init --practice` again skips the `installer.ts` that is there, or writes over it with
@@ -153,6 +163,51 @@ format goes to the folder that its own documentation names, for all users or for
   and neither `init` nor the form offers it.
 - **Factory presets** are installed when you set `FACTORY_PRESETS` to a folder of them.
 
+## Audio plug-ins for macOS
+
+The practice `audio-plugin-macos` puts each format in the folder of `/Library` its hosts scan, or of
+`~/Library` in a package for one user. Its sources are Steinberg's, Apple's, the CLAP and LV2 projects' and
+Avid's pages, as for Windows.
+
+```console
+> kompou init my-plugin-mac --practice audio-plugin-macos --set "vendor=My Company" --set "plugin=My Plug-in" --set identifier=com.mycompany.myplugin --set formats=vst3,au,clap
+> cd my-plugin-mac
+> kompou build --target pkg
+```
+
+| Question | Answers | Default |
+| -------- | ------- | ------- |
+| `vendor` | your company, as the plug-in reports it | none |
+| `plugin` | the plug-in's name, which is also the name of its bundles | none |
+| `identifier` | the reverse-DNS prefix of the packages (`macos.pkg.identifier`), such as `com.mycompany.myplugin`. Never change it after a release | none |
+| `formats` | some of `vst3`, `au`, `clap`, `aax`, `lv2` | `vst3,au,clap` |
+| `scope` | `perMachine` (`/Library`) or `perUser` (`~/Library`) | `perMachine` |
+| `aaxFolder` | only with `aax`: the folder of AAX plug-ins, from the AAX SDK | none |
+
+| Format | Folder (per machine) |
+| ------ | -------------------- |
+| VST3 | `/Library/Audio/Plug-Ins/VST3` (`MacVST3Folder`) |
+| Audio Unit | `/Library/Audio/Plug-Ins/Components` (`MacComponentsFolder`) |
+| CLAP | `/Library/Audio/Plug-Ins/CLAP` (`MacCLAPFolder`) |
+| LV2 | `/Library/Audio/Plug-Ins/LV2` |
+| AAX | the folder you enter (`aaxFolder`), per machine only |
+| factory presets (VST3) | `/Library/Audio/Presets/<vendor>/<plugin>`, per machine only |
+
+- **Every format is a bundle**, installed as it is: the universal binary (arm64 and x86_64) in
+  `Contents/MacOS` and `Info.plist` in `Contents`; an LV2 bundle has `manifest.ttl` at its top.
+- **The installer** has a package and a choice per format, so the user can leave formats out
+  ([macos.md](macos.md#features-components-and-files)).
+- **AAX**: enter the folder from the AAX SDK as a macOS path below a folder of macOS that Kompou knows
+  (`/Library/Application Support/...`, or `MacApplicationSupportFolder/...`). Sign the `.aaxplugin` with
+  PACE's tools before the build.
+- **Signing**: an app loads a quarantined plug-in (one downloaded from the internet) only when it is
+  notarized, and software distributed with a Developer ID must be notarized. `kompou build
+  --target pkg --signing signing.json` signs the bundles and the package and notarizes the package
+  ([signing.md](signing.md#macos-packages)).
+- **Windows and macOS**: the two practices make two definitions. To build both packages from one, use
+  `target()` where they differ ([macos.md](macos.md#one-definition-three-targets)), as
+  [examples/audio-plugin](../examples/audio-plugin/installer.ts) does.
+
 ## Where Kompou finds practices
 
 ![Where Kompou finds practices, in order](images/practices-search.svg)
@@ -177,7 +232,9 @@ Kompou's practices are files next to the program, not built into it:
 1. Copy a practice, such as [audio-plugin.json](../practices/audio-plugin.json), and give it a new
    `id`. Name the file after it: `<id>.json`.
 2. Write its sources, facts, questions and targets. Every fact needs a source; every folder is a
-   standard folder of [msi.d.ts](../types/msi.d.ts) and the folders below it, or a question.
+   standard folder of [msi.d.ts](../types/msi.d.ts) (a `MacFolder` in a practice for macOS) and the
+   folders below it, or a question. The targets of a practice are all for one platform, `windows` or
+   `macos`; a practice for macOS gives `product.identifier`.
 3. Put the file in `Documents\Kompou Practices`, or add it where it is:
 
    ```console
@@ -198,4 +255,7 @@ a standard folder, and every fact from a restricted source says to look it up in
 
 - **Checks.** A practice lists what a build is checked for (`bundleLayout`, `peMachine`, …). Kompou
   does not run them on your build yet: the `installer.ts` lists them as comments, for you to check.
-- **One practice so far.** `audio-plugin` is the only practice that comes with Kompou.
+- **Two practices so far.** `audio-plugin` and `audio-plugin-macos` are the practices that come with
+  Kompou.
+- **kompou-gui builds `.msi` packages only.** It makes an `installer.ts` from a practice for macOS;
+  build that with `kompou build --target pkg`.

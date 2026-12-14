@@ -56,7 +56,8 @@ also lists the practices that are not used and the files it could not read, with
 only an SDK documents when that format is chosen; a format of another platform, such as Audio Unit, is
 not offered, and the form says why) and the project folder, then writes `installer.ts`,
 `msi.d.ts` and `tsconfig.json` there, as `kompou init --practice` does, and opens the definition. It
-does not write over an `installer.ts` that is there already.
+does not write over an `installer.ts` that is there already. A definition from a practice for macOS (`audio-plugin-macos`)
+is for `kompou build --target pkg` or `dmg` on the command line: kompou-gui builds `.msi` packages only.
 
 ![kompou-gui: Practices › New installer…, the form, and the new installer.ts in the Editor](images/gui-new-installer.svg)
 

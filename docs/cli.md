@@ -71,6 +71,16 @@ AAX's, is entered as a Windows path below a standard folder: `%CommonProgramFile
 standard folder on the PC that installs it. The definition does not check your build against the
 practice's checks: they are listed at the end as comments.
 
+A practice for macOS, such as `audio-plugin-macos`, writes a definition for `kompou build --target pkg`
+(or `dmg`): macOS folders, `macos.pkg.identifier` from the `identifier` answer, and no key paths in
+`HKEY_CURRENT_USER`. Its folder answers are macOS paths below a folder of macOS that Kompou knows
+(`/Library/Application Support/...`; [macos.md](macos.md#folders)).
+
+```
+kompou init my-plugin-mac --practice audio-plugin-macos --set "vendor=My Company" --set "plugin=My Plug-in" \
+    --set identifier=com.mycompany.myplugin --set formats=vst3,au,clap
+```
+
 ## build
 
 | Option | Meaning |
