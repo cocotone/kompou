@@ -2,7 +2,8 @@
 # Checks the packages of sign-pkgs.sh with Apple's tools, on macOS (the macOS job of
 # .github/workflows/macos-pkg.yml): pkgutil and spctl on the .pkg, stapler when it is notarized, and
 # codesign on the bundles it installs (the hardened runtime, the certificate or the ad hoc signature);
-# then removes what it installed. Uses sudo to install for the whole computer.
+# codesign, spctl and stapler on the .dmg, and pkgutil on the .pkg inside it; then removes what it
+# installed. Uses sudo to install for the whole computer.
 #
 #   tests/macos/ci/signature-check.sh <out folder of sign-pkgs.sh>
 set -eu
@@ -68,6 +69,35 @@ check_bundle "$plugins/VST3/Unit.vst3" certificate
 check_bundle "$plugins/Components/Unit.component" certificate
 [ -e "$plugins/VST3/Unit.vst3/Contents/_CodeSignature/CodeResources" ] || fail "no CodeResources was installed"
 remove_plugins
+
+echo "== signed/plugin.dmg ($kind)"
+dmg="$dir/signed/plugin.dmg"
+hdiutil verify "$dmg"
+details=$(codesign --display --verbose=4 "$dmg" 2>&1) || fail "codesign cannot read plugin.dmg: $details"
+echo "$details"
+echo "$details" | grep -q 'Authority=' || fail "plugin.dmg: no certificate"
+if verify=$(codesign --verify --verbose=2 "$dmg" 2>&1); then
+  echo "$verify"
+elif [ "$kind" = self-signed ] && echo "$verify" | grep -q 'CSSMERR_TP_NOT_TRUSTED'; then
+  echo "$verify (a self-signed certificate)"
+else
+  fail "codesign --verify plugin.dmg: $verify"
+fi
+# Gatekeeper opens a downloaded disk image only when it is notarized.
+if out=$(spctl --assess --type open --context context:primary-signature -vv "$dmg" 2>&1); then accepted=yes; else accepted=no; fi
+echo "$out"
+if [ "$kind" = notarized ]; then
+  [ "$accepted" = yes ] || fail "spctl rejects the notarized disk image"
+  xcrun stapler validate "$dmg"
+else
+  [ "$accepted" = no ] || fail "spctl accepts a disk image that is not notarized"
+fi
+mnt=$(mktemp -d)
+hdiutil attach -readonly -nobrowse -mountpoint "$mnt" "$dmg"
+out=$(pkgutil --check-signature "$mnt/Kompou Unit Synth.pkg" 2>&1 || true)
+echo "$out"
+hdiutil detach "$mnt"
+echo "$out" | grep -q 'Status: signed' || fail "the .pkg in plugin.dmg is not signed"
 
 echo "== adhoc/plugin.pkg"
 pkg="$dir/adhoc/plugin.pkg"

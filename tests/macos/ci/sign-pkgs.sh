@@ -1,5 +1,5 @@
 #!/bin/sh
-# Builds tests/macos/audio-plugin.ts as signed .pkg files with rcodesign, for the macOS job of
+# Builds tests/macos/audio-plugin.ts as signed .pkg and .dmg files with rcodesign, for the macOS job of
 # .github/workflows/macos-pkg.yml to check with Apple's tools (signature-check.sh).
 #
 #   tests/macos/ci/sign-pkgs.sh <kompou> <rcodesign> <out folder>
@@ -8,6 +8,9 @@
 #                      runtime, the .pkg with a Developer ID Installer certificate: Apple's certificates when
 #                      the secrets below are set (and notarized when the notary secrets are set too), else
 #                      throwaway self-signed certificates that rcodesign makes (no timestamp)
+#   signed/plugin.dmg  the same .pkg (signed, not notarized on its own) in a disk image signed with the Developer
+#                      ID Application certificate, and notarized with the .pkg inside when the notary secrets
+#                      are set
 #   adhoc/plugin.pkg   the bundles signed ad hoc, the .pkg unsigned
 #   kind               notarized | developer-id | self-signed: what signed/plugin.pkg is
 #
@@ -71,7 +74,10 @@ EOF
 
 echo "== signed/plugin.pkg ($kind)"
 "$kompou" build "$tests/macos/audio-plugin.ts" --target pkg -o "$out/signed/plugin.pkg" --signing "$keys/signing.json"
+echo "== signed/plugin.dmg ($kind)"
+"$kompou" build "$tests/macos/audio-plugin.ts" --target dmg -o "$out/signed/plugin.dmg" --signing "$keys/signing.json"
 echo "== adhoc/plugin.pkg"
 "$kompou" build "$tests/macos/audio-plugin.ts" --target pkg -o "$out/adhoc/plugin.pkg" --signing "$keys/adhoc.json"
 echo "$kind" > "$out/kind"
 "$rcodesign" print-signature-info "$out/signed/plugin.pkg"
+"$rcodesign" print-signature-info "$out/signed/plugin.dmg"
