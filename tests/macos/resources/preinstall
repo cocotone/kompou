@@ -1,0 +1,3 @@
+#!/bin/sh
+# Runs before the files of the Kompou macOS key test are installed.
+exit 0

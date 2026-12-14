@@ -56,6 +56,30 @@ declare module "kompou" {
     | "PrintHoodFolder"
     | "RecentFolder";
 
+  /**
+   * Folders of macOS that a `--target pkg` or `--target dmg` build installs into (docs/macos.md). A
+   * per-user package (`product.scope: "perUser"`) installs below the user's home folder instead:
+   * MacLibraryFolder is then ~/Library. `macos.pkg.installLocations` replaces a folder's path.
+   */
+  export type MacFolder =
+    | "MacApplicationsFolder" // /Applications
+    | "MacUtilitiesFolder" // /Applications/Utilities
+    | "MacLibraryFolder" // /Library
+    | "MacApplicationSupportFolder" // /Library/Application Support
+    | "MacAudioPlugInsFolder" // /Library/Audio/Plug-Ins
+    | "MacComponentsFolder" // /Library/Audio/Plug-Ins/Components (Audio Units)
+    | "MacVST3Folder" // /Library/Audio/Plug-Ins/VST3
+    | "MacVSTFolder" // /Library/Audio/Plug-Ins/VST
+    | "MacCLAPFolder" // /Library/Audio/Plug-Ins/CLAP
+    | "MacAAXFolder" // /Library/Application Support/Avid/Audio/Plug-Ins
+    | "MacAudioPresetsFolder" // /Library/Audio/Presets
+    | "MacFontsFolder" // /Library/Fonts
+    | "MacFrameworksFolder" // /Library/Frameworks
+    | "MacPreferencesFolder" // /Library/Preferences
+    | "MacLaunchAgentsFolder" // /Library/LaunchAgents
+    | "MacLaunchDaemonsFolder" // /Library/LaunchDaemons (per-machine packages only)
+    | "MacUsrLocalBinFolder"; // /usr/local/bin (per-machine packages only)
+
   /** Standard actions that custom actions can be scheduled relative to. */
   export type StandardAction =
     | "FindRelatedProducts"
@@ -976,6 +1000,62 @@ declare module "kompou" {
      * `--signing signing.json`, which says who signs (the tool, the certificate, the timestamp servers).
      */
     signing?: SigningPolicy;
+    /** The macOS installer package and disk image (`--target pkg`, `--target dmg`; docs/macos.md). */
+    macos?: MacosSpec;
+  }
+
+  /**
+   * What only the macOS targets read: `kompou build --target pkg` (an installer package) and
+   * `--target dmg` (a disk image with the package). A Windows Installer build ignores it.
+   */
+  export interface MacosSpec {
+    pkg?: MacPkgSpec;
+    dmg?: MacDmgSpec;
+  }
+
+  /**
+   * The installer package (PackageInfo and Distribution). Each feature becomes a component package and
+   * a choice of the installer; `product.scope` says where it can be installed (the whole computer, the
+   * user's home folder, or either).
+   */
+  export interface MacPkgSpec {
+    /**
+     * The reverse-DNS prefix of the package identifiers, e.g. "com.example.synth"; a feature's package
+     * is "<identifier>.<feature id in lowercase>". Required for the macOS targets; never change it
+     * afterwards (the receipts of the installed packages are kept under it).
+     */
+    identifier?: string;
+    /** The version of the packages. Default: product.version. */
+    version?: string;
+    /** The processors the product runs on. Default: both. */
+    hostArchitectures?: ("arm64" | "x86_64")[];
+    /** The oldest macOS the product installs on, e.g. "11.0". */
+    minimumSystemVersion?: string;
+    /** Pages of the installer: .txt, .rtf or .html files (relative to installer.ts). */
+    welcome?: string;
+    readme?: string;
+    /** The license the user accepts. Default: ui.license. */
+    license?: string;
+    conclusion?: string;
+    /** A picture shown behind the pages. */
+    background?: string;
+    /** Scripts run before and after the files are installed (executable files, relative to installer.ts). */
+    preinstall?: string;
+    postinstall?: string;
+    /** Replaces the location of a macOS folder: folder id -> absolute path. */
+    installLocations?: { [K in MacFolder]?: string };
+  }
+
+  /** The disk image (UDZO) that carries the installer package. */
+  export interface MacDmgSpec {
+    /** The name of the volume. Default: product.name. */
+    volumeName?: string;
+    /** The picture of the Finder window (relative to installer.ts). */
+    background?: string;
+    /** The size of the Finder window in points. */
+    window?: { width: number; height: number };
+    /** The size of the icons in the Finder window in points. */
+    iconSize?: number;
   }
 
   /**

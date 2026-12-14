@@ -144,7 +144,7 @@ public:
         Fields f(root, "definition", diags,
                  {"product", "arp", "majorUpgrade", "media", "directories", "features", "components", "properties",
                   "secureProperties", "hiddenProperties", "launchConditions", "searches", "icons", "binaries", "customActions", "closeApplications", "sequences",
-                  "tables", "ui", "signing"});
+                  "tables", "ui", "signing", "macos"});
         if (!f.ok()) return;
         if (!f.has("product"))
             diags.error("KOMPOU0110", "definition.product", "`product` is required",
@@ -161,6 +161,7 @@ public:
         if (f.present("majorUpgrade")) majorUpgrade(f.get("majorUpgrade"));
         if (f.has("media")) media(f.get("media"));
         if (f.has("signing")) signing(f.get("signing"));
+        if (f.has("macos")) macos(f.get("macos"));
         forEachMember(f, "directories", [&](const std::string& id, const ValueView& v, const std::string& path) {
             directory(id, v, path);
         });
@@ -465,6 +466,55 @@ private:
         s.alreadySigned = f.oneOf("alreadySigned", "skip", {"skip", "replace", "append"});
         s.verifyExternalCabinets = f.boolean("verifyExternalCabinets", true);
         s.where = "signing";
+    }
+
+    void macos(const ValueView& v) {
+        Fields f(v, "macos", diags, {"pkg", "dmg"});
+        if (!f.ok()) return;
+        if (f.has("pkg")) {
+            Fields pf(f.get("pkg"), f.at("pkg"), diags,
+                      {"identifier", "version", "hostArchitectures", "minimumSystemVersion", "welcome", "readme", "license",
+                       "conclusion", "background", "preinstall", "postinstall", "installLocations"});
+            if (pf.ok()) {
+                auto& p = pkg.macos.pkg;
+                p.where = pf.path();
+                p.identifier = pf.str("identifier");
+                p.version = pf.str("version");
+                p.hostArchitectures = pf.strings("hostArchitectures");
+                for (size_t i = 0; i < p.hostArchitectures.size(); ++i)
+                    if (p.hostArchitectures[i] != "arm64" && p.hostArchitectures[i] != "x86_64")
+                        diags.error("KOMPOU0105", pf.at("hostArchitectures") + "[" + std::to_string(i) + "]",
+                                    "invalid value '" + p.hostArchitectures[i] + "'", "Use one of: arm64, x86_64");
+                p.minimumSystemVersion = pf.str("minimumSystemVersion");
+                const std::pair<const char*, std::string*> files[] = {
+                    {"welcome", &p.welcome},       {"readme", &p.readme},         {"license", &p.license},
+                    {"conclusion", &p.conclusion}, {"background", &p.background}, {"preinstall", &p.preinstall},
+                    {"postinstall", &p.postinstall}};
+                for (auto& [key, field] : files)
+                    if (pf.has(key)) *field = resolve(pf.str(key));
+                forEachMember(pf, "installLocations", [&](const std::string& id, const ValueView& lv, const std::string& path) {
+                    if (!lv.isString()) diags.error("KOMPOU0104", path, "expected a string", "Give the absolute path, e.g. \"/Library/Audio/Plug-Ins/VST3\".");
+                    else p.installLocations.emplace_back(id, std::string(lv.getString()));
+                });
+            }
+        }
+        if (f.has("dmg")) {
+            Fields df(f.get("dmg"), f.at("dmg"), diags, {"volumeName", "background", "window", "iconSize"});
+            if (df.ok()) {
+                auto& m = pkg.macos.dmg;
+                m.where = df.path();
+                m.volumeName = df.str("volumeName");
+                if (df.has("background")) m.background = resolve(df.str("background"));
+                if (df.has("window")) {
+                    Fields wf(df.get("window"), df.at("window"), diags, {"width", "height"});
+                    if (wf.ok()) {
+                        m.windowWidth = wf.integer("width", 0);
+                        m.windowHeight = wf.integer("height", 0);
+                    }
+                }
+                m.iconSize = df.integer("iconSize", 0);
+            }
+        }
     }
 
     void media(const ValueView& v) {

@@ -209,3 +209,29 @@ defineProduct({
     ],
   },
 });
+
+// The macOS targets (`macos`): the processors, and the folders whose location can be replaced.
+defineProduct({
+  product: { ...base },
+  macos: {
+    pkg: {
+      identifier: "com.example.types",
+      hostArchitectures: ["arm64", "x86_64"],
+      installLocations: { MacVST3Folder: "/Library/Audio/Plug-Ins/VST3" },
+    },
+    dmg: { volumeName: "Types", window: { width: 640, height: 400 } },
+  },
+});
+defineProduct({
+  product: { ...base },
+  macos: {
+    pkg: {
+      // @ts-expect-error not a processor of macOS
+      hostArchitectures: ["x64"],
+      // @ts-expect-error not a macOS folder
+      installLocations: { ProgramFiles64Folder: "/Applications" },
+    },
+    // @ts-expect-error the window needs both sizes
+    dmg: { window: { width: 640 } },
+  },
+});

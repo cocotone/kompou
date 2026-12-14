@@ -8,7 +8,8 @@
 // are derived, ...). Those are decided by the MSI back end (src/msi), which
 // keeps the door open for other back ends (e.g. MSIX) later.
 //
-// Everything MSI-specific that has no portable meaning lives in `MsiExtras`.
+// Everything MSI-specific that has no portable meaning lives in `MsiExtras`; what only the macOS
+// back ends (src/pkg, src/dmg) read lives in `MacosExtras`.
 #pragma once
 
 #include <map>
@@ -471,6 +472,39 @@ struct Signing {
     std::string where = "definition.signing";
 };
 
+/// macOS installer package (`--target pkg`, and the package inside a `--target dmg` disk image): the
+/// `macos.pkg` section. Its keys map 1:1 to PackageInfo (one component package per feature) and to the
+/// Distribution file of the product archive. The installation domains come from `product.scope`.
+struct MacPkg {
+    std::string identifier;  // reverse-DNS prefix of the package identifiers, e.g. "com.example.synth"
+    std::string version;     // default: product.version
+    std::vector<std::string> hostArchitectures;  // arm64 | x86_64 (empty: both)
+    std::string minimumSystemVersion;            // e.g. "11.0" ("" = no check)
+    // Pages of the installer (absolute paths of .txt, .rtf or .html files; license default: ui.license).
+    std::string welcome, readme, license, conclusion;
+    std::string background;  // picture behind the pages
+    // Scripts run before and after the files are installed (absolute paths).
+    std::string preinstall, postinstall;
+    /// macOS folder id -> absolute path, replacing the folder's standard location.
+    std::vector<std::pair<std::string, std::string>> installLocations;
+    std::string where = "macos.pkg";
+};
+
+/// macOS disk image (`--target dmg`): the `macos.dmg` section (the volume and its Finder window).
+struct MacDmg {
+    std::string volumeName;  // default: product.name
+    std::string background;  // picture of the Finder window (absolute path)
+    int windowWidth = 0, windowHeight = 0;  // points; 0 = default
+    int iconSize = 0;                        // points; 0 = default
+    std::string where = "macos.dmg";
+};
+
+/// What only the macOS targets read (`macos`). The Windows Installer back end ignores it.
+struct MacosExtras {
+    MacPkg pkg;
+    MacDmg dmg;
+};
+
 struct Package {
     std::string baseDir;  // directory containing installer.ts; relative paths resolve here
     Product product;
@@ -487,6 +521,7 @@ struct Package {
     Ui ui;
     Signing signing;
     MsiExtras msi;
+    MacosExtras macos;
 };
 
 } // namespace kompou::ir
