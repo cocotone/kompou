@@ -1,7 +1,8 @@
 // Secrets for the signing tools. signing.json names environment variables (passwordEnv, ...); their
 // values are read here right before a tool runs and are handed to the tool through its environment
-// whenever the tool can read them from there (jsign's `env:NAME`). Kompou never writes them to a
-// file. Every value read here is masked in what Kompou prints: its log lines, the command lines it
+// whenever the tool can read them from there (jsign's `env:NAME`). Kompou writes a secret to a file only
+// for rcodesign, which reads a .p12 password from nowhere else but its command line: a file that only the
+// user can read, removed when the run ends (sign/Signer.h). Every value read here is masked in what Kompou prints: its log lines, the command lines it
 // shows and the output of the tools.
 #pragma once
 
