@@ -32,6 +32,7 @@ add_library(kompou_lib STATIC
     pkg/Check.cpp
     pkg/Cpio.cpp
     pkg/Folders.cpp
+    pkg/Xar.cpp
     practice/Generate.cpp
     practice/Practices.cpp
     sign/Config.cpp

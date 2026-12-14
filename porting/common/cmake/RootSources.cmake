@@ -69,6 +69,7 @@ kompou_root_source(pkg/Bom.cpp                  LIB AS_IS)
 kompou_root_source(pkg/Check.cpp                LIB AS_IS)
 kompou_root_source(pkg/Cpio.cpp                 LIB AS_IS)
 kompou_root_source(pkg/Folders.cpp              LIB AS_IS)
+kompou_root_source(pkg/Xar.cpp                  LIB AS_IS)
 # Code signing: portable (SHA-256, PE/CAB/CFB readers, jsign or a command; signtool reports KOMPOU0407).
 # `kompou sign --stage msi` records external cabinets by opening the finished package with MSIDBOPEN_TRANSACT,
 # which the MSI layer of the port does not offer yet: KOMPOU0420 there (`kompou build --signing` records them

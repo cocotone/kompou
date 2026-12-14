@@ -15,6 +15,7 @@
 #include "pkg/Check.h"
 #include "pkg/Cpio.h"
 #include "pkg/Folders.h"
+#include "pkg/Xar.h"
 #include "practice/Generate.h"
 #include "practice/Practices.h"
 
@@ -1113,6 +1114,63 @@ TEST(pkg_bom) {
         threw = true;
     }
     CHECK(threw);
+}
+
+std::string readBytes(const std::filesystem::path& p) {
+    std::ifstream in(p, std::ios::binary);
+    return std::string(std::istreambuf_iterator<char>(in), {});
+}
+
+void writeBytes(const std::filesystem::path& p, const std::string& bytes) {
+    std::filesystem::create_directories(p.parent_path());
+    std::ofstream(p, std::ios::binary) << bytes;
+}
+
+/// A folder of its own for a test, empty.
+std::filesystem::path scratch(const std::string& name) {
+    auto dir = std::filesystem::temp_directory_path() / ("kompou-unit-" + name);
+    std::error_code ec;
+    std::filesystem::remove_all(dir, ec);
+    std::filesystem::create_directories(dir);
+    return dir;
+}
+
+TEST(pkg_xar) {
+    auto dir = scratch("xar");
+    writeBytes(dir / "payload.bin", std::string(3000, 'p'));
+    std::vector<pkg::XarFile> files(2);
+    files[0].path = "Distribution";
+    files[0].data = "<installer-gui-script/>";
+    files[1].path = "Main.pkg/PackageInfo";
+    files[1].data = "<pkg-info/>";
+    pkg::XarFile payload;
+    payload.path = "Main.pkg/Payload";
+    payload.source = (dir / "payload.bin").u8string();
+    payload.compress = false;
+    files.push_back(payload);
+    auto out = (dir / "out.xar").u8string();
+    pkg::writeXar(files, out, 1700000000);
+    auto x = readBytes(out);
+    CHECK_EQ(x.substr(0, 4), std::string("xar!"));
+    CHECK_EQ(be32At(x, 4), 0x001C0001u);  // header size 28, version 1
+    uint64_t tocLength = uint64_t(be32At(x, 8)) << 32 | be32At(x, 12);
+    CHECK_EQ(be32At(x, 24), 1u);  // SHA-1
+    auto toc = zlibDecompress(x.substr(28, size_t(tocLength)));
+    CHECK(toc.has_value());
+    if (!toc) return;
+    size_t heap = 28 + size_t(tocLength);
+    CHECK(x.substr(heap, 20) == sha1Digest(x.substr(28, size_t(tocLength))));
+    CHECK(toc->find("<creation-time>2023-11-14T22:13:20</creation-time>") != std::string::npos);
+    CHECK(toc->find("<name>Main.pkg</name>") != std::string::npos);
+    CHECK(toc->find("<type>directory</type>") != std::string::npos);
+    // Distribution is compressed (zlib), the Payload stored; offsets follow the TOC checksum.
+    CHECK(toc->find("<offset>20</offset>") != std::string::npos);
+    CHECK(toc->find("<encoding style=\"application/x-gzip\"/>") != std::string::npos);
+    CHECK(toc->find("<encoding style=\"application/octet-stream\"/>") != std::string::npos);
+    CHECK(toc->find(sha1Hex(std::string(3000, 'p'))) != std::string::npos);
+    CHECK(x.substr(x.size() - 3000) == std::string(3000, 'p'));
+    CHECK_EQ(pkg::isoTime(0), std::string("1970-01-01T00:00:00"));
+    CHECK_EQ(pkg::isoTime(951782400), std::string("2000-02-29T00:00:00"));
 }
 
 } // namespace
