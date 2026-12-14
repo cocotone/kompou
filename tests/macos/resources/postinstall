@@ -1,3 +1,6 @@
 #!/bin/sh
-# Runs after the files of the Kompou macOS key test are installed.
+# Runs after the files of the Kompou macOS key test are installed. It adds to the note of preinstall
+# (.github/workflows/macos-pkg.yml checks both lines).
+if [ -e "$3/Library/Application Support/Keys macOS/hello.txt" ]; then state=present; else state=absent; fi
+echo "postinstall hello.txt $state" >> /private/tmp/kompou-keys-scripts.txt
 exit 0
