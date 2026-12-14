@@ -1,8 +1,9 @@
 # A .pkg built twice is the same file, and a xar reader of its own (bsdtar, libarchive) reads it: the
 # product archive, then the Payload and Scripts (cpio, gzip) of its packages, with the files' modes.
-#   cmake -DKOMPOU=<kompou> -DENTRY=<installer.ts> -DCHECKS=keys|plugin -DWORK=<folder> [-DBSDTAR=<bsdtar>]
+#   cmake -DKOMPOU=<kompou> -DENTRY=<installer.ts> -DCHECKS=keys|plugin|peruser -DWORK=<folder> [-DBSDTAR=<bsdtar>]
 #         -P PkgArchive.cmake
-# CHECKS says what to look for: keys (tests/integration/keys-macos.ts) or plugin (tests/macos/audio-plugin.ts).
+# CHECKS says what to look for: keys (tests/integration/keys-macos.ts), plugin (tests/macos/audio-plugin.ts)
+# or peruser (tests/macos/per-user.ts).
 # The time in the packages comes from SOURCE_DATE_EPOCH, which this script sets.
 cmake_minimum_required(VERSION 3.25)
 
@@ -74,6 +75,14 @@ elseif(CHECKS STREQUAL "plugin")
     expect("${_payload}" "-rwxr-xr-x +[^\n]* \\./Library/Audio/Plug-Ins/${_bundle}/Contents/MacOS/Unit\n" "${_feature}")
     expect("${_payload}" "-rw-r--r-- +[^\n]* \\./Library/Audio/Plug-Ins/${_bundle}/Contents/Info.plist\n" "${_feature}")
   endforeach()
+elseif(CHECKS STREQUAL "peruser")
+  # The home folder only, installed without root.
+  expect("${_distribution}" "<domains enable_anywhere=\"false\" enable_currentUserHome=\"true\" enable_localSystem=\"false\"/>"
+         "Distribution")
+  file(READ "${WORK}/x/Main.pkg/PackageInfo" _info)
+  expect("${_info}" " auth=\"none\"" "PackageInfo")
+  list_archive("${WORK}/x/Main.pkg/Payload" _payload)
+  expect("${_payload}" "-rw-r--r-- +[^\n]* \\./Library/Application Support/Kompou Per User/hello.txt\n" "the Payload")
 else()
-  message(FATAL_ERROR "CHECKS must be keys or plugin")
+  message(FATAL_ERROR "CHECKS must be keys, plugin or peruser")
 endif()

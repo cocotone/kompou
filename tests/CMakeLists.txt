@@ -475,6 +475,11 @@ add_test(NAME macos.audio-plugin
          COMMAND ${CMAKE_COMMAND} -DKOMPOU=$<TARGET_FILE:kompou> "-DENTRY=${CMAKE_CURRENT_SOURCE_DIR}/macos/audio-plugin.ts"
                  -DCHECKS=plugin "-DWORK=${_out}/audio-plugin" "-DBSDTAR=${KOMPOU_BSDTAR}"
                  -P "${CMAKE_CURRENT_SOURCE_DIR}/macos/PkgArchive.cmake")
+# A package for one user (tests/macos/per-user.ts): the home folder only, no root.
+add_test(NAME macos.per-user
+         COMMAND ${CMAKE_COMMAND} -DKOMPOU=$<TARGET_FILE:kompou> "-DENTRY=${CMAKE_CURRENT_SOURCE_DIR}/macos/per-user.ts"
+                 -DCHECKS=peruser "-DWORK=${_out}/per-user" "-DBSDTAR=${KOMPOU_BSDTAR}"
+                 -P "${CMAKE_CURRENT_SOURCE_DIR}/macos/PkgArchive.cmake")
 # SOURCE_DATE_EPOCH that is not a number (KOMPOU4104).
 add_test(NAME macos.source-date-epoch
          COMMAND ${CMAKE_COMMAND} -E env SOURCE_DATE_EPOCH=yesterday
