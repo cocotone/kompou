@@ -7,8 +7,11 @@
 //    - every fact, source and target a practice refers to exists, and every fact and source is used;
 //    - the ${...} placeholders of the product, folders, artifacts and checks name a parameter of type "name" (or ${archFolder},
 //      in a target with archFolders), and archFolders has a folder for each value of the archs parameter;
-//    - every parent folder is a StandardDirectory of types/msi.d.ts, and a folder given by a parameter is a folder
-//      parameter of that target, documented in a restricted source (an SDK that is not public);
+//    - the supported targets are all for one platform, windows (a .msi) or macos (a .pkg); a practice for macOS gives
+//      product.identifier;
+//    - every parent folder is a StandardDirectory of types/msi.d.ts (a MacFolder in a practice for macOS, not one for
+//      the whole computer only in a location per user), and a folder given by a parameter is a folder parameter of
+//      that target, documented in a restricted source (an SDK that is not public);
 //    - the defaults of choice parameters are among their values;
 //    - a dependency's knowledge file exists and has the strategies the practice uses and avoids;
 //    - no source was checked after the practice's checkedOn;
@@ -29,6 +32,11 @@ const files = process.argv.length > 2
 const dts = readFileSync(join(root, "types", "msi.d.ts"), "utf8");
 const union = /export type StandardDirectory =([^;]*);/.exec(dts) || fail0("types/msi.d.ts has no StandardDirectory");
 const standardFolders = new Set([...union[1].matchAll(/"([A-Za-z0-9_]+)"/g)].map((m) => m[1]));
+// The folders of macOS (the union type MacFolder); those marked "per-machine packages only" have no place per user.
+const macUnion = /export type MacFolder =([^;]*);/.exec(dts) || fail0("types/msi.d.ts has no MacFolder");
+const macFolders = new Set([...macUnion[1].matchAll(/"([A-Za-z0-9_]+)"/g)].map((m) => m[1]));
+const machineOnlyFolders = new Set(
+  macUnion[1].split("\n").filter((l) => /per-machine packages only/.test(l)).map((l) => /"([A-Za-z0-9_]+)"/.exec(l)?.[1]).filter(Boolean));
 
 function fail0(message) {
   console.error(`check-practices: ${message}`);
@@ -98,6 +106,15 @@ function validate(value, s, path, errors) {
 
 // ---- 2. What the schema cannot say
 function consistency(p, errors) {
+  // The platform: that of the supported targets, which must agree.
+  const platforms = new Set(Object.values(p.targets).filter((t) => t.supported).map((t) => t.platform));
+  if (platforms.size > 1) errors.push(`targets: the supported targets are for ${[...platforms].join(" and ")}; a practice is for one platform`);
+  const platform = [...platforms][0] || "windows";
+  if (!["windows", "macos"].includes(platform)) errors.push(`targets: Kompou makes no package for ${platform}`);
+  const mac = platform === "macos";
+  if (mac && !p.product?.identifier) errors.push("product.identifier: a practice for macOS gives the package identifier");
+  if (!mac && p.product?.identifier) errors.push("product.identifier: only a practice for macOS has it");
+
   const factIds = new Set();
   for (const f of p.facts) {
     if (factIds.has(f.id)) errors.push(`facts: ${f.id} is there twice`);
@@ -148,8 +165,8 @@ function consistency(p, errors) {
     for (const m of String(text).matchAll(/\$\{([^}]*)\}/g))
       if (!names.has(m[1]) && !extra.includes(m[1])) errors.push(`${where}: \${${m[1]}} is not a name parameter`);
   };
-  if (p.product) for (const k of ["name", "manufacturer"]) placeholders(`product.${k}`, p.product[k]);
-  const location = (where, loc, target) => {
+  if (p.product) for (const k of ["name", "manufacturer", "identifier"]) if (p.product[k]) placeholders(`product.${k}`, p.product[k]);
+  const location = (where, loc, target, scope) => {
     if (loc.parameter !== undefined) {
       if (!folders.has(loc.parameter)) errors.push(`${where}.parameter: ${loc.parameter} is not a folder parameter`);
       else if (p.parameters[loc.parameter].target !== target)
@@ -157,14 +174,17 @@ function consistency(p, errors) {
       usedFolders.add(loc.parameter);
       return;
     }
-    if (!standardFolders.has(loc.parent)) errors.push(`${where}.parent: ${loc.parent} is not a StandardDirectory of types/msi.d.ts`);
+    if (mac && !macFolders.has(loc.parent)) errors.push(`${where}.parent: ${loc.parent} is not a MacFolder of types/msi.d.ts`);
+    if (!mac && !standardFolders.has(loc.parent)) errors.push(`${where}.parent: ${loc.parent} is not a StandardDirectory of types/msi.d.ts`);
+    if (mac && scope === "perUser" && machineOnlyFolders.has(loc.parent))
+      errors.push(`${where}.parent: ${loc.parent} is for packages per machine only`);
     loc.path.forEach((n, i) => placeholders(`${where}.path[${i}]`, n));
   };
   const scopes = p.parameters.scope?.values || ["perMachine", "perUser"];
   const install = (where, inst, target) => {
     for (const [scope, loc] of Object.entries(inst)) {
       if (!scopes.includes(scope)) errors.push(`${where}.${scope}: not a value of the scope parameter`);
-      location(`${where}.${scope}`, loc, target);
+      location(`${where}.${scope}`, loc, target, scope);
     }
   };
 

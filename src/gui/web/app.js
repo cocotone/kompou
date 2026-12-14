@@ -478,6 +478,7 @@ const practiceForm = {
 
   html() {
     const f = this.form;
+    const mac = f.platform === "macos"; // a practice for macOS: macOS folders, a .pkg
     const lang = settings.get("practice.lang", navigator.language?.startsWith("ja") ? "ja" : "en");
     let h =
       `<p class="question">Kompou writes an <code>installer.ts</code> that installs your product as this practice says, with ` +
@@ -494,10 +495,10 @@ const practiceForm = {
         h += `<input type="text" id="${esc(id)}" placeholder="${esc(q.example ? "e.g. " + q.example : "")}" spellcheck="false">`;
       } else if (q.type === "folder") {
         h +=
-          `<input type="text" id="${esc(id)}" placeholder="%CommonProgramFiles%\\…" spellcheck="false">` +
+          `<input type="text" id="${esc(id)}" placeholder="${mac ? "/Library/…" : "%CommonProgramFiles%\\…"}" spellcheck="false">` +
           `<span class="hint">Kompou does not know this folder: look it up in ` +
           (q.sourceUrl ? `<button class="link" data-url="${esc(q.sourceUrl)}">${esc(q.sourceUrl)}</button>` : "the SDK") +
-          ` and enter it as a Windows path.</span>`;
+          ` and enter it as a ${mac ? "macOS" : "Windows"} path.</span>`;
       } else if (q.type === "choice") {
         h +=
           `<select id="${esc(id)}">` +
@@ -511,10 +512,10 @@ const practiceForm = {
             .join("") +
           `</div>`;
       }
-      // The targets the practice describes but a Windows Installer package cannot install (Audio Unit: macOS only).
+      // The targets the practice describes but its package cannot install (Audio Unit in a practice for Windows).
       if (q.role === "targets")
         for (const u of f.unsupported || [])
-          h += `<span class="hint">${esc(u.title)} is not offered: it is for ${esc(u.platformName ? u.platformName + " only" : "another platform")}, and this package is for Windows.</span>`;
+          h += `<span class="hint">${esc(u.title)} is not offered: it is for ${esc(u.platformName ? u.platformName + " only" : "another platform")}, and this package is for ${esc(f.platformName || "Windows")}.</span>`;
       if (q.note?.en)
         h += `<span class="hint">${esc(q.note.en)}</span>` + (q.note.ja ? `<span class="hint" lang="ja">${esc(q.note.ja)}</span>` : "");
       h += `</div></div>`;
@@ -588,7 +589,9 @@ const practiceForm = {
       settings.set("practice.lang", lang);
       closeModal();
       await App.openPath(r.path);
-      toast("Put the files your build makes where the paths at the top of installer.ts say, then build.", 8000);
+      toast(this.form.platform === "macos"
+        ? "Put the files your build makes where the paths at the top of installer.ts say, then build it with kompou build --target pkg: this definition is for macOS, and kompou-gui builds .msi packages only."
+        : "Put the files your build makes where the paths at the top of installer.ts say, then build.", 8000);
     };
   },
 };

@@ -5,6 +5,9 @@
 // user fills in at its top (what their build makes), and carries the practice's facts, with their sources, as comments
 // next to what follows them. `kompou init --practice` and kompou-gui's Practices dialog make it.
 //
+// A practice is for one platform, that of its targets. For Windows the definition builds a .msi; for macOS it uses the
+// macOS folders (MacVST3Folder, ...), has macos.pkg.identifier and builds with `kompou build --target pkg` or `dmg`.
+//
 // What a parameter is for comes from its values: a choice or choices among the practice's targets chooses the targets,
 // a choice among its scopes the scope, choices among the architecture folders of a target the architectures.
 #pragma once
@@ -30,8 +33,8 @@ struct Question {
     std::string noteEn, noteJa;           // what to know before answering (a value with a limit), or empty
 };
 
-/// A target the practice describes that a Windows Installer package cannot install ("supported": false), such as
-/// Audio Unit (macOS only): the form says why it is not offered.
+/// A target the practice describes that the package it makes cannot install ("supported": false), such as Audio
+/// Unit (macOS only) in a practice for Windows: the form says why it is not offered.
 struct Unsupported {
     std::string id, title, platform;  // platform: "macos", ...
     std::string platformName;         // "macOS", ...
@@ -40,6 +43,8 @@ struct Unsupported {
 /// The questions of a practice.
 struct Form {
     std::string id, titleEn, titleJa, summaryEn, summaryJa, checkedOn, path;
+    std::string platform = "windows";     // of the targets it installs: "windows" (a .msi) or "macos" (a .pkg, .dmg)
+    std::string platformName = "Windows";  // "Windows", "macOS"
     std::vector<Question> questions;
     std::vector<Unsupported> unsupported;
     std::string error;  // the file cannot be read as a practice
@@ -48,7 +53,8 @@ struct Form {
 /// The questions of the practice in `file`.
 Form readForm(const std::string& file);
 
-/// The form as JSON: { id, title, summary, checkedOn, path, questions: [...] } or { error }.
+/// The form as JSON: { id, title, summary, checkedOn, path, platform, platformName, unsupported: [...],
+/// questions: [...] } or { error }.
 std::string toJson(const Form& f);
 
 /// The file of a practice: `idOrFile` is a practice file, or the id of a practice Kompou finds (practice/Practices.h).
