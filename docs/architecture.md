@@ -26,6 +26,22 @@ installer.ts ──esbuild──▶ CJS bundle ──QuickJS──▶ definition
                                                  package.msi ──▶ ICE (darice.cub)   src/msi/Validate.cpp
 ```
 
+For macOS (`--target pkg`, `--target dmg`, [macos.md](macos.md)) the same `ir::Package` goes to a
+second backend, which uses no API of the OS:
+
+```
+ir::Package ──▶ pkg::check (macOS folders, features → packages) ──▶ pkg::lower()   src/pkg/Check.cpp, Lower.cpp
+                                                      ▼
+                  Distribution · PackageInfo · Bom · cpio Payload · xar (miniz)    src/pkg
+                                                      ▼
+                                                 package.pkg
+                                                      │  --target dmg
+                                                      ▼
+                     HFS+ volume (the .pkg, .background, .DS_Store) · UDIF (UDZO)   src/dmg
+                                                      ▼
+                                                 package.dmg
+```
+
 | Directory | Contents |
 | --------- | -------- |
 | `src/core` | UTF-8/UTF-16 text, UUID v5/v4 (BCrypt SHA-1), diagnostics, process spawning |
@@ -33,6 +49,8 @@ installer.ts ──esbuild──▶ CJS bundle ──QuickJS──▶ definition
 | `src/ir` | the product model (`Model.h`) and JSON → model conversion with key checking |
 | `src/lint` | custom action lint rules |
 | `src/msi` | schema (generated from the Windows Installer `_Validation` table), in-memory tables, lowering, writer, cabinet, dump/snapshots, package comparison and upgrade checks (`Compare.cpp`), `kompou import` (`Import.cpp`), ICE runner, installer dialogs (`Ui.cpp`, texts in `UiStrings.cpp`), dialog preview (`Preview.cpp`) |
+| `src/pkg` | the macOS installer package: checks of a definition for macOS, lowering to component packages, the Distribution and PackageInfo XML, Bom, cpio and xar ([macos.md](macos.md)) |
+| `src/dmg` | the disk image: the HFS+ volume (TN1150), the `.DS_Store` of its Finder window, UDIF (UDZO) |
 | `src/cli` | `kompou` commands |
 | `cahost` | the custom action host DLL (0BSD) |
 | `extras` | PowerShell tools of the release zip: the Windows Sandbox E2E test ([extras/README.md](../extras/README.md)) |
@@ -311,7 +329,8 @@ so they can be reviewed.
 
 ## Out of scope
 
-Kompou builds one Windows Installer package (.msi) per product. These stay out of scope for
+Kompou builds one Windows Installer package (.msi) per product, and for macOS one installer package
+(.pkg) and the disk image that carries it (.dmg). These stay out of scope for
 v1.0.0; [cookbook.md](cookbook.md#what-kompou-does-not-build) lists what to do instead.
 
 - **Bundles / bootstrappers** (a setup.exe that installs prerequisites and chains packages). This is

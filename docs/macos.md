@@ -77,6 +77,14 @@ A Windows Installer build reads the `macos` section and ignores it, and a macOS 
 settings that only `.msi` files have (`media`, `arp`, `majorUpgrade`, the dialog sets of `ui`, the
 GUIDs and codes of the product).
 
+When the platforms have different folders or features, not only different values, give
+`directories` and `features` as maps typed `{ [id: string]: DirectorySpec<string> }` and
+`{ [id: string]: FeatureSpec<string, string> }`: an object literal must have the same keys on both
+sides of a `?:`. [examples/audio-plugin](../examples/audio-plugin/installer.ts) does so for an audio
+plug-in (VST3 and CLAP on Windows; VST3, Audio Unit and CLAP on macOS). For a new audio plug-in,
+`kompou init --practice audio-plugin-macos` writes a definition for macOS from the folders that the
+formats document ([practices.md](practices.md#audio-plug-ins-for-macos)).
+
 ## The macos section
 
 ```ts

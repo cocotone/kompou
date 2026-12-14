@@ -13,7 +13,7 @@
 | [signing.md](signing.md) | code signing: what is signed and in which order, signing.json, secrets, timestamps, signing in CI |
 | [migration.md](migration.md) | moving a product built with another tool to Kompou (`kompou import`), without breaking upgrades |
 | [gui.md](gui.md) | `kompou-gui`: the Editor (edit and build) and the Previewer (what a package does to the system); the Examples menu and the Practices dialog |
-| [practices.md](practices.md) | practices: how a kind of product is installed, with sources; `installer.ts` from a practice (`kompou init --practice`, **New installer…**); audio plug-ins; your own practices |
+| [practices.md](practices.md) | practices: how a kind of product is installed, with sources; `installer.ts` from a practice (`kompou init --practice`, **New installer…**); audio plug-ins for Windows and macOS; your own practices |
 | [diagnostics.md](diagnostics.md) | error codes, ICE validation policy, custom action lint rules |
 | [compatibility.md](compatibility.md) | what stays compatible in 1.x, deprecated names, how the API may change |
 | [security.md](security.md) | the security model: custom actions and native actions as LocalSystem, signing, license texts, pinned dependencies and the SBOM |
@@ -38,7 +38,7 @@ The API itself is documented in [types/msi.d.ts](../types/msi.d.ts).
 | - | - |
 | [getting-started.svg](images/getting-started.svg) | the first package, step by step |
 | [commands.svg](images/commands.svg) | the `kompou` commands and what each one reads and writes |
-| [pipeline.svg](images/pipeline.svg) | how `kompou build` turns installer.ts into a package |
+| [pipeline.svg](images/pipeline.svg) | how `kompou build` turns installer.ts into a package: a `.msi`, or a `.pkg` and a `.dmg` for macOS |
 | [definition-to-tables.svg](images/definition-to-tables.svg) | which definition key writes which table |
 | [sequences.svg](images/sequences.svg) | what runs when during an installation |
 | [custom-actions.svg](images/custom-actions.svg) | how a script custom action is packaged and run |

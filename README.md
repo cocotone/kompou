@@ -9,7 +9,8 @@
 > 本プロジェクトは独立したオープンソースプロジェクトであり、Microsoft Corporation および
 > Micro-Star International Co., Ltd. とは一切関係ありません。
 
-Build Windows Installer (`.msi`) packages from a TypeScript definition.
+Build Windows Installer (`.msi`) packages from a TypeScript definition, and from the same definition
+the macOS installer package (`.pkg`) and disk image (`.dmg`) of the product.
 
 ```ts
 // installer.ts
@@ -79,14 +80,19 @@ ICE validation: 0 error(s), 0 warning(s)
   folder or features, progress, finish, change/repair/remove) in English or Japanese, with your
   own bitmaps and texts, and pages of your own (`ui.pages`: edit boxes, check boxes, choices). Other languages come from a strings file: one package per language with
   `--culture` ([localization](docs/localization.md)). `kompou preview` draws the dialogs as SVG without installing anything.
+- **macOS packages from the same definition.** `kompou build --target pkg` writes a macOS installer
+  package (a package and a choice per feature) and `--target dmg` a disk image with it; `target()` picks
+  what differs. Kompou writes both itself, so they build the same bytes on Windows, macOS and Linux, and
+  `--signing` signs and notarizes them ([macOS packages](docs/macos.md)).
 - **Desktop app.** `kompou-gui.exe` has an Editor (edit, build, jump to diagnostics) and a
   Previewer that shows what any `.msi` would do to this PC: files, registry, shortcuts, services,
   custom actions, sequences, dialogs and what stays after uninstall, without installing it.
   `kompou inspect` writes the same report as JSON.
-- **Examples and practices to start from.** Six complete [example projects](examples/README.md), and
+- **Examples and practices to start from.** Seven complete [example projects](examples/README.md), and
   practices: how a kind of product is installed, with the source of every fact. `kompou init --practice
   audio-plugin` writes the `installer.ts` of an audio plug-in (VST3, CLAP, AAX, LV2) from your
-  answers ([practices](docs/practices.md)).
+  answers, and `--practice audio-plugin-macos` one for macOS (VST3, Audio Unit, CLAP, AAX, LV2)
+  ([practices](docs/practices.md)).
 
 Out of scope: bundles (bootstrappers), merge modules, patches, transforms and embedded UI handlers
 ([what to do instead](docs/cookbook.md#what-kompou-does-not-build)).
@@ -160,6 +166,7 @@ few other things differ: see [docs/platforms.md](docs/platforms.md).
 - [docs/custom-actions.md](docs/custom-actions.md): JavaScript custom actions (immediate, deferred, rollback)
 - [docs/cli.md](docs/cli.md): command-line reference
 - [docs/signing.md](docs/signing.md): code signing (what is signed, signing.json, CI)
+- [docs/macos.md](docs/macos.md): macOS installer packages and disk images from the same definition (`--target pkg`, `--target dmg`)
 - [docs/releasing.md](docs/releasing.md): how Kompou itself is released and signed (the release workflows and their secrets)
 - [docs/gui.md](docs/gui.md): the desktop app (Editor and Previewer)
 - [docs/practices.md](docs/practices.md): practices, and an `installer.ts` made from one (audio plug-ins, your own)
@@ -180,17 +187,19 @@ few other things differ: see [docs/platforms.md](docs/platforms.md).
 
 ## Start from an example or a practice
 
-**Examples.** [examples/](examples/README.md) has six complete projects, from `hello` (one file) to
-`full` (most features), `localized` (one package per language) and `ui-showcase` (every dialog set).
+**Examples.** [examples/](examples/README.md) has seven complete projects, from `hello` (one file) to
+`full` (most features), `localized` (one package per language), `ui-showcase` (every dialog set) and
+`audio-plugin` (one definition for a `.msi`, a `.pkg` and a `.dmg`).
 Build them as they are, or copy one and change it. In kompou-gui, the **Examples** menu copies one to
 `Documents\Kompou Examples` and opens it.
 
 ![The examples and what each one shows](docs/images/examples-catalog.svg)
 
-**Practices.** A practice says how a kind of product is installed on Windows, with the source of every
-fact. From a practice and your answers, `kompou init --practice` writes the `installer.ts` of your
-product, with each folder and the facts behind it as comments. Kompou comes with the practice for audio
-plug-ins (VST3, CLAP, AAX, LV2), and you can add your own ([docs/practices.md](docs/practices.md)).
+**Practices.** A practice says how a kind of product is installed on Windows or on macOS, with the source
+of every fact. From a practice and your answers, `kompou init --practice` writes the `installer.ts` of
+your product, with each folder and the facts behind it as comments. Kompou comes with the practices for
+audio plug-ins on Windows (VST3, CLAP, AAX, LV2) and on macOS (VST3, Audio Unit, CLAP, AAX, LV2), and you
+can add your own ([docs/practices.md](docs/practices.md)).
 
 ```console
 > kompou practices
