@@ -7,6 +7,7 @@
 # Scripts and files of the macOS package tests: the same bytes on every system (a .pkg runs its scripts
 # with the shell of macOS, which cannot read CR LF).
 tests/macos/resources/* text eol=lf
+tests/macos/ci/* text eol=lf
 tests/macos/plugin/** -text
 *.ttf binary
 *.tlb binary
