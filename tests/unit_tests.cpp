@@ -14,7 +14,9 @@
 #include "pkg/Bom.h"
 #include "pkg/Check.h"
 #include "pkg/Cpio.h"
+#include "pkg/Distribution.h"
 #include "pkg/Folders.h"
+#include "pkg/Lower.h"
 #include "pkg/Xar.h"
 #include "practice/Generate.h"
 #include "practice/Practices.h"
@@ -1171,6 +1173,84 @@ TEST(pkg_xar) {
     CHECK(x.substr(x.size() - 3000) == std::string(3000, 'p'));
     CHECK_EQ(pkg::isoTime(0), std::string("1970-01-01T00:00:00"));
     CHECK_EQ(pkg::isoTime(951782400), std::string("2000-02-29T00:00:00"));
+}
+
+TEST(pkg_lower_and_xml) {
+    CHECK_EQ(pkg::filePermissions(std::string("\xCF\xFA\xED\xFE\x0C\x00\x00\x01", 8)), 0755u);  // Mach-O 64, arm64
+    CHECK_EQ(pkg::filePermissions(std::string("\xCA\xFE\xBA\xBE\x00\x00\x00\x02", 8)), 0755u);  // universal, 2 slices
+    CHECK_EQ(pkg::filePermissions(std::string("\xCA\xFE\xBA\xBE\x00\x00\x00\x34", 8)), 0644u);  // a Java class
+    CHECK_EQ(pkg::filePermissions("#!/bin/sh"), 0755u);
+    CHECK_EQ(pkg::filePermissions("hello"), 0644u);
+
+    auto m = macCheck(R"({
+      "product": { "name": "Unit & Co", "manufacturer": "Kompou tests", "version": "1.2.3",
+                   "upgradeCode": "{2FA96AF0-60F3-47A9-9B86-62996CE2215B}" },
+      "directories": { "APP": { "parent": "MacApplicationsFolder", "name": "Unit" },
+                       "AU": { "parent": "MacComponentsFolder", "name": "Unit.component" } },
+      "features": { "Main": { "title": "Unit", "allowAbsent": false },
+                    "AU": { "parent": "Main", "title": "Audio Unit", "level": 2, "description": "The AU" },
+                    "Hidden": { "display": "hidden" } },
+      "components": { "App": { "directory": "APP", "feature": "Main", "file": "hello.txt" },
+                      "Au": { "directory": "AU", "feature": "AU", "files": [{ "source": "hello.txt", "name": "Info.plist" }] } },
+      "macos": { "pkg": { "identifier": "com.example.unit", "hostArchitectures": ["arm64"], "minimumSystemVersion": "12.0" } } })");
+    CHECK(m.ok);
+    ir::Package p;
+    Diagnostics d;
+    ir::packageFromJson(R"({
+      "product": { "name": "Unit & Co", "manufacturer": "Kompou tests", "version": "1.2.3",
+                   "upgradeCode": "{2FA96AF0-60F3-47A9-9B86-62996CE2215B}" },
+      "directories": { "APP": { "parent": "MacApplicationsFolder", "name": "Unit" },
+                       "AU": { "parent": "MacComponentsFolder", "name": "Unit.component" } },
+      "features": { "Main": { "title": "Unit", "allowAbsent": false },
+                    "AU": { "parent": "Main", "title": "Audio Unit", "level": 2, "description": "The AU" },
+                    "Hidden": { "display": "hidden" } },
+      "components": { "App": { "directory": "APP", "feature": "Main", "file": "hello.txt" },
+                      "Au": { "directory": "AU", "feature": "AU", "files": [{ "source": "hello.txt", "name": "Info.plist" }] } },
+      "macos": { "pkg": { "identifier": "com.example.unit", "hostArchitectures": ["arm64"], "minimumSystemVersion": "12.0" } } })",
+                        fixtures(), p, d);
+    auto product = pkg::lower(p, m.layout, d);
+    CHECK(!d.hasErrors());
+    CHECK_EQ(product.packages.size(), size_t(2));
+    if (product.packages.size() != 2) return;
+    auto& main = product.packages[0];
+    CHECK_EQ(main.identifier, std::string("com.example.unit.main"));
+    CHECK_EQ(main.fileName, std::string("Main.pkg"));
+    std::vector<std::string> paths;
+    for (auto& item : main.payload) paths.push_back(item.path);
+    CHECK((paths == std::vector<std::string>{".", "./Applications", "./Applications/Unit", "./Applications/Unit/hello.txt"}));
+    CHECK_EQ(main.payload[1].mode, 040775u);  // /Applications: root:admin 0775
+    CHECK_EQ(main.payload[1].gid, 80u);
+    CHECK_EQ(main.payload[2].mode, 040755u);
+    CHECK_EQ(main.payload[3].mode, 0100644u);
+    CHECK_EQ(product.packages[1].payload.back().path, std::string("./Library/Audio/Plug-Ins/Components/Unit.component/Info.plist"));
+    // Choices: Main (required) holds AU (not selected: level 2); Hidden is invisible and has no package.
+    CHECK_EQ(product.choices.size(), size_t(2));
+    CHECK(!product.choices[0].enabled && product.choices[0].selected);
+    CHECK_EQ(product.choices[0].children.size(), size_t(1));
+    CHECK(!product.choices[0].children[0].selected && product.choices[0].children[0].enabled);
+    CHECK(!product.choices[1].visible && product.choices[1].packages.empty());
+
+    auto dist = pkg::distribution(product);
+    for (auto part : {"<title>Unit &amp; Co</title>", "customize=\"allow\"", "hostArchitectures=\"arm64\"",
+                      "enable_localSystem=\"true\"", "<os-version min=\"12.0\"/>",
+                      "<line choice=\"com.example.unit.main\">", "<line choice=\"com.example.unit.au\"/>",
+                      "description=\"The AU\"", ">#Main.pkg</pkg-ref>", "<product id=\"com.example.unit\" version=\"1.2.3\"/>"})
+        CHECK(dist.find(part) != std::string::npos);
+    auto info = pkg::packageInfo(product, main);
+    for (auto part : {"identifier=\"com.example.unit.main\"", "install-location=\"/\"", "auth=\"root\"",
+                      "overwrite-permissions=\"false\"", "<payload numberOfFiles=\"4\" installKBytes=\"4\"/>"})
+        CHECK(info.find(part) != std::string::npos);
+
+    // Two files to one path in a package (KOMPOU4102).
+    ir::Package twice;
+    Diagnostics d2;
+    ir::packageFromJson(macDefinition(R"(, "components": { "A": { "directory": "CONTENTS", "feature": "VST3", "file": "hello.txt" },
+        "B": { "directory": "CONTENTS", "feature": "VST3", "files": [{ "source": "qword.reg", "name": "hello.txt" }] } })"),
+                        fixtures(), twice, d2);
+    pkg::Layout layout;
+    pkg::check(twice, "pkg", layout, d2);
+    pkg::lower(twice, layout, d2);
+    CHECK(hasCode(d2, "KOMPOU4102"));
 }
 
 } // namespace

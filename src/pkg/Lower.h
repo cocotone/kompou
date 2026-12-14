@@ -1,0 +1,80 @@
+// From a checked definition (pkg::check) to what a product archive (.pkg) contains: the component
+// packages with their files, the choices of the installer and its pages.
+//
+//   - Each feature with components is a component package "<identifier>.<feature id in lowercase>"
+//     and a choice; features nest as their choices do. A component in several features is in each
+//     of their packages.
+//   - The packages install to "/" (install-location) and their Payload holds the full paths:
+//     "./Library/Audio/Plug-Ins/VST3/Synth.vst3/...". In a package installed into the user's home
+//     folder (product.scope perUser or perUserOrMachine) "/" is the home folder. The Payload has the
+//     folders above the files too; the existing ones keep their permissions
+//     (overwrite-permissions="false"), and the ones made get 0755 root:wheel (/Applications: 0775
+//     root:admin).
+//   - Files are owned by root:wheel. A file is executable (0755) when it is a Mach-O file or starts
+//     with "#!"; others get 0644. Folders get 0755.
+//   - macos.pkg.preinstall runs in a package "<identifier>.preinstall" installed before all others,
+//     postinstall in "<identifier>.postinstall" after all others: hidden choices, always selected.
+#pragma once
+
+#include "core/Diagnostics.h"
+#include "ir/Model.h"
+#include "pkg/Check.h"
+
+#include <cstdint>
+#include <string>
+#include <vector>
+
+namespace kompou::pkg {
+
+struct PayloadItem {
+    std::string path;  // "." or "./Library/..."
+    bool directory = false;
+    uint32_t mode = 0;  // full st_mode (S_IFDIR or S_IFREG | permissions)
+    uint32_t uid = 0, gid = 0;
+    std::string source;  // files: the file on the build machine
+    uint64_t size = 0;   // files
+};
+
+struct ComponentPackage {
+    std::string identifier;  // "com.example.synth.main"
+    std::string fileName;    // "Main.pkg": its folder in the product archive
+    std::vector<PayloadItem> payload;  // in payload order ("." first); empty: scripts only
+    std::string preinstall, postinstall;  // script files on the build machine
+    uint64_t installKBytes = 0;
+};
+
+struct Choice {
+    std::string id;
+    std::string title, description;
+    bool visible = true, enabled = true, selected = true;
+    std::vector<std::string> packages;  // identifiers
+    std::vector<Choice> children;
+};
+
+struct Resource {
+    std::string element;  // welcome | readme | license | conclusion | background
+    std::string source;   // the file on the build machine
+    std::string name;     // its name under Resources/ ("license.rtf")
+};
+
+struct Product {
+    std::string title;
+    std::string identifier;  // macos.pkg.identifier
+    std::string version;
+    bool localSystem = true, currentUserHome = false;
+    std::string hostArchitectures;     // "arm64,x86_64"
+    std::string minimumSystemVersion;  // "" = any
+    std::vector<Resource> resources;
+    std::vector<ComponentPackage> packages;  // in the order they install
+    std::vector<Choice> choices;             // the outline
+    std::string generator;                   // generator-version of PackageInfo: "Kompou <version>"
+};
+
+/// The product of a definition that pkg::check accepted (`layout` is its result). Reports files
+/// that a .pkg cannot carry (KOMPOU4101).
+Product lower(const ir::Package& pkg, const Layout& layout, Diagnostics& d);
+
+/// The permissions a file gets from its first bytes: 0755 for Mach-O files and "#!" scripts, else 0644.
+uint32_t filePermissions(const std::string& firstBytes);
+
+} // namespace kompou::pkg

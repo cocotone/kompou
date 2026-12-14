@@ -31,7 +31,9 @@ add_library(kompou_lib STATIC
     pkg/Bom.cpp
     pkg/Check.cpp
     pkg/Cpio.cpp
+    pkg/Distribution.cpp
     pkg/Folders.cpp
+    pkg/Lower.cpp
     pkg/Xar.cpp
     practice/Generate.cpp
     practice/Practices.cpp

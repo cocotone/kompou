@@ -472,6 +472,8 @@ keep their codes there: `KOMPOU1011` (a macOS folder is redefined), `KOMPOU1013`
 | Code | Severity | Meaning |
 | ---- | -------- | ------- |
 | `KOMPOU4100` | error | writing a `.pkg` or `.dmg` is not implemented yet (the definition was read and checked for macOS) |
+| `KOMPOU4101` | error | a file of 4 GiB or more, which a `.pkg` cannot carry |
+| `KOMPOU4102` | error | two files, or a file and a folder, install to the same path in one package |
 
 ### ICE validation setup (`KOMPOU5000`–`5099`)
 
