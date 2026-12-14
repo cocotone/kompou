@@ -12,16 +12,27 @@
 //             PKCS#7 blob appended to the file.
 //   packages  the "\005DigitalSignature" stream of the compound file.
 //
+// and Apple's code signatures (sign/DetectApple.cpp), for macOS packages:
+//
+//   Mach-O    thin or universal ("fat") files: the LC_CODE_SIGNATURE load command of each slice points
+//             at a SuperBlob (magic 0xfade0cc0) whose CMS blob (slot 0x10000, magic 0xfade0b01) holds
+//             the PKCS#7 signature; ad hoc signatures (and the linker's) have none or an empty one
+//             (Apple, "Code Signing Guide"; <kern/cs_blobs.h> of xnu).
+//   bundles   a folder with Contents/Info.plist: Contents/_CodeSignature/CodeResources, and the main
+//             executable (CFBundleExecutable) signed.
+//   .pkg      the table of contents of the xar archive has a <signature> (or <x-signature>).
+//
 // "Signed" here means "has a well-formed PKCS#7 SignedData signature". Whether the signature is
 // valid (digest, certificate chain) is for the `verify` command of signing.json.
 #pragma once
 
 #include <cstdint>
 #include <string>
+#include <vector>
 
 namespace kompou::sign {
 
-enum class Kind { None, Pe, Script, Msi, Cab };
+enum class Kind { None, Pe, Script, Msi, Cab, MachO, Bundle, Pkg };
 const char* kindName(Kind k);
 
 struct PeInfo {
@@ -55,7 +66,36 @@ bool isPkcs7SignedData(const std::string& der);
 /// issuer and serial number; the first certificate when the signer is named by key identifier), or "".
 std::string signerCertificate(const std::string& pkcs7);
 
-/// True when the file of this kind carries a signature.
-bool hasSignature(const std::string& path, Kind kind);
+/// True for the kinds of macOS code and packages (MachO, Bundle, Pkg).
+bool isAppleKind(Kind k);
+
+/// An Apple code signature: none, ad hoc (digests only: the linker's, or `codesign -s -`), or made with a
+/// certificate (a CMS signature).
+enum class AppleSignature { None, AdHoc, Certificate };
+
+struct MachOInfo {
+    bool isMachO = false;
+    size_t slices = 0;                                   // 1 for a thin file
+    AppleSignature signature = AppleSignature::None;     // the weakest of the slices
+};
+
+/// Reads the headers of a Mach-O file, thin or universal. A file that is not one gives isMachO == false.
+MachOInfo inspectMachO(const std::string& path);
+
+/// The signature of a bundle folder (Contents/Info.plist): None without Contents/_CodeSignature/CodeResources,
+/// else that of its main executable (CFBundleExecutable of an XML Info.plist, or the only file of
+/// Contents/MacOS), or AdHoc when it has no executable.
+AppleSignature bundleSignature(const std::string& dir);
+
+/// The main executable of a bundle, relative to the bundle ("Contents/MacOS/Synth"), or "" when it has none.
+/// `infoPlist` is the text of Contents/Info.plist; `files` the bundle's files, relative, with '/'.
+std::string bundleExecutable(const std::string& infoPlist, const std::vector<std::string>& files);
+
+/// True when a .pkg (xar) carries a signature in its table of contents.
+bool pkgHasSignature(const std::string& path);
+
+/// True when the file of this kind carries a signature. For Apple's kinds that is a certificate's
+/// signature; with `adHocCounts`, an ad hoc one is enough (MachO, Bundle).
+bool hasSignature(const std::string& path, Kind kind, bool adHocCounts = false);
 
 } // namespace kompou::sign

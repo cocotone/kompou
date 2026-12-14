@@ -40,6 +40,7 @@ add_library(kompou_lib STATIC
     practice/Practices.cpp
     sign/Config.cpp
     sign/Detect.cpp
+    sign/DetectApple.cpp
     sign/Glob.cpp
     sign/Package.cpp
     sign/Plan.cpp
