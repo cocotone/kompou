@@ -258,7 +258,8 @@ docs/platforms.md に英語で書いています（ここを変えたら、そ�
   文字があると、Windows と同じく KOMPOU3001 で止まる（下の「rust バックエンドの範囲」「gnome バックエンドの範囲」）。
 - **`inspect` のシステムの情報**（互換層の System.cpp）: 動いている OS ではなく、ターゲット環境の
   プロファイルから答える。`--target <名前>`（`--target=<名前>` も。どの位置でもよく、main がルートに渡す前に
-  取り除く）で選び、既定は `win11-x64`。プロファイルは `win11-x64` と `win11-arm64` で、どちらも Windows 11
+  取り除く。ルートの `kompou build` と `kompou stage` のターゲット `msi`・`pkg`・`dmg` は取り除かずに渡す）で
+  選び、既定は `win11-x64`。プロファイルは `win11-x64` と `win11-arm64` で、どちらも Windows 11
   （10.0.26100、ワークステーション）、言語 0x0409（en-US）、ユーザー名 `User`、コンピューター名はプロファイルの
   名前の大文字（`WIN11-X64` など。レポートを見てどのプロファイルで解いたかわかるように）。既知のフォルダー
   （`ProgramFilesFolder`・`SystemFolder`・`AppDataFolder` など）は common/data/known-folders.tsv（Windows で
