@@ -4,11 +4,11 @@ Kompou builds Windows Installer packages (`.msi`). The same definition can also 
 installer package (`.pkg`) and the disk image that carries it (`.dmg`) of a product: `kompou build
 --target pkg` and `--target dmg`.
 
-> **Status.** The macOS targets are being built in stages. Today `--target pkg` and `--target dmg`
-> evaluate the definition for macOS and check it (the folders, the features and components, the
-> `macos` section, the declarations a macOS package cannot install). Writing the `.pkg` and the
-> `.dmg` is not implemented yet: the build stops with `KOMPOU4100` after the checks, and no file is
-> written. The keys below are read and checked already, so a definition can be prepared now.
+> **Status.** The macOS targets are being built in stages. `--target pkg` writes an unsigned
+> installer package. It is read back in Kompou's tests (by libarchive, on every system), but
+> installing it with macOS Installer is not tested yet, and it is not signed or notarized: try it on
+> a test machine before shipping it. `--target dmg` checks the definition and stops with
+> `KOMPOU4100`; writing disk images comes later.
 
 - [Building for macOS](#building-for-macos)
 - [One definition, three targets](#one-definition-three-targets)
@@ -16,6 +16,7 @@ installer package (`.pkg`) and the disk image that carries it (`.dmg`) of a prod
 - [Folders](#folders)
 - [Features, components and files](#features-components-and-files)
 - [What a macOS package cannot install](#what-a-macos-package-cannot-install)
+- [Inside a .pkg](#inside-a-pkg)
 - [Diagnostics](#diagnostics)
 
 ## Building for macOS
@@ -145,18 +146,26 @@ there is an error (`KOMPOU1704`). A directory named `"."` is its parent folder i
 
 ## Features, components and files
 
-How the package will be laid out once it is written:
-
 | Definition | macOS package |
 | ---------- | ------------- |
-| a feature | a component package and a choice of the installer (`Distribution`) |
-| a component | its files, installed into its directory |
-| `files` | the files, owned by root:wheel; a file that is executable gets mode 755, others 644 |
+| a feature | a component package `<identifier>.<feature id in lowercase>` and a choice of the installer |
+| a component | its files, installed into its directory; a component of several features is in each of their packages |
+| `files` | the files, owned by root:wheel: mode 755 for Mach-O files and scripts that start with `#!`, 644 for the others |
 | `createFolders` | empty folders |
-| `product.scope` | the domains the installer offers |
+| `product.scope` | the domains the installer offers: `perMachine` the computer, `perUser` the home folder, `perUserOrMachine` either |
 
-Features without parents are shown as choices; `level`, `display` and `absent` decide whether a
-choice is selected, shown and can be turned off.
+Features nest as choices do. A choice is selected when its feature has `level: 1` (the default) and
+not selected with a higher level; `level: 0` and `allowAbsent: false` make it a choice the user
+cannot change, `display: "hidden"` hides it. The installer lets the user customize only when there is
+more than one visible choice.
+
+The folders above the files are in the package too (`./Library/Audio/Plug-Ins/VST3/...`). Folders
+that exist keep their owner and permissions; the ones the installer makes get 0755 root:wheel
+(`/Applications` 0775 root:admin).
+
+Symbolic links (`KOMPOU1711`) and files of 4 GiB or more (`KOMPOU4101`) cannot be packaged yet. A
+bundle (`.app`, `.vst3`, `.component`) is a folder of files: import it with `importDirectory()` into a
+directory named after it.
 
 ## What a macOS package cannot install
 
@@ -177,6 +186,31 @@ into `macos.pkg.preinstall` and `postinstall`.
 
 `duplicateFiles` and the `configurableDirectory` of features are not supported for macOS yet
 (`KOMPOU1706`).
+
+`preinstall` and `postinstall` run with the shell of macOS, so they need LF line endings
+(`KOMPOU1712`). A Git checkout on Windows turns LF into CR LF unless `.gitattributes` says otherwise,
+for example `macos/scripts/* text eol=lf`. They run as root (as the user for a package installed
+into the home folder); `preinstall` before any file is installed, `postinstall` after all of them.
+
+## Inside a .pkg
+
+A `.pkg` is a product archive (xar), the format of Apple's `productbuild`:
+
+```text
+Distribution                the title, pages, choices and packages (installer-gui-script)
+Resources/                  welcome, readme, license, conclusion and background, renamed after their key
+<Feature>.pkg/PackageInfo   the identifier, version and install location ("/") of a component package
+<Feature>.pkg/Bom           the files of the package, with modes, sizes and checksums
+<Feature>.pkg/Payload       the files (cpio, gzip)
+preinstall.pkg/Scripts      macos.pkg.preinstall, in a package of its own that installs first
+postinstall.pkg/Scripts     macos.pkg.postinstall, in a package that installs last
+```
+
+The same definition and files give the same `.pkg`, byte for byte, on Windows, macOS and Linux,
+except for the time written into it: the time of the build, or `SOURCE_DATE_EPOCH` (seconds since
+1970) when it is set. Set it, for example to the time of the release commit
+(`git log -1 --format=%ct`), to reproduce a package exactly. The version of Kompou is written into
+each PackageInfo (`generator-version`).
 
 ## Diagnostics
 

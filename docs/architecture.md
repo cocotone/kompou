@@ -331,8 +331,9 @@ v1.0.0; [cookbook.md](cookbook.md#what-kompou-does-not-build) lists what to do i
 - **MSIX**: planned as a separate backend that shares the IR, after v1.0.0.
 
 The macOS installer package and disk image (`--target pkg`, `--target dmg`, [macos.md](macos.md))
-are a second backend on the same IR: `src/pkg` checks a definition for macOS today, and writing the
-files follows.
+are a second backend on the same IR: `src/pkg` checks a definition for macOS and writes the product
+archive (xar, Bom, cpio and the Distribution XML, in plain C++ with miniz for deflate), so that every
+platform builds the same bytes. Disk images, signing and notarization follow.
 
 ## Limitations / future work
 

@@ -146,7 +146,7 @@ Key facts for writing definitions:
 - [Architecture](architecture.md): pipeline and design decisions
 - [Building](build.md): build and user environments, presets, release files (win-x64, win-x86, win-arm64 zips)
 - [Releasing](releasing.md): the release workflows (release.yml, release-windows/macos/linux.yml) and their signing secrets
-- [macOS packages](macos.md): `kompou build --target pkg|dmg` and `target()`; `macos.pkg` (identifier, version, hostArchitectures, minimumSystemVersion, welcome/readme/license/conclusion, background, preinstall/postinstall, installLocations) and `macos.dmg`; Mac... folders (MacApplicationsFolder, MacVST3Folder, ...); Windows-only declarations are errors (KOMPOU1705); writing .pkg/.dmg is not implemented yet (KOMPOU4100)
+- [macOS packages](macos.md): `kompou build --target pkg|dmg` and `target()`; `macos.pkg` (identifier, version, hostArchitectures, minimumSystemVersion, welcome/readme/license/conclusion, background, preinstall/postinstall, installLocations) and `macos.dmg`; Mac... folders (MacApplicationsFolder, MacVST3Folder, ...); Windows-only declarations are errors (KOMPOU1705); --target pkg writes an unsigned product archive (not yet tested with macOS Installer; SOURCE_DATE_EPOCH for reproducible bytes), .dmg is not implemented yet (KOMPOU4100)
 - [macOS and Linux](platforms.md): the packages for macOS and Linux, and what differs there (no ICE validation, no LZX, `/` in paths, `inspect --target`)
 - [Sandbox E2E test](../extras/sandbox-e2e/README.md): install, check, uninstall and find leftovers in Windows Sandbox; scenarios and results
 - [VC++ runtime tools](../extras/vcredist/README.md): find what programs need; write the check, app-local DLLs or a setup folder; try each way in Windows Sandbox
