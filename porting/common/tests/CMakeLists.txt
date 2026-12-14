@@ -117,8 +117,22 @@ if(_esbuild)
         COMMAND ${CMAKE_COMMAND} -DKOMPOU=$<TARGET_FILE:kompou> -DESBUILD=${_esbuild}
                 -DREG=${CMAKE_CURRENT_SOURCE_DIR}/fixtures -DWORK=${CMAKE_CURRENT_BINARY_DIR}/cli-typescript
                 -P "${CMAKE_CURRENT_SOURCE_DIR}/CliTypeScript.cmake")
+    # The macOS packages (the root's macos.keys-pkg and macos.keys-dmg): --target pkg and --target=dmg go to the
+    # root's `kompou build`, not to the target environment profiles (common/src/cli/PosixMain.cpp).
+    add_test(NAME macos.keys-pkg
+        COMMAND kompou build "${KOMPOU_ROOT}/tests/integration/keys-macos.ts" --target pkg --esbuild "${_esbuild}"
+                -o "${CMAKE_CURRENT_BINARY_DIR}/keys-macos.pkg")
+    set_tests_properties(macos.keys-pkg PROPERTIES
+        PASS_REGULAR_EXPRESSION "built [^\n]*keys-macos\\.pkg \\(3 packages, 1 files\\)"
+        FAIL_REGULAR_EXPRESSION "(error|warning) KOMPOU")
+    add_test(NAME macos.keys-dmg
+        COMMAND kompou build "${KOMPOU_ROOT}/tests/integration/keys-macos.ts" --target=dmg --esbuild "${_esbuild}"
+                -o "${CMAKE_CURRENT_BINARY_DIR}/keys-macos.dmg")
+    set_tests_properties(macos.keys-dmg PROPERTIES
+        PASS_REGULAR_EXPRESSION "built [^\n]*keys-macos\\.dmg \\(the volume \"Keys macOS\" with Keys macOS\\.pkg\\)"
+        FAIL_REGULAR_EXPRESSION "(error|warning) KOMPOU")
 else()
-    message(STATUS "porting: no esbuild in ${KOMPOU_ROOT}/node_modules (npm ci): no test cli.typescript")
+    message(STATUS "porting: no esbuild in ${KOMPOU_ROOT}/node_modules (npm ci): no tests cli.typescript, macos.keys-pkg and macos.keys-dmg")
 endif()
 if(KOMPOU_PORTING_BACKEND STREQUAL "rust")
     # The wrapper crate's own tests (kompou-native, cargo test).
