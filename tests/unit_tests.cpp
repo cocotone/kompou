@@ -1,6 +1,7 @@
 // Unit tests for the middle layer: GUIDs, short names, sequences, definition
 // parsing and lowering. A tiny self-contained harness keeps the dependency list
 // at choc + QuickJS.
+#include "core/Compress.h"
 #include "core/Process.h"
 #include "core/Sha1.h"
 #include "core/Text.h"
@@ -101,6 +102,38 @@ TEST(sha1_in_pieces_equals_at_once) {
     // The same digest as Windows CNG (core/Uuid.h), which the GUIDs use.
     auto cng = sha1(data);
     CHECK_EQ(sha1Digest(data), std::string(reinterpret_cast<const char*>(cng.data()), cng.size()));
+}
+
+// ---------------------------------------------------------------------------
+// Deflate and CRC-32 (core/Compress, miniz)
+
+TEST(crc32_check_value) {
+    CHECK_EQ(crc32(std::string("123456789")), uint32_t(0xCBF43926));
+    CHECK_EQ(crc32(std::string()), uint32_t(0));
+    CHECK_EQ(crc32(std::string("6789"), crc32(std::string("12345"))), uint32_t(0xCBF43926));
+}
+
+TEST(zlib_and_gzip_round_trip) {
+    std::string text;
+    for (int i = 0; i < 5000; ++i) text += "kompou " + std::to_string(i % 97) + "\n";
+    for (const std::string& data : {std::string(), std::string("a"), text}) {
+        auto z = zlibCompress(data);
+        CHECK(z.size() >= 2 && uint8_t(z[0]) == 0x78);
+        CHECK(zlibDecompress(z) == std::optional<std::string>(data));
+        auto g = gzipCompress(data);
+        CHECK(gzipDecompress(g) == std::optional<std::string>(data));
+    }
+    CHECK(zlibCompress(text).size() < text.size() / 10);
+    // The same input gives the same bytes; the gzip header has no time (MTIME 0) and OS 3.
+    CHECK_EQ(gzipCompress(text), gzipCompress(text));
+    auto g = gzipCompress(text);
+    CHECK_EQ(g.substr(0, 8), std::string("\x1f\x8b\x08\x00\x00\x00\x00\x00", 8));
+    CHECK_EQ(uint8_t(g[9]), uint8_t(3));
+    // A damaged stream is refused.
+    auto bad = g;
+    bad[bad.size() - 6] ^= 1;  // the CRC-32
+    CHECK(!gzipDecompress(bad));
+    CHECK(!zlibDecompress(zlibCompress(text).substr(0, 20)));
 }
 
 TEST(uuid_v4_is_random_and_versioned) {

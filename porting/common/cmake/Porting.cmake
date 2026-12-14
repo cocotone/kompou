@@ -127,7 +127,7 @@ function(_kompou_porting_build)
     set(CMAKE_CXX_STANDARD_REQUIRED ON)
     set(CMAKE_CXX_EXTENSIONS OFF)
 
-    # choc (with QuickJS), pinned by the root. Dependencies.cmake only declares the WebView2 SDK; nothing here
+    # choc (with QuickJS) and miniz, pinned by the root. Dependencies.cmake only declares the WebView2 SDK; nothing here
     # fetches it.
     include("${KOMPOU_ROOT}/cmake/Dependencies.cmake")
 
@@ -199,7 +199,7 @@ function(_kompou_porting_build)
     # otherwise through WOW64 and the environment (IsWow64Process, ProgramW6432). The porting builds are 64-bit and
     # answer as 64-bit Windows (the target environment profiles, winapi/src/System.cpp).
     set_property(SOURCE "${KOMPOU_ROOT}/src/msi/Inspect.cpp" APPEND PROPERTY COMPILE_DEFINITIONS _WIN64)
-    target_link_libraries(kompou_lib PUBLIC kompou_quickjs choc kompou_backend kompou_winapi Threads::Threads)
+    target_link_libraries(kompou_lib PUBLIC kompou_quickjs choc kompou_miniz kompou_backend kompou_winapi Threads::Threads)
     kompou_porting_embed_text(kompou_lib kompou_runtime_js "${KOMPOU_ROOT}/src/frontend/runtime.js")
     kompou_porting_embed_text(kompou_lib kompou_types_dts "${KOMPOU_ROOT}/types/msi.d.ts")
 

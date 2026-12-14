@@ -3,6 +3,7 @@ add_library(kompou_lib STATIC
     core/Text.cpp
     core/Uuid.cpp
     core/Sha1.cpp
+    core/Compress.cpp
     core/Diagnostics.cpp
     core/Process.cpp
     ir/FromJson.cpp
@@ -40,7 +41,7 @@ add_library(kompou_lib STATIC
     sign/Stage.cpp
 )
 target_include_directories(kompou_lib PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
-target_link_libraries(kompou_lib PUBLIC kompou_quickjs choc msi cabinet version bcrypt ole32 shell32 windowscodecs)
+target_link_libraries(kompou_lib PUBLIC kompou_quickjs choc kompou_miniz msi cabinet version bcrypt ole32 shell32 windowscodecs)
 kompou_embed_text(kompou_lib kompou_runtime_js ${CMAKE_CURRENT_SOURCE_DIR}/frontend/runtime.js)
 kompou_embed_text(kompou_lib kompou_types_dts ${PROJECT_SOURCE_DIR}/types/msi.d.ts)
 

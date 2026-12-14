@@ -1,5 +1,5 @@
 // Writes the SBOM of a release zip (SPDX 2.3 JSON, sbom.spdx.json): kompou.exe and kompou-gui.exe,
-// what they contain (the custom action host, choc, QuickJS, WebView2Loader, and the CodeMirror packages of
+// what they contain (the custom action host, choc, QuickJS, miniz, WebView2Loader, and the CodeMirror packages of
 // kompou-gui.exe's code editor: tools/codemirror-packages.mjs) and the esbuild.exe that
 // ships next to them, with versions, licenses, download locations and checksums. The versions and
 // hashes come from where the build pins them: cmake/Dependencies.cmake, package-lock.json and the
@@ -33,6 +33,8 @@ const deps = readFileSync(join(root, "cmake", "Dependencies.cmake"), "utf8");
 const pin = (name) => (deps.match(new RegExp(`set\\(${name} ([0-9A-Za-z.]+)\\)`)) || [])[1] || fail(`${name} not found in cmake/Dependencies.cmake`);
 const chocCommit = pin("KOMPOU_CHOC_COMMIT");
 const chocSha256 = pin("KOMPOU_CHOC_SHA256");
+const minizVersion = pin("KOMPOU_MINIZ_VERSION");
+const minizSha256 = pin("KOMPOU_MINIZ_SHA256");
 const webview2Version = pin("KOMPOU_WEBVIEW2_VERSION");
 const webview2Sha256 = (deps.match(/Microsoft\.Web\.WebView2[\s\S]*?URL_HASH SHA256=([0-9a-f]+)/) || [])[1] || fail("the WebView2 URL_HASH not found");
 
@@ -97,6 +99,13 @@ const packages = [
     primaryPackagePurpose: "LIBRARY",
     comment: `The copy of QuickJS inside choc ${chocCommit} (choc/javascript/choc_javascript_QuickJS.h).`,
   }),
+  pkg("miniz", "miniz", minizVersion, "MIT", {
+    primaryPackagePurpose: "LIBRARY",
+    downloadLocation: `https://github.com/richgel999/miniz/releases/download/${minizVersion}/miniz-${minizVersion}.zip`,
+    checksums: [{ algorithm: "SHA256", checksumValue: minizSha256 }],
+    externalRefs: [{ referenceCategory: "PACKAGE-MANAGER", referenceType: "purl", referenceLocator: `pkg:github/richgel999/miniz@${minizVersion}` }],
+    comment: "Deflate and CRC-32 for the macOS package formats (.pkg, .dmg).",
+  }),
   pkg("webview2loader", "WebView2Loader", webview2Version, "BSD-3-Clause", {
     primaryPackagePurpose: "LIBRARY",
     downloadLocation: `https://www.nuget.org/api/v2/package/Microsoft.Web.WebView2/${webview2Version}`,
@@ -144,6 +153,7 @@ const relationships = [
   rel("SPDXRef-Package-kompou", "CONTAINS", "SPDXRef-Package-kompou-cahost"),
   rel("SPDXRef-Package-kompou", "CONTAINS", "SPDXRef-Package-choc"),
   rel("SPDXRef-Package-choc", "CONTAINS", "SPDXRef-Package-quickjs"),
+  rel("SPDXRef-Package-kompou", "CONTAINS", "SPDXRef-Package-miniz"),
   rel("SPDXRef-Package-kompou", "CONTAINS", "SPDXRef-Package-webview2loader"),
 ];
 for (const p of editor) relationships.push(rel("SPDXRef-Package-kompou", "CONTAINS", `SPDXRef-Package-${editorId(p)}`));
