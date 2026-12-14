@@ -7,6 +7,7 @@
 #include "core/Text.h"
 #include "core/Uuid.h"
 #include "dmg/Hfs.h"
+#include "dmg/Udif.h"
 #include "ir/FromJson.h"
 #include "ir/Localization.h"
 #include "msi/Lower.h"
@@ -1423,6 +1424,103 @@ TEST(dmg_hfs_volume) {
     Diagnostics dm;
     CHECK(!dmg::writeHfs(missing, (dir / "missing.img").u8string(), dm));
     CHECK(hasCode(dm, "KOMPOU4105"));
+}
+
+std::string base64Decode(const std::string& in) {
+    std::string out;
+    uint32_t v = 0;
+    int bits = 0;
+    for (char c : in) {
+        int x = c >= 'A' && c <= 'Z' ? c - 'A' : c >= 'a' && c <= 'z' ? c - 'a' + 26 : c >= '0' && c <= '9' ? c - '0' + 52
+              : c == '+' ? 62 : c == '/' ? 63 : -1;
+        if (x < 0) continue;
+        v = v << 6 | uint32_t(x);
+        bits += 6;
+        if (bits >= 8) {
+            bits -= 8;
+            out += char((v >> bits) & 0xFF);
+        }
+    }
+    return out;
+}
+
+uint64_t be64At(const std::string& s, size_t at) { return uint64_t(be32At(s, at)) << 32 | be32At(s, at + 4); }
+
+/// The raw image of a UDZO image, read as a reader of the format would; "" when something does not add up.
+std::string readUdzo(const std::string& dmgBytes, std::string* why) {
+    auto fail = [&](const std::string& w) {
+        *why = w;
+        return std::string();
+    };
+    if (dmgBytes.size() < 512) return fail("too short");
+    std::string koly = dmgBytes.substr(dmgBytes.size() - 512);
+    if (koly.substr(0, 4) != "koly" || be32At(koly, 4) != 4 || be32At(koly, 8) != 512) return fail("koly");
+    uint64_t dataLength = be64At(koly, 32), xmlOffset = be64At(koly, 216), xmlLength = be64At(koly, 224);
+    if (xmlOffset + xmlLength + 512 != dmgBytes.size()) return fail("the XML is not before koly");
+    if (crc32(dmgBytes.substr(0, size_t(dataLength))) != be32At(koly, 88)) return fail("the data fork checksum");
+    std::string xml = dmgBytes.substr(size_t(xmlOffset), size_t(xmlLength));
+    size_t blkx = xml.find("<key>blkx</key>");
+    size_t data = xml.find("<data>", blkx), end = xml.find("</data>", data);
+    std::string mish = base64Decode(xml.substr(data + 6, end - data - 6));
+    if (mish.substr(0, 4) != "mish") return fail("mish");
+    uint64_t sectors = be64At(mish, 16);
+    if (sectors != be64At(koly, 492)) return fail("sectors");
+    std::string raw;
+    uint32_t n = be32At(mish, 200);
+    for (uint32_t i = 0; i < n; ++i) {
+        size_t o = 204 + 40 * size_t(i);
+        uint32_t type = be32At(mish, o);
+        uint64_t sector = be64At(mish, o + 8), count = be64At(mish, o + 16), off = be64At(mish, o + 24), len = be64At(mish, o + 32);
+        if (type == 0xFFFFFFFF) break;
+        if (sector * 512 != raw.size()) return fail("a gap at sector " + std::to_string(sector));
+        std::string chunk = dmgBytes.substr(size_t(off), size_t(len));
+        if (type == 0) chunk = std::string(size_t(count) * 512, '\0');
+        else if (type == 0x80000005) chunk = zlibDecompress(chunk).value_or("?");
+        else if (type != 1) return fail("type " + std::to_string(type));
+        if (chunk.size() != count * 512) return fail("the size of chunk " + std::to_string(i));
+        raw += chunk;
+    }
+    if (raw.size() != sectors * 512) return fail("the sectors");
+    if (crc32(raw) != be32At(mish, 72)) return fail("the partition checksum");
+    std::string partition(4, '\0');
+    for (int k = 0; k < 4; ++k) partition[k] = mish[72 + k];
+    if (crc32(partition) != be32At(koly, 360)) return fail("the master checksum");
+    return raw;
+}
+
+TEST(dmg_udif) {
+    auto dir = scratch("udif");
+    // Compressible text, random bytes (stored), zeros (left out), and a last chunk that is short.
+    std::string raw = std::string(300 * 1024, 'k');
+    uint32_t x = 12345;
+    for (int i = 0; i < 300 * 1024; ++i) {
+        x = x * 1103515245 + 12345;
+        raw += char(x >> 16);
+    }
+    raw += std::string(1024 * 1024, '\0');
+    raw += std::string(512 * 3, 'e');
+    writeBytes(dir / "raw.img", raw);
+    Diagnostics d;
+    CHECK(dmg::writeUdzo((dir / "raw.img").u8string(), (dir / "x.dmg").u8string(), d));
+    auto img = readBytes(dir / "x.dmg");
+    std::string why;
+    CHECK(readUdzo(img, &why) == raw);
+    if (!why.empty()) std::fprintf(stderr, "  readUdzo: %s\n", why.c_str());
+    CHECK(img.size() < raw.size() / 2 + 200 * 1024);
+    CHECK(img.find("<string>whole disk (Apple_HFSX : 0)</string>") != std::string::npos);
+    CHECK(dmg::writeUdzo((dir / "raw.img").u8string(), (dir / "y.dmg").u8string(), d));
+    CHECK(readBytes(dir / "y.dmg") == img);
+    // Not a whole number of sectors.
+    writeBytes(dir / "odd.img", "odd");
+    Diagnostics bad;
+    CHECK(!dmg::writeUdzo((dir / "odd.img").u8string(), (dir / "z.dmg").u8string(), bad));
+    CHECK(hasCode(bad, "KOMPOU4105"));
+    // The volume of dmg_hfs_volume as a disk image (for 7-Zip and fsck in the tests of CI).
+    auto vol = std::filesystem::temp_directory_path() / "kompou-unit-hfs" / "volume.img";
+    if (std::filesystem::exists(vol)) {
+        CHECK(dmg::writeUdzo(vol.u8string(), (dir / "volume.dmg").u8string(), d));
+        CHECK(readUdzo(readBytes(dir / "volume.dmg"), &why) == readBytes(vol));
+    }
 }
 
 } // namespace
