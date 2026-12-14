@@ -29,6 +29,7 @@ add_library(kompou_lib STATIC
     msi/Import.cpp
     pipeline/BuildPipeline.cpp
     pkg/Check.cpp
+    pkg/Cpio.cpp
     pkg/Folders.cpp
     practice/Generate.cpp
     practice/Practices.cpp

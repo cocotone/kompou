@@ -74,6 +74,57 @@ std::string gzipCompress(const std::string& bytes, int level) {
     return out;
 }
 
+struct GzipWriter::Impl {
+    Sink sink;
+    tdefl_compressor deflator;
+};
+
+namespace {
+mz_bool putToSink(const void* data, int len, void* user) {
+    (*static_cast<GzipWriter::Sink*>(user))(static_cast<const char*>(data), size_t(len));
+    return MZ_TRUE;
+}
+} // namespace
+
+GzipWriter::GzipWriter(Sink sink, int level) : impl_(std::make_unique<Impl>()) {
+    impl_->sink = std::move(sink);
+    level = std::clamp(level, 0, 10);
+    mz_uint flags = tdefl_create_comp_flags_from_zip_params(level, -MZ_DEFAULT_WINDOW_BITS, MZ_DEFAULT_STRATEGY);
+    if (tdefl_init(&impl_->deflator, putToSink, &impl_->sink, int(flags)) != TDEFL_STATUS_OKAY)
+        throw std::runtime_error("deflate failed (init)");
+    const char header[] = {'\x1f', '\x8b', '\x08', '\x00', '\x00', '\x00', '\x00', '\x00',
+                           char(level >= 9 ? 2 : level <= 1 ? 4 : 0), '\x03'};
+    impl_->sink(header, sizeof header);
+}
+
+GzipWriter::~GzipWriter() = default;
+
+void GzipWriter::write(const void* data, size_t size) {
+    if (finished_) throw std::logic_error("GzipWriter: write after finish");
+    // tdefl takes at most what fits in an int at a time.
+    auto p = static_cast<const char*>(data);
+    while (size > 0) {
+        size_t n = std::min<size_t>(size, 1u << 30);
+        if (tdefl_compress_buffer(&impl_->deflator, p, n, TDEFL_NO_FLUSH) != TDEFL_STATUS_OKAY)
+            throw std::runtime_error("deflate failed");
+        crc_ = crc32(p, n, crc_);
+        size_ += n;
+        p += n;
+        size -= n;
+    }
+}
+
+void GzipWriter::finish() {
+    if (finished_) return;
+    finished_ = true;
+    if (tdefl_compress_buffer(&impl_->deflator, nullptr, 0, TDEFL_FINISH) != TDEFL_STATUS_DONE)
+        throw std::runtime_error("deflate failed");
+    std::string trailer;
+    putLe32(trailer, crc_);
+    putLe32(trailer, uint32_t(size_));
+    impl_->sink(trailer.data(), trailer.size());
+}
+
 std::optional<std::string> zlibDecompress(const std::string& bytes) { return inflate(bytes.data(), bytes.size(), true); }
 
 std::optional<std::string> gzipDecompress(const std::string& bytes) {

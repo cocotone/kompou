@@ -12,6 +12,7 @@
 #include "msi/Sequences.h"
 #include "msi/ShortNames.h"
 #include "pkg/Check.h"
+#include "pkg/Cpio.h"
 #include "pkg/Folders.h"
 #include "practice/Generate.h"
 #include "practice/Practices.h"
@@ -21,6 +22,7 @@
 #include <filesystem>
 #include <fstream>
 #include <functional>
+#include <iterator>
 #include <map>
 #include <set>
 #include <string>
@@ -980,6 +982,46 @@ TEST(mac_scope_files_and_features) {
     CHECK(hasCode(noFeatures.diags, "KOMPOU1030"));
     CHECK(hasCode(macCheck(macDefinition(R"(, "components": { "Bin": { "directory": "CONTENTS", "feature": "AU",
         "file": "hello.txt" } })")).diags, "KOMPOU1035"));
+}
+
+// ---------------------------------------------------------------------------
+// Writing .pkg files (src/pkg): the formats, then the whole product archive.
+
+TEST(pkg_gzip_writer_and_cksum) {
+    std::string text;
+    for (int i = 0; i < 40000; ++i) text += "payload " + std::to_string(i * 7919 % 1000) + "\n";
+    std::string streamed;
+    {
+        GzipWriter gz([&](const char* p, size_t n) { streamed.append(p, n); });
+        for (size_t at = 0; at < text.size(); at += 777) gz.write(text.substr(at, 777));
+        gz.finish();
+        CHECK_EQ(gz.size(), uint64_t(text.size()));
+    }
+    // The same bytes as at once, however the data is split.
+    CHECK(streamed == gzipCompress(text));
+    CHECK(gzipDecompress(streamed) == std::optional<std::string>(text));
+    // POSIX cksum: `printf 123456789 | cksum` and an empty file.
+    pkg::PosixCksum c;
+    c.update("1234");
+    c.update("56789");
+    CHECK_EQ(c.value(), 930766865u);
+    CHECK_EQ(pkg::PosixCksum().value(), 0xFFFFFFFFu);
+}
+
+TEST(pkg_cpio_odc) {
+    std::string out;
+    pkg::CpioWriter cpio([&](const char* p, size_t n) { out.append(p, n); });
+    cpio.directory(".", 040755, 0, 0, 1700000000);
+    cpio.file("./a.txt", 0100644, 0, 80, 1700000000, "hello");
+    cpio.finish();
+    // magic dev ino mode uid gid nlink rdev mtime namesize filesize name
+    std::string dir = "070707" "000000" "000001" "040755" "000000" "000000" "000002" "000000" "14524770400" "000002" "00000000000" + std::string(".\0", 2);
+    std::string file = "070707" "000000" "000002" "100644" "000000" "000120" "000001" "000000" "14524770400" "000010" "00000000005" +
+                       std::string("./a.txt\0", 8) + "hello";
+    std::string trailer = "070707" "000000" "000000" "000000" "000000" "000000" "000001" "000000" "00000000000" "000013" "00000000000" +
+                          std::string("TRAILER!!!\0", 11);
+    CHECK(out == dir + file + trailer);
+    CHECK_EQ(cpio.size(), uint64_t(out.size()));
 }
 
 } // namespace

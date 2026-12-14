@@ -8,6 +8,8 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <functional>
+#include <memory>
 #include <optional>
 #include <string>
 
@@ -25,6 +27,31 @@ std::string zlibCompress(const std::string& bytes, int level = kDefaultCompressi
 
 /// `bytes` deflated in a gzip member with no time, no file name and the OS byte of Unix (3).
 std::string gzipCompress(const std::string& bytes, int level = kDefaultCompressionLevel);
+
+/// A gzip member written in pieces, for data larger than memory (the Payload of a .pkg). The bytes
+/// are the same as gzipCompress of all the pieces at once, however the data is split.
+class GzipWriter {
+public:
+    using Sink = std::function<void(const char* data, size_t size)>;
+    explicit GzipWriter(Sink sink, int level = kDefaultCompressionLevel);
+    ~GzipWriter();
+    GzipWriter(const GzipWriter&) = delete;
+    GzipWriter& operator=(const GzipWriter&) = delete;
+
+    void write(const void* data, size_t size);
+    void write(const std::string& bytes) { write(bytes.data(), bytes.size()); }
+    /// Writes the rest of the deflate data and the trailer. Nothing can be written afterwards.
+    void finish();
+    /// Bytes given to write() so far.
+    uint64_t size() const { return size_; }
+
+private:
+    struct Impl;
+    std::unique_ptr<Impl> impl_;
+    uint32_t crc_ = 0;
+    uint64_t size_ = 0;
+    bool finished_ = false;
+};
 
 /// The data of a zlib stream; nullopt when it is not a valid one.
 std::optional<std::string> zlibDecompress(const std::string& bytes);
