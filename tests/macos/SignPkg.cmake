@@ -80,3 +80,16 @@ expect("${_out}" "error KOMPOU0421[^\n]*signed already" "signing a signed .pkg a
 run("kompou build --signing (ad hoc)" "${KOMPOU}" build "${ENTRY}" --target pkg -o "${WORK}/adhoc.pkg" --signing "${WORK}/adhoc.json")
 expect("${_out}" "warning KOMPOU0423[^\n]*signed ad hoc" "kompou build --signing (ad hoc)")
 expect("${_out}" "warning KOMPOU0423[^\n]*not signed" "kompou build --signing (ad hoc)")
+
+# The disk image: the package inside signed (and not notarized on its own), the .dmg signed with the application
+# certificate.
+run("kompou build --target dmg --signing" "${KOMPOU}" build "${ENTRY}" --target dmg -o "${WORK}/signed.dmg" --signing "${WORK}/signing.json")
+expect("${_out}" "signing [^\n]*\\.pkg with rcodesign.*signing signed\\.dmg with rcodesign" "kompou build --target dmg --signing")
+expect("${_out}" "warning KOMPOU0423[^\n]*signed\\.dmg is signed but not notarized" "kompou build --target dmg --signing")
+if(_out MATCHES "\\.pkg is signed but not notarized")
+  message(FATAL_ERROR "the package inside the disk image is notarized on its own:\n${_out}")
+endif()
+run("rcodesign print-signature-info" "${RCODESIGN}" print-signature-info "${WORK}/signed.dmg")
+expect("${_out}" "Developer ID Application: Kompou Test \\(KOMPOUTEST\\)" "the signature of the .dmg")
+run("kompou build --target dmg --signing (ad hoc)" "${KOMPOU}" build "${ENTRY}" --target dmg -o "${WORK}/adhoc.dmg" --signing "${WORK}/adhoc.json")
+expect("${_out}" "warning KOMPOU0423[^\n]*adhoc\\.dmg is not signed" "kompou build --target dmg --signing (ad hoc)")

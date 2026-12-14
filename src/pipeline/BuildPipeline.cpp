@@ -2,6 +2,7 @@
 
 #include "core/Process.h"
 #include "core/Text.h"
+#include "dmg/Build.h"
 #include "frontend/Frontend.h"
 #include "ir/FromJson.h"
 #include "ir/Localization.h"
@@ -244,12 +245,6 @@ void buildMacos(Evaluated& ev, BuildResult& result, Diagnostics& d, const Log& l
     if (!pkg::check(ev.pkg, targetName(req.target), layout, d) || d.hasErrors()) return;
     log("checked the definition for a ." + std::string(targetName(req.target)) + " (" + std::to_string(layout.components) +
         " components, " + std::to_string(layout.files) + " files)");
-    if (req.target == Target::Dmg) {
-        d.error("KOMPOU4100", "--target", "writing a .dmg is not implemented yet: " + out + " was not written",
-                "Build the installer package (--target pkg) for now. The definition was read and checked for macOS;\n"
-                "writing .dmg files comes in a later version.");
-        return;
-    }
     auto time = pkg::packageTime();
     if (!time) {
         d.error("KOMPOU4104", "SOURCE_DATE_EPOCH", "SOURCE_DATE_EPOCH is not a number of seconds since 1970",
@@ -260,7 +255,8 @@ void buildMacos(Evaluated& ev, BuildResult& result, Diagnostics& d, const Log& l
     if (d.hasErrors()) return;
 
     // Code signing (sign/MacStage.h): the bundles and Mach-O files, then the .pkg is built from the signed
-    // copies, then it is signed and notarized.
+    // copies, then it is signed and notarized. A .dmg: the .pkg is built in the work folder and signed, then the
+    // disk image with it is written, signed and notarized.
     static std::atomic<unsigned> counter{0};
     auto work = fs::temp_directory_path() / ("kompou-pkg-" + std::to_string(GetCurrentProcessId()) + "-" + std::to_string(++counter));
     struct Cleanup {
@@ -270,6 +266,9 @@ void buildMacos(Evaluated& ev, BuildResult& result, Diagnostics& d, const Log& l
             fs::remove_all(p, e);
         }
     } cleanup{work};
+    const bool diskImage = req.target == Target::Dmg;
+    const std::string packageName = dmg::fileNameFor(ev.pkg.product.name) + ".pkg";
+    const std::string pkgOut = diskImage ? (work / "image" / fs::u8path(packageName)).u8string() : out;
     sign::Config config;
     sign::Secrets secrets;
     std::unique_ptr<sign::Signer> signer;
@@ -306,7 +305,8 @@ void buildMacos(Evaluated& ev, BuildResult& result, Diagnostics& d, const Log& l
         if (!sign::prepareMacStage(ev.pkg, product, dir, req.dryRun, stage, d)) return;
         sign::logPlan(stage, log);
         if (req.dryRun) {
-            log("  " + sign::macPackageStep(req.signingConfig.empty() ? nullptr : &config, out));
+            log("  " + sign::macPackageStep(req.signingConfig.empty() ? nullptr : &config, diskImage ? packageName : out,
+                                            diskImage ? out : std::string()));
             return;
         }
         if (req.stageOnly) {
@@ -324,17 +324,43 @@ void buildMacos(Evaluated& ev, BuildResult& result, Diagnostics& d, const Log& l
         staged = true;
     }
 
-    if (!pkg::build(product, out, *time, d)) return;
+    if (diskImage) fs::create_directories(fs::u8path(pkgOut).parent_path(), ec);
+    if (!pkg::build(product, pkgOut, *time, d)) return;
+    std::string built = "(" + std::to_string(product.packages.size()) + " packages, " + std::to_string(layout.files) + " files)";
+    if (!diskImage) {
+        result.built = true;
+        result.outputPath = out;
+        result.components = layout.components;
+        result.files = layout.files;
+        log("built " + out + " " + built);
+        if (signer)
+            sign::signMacPackage(out, *signer, config, secrets, d, log);
+        else if (staged)
+            log("next: kompou sign --stage pkg \"" + out + "\" --signing <signing.json>");
+        return;
+    }
+
+    // The disk image: the .pkg (signed; the notarization of the .dmg covers it), then the .dmg itself.
+    log("built " + packageName + " " + built);
+    if (signer && (!sign::signMacPackage(pkgOut, *signer, config, secrets, d, log, false) || d.hasErrors())) return;
+    const auto& m = ev.pkg.macos.dmg;
+    dmg::DiskImage image;
+    image.volumeName = m.volumeName.empty() ? ev.pkg.product.name : m.volumeName;
+    image.packagePath = pkgOut;
+    image.packageName = packageName;
+    image.background = m.background;
+    image.windowWidth = m.windowWidth;
+    image.windowHeight = m.windowHeight;
+    image.iconSize = m.iconSize;
+    image.time = *time;
+    if (!dmg::build(image, out, (work / "volume").u8string(), d)) return;
     result.built = true;
     result.outputPath = out;
     result.components = layout.components;
     result.files = layout.files;
-    log("built " + out + " (" + std::to_string(product.packages.size()) + " packages, " + std::to_string(layout.files) +
-        " files)");
-    if (signer)
-        sign::signMacPackage(out, *signer, config, secrets, d, log);
-    else if (staged)
-        log("next: kompou sign --stage pkg \"" + out + "\" --signing <signing.json>");
+    log("built " + out + " (the volume \"" + image.volumeName + "\" with " + packageName + ")");
+    if (signer) sign::signDiskImage(out, *signer, config, secrets, d, log);
+    else if (staged) log("the package in " + out + " is not signed: build with --signing <signing.json> to sign it and the disk image");
 }
 
 /// The Windows Installer package (.msi): lowering, cabinets, signing, upgrade and ICE checks.

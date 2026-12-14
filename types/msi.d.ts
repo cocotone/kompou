@@ -1051,11 +1051,11 @@ declare module "kompou" {
   export interface MacDmgSpec {
     /** The name of the volume. Default: product.name. */
     volumeName?: string;
-    /** The picture of the Finder window (relative to installer.ts). */
+    /** The picture of the Finder window (relative to installer.ts), on the volume in a hidden .background folder. */
     background?: string;
-    /** The size of the Finder window in points. */
+    /** The size of the Finder window in points. Default: the size of a PNG background in pixels, else 640 x 400. */
     window?: { width: number; height: number };
-    /** The size of the icons in the Finder window in points. */
+    /** The size of the icons in the Finder window in points. Default: 128. */
     iconSize?: number;
   }
 

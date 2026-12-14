@@ -60,19 +60,14 @@ int cmdBuild(const ParsedArgs& a) {
         req.target = *target;
     }
     if (req.target != pipeline::Target::Msi) {
-        // What only a Windows Installer package has. A .pkg is signed (docs/signing.md#macos-packages); signing a
-        // .dmg comes with writing them.
+        // What only a Windows Installer package has. A .pkg and a .dmg are signed with --signing
+        // (docs/signing.md#macos-packages).
         Diagnostics d;
-        for (const char* option : {"--validate", "--cub", "--baseline", "--dump-tables", "--cahost", "--signing", "--staging",
-                                   "--payload", "--dry-run"}) {
-            bool signing = std::string(option) == "--signing" || std::string(option) == "--staging" ||
-                           std::string(option) == "--payload" || std::string(option) == "--dry-run";
-            if (!a.has(option) || (signing && req.target == pipeline::Target::Pkg)) continue;
-            d.error("KOMPOU0004", option,
-                    std::string(option) + (signing ? " is for Windows Installer packages and macOS installer packages (pkg)"
-                                                   : " is for Windows Installer packages only"),
-                    std::string("Leave it out of the --target ") + pipeline::targetName(req.target) + " build" +
-                        (signing ? "; sign the .pkg (--target pkg) for now." : "; build the .msi with it (--target msi, the default)."));
+        for (const char* option : {"--validate", "--cub", "--baseline", "--dump-tables", "--cahost"}) {
+            if (!a.has(option)) continue;
+            d.error("KOMPOU0004", option, std::string(option) + " is for Windows Installer packages only",
+                    std::string("Leave it out of the --target ") + pipeline::targetName(req.target) +
+                        " build; build the .msi with it (--target msi, the default).");
         }
         if (d.hasErrors()) return finishDiagnostics(d, json);
     }

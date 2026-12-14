@@ -477,12 +477,12 @@ keep their codes there: `KOMPOU1011` (a macOS folder is redefined), `KOMPOU1013`
 
 | Code | Severity | Meaning |
 | ---- | -------- | ------- |
-| `KOMPOU4100` | error | writing a `.dmg` is not implemented yet (the definition was read and checked for macOS) |
 | `KOMPOU4101` | error | a file of 4 GiB or more, which a `.pkg` cannot carry |
 | `KOMPOU4102` | error | two files, or a file and a folder, install to the same path in one package |
 | `KOMPOU4103` | error | the `.pkg` could not be written (a source file cannot be read, the output folder is missing or not writable) |
 | `KOMPOU4104` | error | `SOURCE_DATE_EPOCH` is not a number of seconds since 1970 |
 | `KOMPOU4105` | error | the `.dmg` could not be written (a file for the volume cannot be read, the output folder is missing or not writable) |
+| `KOMPOU4106` | error | a name on the disk image is empty or longer than 255 UTF-16 code units (`macos.dmg.volumeName`, `product.name`, the picture of `macos.dmg.background`) |
 
 ### ICE validation setup (`KOMPOU5000`–`5099`)
 
@@ -541,3 +541,4 @@ Please report them with the command line and the definition.
 | Code | Was | Retired in |
 | ---- | --- | ---------- |
 | `KOMPOU0210` | the `--sign-command` failed | 0.13.0: `--sign-command` was replaced by `--signing` (`KOMPOU0400`–`0499`) |
+| `KOMPOU4100` | writing a `.dmg` is not implemented yet | never released: `--target dmg` writes disk images |

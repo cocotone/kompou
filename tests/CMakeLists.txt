@@ -450,8 +450,7 @@ foreach(_entry IN LISTS _failing)
   endif()
 endforeach()
 
-# macOS packages (--target pkg / dmg, docs/macos.md). keys-macos builds as a .pkg with no error. Writing a .dmg
-# is not implemented yet: the definition passes every check of the macOS targets and stops with KOMPOU4100.
+# macOS packages (--target pkg / dmg, docs/macos.md). keys-macos builds as a .pkg and as a .dmg with no error.
 add_test(NAME macos.keys-pkg
          COMMAND kompou build "${CMAKE_CURRENT_SOURCE_DIR}/integration/keys-macos.ts" --target pkg -o "${_out}/keys-macos.pkg")
 set_tests_properties(macos.keys-pkg PROPERTIES PASS_REGULAR_EXPRESSION "built [^\n]*keys-macos\\.pkg \\(3 packages, 1 files\\)"
@@ -459,8 +458,23 @@ set_tests_properties(macos.keys-pkg PROPERTIES PASS_REGULAR_EXPRESSION "built [^
 add_test(NAME macos.keys-dmg
          COMMAND kompou build "${CMAKE_CURRENT_SOURCE_DIR}/integration/keys-macos.ts" --target dmg -o "${_out}/keys-macos.dmg")
 set_tests_properties(macos.keys-dmg PROPERTIES
-                     PASS_REGULAR_EXPRESSION "checked the definition for a \\.dmg.*error KOMPOU4100"
-                     FAIL_REGULAR_EXPRESSION "error KOMPOU([0-35-9][0-9][0-9][0-9]|4[02-9][0-9][0-9]|41[1-9][0-9]|410[1-9])")
+                     PASS_REGULAR_EXPRESSION "built [^\n]*keys-macos\\.dmg \\(the volume \"Keys macOS\" with Keys macOS\\.pkg\\)"
+                     FAIL_REGULAR_EXPRESSION "(error|warning) KOMPOU")
+# A volume name longer than HFS+ names can be (KOMPOU4106).
+add_test(NAME macos.dmg-long-name
+         COMMAND kompou build "${CMAKE_CURRENT_SOURCE_DIR}/macos/dmg-long-name.ts" --target dmg -o "${_out}/dmg-long-name.dmg")
+set_tests_properties(macos.dmg-long-name PROPERTIES PASS_REGULAR_EXPRESSION "error KOMPOU4106 at macos\\.dmg\\.volumeName")
+# The disk images of keys-macos (a picture in the window) and of the audio plug-in (none) built twice, with the
+# .pkg inside; read back by 7-Zip where there is one (the runners of GitHub have it).
+find_program(KOMPOU_7ZIP NAMES 7z 7zz HINTS "$ENV{ProgramFiles}/7-Zip")
+add_test(NAME macos.dmg-image
+         COMMAND ${CMAKE_COMMAND} -DKOMPOU=$<TARGET_FILE:kompou> "-DENTRY=${CMAKE_CURRENT_SOURCE_DIR}/integration/keys-macos.ts"
+                 "-DNAME=Keys macOS" -DBACKGROUND=kompou-icon.png "-DWORK=${_out}/dmg-image" "-DSEVENZIP=${KOMPOU_7ZIP}"
+                 -P "${CMAKE_CURRENT_SOURCE_DIR}/macos/DmgImage.cmake")
+add_test(NAME macos.dmg-plugin
+         COMMAND ${CMAKE_COMMAND} -DKOMPOU=$<TARGET_FILE:kompou> "-DENTRY=${CMAKE_CURRENT_SOURCE_DIR}/macos/audio-plugin.ts"
+                 "-DNAME=Kompou Unit Synth" "-DWORK=${_out}/dmg-plugin" "-DSEVENZIP=${KOMPOU_7ZIP}"
+                 -P "${CMAKE_CURRENT_SOURCE_DIR}/macos/DmgImage.cmake")
 # The same .pkg from two builds, read back by bsdtar (libarchive; the tar.exe of Windows) where there is one.
 find_program(KOMPOU_BSDTAR NAMES bsdtar)
 if(NOT KOMPOU_BSDTAR AND EXISTS "$ENV{SystemRoot}/System32/tar.exe")
@@ -639,6 +653,12 @@ add_test(NAME sign.pkg-dry-run
                  --signing "${CMAKE_CURRENT_SOURCE_DIR}/signing/configs/rcodesign-adhoc.json")
 set_tests_properties(sign.pkg-dry-run PROPERTIES PASS_REGULAR_EXPRESSION
   "sign  bundle  plugin/Unit\\.clap.*sign  bundle  plugin/Unit\\.component.*sign  bundle  plugin/Unit\\.vst3.*3 file\\(s\\) to sign.*not signed \\(no developerIdInstaller\\)")
+# A .dmg: the .pkg on it, then the disk image, neither signed without certificates.
+add_test(NAME sign.dmg-dry-run
+         COMMAND kompou build "${_plugin_def}" --target dmg -o "${_out}/sign-plugin.dmg" --dry-run
+                 --signing "${CMAKE_CURRENT_SOURCE_DIR}/signing/configs/rcodesign-adhoc.json")
+set_tests_properties(sign.dmg-dry-run PROPERTIES PASS_REGULAR_EXPRESSION
+  "3 file\\(s\\) to sign.*Kompou Unit Synth\\.pkg, not signed \\(no developerIdInstaller\\); then the disk image [^\n]*sign-plugin\\.dmg, not signed \\(no developerIdApplication\\)")
 add_test(NAME sign.pkg-jsign
          COMMAND kompou build "${_plugin_def}" --target pkg -o "${_out}/sign-plugin.pkg" --dry-run
                  --signing "${CMAKE_CURRENT_SOURCE_DIR}/signing/configs/jsign.json")
