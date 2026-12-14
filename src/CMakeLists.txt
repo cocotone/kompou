@@ -28,6 +28,7 @@ add_library(kompou_lib STATIC
     msi/Inspect.cpp
     msi/Import.cpp
     pipeline/BuildPipeline.cpp
+    pkg/Bom.cpp
     pkg/Check.cpp
     pkg/Cpio.cpp
     pkg/Folders.cpp

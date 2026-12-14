@@ -11,6 +11,7 @@
 #include "msi/Lower.h"
 #include "msi/Sequences.h"
 #include "msi/ShortNames.h"
+#include "pkg/Bom.h"
 #include "pkg/Check.h"
 #include "pkg/Cpio.h"
 #include "pkg/Folders.h"
@@ -1022,6 +1023,96 @@ TEST(pkg_cpio_odc) {
                           std::string("TRAILER!!!\0", 11);
     CHECK(out == dir + file + trailer);
     CHECK_EQ(cpio.size(), uint64_t(out.size()));
+}
+
+uint32_t be32At(const std::string& s, size_t at) {
+    return uint32_t(uint8_t(s[at])) << 24 | uint32_t(uint8_t(s[at + 1])) << 16 | uint32_t(uint8_t(s[at + 2])) << 8 |
+           uint8_t(s[at + 3]);
+}
+
+/// The paths of a Bom as (parent id, name) in the order of its leaves, read the way lsbom reads them.
+struct BomRead {
+    std::vector<std::string> vars;
+    std::vector<std::pair<uint32_t, std::string>> paths;
+    std::vector<uint32_t> modes, sizes, cksums;
+    size_t leaves = 0;
+};
+
+BomRead readBom(const std::string& b) {
+    BomRead r;
+    if (b.compare(0, 8, "BOMStore") != 0) return r;
+    uint32_t indexOffset = be32At(b, 16), varsOffset = be32At(b, 24);
+    auto block = [&](uint32_t i) {
+        uint32_t at = indexOffset + 4 + 8 * i;
+        return b.substr(be32At(b, at), be32At(b, at + 4));
+    };
+    uint32_t paths = 0;
+    size_t at = varsOffset + 4;
+    for (uint32_t v = 0, n = be32At(b, varsOffset); v < n; ++v) {
+        uint32_t index = be32At(b, at);
+        size_t len = uint8_t(b[at + 4]);
+        r.vars.push_back(b.substr(at + 5, len));
+        if (r.vars.back() == "Paths") paths = index;
+        at += 5 + len;
+    }
+    std::string tree = block(paths);
+    std::string node = block(be32At(tree, 8));
+    while (be32At(node, 0) >> 16 == 0) node = block(be32At(node, 12));  // a root node: its first child
+    for (;;) {
+        ++r.leaves;
+        uint32_t count = be32At(node, 0) & 0xFFFF;
+        for (uint32_t k = 0; k < count; ++k) {
+            std::string info = block(be32At(node, 12 + 8 * k));
+            std::string file = block(be32At(node, 16 + 8 * k));
+            std::string rec = block(be32At(info, 4));
+            r.paths.emplace_back(be32At(file, 0), file.substr(4, file.size() - 5));
+            r.modes.push_back(uint32_t(uint8_t(rec[4])) << 8 | uint8_t(rec[5]));
+            r.sizes.push_back(be32At(rec, 18));
+            r.cksums.push_back(be32At(rec, 23));
+        }
+        uint32_t forward = be32At(node, 4);
+        if (!forward) break;
+        node = block(forward);
+    }
+    return r;
+}
+
+TEST(pkg_bom) {
+    // The payload order: a folder before what is inside it.
+    CHECK(pkg::payloadPathLess(".", "./a"));
+    CHECK(pkg::payloadPathLess("./a", "./a/b"));
+    CHECK(pkg::payloadPathLess("./a/b", "./a b"));
+    CHECK(!pkg::payloadPathLess("./a", "./a"));
+    CHECK(!pkg::payloadPathLess("./a/b", "./a"));
+    std::vector<pkg::BomEntry> entries = {
+        {"./b", true, 040755}, {".", true, 040755}, {"./a", true, 040755},
+        {"./b/z", false, 0100755, 0, 0, 0, 3, 7}, {"./a/y", false, 0100644, 0, 0, 0, 5, 9}};
+    auto bom = pkg::writeBom(entries);
+    auto r = readBom(bom);
+    CHECK((r.vars == std::vector<std::string>{"BomInfo", "Paths", "HLIndex", "VIndex", "Size64"}));
+    // Ids in payload order (. a a/y b b/z); the leaf sorted by parent id, then name.
+    std::vector<std::pair<uint32_t, std::string>> expected = {{0, "."}, {1, "a"}, {1, "b"}, {2, "y"}, {4, "z"}};
+    CHECK(r.paths == expected);
+    CHECK((r.modes == std::vector<uint32_t>{040755, 040755, 040755, 0100644, 0100755}));
+    CHECK_EQ(r.sizes[3], 5u);
+    CHECK_EQ(r.cksums[4], 7u);
+    CHECK_EQ(be32At(bom, 12), be32At(bom, be32At(bom, 16)) - 1);  // blocks, without the null block
+    CHECK(bom == pkg::writeBom(entries));
+    // More paths than a node holds: leaves linked forward, under a root node.
+    std::vector<pkg::BomEntry> many = {{".", true, 040755}};
+    for (int i = 0; i < 1200; ++i) many.push_back({"./f" + std::to_string(1000 + i), false, 0100644, 0, 0, 0, 1, 1});
+    auto big = readBom(pkg::writeBom(many));
+    CHECK_EQ(big.paths.size(), size_t(1201));
+    CHECK_EQ(big.leaves, size_t(3));
+    CHECK(big.paths.back().second == "f2199");
+    // "." and every parent are required.
+    bool threw = false;
+    try {
+        pkg::writeBom({{".", true, 040755}, {"./a/b", false, 0100644}});
+    } catch (const std::invalid_argument&) {
+        threw = true;
+    }
+    CHECK(threw);
 }
 
 } // namespace
