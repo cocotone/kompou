@@ -1,0 +1,186 @@
+# macOS installer packages (pkg, dmg)
+
+Kompou builds Windows Installer packages (`.msi`). The same definition can also describe the macOS
+installer package (`.pkg`) and the disk image that carries it (`.dmg`) of a product: `kompou build
+--target pkg` and `--target dmg`.
+
+> **Status.** The macOS targets are being built in stages. Today `--target pkg` and `--target dmg`
+> evaluate the definition for macOS and check it (the folders, the features and components, the
+> `macos` section, the declarations a macOS package cannot install). Writing the `.pkg` and the
+> `.dmg` is not implemented yet: the build stops with `KOMPOU4100` after the checks, and no file is
+> written. The keys below are read and checked already, so a definition can be prepared now.
+
+- [Building for macOS](#building-for-macos)
+- [One definition, three targets](#one-definition-three-targets)
+- [The macos section](#the-macos-section)
+- [Folders](#folders)
+- [Features, components and files](#features-components-and-files)
+- [What a macOS package cannot install](#what-a-macos-package-cannot-install)
+- [Diagnostics](#diagnostics)
+
+## Building for macOS
+
+```console
+kompou build installer.ts --target pkg      # installer.pkg next to installer.ts
+kompou build installer.ts --target dmg      # installer.dmg, with the .pkg inside
+```
+
+`--target` is `msi` (the default), `pkg` or `dmg`. Without `-o` the output is named after the entry
+with the extension of the target. `--culture` works as for `.msi` builds.
+
+The options that belong to Windows Installer packages are refused with `pkg` and `dmg`
+(`KOMPOU0004`): `--validate`, `--cub`, `--baseline`, `--dump-tables`, `--cahost`, `--signing`,
+`--staging`, `--payload` and `--dry-run`. Signing macOS packages (`productsign`, `codesign`,
+notarization) comes with a later stage.
+
+The `kompou` of every platform takes `--target`: a `.pkg` can be checked on Windows and Linux too.
+
+## One definition, three targets
+
+`target()` returns what the build writes: `"msi"`, `"pkg"` or `"dmg"`. Use it where Windows and
+macOS differ, usually the folders and the Windows-only declarations:
+
+```ts
+import { defineProduct, target } from "kompou";
+
+const mac = target() !== "msi";
+
+export default defineProduct({
+  product: { name: "Example Synth", manufacturer: "Example", version: "1.0.0",
+             upgradeCode: "{7C1F7E8B-3D3A-4E4B-9F11-2C5D0A6B8E21}" },
+  directories: {
+    INSTALLFOLDER: { parent: mac ? "MacApplicationSupportFolder" : "ProgramFiles64Folder", name: "Example Synth" },
+  },
+  features: { Main: { title: "Example Synth" } },
+  components: {
+    Presets: {
+      directory: "INSTALLFOLDER", feature: "Main",
+      files: [{ source: "presets/factory.xml", keyPath: true }],
+      registry: mac ? undefined
+        : [{ root: "HKMU", key: "Software\\Example\\Synth", name: "Presets", value: "[INSTALLFOLDER]" }],
+    },
+  },
+  macos: { pkg: { identifier: "com.example.synth", minimumSystemVersion: "11.0" } },
+});
+```
+
+A Windows Installer build reads the `macos` section and ignores it, and a macOS build ignores the
+settings that only `.msi` files have (`media`, `arp`, `majorUpgrade`, the dialog sets of `ui`, the
+GUIDs and codes of the product).
+
+## The macos section
+
+```ts
+macos: {
+  pkg: { identifier, version, hostArchitectures, minimumSystemVersion,
+         welcome, readme, license, conclusion, background, preinstall, postinstall, installLocations },
+  dmg: { volumeName, background, window: { width, height }, iconSize },
+}
+```
+
+Paths are relative to installer.ts, like every path of the definition.
+
+### macos.pkg
+
+| Key | |
+| --- | - |
+| `identifier` | **required for `pkg` and `dmg`.** The reverse-DNS prefix of the package identifiers, e.g. `"com.example.synth"` (two or more parts of letters, digits and `-`). The package of a feature is `<identifier>.<feature id in lowercase>`. Never change it after a release: macOS keeps the receipts of installed packages under it. |
+| `version` | the version of the packages. Default: `product.version` |
+| `hostArchitectures` | `["arm64", "x86_64"]` or one of them: the processors the product runs on. Default: both |
+| `minimumSystemVersion` | the oldest macOS the product installs on, `major[.minor[.patch]]`, e.g. `"11.0"` |
+| `welcome`, `readme`, `conclusion` | pages of the installer: `.txt`, `.rtf` or `.html` files |
+| `license` | the license the user accepts. Default: `ui.license` |
+| `background` | a picture shown behind the pages of the installer |
+| `preinstall`, `postinstall` | scripts run before and after the files are installed. The file must be executable (mode 755) |
+| `installLocations` | replaces the path of a [macOS folder](#folders): `{ MacVST3Folder: "/Library/Audio/Plug-Ins/VST3" }`. Keys are MacFolder ids, values absolute paths |
+
+### macos.dmg
+
+| Key | |
+| --- | - |
+| `volumeName` | the name of the volume. Default: `product.name` |
+| `background` | the picture of the Finder window |
+| `window` | `{ width, height }`: the size of the Finder window in points |
+| `iconSize` | the size of the icons in the Finder window in points |
+
+The disk image holds the installer package. Its files are checked only for `--target dmg`.
+
+## Folders
+
+A directory of a macOS build has a macOS folder as its root, the way an `.msi` directory has a
+standard folder of Windows such as `ProgramFiles64Folder`. The folders are named `Mac...` so that
+they cannot be taken for Windows folders:
+
+| Folder | Path |
+| ------ | ---- |
+| `MacApplicationsFolder` | `/Applications` |
+| `MacUtilitiesFolder` | `/Applications/Utilities` |
+| `MacLibraryFolder` | `/Library` |
+| `MacApplicationSupportFolder` | `/Library/Application Support` |
+| `MacAudioPlugInsFolder` | `/Library/Audio/Plug-Ins` |
+| `MacComponentsFolder` | `/Library/Audio/Plug-Ins/Components` (Audio Units) |
+| `MacVST3Folder` | `/Library/Audio/Plug-Ins/VST3` |
+| `MacVSTFolder` | `/Library/Audio/Plug-Ins/VST` |
+| `MacCLAPFolder` | `/Library/Audio/Plug-Ins/CLAP` |
+| `MacAAXFolder` | `/Library/Application Support/Avid/Audio/Plug-Ins` |
+| `MacAudioPresetsFolder` | `/Library/Audio/Presets` |
+| `MacFontsFolder` | `/Library/Fonts` |
+| `MacFrameworksFolder` | `/Library/Frameworks` |
+| `MacPreferencesFolder` | `/Library/Preferences` |
+| `MacLaunchAgentsFolder` | `/Library/LaunchAgents` |
+| `MacLaunchDaemonsFolder` | `/Library/LaunchDaemons` (per-machine packages only) |
+| `MacUsrLocalBinFolder` | `/usr/local/bin` (per-machine packages only) |
+
+The audio plug-in folders are the ones the hosts look in (Apple's Audio Unit documentation,
+Steinberg's VST 3 plug-in locations, the CLAP and AAX SDKs).
+
+`product.scope` says where a package can be installed: `"perMachine"` (the default) for the whole
+computer, `"perUser"` below the user's home folder (`MacLibraryFolder` is then `~/Library`), and
+`"perUserOrMachine"` for either, chosen in the installer. `MacLaunchDaemonsFolder` and
+`MacUsrLocalBinFolder` exist for the whole computer only, so a package that can be installed for one
+user cannot use them (`KOMPOU1708`).
+
+`directories`, `components[].directory` and `createFolders` take these folders; a folder of Windows
+there is an error (`KOMPOU1704`). A directory named `"."` is its parent folder itself.
+
+## Features, components and files
+
+How the package will be laid out once it is written:
+
+| Definition | macOS package |
+| ---------- | ------------- |
+| a feature | a component package and a choice of the installer (`Distribution`) |
+| a component | its files, installed into its directory |
+| `files` | the files, owned by root:wheel; a file that is executable gets mode 755, others 644 |
+| `createFolders` | empty folders |
+| `product.scope` | the domains the installer offers |
+
+Features without parents are shown as choices; `level`, `display` and `absent` decide whether a
+choice is selected, shown and can be turned off.
+
+## What a macOS package cannot install
+
+A `.pkg` installs files and runs its two scripts. The declarations that only Windows Installer
+carries out are errors for `pkg` and `dmg` (`KOMPOU1705`), so that a package does not silently
+install less than its `.msi`:
+
+- `registry`, `removeRegistry`, `environment`, `services`, `iniFiles`, `extensions`, `classes`,
+  `typeLibs`, `shortcuts`, `removeFiles`, `moveFiles`;
+- `permissions` and `font` of files, `permissions` of `createFolders`;
+- the conditions of features and components, `launchConditions`, `searches`;
+- `customActions`, `closeApplications`, `firewall`, `configEdits`, `scheduledTasks`;
+- `binaries`, `tables`, `sequences`, `ui.pages`.
+
+Leave them out of the macOS build with `target()`, e.g.
+`registry: target() === "msi" ? [...] : undefined`. What a macOS product needs at install time goes
+into `macos.pkg.preinstall` and `postinstall`.
+
+`duplicateFiles` and the `configurableDirectory` of features are not supported for macOS yet
+(`KOMPOU1706`).
+
+## Diagnostics
+
+The checks of the macOS targets use the codes `KOMPOU1700`–`1799` (the definition) and
+`KOMPOU4100`–`4199` (writing the package), and the codes of `.msi` builds where the mistake is the
+same (a parent that does not exist, a component without a feature, a missing source file): see
+[diagnostics.md](diagnostics.md#macos-packages-kompou17001799).

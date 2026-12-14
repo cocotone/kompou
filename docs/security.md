@@ -133,10 +133,12 @@ that contains it, as resources of the DLL (`LICENSE_KOMPOU_RUNTIME`, `LICENSE_QU
 
 ## Third-party code and the SBOM
 
-- **choc** (which contains QuickJS) is the only C++ dependency. CMake downloads it at a pinned
-  commit and checks the SHA-256 of the archive (`KOMPOU_CHOC_COMMIT` and `KOMPOU_CHOC_SHA256` in
+- **choc** (which contains QuickJS) and **miniz** are the only C++ dependencies. CMake downloads
+  choc at a pinned commit and miniz as a pinned release, and checks the SHA-256 of each archive
+  (`KOMPOU_CHOC_COMMIT`/`KOMPOU_CHOC_SHA256` and `KOMPOU_MINIZ_VERSION`/`KOMPOU_MINIZ_SHA256` in
   [cmake/Dependencies.cmake](../cmake/Dependencies.cmake)): a different download fails the build.
-  To move to another commit, change both.
+  To move to another version, change both. miniz (deflate and CRC-32 for the macOS packages,
+  [macos.md](macos.md)) is linked into `kompou` and `kompou-gui`, not into the custom action host.
 - **WebView2Loader** (x86 `kompou-gui.exe` only) comes from the NuGet package at a pinned version
   with its SHA-256.
 - **esbuild** is pinned by `package-lock.json`. When a release needs the esbuild.exe of another
@@ -149,7 +151,7 @@ that contains it, as resources of the DLL (`LICENSE_KOMPOU_RUNTIME`, `LICENSE_QU
   `gui.codemirror` fails when the committed bundle is not what the lockfile gives.
 - **The SBOM.** Each release zip contains `sbom.spdx.json` (SPDX 2.3, written by
   [tools/make-sbom.mjs](../tools/make-sbom.mjs)): Kompou, the custom action host, choc, QuickJS,
-  WebView2Loader, the CodeMirror packages inside `kompou-gui.exe` and esbuild, with versions,
+  miniz, WebView2Loader, the CodeMirror packages inside `kompou-gui.exe` and esbuild, with versions,
   licenses, download locations and checksums, and the SHA-1 and SHA-256 of `kompou.exe`,
   `kompou-gui.exe` and `esbuild.exe`.
 

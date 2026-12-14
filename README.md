@@ -282,8 +282,8 @@ build so that the job holding the credentials runs only the signing. See
 ## Building from source
 
 Requirements: Visual Studio 2022 (MSVC, C++ desktop workload), CMake ≥ 3.25, Node.js (for esbuild
-and the type checks). The only C++ dependency, choc (which includes QuickJS), is downloaded by
-CMake. The x86 tree also downloads the WebView2 SDK, for the WebView2 loader of the 32-bit
+and the type checks). The C++ dependencies, choc (which includes QuickJS) and miniz, are downloaded
+by CMake. The x86 tree also downloads the WebView2 SDK, for the WebView2 loader of the 32-bit
 `kompou-gui.exe` ([cmake/Dependencies.cmake](cmake/Dependencies.cmake)).
 
 ```console
