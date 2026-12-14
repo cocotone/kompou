@@ -4,12 +4,13 @@ Kompou builds Windows Installer packages (`.msi`). The same definition can also 
 installer package (`.pkg`) and the disk image that carries it (`.dmg`) of a product: `kompou build
 --target pkg` and `--target dmg`.
 
-> **Status.** The macOS targets are being built in stages. `--target pkg` writes an unsigned
-> installer package. It is read back in Kompou's tests (by libarchive, on every system), and the
-> workflow [macos-pkg.yml](../.github/workflows/macos-pkg.yml) reads it with other readers and
-> installs it with macOS Installer ([How the packages are checked](#how-the-packages-are-checked)).
-> It is not signed or notarized: try it on a test machine before shipping it. `--target dmg` checks the definition and stops with
-> `KOMPOU4100`; writing disk images comes later.
+> **Status.** The macOS targets are being built in stages. `--target pkg` writes an installer
+> package, and with `--signing` signs its code and the package and notarizes it
+> ([signing.md](signing.md#macos-packages)). It is read back in Kompou's tests (by libarchive, on
+> every system), and the workflow [macos-pkg.yml](../.github/workflows/macos-pkg.yml) reads it with
+> other readers, checks its signatures and installs it with macOS Installer
+> ([How the packages are checked](#how-the-packages-are-checked)). `--target dmg` checks the
+> definition and stops with `KOMPOU4100`; writing disk images comes later.
 
 - [Building for macOS](#building-for-macos)
 - [One definition, three targets](#one-definition-three-targets)
@@ -31,9 +32,14 @@ kompou build installer.ts --target dmg      # installer.dmg, with the .pkg insid
 with the extension of the target. `--culture` works as for `.msi` builds.
 
 The options that belong to Windows Installer packages are refused with `pkg` and `dmg`
-(`KOMPOU0004`): `--validate`, `--cub`, `--baseline`, `--dump-tables`, `--cahost`, `--signing`,
-`--staging`, `--payload` and `--dry-run`. Signing macOS packages (`productsign`, `codesign`,
-notarization) comes with a later stage.
+(`KOMPOU0004`): `--validate`, `--cub`, `--baseline`, `--dump-tables` and `--cahost`. The signing
+options `--signing`, `--staging`, `--payload` and `--dry-run` work with `pkg`
+([Code signing: macOS packages](signing.md#macos-packages)), and not yet with `dmg`:
+
+```console
+kompou build installer.ts --target pkg --signing signing.json   # signed, notarized when signing.json says so
+kompou build installer.ts --target pkg --signing signing.json --dry-run   # what would be signed
+```
 
 The `kompou` of every platform takes `--target`: a `.pkg` can be checked on Windows and Linux too.
 
@@ -231,6 +237,16 @@ key test, an audio plug-in in three formats, a package for one user):
   ([tests/macos/ci/install-check.sh](../tests/macos/ci/install-check.sh)): where the files go, their
   modes and owners, the choices selected by default and changed, the scripts before and after the
   files, and the receipts.
+
+Signing is checked the same way. `ctest -R sign.pkg` signs the plug-in package with
+[rcodesign](signing.md#macos-packages) and throwaway certificates, in one build and step by step, and
+reads the signatures back (when rcodesign is installed: CI downloads it). In the workflow, Linux
+builds the plug-in package signed ([tests/macos/ci/sign-pkgs.sh](../tests/macos/ci/sign-pkgs.sh)):
+with the Developer ID certificates of the repository's secrets, notarized when the notary key is
+there too, else with self-signed certificates; and ad hoc. On macOS, `pkgutil --check-signature`
+and `spctl` check the `.pkg` (Gatekeeper accepts only a notarized one), and `codesign` checks the
+bundles that `installer` installs: the hardened runtime, and the certificate or the ad hoc signature
+([tests/macos/ci/signature-check.sh](../tests/macos/ci/signature-check.sh)).
 
 ## Diagnostics
 
