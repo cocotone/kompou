@@ -1,6 +1,6 @@
 # Practices
 
-A practice says how one kind of product is installed on Windows. It covers where each part goes,
+A practice says how one kind of product is installed on Windows or on macOS. It covers where each part goes,
 what the code depends on and what a build should be checked for, with the source of every fact.
 Each practice is one JSON file in the format `kompou-practice/1`
 ([practice.schema.json](practice.schema.json)). This page is the format; how to use practices is in
@@ -9,6 +9,7 @@ Each practice is one JSON file in the format `kompou-practice/1`
 | Practice | For |
 | -------- | --- |
 | [audio-plugin.json](audio-plugin.json) | audio plug-ins: VST3, CLAP, AAX and LV2 on Windows (Audio Unit is described as macOS-only) |
+| [audio-plugin-macos.json](audio-plugin-macos.json) | audio plug-ins: VST3, Audio Unit, CLAP, AAX and LV2 on macOS, built as a `.pkg` or `.dmg` |
 
 Kompou turns a practice and the user's answers to its `parameters` into a definition
 (`installer.ts`): `kompou init --practice <id>` ([docs/cli.md](../docs/cli.md#init-from-a-practice))
@@ -63,12 +64,12 @@ files of this folder.
 | --- | ---------- |
 | `sources` | the documentation the facts come from, each with the date it was last read (`checkedOn`). Only the owner of the format or of the platform is a source: its SDK documentation and developer pages, not other companies' pages. `public` documentation can be read by anyone. `restricted` is an SDK whose documentation is for registered developers only. Its `note` says how to get it, and every fact from it tells the reader to look the fact up in the SDK. |
 | `facts` | one statement each, in English and Japanese, with its source. Everything else in the file refers to facts by id, so every rule can be traced to a page. |
-| `parameters` | what the user answers: names (used in folder names, made safe with `folderNames`), one choice, several choices, or a `folder`. A `folder` is a folder that only a restricted SDK documents. The user looks it up there and enters it. It has no default and no example, so the practice never gives a folder without a source. A parameter with `target` is asked only when that target is chosen. A `note` (en and ja) is shown with the question: what to know before answering, such as a value with a limit. |
+| `parameters` | what the user answers: names (used in folder names, made safe with `folderNames`), one choice, several choices, or a `folder`. A `folder` is a folder that only a restricted SDK documents. The user looks it up there and enters it, as a path of the practice's platform (`C:\Program Files\Common Files\...`, `/Library/Application Support/...`). It has no default and no example, so the practice never gives a folder without a source. A parameter with `target` is asked only when that target is chosen. A `note` (en and ja) is shown with the question: what to know before answering, such as a value with a limit. |
 | `scopes` | facts about installing per machine or per user. |
-| `targets` | the kinds of artifacts. Each has the artifact's shape (a `bundle` folder installed as a whole, or one `file`), the architecture folders inside a bundle, and where it goes for each scope. That is a standard folder of `msi.d.ts` and the folders below it, or a `folder` parameter (`{ "parameter": "aaxFolder" }`). A target with `"supported": false` is described but cannot be installed by a Windows Installer package. |
+| `targets` | the kinds of artifacts. Each has its `platform`, the artifact's shape (a `bundle` folder installed as a whole, or one `file`), the architecture folders inside a bundle, and where it goes for each scope. That is a standard folder of `msi.d.ts` (a `StandardDirectory`, or a `MacFolder` for macOS) and the folders below it, or a `folder` parameter (`{ "parameter": "aaxFolder" }`). The supported targets of a practice are all for one platform, which is the practice's: `windows` makes a definition for a `.msi`, `macos` one for `--target pkg` and `dmg`. A target with `"supported": false` is described but cannot be installed by the package of that platform (Audio Unit in a practice for Windows). |
 | `content` | data that goes with the targets, such as presets, and where an installer puts it. |
 | `dependencies` | runtimes the code needs. A practice names a knowledge file (for example [extras/vcredist](../extras/vcredist/knowledge/vcredist.json)) and the strategies from it that suit this kind of product and those that do not. |
-| `product` | the name and the manufacturer of a definition made from the practice, with placeholders of name parameters (`"${plugin}"`). Optional: without it, the definition says `My Product` and `My Company`. |
+| `product` | the name and the manufacturer of a definition made from the practice, with placeholders of name parameters (`"${plugin}"`). Optional: without it, the definition says `My Product` and `My Company`. A practice for macOS also gives `identifier`, the definition's `macos.pkg.identifier` (`"${identifier}"`, a name parameter the user answers with a reverse-DNS name). |
 | `checks` | what a build is checked for. Each check has a kind from a fixed set (`bundleLayout`, `singleFile`, `fileAt`, `fileNotAt`, `peMachine`, `peImports`) or is `manual`, a reminder that cannot be checked from the files. |
 
 A parameter's values say what it is for: a choice or choices among the `targets` chooses the targets
@@ -85,7 +86,10 @@ schema cannot:
 
 - every fact, source and target that the file refers to exists, and each one is used;
 - every placeholder names a parameter;
-- every parent folder is a `StandardDirectory` of `types/msi.d.ts`;
+- the supported targets are for one platform, `windows` or `macos`, and a practice for macOS gives
+  `product.identifier`;
+- every parent folder is a `StandardDirectory` of `types/msi.d.ts`, or in a practice for macOS a
+  `MacFolder` (and not one for packages per machine only in a location per user);
 - a folder given by a parameter is a `folder` parameter of that target, whose source is restricted and
   whose title says to look the folder up in the SDK;
 - the strategies of a dependency exist in its knowledge file;
@@ -94,6 +98,6 @@ schema cannot:
 The tests `practices.check` (Windows) and `practices.check` (porting, macOS and Linux) run it.
 
 Read every source again before a release, correct the facts that changed, and update the source's
-`checkedOn` and the practice's `checkedOn`. In `audio-plugin.json`, the AAX folder is `restricted`.
+`checkedOn` and the practice's `checkedOn`. In `audio-plugin.json` and `audio-plugin-macos.json`, the AAX folder is `restricted`.
 Avid documents it in the AAX SDK, which only registered developers can read. The practice gives no
 folder: the user enters it (`aaxFolder`) after looking it up in the SDK.

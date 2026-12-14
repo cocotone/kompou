@@ -1,0 +1,128 @@
+# `kompou init --practice audio-plugin-macos`: a definition for the macOS targets, per machine and per user,
+# type-checked (when NODE and TSC are given) and built as a .pkg with the bundles of tests/macos/plugin. Then each
+# format is a package of its own with its bundle in the folder the practice gives (read back by bsdtar where there is
+# one), the AAX folder the user entered is the parent of the AAX bundle, and the package per user has no factory
+# presets. A Windows path for the AAX folder and an identifier that is not reverse DNS stop init with exit code 2.
+#
+#   cmake -DKOMPOU=<kompou> -DPRACTICE=<practices/audio-plugin-macos.json> -DPLUGIN=<tests/macos/plugin> -DWORK=<dir>
+#         [-DNODE=<node> -DTSC=<tsc.js>] [-DBSDTAR=<bsdtar>] -P PracticeMacos.cmake
+cmake_minimum_required(VERSION 3.25)
+
+file(REMOVE_RECURSE "${WORK}")
+file(MAKE_DIRECTORY "${WORK}")
+set(ENV{SOURCE_DATE_EPOCH} 1700000000)
+
+function(run)
+    execute_process(COMMAND ${ARGN} RESULT_VARIABLE rc OUTPUT_VARIABLE out ERROR_VARIABLE err)
+    if(NOT rc EQUAL 0)
+        string(REPLACE ";" " " command "${ARGN}")
+        message(FATAL_ERROR "${command}: exit code ${rc}\n${out}${err}")
+    endif()
+endfunction()
+
+function(expect text regex what)
+    if(NOT text MATCHES "${regex}")
+        message(FATAL_ERROR "${what}: no match for ${regex} in\n${text}")
+    endif()
+endfunction()
+
+function(list_archive archive out)
+    execute_process(COMMAND "${BSDTAR}" -tvf "${archive}" RESULT_VARIABLE rc OUTPUT_VARIABLE list ERROR_VARIABLE err)
+    if(NOT rc EQUAL 0)
+        message(FATAL_ERROR "bsdtar cannot read ${archive}:\n${err}")
+    endif()
+    set(${out} "${list}" PARENT_SCOPE)
+endfunction()
+
+set(aax "/Library/Application Support/Avid/Audio/Plug-Ins")
+foreach(scope perMachine perUser)
+    set(dir "${WORK}/${scope}")
+    if(scope STREQUAL "perMachine")
+        set(formats vst3,au,clap,aax,lv2)
+    else()
+        set(formats vst3,au,clap,lv2)  # AAX is installed per machine only
+    endif()
+    run("${KOMPOU}" init "${dir}" --practice "${PRACTICE}" --set "vendor=Kompou tests" --set "plugin=Test Plug-in"
+        --set identifier=com.example.kompou.practice --set formats=${formats} --set scope=${scope} "--set" "aaxFolder=${aax}")
+    file(READ "${dir}/installer.ts" ts)
+    expect("${ts}" "kompou build installer\\.ts --target pkg" "${scope}: how to build it")
+    expect("${ts}" "macos: {\n    pkg: { identifier: \"com\\.example\\.kompou\\.practice\" }" "${scope}: macos.pkg.identifier")
+    # The bundles of the build: stand-ins with universal Mach-O files (tests/macos/plugin).
+    foreach(format vst3 component clap aaxplugin)
+        set(from "${PLUGIN}/Unit.${format}")
+        if(NOT EXISTS "${from}")
+            set(from "${PLUGIN}/Unit.vst3")
+        endif()
+        file(COPY "${from}/" DESTINATION "${dir}/build/Test Plug-in.${format}")
+    endforeach()
+    file(WRITE "${dir}/build/Test Plug-in.lv2/manifest.ttl" "@prefix lv2: <http://lv2plug.in/ns/lv2core#> .\n")
+    file(WRITE "${dir}/build/presets/Init.vstpreset" "preset")
+    # The factory presets: the folder of them, given at the top of installer.ts.
+    string(REPLACE "const FACTORY_PRESETS: string | undefined = undefined;" "const FACTORY_PRESETS: string | undefined = \"build/presets\";"
+           ts "${ts}")
+    file(WRITE "${dir}/installer.ts" "${ts}")
+    if(NODE AND TSC)
+        run("${NODE}" "${TSC}" -p "${dir}")
+    endif()
+    run("${KOMPOU}" build "${dir}/installer.ts" --target pkg -o "${dir}/out.pkg")
+
+    if(NOT BSDTAR)
+        continue()
+    endif()
+    file(MAKE_DIRECTORY "${dir}/x")
+    run("${BSDTAR}" -xf "${dir}/out.pkg" -C "${dir}/x")
+    file(READ "${dir}/x/Distribution" distribution)
+    set(bundles Vst3:VST3/Test\ Plug-in.vst3 Au:Components/Test\ Plug-in.component Clap:CLAP/Test\ Plug-in.clap)
+    if(scope STREQUAL "perMachine")
+        expect("${distribution}" "enable_localSystem=\"true\"" "perMachine: the whole computer")
+        list(APPEND bundles "Aax:../../Application Support/Avid/Audio/Plug-Ins/Test Plug-in.aaxplugin")
+    else()
+        expect("${distribution}" "enable_currentUserHome=\"true\" enable_localSystem=\"false\"" "perUser: the home folder")
+        if(EXISTS "${dir}/x/Aax.pkg")
+            message(FATAL_ERROR "perUser: an AAX package")
+        endif()
+    endif()
+    foreach(entry IN LISTS bundles)
+        string(FIND "${entry}" ":" colon)
+        string(SUBSTRING "${entry}" 0 ${colon} feature)
+        math(EXPR colon "${colon} + 1")
+        string(SUBSTRING "${entry}" ${colon} -1 bundle)
+        string(TOLOWER "${feature}" lower)
+        expect("${distribution}" "<pkg-ref id=\"com\\.example\\.kompou\\.practice\\.${lower}\"" "${scope}: the package of ${feature}")
+        list_archive("${dir}/x/${feature}.pkg/Payload" payload)
+        # ./Library/Audio/Plug-Ins/<bundle>, with "../.." going up from Plug-Ins for AAX.
+        set(path "./Library/Audio/Plug-Ins/${bundle}")
+        string(REPLACE "/Audio/Plug-Ins/../../" "/" path "${path}")
+        string(REPLACE "." "\\." path "${path}")
+        expect("${payload}" "-rwxr-xr-x +[^\n]* ${path}/Contents/MacOS/Unit\n" "${scope}: ${feature}")
+        expect("${payload}" "-rw-r--r-- +[^\n]* ${path}/Contents/Info\\.plist\n" "${scope}: ${feature}")
+    endforeach()
+    list_archive("${dir}/x/Lv2.pkg/Payload" payload)
+    expect("${payload}" " \\./Library/Audio/Plug-Ins/LV2/Test Plug-in\\.lv2/manifest\\.ttl\n" "${scope}: LV2")
+    list_archive("${dir}/x/Vst3.pkg/Payload" payload)
+    if(scope STREQUAL "perMachine")
+        expect("${payload}" " \\./Library/Audio/Presets/Kompou tests/Test Plug-in/Init\\.vstpreset\n" "perMachine: the factory presets")
+    elseif(payload MATCHES "Presets")
+        message(FATAL_ERROR "perUser: factory presets in the package\n${payload}")
+    endif()
+endforeach()
+
+# What init refuses: a Windows path for the AAX folder, an identifier that is not reverse DNS.
+foreach(case "aaxFolder=C:\\Program Files\\Common Files\\Avid|below a folder of macOS"
+             "identifier=myplugin|is not a reverse-DNS name")
+    string(REPLACE "|" ";" case "${case}")
+    list(GET case 0 set)
+    list(GET case 1 regex)
+    set(args --set "vendor=V" --set "plugin=P" --set identifier=com.example.p --set formats=vst3,aax "--set" "aaxFolder=${aax}")
+    list(APPEND args --set "${set}")
+    execute_process(COMMAND "${KOMPOU}" init "${WORK}/refused" --practice "${PRACTICE}" ${args}
+                    RESULT_VARIABLE rc ERROR_VARIABLE err OUTPUT_QUIET)
+    if(NOT rc EQUAL 2)
+        message(FATAL_ERROR "init --set ${set}: exit code ${rc}, not 2\n${err}")
+    endif()
+    expect("${err}" "${regex}" "init --set ${set}")
+endforeach()
+if(EXISTS "${WORK}/refused/installer.ts")
+    message(FATAL_ERROR "init wrote installer.ts for refused answers")
+endif()
+message(STATUS "practice-macos: ok")

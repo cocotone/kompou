@@ -1,0 +1,526 @@
+{
+  "$schema": "practice.schema.json",
+  "format": "kompou-practice/1",
+  "id": "audio-plugin-macos",
+  "title": {
+    "en": "Audio plug-ins for macOS (VST3, Audio Unit, CLAP, AAX, LV2)",
+    "ja": "macOS 向けオーディオプラグイン（VST3・Audio Unit・CLAP・AAX・LV2）"
+  },
+  "summary": {
+    "en": "Each format goes to the folder its hosts scan, as one feature (a package and a choice of the installer). Every format is a bundle (a folder) installed as a whole, with a universal binary for Apple silicon and Intel Macs. /Library is for all users of the Mac, ~/Library for one. The AAX folder is documented in the AAX SDK only, so the user enters it. Factory VST3 presets go to the shared preset folder. Sign and notarize the bundles and the package: Kompou does it with --signing.",
+    "ja": "形式ごとに 1 つの機能（インストーラーのパッケージと選択肢）として、ホストが探すフォルダーに入れる。どの形式もバンドル（フォルダー）で、まるごと入れる。中身は Apple シリコンと Intel の Mac 向けのユニバーサルバイナリ。/Library は Mac の全ユーザー向け、~/Library は 1 人のユーザー向け。AAX のフォルダーは AAX SDK にしか書かれていないので、利用者が入力する。VST3 のファクトリープリセットは共有のプリセットフォルダーに入れる。バンドルとパッケージは署名して公証する（Kompou では --signing で行う）。"
+  },
+  "checkedOn": "2026-12-15",
+  "product": {
+    "name": "${plugin}",
+    "manufacturer": "${vendor}",
+    "identifier": "${identifier}"
+  },
+  "sources": {
+    "vst3-locations": {
+      "url": "https://steinbergmedia.github.io/vst3_dev_portal/pages/Technical+Documentation/Locations+Format/Plugin+Locations.html",
+      "checkedOn": "2026-12-15",
+      "kind": "public"
+    },
+    "vst3-format": {
+      "url": "https://steinbergmedia.github.io/vst3_dev_portal/pages/Technical+Documentation/Locations+Format/Plugin+Format.html",
+      "checkedOn": "2026-12-15",
+      "kind": "public"
+    },
+    "vst3-presets": {
+      "url": "https://steinbergmedia.github.io/vst3_dev_portal/pages/Technical+Documentation/Locations+Format/Preset+Locations.html",
+      "checkedOn": "2026-12-15",
+      "kind": "public"
+    },
+    "vst3-moduleinfo": {
+      "url": "https://steinbergmedia.github.io/vst3_dev_portal/pages/Technical+Documentation/VST+Module+Architecture/ModuleInfo-JSON.html",
+      "checkedOn": "2026-12-15",
+      "kind": "public"
+    },
+    "clap-entry": {
+      "url": "https://github.com/free-audio/clap/blob/main/include/clap/entry.h",
+      "checkedOn": "2026-12-15",
+      "kind": "public"
+    },
+    "lv2-locations": {
+      "url": "https://lv2plug.in/pages/filesystem-hierarchy-standard.html",
+      "checkedOn": "2026-12-15",
+      "kind": "public"
+    },
+    "lv2-bundle": {
+      "url": "https://lv2plug.in/pages/bundle-definition.html",
+      "checkedOn": "2026-12-15",
+      "kind": "public"
+    },
+    "au-folders": {
+      "url": "https://developer.apple.com/library/archive/documentation/MusicAudio/Conceptual/AudioUnitProgrammingGuide/AudioUnitDevelopmentFundamentals/AudioUnitDevelopmentFundamentals.html",
+      "checkedOn": "2026-12-15",
+      "kind": "public"
+    },
+    "apple-bundle": {
+      "url": "https://developer.apple.com/documentation/bundleresources/placing-content-in-a-bundle",
+      "checkedOn": "2026-12-15",
+      "kind": "public"
+    },
+    "apple-universal": {
+      "url": "https://developer.apple.com/documentation/apple-silicon/building-a-universal-macos-binary",
+      "checkedOn": "2026-12-15",
+      "kind": "public"
+    },
+    "apple-notarization": {
+      "url": "https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution",
+      "checkedOn": "2026-12-15",
+      "kind": "public"
+    },
+    "aax-overview": {
+      "url": "https://developer.avid.com/aax/",
+      "checkedOn": "2026-12-15",
+      "kind": "public"
+    },
+    "aax-sdk": {
+      "url": "https://developer.avid.com/aax/",
+      "checkedOn": "2026-12-15",
+      "kind": "restricted",
+      "note": "The AAX SDK and its documentation are for developers registered with Avid; the page in url says how to get them."
+    }
+  },
+  "parameters": {
+    "vendor": {
+      "type": "name",
+      "title": {
+        "en": "Company, as the plug-in reports it",
+        "ja": "会社名（プラグインが報告する名前）"
+      },
+      "example": "My Company"
+    },
+    "plugin": {
+      "type": "name",
+      "title": {
+        "en": "Plug-in name (the name of its bundles)",
+        "ja": "プラグイン名（バンドルの名前）"
+      },
+      "example": "My Plug-in"
+    },
+    "identifier": {
+      "type": "name",
+      "title": {
+        "en": "Package identifier (reverse DNS)",
+        "ja": "パッケージの識別子（逆 DNS 形式）"
+      },
+      "example": "com.mycompany.myplugin",
+      "note": {
+        "en": "Two or more parts of letters, digits and -, separated by dots. Never change it after a release: macOS keeps the receipts of the installed packages under it.",
+        "ja": "英字・数字・- からなる 2 つ以上の部分を . でつなぐ。リリースの後は変えない。macOS はインストールしたパッケージのレシートをこの名前で残す。"
+      }
+    },
+    "formats": {
+      "type": "choices",
+      "title": {
+        "en": "Formats",
+        "ja": "形式"
+      },
+      "values": [
+        "vst3",
+        "au",
+        "clap",
+        "aax",
+        "lv2"
+      ],
+      "default": [
+        "vst3",
+        "au",
+        "clap"
+      ]
+    },
+    "scope": {
+      "type": "choice",
+      "title": {
+        "en": "Installed for",
+        "ja": "インストールの対象"
+      },
+      "values": [
+        "perMachine",
+        "perUser"
+      ],
+      "default": "perMachine"
+    },
+    "aaxFolder": {
+      "type": "folder",
+      "title": {
+        "en": "Folder of AAX plug-ins, as the AAX SDK documentation gives it",
+        "ja": "AAX プラグインのフォルダー（AAX SDK のドキュメントにあるもの）"
+      },
+      "source": "aax-sdk",
+      "target": "aax"
+    }
+  },
+  "scopes": {
+    "perMachine": {
+      "facts": [
+        "mac-all-users"
+      ]
+    },
+    "perUser": {
+      "facts": [
+        "mac-one-user"
+      ]
+    }
+  },
+  "folderNames": {
+    "replace": "\"\\*?/:<>|",
+    "with": "_",
+    "source": "vst3-presets"
+  },
+  "targets": {
+    "vst3": {
+      "title": "VST3",
+      "supported": true,
+      "platform": "macos",
+      "artifact": {
+        "kind": "bundle",
+        "name": "${plugin}.vst3",
+        "optional": [
+          "Contents/Resources/moduleinfo.json",
+          "Contents/PkgInfo"
+        ]
+      },
+      "install": {
+        "perMachine": {
+          "parent": "MacVST3Folder",
+          "path": []
+        },
+        "perUser": {
+          "parent": "MacVST3Folder",
+          "path": []
+        }
+      },
+      "facts": [
+        "vst3-folders",
+        "vst3-bundle",
+        "vst3-moduleinfo"
+      ]
+    },
+    "au": {
+      "title": "Audio Unit",
+      "supported": true,
+      "platform": "macos",
+      "artifact": {
+        "kind": "bundle",
+        "name": "${plugin}.component"
+      },
+      "install": {
+        "perMachine": {
+          "parent": "MacComponentsFolder",
+          "path": []
+        },
+        "perUser": {
+          "parent": "MacComponentsFolder",
+          "path": []
+        }
+      },
+      "facts": [
+        "au-folders",
+        "au-bundle",
+        "au-registry"
+      ]
+    },
+    "clap": {
+      "title": "CLAP",
+      "supported": true,
+      "platform": "macos",
+      "artifact": {
+        "kind": "bundle",
+        "name": "${plugin}.clap"
+      },
+      "install": {
+        "perMachine": {
+          "parent": "MacCLAPFolder",
+          "path": []
+        },
+        "perUser": {
+          "parent": "MacCLAPFolder",
+          "path": []
+        }
+      },
+      "facts": [
+        "clap-folders",
+        "clap-bundle"
+      ]
+    },
+    "aax": {
+      "title": "AAX",
+      "supported": true,
+      "platform": "macos",
+      "artifact": {
+        "kind": "bundle",
+        "name": "${plugin}.aaxplugin"
+      },
+      "install": {
+        "perMachine": {
+          "parameter": "aaxFolder"
+        }
+      },
+      "requires": [
+        "aax-signing"
+      ],
+      "facts": [
+        "aax-folder",
+        "aax-per-machine"
+      ]
+    },
+    "lv2": {
+      "title": "LV2",
+      "supported": true,
+      "platform": "macos",
+      "artifact": {
+        "kind": "bundle",
+        "name": "${plugin}.lv2"
+      },
+      "install": {
+        "perMachine": {
+          "parent": "MacAudioPlugInsFolder",
+          "path": [
+            "LV2"
+          ]
+        },
+        "perUser": {
+          "parent": "MacAudioPlugInsFolder",
+          "path": [
+            "LV2"
+          ]
+        }
+      },
+      "facts": [
+        "lv2-folders",
+        "lv2-bundle"
+      ]
+    }
+  },
+  "content": {
+    "factoryPresets": {
+      "title": {
+        "en": "Factory presets",
+        "ja": "ファクトリープリセット"
+      },
+      "for": [
+        "vst3"
+      ],
+      "install": {
+        "perMachine": {
+          "parent": "MacAudioPresetsFolder",
+          "path": [
+            "${vendor}",
+            "${plugin}"
+          ]
+        }
+      },
+      "facts": [
+        "vst3-presets",
+        "vst3-preset-names"
+      ]
+    }
+  },
+  "facts": [
+    {
+      "id": "vst3-folders",
+      "source": "vst3-locations",
+      "en": "On macOS, hosts look for VST3 plug-ins in ~/Library/Audio/Plug-ins/VST3 (this user, first), /Library/Audio/Plug-ins/VST3 (all users), /Network/Library/Audio/Plug-ins/VST3 and the application's Contents/VST3, scanning each recursively. The first plug-in found for a processor UID is used.",
+      "ja": "macOS では、ホストは VST3 プラグインを ~/Library/Audio/Plug-ins/VST3（このユーザー、最初）、/Library/Audio/Plug-ins/VST3（全ユーザー）、/Network/Library/Audio/Plug-ins/VST3、アプリケーションの Contents/VST3 で、それぞれ再帰的に探す。同じプロセッサー UID では最初に見つけたものを使う。"
+    },
+    {
+      "id": "vst3-bundle",
+      "source": "vst3-format",
+      "en": "On macOS a VST3 plug-in is a standard bundle, MyPlugin.vst3: Contents/MacOS holds its universal binary (Mach-O), Contents/Info.plist its property list, Contents/Resources its resources, and Contents/PkgInfo (optional) the type and creator codes.",
+      "ja": "macOS では VST3 プラグインは標準のバンドル MyPlugin.vst3。Contents/MacOS にユニバーサルバイナリ（Mach-O）、Contents/Info.plist にプロパティリスト、Contents/Resources にリソース、Contents/PkgInfo（任意）にタイプとクリエーターのコードがある。"
+    },
+    {
+      "id": "vst3-moduleinfo",
+      "source": "vst3-moduleinfo",
+      "en": "moduleinfo.json (JSON5) describes the module's classes. To be compliant with code signing on macOS it is in Contents/Resources since VST SDK 3.7.8; from 3.7.5 to 3.7.7 it was in Contents.",
+      "ja": "moduleinfo.json（JSON5）はモジュールのクラスを説明する。macOS のコード署名に従うため、VST SDK 3.7.8 から Contents/Resources にある。3.7.5〜3.7.7 では Contents にあった。"
+    },
+    {
+      "id": "vst3-presets",
+      "source": "vst3-presets",
+      "en": "Preset folders on macOS, first to last: ~/Library/Audio/Presets/<company>/<plug-in> (the user's own, writable), /Library/Audio/Presets/<company>/<plug-in> (factory, shared by the computer), the same below /Network, and the host's folder. Factory presets installed by the plug-in's installer go to the shared folder; there is no folder for factory presets of one user, so a package per user installs none.",
+      "ja": "macOS のプリセットのフォルダー（優先順）: ~/Library/Audio/Presets/<会社>/<プラグイン>（ユーザー自身のもの、書き込み可）、/Library/Audio/Presets/<会社>/<プラグイン>（ファクトリー、コンピューターで共有）、/Network の下の同じフォルダー、ホストのフォルダー。プラグインのインストーラーが入れるファクトリープリセットは共有のフォルダーに入れる。1 人のユーザー向けのファクトリープリセットのフォルダーはないので、ユーザーごとのパッケージでは入れない。"
+    },
+    {
+      "id": "vst3-preset-names",
+      "source": "vst3-presets",
+      "en": "In the company and plug-in folder names, each of the characters \"\\*?/:<>| is replaced with _.",
+      "ja": "会社とプラグインのフォルダー名では、\"\\*?/:<>| の各文字を _ にする。"
+    },
+    {
+      "id": "au-folders",
+      "source": "au-folders",
+      "en": "Audio Units are .component bundles in /Library/Audio/Plug-Ins/Components (for all users of the computer) or ~/Library/Audio/Plug-Ins/Components (for the owner of the home folder only). /System/Library/Components is reserved for Apple.",
+      "ja": "Audio Unit は .component のバンドルで、/Library/Audio/Plug-Ins/Components（コンピューターの全ユーザー用）か ~/Library/Audio/Plug-Ins/Components（ホームフォルダーの持ち主だけ用）に置く。/System/Library/Components は Apple 用。"
+    },
+    {
+      "id": "au-bundle",
+      "source": "au-folders",
+      "en": "An Audio Unit bundle has its executable in Contents/MacOS and its Info.plist in Contents, with the bundle identifier (reverse DNS) and the name of the executable; a custom view goes in Contents/Resources.",
+      "ja": "Audio Unit のバンドルは、実行ファイルを Contents/MacOS に、Info.plist を Contents に持つ。Info.plist にはバンドル識別子（逆 DNS 形式）と実行ファイルの名前がある。カスタムビューは Contents/Resources に入れる。"
+    },
+    {
+      "id": "au-registry",
+      "source": "au-folders",
+      "en": "The system keeps a cached registry of the Audio Units in these folders and refreshes it at start-up, at log-in and whenever the modification time of a Components folder changes: installing into the folder is enough.",
+      "ja": "システムはこれらのフォルダーの Audio Unit の登録をキャッシュし、起動時、ログイン時、Components フォルダーの更新日時が変わったときに更新する。フォルダーに入れれば足りる。"
+    },
+    {
+      "id": "clap-folders",
+      "source": "clap-entry",
+      "en": "On macOS, hosts look for CLAP plug-ins in /Library/Audio/Plug-Ins/CLAP and ~/Library/Audio/Plug-Ins/CLAP, recursively, and in the folders of the CLAP_PATH environment variable (separated by : as PATH is).",
+      "ja": "macOS では、ホストは CLAP プラグインを /Library/Audio/Plug-Ins/CLAP と ~/Library/Audio/Plug-Ins/CLAP で再帰的に探し、環境変数 CLAP_PATH のフォルダー（PATH と同じく : 区切り）も探す。"
+    },
+    {
+      "id": "clap-bundle",
+      "source": "clap-entry",
+      "en": "On macOS a .clap is a bundle: the host passes the path of the bundle to the plug-in's entry (on Windows and Linux, of the library).",
+      "ja": "macOS では .clap はバンドルで、ホストはプラグインのエントリーにバンドルのパスを渡す（Windows と Linux ではライブラリのパス）。"
+    },
+    {
+      "id": "lv2-folders",
+      "source": "lv2-locations",
+      "en": "On macOS, hosts look for LV2 bundles (named like foo.lv2) in ~/Library/Audio/Plug-Ins/LV2 (this user) and /Library/Audio/Plug-Ins/LV2 (all users), and in the folders of LV2_PATH (separated by :).",
+      "ja": "macOS では、ホストは LV2 のバンドル（foo.lv2 のような名前）を ~/Library/Audio/Plug-Ins/LV2（このユーザー）と /Library/Audio/Plug-Ins/LV2（全ユーザー）、および LV2_PATH のフォルダー（: 区切り）で探す。"
+    },
+    {
+      "id": "lv2-bundle",
+      "source": "lv2-bundle",
+      "en": "An LV2 bundle is a folder with manifest.ttl (Turtle) at its top. Put each plug-in, and each set of presets, in its own bundle. Users must be able to rename installed bundles: nothing may give a bundle's name long-term significance.",
+      "ja": "LV2 のバンドルは最上位に manifest.ttl（Turtle）を持つフォルダー。プラグインごと、プリセットのまとまりごとに別のバンドルにする。ユーザーはインストールしたバンドルの名前を変えられなければならず、バンドルの名前に長く意味を持たせてはならない。"
+    },
+    {
+      "id": "aax-folder",
+      "source": "aax-sdk",
+      "en": "Pro Tools loads AAX plug-ins from a folder that Avid documents in the AAX SDK, whose documentation is not public. This practice gives no folder: look it up in the AAX SDK and enter it (aaxFolder).",
+      "ja": "Pro Tools が AAX プラグインを読み込むフォルダーは、Avid が AAX SDK に書いていて、そのドキュメントは公開されていない。このプラクティスはフォルダーを示さない。AAX SDK で調べて入力する（aaxFolder）。"
+    },
+    {
+      "id": "aax-per-machine",
+      "source": "aax-sdk",
+      "en": "This practice installs AAX plug-ins for all users only. Whether Pro Tools also loads plug-ins from a folder of one user is in the AAX SDK: look it up there before offering a package per user.",
+      "ja": "このプラクティスは AAX プラグインを全ユーザー向けにだけ入れる。Pro Tools が 1 人のユーザーのフォルダーからも読み込むかは AAX SDK に書かれている。ユーザーごとのパッケージにする前に SDK で確かめる。"
+    },
+    {
+      "id": "aax-signing",
+      "source": "aax-overview",
+      "en": "Before it can run in shipping versions of Pro Tools, an AAX plug-in must be signed with tools that PACE provides (they need an iLok); the unsigned plug-in can be tested in Pro Tools Developer. Kompou installs the files as they are, so sign the .aaxplugin before the build.",
+      "ja": "製品版の Pro Tools で動かすには、AAX プラグインを PACE が提供するツール（iLok が要る）で署名しなければならない。署名していないプラグインは Pro Tools Developer で試せる。Kompou はファイルをそのまま入れるので、.aaxplugin はビルドの前に署名する。"
+    },
+    {
+      "id": "bundle-layout",
+      "source": "apple-bundle",
+      "en": "In a macOS bundle the main executable goes in Contents/MacOS and Info.plist in Contents. Content in the wrong place may cause code-signing problems; a script is not code and goes with the resources.",
+      "ja": "macOS のバンドルでは、メインの実行ファイルは Contents/MacOS に、Info.plist は Contents に置く。間違った場所に置くとコード署名で問題が起きることがある。スクリプトはコードではなく、リソースとして扱う。"
+    },
+    {
+      "id": "universal-binary",
+      "source": "apple-universal",
+      "en": "A universal binary has code for both Apple silicon (arm64) and Intel (x86_64) Macs and runs natively on both. Apple says to make all compiled code universal, plug-ins included; code for x86_64 only runs under Rosetta on Apple silicon.",
+      "ja": "ユニバーサルバイナリは Apple シリコン（arm64）と Intel（x86_64）の両方のコードを持ち、どちらでもネイティブに動く。Apple は、プラグインも含めてコンパイルしたコードをすべてユニバーサルにするよう求めている。x86_64 だけのコードは Apple シリコンでは Rosetta で動く。"
+    },
+    {
+      "id": "notarization",
+      "source": "apple-notarization",
+      "en": "Software distributed with Developer ID must be notarized (macOS 10.15 and later): every executable signed with a Developer ID certificate, with a secure timestamp and the hardened runtime. Apps load a quarantined plug-in only if it is notarized; plug-ins inherit the entitlements of the host. Flat installer packages and disk images can be notarized, and the ticket stapled to them.",
+      "ja": "Developer ID で配るソフトウェアは公証が要る（macOS 10.15 以降）。実行ファイルはすべて Developer ID の証明書で、セキュアなタイムスタンプとハードンドランタイムを付けて署名する。アプリは、隔離属性の付いたプラグインを公証済みの場合にだけ読み込む。プラグインはホストのエンタイトルメントを引き継ぐ。フラットなインストーラーパッケージとディスクイメージは公証でき、チケットを staple できる。"
+    },
+    {
+      "id": "mac-all-users",
+      "source": "au-folders",
+      "en": "The plug-in folders in /Library are for all users of the computer: a package per machine installs there.",
+      "ja": "/Library のプラグインフォルダーは、コンピューターの全ユーザー用。全ユーザー向けのパッケージはそこに入れる。"
+    },
+    {
+      "id": "mac-one-user",
+      "source": "au-folders",
+      "en": "The plug-in folders in ~/Library are for the owner of the home folder only: a package per user installs the same folders below the home folder.",
+      "ja": "~/Library のプラグインフォルダーは、ホームフォルダーの持ち主だけ用。ユーザーごとのパッケージは、同じフォルダーをホームフォルダーの下に入れる。"
+    }
+  ],
+  "checks": [
+    {
+      "id": "bundle-info-plist",
+      "kind": "fileAt",
+      "severity": "error",
+      "targets": [
+        "vst3",
+        "au",
+        "clap"
+      ],
+      "fact": "bundle-layout",
+      "path": "Contents/Info.plist",
+      "en": "The bundle has its Info.plist in Contents.",
+      "ja": "バンドルの Contents に Info.plist がある。"
+    },
+    {
+      "id": "vst3-moduleinfo-place",
+      "kind": "fileNotAt",
+      "severity": "warning",
+      "targets": [
+        "vst3"
+      ],
+      "fact": "vst3-moduleinfo",
+      "path": "Contents/moduleinfo.json",
+      "en": "moduleinfo.json is in Contents/Resources since VST SDK 3.7.8, to be compliant with code signing on macOS: not in Contents.",
+      "ja": "moduleinfo.json は、macOS のコード署名に従うため VST SDK 3.7.8 から Contents/Resources にある。Contents には置かない。"
+    },
+    {
+      "id": "lv2-manifest",
+      "kind": "fileAt",
+      "severity": "error",
+      "targets": [
+        "lv2"
+      ],
+      "fact": "lv2-bundle",
+      "path": "manifest.ttl",
+      "en": "The LV2 bundle has manifest.ttl at its top.",
+      "ja": "LV2 のバンドルの最上位に manifest.ttl がある。"
+    },
+    {
+      "id": "universal",
+      "kind": "manual",
+      "severity": "warning",
+      "targets": [
+        "vst3",
+        "au",
+        "clap",
+        "aax",
+        "lv2"
+      ],
+      "fact": "universal-binary",
+      "en": "Build the code as universal binaries (arm64 and x86_64): lipo -archs lists the architectures of a file.",
+      "ja": "コードはユニバーサルバイナリ（arm64 と x86_64）にビルドする。ファイルのアーキテクチャは lipo -archs で確かめられる。"
+    },
+    {
+      "id": "signed-notarized",
+      "kind": "manual",
+      "severity": "error",
+      "targets": [
+        "vst3",
+        "au",
+        "clap",
+        "aax",
+        "lv2"
+      ],
+      "fact": "notarization",
+      "en": "Sign the bundles and the package with Developer ID and notarize them: kompou build --target pkg --signing signing.json does it (docs/signing.md#macos-packages).",
+      "ja": "バンドルとパッケージを Developer ID で署名し、公証する。kompou build --target pkg --signing signing.json で行える（docs/signing.md#macos-packages）。"
+    },
+    {
+      "id": "aax-signed",
+      "kind": "manual",
+      "severity": "info",
+      "targets": [
+        "aax"
+      ],
+      "fact": "aax-signing",
+      "en": "Sign the .aaxplugin with PACE's tools before the build: Kompou cannot check it.",
+      "ja": ".aaxplugin はビルドの前に PACE のツールで署名する。Kompou では確かめられない。"
+    }
+  ]
+}

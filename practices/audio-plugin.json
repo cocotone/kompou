@@ -476,8 +476,8 @@
     {
       "id": "au-macos",
       "source": "au-folders",
-      "en": "Audio Units are macOS plug-ins: .component bundles in ~/Library/Audio/Plug-Ins/Components (for the owner of the home folder) or /Library/Audio/Plug-Ins/Components (for all users). A Windows Installer package cannot install them: ship them with a macOS installer.",
-      "ja": "Audio Unit は macOS のプラグインで、~/Library/Audio/Plug-Ins/Components（ホームフォルダーの持ち主用）か /Library/Audio/Plug-Ins/Components（全ユーザー用）の .component バンドル。Windows Installer のパッケージでは入れられない。macOS のインストーラーで配る。"
+      "en": "Audio Units are macOS plug-ins: .component bundles in ~/Library/Audio/Plug-Ins/Components (for the owner of the home folder) or /Library/Audio/Plug-Ins/Components (for all users). A Windows Installer package cannot install them: ship them in a macOS installer package (the practice audio-plugin-macos).",
+      "ja": "Audio Unit は macOS のプラグインで、~/Library/Audio/Plug-Ins/Components（ホームフォルダーの持ち主用）か /Library/Audio/Plug-Ins/Components（全ユーザー用）の .component バンドル。Windows Installer のパッケージでは入れられない。macOS のインストーラーパッケージで配る（プラクティス audio-plugin-macos）。"
     },
     {
       "id": "per-machine-rights",

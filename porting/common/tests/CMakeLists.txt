@@ -24,6 +24,12 @@ endif()
 add_test(NAME init.practice
     COMMAND ${CMAKE_COMMAND} -DKOMPOU=$<TARGET_FILE:kompou> "-DPRACTICE=${KOMPOU_ROOT}/practices/audio-plugin.json"
             "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/init-practice" ${_practice_tsc} -P "${KOMPOU_ROOT}/tests/CliPractice.cmake")
+# The same for the practice for macOS (tests/macos/PracticeMacos.cmake): built as a .pkg, read back by bsdtar.
+find_program(KOMPOU_BSDTAR NAMES bsdtar)
+add_test(NAME init.practice-macos
+    COMMAND ${CMAKE_COMMAND} -DKOMPOU=$<TARGET_FILE:kompou> "-DPRACTICE=${KOMPOU_ROOT}/practices/audio-plugin-macos.json"
+            "-DPLUGIN=${KOMPOU_ROOT}/tests/macos/plugin" "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/init-practice-macos" ${_practice_tsc}
+            "-DBSDTAR=${KOMPOU_BSDTAR}" -P "${KOMPOU_ROOT}/tests/macos/PracticeMacos.cmake")
 
 # The Win32 compatibility layer against the behavior of the Windows API.
 add_executable(kompou_winapi_tests winapi_tests.cpp)

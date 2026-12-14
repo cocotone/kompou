@@ -494,6 +494,12 @@ add_test(NAME macos.per-user
          COMMAND ${CMAKE_COMMAND} -DKOMPOU=$<TARGET_FILE:kompou> "-DENTRY=${CMAKE_CURRENT_SOURCE_DIR}/macos/per-user.ts"
                  -DCHECKS=peruser "-DWORK=${_out}/per-user" "-DBSDTAR=${KOMPOU_BSDTAR}"
                  -P "${CMAKE_CURRENT_SOURCE_DIR}/macos/PkgArchive.cmake")
+# `kompou init --practice audio-plugin-macos`: a definition for the macOS targets, built as a .pkg and read back
+# (tests/macos/PracticeMacos.cmake; the porting's tests run it too).
+add_test(NAME init.practice-macos
+         COMMAND ${CMAKE_COMMAND} -DKOMPOU=$<TARGET_FILE:kompou> "-DPRACTICE=${PROJECT_SOURCE_DIR}/practices/audio-plugin-macos.json"
+                 "-DPLUGIN=${CMAKE_CURRENT_SOURCE_DIR}/macos/plugin" "-DWORK=${_out}/init-practice-macos" ${_practice_tsc}
+                 "-DBSDTAR=${KOMPOU_BSDTAR}" -P "${CMAKE_CURRENT_SOURCE_DIR}/macos/PracticeMacos.cmake")
 # SOURCE_DATE_EPOCH that is not a number (KOMPOU4104).
 add_test(NAME macos.source-date-epoch
          COMMAND ${CMAKE_COMMAND} -E env SOURCE_DATE_EPOCH=yesterday
