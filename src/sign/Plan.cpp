@@ -17,6 +17,7 @@ const char* originName(Origin o) {
     switch (o) {
     case Origin::Binary: return "binary";
     case Origin::CaHost: return "cahost";
+    case Origin::Bundle: return "bundle";
     default: return "file";
     }
 }

@@ -15,6 +15,10 @@
 //                  per signature)
 //
 // The custom action host is always signed, replacing any signature: Kompou has just changed it.
+//
+// A macOS package (sign/MacStage.h) has two kinds of candidates: its bundles (folders with
+// Contents/Info.plist: .app, .vst3, .component, .clap, ...), each signed as a whole folder with what it holds,
+// nested bundles included, and its Mach-O files outside bundles.
 #pragma once
 
 #include "core/Diagnostics.h"
@@ -26,8 +30,15 @@
 
 namespace kompou::sign {
 
-enum class Origin { File, Binary, CaHost };
+enum class Origin { File, Binary, CaHost, Bundle };
 const char* originName(Origin o);
+
+/// A file of a bundle (macOS).
+struct BundleFile {
+    std::string path;    // relative to the bundle, with '/': "Contents/MacOS/Synth"
+    std::string source;  // the file on the build machine
+    std::string sha256;
+};
 
 struct Candidate {
     Origin origin = Origin::File;
@@ -50,7 +61,10 @@ struct PlanEntry {
     bool append = false;       // add to existing signatures (alreadySigned: "append")
     // Set by staging and signing (sign/Stage.h).
     std::string staged;        // path of the copy, relative to the staging folder
-    std::string signedSha256;  // content of the signed copy
+    std::string signedSha256;  // content of the signed copy (a bundle: of the list of its files and their SHA-256)
+    // macOS packages
+    std::string installPath;              // where it is installed: "/Library/Audio/Plug-Ins/VST3/Synth.vst3"
+    std::vector<BundleFile> bundleFiles;  // Kind::Bundle: its files (staged: the paths of the copies are not kept)
 };
 
 /// The candidates of a package. `caHost` is the private copy of the CA host DLL ("" when the package has none).

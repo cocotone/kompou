@@ -30,9 +30,11 @@ constexpr const char* kStageFile = "kompou-stage.json";
 
 struct Stage {
     std::string dir;  // absolute
+    std::string target = "msi";  // msi | pkg: what the payload is for
     std::string productName, productVersion;
     ir::Signing policy;          // description resolved (product.name by default)
     bool payloadSigned = false;  // `kompou sign --stage payload` finished and verified
+    bool adHoc = false;          // pkg: the code was signed ad hoc (no Developer ID Application certificate)
     std::vector<PlanEntry> entries;
 };
 
@@ -56,6 +58,9 @@ bool applyStage(ir::Package& pkg, const Stage& stage, std::string& caHost, Diagn
 
 /// Runs signing.json's "verify" command on a signed file (KOMPOU0413). True when there is none.
 bool runVerifyCommand(const Config& config, const std::string& file, const Secrets& secrets, Diagnostics& d, const Log& log);
+
+/// The SHA-256 of a folder's files: of the sorted lines "<relative path>\t<SHA-256 of the file>\n".
+std::string treeSha256(const std::string& dir);
 
 /// The plan for the log, with a heading.
 void logPlan(const Stage& stage, const Log& log);
