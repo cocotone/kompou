@@ -43,7 +43,7 @@ kompou_root_source(core/Process.cpp             LIB REPLACED common/src/core/Pro
 kompou_root_source(ir/FromJson.cpp              LIB AS_IS)
 kompou_root_source(ir/Localization.cpp          LIB AS_IS)
 kompou_root_source(frontend/Frontend.cpp        LIB REPLACED common/src/frontend/Frontend.cpp
-    179b463bde8cb1f8af803a567651e92f548e156cf6285430e9502b6b79e6d622)   # esbuild's names, .reg files, getenv
+    1d1249bacae83caec6263e88fdc7fe79e3e2eaf3687ae293c5371c39549a1715)   # esbuild's names, .reg files, getenv
 kompou_root_source(lint/Lint.cpp                LIB AS_IS)
 kompou_root_source(msi/Schema.cpp               LIB AS_IS)
 kompou_root_source(msi/Tables.cpp               LIB AS_IS)

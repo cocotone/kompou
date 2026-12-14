@@ -450,6 +450,34 @@ foreach(_entry IN LISTS _failing)
   endif()
 endforeach()
 
+# macOS packages (--target pkg / dmg, docs/macos.md). Writing them is not implemented yet: a definition
+# that passes every check of the macOS targets stops with KOMPOU4100, and with no other error.
+foreach(_target pkg dmg)
+  add_test(NAME macos.keys-${_target}
+           COMMAND kompou build "${CMAKE_CURRENT_SOURCE_DIR}/integration/keys-macos.ts" --target ${_target}
+                   -o "${_out}/keys-macos.${_target}")
+  set_tests_properties(macos.keys-${_target} PROPERTIES
+                       PASS_REGULAR_EXPRESSION "checked the definition for a \\.${_target}.*error KOMPOU4100"
+                       FAIL_REGULAR_EXPRESSION "error KOMPOU([0-35-9][0-9][0-9][0-9]|4[02-9][0-9][0-9]|41[1-9][0-9]|410[1-9])")
+endforeach()
+# Definitions that the macOS targets reject, as tests/fail (`// expect: CODE ...`), built with --target pkg.
+file(GLOB _macos_failing "${CMAKE_CURRENT_SOURCE_DIR}/macos/fail/*.ts")
+foreach(_entry IN LISTS _macos_failing)
+  get_filename_component(_stem "${_entry}" NAME_WE)
+  file(STRINGS "${_entry}" _first LIMIT_COUNT 1)
+  string(REGEX REPLACE "^// expect: *" "" _code "${_first}")
+  string(REGEX REPLACE " +" ";" _codes "${_code}")
+  add_test(NAME macos.fail.${_stem} COMMAND kompou build "${_entry}" --target pkg -o "${_out}/macos-fail-${_stem}.pkg")
+  set_tests_properties(macos.fail.${_stem} PROPERTIES WILL_FAIL TRUE)
+  foreach(_one IN LISTS _codes)
+    if(_one STREQUAL "")
+      continue()
+    endif()
+    add_test(NAME macos.fail.${_stem}.${_one} COMMAND kompou build "${_entry}" --target pkg -o "${_out}/macos-fail-${_stem}.pkg")
+    set_tests_properties(macos.fail.${_stem}.${_one} PROPERTIES PASS_REGULAR_EXPRESSION "error ${_one}")
+  endforeach()
+endforeach()
+
 # Definitions that build but must warn; the expected code is on the first line: `// expect: CODE`
 # (or several codes, as for the failing definitions). An ICE code is checked with --validate.
 # Each build writes its definition to ${_out}/ir (see definition-keys below).
@@ -499,6 +527,11 @@ set_tests_properties(cli.json-syntax PROPERTIES PASS_REGULAR_EXPRESSION "error K
 # A .json definition can repeat a key (an id), which a TypeScript object cannot.
 add_test(NAME cli.json-duplicate-key COMMAND kompou build "${_cli}/duplicate-ids.json" -o "${_out}/cli-duplicate.msi")
 set_tests_properties(cli.json-duplicate-key PROPERTIES PASS_REGULAR_EXPRESSION "error KOMPOU0100[^\n]*already contains")
+# --target: an unknown target, and an option of Windows Installer packages with a macOS target.
+add_test(NAME cli.target-unknown COMMAND kompou build "${_minimal}" --target appx -o "${_out}/cli-target.appx")
+set_tests_properties(cli.target-unknown PROPERTIES PASS_REGULAR_EXPRESSION "error KOMPOU0003")
+add_test(NAME cli.target-msi-only COMMAND kompou build "${_minimal}" --target pkg --validate -o "${_out}/cli-target.pkg")
+set_tests_properties(cli.target-msi-only PROPERTIES PASS_REGULAR_EXPRESSION "error KOMPOU0004 at --validate")
 add_test(NAME cli.esbuild-missing COMMAND kompou build "${_minimal}" --esbuild "${_cli}/no-such-esbuild.exe" -o "${_out}/cli-esbuild.msi")
 set_tests_properties(cli.esbuild-missing PROPERTIES PASS_REGULAR_EXPRESSION "error KOMPOU0002")
 add_test(NAME cli.cahost-missing

@@ -2,7 +2,12 @@
 // Installer build reads the section and ignores it, so this definition builds, is validated and is
 // imported again (kompou import) like every integration test. tests/definition-keys.cmake checks that
 // every key the definition reader knows is used by a definition that builds.
-import { defineProduct } from "kompou";
+//
+// The same definition is checked for macOS (`--target pkg` and `--target dmg`, tests/CMakeLists.txt):
+// target() chooses the folder per target.
+import { defineProduct, target } from "kompou";
+
+const mac = target() !== "msi";
 
 export default defineProduct({
   product: {
@@ -12,7 +17,7 @@ export default defineProduct({
     upgradeCode: "{3D8A6C21-5E4F-4B7A-9C02-81F6D3E5A7B4}",
   },
   directories: {
-    INSTALLFOLDER: { parent: "ProgramFiles64Folder", name: "Keys macOS" },
+    INSTALLFOLDER: { parent: mac ? "MacApplicationSupportFolder" : "ProgramFiles64Folder", name: "Keys macOS" },
   },
   features: { Main: { title: "Keys macOS" } },
   components: {

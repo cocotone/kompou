@@ -24,7 +24,7 @@ namespace kompou::cli {
 
 namespace {
 
-const char* kUsage = R"(kompou - build Windows Installer (.msi) packages from TypeScript
+const char* kUsage = R"(kompou - build Windows Installer (.msi) packages from TypeScript (and macOS packages, --target)
 
 usage:
   kompou init [dir] [--force] [--types-only]           scaffold installer.ts, msi.d.ts, tsconfig.json, package.json
@@ -48,7 +48,9 @@ usage:
   kompou --version
 
 build options:
-  -o, --out <file>          output .msi (default: <entry name>.msi next to the entry)
+  -o, --out <file>          output package (default: <entry name>.msi, .pkg or .dmg next to the entry)
+  --target msi|pkg|dmg      what to build: a Windows Installer package (msi, the default), a macOS
+                            installer package (pkg) or a macOS disk image with it (dmg); see docs/macos.md
   --culture <name>[,...]    build for these cultures, e.g. ja-JP or en-US,de-DE (default: from
                             product.language, else en-US); {culture} in paths is replaced
   --strings <dir>           strings files <culture>.json (default: strings/ next to the entry)
@@ -111,8 +113,8 @@ using Args = ParsedArgs;
 
 // Options that take a value; for --dump-tables/--dump-ir the value is optional.
 const std::map<std::string, std::string> kAliases = {{"-o", "--out"}};
-const std::vector<std::string> kValued = {"--out",    "--cub",     "--esbuild", "--cahost",  "--baseline", "--culture",
-                                          "--strings", "--signing", "--staging", "--payload", "--stage"};
+const std::vector<std::string> kValued = {"--out",     "--cub",     "--esbuild", "--cahost",  "--baseline", "--culture",
+                                          "--strings", "--signing", "--staging", "--payload", "--stage",    "--target"};
 const std::vector<std::string> kOptionalValued = {"--dump-tables", "--dump-ir"};
 
 Args parse(const std::vector<std::string>& in, size_t start) {

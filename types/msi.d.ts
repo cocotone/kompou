@@ -1191,6 +1191,14 @@ declare module "kompou" {
   export function env(name: string): string | undefined;
   export function env(name: string, fallback: string): string;
 
+  /**
+   * What this build writes: "msi" (a Windows Installer package, the default), "pkg" (a macOS installer
+   * package) or "dmg" (a macOS disk image with the installer package), from `kompou build --target`.
+   * One definition says per target what to install (docs/macos.md):
+   * `parent: target() === "msi" ? "ProgramFiles64Folder" : "MacApplicationsFolder"`.
+   */
+  export function target(): "msi" | "pkg" | "dmg";
+
   /** kompou version that evaluates the definition. */
   export const version: string;
 

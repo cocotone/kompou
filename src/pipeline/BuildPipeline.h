@@ -2,6 +2,10 @@
 //
 //   installer.ts --frontend--> definition JSON --FromJson--> IR --lint--> MSI back end --> .msi
 //   (+ optional code signing, table dump, baseline upgrade check and ICE validation)
+//                                                                   \--> macOS back end --> .pkg / .dmg
+//
+// The target (`--target`) chooses the back end. The definition sees it through `target()`, so that
+// one installer.ts can say per target what to install.
 //
 // Progress messages ("built ...", "signed ...") go to the log callback; problems go to the
 // diagnostics. Nothing is printed directly.
@@ -10,13 +14,25 @@
 #include "core/Diagnostics.h"
 
 #include <functional>
+#include <optional>
 #include <string>
 
 namespace kompou::pipeline {
 
+/// What `kompou build` writes: a Windows Installer package, a macOS installer package, or a macOS disk
+/// image that carries the installer package.
+enum class Target { Msi, Pkg, Dmg };
+
+/// "msi", "pkg" or "dmg": the value of --target, of target() in a definition, and the file extension.
+const char* targetName(Target t);
+
+/// The target named by --target, or nullopt.
+std::optional<Target> parseTarget(const std::string& name);
+
 struct BuildRequest {
+    Target target = Target::Msi;
     std::string entry;          // installer.ts / .js / .json (absolute or relative to the current folder)
-    std::string outputPath;     // empty = <entry name>.msi next to the entry
+    std::string outputPath;     // empty = <entry name>.<msi|pkg|dmg> next to the entry
     std::string culture;        // "de-DE"; empty = from product.language, else en-US
     std::string stringsDir;     // strings files; empty = strings/ next to the entry
     // "{culture}" in outputPath, dumpTablesPath, dumpIrPath and baselinePath is replaced by the

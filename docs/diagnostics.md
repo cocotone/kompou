@@ -38,6 +38,7 @@ Errors stop the build (exit code 1). Warnings and info messages do not.
 | `KOMPOU2000`–`2099` | table rows (checked against `_Validation`) |
 | `KOMPOU3000`–`3099` | writing the database |
 | `KOMPOU4000`–`4099` | cabinets and files next to the package |
+| `KOMPOU4100`–`4199` | writing macOS packages (`--target pkg`, `--target dmg`) |
 | `KOMPOU5000`–`5099` | ICE validation setup |
 | `KOMPOU6000`–`6099` | upgrade checks (`kompou diff`, `--baseline`) |
 | `KOMPOU7000`–`7099` | `kompou preview` |
@@ -136,6 +137,8 @@ test (or a reason in `tests/diagnostics-untested.txt`).
 | ---- | -------- | ------- |
 | `KOMPOU0001` | error | a pipe to a child process could not be created (out of system resources) |
 | `KOMPOU0002` | error | a program such as esbuild could not be started |
+| `KOMPOU0003` | error | `--target` is not `msi`, `pkg` or `dmg` |
+| `KOMPOU0004` | error | an option of Windows Installer packages (`--validate`, `--signing`, …) with `--target pkg` or `dmg` |
 
 ### Reading the definition (`KOMPOU0100`–`0199`)
 
@@ -463,6 +466,12 @@ keep their codes there: `KOMPOU1011` (a macOS folder is redefined), `KOMPOU1013`
 | `KOMPOU4005` | error | a cabinet could not be written |
 | `KOMPOU4006` | error | the embedded cabinets exceed 2 GB (use `layout: "external"`) |
 | `KOMPOU4007` | error | a cabinet, a file next to the package, or a `--dump-tables` / `--dump-ir` file could not be written |
+
+### Writing macOS packages (`KOMPOU4100`–`4199`)
+
+| Code | Severity | Meaning |
+| ---- | -------- | ------- |
+| `KOMPOU4100` | error | writing a `.pkg` or `.dmg` is not implemented yet (the definition was read and checked for macOS) |
 
 ### ICE validation setup (`KOMPOU5000`–`5099`)
 

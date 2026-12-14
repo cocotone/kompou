@@ -303,6 +303,12 @@
     };
   }
 
+  // What this build writes: "msi" (kompou build, the default), "pkg" or "dmg" (--target). One
+  // definition says per target what to install: parent: target() === "msi" ? "ProgramFiles64Folder" : ...
+  function target() {
+    return __kompou_host_target();
+  }
+
   function env(name, fallback) {
     const v = __kompou_host_env(String(name));
     return v === null || v === undefined ? fallback : v;
@@ -332,6 +338,7 @@
     loc,
     shortcutComponent,
     env,
+    target,
     version: __kompou_host_version(),
   });
 
