@@ -97,7 +97,8 @@ set(_entries ${_samples} ${_integration} ${_cookbook}
     "${PROJECT_SOURCE_DIR}/examples/full/installer.ts"
     "${PROJECT_SOURCE_DIR}/examples/start-menu/installer.ts"
     "${PROJECT_SOURCE_DIR}/examples/multi-folder/installer.ts"
-    "${PROJECT_SOURCE_DIR}/examples/localized/installer.ts")
+    "${PROJECT_SOURCE_DIR}/examples/localized/installer.ts"
+    "${PROJECT_SOURCE_DIR}/examples/audio-plugin/installer.ts")
 foreach(_entry IN LISTS _entries)
   get_filename_component(_stem "${_entry}" NAME_WE)
   get_filename_component(_dir "${_entry}" DIRECTORY)
@@ -494,6 +495,13 @@ add_test(NAME macos.per-user
          COMMAND ${CMAKE_COMMAND} -DKOMPOU=$<TARGET_FILE:kompou> "-DENTRY=${CMAKE_CURRENT_SOURCE_DIR}/macos/per-user.ts"
                  -DCHECKS=peruser "-DWORK=${_out}/per-user" "-DBSDTAR=${KOMPOU_BSDTAR}"
                  -P "${CMAKE_CURRENT_SOURCE_DIR}/macos/PkgArchive.cmake")
+# examples/audio-plugin for macOS: the package (a package per format) and the disk image (build.audio-plugin is the .msi).
+add_test(NAME macos.example-pkg
+         COMMAND kompou build "${PROJECT_SOURCE_DIR}/examples/audio-plugin/installer.ts" --target pkg -o "${_out}/example-audio-plugin.pkg")
+set_tests_properties(macos.example-pkg PROPERTIES PASS_REGULAR_EXPRESSION "built [^\n]*example-audio-plugin\\.pkg \\(3 packages, 8 files\\)")
+add_test(NAME macos.example-dmg
+         COMMAND kompou build "${PROJECT_SOURCE_DIR}/examples/audio-plugin/installer.ts" --target dmg -o "${_out}/example-audio-plugin.dmg")
+set_tests_properties(macos.example-dmg PROPERTIES PASS_REGULAR_EXPRESSION "the volume \"Example Synth\" with Example Synth\\.pkg")
 # `kompou init --practice audio-plugin-macos`: a definition for the macOS targets, built as a .pkg and read back
 # (tests/macos/PracticeMacos.cmake; the porting's tests run it too).
 add_test(NAME init.practice-macos

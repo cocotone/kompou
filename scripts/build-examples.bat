@@ -2,7 +2,8 @@
 rem Builds every package in examples\ with ICE validation into build\examples\, then copies them
 rem to .out\examples\<platform>\ (x64, x86 or arm64, read from each package):
 rem   hello.msi, full.msi, start-menu.msi, multi-folder.msi, ui-<name>.msi (one per examples\ui-showcase\*.ts),
-rem   localized-en-US.msi, localized-ja-JP.msi, localized-de-DE.msi
+rem   localized-en-US.msi, localized-ja-JP.msi, localized-de-DE.msi, audio-plugin.msi;
+rem and the macOS package and disk image of examples\audio-plugin to .out\examples\macos\.
 rem Uses a kompou.exe that is already built, whichever architecture that is: build\<arch>\src\Release\kompou.exe
 rem for an <arch> this PC runs, this PC's own first (ARM64 PC: arm64, x64, x86; x64 PC: x64, x86;
 rem x86 PC: x86). build-cli.bat builds the x64 one, build-release.bat all three. It does not rebuild
@@ -43,6 +44,9 @@ call :build examples\full\installer.ts full
 call :build examples\start-menu\installer.ts start-menu
 call :build examples\multi-folder\installer.ts multi-folder
 call :build examples\localized\installer.ts localized "--culture=en-US,ja-JP,de-DE"
+call :build examples\audio-plugin\installer.ts audio-plugin
+call :mac examples\audio-plugin\installer.ts audio-plugin pkg
+call :mac examples\audio-plugin\installer.ts audio-plugin dmg
 for %%f in (examples\ui-showcase\*.ts) do (
   set "NAME=%%~nf"
   rem Files starting with "_" are shared modules, not packages.
@@ -51,6 +55,7 @@ for %%f in (examples\ui-showcase\*.ts) do (
 
 if exist ".out\examples" rmdir /s /q ".out\examples"
 for %%m in ("%STAGE%\*.msi") do call :copy "%%m"
+if exist "%STAGE%\macos" xcopy /q /i "%STAGE%\macos" ".out\examples\macos" >nul
 
 echo.
 if %FAILED% neq 0 (
@@ -70,6 +75,14 @@ exit /b 0
 echo.
 echo === %~2: %~1
 "%KOMPOU%" build "%~1" -o "%STAGE%\%~2.msi" --validate %~3 || set /a FAILED+=1
+exit /b 0
+
+rem A macOS package (pkg) or disk image (dmg) into %STAGE%\macos\.
+:mac
+echo.
+echo === %~2.%~3: %~1
+if not exist "%STAGE%\macos" mkdir "%STAGE%\macos"
+"%KOMPOU%" build "%~1" --target %~3 -o "%STAGE%\macos\%~2.%~3" || set /a FAILED+=1
 exit /b 0
 
 rem Copies a package to .out\examples\<platform>\. The platform is the first part of the
