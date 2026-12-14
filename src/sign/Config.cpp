@@ -9,6 +9,7 @@
 #include <filesystem>
 #include <fstream>
 #include <set>
+#include <tuple>
 #include <sstream>
 
 namespace fs = std::filesystem;
@@ -201,9 +202,14 @@ const char* signerName(SignerType t) {
     switch (t) {
     case SignerType::Jsign: return "jsign";
     case SignerType::Signtool: return "signtool";
+    case SignerType::Rcodesign: return "rcodesign";
+    case SignerType::Quill: return "quill";
+    case SignerType::Apple: return "apple";
     default: return "command";
     }
 }
+
+bool isAppleSigner(SignerType t) { return t == SignerType::Rcodesign || t == SignerType::Quill || t == SignerType::Apple; }
 
 std::vector<std::string> splitTemplate(const std::string& text) {
     std::vector<std::string> out;
@@ -233,6 +239,102 @@ std::vector<std::string> splitTemplate(const std::string& text) {
     return out;
 }
 
+namespace {
+
+/// developerIdApplication / developerIdInstaller.
+void loadIdentity(Obj& o, const char* key, const Config& c, AppleIdentity& id, Diagnostics& d) {
+    if (!o.has(key)) return;
+    std::string where = o.at(key);
+    auto v = o.get(key);
+    std::string type = v.isObject() && v.hasObjectMember("type") && v["type"].isString() ? std::string(v["type"].getString()) : "";
+    id.present = true;
+    id.type = type;
+    if (type == "pkcs12") {
+        Obj x(v, where, d, {"type", "file", "passwordEnv"});
+        if (x.ok()) {
+            id.file = resolvePath(c.dir, x.str("file", true));
+            id.passwordEnv = x.envName("passwordEnv", true);
+        }
+    } else if (type == "keychain") {
+        Obj x(v, where, d, {"type", "identity", "keychain"});
+        if (x.ok()) {
+            id.identity = x.str("identity", true);
+            id.keychain = resolvePath(c.dir, x.str("keychain"));
+        }
+    } else {
+        d.error("KOMPOU0403", where + ".type", type.empty() ? "the certificate has no \"type\"" : "unknown certificate type '" + type + "'",
+                "Use \"pkcs12\" (a .p12 file, for rcodesign and quill) or \"keychain\" (an identity in a keychain, for apple).");
+        return;
+    }
+    if (!isAppleSigner(c.signer)) {
+        d.error("KOMPOU0403", where, std::string("the ") + signerName(c.signer) + " signer does not use \"" + key + "\"",
+                "Developer ID certificates sign macOS packages: use \"signer\": \"rcodesign\", \"quill\" or \"apple\".");
+    } else if (c.signer == SignerType::Apple && type != "keychain") {
+        d.error("KOMPOU0403", where + ".type", "the apple signer takes identities from a keychain",
+                "Import the .p12 into a keychain (security import) and give \"type\": \"keychain\", \"identity\": \"Developer ID ...\",\n"
+                "or sign with \"signer\": \"rcodesign\", which reads .p12 files.");
+    } else if (c.signer != SignerType::Apple && type != "pkcs12") {
+        d.error("KOMPOU0403", where + ".type", std::string(signerName(c.signer)) + " reads the certificate from a .p12 file",
+                "Give \"type\": \"pkcs12\", \"file\" and \"passwordEnv\", or use \"signer\": \"apple\" for a keychain.");
+    }
+}
+
+/// The keys of the macOS signers: rcodesign, quill, the certificates and notarization.
+void loadApple(Obj& o, Config& c, Diagnostics& d) {
+    const bool apple = isAppleSigner(c.signer);
+    const std::tuple<const char*, SignerType, std::string*> tools[] = {{"rcodesign", SignerType::Rcodesign, &c.rcodesign},
+                                                                       {"quill", SignerType::Quill, &c.quill}};
+    for (auto& [key, type, target] : tools) {
+        if (!o.has(key)) continue;
+        Obj x(o.get(key), o.at(key), d, {"path"});
+        if (x.ok()) *target = resolveProgram(c.dir, x.str("path"));
+        if (c.signer != type)
+            d.error("KOMPOU0403", o.at(key), std::string("\"") + key + "\" is for \"signer\": \"" + key + "\"",
+                    std::string("Remove it, or set \"signer\": \"") + key + "\".");
+    }
+    loadIdentity(o, "developerIdApplication", c, c.developerIdApplication, d);
+    loadIdentity(o, "developerIdInstaller", c, c.developerIdInstaller, d);
+    if (c.signer == SignerType::Quill && c.developerIdInstaller.present)
+        d.error("KOMPOU0403", o.at("developerIdInstaller"), "quill does not sign installer packages",
+                "quill signs Mach-O files only. Use \"signer\": \"rcodesign\" (or \"apple\" on a Mac) to sign the .pkg too.");
+
+    if (!o.has("notarization")) return;
+    auto& n = c.notarization;
+    n.present = true;
+    Obj x(o.get("notarization"), o.at("notarization"), d, {"issuer", "keyId", "keyFile", "keychainProfile", "maxWaitSeconds"});
+    if (!x.ok()) return;
+    n.keychainProfile = x.str("keychainProfile");
+    bool key = x.has("issuer") || x.has("keyId") || x.has("keyFile");
+    if (!n.keychainProfile.empty() && key)
+        d.error("KOMPOU0403", o.at("notarization"), "give either an API key or \"keychainProfile\", not both", "Remove one of them.");
+    if (n.keychainProfile.empty()) {
+        n.issuer = x.str("issuer", true);
+        n.keyId = x.str("keyId", true);
+        n.keyFile = resolvePath(c.dir, x.str("keyFile", true));
+    } else if (c.signer != SignerType::Apple) {
+        d.error("KOMPOU0403", x.at("keychainProfile"), "\"keychainProfile\" is for the apple signer (notarytool)",
+                "Give the App Store Connect API key: \"issuer\", \"keyId\" and \"keyFile\" (the .p8 file).");
+    }
+    n.maxWaitSeconds = x.integer("maxWaitSeconds", 1800, 60, 86400);
+    if (!apple) {
+        d.error("KOMPOU0403", o.at("notarization"), std::string("the ") + signerName(c.signer) + " signer does not notarize",
+                "Notarization is for macOS packages: use \"signer\": \"rcodesign\" or \"apple\".");
+        return;
+    }
+    if (c.signer == SignerType::Quill)
+        d.error("KOMPOU0403", o.at("notarization"), "quill cannot notarize a .pkg, since it cannot sign one",
+                "Use \"signer\": \"rcodesign\" (or \"apple\" on a Mac).");
+    else if (!c.developerIdApplication.present || !c.developerIdInstaller.present)
+        d.error("KOMPOU0403", o.at("notarization"), "notarization needs both Developer ID certificates",
+                "Apple notarizes only a .pkg signed with \"developerIdInstaller\" whose code is signed with\n"
+                "\"developerIdApplication\". Add the missing one, or remove \"notarization\" for a build that is not notarized.");
+    if (c.timestamp.none)
+        d.error("KOMPOU0403", o.at("notarization"), "notarization needs timestamps, but \"timestamp\" is \"none\"",
+                "Remove \"timestamp\" (Apple's server is used) or give a server.");
+}
+
+} // namespace
+
 bool loadConfig(const std::string& path, Config& c, Diagnostics& d) {
     size_t before = d.count(Severity::Error);
     std::error_code ec;
@@ -256,19 +358,29 @@ bool loadConfig(const std::string& path, Config& c, Diagnostics& d) {
         d.error("KOMPOU0400", path, std::string("signing.json is not valid JSON: ") + e.what(), "Fix the JSON syntax.");
         return false;
     }
-    Obj o(root, "signing.json", d, {"signer", "jsign", "signtool", "command", "keystore", "timestamp", "verify"});
+    Obj o(root, "signing.json", d,
+          {"signer", "jsign", "signtool", "command", "keystore", "timestamp", "verify", "rcodesign", "quill", "developerIdApplication",
+           "developerIdInstaller", "notarization"});
     if (!o.ok()) return false;
 
     std::string signer = o.str("signer", true);
     if (signer == "jsign") c.signer = SignerType::Jsign;
     else if (signer == "signtool") c.signer = SignerType::Signtool;
     else if (signer == "command") c.signer = SignerType::Command;
+    else if (signer == "rcodesign") c.signer = SignerType::Rcodesign;
+    else if (signer == "quill") c.signer = SignerType::Quill;
+    else if (signer == "apple") c.signer = SignerType::Apple;
     else if (!signer.empty())
-        d.error("KOMPOU0403", "signing.json.signer", "unknown signer '" + signer + "'", "Use \"jsign\", \"signtool\" or \"command\".");
+        d.error("KOMPOU0403", "signing.json.signer", "unknown signer '" + signer + "'",
+                "Use \"jsign\", \"signtool\" or \"command\" (Windows Installer packages), or \"rcodesign\", \"quill\" or\n"
+                "\"apple\" (macOS packages).");
+    const bool apple = isAppleSigner(c.signer);
 
     // The timestamp first: the command templates are checked against it.
     if (!o.has("timestamp")) {
-        d.error("KOMPOU0404", "signing.json.timestamp", "no timestamp servers are configured",
+        // Apple's signers use Apple's timestamp server unless told otherwise.
+        if (!apple)
+            d.error("KOMPOU0404", "signing.json.timestamp", "no timestamp servers are configured",
                 "Add \"timestamp\": { \"urls\": [\"<RFC 3161 server>\"] }. Without a timestamp a signature stops being\n"
                 "valid when the certificate expires. For test builds only, write \"timestamp\": \"none\".");
     } else if (o.get("timestamp").isString()) {
@@ -378,7 +490,7 @@ bool loadConfig(const std::string& path, Config& c, Diagnostics& d) {
     }
 
     // Which keystores each signer can use.
-    if (c.signer != SignerType::Command && !c.hasKeystore)
+    if (c.signer != SignerType::Command && !apple && !c.hasKeystore)
         d.error("KOMPOU0403", "signing.json.keystore", std::string("the ") + signerName(c.signer) + " signer needs \"keystore\"",
                 "Add \"keystore\": { \"type\": \"pkcs12\", ... } (see docs/signing.md).");
     if (c.hasKeystore) {
@@ -402,10 +514,15 @@ bool loadConfig(const std::string& path, Config& c, Diagnostics& d) {
         if (c.signer == SignerType::Command)
             d.error("KOMPOU0403", "signing.json.keystore", "the command signer does not use \"keystore\"",
                     "Remove it: the command itself knows its key (pass secrets with {env:NAME} or let the tool read them).");
+        if (apple)
+            d.error("KOMPOU0403", "signing.json.keystore", std::string("the ") + signerName(c.signer) + " signer does not use \"keystore\"",
+                    "Give the certificates in \"developerIdApplication\" (code) and \"developerIdInstaller\" (the .pkg).");
     }
     if (c.signer == SignerType::Jsign && c.jsignJar.empty() && c.jsignExecutable.empty()) {
         if (auto env = getEnvironment("KOMPOU_JSIGN_JAR"); env && !env->empty()) c.jsignJar = *env;
     }
+
+    loadApple(o, c, d);
 
     c.verify = o.args("verify");
     if (!c.verify.empty()) {
