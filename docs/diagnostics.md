@@ -38,7 +38,7 @@ Errors stop the build (exit code 1). Warnings and info messages do not.
 | `KOMPOU2000`–`2099` | table rows (checked against `_Validation`) |
 | `KOMPOU3000`–`3099` | writing the database |
 | `KOMPOU4000`–`4099` | cabinets and files next to the package |
-| `KOMPOU4100`–`4199` | writing macOS packages (`--target pkg`, `--target dmg`) |
+| `KOMPOU4100`–`4199` | writing macOS packages (`--target pkg`, `--target dmg`; [macos.md](macos.md)) |
 | `KOMPOU5000`–`5099` | ICE validation setup |
 | `KOMPOU6000`–`6099` | upgrade checks (`kompou diff`, `--baseline`) |
 | `KOMPOU7000`–`7099` | `kompou preview` |
@@ -427,6 +427,9 @@ keep their codes there: `KOMPOU1011` (a macOS folder is redefined), `KOMPOU1013`
 | `KOMPOU1707` | error | `macos.pkg.minimumSystemVersion` is not a macOS version |
 | `KOMPOU1708` | error | a folder of the whole computer (`MacLaunchDaemonsFolder`, `MacUsrLocalBinFolder`) in a per-user package |
 | `KOMPOU1709` | error | a file of `macos.pkg` or `macos.dmg` (a page, a picture, a script) was not found |
+| `KOMPOU1710` | error | two features (or a feature and a script of `macos.pkg`) would have the same package identifier: ids that differ only in case, or `preinstall` / `postinstall` |
+| `KOMPOU1711` | error | a source file is a symbolic link, which a `.pkg` cannot carry yet |
+| `KOMPOU1712` | error | `macos.pkg.preinstall` or `postinstall` has Windows line endings (CR LF) |
 
 ### Table rows (`KOMPOU2000`–`2099`)
 
@@ -471,9 +474,11 @@ keep their codes there: `KOMPOU1011` (a macOS folder is redefined), `KOMPOU1013`
 
 | Code | Severity | Meaning |
 | ---- | -------- | ------- |
-| `KOMPOU4100` | error | writing a `.pkg` or `.dmg` is not implemented yet (the definition was read and checked for macOS) |
+| `KOMPOU4100` | error | writing a `.dmg` is not implemented yet (the definition was read and checked for macOS) |
 | `KOMPOU4101` | error | a file of 4 GiB or more, which a `.pkg` cannot carry |
 | `KOMPOU4102` | error | two files, or a file and a folder, install to the same path in one package |
+| `KOMPOU4103` | error | the `.pkg` could not be written (a source file cannot be read, the output folder is missing or not writable) |
+| `KOMPOU4104` | error | `SOURCE_DATE_EPOCH` is not a number of seconds since 1970 |
 
 ### ICE validation setup (`KOMPOU5000`–`5099`)
 

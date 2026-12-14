@@ -12,7 +12,9 @@
 #include "msi/Lower.h"
 #include "msi/Preview.h"
 #include "msi/Validate.h"
+#include "pkg/Build.h"
 #include "pkg/Check.h"
+#include "pkg/Lower.h"
 #include "sign/Config.h"
 #include "sign/Package.h"
 #include "sign/Signer.h"
@@ -240,11 +242,27 @@ void buildMacos(Evaluated& ev, BuildResult& result, Diagnostics& d, const Log& l
     if (!pkg::check(ev.pkg, targetName(req.target), layout, d) || d.hasErrors()) return;
     log("checked the definition for a ." + std::string(targetName(req.target)) + " (" + std::to_string(layout.components) +
         " components, " + std::to_string(layout.files) + " files)");
-    d.error("KOMPOU4100", "--target", std::string("writing a .") + targetName(req.target) + " is not implemented yet: " + out +
-                " was not written",
-            "Build the Windows Installer package (--target msi, the default) for now. The definition was read and\n"
-            "checked for macOS; writing .pkg and .dmg files comes in a later version.");
-    (void)result;
+    if (req.target == Target::Dmg) {
+        d.error("KOMPOU4100", "--target", "writing a .dmg is not implemented yet: " + out + " was not written",
+                "Build the installer package (--target pkg) for now. The definition was read and checked for macOS;\n"
+                "writing .dmg files comes in a later version.");
+        return;
+    }
+    auto time = pkg::packageTime();
+    if (!time) {
+        d.error("KOMPOU4104", "SOURCE_DATE_EPOCH", "SOURCE_DATE_EPOCH is not a number of seconds since 1970",
+                "Set it to the time of the release as seconds since 1970 (e.g. git log -1 --format=%ct), or unset it.");
+        return;
+    }
+    auto product = pkg::lower(ev.pkg, layout, d);
+    if (d.hasErrors()) return;
+    if (!pkg::build(product, out, *time, d)) return;
+    result.built = true;
+    result.outputPath = out;
+    result.components = layout.components;
+    result.files = layout.files;
+    log("built " + out + " (" + std::to_string(product.packages.size()) + " packages, " + std::to_string(layout.files) +
+        " files)");
 }
 
 /// The Windows Installer package (.msi): lowering, cabinets, signing, upgrade and ICE checks.

@@ -12,6 +12,7 @@
 #include "msi/Sequences.h"
 #include "msi/ShortNames.h"
 #include "pkg/Bom.h"
+#include "pkg/Build.h"
 #include "pkg/Check.h"
 #include "pkg/Cpio.h"
 #include "pkg/Distribution.h"
@@ -1251,6 +1252,74 @@ TEST(pkg_lower_and_xml) {
     pkg::check(twice, "pkg", layout, d2);
     pkg::lower(twice, layout, d2);
     CHECK(hasCode(d2, "KOMPOU4102"));
+}
+
+TEST(pkg_build_product_archive) {
+    auto dir = scratch("pkg");
+    writeBytes(dir / "bin" / "tool", std::string("\xCF\xFA\xED\xFE\x07\x00\x00\x01", 8) + std::string(100, 'm'));
+    writeBytes(dir / "pre.sh", "#!/bin/sh\nexit 0\n");
+    auto json = [&](const std::string& scripts) {
+        return R"({
+      "product": { "name": "Unit", "manufacturer": "Kompou tests", "version": "1.0.0",
+                   "upgradeCode": "{2FA96AF0-60F3-47A9-9B86-62996CE2215B}" },
+      "features": { "Tools": { "title": "Tools" } },
+      "components": { "Tool": { "directory": "MacUsrLocalBinFolder", "feature": "Tools", "file": ")" +
+               (dir / "bin" / "tool").generic_u8string() + R"(" } },
+      "macos": { "pkg": { "identifier": "com.example.unit")" + scripts + R"( } } })";
+    };
+    auto m = macCheck(json(R"(, "preinstall": ")" + (dir / "pre.sh").generic_u8string() + "\""));
+    CHECK(m.ok);
+    ir::Package p;
+    Diagnostics d;
+    ir::packageFromJson(json(R"(, "preinstall": ")" + (dir / "pre.sh").generic_u8string() + "\""), fixtures(), p, d);
+    auto product = pkg::lower(p, m.layout, d);
+    product.generator = "Kompou unit test";  // not the version, which changes
+    auto out = (dir / "unit.pkg").u8string();
+    CHECK(pkg::build(product, out, 1700000000, d));
+    auto first = readBytes(out);
+    CHECK(pkg::build(product, out, 1700000000, d));
+    CHECK(readBytes(out) == first);  // the same bytes every time
+    // ... and on every system: the port runs this test on macOS and Linux. A change of the format
+    // changes the digest; check the package on macOS (installer, pkgutil) before updating it.
+    CHECK_EQ(sha1Hex(first), std::string("cb56a1cb3b1da122e312fc366c7e5d0182cb0b46"));
+    CHECK(!std::filesystem::exists(out + ".partial"));
+    auto tocLength = size_t(be32At(first, 12));
+    auto toc = zlibDecompress(first.substr(28, tocLength));
+    CHECK(toc.has_value());
+    if (toc) {
+        for (auto name : {"<name>Distribution</name>", "<name>preinstall.pkg</name>", "<name>Tools.pkg</name>", "<name>Bom</name>",
+                          "<name>Payload</name>", "<name>Scripts</name>", "<name>PackageInfo</name>"})
+            CHECK(toc->find(name) != std::string::npos);
+    }
+    // An output folder that does not exist (KOMPOU4103).
+    Diagnostics bad;
+    CHECK(!pkg::build(product, (dir / "no-such-folder" / "x.pkg").u8string(), 0, bad));
+    CHECK(hasCode(bad, "KOMPOU4103"));
+
+    // Scripts with CR LF (KOMPOU1712); two packages with one identifier (KOMPOU1710).
+    writeBytes(dir / "crlf.sh", "#!/bin/sh\r\nexit 0\r\n");
+    CHECK(hasCode(macCheck(json(R"(, "postinstall": ")" + (dir / "crlf.sh").generic_u8string() + "\"")).diags, "KOMPOU1712"));
+    auto clash = macCheck(R"({
+      "product": { "name": "Unit", "manufacturer": "Kompou tests", "version": "1.0.0",
+                   "upgradeCode": "{2FA96AF0-60F3-47A9-9B86-62996CE2215B}" },
+      "features": { "Main": {}, "MAIN": {}, "PreInstall": {} },
+      "macos": { "pkg": { "identifier": "com.example.unit", "preinstall": ")" + (dir / "pre.sh").generic_u8string() + R"(" } } })");
+    size_t clashes = 0;
+    for (auto& i : clash.diags.items) clashes += i.code == "KOMPOU1710";
+    CHECK_EQ(clashes, size_t(2));
+    // A source that is a symbolic link (KOMPOU1711), where the system lets a test make one.
+    std::error_code ec;
+    std::filesystem::create_symlink(dir / "bin" / "tool", dir / "link", ec);
+    if (!ec) {
+        auto link = macCheck(R"({
+      "product": { "name": "Unit", "manufacturer": "Kompou tests", "version": "1.0.0",
+                   "upgradeCode": "{2FA96AF0-60F3-47A9-9B86-62996CE2215B}" },
+      "features": { "Tools": {} },
+      "components": { "Tool": { "directory": "MacApplicationsFolder", "feature": "Tools", "file": ")" +
+                             (dir / "link").generic_u8string() + R"(" } },
+      "macos": { "pkg": { "identifier": "com.example.unit" } } })");
+        CHECK(hasCode(link.diags, "KOMPOU1711"));
+    }
 }
 
 } // namespace

@@ -29,6 +29,7 @@ add_library(kompou_lib STATIC
     msi/Import.cpp
     pipeline/BuildPipeline.cpp
     pkg/Bom.cpp
+    pkg/Build.cpp
     pkg/Check.cpp
     pkg/Cpio.cpp
     pkg/Distribution.cpp

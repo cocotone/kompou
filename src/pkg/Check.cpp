@@ -5,7 +5,9 @@
 
 #include <cctype>
 #include <filesystem>
+#include <fstream>
 #include <functional>
+#include <iterator>
 #include <set>
 
 namespace fs = std::filesystem;
@@ -51,6 +53,14 @@ bool isInstallPath(const std::string& p) {
 /// "." is allowed: the directory is its parent.
 bool isFolderName(const std::string& n) {
     return !n.empty() && n != ".." && n.size() <= 255 && n.find('/') == std::string::npos && n.find('\0') == std::string::npos;
+}
+
+/// True when the file has a CR LF line ending (a missing file is reported elsewhere).
+bool hasCrLf(const std::string& path) {
+    if (path.empty()) return false;
+    std::ifstream in(fs::u8path(path), std::ios::binary);
+    std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    return text.find("\r\n") != std::string::npos;
 }
 
 class Checker {
@@ -133,6 +143,12 @@ private:
             {"conclusion", &p.conclusion}, {"background", &p.background}, {"preinstall", &p.preinstall},
             {"postinstall", &p.postinstall}};
         for (auto& [key, path] : files) needFile(*path, p.where + "." + key);
+        const std::pair<const char*, const std::string*> scripts[] = {{"preinstall", &p.preinstall}, {"postinstall", &p.postinstall}};
+        for (auto& [key, path] : scripts)
+            if (hasCrLf(*path))
+                d_.error("KOMPOU1712", p.where + "." + key, *path + " has Windows line endings (CRLF), which the shell of macOS cannot run",
+                         "Save the script with LF line endings. In a Git checkout on Windows, keep them with a line\n"
+                         "such as `macos/scripts/* text eol=lf` in .gitattributes.");
         if (target_ == "dmg") needFile(pkg_.macos.dmg.background, pkg_.macos.dmg.where + ".background");
     }
 
@@ -232,6 +248,18 @@ private:
     void features() {
         std::set<std::string> ids;
         for (auto& f : pkg_.features) ids.insert(f.id);
+        // Package identifiers: "<identifier>.<feature id in lowercase>", and the scripts' packages.
+        std::map<std::string, std::string> packageOf;  // lowercase suffix -> what has it
+        if (!pkg_.macos.pkg.preinstall.empty()) packageOf["preinstall"] = "macos.pkg.preinstall";
+        if (!pkg_.macos.pkg.postinstall.empty()) packageOf["postinstall"] = "macos.pkg.postinstall";
+        for (auto& f : pkg_.features) {
+            std::string suffix = f.id;
+            for (auto& c : suffix) c = char(std::tolower(static_cast<unsigned char>(c)));
+            auto [it, fresh] = packageOf.emplace(suffix, "feature '" + f.id + "'");
+            if (!fresh)
+                d_.error("KOMPOU1710", f.where, "feature '" + f.id + "' and " + it->second + " would both be the package <identifier>." + suffix,
+                         "A feature's package is named after its id in lowercase: rename the feature.");
+        }
         for (auto& f : pkg_.features) {
             if (!f.parent.empty() && !ids.count(f.parent))
                 d_.error("KOMPOU1022", f.where, "parent feature '" + f.parent + "' does not exist", "Use the id of another feature.");
@@ -262,6 +290,9 @@ private:
                 std::error_code ec;
                 if (!fs::is_regular_file(fs::u8path(file.source), ec))
                     d_.error("KOMPOU1043", file.where, "source file not found: " + file.source, "Check the path; it is relative to installer.ts.");
+                else if (fs::is_symlink(fs::u8path(file.source), ec))
+                    d_.error("KOMPOU1711", file.where, file.source + " is a symbolic link, which a ." + target_ + " cannot carry yet",
+                             "Give the file the link points to, or leave it out of the macOS build for now.");
                 if (!file.permissions.empty()) windowsOnly(file.where + ".permissions", "permissions", "Windows permissions, SDDL");
                 if (file.font) windowsOnly(file.where + ".font", "font", "registering a font with Windows");
             }

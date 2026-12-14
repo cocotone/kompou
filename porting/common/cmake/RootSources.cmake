@@ -66,6 +66,7 @@ kompou_root_source(msi/Import.cpp               LIB AS_IS)
 kompou_root_source(pipeline/BuildPipeline.cpp   LIB AS_IS)
 # The macOS packages (--target pkg / dmg): plain C++, no Windows API.
 kompou_root_source(pkg/Bom.cpp                  LIB AS_IS)
+kompou_root_source(pkg/Build.cpp                LIB AS_IS)
 kompou_root_source(pkg/Check.cpp                LIB AS_IS)
 kompou_root_source(pkg/Cpio.cpp                 LIB AS_IS)
 kompou_root_source(pkg/Distribution.cpp         LIB AS_IS)

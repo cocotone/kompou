@@ -450,16 +450,36 @@ foreach(_entry IN LISTS _failing)
   endif()
 endforeach()
 
-# macOS packages (--target pkg / dmg, docs/macos.md). Writing them is not implemented yet: a definition
-# that passes every check of the macOS targets stops with KOMPOU4100, and with no other error.
-foreach(_target pkg dmg)
-  add_test(NAME macos.keys-${_target}
-           COMMAND kompou build "${CMAKE_CURRENT_SOURCE_DIR}/integration/keys-macos.ts" --target ${_target}
-                   -o "${_out}/keys-macos.${_target}")
-  set_tests_properties(macos.keys-${_target} PROPERTIES
-                       PASS_REGULAR_EXPRESSION "checked the definition for a \\.${_target}.*error KOMPOU4100"
-                       FAIL_REGULAR_EXPRESSION "error KOMPOU([0-35-9][0-9][0-9][0-9]|4[02-9][0-9][0-9]|41[1-9][0-9]|410[1-9])")
-endforeach()
+# macOS packages (--target pkg / dmg, docs/macos.md). keys-macos builds as a .pkg with no error. Writing a .dmg
+# is not implemented yet: the definition passes every check of the macOS targets and stops with KOMPOU4100.
+add_test(NAME macos.keys-pkg
+         COMMAND kompou build "${CMAKE_CURRENT_SOURCE_DIR}/integration/keys-macos.ts" --target pkg -o "${_out}/keys-macos.pkg")
+set_tests_properties(macos.keys-pkg PROPERTIES PASS_REGULAR_EXPRESSION "built [^\n]*keys-macos\\.pkg \\(3 packages, 1 files\\)"
+                                               FAIL_REGULAR_EXPRESSION "(error|warning) KOMPOU")
+add_test(NAME macos.keys-dmg
+         COMMAND kompou build "${CMAKE_CURRENT_SOURCE_DIR}/integration/keys-macos.ts" --target dmg -o "${_out}/keys-macos.dmg")
+set_tests_properties(macos.keys-dmg PROPERTIES
+                     PASS_REGULAR_EXPRESSION "checked the definition for a \\.dmg.*error KOMPOU4100"
+                     FAIL_REGULAR_EXPRESSION "error KOMPOU([0-35-9][0-9][0-9][0-9]|4[02-9][0-9][0-9]|41[1-9][0-9]|410[1-9])")
+# The same .pkg from two builds, read back by bsdtar (libarchive; the tar.exe of Windows) where there is one.
+find_program(KOMPOU_BSDTAR NAMES bsdtar)
+if(NOT KOMPOU_BSDTAR AND EXISTS "$ENV{SystemRoot}/System32/tar.exe")
+  file(TO_CMAKE_PATH "$ENV{SystemRoot}/System32/tar.exe" KOMPOU_BSDTAR)
+endif()
+add_test(NAME macos.pkg-archive
+         COMMAND ${CMAKE_COMMAND} -DKOMPOU=$<TARGET_FILE:kompou> "-DENTRY=${CMAKE_CURRENT_SOURCE_DIR}/integration/keys-macos.ts"
+                 -DCHECKS=keys "-DWORK=${_out}/pkg-archive" "-DBSDTAR=${KOMPOU_BSDTAR}"
+                 -P "${CMAKE_CURRENT_SOURCE_DIR}/macos/PkgArchive.cmake")
+# An audio plug-in in three formats (tests/macos/audio-plugin.ts): bundles, executables, a choice per format.
+add_test(NAME macos.audio-plugin
+         COMMAND ${CMAKE_COMMAND} -DKOMPOU=$<TARGET_FILE:kompou> "-DENTRY=${CMAKE_CURRENT_SOURCE_DIR}/macos/audio-plugin.ts"
+                 -DCHECKS=plugin "-DWORK=${_out}/audio-plugin" "-DBSDTAR=${KOMPOU_BSDTAR}"
+                 -P "${CMAKE_CURRENT_SOURCE_DIR}/macos/PkgArchive.cmake")
+# SOURCE_DATE_EPOCH that is not a number (KOMPOU4104).
+add_test(NAME macos.source-date-epoch
+         COMMAND ${CMAKE_COMMAND} -E env SOURCE_DATE_EPOCH=yesterday
+                 $<TARGET_FILE:kompou> build "${CMAKE_CURRENT_SOURCE_DIR}/integration/keys-macos.ts" --target pkg -o "${_out}/sde.pkg")
+set_tests_properties(macos.source-date-epoch PROPERTIES PASS_REGULAR_EXPRESSION "error KOMPOU4104")
 # Definitions that the macOS targets reject, as tests/fail (`// expect: CODE ...`), built with --target pkg.
 file(GLOB _macos_failing "${CMAKE_CURRENT_SOURCE_DIR}/macos/fail/*.ts")
 foreach(_entry IN LISTS _macos_failing)
