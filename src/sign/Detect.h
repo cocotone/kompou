@@ -32,7 +32,7 @@
 
 namespace kompou::sign {
 
-enum class Kind { None, Pe, Script, Msi, Cab, MachO, Bundle, Pkg };
+enum class Kind { None, Pe, Script, Msi, Cab, MachO, Bundle, Pkg, Dmg };
 const char* kindName(Kind k);
 
 struct PeInfo {
@@ -66,7 +66,7 @@ bool isPkcs7SignedData(const std::string& der);
 /// issuer and serial number; the first certificate when the signer is named by key identifier), or "".
 std::string signerCertificate(const std::string& pkcs7);
 
-/// True for the kinds of macOS code and packages (MachO, Bundle, Pkg).
+/// True for the kinds of macOS code, packages and disk images (MachO, Bundle, Pkg, Dmg).
 bool isAppleKind(Kind k);
 
 /// An Apple code signature: none, ad hoc (digests only: the linker's, or `codesign -s -`), or made with a
@@ -93,6 +93,9 @@ std::string bundleExecutable(const std::string& infoPlist, const std::vector<std
 
 /// True when a .pkg (xar) carries a signature in its table of contents.
 bool pkgHasSignature(const std::string& path);
+
+/// The code signature of a disk image (.dmg, UDIF): the SuperBlob that the koly trailer points to.
+AppleSignature dmgSignature(const std::string& path);
 
 /// True when the file of this kind carries a signature. For Apple's kinds that is a certificate's
 /// signature; with `adHocCounts`, an ad hoc one is enough (MachO, Bundle).

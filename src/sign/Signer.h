@@ -78,7 +78,7 @@ public:
     virtual bool sign(const std::vector<std::string>& files, const SignContext& ctx, Diagnostics& d) = 0;
     /// True when Mach-O files and bundles are signed ad hoc (Apple's signers without developerIdApplication).
     virtual bool adHoc() const { return false; }
-    /// Notarizes a signed .pkg: submits it to Apple, waits for the result and staples the ticket to it.
+    /// Notarizes a signed .pkg or .dmg: submits it to Apple, waits for the result and staples the ticket to it.
     /// Fails with KOMPOU0422 (KOMPOU0421 for a signer that cannot notarize).
     virtual bool notarize(const std::string& file, Diagnostics& d);
 };

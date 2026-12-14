@@ -960,8 +960,44 @@ void putBe32(std::string& b, size_t o, uint32_t v) {
     for (size_t i = 0; i < 4; ++i) b[o + i] = char((v >> (24 - 8 * i)) & 0xFF);
 }
 
+/// A code signature: a SuperBlob with a CodeDirectory and a CMS wrapper (empty for ad hoc).
+std::string superBlob(AppleSignature sig) {
+    const std::string cms =
+        sig == AppleSignature::Certificate ? pkcs7({certificate(7, "Apple", "Developer ID Application: Test")}, "Apple", 7) : "";
+    const uint32_t size = 48 + uint32_t(cms.size());
+    std::string b(size, '\0');
+    putBe32(b, 0, 0xFADE0CC0);  // SuperBlob
+    putBe32(b, 4, size);
+    putBe32(b, 8, 2);
+    putBe32(b, 12, 0);  // slot 0: the CodeDirectory
+    putBe32(b, 16, 28);
+    putBe32(b, 20, 0x10000);  // the CMS signature
+    putBe32(b, 24, 40);
+    putBe32(b, 28, 0xFADE0C02);
+    putBe32(b, 32, 12);
+    putBe32(b, 40, 0xFADE0B01);
+    putBe32(b, 44, 8 + uint32_t(cms.size()));
+    b.replace(48, cms.size(), cms);
+    return b;
+}
+
+/// A disk image: data, the code signature unless `sig` is None, and the koly trailer that points to it
+/// (offset at 296, size at 304).
+std::string makeDmg(AppleSignature sig) {
+    std::string b(1024, 'd');
+    std::string koly(512, '\0');
+    koly.replace(0, 4, "koly");
+    if (sig != AppleSignature::None) {
+        std::string blob = superBlob(sig);
+        putBe32(koly, 300, uint32_t(b.size()));
+        putBe32(koly, 308, uint32_t(blob.size()));
+        b += blob;
+    }
+    return b + koly;
+}
+
 /// A thin 64-bit Mach-O (little-endian, MH_BUNDLE) of 0x1000 bytes with an LC_UUID and, unless `sig` is
-/// None, an LC_CODE_SIGNATURE whose SuperBlob has a CodeDirectory and a CMS wrapper (empty for ad hoc).
+/// None, an LC_CODE_SIGNATURE with superBlob(sig).
 std::string makeMachO(AppleSignature sig, char fill = 0) {
     std::string b(0x1000, fill);
     b.replace(0, 0x100, std::string(0x100, '\0'));
@@ -975,25 +1011,12 @@ std::string makeMachO(AppleSignature sig, char fill = 0) {
     put32(b, 36, 24);
     if (!signedCode) return b;
     const uint32_t off = 0x800;
-    const std::string cms =
-        sig == AppleSignature::Certificate ? pkcs7({certificate(7, "Apple", "Developer ID Application: Test")}, "Apple", 7) : "";
-    const uint32_t size = 48 + uint32_t(cms.size());
+    const std::string blob = superBlob(sig);
     put32(b, 56, 0x1D);  // LC_CODE_SIGNATURE
     put32(b, 60, 16);
     put32(b, 64, off);
-    put32(b, 68, size);
-    putBe32(b, off, 0xFADE0CC0);  // SuperBlob
-    putBe32(b, off + 4, size);
-    putBe32(b, off + 8, 2);
-    putBe32(b, off + 12, 0);  // slot 0: the CodeDirectory
-    putBe32(b, off + 16, 28);
-    putBe32(b, off + 20, 0x10000);  // the CMS signature
-    putBe32(b, off + 24, 40);
-    putBe32(b, off + 28, 0xFADE0C02);
-    putBe32(b, off + 32, 12);
-    putBe32(b, off + 40, 0xFADE0B01);
-    putBe32(b, off + 44, 8 + uint32_t(cms.size()));
-    b.replace(off + 48, cms.size(), cms);
+    put32(b, 68, uint32_t(blob.size()));
+    b.replace(off, blob.size(), blob);
     return b;
 }
 
@@ -1102,7 +1125,22 @@ void test_apple_detection() {
     CHECK(!pkgHasSignature(write(dir / "broken.pkg", makeXar(kSignedToc).substr(0, 40))));
     CHECK(!pkgHasSignature(write(dir / "text.pkg", "not a xar archive at all, but long enough")));
 
-    CHECK(isAppleKind(Kind::MachO) && isAppleKind(Kind::Bundle) && isAppleKind(Kind::Pkg));
+    // .dmg: the code signature that the koly trailer points to.
+    auto unsignedDmg = write(dir / "unsigned.dmg", makeDmg(AS::None));
+    auto adhocDmg = write(dir / "adhoc.dmg", makeDmg(AS::AdHoc));
+    auto signedDmg = write(dir / "signed.dmg", makeDmg(AS::Certificate));
+    CHECK(dmgSignature(unsignedDmg) == AS::None);
+    CHECK(dmgSignature(adhocDmg) == AS::AdHoc);
+    CHECK(dmgSignature(signedDmg) == AS::Certificate);
+    CHECK(hasSignature(signedDmg, Kind::Dmg) && !hasSignature(adhocDmg, Kind::Dmg) && hasSignature(adhocDmg, Kind::Dmg, true));
+    std::string pastEnd = makeDmg(AS::Certificate);
+    putBe32(pastEnd, pastEnd.size() - 512 + 308, 0x100000);
+    CHECK(dmgSignature(write(dir / "past-end.dmg", pastEnd)) == AS::None);
+    CHECK(dmgSignature(write(dir / "short.dmg", "koly")) == AS::None);
+    CHECK(dmgSignature(signedPkg) == AS::None);
+
+    CHECK(isAppleKind(Kind::MachO) && isAppleKind(Kind::Bundle) && isAppleKind(Kind::Pkg) && isAppleKind(Kind::Dmg));
+    CHECK_EQ(std::string(kindName(Kind::Dmg)), std::string("dmg"));
     CHECK(!isAppleKind(Kind::Pe) && !isAppleKind(Kind::Msi));
     CHECK_EQ(std::string(kindName(Kind::Bundle)), std::string("bundle"));
 }
@@ -1205,8 +1243,14 @@ void test_apple_config() {
     CHECK(unsupportedKind(s, Kind::MachO).empty() && !unsupportedKind(s, Kind::Pe).empty());
     CHECK(unsupportedKind(s, Kind::Bundle).find("Mach-O files only") != std::string::npos);
     CHECK(!unsupportedKind(s, Kind::Pkg).empty());
+    CHECK(unsupportedKind(s, Kind::Dmg).find("disk images") != std::string::npos);
+    s.signer = SignerType::Rcodesign;
+    CHECK(unsupportedKind(s, Kind::Dmg).empty());
+    s.signer = SignerType::Jsign;
+    CHECK(!unsupportedKind(s, Kind::Dmg).empty());
     s.signer = SignerType::Command;
-    for (auto kind : {Kind::Pe, Kind::Script, Kind::Msi, Kind::Cab, Kind::MachO, Kind::Bundle, Kind::Pkg}) CHECK(unsupportedKind(s, kind).empty());
+    for (auto kind : {Kind::Pe, Kind::Script, Kind::Msi, Kind::Cab, Kind::MachO, Kind::Bundle, Kind::Pkg, Kind::Dmg})
+        CHECK(unsupportedKind(s, kind).empty());
 }
 
 /// The value after `flag` in `args`, or "".
@@ -1279,6 +1323,18 @@ void test_rcodesign_arguments() {
         CHECK_EQ(after(p, "--timestamp-url"), std::string("http://ts2"));
         CHECK_EQ(passwords.back(), std::string("inst-s3cr3t"));
 
+        // The .dmg: the application certificate, no runtime flags.
+        rec.calls.clear();
+        ctx.kind = Kind::Dmg;
+        Diagnostics dd;
+        CHECK(s->sign({"out/plugin.dmg"}, ctx, dd));
+        dump(dd);
+        auto& g = rec.calls.back().args;
+        CHECK(endsWith(after(g, "--p12-file"), "app.p12"));
+        CHECK(!contains(g, "--code-signature-flags") && !contains(g, "--for-notarization"));
+        CHECK_EQ(g.back(), std::string("out/plugin.dmg"));
+        CHECK_EQ(passwords.back(), std::string("s3cr3t-value"));
+
         // Windows files are not rcodesign's.
         ctx.kind = Kind::Pe;
         Diagnostics de;
@@ -1344,6 +1400,11 @@ void test_rcodesign_arguments() {
         Diagnostics dp;
         CHECK(!s->sign({"out/plugin.pkg"}, ctx, dp));
         CHECK(hasCode(dp, "KOMPOU0403"));
+        // Nor a .dmg: it needs the application certificate.
+        ctx.kind = Kind::Dmg;
+        Diagnostics dd;
+        CHECK(!s->sign({"out/plugin.dmg"}, ctx, dd));
+        CHECK(hasMessage(dd, "KOMPOU0403", "Developer ID Application"));
     }
 }
 
@@ -1440,6 +1501,18 @@ void test_quill_and_apple_arguments() {
         CHECK_EQ(read(pkgPath), std::string("signed"));
         CHECK(!fs::exists(fs::u8path(pkgPath + ".signed")));
 
+        // The .dmg: codesign with the application certificate and a timestamp, no hardened runtime.
+        rec.calls.clear();
+        ctx.kind = Kind::Dmg;
+        CHECK(s->sign({"out/plugin.dmg"}, ctx, d));
+        dump(d);
+        CHECK_EQ(rec.calls.size(), size_t(1));
+        CHECK_EQ(rec.calls[0].exe, std::string("codesign"));
+        auto& g = rec.calls[0].args;
+        CHECK(contains(g, "--force") && after(g, "--sign") == "Developer ID Application: T (TEAM)" && !contains(g, "--options"));
+        CHECK(endsWith(after(g, "--keychain"), "build.keychain"));
+        CHECK(contains(g, "--timestamp") && g.back() == "out/plugin.dmg");
+
         rec.calls.clear();
         CHECK(s->notarize(pkgPath, d));
         dump(d);
@@ -1523,6 +1596,7 @@ struct FakeAppleSigner : Signer {
             signedFiles.push_back(f);
             if (ctx.kind == Kind::MachO) write(fs::u8path(f), makeMachO(AppleSignature::Certificate, 'x'));
             if (ctx.kind == Kind::Pkg) write(fs::u8path(f), makeXar(kSignedToc));
+            if (ctx.kind == Kind::Dmg) write(fs::u8path(f), makeDmg(AppleSignature::Certificate));
             if (ctx.kind != Kind::Bundle) continue;
             std::error_code ec;
             for (auto& e : fs::directory_iterator(fs::u8path(f) / "Contents" / "MacOS", ec))
@@ -1746,6 +1820,50 @@ void test_mac_stage() {
     CHECK(anyContains(notarizeLog, "notarizing plugin.pkg"));
     CHECK(macPackageStep(&notarized, pkgFile).find("then its notarization") != std::string::npos);
     CHECK(macPackageStep(nullptr, pkgFile).find("(pkg)") != std::string::npos);
+
+    // A .pkg in a .dmg is signed and not notarized on its own.
+    write(fs::u8path(pkgFile), makeXar("<xar><toc/></xar>"));
+    Diagnostics dinner;
+    std::vector<std::string> innerLog;
+    CHECK(signMacPackage(pkgFile, fake, notarized, secrets, dinner, [&](const std::string& l) { innerLog.push_back(l); }, false));
+    CHECK(pkgHasSignature(pkgFile));
+    CHECK(dinner.items.empty());
+    CHECK(!anyContains(innerLog, "notarizing"));
+
+    // The .dmg: unsigned without the application certificate, signed with it, then notarized.
+    auto dmgFile = write(g_work / "mac-out" / "plugin.dmg", makeDmg(AS::None));
+    Diagnostics dmgNone;
+    CHECK(signDiskImage(dmgFile, fake, noInstaller, secrets, dmgNone, [](const std::string&) {}));
+    CHECK(hasMessage(dmgNone, "KOMPOU0423", "plugin.dmg is not signed"));
+    CHECK(dmgSignature(dmgFile) == AS::None);
+    Config withApplication = withInstaller;
+    withApplication.developerIdApplication.present = true;
+    Diagnostics dmgSigned;
+    CHECK(signDiskImage(dmgFile, fake, withApplication, secrets, dmgSigned, [](const std::string&) {}));
+    CHECK(dmgSignature(dmgFile) == AS::Certificate);
+    CHECK(hasMessage(dmgSigned, "KOMPOU0423", "signed but not notarized"));
+    write(fs::u8path(dmgFile), makeDmg(AS::None));
+    Diagnostics dmgNoop;
+    CHECK(!signDiskImage(dmgFile, noop, withApplication, secrets, dmgNoop, [](const std::string&) {}));
+    CHECK(hasCode(dmgNoop, "KOMPOU0412"));
+    Config dmgQuill = withApplication;
+    dmgQuill.signer = SignerType::Quill;
+    Diagnostics dmgQ;
+    CHECK(!signDiskImage(dmgFile, fake, dmgQuill, secrets, dmgQ, [](const std::string&) {}));
+    CHECK(hasCode(dmgQ, "KOMPOU0421"));
+    Config dmgNotarized = withApplication;
+    dmgNotarized.notarization.present = true;
+    Diagnostics dmgNot;
+    std::vector<std::string> dmgLog;
+    CHECK(!signDiskImage(dmgFile, fake, dmgNotarized, secrets, dmgNot, [&](const std::string& l) { dmgLog.push_back(l); }));
+    CHECK(hasMessage(dmgNot, "KOMPOU0421", "does not notarize"));
+    CHECK(anyContains(dmgLog, "notarizing plugin.dmg"));
+
+    // What --dry-run says of a .dmg build.
+    auto step = macPackageStep(&dmgNotarized, "Synth.pkg", "out/plugin.dmg");
+    CHECK(step.find("Synth.pkg (pkg)") != std::string::npos && step.find("out/plugin.dmg (dmg), then its notarization") != std::string::npos);
+    CHECK(step.find("(pkg), then its notarization") == std::string::npos);
+    CHECK(macPackageStep(&noInstaller, "Synth.pkg", "out/plugin.dmg").find("not signed (no developerIdApplication)") != std::string::npos);
 }
 
 } // namespace

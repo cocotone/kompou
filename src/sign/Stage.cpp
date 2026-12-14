@@ -28,6 +28,7 @@ Kind kindFromName(const std::string& s) {
     if (s == "macho") return Kind::MachO;
     if (s == "bundle") return Kind::Bundle;
     if (s == "pkg") return Kind::Pkg;
+    if (s == "dmg") return Kind::Dmg;
     return Kind::None;
 }
 

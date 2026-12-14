@@ -41,6 +41,20 @@ constexpr uint32_t kSuperBlobMagic = 0xFADE0CC0;
 constexpr uint32_t kBlobWrapperMagic = 0xFADE0B01;
 constexpr uint32_t kCmsSlot = 0x10000;
 
+/// The kind of an embedded code signature (a SuperBlob): Certificate when its CMS slot holds a signature,
+/// AdHoc when the slot is empty or missing.
+AppleSignature superBlobSignature(const std::string& blob) {
+    if (blob.size() < 12 || be32(blob, 0) != kSuperBlobMagic) return AppleSignature::None;
+    uint32_t count = be32(blob, 8);
+    for (uint32_t k = 0; k < count && 12 + 8 * (k + 1) <= blob.size(); ++k) {
+        uint32_t type = be32(blob, 12 + 8 * k), offset = be32(blob, 16 + 8 * k);
+        if (type != kCmsSlot || size_t(offset) + 8 > blob.size()) continue;
+        // An empty wrapper (8 bytes) is what ad hoc signatures carry.
+        if (be32(blob, offset) == kBlobWrapperMagic && be32(blob, offset + 4) > 8) return AppleSignature::Certificate;
+    }
+    return AppleSignature::AdHoc;
+}
+
 /// The signature of one thin Mach-O at `base`; nullopt when it is not a Mach-O.
 std::optional<AppleSignature> sliceSignature(std::ifstream& f, uint64_t base, uint64_t size) {
     std::string h = readAt(f, base, 32);
@@ -62,16 +76,7 @@ std::optional<AppleSignature> sliceSignature(std::ifstream& f, uint64_t base, ui
             uint32_t dataoff = rd(cmds, p + 8), datasize = rd(cmds, p + 12);
             if (uint64_t(dataoff) + datasize > size || datasize < 12) return AppleSignature::None;
             // The blobs are big-endian whatever the order of the Mach-O.
-            std::string blob = readAt(f, base + dataoff, datasize);
-            if (be32(blob, 0) != kSuperBlobMagic) return AppleSignature::None;
-            uint32_t count = be32(blob, 8);
-            for (uint32_t k = 0; k < count && 12 + 8 * (k + 1) <= blob.size(); ++k) {
-                uint32_t type = be32(blob, 12 + 8 * k), offset = be32(blob, 16 + 8 * k);
-                if (type != kCmsSlot) continue;
-                // An empty wrapper (8 bytes) is what ad hoc signatures carry.
-                if (be32(blob, offset) == kBlobWrapperMagic && be32(blob, offset + 4) > 8) return AppleSignature::Certificate;
-            }
-            return AppleSignature::AdHoc;
+            return superBlobSignature(readAt(f, base + dataoff, datasize));
         }
         p += cmdsize;
     }
@@ -87,7 +92,7 @@ std::string readText(const fs::path& p) {
 
 } // namespace
 
-bool isAppleKind(Kind k) { return k == Kind::MachO || k == Kind::Bundle || k == Kind::Pkg; }
+bool isAppleKind(Kind k) { return k == Kind::MachO || k == Kind::Bundle || k == Kind::Pkg || k == Kind::Dmg; }
 
 MachOInfo inspectMachO(const std::string& path) {
     MachOInfo info;
@@ -173,6 +178,20 @@ bool pkgHasSignature(const std::string& path) {
     auto toc = zlibDecompress(readAt(f, headerSize, size_t(compressed)));
     if (!toc) return false;
     return toc->find("<signature ") != std::string::npos || toc->find("<x-signature") != std::string::npos;
+}
+
+AppleSignature dmgSignature(const std::string& path) {
+    std::ifstream f(fs::u8path(path), std::ios::binary);
+    if (!f) return AppleSignature::None;
+    f.seekg(0, std::ios::end);
+    uint64_t size = uint64_t(f.tellg());
+    if (size < 512) return AppleSignature::None;
+    std::string koly = readAt(f, size - 512, 512);
+    if (koly.compare(0, 4, "koly") != 0) return AppleSignature::None;
+    // The code signature of a disk image: its offset and size in the koly trailer (otherwise reserved).
+    uint64_t offset = be64(koly, 296), length = be64(koly, 304);
+    if (length < 12 || length > 16 * 1024 * 1024 || offset + length > size - 512) return AppleSignature::None;
+    return superBlobSignature(readAt(f, offset, size_t(length)));
 }
 
 } // namespace kompou::sign

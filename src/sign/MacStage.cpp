@@ -363,7 +363,7 @@ bool applyMacStage(pkg::Product& product, const std::string& baseDir, const Stag
 }
 
 bool signMacPackage(const std::string& pkgPath, Signer& signer, const Config& config, const Secrets& secrets, Diagnostics& d,
-                    const Log& log) {
+                    const Log& log, bool notarize) {
     std::string name = fs::u8path(pkgPath).filename().u8string();
     if (config.signer != SignerType::Command && !config.developerIdInstaller.present) {
         d.warning("KOMPOU0423", "signing.json.developerIdInstaller", name + " is not signed: there is no Developer ID Installer certificate",
@@ -385,6 +385,7 @@ bool signMacPackage(const std::string& pkgPath, Signer& signer, const Config& co
         return false;
     }
     if (!runVerifyCommand(config, pkgPath, secrets, d, log)) return false;
+    if (!notarize) return true;
     if (!config.notarization.present) {
         d.warning("KOMPOU0423", "signing.json.notarization", name + " is signed but not notarized",
                   "Gatekeeper blocks a downloaded package that Apple has not notarized. Add \"notarization\" to signing.json\n"
@@ -397,11 +398,51 @@ bool signMacPackage(const std::string& pkgPath, Signer& signer, const Config& co
     return true;
 }
 
-std::string macPackageStep(const Config* config, const std::string& pkgPath) {
-    std::string step = "then: the package " + pkgPath + " (pkg)";
-    if (config && config->signer != SignerType::Command && !config->developerIdInstaller.present)
-        return "then: the package " + pkgPath + ", not signed (no developerIdInstaller)";
-    if (config && config->notarization.present) step += ", then its notarization";
+bool signDiskImage(const std::string& dmgPath, Signer& signer, const Config& config, const Secrets& secrets, Diagnostics& d,
+                   const Log& log) {
+    std::string name = fs::u8path(dmgPath).filename().u8string();
+    if (config.signer != SignerType::Command && !config.developerIdApplication.present) {
+        d.warning("KOMPOU0423", "signing.json.developerIdApplication", name + " is not signed: there is no Developer ID Application certificate",
+                  "Gatekeeper blocks an unsigned disk image when it was downloaded. Add \"developerIdApplication\" (and\n"
+                  "\"notarization\") to signing.json for a release.");
+        return true;
+    }
+    if (auto why = unsupportedKind(config, Kind::Dmg); !why.empty()) {
+        d.error("KOMPOU0421", "signing.json.signer", why, "Sign the .dmg with \"signer\": \"rcodesign\" (or \"apple\" on a Mac).");
+        return false;
+    }
+    log("signing " + name + " with " + signer.name());
+    SignContext ctx;
+    ctx.kind = Kind::Dmg;
+    if (!signer.sign({dmgPath}, ctx, d)) return false;
+    if (dmgSignature(dmgPath) == AppleSignature::None) {
+        d.error("KOMPOU0412", dmgPath, name + " is not signed after signing",
+                "The signing tool reported success but the disk image has no signature. Check its output above.");
+        return false;
+    }
+    if (!runVerifyCommand(config, dmgPath, secrets, d, log)) return false;
+    if (!config.notarization.present) {
+        d.warning("KOMPOU0423", "signing.json.notarization", name + " is signed but not notarized",
+                  "Gatekeeper blocks a downloaded disk image that Apple has not notarized. Add \"notarization\" to\n"
+                  "signing.json for a release.");
+        return true;
+    }
+    log("notarizing " + name + " with the package inside (Apple's answer takes a few minutes)");
+    if (!signer.notarize(dmgPath, d)) return false;
+    log("notarized " + name + " and stapled the ticket");
+    return true;
+}
+
+std::string macPackageStep(const Config* config, const std::string& pkgPath, const std::string& dmgPath) {
+    bool signsPkg = !config || config->signer == SignerType::Command || config->developerIdInstaller.present;
+    std::string step = "then: the package " + pkgPath + (signsPkg ? " (pkg)" : ", not signed (no developerIdInstaller)");
+    if (dmgPath.empty()) {
+        if (signsPkg && config && config->notarization.present) step += ", then its notarization";
+        return step;
+    }
+    bool signsDmg = !config || config->signer == SignerType::Command || config->developerIdApplication.present;
+    step += "; then the disk image " + dmgPath + (signsDmg ? " (dmg)" : ", not signed (no developerIdApplication)");
+    if (signsDmg && config && config->notarization.present) step += ", then its notarization";
     return step;
 }
 

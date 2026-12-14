@@ -497,8 +497,14 @@ protected:
     const AppleIdentity& identity(Kind kind) const {
         return kind == Kind::Pkg ? c_.developerIdInstaller : c_.developerIdApplication;
     }
-    /// The .pkg needs the installer certificate: there is no ad hoc signature for it.
+    /// The .pkg needs the installer certificate and the .dmg the application certificate: an ad hoc signature
+    /// of either is of no use.
     bool pkgIdentity(Kind kind, Diagnostics& d) const {
+        if (kind == Kind::Dmg && !c_.developerIdApplication.present) {
+            d.error("KOMPOU0403", "signing.json.developerIdApplication", "a .dmg can only be signed with a Developer ID Application certificate",
+                    "Add \"developerIdApplication\" to signing.json, or build without signing the .dmg.");
+            return false;
+        }
         if (kind != Kind::Pkg || c_.developerIdInstaller.present) return true;
         d.error("KOMPOU0403", "signing.json.developerIdInstaller", "a .pkg can only be signed with a Developer ID Installer certificate",
                 "Add \"developerIdInstaller\" to signing.json, or build without signing the .pkg.");
@@ -531,8 +537,8 @@ protected:
         d.error("KOMPOU0422", "signing.json.notarization",
                 "notarizing " + fs::u8path(file).filename().u8string() + " failed:\n" + secrets_.mask(tail(output)),
                 "Read Apple's answer above; the log of the submission names the files Apple rejected (rcodesign notary-log,\n"
-                "xcrun notarytool log). Apple notarizes a .pkg signed with Developer ID Installer whose code is signed with\n"
-                "Developer ID Application, the hardened runtime and a timestamp.");
+                "xcrun notarytool log). Apple notarizes a .pkg signed with Developer ID Installer (a .dmg: Developer ID\n"
+                "Application) whose code is signed with Developer ID Application, the hardened runtime and a timestamp.");
         return false;
     }
 };
@@ -576,7 +582,7 @@ public:
                 }
                 args.insert(args.end(), {"--p12-file", id.file, "--p12-password-file", pw->path()});
             }
-            if (ctx.kind != Kind::Pkg) {
+            if (ctx.kind != Kind::Pkg && ctx.kind != Kind::Dmg) {
                 // The hardened runtime; --for-notarization also sets it on nested code and checks the certificate.
                 if (c_.notarization.present) args.push_back("--for-notarization");
                 else args.insert(args.end(), {"--code-signature-flags", "runtime"});
@@ -691,6 +697,22 @@ public:
             }
             return true;
         }
+        if (ctx.kind == Kind::Dmg) {
+            // A disk image has no hardened runtime and nothing inside to sign first.
+            std::vector<std::string> args = {"--force", "--sign", id.identity};
+            if (!id.keychain.empty()) args.insert(args.end(), {"--keychain", id.keychain});
+            for (auto& file : files)
+                if (!withTimestamp(
+                        [&](const std::string& url) {
+                            Invocation inv{codesign_, args, {}};
+                            inv.args.push_back(url == "none" ? "--timestamp=none" : url.empty() ? "--timestamp" : "--timestamp=" + url);
+                            inv.args.push_back(file);
+                            return std::vector<Invocation>{inv};
+                        },
+                        true, d))
+                    return false;
+            return true;
+        }
         // Code: each bundle from the inside out (its Mach-O files and nested bundles first), deepest first.
         std::vector<std::string> paths;
         for (auto& file : files) {
@@ -766,8 +788,9 @@ std::string unsupportedKind(const Config& c, Kind kind) {
                          : std::string();
     case SignerType::Command: return {};
     case SignerType::Quill:
-        if (kind == Kind::Bundle || kind == Kind::Pkg)
-            return std::string("quill signs Mach-O files only, not ") + (kind == Kind::Bundle ? "bundles" : "installer packages");
+        if (kind == Kind::Bundle || kind == Kind::Pkg || kind == Kind::Dmg)
+            return std::string("quill signs Mach-O files only, not ") +
+                   (kind == Kind::Bundle ? "bundles" : kind == Kind::Pkg ? "installer packages" : "disk images");
         [[fallthrough]];
     default:
         return appleKind ? std::string() : std::string(signerName(c.signer)) + " signs macOS code and packages; it cannot sign " + kindName(kind) +

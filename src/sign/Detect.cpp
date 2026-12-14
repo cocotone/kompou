@@ -230,6 +230,7 @@ const char* kindName(Kind k) {
     case Kind::MachO: return "macho";
     case Kind::Bundle: return "bundle";
     case Kind::Pkg: return "pkg";
+    case Kind::Dmg: return "dmg";
     default: return "none";
     }
 }
@@ -378,6 +379,7 @@ bool hasSignature(const std::string& path, Kind kind, bool adHocCounts) {
     case Kind::MachO: return enough(inspectMachO(path).signature);
     case Kind::Bundle: return enough(bundleSignature(path));
     case Kind::Pkg: return pkgHasSignature(path);
+    case Kind::Dmg: return enough(dmgSignature(path));
     case Kind::Pe: return inspectPe(path).hasSignature;
     case Kind::Script: return scriptHasSignature(path);
     case Kind::Cab: return !cabinetSignature(path).empty();
