@@ -35,6 +35,7 @@ kompou_root_source(js/QuickJS.cpp               QUICKJS AS_IS)
 
 kompou_root_source(core/Text.cpp                LIB AS_IS)
 kompou_root_source(core/Uuid.cpp                LIB AS_IS)
+kompou_root_source(core/Sha1.cpp                LIB AS_IS)
 kompou_root_source(core/Diagnostics.cpp         LIB AS_IS)
 kompou_root_source(core/Process.cpp             LIB REPLACED common/src/core/Process.cpp
     b132a52c9d56c88c11035757d9b6e2a5de76a378073b36fae5c482cba2cee8b6)   # posix_spawn, PATH search, no shell, environment overrides

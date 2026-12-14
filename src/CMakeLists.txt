@@ -2,6 +2,7 @@
 add_library(kompou_lib STATIC
     core/Text.cpp
     core/Uuid.cpp
+    core/Sha1.cpp
     core/Diagnostics.cpp
     core/Process.cpp
     ir/FromJson.cpp

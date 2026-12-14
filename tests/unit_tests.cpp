@@ -2,6 +2,7 @@
 // parsing and lowering. A tiny self-contained harness keeps the dependency list
 // at choc + QuickJS.
 #include "core/Process.h"
+#include "core/Sha1.h"
 #include "core/Text.h"
 #include "core/Uuid.h"
 #include "ir/FromJson.h"
@@ -74,6 +75,32 @@ TEST(uuid_v5_matches_rfc_vector) {
     auto dns = parseGuid("6ba7b810-9dad-11d1-80b4-00c04fd430c8");
     CHECK(dns.has_value());
     CHECK_EQ(formatGuid(uuidV5(*dns, "python.org")), std::string("{886313E1-3B8A-5372-9B90-0C9AEE199E5D}"));
+}
+
+// ---------------------------------------------------------------------------
+// SHA-1 (core/Sha1, the checksums of the macOS package formats)
+
+TEST(sha1_matches_fips_vectors) {
+    CHECK_EQ(sha1Hex(""), std::string("da39a3ee5e6b4b0d3255bfef95601890afd80709"));
+    CHECK_EQ(sha1Hex("abc"), std::string("a9993e364706816aba3e25717850c26c9cd0d89d"));
+    CHECK_EQ(sha1Hex("abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq"),
+             std::string("84983e441c3bd26ebaae4aa1f95129e5e54670f1"));
+    CHECK_EQ(sha1Hex(std::string(1000000, 'a')), std::string("34aa973cd4c4daa4f61eeb2bdbad27316534016f"));
+    CHECK_EQ(sha1Digest("abc").size(), size_t(20));
+    CHECK_EQ(uint8_t(sha1Digest("abc")[0]), uint8_t(0xa9));
+}
+
+TEST(sha1_in_pieces_equals_at_once) {
+    std::string data;
+    for (int i = 0; i < 1000; ++i) data += char(i * 7 + 3);
+    for (size_t step : {size_t(1), size_t(55), size_t(56), size_t(63), size_t(64), size_t(65), size_t(999)}) {
+        Sha1 h;
+        for (size_t at = 0; at < data.size(); at += step) h.update(data.substr(at, step));
+        CHECK_EQ(h.hex(), sha1Hex(data));
+    }
+    // The same digest as Windows CNG (core/Uuid.h), which the GUIDs use.
+    auto cng = sha1(data);
+    CHECK_EQ(sha1Digest(data), std::string(reinterpret_cast<const char*>(cng.data()), cng.size()));
 }
 
 TEST(uuid_v4_is_random_and_versioned) {
