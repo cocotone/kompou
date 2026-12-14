@@ -218,7 +218,7 @@ that need no sandbox.
 
 ![The GitHub Actions workflows: tests, releases, the GitHub release and the install scripts](images/workflows-map.svg)
 
-Every workflow is started by hand. The test workflows (ci.yml, porting.yml, porting-cross.yml) leave
+Every workflow is started by hand. The test workflows (ci.yml, porting.yml, porting-cross.yml, macos-pkg.yml) leave
 their results as artifacts of the run; the release workflows write to the GitHub release of a tag, which
 the install scripts ([install.md](install.md)) read. The Windows build's two workflows, job by job:
 
@@ -286,6 +286,9 @@ integrity of `package-lock.json` as for the zips.
 [.github/workflows/porting.yml](../.github/workflows/porting.yml) builds and tests the macOS and Linux entries, and
 [.github/workflows/porting-cross.yml](../.github/workflows/porting-cross.yml) compares their packages with those of
 `kompou.exe`. The jobs of the release workflows are in [releasing.md](releasing.md#the-jobs).
+[.github/workflows/macos-pkg.yml](../.github/workflows/macos-pkg.yml) checks the `.pkg` files of `--target pkg`: built on
+Windows and Linux, read by other readers, installed with macOS Installer
+([macos.md](macos.md#how-the-packages-are-checked)).
 
 ![The jobs of porting.yml and porting-cross.yml](images/porting-workflows.svg)
 

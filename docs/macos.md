@@ -5,9 +5,10 @@ installer package (`.pkg`) and the disk image that carries it (`.dmg`) of a prod
 --target pkg` and `--target dmg`.
 
 > **Status.** The macOS targets are being built in stages. `--target pkg` writes an unsigned
-> installer package. It is read back in Kompou's tests (by libarchive, on every system), but
-> installing it with macOS Installer is not tested yet, and it is not signed or notarized: try it on
-> a test machine before shipping it. `--target dmg` checks the definition and stops with
+> installer package. It is read back in Kompou's tests (by libarchive, on every system), and the
+> workflow [macos-pkg.yml](../.github/workflows/macos-pkg.yml) reads it with other readers and
+> installs it with macOS Installer ([How the packages are checked](#how-the-packages-are-checked)).
+> It is not signed or notarized: try it on a test machine before shipping it. `--target dmg` checks the definition and stops with
 > `KOMPOU4100`; writing disk images comes later.
 
 - [Building for macOS](#building-for-macos)
@@ -211,6 +212,25 @@ except for the time written into it: the time of the build, or `SOURCE_DATE_EPOC
 1970) when it is set. Set it, for example to the time of the release commit
 (`git log -1 --format=%ct`), to reproduce a package exactly. The version of Kompou is written into
 each PackageInfo (`generator-version`).
+
+### How the packages are checked
+
+The tests of every build (`ctest -R macos`) build test packages twice, compare them, and read them
+back with libarchive (`bsdtar`). The workflow
+[.github/workflows/macos-pkg.yml](../.github/workflows/macos-pkg.yml), started by hand, goes
+further with the packages of [tests/macos/ci/build-pkgs.sh](../tests/macos/ci/build-pkgs.sh) (the
+key test, an audio plug-in in three formats, a package for one user):
+
+- Windows and Linux build them, and they must be the same bytes.
+- On Linux, [tests/macos/pkg-reader](../tests/macos/pkg-reader/src/main.rs) reads the Distribution,
+  each PackageInfo and Payload with the Rust crate `apple-flat-package`, and the `lsbom` of
+  stuckliste lists each Bom, which must name what its Payload holds. stuckliste is GPL-3.0: the
+  workflow installs and runs it, and Kompou neither contains nor links its code.
+- On macOS, Apple's `pkgutil` expands them and Apple's `lsbom` lists the Boms, and `installer`
+  installs them, for the whole computer and into the home folder
+  ([tests/macos/ci/install-check.sh](../tests/macos/ci/install-check.sh)): where the files go, their
+  modes and owners, the choices selected by default and changed, the scripts before and after the
+  files, and the receipts.
 
 ## Diagnostics
 
