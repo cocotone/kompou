@@ -1,0 +1,13 @@
+[package]
+name = "kompou-pkg-reader"
+version = "0.1.0"
+edition = "2021"
+publish = false
+license = "MIT"
+description = "Reads a .pkg written by kompou with apple-flat-package (CI only, not shipped)"
+
+[dependencies]
+apple-flat-package = "=0.20.0"
+
+[profile.release]
+debug = false
