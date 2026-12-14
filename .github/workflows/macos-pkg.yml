@@ -1,0 +1,191 @@
+name: macOS packages
+
+# The .pkg files of `kompou build --target pkg` (docs/macos.md), checked by readers that are not kompou's and
+# installed by Apple's installer. Nothing here is part of kompou: the tools of these jobs are run, not shipped.
+#
+# - windows: kompou.exe (x64) builds the packages of tests/macos/ci/build-pkgs.sh and runs the unit and
+#   macos.* tests (bsdtar of Windows reads the packages back).
+# - linux: kompou of porting/ (linux-rust) builds the same packages; tests/macos/pkg-reader (apple-flat-package,
+#   MPL-2.0) reads the Distribution, the PackageInfo files and the Payloads, and the lsbom of stuckliste
+#   (stuckliste-cli, GPL-3.0, installed with cargo and run here only, its code neither copied nor linked nor
+#   shipped) lists the Boms, which must name what the Payloads hold (tests/macos/ci/check-boms.sh).
+# - macos: takes the packages of both jobs, which must be the same bytes (a fixed SOURCE_DATE_EPOCH); Apple's
+#   lsbom and pkgutil read them (check-boms.sh again) and installer installs them, for the whole computer and
+#   for the user (tests/macos/ci/install-check.sh): where the files go, their modes and owners, the choices,
+#   the scripts. /var/log/install.log is uploaded when it fails.
+#
+# Runs only when started by hand, as ci.yml: Actions tab -> macOS packages -> Run workflow, or
+# `gh workflow run macos-pkg.yml --ref <branch>`.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    name: windows / build the packages
+    runs-on: windows-latest
+    steps:
+      # The files of the packages as Git has them (LF), so that Windows writes the bytes Linux writes.
+      - name: Check out without CR LF
+        run: git config --global core.autocrlf false
+
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install esbuild
+        run: npm ci
+
+      - name: Configure
+        run: cmake --preset x64
+
+      - name: Build kompou and the unit tests
+        run: cmake --build build/x64 --config Release --target kompou kompou_unit_tests -- -m
+
+      - name: Test (unit, macos.*)
+        run: ctest --test-dir build/x64 -C Release -R "^(unit|macos\.)" --output-on-failure
+
+      - name: Build the packages
+        shell: bash
+        run: sh tests/macos/ci/build-pkgs.sh build/x64/src/Release/kompou.exe build/pkgs
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: pkgs-windows
+          path: build/pkgs/
+
+  linux:
+    name: linux / build and read the packages
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+
+      # As porting.yml: the toolchain of porting/common/rust/rust-toolchain.toml for kompou. kompou-pkg-reader
+      # and stuckliste build with the runner's default toolchain.
+      - name: Rust toolchain
+        working-directory: porting/common/rust
+        run: |
+          rustup toolchain install "$(sed -n 's/^channel *= *"\(.*\)"/\1/p' rust-toolchain.toml)" --profile minimal
+          rustc --version
+          cargo --version
+
+      # GTK and WebKitGTK for kompou-gui, which the linux-rust entry builds too (porting.yml); bsdtar
+      # (libarchive) for check-boms.sh.
+      - name: GTK, WebKitGTK and bsdtar
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends libgtk-3-dev libwebkit2gtk-4.1-dev libarchive-tools
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install esbuild
+        run: npm ci
+
+      - name: Configure
+        run: cmake --preset linux-rust -S porting/linux/rust -DKOMPOU_PORTING_STRICT=ON
+
+      - name: Build kompou
+        run: cmake --build build/linux-rust --parallel --target kompou
+
+      - name: Build the packages
+        run: sh tests/macos/ci/build-pkgs.sh build/linux-rust/kompou build/pkgs
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: pkgs-linux
+          path: build/pkgs/
+
+      # GPL-3.0: run in this job only. Pinned to the version the listings were compared with.
+      - name: lsbom of stuckliste
+        run: cargo install stuckliste-cli --version 0.4.3 --locked --root "$RUNNER_TEMP/stuckliste"
+
+      - name: Build kompou-pkg-reader
+        run: cargo build --release --locked --manifest-path tests/macos/pkg-reader/Cargo.toml --target-dir build/pkg-reader
+
+      - name: Read the packages and compare their Boms with their Payloads
+        run: |
+          for p in keys plugin per-user; do
+            build/pkg-reader/release/kompou-pkg-reader build/pkgs/$p.pkg build/listings/$p
+            sh tests/macos/ci/check-boms.sh "$RUNNER_TEMP/stuckliste/bin/lsbom" build/pkgs/$p.pkg build/listings/$p
+          done
+
+      # What the reader found (the parsed Distribution and PackageInfo files, the Payloads and the Boms as
+      # lsbom lists them), for the macOS job to compare with Apple's lsbom.
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: listings-linux
+          path: build/listings/
+          if-no-files-found: ignore
+
+  macos:
+    name: macos / read and install the packages
+    needs: [windows, linux]
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v7
+        with:
+          name: pkgs-windows
+          path: pkgs/windows
+
+      - uses: actions/download-artifact@v7
+        with:
+          name: pkgs-linux
+          path: pkgs/linux
+
+      - uses: actions/download-artifact@v7
+        with:
+          name: listings-linux
+          path: listings
+
+      - name: macOS version
+        run: sw_vers
+
+      # Windows and Linux wrote the same bytes, and they arrived whole.
+      - name: The same packages from Windows and Linux
+        run: |
+          (cd pkgs/windows && shasum -a 256 -c SHA256SUMS)
+          (cd pkgs/linux && shasum -a 256 -c SHA256SUMS)
+          diff pkgs/windows/SHA256SUMS pkgs/linux/SHA256SUMS
+
+      # Apple's pkgutil expands the packages, Payloads too, and Apple's lsbom lists the Boms of the Windows
+      # packages, which must be the Linux reader's listings of the Payloads.
+      - name: Apple's lsbom and pkgutil
+        if: success() || failure()
+        run: |
+          for p in keys plugin per-user; do
+            sh tests/macos/ci/check-boms.sh /usr/bin/lsbom pkgs/windows/$p.pkg listings/$p
+          done
+
+      - name: Install the packages of Windows
+        if: success() || failure()
+        run: sh tests/macos/ci/install-check.sh pkgs/windows
+
+      - name: Install the packages of Linux
+        if: success() || failure()
+        run: sh tests/macos/ci/install-check.sh pkgs/linux
+
+      - name: Copy the installer log
+        if: failure()
+        run: |
+          mkdir -p logs
+          sudo cp /var/log/install.log logs/
+          sudo chmod 644 logs/install.log
+
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: macos-install-log
+          path: logs/
+          if-no-files-found: ignore
