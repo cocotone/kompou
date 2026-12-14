@@ -6,6 +6,7 @@
 #include "core/Sha1.h"
 #include "core/Text.h"
 #include "core/Uuid.h"
+#include "dmg/Hfs.h"
 #include "ir/FromJson.h"
 #include "ir/Localization.h"
 #include "msi/Lower.h"
@@ -1320,6 +1321,108 @@ TEST(pkg_build_product_archive) {
       "macos": { "pkg": { "identifier": "com.example.unit" } } })");
         CHECK(hasCode(link.diags, "KOMPOU1711"));
     }
+}
+
+uint16_t be16At(const std::string& s, size_t at) { return uint16_t(uint8_t(s[at]) << 8 | uint8_t(s[at + 1])); }
+
+TEST(dmg_hfs_names) {
+    using dmg::hfsName;
+    CHECK(hfsName("Synth.pkg") == u"Synth.pkg");
+    CHECK(hfsName("a:b") == u"a/b");                                  // the Finder's ':' is '/' on HFS+
+    CHECK(hfsName("\xE3\x81\x8C") == std::u16string({0x304B, 0x3099}));  // が: か and the voiced mark
+    CHECK(hfsName("\xC3\x85") == std::u16string({0x0041, 0x030A}));      // Å
+    CHECK(hfsName("\xE1\xB9\xA9") == std::u16string({0x0073, 0x0323, 0x0307}));  // ṩ, fully decomposed
+    CHECK(hfsName("\xED\x95\x9C") == std::u16string({0x1112, 0x1161, 0x11AB}));  // 한 (Hangul)
+    CHECK(hfsName("\xE2\x84\xA6") == std::u16string({0x2126}));          // Ω (U+2126) is not decomposed on HFS+
+    CHECK(hfsName("\xEF\xA4\x80") == std::u16string({0xF900}));          // nor the CJK compatibility ideographs
+    CHECK(hfsName("\xF0\x9F\x8E\xB9") == std::u16string({0xD83C, 0xDFB9}));  // 🎹: a surrogate pair
+    CHECK(hfsName("a\xFF" "b") == std::u16string({u'a', 0xFFFD, u'b'}));
+    CHECK(hfsName("\xC0\xAF") == std::u16string({0xFFFD, 0xFFFD}));       // an overlong form
+    CHECK_EQ(dmg::hfsTime(0), 2082844800u);
+}
+
+TEST(dmg_hfs_volume) {
+    auto dir = scratch("hfs");
+    writeBytes(dir / "back.png", std::string(5000, 'b'));
+    dmg::HfsVolume v;
+    v.name = "Unit \xE3\x82\xAE\xE3\x82\xBF\xE3\x83\xBC";  // Unit ギター
+    v.time = 1700000000;
+    v.items = {{"Unit Synth.pkg", false, 0644, "", std::string(10000, 'p')},
+               {".background", true, 0755, "", "", true},
+               {".background/back.png", false, 0644, (dir / "back.png").u8string()},
+               {"Read Me.txt", false, 0644, "", "hello"},
+               {"empty", false, 0644, "", ""},
+               {".DS_Store", false, 0644, "", "ds", true}};
+    for (int i = 0; i < 300; ++i) v.items.push_back({"many/f" + std::to_string(1000 + i), false, 0644, "", "x"});
+    v.items.push_back({"many", true, 0755});
+    auto ids = dmg::hfsCatalogIds(v);
+    // By path: .DS_Store, .background, .background/back.png, Read Me.txt, Unit Synth.pkg, empty, many, many/...
+    CHECK_EQ(ids[".DS_Store"], 16u);
+    CHECK_EQ(ids[".background"], 17u);
+    CHECK_EQ(ids[".background/back.png"], 18u);
+    CHECK_EQ(ids["Unit Synth.pkg"], 20u);
+    CHECK_EQ(ids["many/f1299"], 22u + 300u);
+    auto out = (dir / "volume.img").u8string();
+    Diagnostics d;
+    CHECK(dmg::writeHfs(v, out, d));
+    auto img = readBytes(out);
+    CHECK_EQ(img.size() % 4096, size_t(0));
+    CHECK_EQ(be16At(img, 1024), 0x4858);  // "HX"
+    CHECK_EQ(be16At(img, 1026), 5);
+    CHECK_EQ(uint64_t(be32At(img, 1024 + 44)) * 4096, uint64_t(img.size()));
+    CHECK(img.substr(1024, 512) == img.substr(img.size() - 1024, 512));  // the alternate volume header
+    CHECK_EQ(be32At(img, 1024 + 32), 305u);  // files
+    CHECK_EQ(be32At(img, 1024 + 36), 2u);    // folders, without the root
+    CHECK_EQ(be32At(img, 1024 + 88), 2u);    // finderInfo[2]: open the root folder
+    // Walk the leaves of the catalog: keys in order, the names decomposed.
+    uint32_t catalogStart = be32At(img, 1024 + 272 + 16);
+    std::string header = img.substr(size_t(catalogStart) * 4096, 4096);
+    CHECK_EQ(int(header[8]), 1);  // a header node
+    CHECK_EQ(uint8_t(header[14 + 37]), 0xBC);  // binary compare
+    uint32_t depth = be16At(header, 14), leafRecords = be32At(header, 14 + 6), nodeNo = be32At(header, 14 + 10);
+    CHECK(depth >= 2);  // 300 files need more than one leaf
+    std::vector<std::pair<uint32_t, std::u16string>> keys;
+    size_t threads = 0;
+    while (nodeNo) {
+        std::string node = img.substr(size_t(catalogStart + nodeNo) * 4096, 4096);
+        CHECK_EQ(int(int8_t(node[8])), -1);
+        for (uint16_t r = 0; r < be16At(node, 10); ++r) {
+            size_t at = be16At(node, 4096 - 2 * (r + 1));
+            uint16_t len = be16At(node, at + 6);
+            std::u16string name;
+            for (uint16_t k = 0; k < len; ++k) name += char16_t(be16At(node, at + 8 + 2 * k));
+            keys.push_back({be32At(node, at + 2), name});
+            uint16_t type = be16At(node, at + 2 + be16At(node, at));
+            threads += type == 3 || type == 4;
+        }
+        nodeNo = be32At(node, 0);
+    }
+    CHECK_EQ(keys.size(), size_t(leafRecords));
+    CHECK_EQ(threads, keys.size() / 2);
+    CHECK(std::is_sorted(keys.begin(), keys.end()));
+    CHECK(keys[0] == std::make_pair(1u, std::u16string(u"Unit \u30AD\u3099\u30BF\u30FC")));  // the root folder, ギ decomposed
+    CHECK(keys[1] == std::make_pair(2u, std::u16string()));  // its thread
+    CHECK(keys[2].second == u".DS_Store" && keys[3].second == u".background");  // binary order: 'D' before 'b'
+    // The same volume, the same bytes.
+    auto again = (dir / "again.img").u8string();
+    CHECK(dmg::writeHfs(v, again, d));
+    CHECK(readBytes(again) == img);
+    // A folder that is not listed.
+    dmg::HfsVolume bad = v;
+    bad.items.push_back({"nowhere/x", false, 0644, "", "x"});
+    bool threw = false;
+    try {
+        dmg::hfsCatalogIds(bad);
+    } catch (const std::invalid_argument&) {
+        threw = true;
+    }
+    CHECK(threw);
+    // A source file that cannot be read.
+    dmg::HfsVolume missing = v;
+    missing.items.push_back({"gone.txt", false, 0644, (dir / "no-such-file.txt").u8string()});
+    Diagnostics dm;
+    CHECK(!dmg::writeHfs(missing, (dir / "missing.img").u8string(), dm));
+    CHECK(hasCode(dm, "KOMPOU4105"));
 }
 
 } // namespace

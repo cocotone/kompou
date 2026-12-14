@@ -36,6 +36,7 @@ add_library(kompou_lib STATIC
     pkg/Folders.cpp
     pkg/Lower.cpp
     pkg/Xar.cpp
+    dmg/Hfs.cpp
     practice/Generate.cpp
     practice/Practices.cpp
     sign/Config.cpp
