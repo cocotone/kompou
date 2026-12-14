@@ -3,16 +3,27 @@ name: macOS packages
 # The .pkg files of `kompou build --target pkg` (docs/macos.md), checked by readers that are not kompou's and
 # installed by Apple's installer. Nothing here is part of kompou: the tools of these jobs are run, not shipped.
 #
-# - windows: kompou.exe (x64) builds the packages of tests/macos/ci/build-pkgs.sh and runs the unit and
-#   macos.* tests (bsdtar of Windows reads the packages back).
+# - windows: kompou.exe (x64) builds the packages of tests/macos/ci/build-pkgs.sh and runs the unit, macos.*
+#   and sign.* tests of macOS packages (bsdtar of Windows reads the packages back; sign.pkg-e2e signs one with
+#   rcodesign and throwaway certificates).
 # - linux: kompou of porting/ (linux-rust) builds the same packages; tests/macos/pkg-reader (apple-flat-package,
 #   MPL-2.0) reads the Distribution, the PackageInfo files and the Payloads, and the lsbom of stuckliste
 #   (stuckliste-cli, GPL-3.0, installed with cargo and run here only, its code neither copied nor linked nor
-#   shipped) lists the Boms, which must name what the Payloads hold (tests/macos/ci/check-boms.sh).
+#   shipped) lists the Boms, which must name what the Payloads hold (tests/macos/ci/check-boms.sh). With
+#   rcodesign (apple-codesign 0.29.0, MPL-2.0, pinned by SHA-256) it builds the plug-in package signed
+#   (tests/macos/ci/sign-pkgs.sh): with the Developer ID certificates of the repository's secrets, and
+#   notarized, when they are set; else with throwaway self-signed certificates. And ad hoc.
 # - macos: takes the packages of both jobs, which must be the same bytes (a fixed SOURCE_DATE_EPOCH); Apple's
 #   lsbom and pkgutil read them (check-boms.sh again) and installer installs them, for the whole computer and
 #   for the user (tests/macos/ci/install-check.sh): where the files go, their modes and owners, the choices,
-#   the scripts. /var/log/install.log is uploaded when it fails.
+#   the scripts. /var/log/install.log is uploaded when it fails. The signed packages: pkgutil
+#   --check-signature, spctl (Gatekeeper accepts only the notarized one), stapler, and codesign on the bundles
+#   they install (tests/macos/ci/signature-check.sh).
+#
+# Secrets (optional): KOMPOU_MACOS_CERTIFICATE, KOMPOU_MACOS_CERTIFICATE_PASSWORD (Developer ID Application,
+# .p12 in base64), KOMPOU_MACOS_INSTALLER_CERTIFICATE, KOMPOU_MACOS_INSTALLER_CERTIFICATE_PASSWORD (Developer
+# ID Installer), KOMPOU_NOTARY_KEY (App Store Connect API key, .p8 in base64), KOMPOU_NOTARY_KEY_ID,
+# KOMPOU_NOTARY_ISSUER. They reach the one step that signs.
 #
 # Runs only when started by hand, as ci.yml: Actions tab -> macOS packages -> Run workflow, or
 # `gh workflow run macos-pkg.yml --ref <branch>`.
@@ -42,14 +53,27 @@ jobs:
       - name: Install esbuild
         run: npm ci
 
+      # For sign.pkg-e2e: CMake finds it in %LOCALAPPDATA%\kompou-test-tools when it configures.
+      - name: rcodesign
+        shell: pwsh
+        run: |
+          $zip = Join-Path $env:RUNNER_TEMP "rcodesign.zip"
+          Invoke-WebRequest "https://github.com/indygreg/apple-platform-rs/releases/download/apple-codesign%2F0.29.0/apple-codesign-0.29.0-x86_64-pc-windows-msvc.zip" -OutFile $zip
+          $actual = (Get-FileHash -Algorithm SHA256 $zip).Hash
+          if ($actual -ne "54BB500E2DA7A8DE02FCAE0F331D1CAC6E6D7173B4281042FF9C528BA3159AAA") { throw "rcodesign.zip has SHA-256 $actual" }
+          Expand-Archive $zip -DestinationPath (Join-Path $env:RUNNER_TEMP "rcodesign") -Force
+          $tools = Join-Path $env:LOCALAPPDATA "kompou-test-tools\rcodesign"
+          New-Item -ItemType Directory -Force $tools | Out-Null
+          Copy-Item (Join-Path $env:RUNNER_TEMP "rcodesign\apple-codesign-0.29.0-x86_64-pc-windows-msvc\rcodesign.exe") $tools
+
       - name: Configure
         run: cmake --preset x64
 
       - name: Build kompou and the unit tests
-        run: cmake --build build/x64 --config Release --target kompou kompou_unit_tests -- -m
+        run: cmake --build build/x64 --config Release --target kompou kompou_unit_tests kompou_sign_tests -- -m
 
-      - name: Test (unit, macos.*)
-        run: ctest --test-dir build/x64 -C Release -R "^(unit|macos\.)" --output-on-failure
+      - name: Test (unit, macos.*, signing of macOS packages)
+        run: ctest --test-dir build/x64 -C Release -R "^(unit|macos\.|sign\.unit$|sign\.pkg-(dry-run|jsign|stage|unsigned-payload|e2e)$)" --output-on-failure
 
       - name: Build the packages
         shell: bash
@@ -104,6 +128,32 @@ jobs:
           name: pkgs-linux
           path: build/pkgs/
 
+      - name: rcodesign
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/rcodesign.tar.gz" \
+            "https://github.com/indygreg/apple-platform-rs/releases/download/apple-codesign%2F0.29.0/apple-codesign-0.29.0-x86_64-unknown-linux-musl.tar.gz"
+          echo "dbe85cedd8ee4217b64e9a0e4c2aef92ab8bcaaa41f20bde99781ff02e600002  $RUNNER_TEMP/rcodesign.tar.gz" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/rcodesign"
+          tar -xzf "$RUNNER_TEMP/rcodesign.tar.gz" -C "$RUNNER_TEMP/rcodesign" --strip-components=1
+          "$RUNNER_TEMP/rcodesign/rcodesign" --version
+
+      # The only step with the signing secrets. Without them: throwaway certificates.
+      - name: Build the signed packages
+        env:
+          KOMPOU_MACOS_CERTIFICATE: ${{ secrets.KOMPOU_MACOS_CERTIFICATE }}
+          KOMPOU_MACOS_CERTIFICATE_PASSWORD: ${{ secrets.KOMPOU_MACOS_CERTIFICATE_PASSWORD }}
+          KOMPOU_MACOS_INSTALLER_CERTIFICATE: ${{ secrets.KOMPOU_MACOS_INSTALLER_CERTIFICATE }}
+          KOMPOU_MACOS_INSTALLER_CERTIFICATE_PASSWORD: ${{ secrets.KOMPOU_MACOS_INSTALLER_CERTIFICATE_PASSWORD }}
+          KOMPOU_NOTARY_KEY: ${{ secrets.KOMPOU_NOTARY_KEY }}
+          KOMPOU_NOTARY_KEY_ID: ${{ secrets.KOMPOU_NOTARY_KEY_ID }}
+          KOMPOU_NOTARY_ISSUER: ${{ secrets.KOMPOU_NOTARY_ISSUER }}
+        run: sh tests/macos/ci/sign-pkgs.sh build/linux-rust/kompou "$RUNNER_TEMP/rcodesign/rcodesign" build/signed
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: pkgs-signed
+          path: build/signed/
+
       # GPL-3.0: run in this job only. Pinned to the version the listings were compared with.
       - name: lsbom of stuckliste
         run: cargo install stuckliste-cli --version 0.4.3 --locked --root "$RUNNER_TEMP/stuckliste"
@@ -117,6 +167,9 @@ jobs:
             build/pkg-reader/release/kompou-pkg-reader build/pkgs/$p.pkg build/listings/$p
             sh tests/macos/ci/check-boms.sh "$RUNNER_TEMP/stuckliste/bin/lsbom" build/pkgs/$p.pkg build/listings/$p
           done
+          # The signed package: the signature in the table of contents, CodeResources in the Payloads.
+          build/pkg-reader/release/kompou-pkg-reader build/signed/signed/plugin.pkg build/listings/signed-plugin
+          sh tests/macos/ci/check-boms.sh "$RUNNER_TEMP/stuckliste/bin/lsbom" build/signed/signed/plugin.pkg build/listings/signed-plugin
 
       # What the reader found (the parsed Distribution and PackageInfo files, the Payloads and the Boms as
       # lsbom lists them), for the macOS job to compare with Apple's lsbom.
@@ -149,6 +202,11 @@ jobs:
           name: listings-linux
           path: listings
 
+      - uses: actions/download-artifact@v7
+        with:
+          name: pkgs-signed
+          path: pkgs/signed
+
       - name: macOS version
         run: sw_vers
 
@@ -175,6 +233,10 @@ jobs:
       - name: Install the packages of Linux
         if: success() || failure()
         run: sh tests/macos/ci/install-check.sh pkgs/linux
+
+      - name: The signatures
+        if: success() || failure()
+        run: sh tests/macos/ci/signature-check.sh pkgs/signed
 
       - name: Copy the installer log
         if: failure()
