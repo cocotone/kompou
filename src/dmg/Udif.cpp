@@ -163,7 +163,9 @@ bool writeUdzo(const std::string& rawPath, const std::string& outPath, Diagnosti
     put64(koly, 216, dataLength);  // the XML follows the data fork
     put64(koly, 224, xml.size());
     checksum(koly, 352, crc32(partitionCrcs));
-    put32(koly, 488, 1);     // image variant
+    // Image variant 2, what hdiutil writes for -layout NONE. With 1, hdiutil does not take the file for a
+    // disk image ("Not a directory"), though 7-Zip reads it.
+    put32(koly, 488, 2);
     put64(koly, 492, sectors);
     out.write(koly.data(), std::streamsize(koly.size()));
     out.close();
