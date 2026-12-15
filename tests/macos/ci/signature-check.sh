@@ -3,8 +3,9 @@
 # .github/workflows/macos-pkg.yml): pkgutil and spctl on the .pkg, stapler when it is notarized, and
 # codesign on the bundles it installs (the hardened runtime, the certificate or the ad hoc signature);
 # codesign, spctl and stapler on the .dmg, and pkgutil on the .pkg inside it; then removes what it
-# installed. A self-signed .pkg installs with its certificate trusted for package signing, which is
-# removed at the end. Uses sudo to install for the whole computer and to change that trust.
+# installed. A self-signed .pkg installs with its certificate trusted by the computer, which stays
+# trusted: run this on a machine that is thrown away after (the runner, the Tart VM of
+# tests/macos/local). Uses sudo to install for the whole computer and to trust the certificate.
 #
 #   tests/macos/ci/signature-check.sh <out folder of sign-pkgs.sh>
 set -eu
@@ -18,20 +19,14 @@ fail() {
 }
 
 work=$(mktemp -d)
-trusted=""
-cleanup() {
-  if [ -n "$trusted" ]; then
-    sudo security remove-trusted-cert -d "$work/installer.cer" || true
-    sudo security delete-certificate -Z "$trusted" /Library/Keychains/System.keychain > /dev/null || true
-  fi
-  rm -rf "$work"
-}
-trap cleanup EXIT
+trap 'rm -rf "$work"' EXIT
 
-# <.pkg>: the certificate of its signature (a self-signed one), trusted for package signing until the end.
-# installer -allowUntrusted lets the product archive through, but installd verifies each component package
-# again before it installs, and refuses a certificate that macOS does not trust (CSSMERR_TP_NOT_TRUSTED).
-# Gatekeeper (spctl) still rejects the package: it accepts only certificates of Apple's.
+# <.pkg>: the certificate of its signature (a self-signed one), trusted by the computer. installer
+# -allowUntrusted lets the product archive through, but installd verifies each component package again
+# before it installs, and refuses a certificate that macOS does not trust (CSSMERR_TP_NOT_TRUSTED).
+# Gatekeeper (spctl) still rejects the package: it accepts only certificates of Apple's. The trust is not
+# taken back: security remove-trusted-cert waits for a user to allow it, without end, even as root. It is
+# a throwaway certificate whose key sign-pkgs.sh deleted, so nothing more can be signed with it.
 trust_installer_certificate() {
   xar --dump-toc="$work/toc.xml" -f "$1" > /dev/null || fail "xar cannot read the table of contents of $1"
   python3 - "$work/toc.xml" "$work/installer.cer" "$work/installer.sha1" << 'PY' || fail "no certificate in the signature of $1"
@@ -47,11 +42,16 @@ open(sys.argv[2], "wb").write(der)
 open(sys.argv[3], "w").write(hashlib.sha1(der).hexdigest().upper())
 PY
   # The trust settings of the computer, changed as root. (The rule com.apple.trust-settings.admin cannot be
-  # set to allow it instead, even with sudo: errAuthorizationDenied.)
-  trusted=$(cat "$work/installer.sha1")
-  sudo security add-trusted-cert -d -r trustRoot -p pkgSign -k /Library/Keychains/System.keychain "$work/installer.cer" \
+  # set to allow it instead, even with sudo: errAuthorizationDenied.) For every policy: trusted for package
+  # signing only (-p pkgSign), the package was still refused.
+  sudo security add-trusted-cert -d -r trustRoot -k /Library/Keychains/System.keychain "$work/installer.cer" \
     || fail "the certificate of $1 cannot be trusted"
-  echo "trusted for package signing: $trusted"
+  echo "trusted: $(cat "$work/installer.sha1")"
+  # What macOS now makes of it, for the log when installer still refuses the package.
+  for policy in basic pkgSign; do
+    security verify-cert -c "$work/installer.cer" -p "$policy" -L 2>&1 | sed "s/^/verify-cert -p $policy: /" || true
+  done
+  pkgutil --check-signature "$1" 2>&1 | sed -n '1,3p' || true
 }
 
 remove_plugins() {

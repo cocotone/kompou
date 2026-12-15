@@ -190,6 +190,9 @@ jobs:
     name: macos / read and install the packages
     needs: [windows, linux]
     runs-on: macos-latest
+    # The checks take a few minutes. A tool that waits for a user (a dialog that no one can answer on the
+    # runner) is stopped here, not at the six hours of GitHub's limit.
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
 
@@ -252,14 +255,14 @@ jobs:
         run: sh tests/macos/ci/signature-check.sh pkgs/signed
 
       - name: Copy the installer log
-        if: failure()
+        if: failure() || cancelled()
         run: |
           mkdir -p logs
           sudo cp /var/log/install.log logs/
           sudo chmod 644 logs/install.log
 
       - uses: actions/upload-artifact@v7
-        if: failure()
+        if: failure() || cancelled()
         with:
           name: macos-install-log
           path: logs/
