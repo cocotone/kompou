@@ -19,14 +19,10 @@ fail() {
 
 work=$(mktemp -d)
 trusted=""
-rule=""
 cleanup() {
   if [ -n "$trusted" ]; then
     sudo security remove-trusted-cert -d "$work/installer.cer" || true
     sudo security delete-certificate -Z "$trusted" /Library/Keychains/System.keychain > /dev/null || true
-  fi
-  if [ -n "$rule" ]; then
-    sudo security authorizationdb write com.apple.trust-settings.admin < "$work/rule.plist" > /dev/null 2>&1 || true
   fi
   rm -rf "$work"
 }
@@ -50,12 +46,11 @@ der = base64.b64decode("".join(certificates[0].split()))
 open(sys.argv[2], "wb").write(der)
 open(sys.argv[3], "w").write(hashlib.sha1(der).hexdigest().upper())
 PY
-  # Changing the trust settings of the computer asks for a user unless the rule allows it.
-  security authorizationdb read com.apple.trust-settings.admin > "$work/rule.plist" 2> /dev/null && rule=yes
-  sudo security authorizationdb write com.apple.trust-settings.admin allow
+  # The trust settings of the computer, changed as root. (The rule com.apple.trust-settings.admin cannot be
+  # set to allow it instead, even with sudo: errAuthorizationDenied.)
+  trusted=$(cat "$work/installer.sha1")
   sudo security add-trusted-cert -d -r trustRoot -p pkgSign -k /Library/Keychains/System.keychain "$work/installer.cer" \
     || fail "the certificate of $1 cannot be trusted"
-  trusted=$(cat "$work/installer.sha1")
   echo "trusted for package signing: $trusted"
 }
 
