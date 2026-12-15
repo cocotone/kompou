@@ -1,7 +1,9 @@
 // Apple's code signatures, read from the files (sign/Detect.h): Mach-O files, bundles and .pkg archives.
 #include "sign/Detect.h"
 
+#if KOMPOU_EXPERIMENTAL_MACOS
 #include "core/Compress.h"
+#endif
 #include "core/Text.h"
 
 #include <algorithm>
@@ -168,6 +170,13 @@ AppleSignature bundleSignature(const std::string& dir) {
 }
 
 bool pkgHasSignature(const std::string& path) {
+#if !KOMPOU_EXPERIMENTAL_MACOS
+    // The table of contents is zlib-compressed, and miniz is built only for the experimental macOS targets
+    // (KOMPOU_EXPERIMENTAL_MACOS). Without them kompou neither writes nor signs a .pkg (sign/MacStage), and a staging
+    // folder made for a .pkg is refused (kompou build --target pkg, KOMPOU0005), so nothing asks this.
+    (void)path;
+    return false;
+#else
     std::ifstream f(fs::u8path(path), std::ios::binary);
     if (!f) return false;
     std::string h = readAt(f, 0, 28);
@@ -178,6 +187,7 @@ bool pkgHasSignature(const std::string& path) {
     auto toc = zlibDecompress(readAt(f, headerSize, size_t(compressed)));
     if (!toc) return false;
     return toc->find("<signature ") != std::string::npos || toc->find("<x-signature") != std::string::npos;
+#endif
 }
 
 AppleSignature dmgSignature(const std::string& path) {

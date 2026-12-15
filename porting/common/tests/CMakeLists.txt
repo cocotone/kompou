@@ -24,12 +24,15 @@ endif()
 add_test(NAME init.practice
     COMMAND ${CMAKE_COMMAND} -DKOMPOU=$<TARGET_FILE:kompou> "-DPRACTICE=${KOMPOU_ROOT}/practices/audio-plugin.json"
             "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/init-practice" ${_practice_tsc} -P "${KOMPOU_ROOT}/tests/CliPractice.cmake")
-# The same for the practice for macOS (tests/macos/PracticeMacos.cmake): built as a .pkg, read back by bsdtar.
-find_program(KOMPOU_BSDTAR NAMES bsdtar)
-add_test(NAME init.practice-macos
-    COMMAND ${CMAKE_COMMAND} -DKOMPOU=$<TARGET_FILE:kompou> "-DPRACTICE=${KOMPOU_ROOT}/practices/audio-plugin-macos.json"
-            "-DPLUGIN=${KOMPOU_ROOT}/tests/macos/plugin" "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/init-practice-macos" ${_practice_tsc}
-            "-DBSDTAR=${KOMPOU_BSDTAR}" -P "${KOMPOU_ROOT}/tests/macos/PracticeMacos.cmake")
+# The same for the practice for macOS (tests/macos/PracticeMacos.cmake): built as a .pkg, read back by bsdtar. Only
+# with the experimental macOS targets (KOMPOU_EXPERIMENTAL_MACOS), as the root's tests.
+if(KOMPOU_EXPERIMENTAL_MACOS)
+    find_program(KOMPOU_BSDTAR NAMES bsdtar)
+    add_test(NAME init.practice-macos
+        COMMAND ${CMAKE_COMMAND} -DKOMPOU=$<TARGET_FILE:kompou> "-DPRACTICE=${KOMPOU_ROOT}/practices/audio-plugin-macos.json"
+                "-DPLUGIN=${KOMPOU_ROOT}/tests/macos/plugin" "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/init-practice-macos" ${_practice_tsc}
+                "-DBSDTAR=${KOMPOU_BSDTAR}" -P "${KOMPOU_ROOT}/tests/macos/PracticeMacos.cmake")
+endif()
 
 # The Win32 compatibility layer against the behavior of the Windows API.
 add_executable(kompou_winapi_tests winapi_tests.cpp)
@@ -118,19 +121,27 @@ if(_esbuild)
                 -DREG=${CMAKE_CURRENT_SOURCE_DIR}/fixtures -DWORK=${CMAKE_CURRENT_BINARY_DIR}/cli-typescript
                 -P "${CMAKE_CURRENT_SOURCE_DIR}/CliTypeScript.cmake")
     # The macOS packages (the root's macos.keys-pkg and macos.keys-dmg): --target pkg and --target=dmg go to the
-    # root's `kompou build`, not to the target environment profiles (common/src/cli/PosixMain.cpp).
-    add_test(NAME macos.keys-pkg
-        COMMAND kompou build "${KOMPOU_ROOT}/tests/integration/keys-macos.ts" --target pkg --esbuild "${_esbuild}"
-                -o "${CMAKE_CURRENT_BINARY_DIR}/keys-macos.pkg")
-    set_tests_properties(macos.keys-pkg PROPERTIES
-        PASS_REGULAR_EXPRESSION "built [^\n]*keys-macos\\.pkg \\(3 packages, 1 files\\)"
-        FAIL_REGULAR_EXPRESSION "(error|warning) KOMPOU")
-    add_test(NAME macos.keys-dmg
-        COMMAND kompou build "${KOMPOU_ROOT}/tests/integration/keys-macos.ts" --target=dmg --esbuild "${_esbuild}"
-                -o "${CMAKE_CURRENT_BINARY_DIR}/keys-macos.dmg")
-    set_tests_properties(macos.keys-dmg PROPERTIES
-        PASS_REGULAR_EXPRESSION "built [^\n]*keys-macos\\.dmg \\(the volume \"Keys macOS\" with Keys macOS\\.pkg\\)"
-        FAIL_REGULAR_EXPRESSION "(error|warning) KOMPOU")
+    # root's `kompou build`, not to the target environment profiles (common/src/cli/PosixMain.cpp). Without
+    # KOMPOU_EXPERIMENTAL_MACOS, `kompou build` refuses them (KOMPOU0005).
+    if(KOMPOU_EXPERIMENTAL_MACOS)
+        add_test(NAME macos.keys-pkg
+            COMMAND kompou build "${KOMPOU_ROOT}/tests/integration/keys-macos.ts" --target pkg --esbuild "${_esbuild}"
+                    -o "${CMAKE_CURRENT_BINARY_DIR}/keys-macos.pkg")
+        set_tests_properties(macos.keys-pkg PROPERTIES
+            PASS_REGULAR_EXPRESSION "built [^\n]*keys-macos\\.pkg \\(3 packages, 1 files\\)"
+            FAIL_REGULAR_EXPRESSION "(error|warning) KOMPOU")
+        add_test(NAME macos.keys-dmg
+            COMMAND kompou build "${KOMPOU_ROOT}/tests/integration/keys-macos.ts" --target=dmg --esbuild "${_esbuild}"
+                    -o "${CMAKE_CURRENT_BINARY_DIR}/keys-macos.dmg")
+        set_tests_properties(macos.keys-dmg PROPERTIES
+            PASS_REGULAR_EXPRESSION "built [^\n]*keys-macos\\.dmg \\(the volume \"Keys macOS\" with Keys macOS\\.pkg\\)"
+            FAIL_REGULAR_EXPRESSION "(error|warning) KOMPOU")
+    else()
+        add_test(NAME macos.not-built-pkg
+            COMMAND kompou build "${KOMPOU_ROOT}/tests/integration/keys-macos.ts" --target pkg --esbuild "${_esbuild}"
+                    -o "${CMAKE_CURRENT_BINARY_DIR}/keys-macos.pkg")
+        set_tests_properties(macos.not-built-pkg PROPERTIES PASS_REGULAR_EXPRESSION "error KOMPOU0005")
+    endif()
 else()
     message(STATUS "porting: no esbuild in ${KOMPOU_ROOT}/node_modules (npm ci): no tests cli.typescript, macos.keys-pkg and macos.keys-dmg")
 endif()

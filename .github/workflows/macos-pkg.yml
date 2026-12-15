@@ -2,7 +2,8 @@ name: macOS packages
 
 # The .pkg and .dmg files of `kompou build --target pkg|dmg` (docs/macos.md), checked by readers that are not
 # kompou's, mounted by hdiutil and installed by Apple's installer. Nothing here is part of kompou: the tools of
-# these jobs are run, not shipped.
+# these jobs are run, not shipped. The macOS targets are experimental: both kompou builds here are configured
+# with -DKOMPOU_EXPERIMENTAL_MACOS=ON (the release builds are not).
 #
 # - windows: kompou.exe (x64) builds the packages of tests/macos/ci/build-pkgs.sh and runs the unit, macos.*
 #   and sign.* tests of macOS packages (bsdtar of Windows reads the packages back; sign.pkg-e2e signs one with
@@ -70,7 +71,7 @@ jobs:
           Copy-Item (Join-Path $env:RUNNER_TEMP "rcodesign\apple-codesign-0.29.0-x86_64-pc-windows-msvc\rcodesign.exe") $tools
 
       - name: Configure
-        run: cmake --preset x64
+        run: cmake --preset x64 -DKOMPOU_EXPERIMENTAL_MACOS=ON
 
       - name: Build kompou and the unit tests
         run: cmake --build build/x64 --config Release --target kompou kompou_unit_tests kompou_sign_tests -- -m
@@ -118,7 +119,7 @@ jobs:
         run: npm ci
 
       - name: Configure
-        run: cmake --preset linux-rust -S porting/linux/rust -DKOMPOU_PORTING_STRICT=ON
+        run: cmake --preset linux-rust -S porting/linux/rust -DKOMPOU_PORTING_STRICT=ON -DKOMPOU_EXPERIMENTAL_MACOS=ON
 
       - name: Build kompou
         run: cmake --build build/linux-rust --parallel --target kompou

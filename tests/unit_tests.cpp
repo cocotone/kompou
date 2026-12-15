@@ -1,29 +1,31 @@
 // Unit tests for the middle layer: GUIDs, short names, sequences, definition
 // parsing and lowering. A tiny self-contained harness keeps the dependency list
 // at choc + QuickJS.
-#include "core/Compress.h"
 #include "core/Process.h"
-#include "core/Sha1.h"
 #include "core/Text.h"
 #include "core/Uuid.h"
-#include "dmg/DsStore.h"
-#include "dmg/Hfs.h"
-#include "dmg/Udif.h"
 #include "ir/FromJson.h"
 #include "ir/Localization.h"
 #include "msi/Lower.h"
 #include "msi/Sequences.h"
 #include "msi/ShortNames.h"
-#include "pkg/Bom.h"
-#include "pkg/Build.h"
 #include "pkg/Check.h"
-#include "pkg/Cpio.h"
-#include "pkg/Distribution.h"
 #include "pkg/Folders.h"
-#include "pkg/Lower.h"
-#include "pkg/Xar.h"
 #include "practice/Generate.h"
 #include "practice/Practices.h"
+#if KOMPOU_EXPERIMENTAL_MACOS
+#include "core/Compress.h"
+#include "core/Sha1.h"
+#include "dmg/DsStore.h"
+#include "dmg/Hfs.h"
+#include "dmg/Udif.h"
+#include "pkg/Bom.h"
+#include "pkg/Build.h"
+#include "pkg/Cpio.h"
+#include "pkg/Distribution.h"
+#include "pkg/Lower.h"
+#include "pkg/Xar.h"
+#endif
 
 #include <cstdio>
 #include <cstdlib>
@@ -91,8 +93,10 @@ TEST(uuid_v5_matches_rfc_vector) {
     CHECK_EQ(formatGuid(uuidV5(*dns, "python.org")), std::string("{886313E1-3B8A-5372-9B90-0C9AEE199E5D}"));
 }
 
+#if KOMPOU_EXPERIMENTAL_MACOS
 // ---------------------------------------------------------------------------
-// SHA-1 (core/Sha1, the checksums of the macOS package formats)
+// SHA-1 (core/Sha1, the checksums of the macOS package formats). With the experimental macOS targets only, as
+// the writers below.
 
 TEST(sha1_matches_fips_vectors) {
     CHECK_EQ(sha1Hex(""), std::string("da39a3ee5e6b4b0d3255bfef95601890afd80709"));
@@ -148,6 +152,7 @@ TEST(zlib_and_gzip_round_trip) {
     CHECK(!gzipDecompress(bad));
     CHECK(!zlibDecompress(zlibCompress(text).substr(0, 20)));
 }
+#endif
 
 TEST(uuid_v4_is_random_and_versioned) {
     auto a = uuidV4(), b = uuidV4();
@@ -993,8 +998,10 @@ TEST(mac_scope_files_and_features) {
         "file": "hello.txt" } })")).diags, "KOMPOU1035"));
 }
 
+#if KOMPOU_EXPERIMENTAL_MACOS
 // ---------------------------------------------------------------------------
-// Writing .pkg files (src/pkg): the formats, then the whole product archive.
+// Writing .pkg files (src/pkg): the formats, then the whole product archive. Down to the end of the file, the
+// writers of the experimental macOS targets (KOMPOU_EXPERIMENTAL_MACOS).
 
 TEST(pkg_gzip_writer_and_cksum) {
     std::string text;
@@ -1734,6 +1741,7 @@ TEST(dmg_ds_store) {
     CHECK(dmg::pngSize(png) == std::make_pair(640, 400));
     CHECK(dmg::pngSize("GIF89a") == std::make_pair(0, 0));
 }
+#endif
 
 } // namespace
 

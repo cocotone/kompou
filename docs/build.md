@@ -81,6 +81,11 @@ in this order:
   a 32-bit process. For example, `kompou inspect` reads the 64-bit Program Files and System32
   folders from the environment there, because `FOLDERID_ProgramFilesX64` is not available to 32-bit
   processes.
+- The macOS targets (`--target pkg`, `dmg`) are experimental and built only with the CMake option
+  `-DKOMPOU_EXPERIMENTAL_MACOS=ON` ([macos.md](macos.md#enabling-the-macos-targets)). The `*-all-hosts`
+  presets set it `OFF`, so the release zips never contain those targets or miniz, even in a tree once
+  configured with it. [tools/package-release.ps1](../tools/package-release.ps1) reads the option from each
+  tree's `CMakeCache.txt`: with it on, the zip gets `licenses\miniz.txt` and miniz in `sbom.spdx.json`.
 
 ## Tests
 

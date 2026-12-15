@@ -7,23 +7,27 @@
 // codesign/productsign/notarytool.
 //
 //   kompou_sign_tests <work dir>
-#include "core/Compress.h"
 #include "core/Process.h"
 #include "core/Text.h"
 #include "ir/Model.h"
 #include "msi/Tables.h"
-#include "pkg/Bom.h"
-#include "pkg/Lower.h"
 #include "sign/Config.h"
 #include "sign/Detect.h"
 #include "sign/Glob.h"
-#include "sign/MacStage.h"
 #include "sign/Package.h"
 #include "sign/Plan.h"
 #include "sign/Secrets.h"
 #include "sign/Sha256.h"
 #include "sign/Signer.h"
 #include "sign/Stage.h"
+
+// The .pkg writer and its staging: only in a kompou built with KOMPOU_EXPERIMENTAL_MACOS.
+#if KOMPOU_EXPERIMENTAL_MACOS
+#include "core/Compress.h"
+#include "pkg/Bom.h"
+#include "pkg/Lower.h"
+#include "sign/MacStage.h"
+#endif
 
 #include <algorithm>
 #include <cstdio>
@@ -1036,6 +1040,7 @@ std::string makeFat(const std::vector<std::string>& slices) {
     return b;
 }
 
+#if KOMPOU_EXPERIMENTAL_MACOS
 /// A xar archive with this table of contents and no heap.
 std::string makeXar(const std::string& toc) {
     std::string z = zlibCompress(toc);
@@ -1048,12 +1053,13 @@ std::string makeXar(const std::string& toc) {
     return h + z;
 }
 
+const std::string kSignedToc = "<xar><toc><signature style=\"RSA\"><offset>20</offset><size>256</size></signature></toc></xar>";
+#endif
+
 std::string plist(const std::string& executable) {
     return "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<plist version=\"1.0\">\n<dict>\n  <key>CFBundleExecutable</key>\n  <string> " +
            executable + " </string>\n</dict>\n</plist>\n";
 }
-
-const std::string kSignedToc = "<xar><toc><signature style=\"RSA\"><offset>20</offset><size>256</size></signature></toc></xar>";
 
 void test_apple_detection() {
     using AS = AppleSignature;
@@ -1114,7 +1120,8 @@ void test_apple_detection() {
     write(r / "Contents/_CodeSignature/CodeResources", "<plist/>");
     CHECK(bundleSignature(r.u8string()) == AS::AdHoc);
 
-    // .pkg: a <signature> in the table of contents.
+#if KOMPOU_EXPERIMENTAL_MACOS
+    // .pkg: a <signature> in the table of contents (the archive is compressed with the macOS targets' zlib).
     auto unsignedPkg = write(dir / "unsigned.pkg", makeXar("<xar><toc><checksum style=\"sha1\"/></toc></xar>"));
     auto signedPkg = write(dir / "signed.pkg", makeXar(kSignedToc));
     CHECK(!pkgHasSignature(unsignedPkg));
@@ -1124,6 +1131,7 @@ void test_apple_detection() {
     CHECK(!hasSignature(unsignedPkg, Kind::Pkg));
     CHECK(!pkgHasSignature(write(dir / "broken.pkg", makeXar(kSignedToc).substr(0, 40))));
     CHECK(!pkgHasSignature(write(dir / "text.pkg", "not a xar archive at all, but long enough")));
+#endif
 
     // .dmg: the code signature that the koly trailer points to.
     auto unsignedDmg = write(dir / "unsigned.dmg", makeDmg(AS::None));
@@ -1137,7 +1145,7 @@ void test_apple_detection() {
     putBe32(pastEnd, pastEnd.size() - 512 + 308, 0x100000);
     CHECK(dmgSignature(write(dir / "past-end.dmg", pastEnd)) == AS::None);
     CHECK(dmgSignature(write(dir / "short.dmg", "koly")) == AS::None);
-    CHECK(dmgSignature(signedPkg) == AS::None);
+    CHECK(dmgSignature(write(dir / "not-a-dmg.pkg", std::string(1024, 'x'))) == AS::None);
 
     CHECK(isAppleKind(Kind::MachO) && isAppleKind(Kind::Bundle) && isAppleKind(Kind::Pkg) && isAppleKind(Kind::Dmg));
     CHECK_EQ(std::string(kindName(Kind::Dmg)), std::string("dmg"));
@@ -1586,6 +1594,7 @@ void test_quill_and_apple_arguments() {
     }
 }
 
+#if KOMPOU_EXPERIMENTAL_MACOS
 /// Signs as far as the headers show what rcodesign with a certificate does: Mach-O files get a CMS signature,
 /// bundles CodeResources and signed executables, a .pkg a <signature> in its table of contents.
 struct FakeAppleSigner : Signer {
@@ -1865,6 +1874,7 @@ void test_mac_stage() {
     CHECK(step.find("(pkg), then its notarization") == std::string::npos);
     CHECK(macPackageStep(&noInstaller, "Synth.pkg", "out/plugin.dmg").find("not signed (no developerIdApplication)") != std::string::npos);
 }
+#endif
 
 } // namespace
 
@@ -1921,7 +1931,9 @@ int main(int argc, char** argv) {
         {"apple_config", test_apple_config},
         {"rcodesign_arguments", test_rcodesign_arguments},
         {"quill_and_apple_arguments", test_quill_and_apple_arguments},
+#if KOMPOU_EXPERIMENTAL_MACOS
         {"mac_stage", test_mac_stage},
+#endif
     };
     for (auto& [name, fn] : tests) {
         int before = g_failures;

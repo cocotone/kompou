@@ -11,8 +11,8 @@
 // named relative to it in the SBOM.
 //
 // The manifest comes from porting/common/cmake/ThirdParty.cmake. What kompou contains:
-// - kompou (the root's LICENSE), choc and the QuickJS inside it, miniz (the root's third_party/licenses, the pins
-//   of cmake/Dependencies.cmake), the custom action hosts when they are embedded (cahost/LICENSE);
+// - kompou (the root's LICENSE), choc and the QuickJS inside it, miniz in a build with KOMPOU_EXPERIMENTAL_MACOS (the
+//   root's third_party/licenses, the pins of cmake/Dependencies.cmake), the custom action hosts when they are embedded (cahost/LICENSE);
 // - with kompou-gui among the --binary: the CodeMirror packages of its code editor (the root's
 //   tools/codemirror-packages.mjs and third_party/licenses/CodeMirror.txt);
 // - the rust backend: the crates that are linked, from `cargo metadata --filter-platform <target>` for each target
@@ -194,8 +194,8 @@ add({
   comment: `The copy of QuickJS inside choc ${m.choc.commit} (choc/javascript/choc_javascript_QuickJS.h).`,
   files: [[join(m.root, "third_party", "licenses", "QuickJS.txt"), "QuickJS.txt"]],
 });
-if (!m.miniz) fail("the manifest has no miniz (porting/common/cmake/ThirdParty.cmake)");
-add({
+// miniz: only in a build with the experimental macOS targets (KOMPOU_EXPERIMENTAL_MACOS, ThirdParty.cmake).
+if (m.miniz) add({
   key: "miniz", name: "miniz", version: m.miniz.version, license: "MIT", parent: "kompou",
   download: `https://github.com/richgel999/miniz/releases/download/${m.miniz.version}/miniz-${m.miniz.version}.zip`,
   checksums: [{ algorithm: "SHA256", checksumValue: m.miniz.sha256 }],

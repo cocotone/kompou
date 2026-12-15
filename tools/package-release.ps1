@@ -119,10 +119,17 @@ foreach ($a in $Arch) {
   }
   Copy-Item cahost\LICENSE (Join-Path $stage "licenses\kompou-cahost.txt")
   Copy-Item third_party\licenses\* (Join-Path $stage "licenses")
+  # miniz is linked only with the experimental macOS targets (KOMPOU_EXPERIMENTAL_MACOS, CMakeLists.txt): its
+  # license text and SBOM entry go with it. The build tree's cache says how the binaries were configured.
+  $cache = Join-Path $BuildDir "$a\CMakeCache.txt"
+  if (-not (Test-Path $cache)) { Fail "$cache not found" }
+  $experimentalMacos = if (Select-String -Path $cache -Pattern '^KOMPOU_EXPERIMENTAL_MACOS:BOOL=ON$' -Quiet) { "ON" } else { "OFF" }
+  if ($experimentalMacos -eq "OFF") { Remove-Item (Join-Path $stage "licenses\miniz.txt") }
   Copy-Item $esbuildLicense (Join-Path $stage "licenses\esbuild.txt")
   # The SBOM (SPDX 2.3): what the binaries contain, with versions, licenses and checksums.
   & node tools\make-sbom.mjs --version $Version --arch $a --stage $stage `
-    --choc-dir (Join-Path $BuildDir "$a\_deps\choc_src-src") -o (Join-Path $stage "sbom.spdx.json")
+    --choc-dir (Join-Path $BuildDir "$a\_deps\choc_src-src") --experimental-macos $experimentalMacos `
+    -o (Join-Path $stage "sbom.spdx.json")
   if ($LASTEXITCODE -ne 0) { Fail "make-sbom failed for $a" }
 
   # Entries are written with "/" separators (Compress-Archive in Windows PowerShell 5.1 writes "\").

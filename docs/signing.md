@@ -396,6 +396,10 @@ cabinets: build it with `--signing` to record them again.
 
 ## macOS packages
 
+The macOS targets are experimental: what this section describes needs a kompou built with
+`KOMPOU_EXPERIMENTAL_MACOS` ([macos.md](macos.md#enabling-the-macos-targets)). The signing of Mach-O
+files and bundles in a `.msi` payload does not.
+
 `kompou build --target pkg --signing signing.json` signs a macOS installer package in the order that
 Apple checks it (`--target dmg`: [disk images](#disk-images) below):
 

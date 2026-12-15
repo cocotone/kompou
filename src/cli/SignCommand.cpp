@@ -20,10 +20,12 @@
 #include "pipeline/BuildPipeline.h"
 #include "sign/Config.h"
 #include "sign/Detect.h"
-#include "sign/MacStage.h"
 #include "sign/Package.h"
 #include "sign/Signer.h"
 #include "sign/Stage.h"
+#if KOMPOU_EXPERIMENTAL_MACOS
+#include "sign/MacStage.h"
+#endif
 
 #include <cstdio>
 #include <filesystem>
@@ -91,6 +93,10 @@ int cmdSign(const ParsedArgs& a) {
         return 2;
     }
     Diagnostics d;
+    if (stage == "pkg" && !pipeline::kMacosTargets) {
+        pipeline::refuseMacosTargets("--stage pkg", d);
+        return finishDiagnostics(d, json);
+    }
     try {
         sign::Config config;
         sign::Secrets secrets;
@@ -119,6 +125,7 @@ int cmdSign(const ParsedArgs& a) {
             return finishDiagnostics(d, json);
         }
 
+#if KOMPOU_EXPERIMENTAL_MACOS
         if (stage == "pkg") {
             std::error_code ec;
             std::string pkgPath = fs::absolute(fs::u8path(a.positional[0]), ec).u8string();
@@ -145,6 +152,7 @@ int cmdSign(const ParsedArgs& a) {
             if (sign::signMacPackage(pkgPath, *signer, config, secrets, d, logLine) && !d.hasErrors()) logLine("signed " + pkgPath);
             return finishDiagnostics(d, json);
         }
+#endif
 
         // --stage msi
         std::error_code ec;

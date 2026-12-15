@@ -2,7 +2,6 @@
 
 #include "core/Process.h"
 #include "core/Text.h"
-#include "dmg/Build.h"
 #include "frontend/Frontend.h"
 #include "ir/FromJson.h"
 #include "ir/Localization.h"
@@ -13,14 +12,17 @@
 #include "msi/Lower.h"
 #include "msi/Preview.h"
 #include "msi/Validate.h"
-#include "pkg/Build.h"
-#include "pkg/Check.h"
-#include "pkg/Lower.h"
 #include "sign/Config.h"
-#include "sign/MacStage.h"
 #include "sign/Package.h"
 #include "sign/Signer.h"
 #include "sign/Stage.h"
+#if KOMPOU_EXPERIMENTAL_MACOS
+#include "dmg/Build.h"
+#include "pkg/Build.h"
+#include "pkg/Check.h"
+#include "pkg/Lower.h"
+#include "sign/MacStage.h"
+#endif
 
 #include <choc/text/choc_JSON.h>
 
@@ -235,6 +237,7 @@ std::string defaultOutput(const fs::path& entryPath, Target target) {
     return (entryPath.parent_path() / (entryPath.stem().u8string() + "." + targetName(target))).u8string();
 }
 
+#if KOMPOU_EXPERIMENTAL_MACOS
 /// The macOS installer package (.pkg) or disk image (.dmg).
 void buildMacos(Evaluated& ev, BuildResult& result, Diagnostics& d, const Log& log) {
     std::error_code ec;
@@ -362,6 +365,7 @@ void buildMacos(Evaluated& ev, BuildResult& result, Diagnostics& d, const Log& l
     if (signer) sign::signDiskImage(out, *signer, config, secrets, d, log);
     else if (staged) log("the package in " + out + " is not signed: build with --signing <signing.json> to sign it and the disk image");
 }
+#endif
 
 /// The Windows Installer package (.msi): lowering, cabinets, signing, upgrade and ICE checks.
 void buildWindowsInstaller(Evaluated& ev, BuildResult& result, Diagnostics& d, const Log& log) {
@@ -561,12 +565,24 @@ std::optional<Target> parseTarget(const std::string& name) {
     return std::nullopt;
 }
 
+void refuseMacosTargets(const std::string& what, Diagnostics& d) {
+    d.error("KOMPOU0005", what, what + " needs the macOS targets, which are experimental: this kompou is built without them",
+            "Build kompou with the CMake option -DKOMPOU_EXPERIMENTAL_MACOS=ON for .pkg and .dmg files (docs/macos.md).\n"
+            "Releases are built without it.");
+}
+
 BuildResult runBuild(const BuildRequest& request, Diagnostics& d, const Log& log) {
     BuildResult result;
+    if (request.target != Target::Msi && !kMacosTargets) {
+        refuseMacosTargets(std::string("--target ") + targetName(request.target), d);
+        return result;
+    }
     Evaluated ev;
     if (!evaluate(request, d, log, result, ev)) return result;
     if (request.target == Target::Msi) buildWindowsInstaller(ev, result, d, log);
+#if KOMPOU_EXPERIMENTAL_MACOS
     else buildMacos(ev, result, d, log);
+#endif
     return result;
 }
 

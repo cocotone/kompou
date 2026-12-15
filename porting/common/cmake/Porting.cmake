@@ -18,6 +18,10 @@ include("${CMAKE_CURRENT_LIST_DIR}/RootSources.cmake")
 include("${CMAKE_CURRENT_LIST_DIR}/CheckRoot.cmake")
 include("${CMAKE_CURRENT_LIST_DIR}/ThirdParty.cmake")
 
+# The experimental macOS targets (--target pkg, dmg), as the root's option of the same name: off, kompou has no miniz
+# and no writers of .pkg and .dmg files (the EXPERIMENTAL sources of RootSources.cmake).
+option(KOMPOU_EXPERIMENTAL_MACOS "Build the experimental macOS targets (--target pkg, dmg)" OFF)
+
 # The version comes from the root's CMakeLists.txt so that porting/ never has its own.
 function(kompou_porting_root_version out)
     file(READ "${KOMPOU_ROOT}/CMakeLists.txt" text)
@@ -43,8 +47,8 @@ function(kompou_porting_embed_text target symbol file)
 endfunction()
 
 # The sources of one target (QUICKJS, LIB, CLI, GUI) as RootSources.cmake classifies them: the root file for AS_IS,
-# the porting file for REPLACED (the one for KOMPOU_PORTING_OS, else the one for every OS). PENDING and EXCLUDED files
-# are left out.
+# the porting file for REPLACED (the one for KOMPOU_PORTING_OS, else the one for every OS), the root file for
+# EXPERIMENTAL with KOMPOU_EXPERIMENTAL_MACOS. PENDING and EXCLUDED files are left out.
 function(kompou_porting_sources target out)
     set(list "")
     foreach(path IN LISTS KOMPOU_ROOT_SOURCES)
@@ -52,7 +56,7 @@ function(kompou_porting_sources target out)
             continue()
         endif()
         set(disposition "${KOMPOU_ROOT_SOURCE_DISPOSITION_${path}}")
-        if(disposition STREQUAL "AS_IS")
+        if(disposition STREQUAL "AS_IS" OR (disposition STREQUAL "EXPERIMENTAL" AND KOMPOU_EXPERIMENTAL_MACOS))
             list(APPEND list "${KOMPOU_ROOT}/src/${path}")
         elseif(disposition STREQUAL "REPLACED")
             set(replacements "${KOMPOU_ROOT_SOURCE_ARGS_${path}}")
@@ -127,7 +131,7 @@ function(_kompou_porting_build)
     set(CMAKE_CXX_STANDARD_REQUIRED ON)
     set(CMAKE_CXX_EXTENSIONS OFF)
 
-    # choc (with QuickJS) and miniz, pinned by the root. Dependencies.cmake only declares the WebView2 SDK; nothing here
+    # choc (with QuickJS) and, with KOMPOU_EXPERIMENTAL_MACOS, miniz, pinned by the root. Dependencies.cmake only declares the WebView2 SDK; nothing here
     # fetches it.
     include("${KOMPOU_ROOT}/cmake/Dependencies.cmake")
 
@@ -199,7 +203,13 @@ function(_kompou_porting_build)
     # otherwise through WOW64 and the environment (IsWow64Process, ProgramW6432). The porting builds are 64-bit and
     # answer as 64-bit Windows (the target environment profiles, winapi/src/System.cpp).
     set_property(SOURCE "${KOMPOU_ROOT}/src/msi/Inspect.cpp" APPEND PROPERTY COMPILE_DEFINITIONS _WIN64)
-    target_link_libraries(kompou_lib PUBLIC kompou_quickjs choc kompou_miniz kompou_backend kompou_winapi Threads::Threads)
+    target_link_libraries(kompou_lib PUBLIC kompou_quickjs choc kompou_backend kompou_winapi Threads::Threads)
+    if(KOMPOU_EXPERIMENTAL_MACOS)
+        target_link_libraries(kompou_lib PUBLIC kompou_miniz)
+        target_compile_definitions(kompou_lib PUBLIC KOMPOU_EXPERIMENTAL_MACOS=1)
+    else()
+        target_compile_definitions(kompou_lib PUBLIC KOMPOU_EXPERIMENTAL_MACOS=0)
+    endif()
     kompou_porting_embed_text(kompou_lib kompou_runtime_js "${KOMPOU_ROOT}/src/frontend/runtime.js")
     kompou_porting_embed_text(kompou_lib kompou_types_dts "${KOMPOU_ROOT}/types/msi.d.ts")
 

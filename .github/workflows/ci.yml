@@ -35,10 +35,9 @@ jobs:
           cmake --build --preset arm64-release
 
       # The signing tests (ctest sign.e2e) sign with jsign and a throwaway certificate and check the
-      # signatures with osslsigncode; sign.pkg-e2e signs a macOS package with rcodesign (apple-codesign)
-      # and throwaway certificates. CMake finds them in %LOCALAPPDATA%\kompou-test-tools when it
+      # signatures with osslsigncode; CMake finds both in %LOCALAPPDATA%\kompou-test-tools when it
       # configures. Java and openssl (Git for Windows) are on the runner. Pinned by SHA-256.
-      - name: Download the signing test tools (jsign, osslsigncode, rcodesign)
+      - name: Download the signing test tools (jsign, osslsigncode)
         shell: pwsh
         run: |
           $tools = Join-Path $env:LOCALAPPDATA "kompou-test-tools"
@@ -54,14 +53,10 @@ jobs:
           Get-Pinned "https://github.com/mtrojnar/osslsigncode/releases/download/2.16/osslsigncode-2.16-windows-amd64.zip" `
             $zip "125903750DEB7B633C57A81FE3C6AE945A271C30E382B9413A2AF4E4D6248EE3"
           Expand-Archive $zip -DestinationPath (Join-Path $tools "osslsigncode") -Force
-          $zip = Join-Path $env:RUNNER_TEMP "rcodesign.zip"
-          Get-Pinned "https://github.com/indygreg/apple-platform-rs/releases/download/apple-codesign%2F0.29.0/apple-codesign-0.29.0-x86_64-pc-windows-msvc.zip" `
-            $zip "54BB500E2DA7A8DE02FCAE0F331D1CAC6E6D7173B4281042FF9C528BA3159AAA"
-          Expand-Archive $zip -DestinationPath (Join-Path $env:RUNNER_TEMP "rcodesign") -Force
-          New-Item -ItemType Directory -Force (Join-Path $tools "rcodesign") | Out-Null
-          Copy-Item (Join-Path $env:RUNNER_TEMP "rcodesign\apple-codesign-0.29.0-x86_64-pc-windows-msvc\rcodesign.exe") (Join-Path $tools "rcodesign")
           java -version
 
+      # The release presets: without the experimental macOS targets (KOMPOU_EXPERIMENTAL_MACOS), so the
+      # tests check that kompou refuses them (macos.not-built-*). macos-pkg.yml tests the targets.
       - name: Configure
         run: cmake --preset x64-all-hosts
 

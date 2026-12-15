@@ -24,7 +24,7 @@ namespace kompou::cli {
 
 namespace {
 
-const char* kUsage = R"(kompou - build Windows Installer (.msi) packages from TypeScript (and macOS packages, --target)
+const char* kUsage = R"(kompou - build Windows Installer (.msi) packages from TypeScript (and macOS packages, --target: experimental)
 
 usage:
   kompou init [dir] [--force] [--types-only]           scaffold installer.ts, msi.d.ts, tsconfig.json, package.json
@@ -36,7 +36,7 @@ usage:
   kompou sign --stage msi <package.msi> --signing <file> [--payload <dir>]
                                                        sign the external cabinets and the package
   kompou sign --stage pkg <package.pkg> --signing <file>
-                                                       sign the macOS package and notarize it
+                                                       sign the macOS package and notarize it (experimental)
   kompou strings <culture> [-o file]                   write (or complete) a strings file for a culture
   kompou validate <package.msi> [--cub darice.cub]     run ICE validation
   kompou dump <package.msi> [-o tables.json] [--all]   dump all tables as JSON
@@ -52,7 +52,8 @@ usage:
 build options:
   -o, --out <file>          output package (default: <entry name>.msi, .pkg or .dmg next to the entry)
   --target msi|pkg|dmg      what to build: a Windows Installer package (msi, the default), a macOS
-                            installer package (pkg) or a macOS disk image with it (dmg); see docs/macos.md
+                            installer package (pkg) or a macOS disk image with it (dmg); pkg and dmg are
+                            experimental, in a kompou built with KOMPOU_EXPERIMENTAL_MACOS (docs/macos.md)
   --culture <name>[,...]    build for these cultures, e.g. ja-JP or en-US,de-DE (default: from
                             product.language, else en-US); {culture} in paths is replaced
   --strings <dir>           strings files <culture>.json (default: strings/ next to the entry)

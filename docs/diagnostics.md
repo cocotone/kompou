@@ -139,6 +139,7 @@ test (or a reason in `tests/diagnostics-untested.txt`).
 | `KOMPOU0002` | error | a program such as esbuild could not be started |
 | `KOMPOU0003` | error | `--target` is not `msi`, `pkg` or `dmg` |
 | `KOMPOU0004` | error | an option of Windows Installer packages (`--validate`, `--signing`, …) with `--target pkg` or `dmg` |
+| `KOMPOU0005` | error | `--target pkg` or `dmg`, `stage --target pkg` or `sign --stage pkg` in a kompou built without the experimental macOS targets (`KOMPOU_EXPERIMENTAL_MACOS`, [macos.md](macos.md#enabling-the-macos-targets)) |
 
 ### Reading the definition (`KOMPOU0100`–`0199`)
 

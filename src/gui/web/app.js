@@ -590,7 +590,7 @@ const practiceForm = {
       closeModal();
       await App.openPath(r.path);
       toast(this.form.platform === "macos"
-        ? "Put the files your build makes where the paths at the top of installer.ts say, then build it with kompou build --target pkg: this definition is for macOS, and kompou-gui builds .msi packages only."
+        ? "Put the files your build makes where the paths at the top of installer.ts say, then build it with kompou build --target pkg (experimental, docs/macos.md): this definition is for macOS, and kompou-gui builds .msi packages only."
         : "Put the files your build makes where the paths at the top of installer.ts say, then build.", 8000);
     };
   },

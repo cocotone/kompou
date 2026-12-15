@@ -4,13 +4,18 @@ Kompou builds Windows Installer packages (`.msi`). The same definition can also 
 installer package (`.pkg`) and the disk image that carries it (`.dmg`) of a product: `kompou build
 --target pkg` and `--target dmg`.
 
-> **Status.** `--target pkg` writes an installer package, and `--target dmg` a disk image with the
+> **Status: experimental.** The macOS targets are built only into a kompou configured with the CMake
+> option `KOMPOU_EXPERIMENTAL_MACOS` ([Enabling the macOS targets](#enabling-the-macos-targets)). The
+> released kompou is built without it, and refuses `--target pkg` and `--target dmg` (`KOMPOU0005`).
+>
+> `--target pkg` writes an installer package, and `--target dmg` a disk image with the
 > package; with `--signing` both are signed and notarized ([signing.md](signing.md#macos-packages)).
 > They are read back in Kompou's tests (libarchive, and 7-Zip where it is installed), and the workflow
 > [macos-pkg.yml](../.github/workflows/macos-pkg.yml) reads them with other readers, checks their
 > signatures, mounts the disk images and installs the packages with macOS Installer
 > ([How the packages are checked](#how-the-packages-are-checked)).
 
+- [Enabling the macOS targets](#enabling-the-macos-targets)
 - [Building for macOS](#building-for-macos)
 - [One definition, three targets](#one-definition-three-targets)
 - [The macos section](#the-macos-section)
@@ -20,6 +25,27 @@ installer package (`.pkg`) and the disk image that carries it (`.dmg`) of a prod
 - [Inside a .pkg](#inside-a-pkg)
 - [Inside a .dmg](#inside-a-dmg)
 - [Diagnostics](#diagnostics)
+
+## Enabling the macOS targets
+
+The writers of `.pkg` and `.dmg` files, and the signing of them, are compiled only with
+`-DKOMPOU_EXPERIMENTAL_MACOS=ON`. Without it (the default, and the release presets
+`*-all-hosts`), kompou contains none of that code and does not link miniz, so its license texts and
+SBOM are those of a kompou without macOS targets. `kompou build --target pkg|dmg`, `kompou stage
+--target pkg` and `kompou sign --stage pkg` then stop with `KOMPOU0005`. `--target` still knows the
+names, `target()` in a definition works, and `kompou init --practice audio-plugin-macos` writes its
+definition.
+
+```console
+cmake --preset x64 -DKOMPOU_EXPERIMENTAL_MACOS=ON                                     # Windows
+cmake --preset macos-rust -S porting/macos/rust -DKOMPOU_EXPERIMENTAL_MACOS=ON        # macOS
+cmake --preset linux-rust -S porting/linux/rust -DKOMPOU_EXPERIMENTAL_MACOS=ON        # Linux
+```
+
+The option adds the tests of the macOS targets (`macos.*`, `sign.pkg-*`, `sign.dmg-dry-run`,
+`init.practice-macos`); without it, `macos.not-built-*` check the refusal. The workflow
+[macos-pkg.yml](../.github/workflows/macos-pkg.yml) and the matrix of
+[porting.yml](../.github/workflows/porting.yml) build with it.
 
 ## Building for macOS
 

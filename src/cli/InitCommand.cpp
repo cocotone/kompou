@@ -6,6 +6,7 @@
 #include "core/Text.h"
 #include "core/Uuid.h"
 #include "frontend/Frontend.h"
+#include "pipeline/BuildPipeline.h"
 #include "practice/Generate.h"
 
 #include <filesystem>
@@ -210,9 +211,13 @@ int cmdInitFromPractice(const std::vector<std::string>& in) {
     std::error_code ec;
     fs::create_directories(dir, ec);
     fprintf(stderr, "practice: %s\n", file.c_str());
-    // A practice for macOS makes a definition for the macOS targets.
+    // A practice for macOS makes a definition for the macOS targets, which only a kompou built with them builds.
     bool mac = practice::readForm(file).platform == "macos";
-    return scaffold(dir, g.installerTs, false, force, mac ? "kompou build --target pkg" : "kompou build --validate");
+    std::string build = !mac ? "kompou build --validate"
+                        : pipeline::kMacosTargets
+                            ? "kompou build --target pkg"
+                            : "kompou build --target pkg, with a kompou built with -DKOMPOU_EXPERIMENTAL_MACOS=ON (docs/macos.md)";
+    return scaffold(dir, g.installerTs, false, force, build);
 }
 
 } // namespace kompou::cli
