@@ -44,10 +44,8 @@ jobs:
     name: windows / build the packages
     runs-on: windows-latest
     steps:
-      # The files of the packages as Git has them (LF), so that Windows writes the bytes Linux writes.
-      - name: Check out without CR LF
-        run: git config --global core.autocrlf false
-
+      # The files of the packages are LF in every checkout (.gitattributes), so that Windows writes the bytes
+      # Linux writes.
       - uses: actions/checkout@v7
 
       - uses: actions/setup-node@v7
