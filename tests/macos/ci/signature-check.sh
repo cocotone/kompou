@@ -42,8 +42,9 @@ open(sys.argv[2], "wb").write(der)
 open(sys.argv[3], "w").write(hashlib.sha1(der).hexdigest().upper())
 PY
   # The trust settings of the computer, changed as root. (The rule com.apple.trust-settings.admin cannot be
-  # set to allow it instead, even with sudo: errAuthorizationDenied.) For every policy: trusted for package
-  # signing only (-p pkgSign), the package was still refused.
+  # set to allow it instead, even with sudo: errAuthorizationDenied.) For every policy: trusted for
+  # the basic X.509 policy, the package installs; the package signing policy (-p pkgSign) pins Apple's
+  # certificate authority, so that no other certificate passes it ("Certificate authority pinning mismatch").
   sudo security add-trusted-cert -d -r trustRoot -k /Library/Keychains/System.keychain "$work/installer.cer" \
     || fail "the certificate of $1 cannot be trusted"
   echo "trusted: $(cat "$work/installer.sha1")"
@@ -65,7 +66,8 @@ remove_plugins() {
 check_bundle() {
   details=$(codesign --display --verbose=4 "$1" 2>&1) || fail "codesign cannot read $1: $details"
   echo "$details"
-  echo "$details" | grep -q 'flags=0x10000(runtime)' || fail "$1: not signed with the hardened runtime"
+  # flags=0x10000(runtime), or flags=0x10002(adhoc,runtime) for an ad hoc signature.
+  echo "$details" | grep -Eq 'flags=0x[0-9a-f]+\([^)]*runtime' || fail "$1: not signed with the hardened runtime"
   if [ "$2" = adhoc ]; then
     echo "$details" | grep -q 'Signature=adhoc' || fail "$1: not signed ad hoc"
   else
