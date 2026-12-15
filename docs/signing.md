@@ -7,7 +7,9 @@ choose does the signing: jsign, signtool, or any command. Kompou never holds a c
 private key or cloud credentials.
 
 macOS installer packages (`--target pkg`) are signed the same way, with Apple's certificates and
-notarization: see [macOS packages](#macos-packages).
+notarization: see [macOS packages](#macos-packages). For a coding agent that sets up signing in a
+project, [signing-agents.md](signing-agents.md) covers secrets, tool versions, what to ask the user
+first and how to check the result.
 
 - [The order](#the-order)
 - [A first signed build](#a-first-signed-build)
@@ -397,8 +399,9 @@ cabinets: build it with `--signing` to record them again.
 ## macOS packages
 
 The macOS targets are experimental: what this section describes needs a kompou built with
-`KOMPOU_EXPERIMENTAL_MACOS` ([macos.md](macos.md#enabling-the-macos-targets)). The signing of Mach-O
-files and bundles in a `.msi` payload does not.
+`KOMPOU_EXPERIMENTAL_MACOS` ([macos.md](macos.md#enabling-the-macos-targets)). Every build reads
+the macOS signers and keys of signing.json; with a `.msi` they are refused, as jsign and signtool are
+for macOS code (`KOMPOU0421`).
 
 `kompou build --target pkg --signing signing.json` signs a macOS installer package in the order that
 Apple checks it (`--target dmg`: [disk images](#disk-images) below):
