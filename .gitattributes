@@ -8,6 +8,7 @@
 # with the shell of macOS, which cannot read CR LF).
 tests/macos/resources/* text eol=lf
 tests/macos/ci/* text eol=lf
+tests/macos/local/* text eol=lf
 # Installed by the macOS test packages (tests/integration/keys-macos.ts, tests/macos/per-user.ts), whose bytes
 # Windows and Linux must write alike. core.autocrlf false does not keep LF in the files of text=auto above:
 # core.eol decides, and it is CR LF on Windows by default.

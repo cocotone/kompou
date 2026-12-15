@@ -291,6 +291,13 @@ one), and `codesign` checks the bundles that `installer` installs: the hardened 
 certificate or the ad hoc signature; `codesign`, `spctl` and `stapler` check the `.dmg`
 ([tests/macos/ci/signature-check.sh](../tests/macos/ci/signature-check.sh)).
 
+The linux and macos jobs also run without GitHub Actions, on a Mac with Apple silicon:
+[tests/macos/local/run.sh](../tests/macos/local/run.sh) runs the steps of the linux job in Docker
+(`linux.sh`), then those of the macos job in a fresh macOS VM of [Tart](https://tart.run) (`macos.sh`,
+which deletes the VM at the end), and writes the logs and `install.log` to `build/macos-local`. Docker
+and Tart may be on two machines: `linux.sh` on one, `macos.sh` on the Mac with what it wrote. The windows
+job has no local counterpart.
+
 ## Diagnostics
 
 The checks of the macOS targets use the codes `KOMPOU1700`–`1799` (the definition) and
