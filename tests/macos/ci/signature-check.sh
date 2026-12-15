@@ -3,7 +3,8 @@
 # .github/workflows/macos-pkg.yml): pkgutil and spctl on the .pkg, stapler when it is notarized, and
 # codesign on the bundles it installs (the hardened runtime, the certificate or the ad hoc signature);
 # codesign, spctl and stapler on the .dmg, and pkgutil on the .pkg inside it; then removes what it
-# installed. Uses sudo to install for the whole computer.
+# installed. A self-signed .pkg installs with its certificate trusted for package signing, which is
+# removed at the end. Uses sudo to install for the whole computer and to change that trust.
 #
 #   tests/macos/ci/signature-check.sh <out folder of sign-pkgs.sh>
 set -eu
@@ -14,6 +15,48 @@ plugins=/Library/Audio/Plug-Ins
 fail() {
   echo "error: $*" >&2
   exit 1
+}
+
+work=$(mktemp -d)
+trusted=""
+rule=""
+cleanup() {
+  if [ -n "$trusted" ]; then
+    sudo security remove-trusted-cert -d "$work/installer.cer" || true
+    sudo security delete-certificate -Z "$trusted" /Library/Keychains/System.keychain > /dev/null || true
+  fi
+  if [ -n "$rule" ]; then
+    sudo security authorizationdb write com.apple.trust-settings.admin < "$work/rule.plist" > /dev/null 2>&1 || true
+  fi
+  rm -rf "$work"
+}
+trap cleanup EXIT
+
+# <.pkg>: the certificate of its signature (a self-signed one), trusted for package signing until the end.
+# installer -allowUntrusted lets the product archive through, but installd verifies each component package
+# again before it installs, and refuses a certificate that macOS does not trust (CSSMERR_TP_NOT_TRUSTED).
+# Gatekeeper (spctl) still rejects the package: it accepts only certificates of Apple's.
+trust_installer_certificate() {
+  xar --dump-toc="$work/toc.xml" -f "$1" > /dev/null || fail "xar cannot read the table of contents of $1"
+  python3 - "$work/toc.xml" "$work/installer.cer" "$work/installer.sha1" << 'PY' || fail "no certificate in the signature of $1"
+import base64, hashlib, re, sys
+
+toc = open(sys.argv[1], encoding="utf-8").read()
+signature = re.search(r"<signature\b.*?</signature>", toc, re.S)
+certificates = re.findall(r"<X509Certificate>(.*?)</X509Certificate>", signature.group(0) if signature else "", re.S)
+if not certificates:
+    sys.exit("error: the table of contents has no signature with a certificate")
+der = base64.b64decode("".join(certificates[0].split()))
+open(sys.argv[2], "wb").write(der)
+open(sys.argv[3], "w").write(hashlib.sha1(der).hexdigest().upper())
+PY
+  # Changing the trust settings of the computer asks for a user unless the rule allows it.
+  security authorizationdb read com.apple.trust-settings.admin > "$work/rule.plist" 2> /dev/null && rule=yes
+  sudo security authorizationdb write com.apple.trust-settings.admin allow
+  sudo security add-trusted-cert -d -r trustRoot -p pkgSign -k /Library/Keychains/System.keychain "$work/installer.cer" \
+    || fail "the certificate of $1 cannot be trusted"
+  trusted=$(cat "$work/installer.sha1")
+  echo "trusted for package signing: $trusted"
 }
 
 remove_plugins() {
@@ -61,6 +104,7 @@ else
 fi
 remove_plugins
 if [ "$kind" = self-signed ]; then
+  trust_installer_certificate "$pkg"
   sudo installer -allowUntrusted -pkg "$pkg" -target /
 else
   sudo installer -pkg "$pkg" -target /
