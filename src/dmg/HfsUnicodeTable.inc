@@ -2,6 +2,8 @@
 // unicodedata.ucd_3_2_0). Do not edit. The canonical decompositions of HFS+ names (TN1150): code point,
 // offset in kHfsDecompositionPool, length.
 // 970 code points, 2223 pool entries.
+// The data is Copyright (c) 1991-2023 Unicode, Inc., under the Unicode License v3
+// (third_party/licenses/Unicode.txt).
 
 static const HfsDecomposition kHfsDecompositions[] = {
     {0x00C0, 0, 2}, {0x00C1, 2, 2}, {0x00C2, 4, 2}, {0x00C3, 6, 2}, {0x00C4, 8, 2}, {0x00C5, 10, 2},

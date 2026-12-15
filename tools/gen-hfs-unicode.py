@@ -6,7 +6,8 @@ U+2000-U+2FFF, U+F900-U+FAFF and U+2F800-U+2FAFF, which are left as they are. Ha
 by the algorithm of the Unicode standard (in code, not in the table). Only the Basic Multilingual Plane is
 listed: the decompositions above it lie in the excluded range or are musical symbols that names do not use.
 
-The data comes from Python's unicodedata.ucd_3_2_0 (the Unicode Character Database 3.2.0).
+The data comes from Python's unicodedata.ucd_3_2_0 (the Unicode Character Database 3.2.0), under the Unicode
+License v3 (third_party/licenses/Unicode.txt), which the written file names.
 
   python tools/gen-hfs-unicode.py            writes the file
   python tools/gen-hfs-unicode.py --check    fails when the file is not what it would write
@@ -53,6 +54,8 @@ def main():
         "// unicodedata.ucd_3_2_0). Do not edit. The canonical decompositions of HFS+ names (TN1150): code point,",
         "// offset in kHfsDecompositionPool, length.",
         f"// {len(entries)} code points, {len(pool)} pool entries.",
+        "// The data is Copyright (c) 1991-2023 Unicode, Inc., under the Unicode License v3",
+        "// (third_party/licenses/Unicode.txt).",
         "",
         "static const HfsDecomposition kHfsDecompositions[] = {",
     ]

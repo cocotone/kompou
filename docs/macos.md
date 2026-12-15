@@ -30,8 +30,9 @@ installer package (`.pkg`) and the disk image that carries it (`.dmg`) of a prod
 
 The writers of `.pkg` and `.dmg` files, and the signing of them, are compiled only with
 `-DKOMPOU_EXPERIMENTAL_MACOS=ON`. Without it (the default, and the release presets
-`*-all-hosts`), kompou contains none of that code and does not link miniz, so its license texts and
-SBOM are those of a kompou without macOS targets. `kompou build --target pkg|dmg`, `kompou stage
+`*-all-hosts`), kompou contains none of that code, does not link miniz and has no table from the Unicode
+Character Database (src/dmg/HfsUnicodeTable.inc), so its license texts and SBOM are those of a kompou
+without macOS targets. `kompou build --target pkg|dmg`, `kompou stage
 --target pkg` and `kompou sign --stage pkg` then stop with `KOMPOU0005`. `--target` still knows the
 names, `target()` in a definition works, and `kompou init --practice audio-plugin-macos` writes its
 definition.

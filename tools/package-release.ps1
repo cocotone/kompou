@@ -119,12 +119,12 @@ foreach ($a in $Arch) {
   }
   Copy-Item cahost\LICENSE (Join-Path $stage "licenses\kompou-cahost.txt")
   Copy-Item third_party\licenses\* (Join-Path $stage "licenses")
-  # miniz is linked only with the experimental macOS targets (KOMPOU_EXPERIMENTAL_MACOS, CMakeLists.txt): its
-  # license text and SBOM entry go with it. The build tree's cache says how the binaries were configured.
+  # miniz and the Unicode data of src/dmg are built in only with the experimental macOS targets
+  # (KOMPOU_EXPERIMENTAL_MACOS, CMakeLists.txt): their license texts and SBOM entries go with them. The build tree's cache says how the binaries were configured.
   $cache = Join-Path $BuildDir "$a\CMakeCache.txt"
   if (-not (Test-Path $cache)) { Fail "$cache not found" }
   $experimentalMacos = if (Select-String -Path $cache -Pattern '^KOMPOU_EXPERIMENTAL_MACOS:BOOL=ON$' -Quiet) { "ON" } else { "OFF" }
-  if ($experimentalMacos -eq "OFF") { Remove-Item (Join-Path $stage "licenses\miniz.txt") }
+  if ($experimentalMacos -eq "OFF") { Remove-Item (Join-Path $stage "licenses\miniz.txt"), (Join-Path $stage "licenses\Unicode.txt") }
   Copy-Item $esbuildLicense (Join-Path $stage "licenses\esbuild.txt")
   # The SBOM (SPDX 2.3): what the binaries contain, with versions, licenses and checksums.
   & node tools\make-sbom.mjs --version $Version --arch $a --stage $stage `
