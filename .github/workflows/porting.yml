@@ -72,6 +72,15 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq --no-install-recommends libgtk-3-dev libwebkit2gtk-4.1-dev desktop-file-utils
 
+      # bsdtar (libarchive) for the tests that read a .pkg back: macos.uninstall-script, which is left out without it, and
+      # init.practice-macos. macOS has it.
+      - name: bsdtar
+        if: matrix.os == 'linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends libarchive-tools
+          bsdtar --version
+
       # esbuild for the tests of TypeScript definitions (cli.typescript; configure looks for it in node_modules).
       - uses: actions/setup-node@v7
         with:
