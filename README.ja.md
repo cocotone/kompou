@@ -109,6 +109,7 @@ Node.js があれば、プロジェクトで `npm install` も実行できます
 - [docs/releasing.md](docs/releasing.md): Kompou 自体のリリースと署名（リリースのワークフローとそのシークレット）
 - [docs/gui.md](docs/gui.md): デスクトップアプリ（エディターとプレビューアー）
 - [docs/macos.md](docs/macos.md): 同じ定義から作る macOS のインストーラーパッケージとディスクイメージ（`--target pkg`、`--target dmg`）
+- [docs/uninstall.md](docs/uninstall.md): Windows、macOS、Linux の各パッケージ形式を OS がアンインストールできるかと、後に残るもの
 - [docs/practices.md](docs/practices.md): プラクティスと、そこから作る `installer.ts`（オーディオプラグイン、自分のプラクティス）
 - [docs/diagnostics.md](docs/diagnostics.md): エラーコード、lint ルール、ICE 検証の方針
 - [docs/migration.md](docs/migration.md): リリース済みの製品を、ほかのツールから Kompou に移す

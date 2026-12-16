@@ -22,6 +22,7 @@
 | [build.md](build.md) | build and user environments, presets, release files (x64, x86, ARM64) |
 | [releasing.md](releasing.md) | how Kompou is released: the release workflows, and the signing secrets for Windows, macOS and Linux |
 | [macos.md](macos.md) | macOS installer packages and disk images from the same definition: `--target pkg`/`dmg`, `target()`, the `macos` section, macOS folders, what a `.pkg` cannot install, what is inside a `.pkg` and a `.dmg`, how they are checked |
+| [uninstall.md](uninstall.md) | which package formats Windows, macOS and Linux can uninstall themselves, and what stays, with sources |
 | [platforms.md](platforms.md) | Kompou on macOS and Linux: packages, what differs from Windows, building from source |
 | [samples/](samples/) | short buildable samples |
 | [llms.txt](llms.txt) | compact overview for AI assistants and tools |

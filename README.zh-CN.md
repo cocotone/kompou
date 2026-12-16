@@ -109,6 +109,7 @@ curl -fsSL https://raw.githubusercontent.com/cocotone/kompou/main/install.sh | s
 - [docs/releasing.md](docs/releasing.md)：Kompou 本身如何发布和签名（发布工作流及其机密）
 - [docs/gui.md](docs/gui.md)：桌面应用（编辑器和预览器）
 - [docs/macos.md](docs/macos.md)：从同一个定义生成的 macOS 安装包和磁盘映像（`--target pkg`、`--target dmg`）
+- [docs/uninstall.md](docs/uninstall.md)：Windows、macOS、Linux 的各种安装包格式能否由系统卸载，以及卸载后会留下什么
 - [docs/practices.md](docs/practices.md)：实践，以及由实践生成的 `installer.ts`（音频插件和你自己的实践）
 - [docs/diagnostics.md](docs/diagnostics.md)：错误代码、lint 规则和 ICE 验证策略
 - [docs/migration.md](docs/migration.md)：把已发布的产品从其他工具迁移到 Kompou

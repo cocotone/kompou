@@ -246,7 +246,8 @@ into the home folder); `preinstall` before any file is installed, `postinstall` 
 
 macOS does not uninstall a `.pkg`. Windows Installer removes what an `.msi` installed, from Settings or
 with `msiexec /x`; Installer and the `installer` command only install. What macOS keeps is a receipt per
-component package, with its version and the paths it installed:
+component package, with its version and the paths it installed ([uninstall.md](uninstall.md) compares the
+formats of Windows, macOS and Linux):
 
 ```console
 pkgutil --pkgs | grep '^com\.example\.synth\.'         # the packages of the product

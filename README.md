@@ -168,6 +168,7 @@ few other things differ: see [docs/platforms.md](docs/platforms.md).
 - [docs/cli.md](docs/cli.md): command-line reference
 - [docs/signing.md](docs/signing.md): code signing (what is signed, signing.json, CI)
 - [docs/macos.md](docs/macos.md): macOS installer packages and disk images from the same definition (`--target pkg`, `--target dmg`)
+- [docs/uninstall.md](docs/uninstall.md): which package formats Windows, macOS and Linux can uninstall, and what stays
 - [docs/releasing.md](docs/releasing.md): how Kompou itself is released and signed (the release workflows and their secrets)
 - [docs/gui.md](docs/gui.md): the desktop app (Editor and Previewer)
 - [docs/practices.md](docs/practices.md): practices, and an `installer.ts` made from one (audio plug-ins, your own)
