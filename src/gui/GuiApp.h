@@ -24,6 +24,10 @@ public:
     /// WebView2 runtime is not available.
     bool start();
 
+    /// Runs a command of the page's Help menu (`help.commands` in app.js: "about", "updates", ...), for a menu
+    /// outside the page (the macOS menu bar). On the message thread, after start().
+    void command(const std::string& name);
+
 private:
     struct Impl;
     std::unique_ptr<Impl> impl;

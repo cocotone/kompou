@@ -120,7 +120,8 @@ Pin the version, so that a build does not change when a release is published:
 
 ## Updating and uninstalling
 
-Run the script again to update: it replaces the folder with the release it installs.
+Run the script again to update: it replaces the folder with the release it installs. **Check for updates…** in the
+Help menu of kompou-gui says whether there is a newer release ([gui.md](gui.md)).
 
 To uninstall, remove the folder. Then remove the PATH entry the script added: on macOS and Linux, the line under
 `# Kompou (install.sh)` in the startup file. On Windows, remove the folder from the user `Path` under

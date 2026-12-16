@@ -144,7 +144,7 @@ Key facts for writing definitions:
 - [Code signing](signing.md): what is signed and in which order, signing.json (jsign, signtool, commands; PFX, Azure Artifact Signing, SSL.com eSigner), secrets, timestamps, CI
 - [Code signing with a coding agent](signing-agents.md): secrets stay in environment variables and CI secrets; pinned tool versions and hashes; `--dry-run` and the user's approval before real certificates or notarization; checking with Kompou's diagnostics (KOMPOU0412, 0413, 0422, 0423) and pkgutil/spctl/signtool; the tools' licenses; macOS targets only with KOMPOU_EXPERIMENTAL_MACOS
 - [Migration](migration.md): move a product built with another tool to Kompou without breaking upgrades
-- [Desktop app](gui.md): kompou-gui Editor and Previewer, the Examples menu and the Practices dialog
+- [Desktop app](gui.md): kompou-gui Editor and Previewer, the Examples menu, the Practices dialog, and the Help menu (check for updates only on request, About)
 - [Practices](practices.md): how a kind of product is installed, with sources; installer.ts from a practice (`kompou init --practice`); audio plug-ins; your own practices
 - [Practice format](../practices/README.md): the keys of `kompou-practice/1`, the search order, tools/check-practices.mjs
 - [Diagnostics](diagnostics.md): error code ranges, ICE policy and lint rules

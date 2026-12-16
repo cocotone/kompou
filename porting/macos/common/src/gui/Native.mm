@@ -28,10 +28,29 @@
 
 #include <cmath>
 #include <cstdio>
+#include <functional>
 #include <string>
 #include <vector>
 
 extern char** environ;
+
+/// The target of the menu items that run a command of the page (installApplicationMenu): the command is the item's
+/// representedObject.
+@interface KompouMenuTarget : NSObject {
+@public
+    std::function<void(const std::string&)> command;
+}
+- (void)run:(NSMenuItem*)item;
+@end
+
+@implementation KompouMenuTarget
+- (void)run:(NSMenuItem*)item {
+    // About and Check for Updates are dialogs in the page: show the window when it is in the Dock.
+    for (NSWindow* w in NSApp.windows)
+        if (w.miniaturized) [w deminiaturize:nil];
+    command(std::string([(NSString*)item.representedObject UTF8String]));
+}
+@end
 
 namespace kompou::gui {
 
@@ -189,10 +208,21 @@ std::vector<std::string> systemAccentPalette() {
     }
 }
 
-/// The application menu: About / Hide / Quit, Edit (the clipboard and undo in the page) and Window. choc's
-/// window does not make one, and without an Edit menu the standard shortcuts do not reach the web view.
-void installApplicationMenu() {
+/// The application menu: About / Check for Updates / Hide / Quit, Edit (the clipboard and undo in the page), Window and
+/// Help (the links of the page's Help menu). choc's window does not make one, and without an Edit menu the standard
+/// shortcuts do not reach the web view.
+void installApplicationMenu(std::function<void(const std::string&)> command) {
     @autoreleasepool {
+        // NSApp is nil until the application object is made, which choc does only with its window: without this, the
+        // menu set below is lost.
+        [NSApplication sharedApplication];
+        static KompouMenuTarget* target = [[KompouMenuTarget alloc] init];  // menu items do not retain their target
+        target->command = std::move(command);
+        auto addCommand = [&](NSMenu* menu, NSString* title, NSString* name) {
+            NSMenuItem* item = [menu addItemWithTitle:title action:@selector(run:) keyEquivalent:@""];
+            item.target = target;
+            item.representedObject = name;
+        };
         NSMenu* bar = [[NSMenu alloc] init];
         auto submenu = [&](NSString* title) {
             NSMenuItem* item = [[NSMenuItem alloc] initWithTitle:title action:nil keyEquivalent:@""];
@@ -202,7 +232,8 @@ void installApplicationMenu() {
             return menu;
         };
         NSMenu* app = submenu(@"Kompou");
-        [app addItemWithTitle:@"About Kompou" action:@selector(orderFrontStandardAboutPanel:) keyEquivalent:@""];
+        addCommand(app, @"About Kompou", @"about");
+        addCommand(app, @"Check for Updates…", @"updates");
         [app addItem:[NSMenuItem separatorItem]];
         [app addItemWithTitle:@"Hide Kompou" action:@selector(hide:) keyEquivalent:@"h"];
         NSMenuItem* others = [app addItemWithTitle:@"Hide Others" action:@selector(hideOtherApplications:)
@@ -228,6 +259,13 @@ void installApplicationMenu() {
         [window addItem:[NSMenuItem separatorItem]];
         [window addItemWithTitle:@"Close" action:@selector(performClose:) keyEquivalent:@"w"];
         NSApp.windowsMenu = window;
+
+        NSMenu* help = submenu(@"Help");
+        addCommand(help, @"Documentation", @"documentation");
+        addCommand(help, @"Official Repository (GitHub)", @"repository");
+        addCommand(help, @"Release Notes", @"releases");
+        addCommand(help, @"Report a Problem", @"issues");
+        NSApp.helpMenu = help;
 
         NSApp.mainMenu = bar;
     }

@@ -316,6 +316,10 @@ Windows との違いは次のとおりです。
 - **ショートカット**: ページのショートカット（1、2、O、Shift+O、S、B）は Ctrl の代わりに ⌘。コピー・貼り付け・
   元に戻すはアプリケーションのメニュー（Edit）から。画面の言葉は Explorer を Finder に、Ctrl+ を ⌘ にし、
   プログラムの名前の .exe を外す。
+- **メニューバー**: Native.mm の `installApplicationMenu` が作る。About Kompou、Check for Updates… と Help の項目は、
+  ページのヘルプメニュー（app.js の `help.commands`）と同じもので、`App::command` がページに送る。choc は
+  NSApplication をウィンドウと一緒に作るので、メニューを付ける前に `sharedApplication` を呼ぶ（呼ばないと `NSApp` が
+  nil で、メニューバーが付かない）。
 - **アイコン**: ページはアイコンを Windows のフォント（Segoe Fluent Icons）の文字で描くが、macOS にはないので
   □ になる。common/gui/posix.js がページの使う文字ごとに 16 px の線画の SVG を持ち、`.icon` の要素の中身をそれに替え、
   スタイルシートの `::before` の文字は SVG のマスクに替える（色は文字の色）。ページが新しい文字を使うと、

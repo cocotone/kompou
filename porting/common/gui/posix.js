@@ -154,6 +154,7 @@
     E7BA: '<path d="M8 2L1.5 13.5h13z"/><path d="M8 6.5V10M8 12v.01"/>', // Warning
     E838: '<path d="M1.5 12.5v-9h4L7 5h5v2"/><path d="M1.5 12.5l2-5.5h11l-2 5.5z"/>', // FolderOpen
     E890: '<path d="M1.5 8S4 3.5 8 3.5S14.5 8 14.5 8S12 12.5 8 12.5S1.5 8 1.5 8z"/><circle cx="8" cy="8" r="2"/>', // View
+    E897: '<path d="M5.25 5.5a2.75 2.75 0 1 1 4.6 2.05C8.7 8.5 8 9 8 10.25M8 13v.01"/>', // Help
     E8A5: '<path d="M3.5 1.5h6l3 3v10h-9z"/><path d="M9.5 1.5v3h3"/>', // Document
     E8A7: '<path d="M7 2.5H2.5v11h11V9"/><path d="M9.5 2.5h4v4M13.5 2.5l-6 6"/>', // OpenInNewWindow
     E8D7: '<circle cx="5" cy="11" r="2.75"/><path d="M7 9l6.5-6.5M11 4.5l1.75 1.75"/>', // Permissions (a key)
