@@ -208,9 +208,13 @@ The folders above the files are in the package too (`./Library/Audio/Plug-Ins/VS
 that exist keep their owner and permissions; the ones the installer makes get 0755 root:wheel
 (`/Applications` 0775 root:admin).
 
-Symbolic links (`KOMPOU1711`) and files of 4 GiB or more (`KOMPOU4101`) cannot be packaged yet. A
-bundle (`.app`, `.vst3`, `.component`) is a folder of files: import it with `importDirectory()` into a
+A bundle (`.app`, `.vst3`, `.component`) is a folder of files: import it with `importDirectory()` into a
 directory named after it.
+
+Symbolic links (`KOMPOU1711`) and files of 4 GiB or more (`KOMPOU4101`) cannot be packaged yet. A
+framework has symbolic links (`Versions/Current` and those next to `Versions`), so a bundle with one in
+`Contents/Frameworks` cannot be packaged. `importDirectory()` stops at every link that `exclude` does not
+leave out; leave out only links that the product works without.
 
 ## What a macOS package cannot install
 

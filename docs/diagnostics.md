@@ -434,7 +434,7 @@ keep their codes there: `KOMPOU1011` (a macOS folder is redefined), `KOMPOU1013`
 | `KOMPOU1708` | error | a folder of the whole computer (`MacLaunchDaemonsFolder`, `MacUsrLocalBinFolder`) in a per-user package |
 | `KOMPOU1709` | error | a file of `macos.pkg` or `macos.dmg` (a page, a picture, a script) was not found |
 | `KOMPOU1710` | error | two features (or a feature and a script of `macos.pkg`) would have the same package identifier: ids that differ only in case, or `preinstall` / `postinstall` |
-| `KOMPOU1711` | error | a source file is a symbolic link, which a `.pkg` cannot carry yet |
+| `KOMPOU1711` | error | a source file, or something in a folder of `importDirectory()` that `exclude` does not leave out, is a symbolic link, which a `.pkg` cannot carry yet |
 | `KOMPOU1712` | error | `macos.pkg.preinstall` or `postinstall` has Windows line endings (CR LF) |
 
 ### Table rows (`KOMPOU2000`–`2099`)

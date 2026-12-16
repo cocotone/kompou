@@ -112,6 +112,7 @@
       dirIds[rel] = id;
       directories[id] = { parent: dirIds[parentRel], name };
     }
+    reportLinks(source, listing, (rel) => inExcludedDir(rel) || exclude.some((g) => g(rel)), include);
     for (const rel of listing.files) {
       if (inExcludedDir(rel) || exclude.some((g) => g(rel))) continue;
       if (include && !include.some((g) => g(rel))) continue;
@@ -139,6 +140,27 @@
         }
     }
     return { directories, components };
+  }
+
+  // The symbolic links below an imported folder (only listed for the macOS targets) that are not left out with
+  // `exclude`: an error, since the package would lack them. A link to a folder is reported whatever `include`
+  // says, because the files below it are not looked at.
+  function reportLinks(source, listing, excluded, include) {
+    const links = listing.fileLinks
+      .filter((rel) => !include || include.some((g) => g(rel)))
+      .concat(listing.directoryLinks)
+      .filter((rel) => !excluded(rel))
+      .sort();
+    if (links.length === 0) return;
+    const shown = links.slice(0, 10).join(", ") + (links.length > 10 ? `, and ${links.length - 10} more` : "");
+    __kompou_host_error(
+      "KOMPOU1711",
+      `importDirectory(${JSON.stringify(source)})`,
+      (links.length === 1 ? "a symbolic link" : `${links.length} symbolic links`) +
+        ` in the folder, which a .${target()} cannot carry yet: ${shown}`,
+      "A link that the product does not need can be left out with `exclude`. A framework does not work without\n" +
+        "its links (Versions/Current), so a bundle with one cannot be packaged for macOS yet."
+    );
   }
 
   // The name before v0.4.1. It still works, with a warning (once per build).

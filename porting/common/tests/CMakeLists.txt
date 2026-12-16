@@ -32,6 +32,10 @@ if(KOMPOU_EXPERIMENTAL_MACOS)
         COMMAND ${CMAKE_COMMAND} -DKOMPOU=$<TARGET_FILE:kompou> "-DPRACTICE=${KOMPOU_ROOT}/practices/audio-plugin-macos.json"
                 "-DPLUGIN=${KOMPOU_ROOT}/tests/macos/plugin" "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/init-practice-macos" ${_practice_tsc}
                 "-DBSDTAR=${KOMPOU_BSDTAR}" -P "${KOMPOU_ROOT}/tests/macos/PracticeMacos.cmake")
+    # Symbolic links below a folder of importDirectory (the root's macos.import-symlink).
+    add_test(NAME macos.import-symlink
+        COMMAND ${CMAKE_COMMAND} -DKOMPOU=$<TARGET_FILE:kompou> "-DPLUGIN=${KOMPOU_ROOT}/tests/macos/plugin"
+                "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/import-symlink" -P "${KOMPOU_ROOT}/tests/macos/ImportSymlink.cmake")
 endif()
 
 # The Win32 compatibility layer against the behavior of the Windows API.

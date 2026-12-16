@@ -510,6 +510,10 @@ if(KOMPOU_EXPERIMENTAL_MACOS)
            COMMAND ${CMAKE_COMMAND} -DKOMPOU=$<TARGET_FILE:kompou> "-DPRACTICE=${PROJECT_SOURCE_DIR}/practices/audio-plugin-macos.json"
                    "-DPLUGIN=${CMAKE_CURRENT_SOURCE_DIR}/macos/plugin" "-DWORK=${_out}/init-practice-macos" ${_practice_tsc}
                    "-DBSDTAR=${KOMPOU_BSDTAR}" -P "${CMAKE_CURRENT_SOURCE_DIR}/macos/PracticeMacos.cmake")
+  # Symbolic links below a folder of importDirectory stop the macOS targets (KOMPOU1711), unless `exclude` leaves them out.
+  add_test(NAME macos.import-symlink
+           COMMAND ${CMAKE_COMMAND} -DKOMPOU=$<TARGET_FILE:kompou> "-DPLUGIN=${CMAKE_CURRENT_SOURCE_DIR}/macos/plugin"
+                   "-DWORK=${_out}/import-symlink" -P "${CMAKE_CURRENT_SOURCE_DIR}/macos/ImportSymlink.cmake")
   # SOURCE_DATE_EPOCH that is not a number (KOMPOU4104).
   add_test(NAME macos.source-date-epoch
            COMMAND ${CMAKE_COMMAND} -E env SOURCE_DATE_EPOCH=yesterday
