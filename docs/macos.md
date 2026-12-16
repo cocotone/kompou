@@ -22,6 +22,7 @@ installer package (`.pkg`) and the disk image that carries it (`.dmg`) of a prod
 - [Folders](#folders)
 - [Features, components and files](#features-components-and-files)
 - [What a macOS package cannot install](#what-a-macos-package-cannot-install)
+- [Uninstalling](#uninstalling)
 - [Inside a .pkg](#inside-a-pkg)
 - [Inside a .dmg](#inside-a-dmg)
 - [Diagnostics](#diagnostics)
@@ -240,6 +241,55 @@ into `macos.pkg.preinstall` and `postinstall`.
 (`KOMPOU1712`). A Git checkout on Windows turns LF into CR LF unless `.gitattributes` says otherwise,
 for example `macos/scripts/* text eol=lf`. They run as root (as the user for a package installed
 into the home folder); `preinstall` before any file is installed, `postinstall` after all of them.
+
+## Uninstalling
+
+macOS does not uninstall a `.pkg`. Windows Installer removes what an `.msi` installed, from Settings or
+with `msiexec /x`; Installer and the `installer` command only install. What macOS keeps is a receipt per
+component package, with its version and the paths it installed:
+
+```console
+pkgutil --pkgs | grep '^com\.example\.synth\.'         # the packages of the product
+pkgutil --only-files --files com.example.synth.main    # the files of one, relative to /
+sudo pkgutil --forget com.example.synth.main           # deletes the receipt, not the files
+```
+
+For a package installed into the home folder, add `--volume "$HOME"` and leave out `sudo`.
+
+Kompou does not write an uninstaller. A product that needs one ships a script of its own, for example as
+a file of the package or as a separate download (the `.dmg` holds only the `.pkg`). For the product
+[above](#one-definition-three-targets):
+
+```sh
+#!/bin/sh
+# Removes Example Synth. Run it with sudo.
+set -eu
+
+rm -rf "/Library/Application Support/Example Synth"
+
+# The packages of every release: a feature that was not chosen has no receipt.
+for id in com.example.synth.main; do
+  if pkgutil --pkg-info "$id" > /dev/null 2>&1; then
+    pkgutil --forget "$id"
+  fi
+done
+```
+
+- Stop what is running first: `launchctl bootout system/<label>` for a daemon of
+  `MacLaunchDaemonsFolder`, `launchctl bootout gui/<uid>/<label>` for an agent of
+  `MacLaunchAgentsFolder`. Then remove the files, and the receipts last, because they are the record of
+  what is installed.
+- Delete the product's own folders and bundles by name, as above. Do not delete every folder that
+  `pkgutil --files` lists: the folders above the files are in the receipt too, such as
+  `Library/Audio/Plug-Ins/VST3`, and other products use them.
+- macOS does not count the products that use a file, as Windows Installer does for shared components.
+  Leave a file that another product installs too.
+- What `postinstall` or the product itself wrote is in no receipt. The script has to know those paths.
+  Settings and presets in the user's `~/Library` are the user's: keep them, or ask.
+- A renamed feature is a new package. The receipt of the old one stays, so keep its identifier in the list.
+
+An upgrade needs no uninstaller: install the new `.pkg` over the old one, with the same `identifier` and
+feature ids.
 
 ## Inside a .pkg
 
