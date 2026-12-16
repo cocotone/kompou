@@ -27,10 +27,10 @@ int main(int argc, char** argv) {
     }
 
     choc::messageloop::initialise();
-    kompou::gui::installApplicationMenu();
     int exitCode = 0;
     {
         kompou::gui::App app(initialPath);
+        kompou::gui::installApplicationMenu([&app](const std::string& command) { app.command(command); });
         if (app.start()) choc::messageloop::run();
         else exitCode = 1;
     }

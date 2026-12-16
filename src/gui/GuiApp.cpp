@@ -100,6 +100,23 @@ std::map<std::string, std::string> memberMap(const ValueView& obj, const char* n
     return out;
 }
 
+/// The system and the CPU this program is built for, with the names of the release files (docs/install.md). They are
+/// shown in the About dialog, and the check for updates looks for the package of this system.
+#if defined(_WIN32)
+constexpr const char* kOs = "Windows";
+#elif defined(__APPLE__)
+constexpr const char* kOs = "macOS";
+#else
+constexpr const char* kOs = "Linux";
+#endif
+#if defined(_M_ARM64) || defined(__aarch64__)
+constexpr const char* kArch = "arm64";
+#elif defined(_M_X64) || defined(__x86_64__)
+constexpr const char* kArch = "x64";
+#else
+constexpr const char* kArch = "x86";
+#endif
+
 Value error(const std::string& message) {
     auto o = choc::value::createObject("Error");
     o.addMember("error", choc::value::createString(message));
@@ -442,6 +459,8 @@ struct App::Impl {
         wv.bind("kompou_init", [this](const ValueView&) -> Value {
             auto o = choc::value::createObject("Init");
             o.addMember("version", choc::value::createString(KOMPOU_VERSION));
+            o.addMember("os", choc::value::createString(kOs));
+            o.addMember("arch", choc::value::createString(kArch));
             o.addMember("initialPath", choc::value::createString(initialPath));
             std::error_code ec;
             o.addMember("cwd", choc::value::createString(fs::current_path(ec).u8string()));
@@ -847,6 +866,8 @@ App::~App() {
     impl->webview.reset();
     impl->window.reset();
 }
+
+void App::command(const std::string& name) { impl->event("command", jsonQuote(name)); }
 
 namespace {
 

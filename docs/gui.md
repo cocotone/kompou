@@ -61,6 +61,13 @@ is for `kompou build --target pkg` or `dmg` on the command line: kompou-gui buil
 
 ![kompou-gui: Practices › New installer…, the form, and the new installer.ts in the Editor](images/gui-new-installer.svg)
 
+**Help.** The **?** menu at the right end of the top bar opens the documentation, the official repository, the
+release notes and the issues on GitHub in your browser. **About Kompou** shows the version, the system and CPU this
+kompou-gui is built for, and the license. **Check for updates…** asks GitHub for the latest release (one anonymous
+request to `api.github.com`) and compares it with this version. When there is a newer one, it names the package for
+your system, says so if that package is not on the release yet, and opens the release page. It does not download or
+install anything. kompou-gui makes this request only when you choose the command, never on its own.
+
 ![kompou-gui: the Editor with its Project, Code, Build and Diagnostics panes](images/gui.svg)
 
 The app is a separate executable from `kompou.exe`, so no console window opens. It has the same

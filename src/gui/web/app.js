@@ -108,6 +108,44 @@ function closeModal() {
   $("#modal-body").innerHTML = "";
 }
 
+// The menus of the top bar (Examples, Help): one is open at a time, under its button; a click elsewhere or Esc closes it.
+const menus = {
+  /// The button opens the menu with the HTML of `html()` (its items are .menu-item buttons), which `bind(menu)` connects.
+  attach(button, menu, html, bind) {
+    button.onclick = () => {
+      const wasOpen = !menu.hidden;
+      this.close();
+      if (wasOpen) return;
+      menu.innerHTML = html();
+      bind(menu);
+      const r = button.getBoundingClientRect();
+      menu.style.top = r.bottom + 4 + "px";
+      menu.style.right = Math.max(8, document.documentElement.clientWidth - r.right) + "px";
+      menu.hidden = false;
+      $(".menu-item", menu)?.focus();
+    };
+    menu.onkeydown = e => {
+      const items = $$(".menu-item", menu);
+      const i = items.indexOf(document.activeElement);
+      if (e.key === "ArrowDown") (e.preventDefault(), items[(i + 1) % items.length].focus());
+      if (e.key === "ArrowUp") (e.preventDefault(), items[(i - 1 + items.length) % items.length].focus());
+    };
+  },
+
+  close() {
+    for (const menu of $$(".menu")) {
+      menu.hidden = true;
+      menu.innerHTML = "";
+    }
+  },
+
+  init() {
+    document.addEventListener("click", e => {
+      if (!e.target.closest(".menu, [aria-haspopup=menu]")) this.close();
+    });
+  },
+};
+
 // Recent files, kept in the web view's local storage.
 const recent = {
   list(kind) {
@@ -222,13 +260,14 @@ const examples = {
     }
     const button = $("#examples-button");
     button.hidden = !this.info?.items?.length;
-    button.onclick = e => {
-      e.stopPropagation();
-      $("#examples-menu").hidden ? this.openMenu() : this.closeMenu();
-    };
-    document.addEventListener("click", e => {
-      if (!e.target.closest("#examples-menu")) this.closeMenu();
-    });
+    menus.attach(
+      button,
+      $("#examples-menu"),
+      () =>
+        `<div class="menu-head">Examples <span class="menu-note">copied to ${esc(this.info.workspace)} to open</span></div>` +
+        this.entriesHtml("menu-item"),
+      menu => this.bind(menu),
+    );
     this.renderWelcome();
   },
 
@@ -256,38 +295,10 @@ const examples = {
   bind(root) {
     for (const b of $$("button[data-i]", root))
       b.onclick = () => {
-        this.closeMenu();
+        menus.close();
         const item = this.info.items[+b.dataset.i];
         this.open(item, item.entries[+b.dataset.j]);
       };
-  },
-
-  openMenu() {
-    if (!this.info?.items?.length) return;
-    const menu = $("#examples-menu");
-    menu.innerHTML =
-      `<div class="menu-head">Examples <span class="menu-note">copied to ${esc(this.info.workspace)} to open</span></div>` +
-      this.entriesHtml("menu-item");
-    this.bind(menu);
-    const r = $("#examples-button").getBoundingClientRect();
-    menu.style.top = r.bottom + 4 + "px";
-    menu.style.right = Math.max(8, document.documentElement.clientWidth - r.right) + "px";
-    menu.hidden = false;
-    $(".menu-item", menu)?.focus();
-    menu.onkeydown = e => {
-      const items = $$(".menu-item", menu);
-      const i = items.indexOf(document.activeElement);
-      if (e.key === "ArrowDown") (e.preventDefault(), items[(i + 1) % items.length].focus());
-      if (e.key === "ArrowUp") (e.preventDefault(), items[(i - 1 + items.length) % items.length].focus());
-    };
-  },
-
-  closeMenu() {
-    const menu = $("#examples-menu");
-    if (menu && !menu.hidden) {
-      menu.hidden = true;
-      menu.innerHTML = "";
-    }
   },
 
   renderWelcome() {
@@ -596,6 +607,170 @@ const practiceForm = {
   },
 };
 
+// -------------------------------------------------------------------- help
+// The Help menu of the top bar: pages of the repository (opened in the browser), the check for updates and the About
+// dialog. On macOS the menu bar has the same commands; the host sends them as the event "command".
+const REPOSITORY = "https://github.com/cocotone/kompou";
+const help = {
+  commands: {
+    documentation: () => help.browse("/blob/main/docs/README.md"),
+    repository: () => help.browse(""),
+    releases: () => help.browse("/releases"),
+    issues: () => help.browse("/issues"),
+    updates: () => updates.show(),
+    about: () => help.about(),
+  },
+
+  init() {
+    const item = (command, glyph, text) =>
+      `<button class="menu-item" role="menuitem" data-help="${command}"><span class="icon" aria-hidden="true">${glyph}</span>${text}</button>`;
+    menus.attach(
+      $("#help-button"),
+      $("#help-menu"),
+      () =>
+        item("documentation", "&#xE8A5;", "Documentation") +
+        item("repository", "&#xE8A7;", "Official repository (GitHub)") +
+        item("releases", "&#xE8A7;", "Release notes") +
+        item("issues", "&#xE8A7;", "Report a problem") +
+        `<hr>` +
+        item("updates", "&#xE72C;", "Check for updates…") +
+        item("about", "&#xE946;", "About Kompou"),
+      menu => this.bind(menu),
+    );
+    host.on("command", name => {
+      menus.close();
+      this.commands[name]?.();
+    });
+  },
+
+  bind(root) {
+    for (const b of $$("button[data-help]", root))
+      b.onclick = () => {
+        menus.close();
+        this.commands[b.dataset.help]();
+      };
+  },
+
+  /// Opens a page of the repository in the browser.
+  browse(path) {
+    host.call("openExternal", REPOSITORY + path);
+  },
+
+  about() {
+    const { version, os, arch } = App.info;
+    showModal(
+      "About Kompou",
+      `<div class="about"><div class="about-brand">${$(".brand").innerHTML}</div>` +
+        `<p class="about-version">Version ${esc(version)} (${esc(os)} ${esc(arch)})</p>` +
+        `<p>Build Windows Installer packages from TypeScript.</p>` +
+        `<p class="hint">Copyright (c) 2026 COCOTONE, Inc. MIT License.<br>` +
+        `The licenses of the third-party code are in the <code>licenses</code> folder of the release.</p></div>` +
+        `<div class="dialog-commands"><button data-help="repository">Official repository</button>` +
+        `<button data-help="updates">Check for updates…</button></div>`,
+    );
+    this.bind($("#modal-body"));
+  },
+};
+
+// The check for updates: asks GitHub's API for the latest release and compares its version with this one. Only when the
+// user chooses it: kompou-gui makes no request on its own. Nothing is downloaded or installed; the release page opens in
+// the browser.
+const updates = {
+  /// The files of a release that hold kompou-gui for this system (docs/platforms.md). One of them is enough.
+  packages(version) {
+    const { os, arch } = App.info;
+    if (os === "Windows") return [`kompou-${version}-win-${arch}.zip`];
+    if (os === "macOS") return [`kompou-${version}-macos-universal.dmg`];
+    return [`kompou_${version}_${arch === "x64" ? "amd64" : arch}.deb`, `kompou-${version}-linux-${arch}-gui.tar.gz`];
+  },
+
+  /// Below 0 when version a ("1.2.3") is older than b, 0 when they are the same.
+  compare(a, b) {
+    const [x, y] = [a, b].map(v => v.split(".").map(Number));
+    return x[0] - y[0] || x[1] - y[1] || x[2] - y[2];
+  },
+
+  /// The latest release: { version, date, files }. Throws an Error whose message is for the user.
+  async latest() {
+    const abort = new AbortController();
+    const timer = setTimeout(() => abort.abort(), 15000);
+    let response, release;
+    try {
+      response = await fetch(REPOSITORY.replace("//github.com/", "//api.github.com/repos/") + "/releases/latest", {
+        signal: abort.signal,
+        cache: "no-store",
+        credentials: "omit",
+      });
+      if (response.ok) release = await response.json();
+    } catch {
+      throw new Error("Kompou could not reach api.github.com. Check the network connection, or look at the releases in your browser.");
+    } finally {
+      clearTimeout(timer);
+    }
+    if (response.status === 403 || response.status === 429)
+      throw new Error("GitHub is not answering more requests from your network for now (it limits them per address). Try again in an hour, or look at the releases in your browser.");
+    const version = /^v(\d+\.\d+\.\d+)$/.exec(release?.tag_name || "")?.[1];
+    if (!version) throw new Error(`GitHub did not give the latest release (HTTP ${response.status}). Look at the releases in your browser.`);
+    return { version, date: String(release.published_at || "").slice(0, 10), files: (release.assets || []).map(a => a.name) };
+  },
+
+  async show() {
+    showModal(
+      "Check for updates",
+      `<div id="update-status" class="update-status" role="status"><div class="update-busy"><div class="spinner"></div><span>Asking GitHub for the latest release…</span></div></div>`,
+    );
+    const el = $("#update-status");
+    let html;
+    try {
+      html = this.html(await this.latest());
+    } catch (e) {
+      html = `<p class="question">${esc(e.message)}</p>` + this.commandsHtml("", "Open the releases");
+    }
+    // The dialog was closed, or another one took its place, while GitHub answered.
+    if (!el.isConnected) return;
+    el.innerHTML = html;
+    for (const b of $$("button[data-page]", el)) b.onclick = () => help.browse(b.dataset.page);
+    $('button[data-command="close"]', el).onclick = closeModal;
+  },
+
+  commandsHtml(tag, label) {
+    return (
+      `<div class="dialog-commands"><button data-command="close">Close</button>` +
+      `<button class="primary" data-page="/releases${tag ? "/tag/" + esc(tag) : ""}">${label}</button></div>`
+    );
+  },
+
+  html(latest) {
+    const current = App.info.version;
+    const order = this.compare(current, latest.version);
+    if (order >= 0)
+      return (
+        `<p class="question"><strong>${order ? "This version is newer than the latest release" : "Kompou is up to date"}</strong></p>` +
+        `<p class="question">This is version ${esc(current)}. The latest release is ${esc(latest.version)} (${esc(latest.date)}).</p>` +
+        this.commandsHtml("v" + latest.version, "Release notes")
+      );
+    const packages = this.packages(latest.version);
+    const names = packages.map(p => `<code>${esc(p)}</code>`).join(" or ");
+    // A release is the latest one as soon as it is made; its packages are uploaded one after another (docs/releasing.md).
+    const there = packages.some(p => latest.files.includes(p));
+    // The install scripts (docs/install.md) do not install kompou-gui on Linux.
+    const script = { Windows: "install.ps1", macOS: "install.sh" }[App.info.os];
+    return (
+      `<p class="question"><strong>Kompou ${esc(latest.version)} is available</strong></p>` +
+      `<p class="question">This is version ${esc(current)}. Version ${esc(latest.version)} was released on ${esc(latest.date)}.</p>` +
+      (there
+        ? `<p class="question">Download ${names} from the release page.` +
+          (script
+            ? ` If you installed Kompou with <code>${script}</code>, close kompou-gui and ` +
+              `<button class="link" data-page="/blob/main/docs/install.md#updating-and-uninstalling">run the script again</button> instead.`
+            : "") +
+          `</p>`
+        : `<p class="question">The package for this system (${names}) is not on the release page yet. Try again later.</p>`) +
+      this.commandsHtml("v" + latest.version, "Open the release page")
+    );
+  },
+};
+
 // --------------------------------------------------------------------- app
 const App = {
   views: {},
@@ -682,7 +857,7 @@ const App = {
     };
     document.addEventListener("keydown", e => {
       if (e.key === "Escape" && !$("#modal").hidden) closeModal();
-      if (e.key === "Escape") examples.closeMenu();
+      if (e.key === "Escape") menus.close();
       if (e.ctrlKey && e.key === "1") (e.preventDefault(), this.setMode("editor"));
       if (e.ctrlKey && e.key === "2") (e.preventDefault(), this.setMode("previewer"));
       if (e.ctrlKey && !e.shiftKey && e.key.toLowerCase() === "o") (e.preventDefault(), this.pick("definition"));
@@ -692,8 +867,10 @@ const App = {
     host.on("fileDropped", path => this.openPath(path));
 
     for (const v of Object.values(this.views)) await v.init?.();
+    menus.init();
     await examples.init();
     practices.init();
+    help.init();
     // The start-up path picks the mode; a folder, a file that is gone or one of another kind leaves the last mode.
     const initial = this.info.initialPath;
     if (!(initial && fileKind(initial))) this.setMode(settings.get("mode", "editor"));

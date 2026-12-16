@@ -435,7 +435,7 @@ main { flex: 1; min-height: 0; position: relative; }
 .example-description { color: var(--muted); font-size: 12px; line-height: 16px; }
 .example-card .example-description { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 
-/* A menu flyout under its button (the Examples menu). */
+/* A menu flyout under its button (the Examples and Help menus). */
 .menu {
   position: fixed;
   z-index: 40;
@@ -465,6 +465,20 @@ main { flex: 1; min-height: 0; position: relative; }
 }
 .menu-item:hover, .menu-item:focus-visible { background: var(--subtle-hover); }
 .menu-item .example-description { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.help-menu { width: 260px; }
+.help-menu .menu-item .icon { margin-top: 0; }
+.help-menu .menu-item { align-items: center; }
+.menu hr { border: none; border-top: 1px solid var(--stroke-divider); margin: 4px 0; }
+
+/* The About dialog and the check for updates. */
+.about, .update-status { width: 440px; max-width: 100%; }
+.about-brand { display: flex; align-items: center; gap: 9px; color: var(--text); }
+.about-brand .brand-icon { width: 48px; height: 48px; top: -4px; }
+.about-brand .brand-mark { height: 40px; }
+.about-version { font-weight: 600; user-select: text; }
+.about .hint { color: var(--muted); }
+.update-busy { display: flex; align-items: center; gap: 12px; min-height: 48px; }
 
 /* The Practices dialog: the practices found, the ones not used or not read, and the user's paths. */
 .modal-body .practice-list, .modal-body .practice-problems, .modal-body .practice-paths { list-style: none; margin: 0; padding: 0; max-width: 720px; }

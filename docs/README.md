@@ -13,7 +13,7 @@
 | [signing.md](signing.md) | code signing: what is signed and in which order, signing.json, secrets, timestamps, signing in CI |
 | [signing-agents.md](signing-agents.md) | code signing with a coding agent: secrets, pinned tool versions, what to confirm with the user before signing or notarizing, checking the result |
 | [migration.md](migration.md) | moving a product built with another tool to Kompou (`kompou import`), without breaking upgrades |
-| [gui.md](gui.md) | `kompou-gui`: the Editor (edit and build) and the Previewer (what a package does to the system); the Examples menu and the Practices dialog |
+| [gui.md](gui.md) | `kompou-gui`: the Editor (edit and build) and the Previewer (what a package does to the system); the Examples menu, the Practices dialog and the check for updates |
 | [practices.md](practices.md) | practices: how a kind of product is installed, with sources; `installer.ts` from a practice (`kompou init --practice`, **New installer…**); audio plug-ins for Windows and macOS; your own practices |
 | [diagnostics.md](diagnostics.md) | error codes, ICE validation policy, custom action lint rules |
 | [compatibility.md](compatibility.md) | what stays compatible in 1.x, deprecated names, how the API may change |

@@ -54,7 +54,8 @@ The three `release-<os>` workflows:
   `kompou-<version>-macos-universal.dmg` with `SHA256SUMS-macos.txt` (install.sh falls back to the
   `.zip` of releases before the disk image), and
   `kompou-<version>-linux-<cpu>.tar.gz` with `SHA256SUMS-linux.txt`. Renaming them breaks the
-  scripts (see [Making a release](#making-a-release) for when each one appears).
+  scripts, and the check for updates of kompou-gui, which looks for the package of its system by name
+  (`updates.packages` in `src/gui/web/app.js`) (see [Making a release](#making-a-release) for when each one appears).
 
 ## Making a release
 
