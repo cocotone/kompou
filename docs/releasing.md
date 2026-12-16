@@ -136,6 +136,8 @@ names the missing secret or variable. Both Windows sets at once is an error too.
 | `signing-macos` | `macos` of release-macos.yml (waits before the build, after `cahosts`) | `KOMPOU_MACOS_*`, `KOMPOU_NOTARY_*` |
 | `signing-linux` | `sign` of release-linux.yml (waits after the tests) | `KOMPOU_GPG_*` |
 
+![Which job reads which secret and variable: the three signing environments, the repository variable, and the jobs and steps that read them](images/signing-references.svg)
+
 Make them before the first release, in **Settings → Environments → New environment**. GitHub makes an
 environment that a workflow names and that does not exist, without any protection. In each one:
 

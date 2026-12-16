@@ -1,0 +1,193 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 1092" width="1100" height="1092" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="13">
+  <title>Which job of the GitHub Actions workflows reads which secret and variable, and from which environment</title>
+  <style>
+    text { white-space: pre; }
+    .t { font-size: 18px; font-weight: 700; fill: #1d2733; }
+    .sub { font-size: 12px; fill: #5b6775; }
+    .k { font-size: 11px; font-weight: 700; fill: #5b6775; letter-spacing: 0.06em; }
+    .n { font-size: 14px; font-weight: 700; fill: #1d2733; }
+    .s { font-size: 11.5px; font-weight: 400; fill: #5b6775; }
+    .b { font-size: 12px; fill: #1d2733; }
+    .c { font-size: 11px; fill: #1f3b5c; font-family: Consolas, 'Cascadia Mono', monospace; }
+    .l { fill: none; stroke: #6b7785; stroke-width: 1.6; }
+    .wi { fill: #e7f0fa; stroke: #2f6fb3; stroke-width: 1.3; }
+    .ma { fill: #efeaf8; stroke: #6b4fa3; stroke-width: 1.3; }
+    .li { fill: #fdf0e2; stroke: #c8701e; stroke-width: 1.3; }
+    .re { fill: #f3f5f7; stroke: #9aa5b1; stroke-width: 1.3; }
+    .in { fill: #ffffff; stroke: #dde1e5; stroke-width: 1; }
+    .gate { fill: #fff7e0; stroke: #c8a21e; stroke-width: 1.3; }
+    .bs { fill: #1d2733; }
+    .bv { fill: #2e8b6e; }
+    .bt { font-size: 10px; font-weight: 700; fill: #ffffff; }
+  </style>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="#6b7785"/>
+    </marker>
+  </defs>
+  <rect width="1100" height="1092" rx="14" fill="#ffffff"/>
+  <text class="t" x="30" y="38">Which job reads which secret and variable</text>
+  <text class="sub" x="30" y="60">An arrow leads from where a value is registered to the job that reads it. Jobs read by name; GitHub gives an environment's values after the approval.</text>
+  <rect class="bs" x="820" y="27" width="15" height="14" rx="3"/>
+  <text class="bt" x="827.5" y="38" text-anchor="middle">S</text>
+  <text class="s" x="841" y="38">secret</text>
+  <rect class="bv" x="900" y="27" width="15" height="14" rx="3"/>
+  <text class="bt" x="907.5" y="38" text-anchor="middle">V</text>
+  <text class="s" x="921" y="38">variable (not secret)</text>
+  <text class="k" x="30" y="96">REGISTERED IN</text>
+  <text class="k" x="500" y="96">ENVIRONMENT</text>
+  <text class="k" x="680" y="96">READ BY (WORKFLOW, JOB, STEP)</text>
+
+  <!-- signing-windows -->
+  <rect class="wi" x="30" y="112" width="410" height="272" rx="10"/>
+  <text class="n" x="44" y="136">signing-windows<tspan class="s" dx="10" font-weight="400">one of the two sets</tspan></text>
+  <rect class="in" x="44" y="148" width="382" height="142" rx="8"/>
+  <text class="s" x="56" y="166">Azure Artifact Signing</text>
+  <rect class="bv" x="56" y="174" width="15" height="14" rx="3"/>
+  <text class="bt" x="63.5" y="185" text-anchor="middle">V</text>
+  <text class="c" x="78" y="185">KOMPOU_AZURE_SIGNING_ENDPOINT</text>
+  <rect class="bv" x="56" y="192" width="15" height="14" rx="3"/>
+  <text class="bt" x="63.5" y="203" text-anchor="middle">V</text>
+  <text class="c" x="78" y="203">KOMPOU_AZURE_SIGNING_ACCOUNT</text>
+  <rect class="bv" x="56" y="210" width="15" height="14" rx="3"/>
+  <text class="bt" x="63.5" y="221" text-anchor="middle">V</text>
+  <text class="c" x="78" y="221">KOMPOU_AZURE_SIGNING_PROFILE</text>
+  <rect class="bs" x="56" y="228" width="15" height="14" rx="3"/>
+  <text class="bt" x="63.5" y="239" text-anchor="middle">S</text>
+  <text class="c" x="78" y="239">KOMPOU_AZURE_CLIENT_ID</text>
+  <rect class="bs" x="56" y="246" width="15" height="14" rx="3"/>
+  <text class="bt" x="63.5" y="257" text-anchor="middle">S</text>
+  <text class="c" x="78" y="257">KOMPOU_AZURE_TENANT_ID</text>
+  <rect class="bs" x="56" y="264" width="15" height="14" rx="3"/>
+  <text class="bt" x="63.5" y="275" text-anchor="middle">S</text>
+  <text class="c" x="78" y="275">KOMPOU_AZURE_SUBSCRIPTION_ID</text>
+  <rect class="in" x="44" y="302" width="382" height="70" rx="8"/>
+  <text class="s" x="56" y="320">or a .pfx file</text>
+  <rect class="bs" x="56" y="328" width="15" height="14" rx="3"/>
+  <text class="bt" x="63.5" y="339" text-anchor="middle">S</text>
+  <text class="c" x="78" y="339">KOMPOU_WINDOWS_CERTIFICATE</text>
+  <rect class="bs" x="56" y="346" width="15" height="14" rx="3"/>
+  <text class="bt" x="63.5" y="357" text-anchor="middle">S</text>
+  <text class="c" x="78" y="357">KOMPOU_WINDOWS_CERTIFICATE_PASSWORD</text>
+  <rect class="gate" x="500" y="148" width="100" height="224" rx="10"/>
+  <text class="b" x="550" y="257.0" text-anchor="middle">approval,</text>
+  <text class="b" x="550" y="273.0" text-anchor="middle">main only</text>
+  <rect class="wi" x="680" y="174" width="390" height="172" rx="10"/>
+  <text class="n" x="694" y="198">release-windows.yml<tspan class="s" dx="10" font-weight="400">job build</tspan></text>
+  <text class="b" x="694" y="222">Signing certificate</text>
+  <text class="s" x="694" y="238">  reads both sets, and uses the one that is registered</text>
+  <text class="b" x="694" y="264">Sign in to Azure (Artifact Signing)</text>
+  <text class="s" x="694" y="280">  reads the three Azure secrets</text>
+  <text class="b" x="694" y="306">Sign, package and verify</text>
+  <text class="s" x="694" y="322">  reads KOMPOU_WINDOWS_CERTIFICATE_PASSWORD</text>
+
+  <!-- signing-macos -->
+  <rect class="ma" x="30" y="404" width="410" height="374" rx="10"/>
+  <text class="n" x="44" y="428">signing-macos<tspan class="s" dx="10" font-weight="400">read by two workflows</tspan></text>
+  <rect class="in" x="44" y="440" width="382" height="106" rx="8"/>
+  <text class="s" x="56" y="458">only release-macos.yml</text>
+  <rect class="bs" x="56" y="466" width="15" height="14" rx="3"/>
+  <text class="bt" x="63.5" y="477" text-anchor="middle">S</text>
+  <text class="c" x="78" y="477">KOMPOU_MACOS_SIGN_IDENTITY</text>
+  <rect class="bs" x="56" y="484" width="15" height="14" rx="3"/>
+  <text class="bt" x="63.5" y="495" text-anchor="middle">S</text>
+  <text class="c" x="78" y="495">KOMPOU_NOTARY_APPLE_ID</text>
+  <rect class="bs" x="56" y="502" width="15" height="14" rx="3"/>
+  <text class="bt" x="63.5" y="513" text-anchor="middle">S</text>
+  <text class="c" x="78" y="513">KOMPOU_NOTARY_TEAM_ID</text>
+  <rect class="bs" x="56" y="520" width="15" height="14" rx="3"/>
+  <text class="bt" x="63.5" y="531" text-anchor="middle">S</text>
+  <text class="c" x="78" y="531">KOMPOU_NOTARY_PASSWORD</text>
+  <rect class="in" x="44" y="556" width="382" height="124" rx="8"/>
+  <text class="s" x="56" y="574">both workflows</text>
+  <rect class="bs" x="56" y="582" width="15" height="14" rx="3"/>
+  <text class="bt" x="63.5" y="593" text-anchor="middle">S</text>
+  <text class="c" x="78" y="593">KOMPOU_MACOS_CERTIFICATE</text>
+  <rect class="bs" x="56" y="600" width="15" height="14" rx="3"/>
+  <text class="bt" x="63.5" y="611" text-anchor="middle">S</text>
+  <text class="c" x="78" y="611">KOMPOU_MACOS_CERTIFICATE_PASSWORD</text>
+  <rect class="bs" x="56" y="618" width="15" height="14" rx="3"/>
+  <text class="bt" x="63.5" y="629" text-anchor="middle">S</text>
+  <text class="c" x="78" y="629">KOMPOU_NOTARY_KEY</text>
+  <rect class="bs" x="56" y="636" width="15" height="14" rx="3"/>
+  <text class="bt" x="63.5" y="647" text-anchor="middle">S</text>
+  <text class="c" x="78" y="647">KOMPOU_NOTARY_KEY_ID</text>
+  <rect class="bs" x="56" y="654" width="15" height="14" rx="3"/>
+  <text class="bt" x="63.5" y="665" text-anchor="middle">S</text>
+  <text class="c" x="78" y="665">KOMPOU_NOTARY_ISSUER</text>
+  <rect class="in" x="44" y="690" width="382" height="70" rx="8"/>
+  <text class="s" x="56" y="708">only macos-pkg.yml</text>
+  <rect class="bs" x="56" y="716" width="15" height="14" rx="3"/>
+  <text class="bt" x="63.5" y="727" text-anchor="middle">S</text>
+  <text class="c" x="78" y="727">KOMPOU_MACOS_INSTALLER_CERTIFICATE</text>
+  <rect class="bs" x="56" y="734" width="15" height="14" rx="3"/>
+  <text class="bt" x="63.5" y="745" text-anchor="middle">S</text>
+  <text class="c" x="78" y="745">KOMPOU_MACOS_INSTALLER_CERTIFICATE_PASSWORD</text>
+  <rect class="gate" x="500" y="440" width="100" height="320" rx="10"/>
+  <text class="b" x="550" y="597.0" text-anchor="middle">approval,</text>
+  <text class="b" x="550" y="613.0" text-anchor="middle">main only</text>
+  <rect class="ma" x="680" y="440" width="390" height="146" rx="10"/>
+  <text class="n" x="694" y="464">release-macos.yml<tspan class="s" dx="10" font-weight="400">job macos</tspan></text>
+  <text class="b" x="694" y="488">Signing certificate and notarization</text>
+  <text class="s" x="694" y="504">  reads its own four names and the five of both</text>
+  <text class="b" x="694" y="530">Sign, notarize, package and verify</text>
+  <text class="s" x="694" y="546">  reads KOMPOU_NOTARY_PASSWORD</text>
+  <text class="s" x="694" y="574">notarizes with the API key (_KEY*, _ISSUER) or the Apple ID</text>
+  <rect class="ma" x="680" y="660" width="390" height="100" rx="10"/>
+  <text class="n" x="694" y="684">macos-pkg.yml<tspan class="s" dx="10" font-weight="400">job sign</tspan></text>
+  <text class="b" x="694" y="708">Build the signed packages (Developer ID)</text>
+  <text class="s" x="694" y="724">  reads the five of both and its own two names</text>
+
+  <!-- signing-linux -->
+  <rect class="li" x="30" y="798" width="410" height="118" rx="10"/>
+  <text class="n" x="44" y="822">signing-linux</text>
+  <rect class="in" x="44" y="834" width="382" height="70" rx="8"/>
+  <text class="s" x="56" y="852">GPG signatures</text>
+  <rect class="bs" x="56" y="860" width="15" height="14" rx="3"/>
+  <text class="bt" x="63.5" y="871" text-anchor="middle">S</text>
+  <text class="c" x="78" y="871">KOMPOU_GPG_PRIVATE_KEY</text>
+  <rect class="bs" x="56" y="878" width="15" height="14" rx="3"/>
+  <text class="bt" x="63.5" y="889" text-anchor="middle">S</text>
+  <text class="c" x="78" y="889">KOMPOU_GPG_PASSPHRASE</text>
+  <rect class="gate" x="500" y="834" width="100" height="70" rx="10"/>
+  <text class="b" x="550" y="866.0" text-anchor="middle">approval,</text>
+  <text class="b" x="550" y="882.0" text-anchor="middle">main only</text>
+  <rect class="li" x="680" y="820" width="390" height="84" rx="10"/>
+  <text class="n" x="694" y="844">release-linux.yml<tspan class="s" dx="10" font-weight="400">job sign</tspan></text>
+  <text class="b" x="694" y="868">SHA256SUMS-linux.txt and the GPG signatures</text>
+  <text class="s" x="694" y="884">  reads both names</text>
+
+  <!-- repository variable -->
+  <rect class="re" x="30" y="936" width="410" height="80" rx="10"/>
+  <text class="n" x="44" y="960">Repository variables<tspan class="s" dx="10" font-weight="400">any job can read them</tspan></text>
+  <rect class="bv" x="56" y="979" width="15" height="14" rx="3"/>
+  <text class="bt" x="63.5" y="990" text-anchor="middle">V</text>
+  <text class="c" x="78" y="990">KOMPOU_DEB_MAINTAINER</text>
+  <rect class="re" x="680" y="934" width="390" height="84" rx="10"/>
+  <text class="n" x="694" y="958">release-linux.yml<tspan class="s" dx="10" font-weight="400">job linux-gui</tspan></text>
+  <text class="b" x="694" y="982">Package</text>
+  <text class="s" x="694" y="998">  reads it for the .deb (optional, has a default)</text>
+  <text class="s" x="550" y="968" text-anchor="middle">no approval</text>
+
+  <!-- arrows -->
+  <g class="l">
+    <path d="M426 219 H498" marker-end="url(#a)"/>
+    <path d="M600 219 H678" marker-end="url(#a)"/>
+    <path d="M426 337 H498" marker-end="url(#a)"/>
+    <path d="M600 337 H678" marker-end="url(#a)"/>
+    <path d="M426 493 H498" marker-end="url(#a)"/>
+    <path d="M600 493 H678" marker-end="url(#a)"/>
+    <path d="M426 618 H498" marker-end="url(#a)"/>
+    <path d="M600 618 H640 V560 H678" marker-end="url(#a)"/>
+    <path d="M640 618 V684 H678" marker-end="url(#a)"/>
+    <path d="M426 725 H498" marker-end="url(#a)"/>
+    <path d="M600 725 H678" marker-end="url(#a)"/>
+    <path d="M426 869 H498" marker-end="url(#a)"/>
+    <path d="M600 869 H678" marker-end="url(#a)"/>
+    <path d="M440 976 H678" marker-end="url(#a)"/>
+  </g>
+
+  <line x1="30" y1="1036" x2="1070" y2="1036" stroke="#dde1e5" stroke-width="1"/>
+  <text class="s" x="30" y="1058">No other job reads a secret or a variable of the settings: the jobs of ci.yml, release.yml, release-cahosts.yml, pages.yml and porting-*.yml read none.</text>
+  <text class="s" x="30" y="1076">The publish jobs upload with github.token, which GitHub makes for each run; it is not registered anywhere.</text>
+</svg>

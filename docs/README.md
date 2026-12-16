@@ -50,6 +50,7 @@ The API itself is documented in [types/msi.d.ts](../types/msi.d.ts).
 | [release-sequence.svg](images/release-sequence.svg) | making a release: the steps, the files on the release after each one, what the install scripts get |
 | [release-jobs.svg](images/release-jobs.svg) | the jobs of release-windows, release-macos and release-linux, with release-cahosts |
 | [release-signing.svg](images/release-signing.svg) | signing in the release workflows: secrets, signed files, checks, and what happens without secrets |
+| [signing-references.svg](images/signing-references.svg) | which job and step reads which secret and variable, from which signing environment |
 | [install-layout.svg](images/install-layout.svg) | what the install scripts put where, and the PATH entry, per system |
 | [install-flow.svg](images/install-flow.svg) | how install.sh and install.ps1 work, step by step, and where they stop |
 | [upgrades.svg](images/upgrades.svg) | product codes, major upgrades and component GUIDs |
