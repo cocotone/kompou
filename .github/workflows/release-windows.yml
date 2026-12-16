@@ -1,4 +1,5 @@
 name: Release (Windows)
+run-name: Release (Windows) ${{ inputs.tag }}
 
 # The signed Windows zips of a tag. Started by hand from main: Actions tab -> Release (Windows) -> Run workflow, with
 # the tag (e.g. v1.2.0; release.yml creates it, or push it yourself). Builds the tag's code with
@@ -11,13 +12,15 @@ name: Release (Windows)
 #   publish                  uploads the zips and SHA256SUMS.txt to the GitHub release of the tag, replacing the files
 #                            of the same name (release.yml's unsigned ones); creates the release when there is none
 #
+# The build job waits for an approval: it names the environment signing-windows, which holds the secrets below.
+#
 # Signing takes one of two sets (docs/releasing.md says how to make them):
 #   Azure Artifact Signing, through signtool's /dlib, signed in to Azure with OIDC (no key or password in GitHub):
 #     variables KOMPOU_AZURE_SIGNING_ENDPOINT  the account's region endpoint, e.g. https://weu.codesigning.azure.net
 #               KOMPOU_AZURE_SIGNING_ACCOUNT   the Artifact Signing account name
 #               KOMPOU_AZURE_SIGNING_PROFILE   the certificate profile name
 #     secrets   KOMPOU_AZURE_CLIENT_ID, KOMPOU_AZURE_TENANT_ID, KOMPOU_AZURE_SUBSCRIPTION_ID
-#               the Entra ID app (or managed identity) with a federated credential for this repository's main branch
+#               the Entra ID app (or managed identity) with a federated credential for the environment signing-windows
 #               and the role "Artifact Signing Certificate Profile Signer" on the profile
 #   a .pfx file:
 #     secrets   KOMPOU_WINDOWS_CERTIFICATE           the code signing certificate and its key, .pfx, base64
@@ -42,6 +45,7 @@ permissions:
 jobs:
   build:
     runs-on: windows-latest
+    environment: signing-windows
     permissions:
       contents: read
       id-token: write   # the OIDC token that azure/login exchanges for an Azure sign-in (Artifact Signing)

@@ -9,6 +9,7 @@ to the workflows. To make the same packages on your own machine, see
 - [The jobs](#the-jobs)
 - [How signing works](#how-signing-works)
 - [Without secrets](#without-secrets)
+- [The signing environments](#the-signing-environments)
 - [Setting a secret](#setting-a-secret)
 - [Windows: Azure Artifact Signing or KOMPOU_WINDOWS_*](#windows-azure-artifact-signing-or-kompou_windows_)
 - [macOS: KOMPOU_MACOS_* and KOMPOU_NOTARY_*](#macos-kompou_macos_-and-kompou_notary_)
@@ -34,6 +35,9 @@ workflows write to the GitHub release of a tag, and the install scripts read fro
 
 The three `release-<os>` workflows:
 
+- **They wait for an approval.** The job that signs names an environment (`signing-windows`,
+  `signing-macos`, `signing-linux`) and starts when a reviewer approves it ([The signing
+  environments](#the-signing-environments)).
 - **They run main's workflow file on the tag's code.** They refuse to run from another branch, so the
   workflow that receives the secrets is the reviewed one. The tag must be `v<major>.<minor>.<patch>`
   and must name the version in its own `CMakeLists.txt`. Tags made before `scripts/workflow-*`
@@ -124,35 +128,55 @@ Half a set is an error, not a quiet fallback. This covers a certificate without 
 identity, half of a notarization pair, and part of the Azure Artifact Signing set: the run stops and
 names the missing secret or variable. Both Windows sets at once is an error too.
 
+## The signing environments
+
+| Environment | Job that names it | Holds |
+| ----------- | ----------------- | ----- |
+| `signing-windows` | `build` of release-windows.yml (waits before the build) | `KOMPOU_AZURE_*` secrets, or `KOMPOU_WINDOWS_*` |
+| `signing-macos` | `macos` of release-macos.yml (waits before the build, after `cahosts`) | `KOMPOU_MACOS_*`, `KOMPOU_NOTARY_*` |
+| `signing-linux` | `sign` of release-linux.yml (waits after the tests) | `KOMPOU_GPG_*` |
+
+Make them before the first release, in **Settings → Environments → New environment**. GitHub makes an
+environment that a workflow names and that does not exist, without any protection. In each one:
+
+- **Required reviewers:** who may approve. One approval is enough. On the Free, Pro and Team plans,
+  required reviewers are available for public repositories only.
+- **Deployment branches:** *Selected branches and tags*, with the branch `main` only. The workflows
+  start from main, also for a tag.
+- **Allow administrators to bypass configured protection rules:** off.
+
+Keep the signing secrets in the environments only. A repository secret of the same name is given to a
+job of any branch, without an approval.
+
+Before you approve, check the tag (the run's name shows it) and the commit it points to: the job runs
+that commit's code next to the secrets.
+
 ## Setting a secret
 
-In the repository: **Settings → Secrets and variables → Actions → New repository secret**. Or with the
-GitHub CLI, from the repository folder:
+In the environment: **Settings → Environments → the environment → Add environment secret**. Or with the
+GitHub CLI, from the repository folder (without `--env`, the secret goes to the repository, where no
+approval protects it):
 
 ```console
-$ gh secret set KOMPOU_WINDOWS_CERTIFICATE_PASSWORD           # asks for the value
-$ gh secret set KOMPOU_GPG_PASSPHRASE < passphrase.txt        # from a file
-$ gh secret list
+$ gh secret set KOMPOU_WINDOWS_CERTIFICATE_PASSWORD --env signing-windows      # asks for the value
+$ gh secret set KOMPOU_GPG_PASSPHRASE --env signing-linux < passphrase.txt     # from a file
+$ gh secret list --env signing-windows
 ```
 
 Binary files (`.pfx`, `.p12`, `.p8`) are stored base64-encoded:
 
 ```console
 # Git Bash or Linux
-$ base64 -w0 .secrets/codesign.pfx | gh secret set KOMPOU_WINDOWS_CERTIFICATE
+$ base64 -w0 .secrets/codesign.pfx | gh secret set KOMPOU_WINDOWS_CERTIFICATE --env signing-windows
 # macOS
-$ base64 -i codesign.p12 | gh secret set KOMPOU_MACOS_CERTIFICATE
+$ base64 -i codesign.p12 | gh secret set KOMPOU_MACOS_CERTIFICATE --env signing-macos
 # PowerShell
-> [Convert]::ToBase64String([IO.File]::ReadAllBytes("$PWD\.secrets\codesign.pfx")) | gh secret set KOMPOU_WINDOWS_CERTIFICATE
+> [Convert]::ToBase64String([IO.File]::ReadAllBytes("$PWD\.secrets\codesign.pfx")) | gh secret set KOMPOU_WINDOWS_CERTIFICATE --env signing-windows
 ```
 
 The files you keep in `.secrets/` for the local scripts can be the source: it is ignored by git.
 Do not paste a secret into an issue, a commit or a workflow file. A secret that has been anywhere
 public must be revoked, not only removed.
-
-To require an approval before a workflow may use the secrets, put them in an environment instead (Settings
-→ Environments → New environment, with required reviewers) and add `environment: <name>` to the job
-that signs. The workflows do not name an environment, so repository secrets work as they are.
 
 ## Windows: Azure Artifact Signing or KOMPOU_WINDOWS_*
 
@@ -192,9 +216,12 @@ In Azure, once:
    Under *Certificates & secrets → Federated credentials* (for a managed identity, *Federated
    credentials*), add a credential for GitHub Actions:
    - Issuer: `https://token.actions.githubusercontent.com`
-   - Subject: `repo:<owner>/<repository>:ref:refs/heads/main`. The workflow runs only from main. If you
-     add `environment: <name>` to the job (see [Setting a secret](#setting-a-secret)), the subject is
-     `repo:<owner>/<repository>:environment:<name>` instead.
+   - Subject: `repo:<owner>/<repository>:environment:signing-windows`. The job names that environment,
+     so its subject has no branch. In a repository made (or renamed, or transferred) after July 15,
+     2026, GitHub puts the IDs into the subject:
+     `repo:<owner>@<owner ID>/<repository>@<repository ID>:environment:signing-windows`
+     ([GitHub's reference](https://docs.github.com/en/actions/reference/security/oidc)). Azure compares
+     the whole text.
    - Audience: `api://AzureADTokenExchange`
 2. **The role.** On the certificate profile (or the account), give that identity the role
    *Artifact Signing Certificate Profile Signer* (named *Trusted Signing Certificate Profile Signer*
@@ -204,9 +231,9 @@ In Azure, once:
 $ gh variable set KOMPOU_AZURE_SIGNING_ENDPOINT --body https://weu.codesigning.azure.net
 $ gh variable set KOMPOU_AZURE_SIGNING_ACCOUNT --body contoso-signing
 $ gh variable set KOMPOU_AZURE_SIGNING_PROFILE --body contoso-public
-$ gh secret set KOMPOU_AZURE_CLIENT_ID
-$ gh secret set KOMPOU_AZURE_TENANT_ID
-$ gh secret set KOMPOU_AZURE_SUBSCRIPTION_ID
+$ gh secret set KOMPOU_AZURE_CLIENT_ID --env signing-windows
+$ gh secret set KOMPOU_AZURE_TENANT_ID --env signing-windows
+$ gh secret set KOMPOU_AZURE_SUBSCRIPTION_ID --env signing-windows
 ```
 
 The job then does the following:
@@ -298,7 +325,7 @@ The job imports the certificate into a keychain of its own and writes the notary
 | `KOMPOU_DEB_MAINTAINER` | the `.deb`'s Maintainer field, `Name <address>` (Settings → Secrets and variables → Actions → Variables) |
 
 ```console
-$ gpg --armor --export-secret-keys 0123456789ABCDEF0123456789ABCDEF01234567 | gh secret set KOMPOU_GPG_PRIVATE_KEY
+$ gpg --armor --export-secret-keys 0123456789ABCDEF0123456789ABCDEF01234567 | gh secret set KOMPOU_GPG_PRIVATE_KEY --env signing-linux
 ```
 
 A key made for signing releases only (or a signing subkey, exported with
@@ -319,12 +346,13 @@ not of a `.deb` installed from a file.
   even when it fails.
 - With Azure Artifact Signing, no key or password reaches GitHub or the runner. The job gets a
   short-lived token from GitHub, `azure/login` exchanges it for an Azure sign-in, and that sign-in
-  works only from main (the federated credential's subject). The identity's role lets it sign with the
-  one certificate profile, nothing else. `azure/login` signs out again when the job ends.
+  works only for a job of the environment `signing-windows` (the federated credential's subject). The
+  identity's role lets it sign with the one certificate profile, nothing else. `azure/login` signs out again when the job ends.
 - GitHub masks secrets in the logs. `scripts/workflow-*` masks them again in its own log, which each
   run uploads as the artifact `workflow-log-<os>`.
-- The `release-<os>` workflows run only from main, on a tag. A pull request cannot change the
-  workflow that receives the secrets, and GitHub gives no secrets to workflows started from forks.
+- The secrets are in environments that only main may use, and a job gets them after an approval. A
+  workflow changed on another branch does not receive them, and GitHub gives no secrets to workflows
+  started from forks.
 - Three passwords appear as command-line arguments on the runner:
   - the `.pfx` password (signtool `/p`);
   - the `.p12` password (`security import -P`);

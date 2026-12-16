@@ -24,7 +24,7 @@
   </defs>
   <rect width="1100" height="780" rx="14" fill="#ffffff"/>
   <text class="t" x="30" y="38">Signing in the release workflows</text>
-  <text class="sub" x="30" y="60">Repository secrets (Settings → Secrets and variables → Actions) reach only the step that needs them, as environment variables.</text>
+  <text class="sub" x="30" y="60">Environment secrets (Settings → Environments), given after an approval, reach only the step that needs them.</text>
 
   <text class="n" x="160" y="94">Windows</text><text class="s" x="226" y="94">release-windows.yml</text>
   <text class="n" x="470" y="94">macOS</text><text class="s" x="524" y="94">release-macos.yml</text>
