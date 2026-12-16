@@ -34,8 +34,8 @@ The writers of `.pkg` and `.dmg` files, and the signing of them, are compiled on
 Character Database (src/dmg/HfsUnicodeTable.inc), so its license texts and SBOM are those of a kompou
 without macOS targets. `kompou build --target pkg|dmg`, `kompou stage
 --target pkg` and `kompou sign --stage pkg` then stop with `KOMPOU0005`. `--target` still knows the
-names, `target()` in a definition works, and `kompou init --practice audio-plugin-macos` writes its
-definition.
+names, `kompou targets` lists them as `not in this build`, `target()` in a definition works, and
+`kompou init --practice audio-plugin-macos` writes its definition.
 
 ```console
 cmake --preset x64 -DKOMPOU_EXPERIMENTAL_MACOS=ON                                     # Windows

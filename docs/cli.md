@@ -14,6 +14,8 @@ kompou diff <old.msi> <new.msi> [--all] [--no-upgrade-check]
 kompou preview <package.msi> [-o dir] [--dialog Name]... [--state State] [--set Property=Value]... [--dpi N]
 kompou inspect <package.msi> [-o report.json] [--scope machine|user] [--set Property=Value]...
 kompou import <package.msi> [-o installer.ts] [--force]
+kompou practices [add|remove <path>] [--path <file|folder>]... [--json]
+kompou targets [--json]
 kompou guid [count]
 kompou --version
 ```
@@ -380,6 +382,32 @@ are read first:
 are used. `remove` stops using a path and leaves the files where they are. A file that is not a
 practice of this version (not JSON, another `format`, an `id` that is not its file name) is listed
 as a warning, and the exit code is 1. `--json` prints the same list as JSON.
+
+## targets
+
+Lists what `kompou build --target` takes, and whether this kompou can build it. The macOS targets are
+in a build with `KOMPOU_EXPERIMENTAL_MACOS` only ([macos.md](macos.md#enabling-the-macos-targets)); a
+kompou without them, such as a release, lists them as `not in this build` and refuses them with
+`KOMPOU0005`:
+
+```
+> kompou targets
+msi  Windows Installer package (default)
+pkg  macOS installer package (experimental, not in this build)
+dmg  macOS disk image with the installer package (experimental, not in this build)
+```
+
+`--json` prints `{ "targets": [...] }`, with these fields for each target:
+
+| Field | Value |
+| ----- | ----- |
+| `name` | the value for `--target`, also the extension of the output file |
+| `description` | what it is, in English |
+| `default` | `true` for the target of a build without `--target` |
+| `experimental` | `true` when the target may change in a minor version ([compatibility.md](compatibility.md#experimental)) |
+| `available` | `true` when this kompou can build it |
+
+The exit code is 0 whether or not the macOS targets are available.
 
 ## guid
 

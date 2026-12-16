@@ -188,6 +188,22 @@ set_tests_properties(cli.help PROPERTIES PASS_REGULAR_EXPRESSION "usage:")
 add_test(NAME cli.guid COMMAND kompou guid)
 set_tests_properties(cli.guid PROPERTIES
     PASS_REGULAR_EXPRESSION "^[{][0-9A-F]+-[0-9A-F]+-4[0-9A-F]+-[89AB][0-9A-F]+-[0-9A-F]+[}]\n$")
+# kompou targets: every target, and whether this kompou can build it (KOMPOU_EXPERIMENTAL_MACOS).
+if(KOMPOU_EXPERIMENTAL_MACOS)
+    set(_macos_notes "experimental")
+    set(_macos_available "true")
+else()
+    set(_macos_notes "experimental, not in this build")
+    set(_macos_available "false")
+endif()
+add_test(NAME cli.targets COMMAND kompou targets)
+set_tests_properties(cli.targets PROPERTIES PASS_REGULAR_EXPRESSION
+    "^msi  [^\n]*[(]default[)]\r?\npkg  [^\n]*[(]${_macos_notes}[)]\r?\ndmg  [^\n]*[(]${_macos_notes}[)]\r?\n$")
+add_test(NAME cli.targets-json COMMAND kompou targets --json)
+set_tests_properties(cli.targets-json PROPERTIES PASS_REGULAR_EXPRESSION
+    "\"name\":\"msi\"[^}]*\"default\":true,\"experimental\":false,\"available\":true}.*\"name\":\"pkg\"[^}]*\"default\":false,\"experimental\":true,\"available\":${_macos_available}}.*\"name\":\"dmg\"[^}]*\"default\":false,\"experimental\":true,\"available\":${_macos_available}}")
+add_test(NAME cli.targets-unknown-argument COMMAND kompou targets --all)
+set_tests_properties(cli.targets-unknown-argument PROPERTIES PASS_REGULAR_EXPRESSION "unknown argument '--all'")
 set(_init "${CMAKE_CURRENT_BINARY_DIR}/init-test")
 add_test(NAME cli.init COMMAND kompou init "${_init}" --force)
 add_test(NAME cli.init-package-json COMMAND ${CMAKE_COMMAND} -E cat "${_init}/package.json")

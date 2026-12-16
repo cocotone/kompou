@@ -104,6 +104,7 @@ kompou_root_source(cli/BuildCommand.cpp         CLI AS_IS)
 kompou_root_source(cli/InitCommand.cpp          CLI AS_IS)
 kompou_root_source(cli/SignCommand.cpp          CLI AS_IS)
 kompou_root_source(cli/PracticesCommand.cpp     CLI AS_IS)
+kompou_root_source(cli/TargetsCommand.cpp       CLI AS_IS)
 
 # kompou-gui (Phase 6): macOS, and Linux with the rust backend (Porting.cmake). GuiApp.cpp takes
 # common/src/gui/SystemWebView.h first (<os>/common/Gui.cmake).

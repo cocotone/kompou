@@ -597,6 +597,22 @@ add_test(NAME cli.target-unknown COMMAND kompou build "${_minimal}" --target app
 set_tests_properties(cli.target-unknown PROPERTIES PASS_REGULAR_EXPRESSION "error KOMPOU0003")
 add_test(NAME cli.target-msi-only COMMAND kompou build "${_minimal}" --target pkg --validate -o "${_out}/cli-target.pkg")
 set_tests_properties(cli.target-msi-only PROPERTIES PASS_REGULAR_EXPRESSION "error KOMPOU0004 at --validate")
+# kompou targets: every target, and whether this kompou can build it (KOMPOU_EXPERIMENTAL_MACOS).
+if(KOMPOU_EXPERIMENTAL_MACOS)
+  set(_macos_notes "experimental")
+  set(_macos_available "true")
+else()
+  set(_macos_notes "experimental, not in this build")
+  set(_macos_available "false")
+endif()
+add_test(NAME cli.targets COMMAND kompou targets)
+set_tests_properties(cli.targets PROPERTIES PASS_REGULAR_EXPRESSION
+  "^msi  [^\n]*[(]default[)]\r?\npkg  [^\n]*[(]${_macos_notes}[)]\r?\ndmg  [^\n]*[(]${_macos_notes}[)]\r?\n$")
+add_test(NAME cli.targets-json COMMAND kompou targets --json)
+set_tests_properties(cli.targets-json PROPERTIES PASS_REGULAR_EXPRESSION
+  "\"name\":\"msi\"[^}]*\"default\":true,\"experimental\":false,\"available\":true}.*\"name\":\"pkg\"[^}]*\"default\":false,\"experimental\":true,\"available\":${_macos_available}}.*\"name\":\"dmg\"[^}]*\"default\":false,\"experimental\":true,\"available\":${_macos_available}}")
+add_test(NAME cli.targets-unknown-argument COMMAND kompou targets --all)
+set_tests_properties(cli.targets-unknown-argument PROPERTIES PASS_REGULAR_EXPRESSION "unknown argument '--all'")
 add_test(NAME cli.esbuild-missing COMMAND kompou build "${_minimal}" --esbuild "${_cli}/no-such-esbuild.exe" -o "${_out}/cli-esbuild.msi")
 set_tests_properties(cli.esbuild-missing PROPERTIES PASS_REGULAR_EXPRESSION "error KOMPOU0002")
 add_test(NAME cli.cahost-missing

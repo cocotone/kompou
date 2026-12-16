@@ -34,6 +34,9 @@
   <text class="s" x="312" y="183">+ strings/*.json</text>
   <text class="s" x="312" y="198">+ payload files</text>
   <text class="k" x="500" y="74">BUILD</text>
+  <rect x="500" y="84" width="170" height="46" rx="10" fill="#e3f4ee" stroke="#2e8b6e" stroke-width="1.4"/>
+  <text class="n" x="514" y="104">kompou targets</text>
+  <text class="s" x="514" y="121">what this kompou builds</text>
   <rect x="500" y="140" width="170" height="92" rx="10" fill="#e3f4ee" stroke="#2e8b6e" stroke-width="1.4"/>
   <text class="n" x="514" y="166">kompou build</text>
   <text class="s" x="514" y="186">--validate  --culture</text>
