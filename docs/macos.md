@@ -310,11 +310,12 @@ key test, an audio plug-in in three formats, a package for one user):
 Signing is checked the same way. `ctest -R sign.pkg` signs the plug-in package with
 [rcodesign](signing.md#macos-packages) and throwaway certificates, in one build and step by step, and
 reads the signatures back (when rcodesign is installed: CI downloads it). In the workflow, Linux
-builds the plug-in package signed ([tests/macos/ci/sign-pkgs.sh](../tests/macos/ci/sign-pkgs.sh)):
-with the Developer ID certificates of the repository's secrets, notarized when the notary key is
-there too, else with self-signed certificates; and ad hoc; and the signed disk image with it. On
-macOS, `pkgutil --check-signature` and `spctl` check the `.pkg` (Gatekeeper accepts only a notarized
-one), and `codesign` checks the bundles that `installer` installs: the hardened runtime, and the
+builds the plug-in package signed ([tests/macos/ci/sign-pkgs.sh](../tests/macos/ci/sign-pkgs.sh))
+with self-signed certificates, and ad hoc, and the signed disk image with it. Started from main, the
+workflow then waits for an approval and signs them again with the Developer ID certificates of the
+environment `signing-macos`, notarized when the notary key is there too. On macOS,
+`pkgutil --check-signature` and `spctl` check the `.pkg` (Gatekeeper accepts only a notarized one), and
+`codesign` checks the bundles that `installer` installs: the hardened runtime, and the
 certificate or the ad hoc signature; `codesign`, `spctl` and `stapler` check the `.dmg`
 ([tests/macos/ci/signature-check.sh](../tests/macos/ci/signature-check.sh)).
 

@@ -15,8 +15,7 @@ name: macOS packages
 #   (LGPL-2.1) tests the disk images and unpacks their volumes, and fsck.hfsplus of hfsprogs (APSL-2.0) checks
 #   the volumes (tests/macos/ci/check-dmgs.sh); both from Ubuntu, run here only. With
 #   rcodesign (apple-codesign 0.29.0, MPL-2.0, pinned by SHA-256) it builds the plug-in package signed
-#   (tests/macos/ci/sign-pkgs.sh): with the Developer ID certificates of the repository's secrets, and
-#   notarized, when they are set; else with throwaway self-signed certificates. And ad hoc.
+#   (tests/macos/ci/sign-pkgs.sh) with throwaway self-signed certificates, and ad hoc. No secrets.
 # - macos: takes the packages of both jobs, which must be the same bytes (a fixed SOURCE_DATE_EPOCH); Apple's
 #   lsbom and pkgutil read them (check-boms.sh again) and installer installs them, for the whole computer and
 #   for the user (tests/macos/ci/install-check.sh): where the files go, their modes and owners, the choices,
@@ -25,11 +24,16 @@ name: macOS packages
 #   .pkg installs from the volume (tests/macos/ci/dmg-check.sh). The signed packages: pkgutil
 #   --check-signature, spctl (Gatekeeper accepts only the notarized one), stapler, and codesign on the bundles
 #   they install, and on the signed disk image (tests/macos/ci/signature-check.sh).
+# - sign: only when started from main, after the jobs above and an approval: the same signed packages with the
+#   Developer ID certificates, notarized when the notary secrets are set. It builds no program: kompou, esbuild
+#   and rcodesign come from the linux job.
+# - macos-signed: signature-check.sh again, on the packages of sign.
 #
-# Secrets (optional): KOMPOU_MACOS_CERTIFICATE, KOMPOU_MACOS_CERTIFICATE_PASSWORD (Developer ID Application,
-# .p12 in base64), KOMPOU_MACOS_INSTALLER_CERTIFICATE, KOMPOU_MACOS_INSTALLER_CERTIFICATE_PASSWORD (Developer
-# ID Installer), KOMPOU_NOTARY_KEY (App Store Connect API key, .p8 in base64), KOMPOU_NOTARY_KEY_ID,
-# KOMPOU_NOTARY_ISSUER. They reach the one step that signs.
+# Secrets of the environment signing-macos, which the sign job names (docs/releasing.md):
+# KOMPOU_MACOS_CERTIFICATE, KOMPOU_MACOS_CERTIFICATE_PASSWORD (Developer ID Application, .p12 in base64),
+# KOMPOU_MACOS_INSTALLER_CERTIFICATE, KOMPOU_MACOS_INSTALLER_CERTIFICATE_PASSWORD (Developer ID Installer),
+# KOMPOU_NOTARY_KEY (App Store Connect API key, .p8 in base64), KOMPOU_NOTARY_KEY_ID, KOMPOU_NOTARY_ISSUER
+# (optional). They reach the one step that signs. Without the two certificates the job fails.
 #
 # Runs only when started by hand, as ci.yml: Actions tab -> macOS packages -> Run workflow, or
 # `gh workflow run macos-pkg.yml --ref <branch>`.
@@ -141,22 +145,27 @@ jobs:
           tar -xzf "$RUNNER_TEMP/rcodesign.tar.gz" -C "$RUNNER_TEMP/rcodesign" --strip-components=1
           "$RUNNER_TEMP/rcodesign/rcodesign" --version
 
-      # The only step with the signing secrets. Without them: throwaway certificates.
-      - name: Build the signed packages
-        env:
-          KOMPOU_MACOS_CERTIFICATE: ${{ secrets.KOMPOU_MACOS_CERTIFICATE }}
-          KOMPOU_MACOS_CERTIFICATE_PASSWORD: ${{ secrets.KOMPOU_MACOS_CERTIFICATE_PASSWORD }}
-          KOMPOU_MACOS_INSTALLER_CERTIFICATE: ${{ secrets.KOMPOU_MACOS_INSTALLER_CERTIFICATE }}
-          KOMPOU_MACOS_INSTALLER_CERTIFICATE_PASSWORD: ${{ secrets.KOMPOU_MACOS_INSTALLER_CERTIFICATE_PASSWORD }}
-          KOMPOU_NOTARY_KEY: ${{ secrets.KOMPOU_NOTARY_KEY }}
-          KOMPOU_NOTARY_KEY_ID: ${{ secrets.KOMPOU_NOTARY_KEY_ID }}
-          KOMPOU_NOTARY_ISSUER: ${{ secrets.KOMPOU_NOTARY_ISSUER }}
+      # No secrets in this job: throwaway certificates. The job sign uses the Developer ID.
+      - name: Build the signed packages (throwaway certificates)
         run: sh tests/macos/ci/sign-pkgs.sh build/linux-rust/kompou "$RUNNER_TEMP/rcodesign/rcodesign" build/signed
 
       - uses: actions/upload-artifact@v7
         with:
           name: pkgs-signed
           path: build/signed/
+
+      # For the job sign, which builds nothing and installs nothing. A tar: upload-artifact drops the executable bit.
+      # kompou takes the esbuild next to it.
+      - name: The programs of the job sign
+        run: |
+          mkdir -p build/sign-tools
+          cp build/linux-rust/kompou node_modules/@esbuild/linux-x64/bin/esbuild "$RUNNER_TEMP/rcodesign/rcodesign" build/sign-tools/
+          tar -cf build/sign-tools.tar -C build/sign-tools .
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: sign-tools
+          path: build/sign-tools.tar
 
       # GPL-3.0: run in this job only. Pinned to the version the listings were compared with.
       - name: lsbom of stuckliste
@@ -266,5 +275,79 @@ jobs:
         if: failure() || cancelled()
         with:
           name: macos-install-log
+          path: logs/
+          if-no-files-found: ignore
+
+  # The Developer ID and notarization. Only when started by hand from main, and after an approval (the
+  # environment signing-macos, which holds the secrets). The jobs above do not wait for it.
+  sign:
+    name: sign / Developer ID
+    needs: macos
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    environment: signing-macos
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v7
+        with:
+          name: sign-tools
+          path: build
+
+      - name: Unpack the programs
+        run: mkdir -p build/sign-tools && tar -xf build/sign-tools.tar -C build/sign-tools
+
+      # The only step of this workflow with the signing secrets.
+      - name: Build the signed packages (Developer ID)
+        env:
+          KOMPOU_MACOS_CERTIFICATE: ${{ secrets.KOMPOU_MACOS_CERTIFICATE }}
+          KOMPOU_MACOS_CERTIFICATE_PASSWORD: ${{ secrets.KOMPOU_MACOS_CERTIFICATE_PASSWORD }}
+          KOMPOU_MACOS_INSTALLER_CERTIFICATE: ${{ secrets.KOMPOU_MACOS_INSTALLER_CERTIFICATE }}
+          KOMPOU_MACOS_INSTALLER_CERTIFICATE_PASSWORD: ${{ secrets.KOMPOU_MACOS_INSTALLER_CERTIFICATE_PASSWORD }}
+          KOMPOU_NOTARY_KEY: ${{ secrets.KOMPOU_NOTARY_KEY }}
+          KOMPOU_NOTARY_KEY_ID: ${{ secrets.KOMPOU_NOTARY_KEY_ID }}
+          KOMPOU_NOTARY_ISSUER: ${{ secrets.KOMPOU_NOTARY_ISSUER }}
+        run: sh tests/macos/ci/sign-pkgs.sh build/sign-tools/kompou "$PWD/build/sign-tools/rcodesign" build/signed
+
+      # sign-pkgs.sh falls back to throwaway certificates when a certificate is not set: an error here.
+      - name: Signed with the Developer ID
+        run: |
+          kind=$(cat build/signed/kind)
+          echo "$kind"
+          [ "$kind" != self-signed ] || { echo "::error::the environment signing-macos lacks KOMPOU_MACOS_CERTIFICATE or KOMPOU_MACOS_INSTALLER_CERTIFICATE"; exit 1; }
+          [ "$kind" = notarized ] || echo "::warning::not notarized: KOMPOU_NOTARY_KEY, KOMPOU_NOTARY_KEY_ID or KOMPOU_NOTARY_ISSUER is not set"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: pkgs-developer-id
+          path: build/signed/
+
+  macos-signed:
+    name: macos / the Developer ID signatures
+    needs: sign
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v7
+        with:
+          name: pkgs-developer-id
+          path: pkgs/signed
+
+      - name: The signatures
+        run: sh tests/macos/ci/signature-check.sh pkgs/signed
+
+      - name: Copy the installer log
+        if: failure() || cancelled()
+        run: |
+          mkdir -p logs
+          sudo cp /var/log/install.log logs/
+          sudo chmod 644 logs/install.log
+
+      - uses: actions/upload-artifact@v7
+        if: failure() || cancelled()
+        with:
+          name: macos-signed-install-log
           path: logs/
           if-no-files-found: ignore
