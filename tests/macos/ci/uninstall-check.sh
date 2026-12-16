@@ -132,6 +132,43 @@ uninstall uninstall-b
 expect_gone "$folder"
 expect_no_receipts uninstall-b
 
+# The packages of other tools, as pkgbuild makes them: their receipts list the files relative to a location.
+made=$(mktemp -d)
+mkdir "$made/b" "$made/other"
+echo old > "$made/b/old.txt"
+echo other > "$made/other/shared.txt"
+other=com.example.kompou.uninstall-other
+pkgbuild --quiet --root "$made/b" --identifier com.example.kompou.uninstall-b.main --version 0.9 --install-location "$folder" "$made/b.pkg"
+pkgbuild --quiet --root "$made/other" --identifier "$other" --version 1.0 --install-location "$folder" "$made/other.pkg"
+
+echo "== uninstall-b: a release that pkgbuild made, with a location"
+sudo installer -pkg "$made/b.pkg" -target / > /dev/null
+expect_there "$folder/old.txt"
+pkgutil --pkg-info com.example.kompou.uninstall-b.main | grep -q '^location: .*Kompou Uninstall' || fail "the receipt has no location"
+uninstall uninstall-b
+expect_gone "$folder"
+expect_no_receipts uninstall-b
+
+echo "== uninstall-b: the receipt of another package is damaged"
+install uninstall-b
+sudo installer -pkg "$made/other.pkg" -target / > /dev/null
+# An empty .bom: pkgutil still lists the package, but none of its files. (Without the .bom, it does not list the package.)
+bom=/private/var/db/receipts/$other.bom
+sudo cp "$bom" "$made/other.bom"
+sudo truncate -s 0 "$bom"
+pkgutil --pkgs | grep -x "$other" > /dev/null || fail "pkgutil does not list the damaged receipt"
+[ -z "$(pkgutil --files "$other" 2> /dev/null)" ] || fail "pkgutil reads the damaged receipt"
+uninstall_fails uninstall-b
+expect_there "$folder/b.txt" "$folder/shared.txt"
+pkgutil --pkg-info com.example.kompou.uninstall-b.main > /dev/null || fail "the receipt is gone"
+sudo cp "$made/other.bom" "$bom"
+uninstall uninstall-b
+expect_gone "$folder/b.txt"
+expect_there "$folder/shared.txt"
+expect_no_receipts uninstall-b
+sudo pkgutil --forget "$other" > /dev/null
+sudo rm -rf "$folder" "$made"
+
 echo "== per-user: the home folder, without root"
 home_folder="$HOME/Library/Application Support/Kompou Per User"
 installer -pkg "$pkgs/per-user.pkg" -target CurrentUserHomeDirectory > /dev/null

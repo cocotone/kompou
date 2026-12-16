@@ -262,7 +262,8 @@ or offer it as a download: the user opens it like any other package, or runs
 does an installation; the title and the pages of the package say that it uninstalls.
 
 It reads the receipts on the Mac, not the list of files of the build, so it also removes another release of
-the product, or an installation with some of the features. In this order, it
+the product (with the same package ids, also one that another tool built), or an installation with some of the
+features. In this order, it
 
 1. stops the jobs of the product in `MacLaunchDaemonsFolder` and `MacLaunchAgentsFolder`;
 2. runs `macos.pkg.uninstaller.script`;
@@ -275,6 +276,10 @@ the product, or an installation with some of the features. In this order, it
 When the script of the product fails or a file cannot be deleted, the uninstaller stops with an error and
 the receipts stay, so that it can run again. What it did is in `/var/log/install.log`, in lines with
 `uninstall:`. The uninstaller itself leaves nothing behind.
+
+It also stops, before it changes anything, when it cannot read the receipt of another package on the Mac: that
+package may have some of the same files. The log names the package. Install that package again, or delete its
+damaged receipt with `sudo pkgutil --forget <package id>`, and run the uninstaller again.
 
 ```ts
 uninstaller: {
@@ -376,7 +381,10 @@ key test, an audio plug-in in three formats, a package for one user, two release
   the files of the other release must be gone, in folders and in bundles, and a file of the user's kept.
 - The uninstallers ([tests/macos/ci/uninstall-check.sh](../tests/macos/ci/uninstall-check.sh)), on macOS: what goes
   and what stays (files of the user and of other products, the folders of macOS), daemons and agents, the
-  home folder, the receipts, and a script or a deletion that fails.
+  home folder, the receipts, a script or a deletion that fails, a release that `pkgbuild` built, and a damaged
+  receipt of another package. `macos.uninstall-script`, a test of the builds for macOS and Linux, runs the script
+  of an uninstaller with a stand-in for `pkgutil`
+  ([tests/macos/UninstallScript.cmake](../tests/macos/UninstallScript.cmake)).
 - The disk images: on Linux, 7-Zip tests them and unpacks their volumes, and `fsck.hfsplus` of
   hfsprogs checks the volumes ([tests/macos/ci/check-dmgs.sh](../tests/macos/ci/check-dmgs.sh)).
   On macOS, `hdiutil` verifies and mounts them, the Python packages `ds_store` and `mac_alias` read
@@ -393,7 +401,8 @@ workflow then waits for an approval and signs them again with the Developer ID c
 environment `signing-macos`, notarized when the notary key is there too. On macOS,
 `pkgutil --check-signature` and `spctl` check the `.pkg` (Gatekeeper accepts only a notarized one), and
 `codesign` checks the bundles that `installer` installs: the hardened runtime, and the
-certificate or the ad hoc signature; `codesign`, `spctl` and `stapler` check the `.dmg`
+certificate or the ad hoc signature. The uninstaller is checked like the `.pkg`, and has to remove those
+bundles. `codesign`, `spctl` and `stapler` check the `.dmg`
 ([tests/macos/ci/signature-check.sh](../tests/macos/ci/signature-check.sh)).
 
 The linux and macos jobs also run without GitHub Actions, on a Mac with Apple silicon:

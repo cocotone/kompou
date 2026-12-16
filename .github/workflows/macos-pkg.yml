@@ -23,7 +23,8 @@ name: macOS packages
 #   mounts the disk images, the Python packages ds_store and mac_alias (MIT, in a virtual environment) read their .DS_Store, and the
 #   .pkg installs from the volume (tests/macos/ci/dmg-check.sh). The signed packages: pkgutil
 #   --check-signature, spctl (Gatekeeper accepts only the notarized one), stapler, and codesign on the bundles
-#   they install, and on the signed disk image (tests/macos/ci/signature-check.sh).
+#   they install, on the signed uninstaller, which removes them, and on the signed disk image
+#   (tests/macos/ci/signature-check.sh).
 # - sign: only when started from main, after the jobs above and an approval: the same signed packages with the
 #   Developer ID certificates, notarized when the notary secrets are set. It builds no program: kompou, esbuild
 #   and rcodesign come from the linux job.

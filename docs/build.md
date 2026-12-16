@@ -83,8 +83,9 @@ in this order:
   processes.
 - The macOS targets (`--target pkg`, `dmg`) are experimental and built only with the CMake option
   `-DKOMPOU_EXPERIMENTAL_MACOS=ON` ([macos.md](macos.md#enabling-the-macos-targets)). The `*-all-hosts`
-  presets set it `OFF`, so the release zips never contain those targets, miniz or the Unicode data of
-  `src/dmg`, even in a tree once configured with it. [tools/package-release.ps1](../tools/package-release.ps1)
+  presets set it `OFF` (the test `release.no-experimental-macos` checks this), so the release zips never
+  contain those targets, miniz or the Unicode data of `src/dmg`, even in a tree once configured with it.
+  [tools/package-release.ps1](../tools/package-release.ps1)
   reads the option from each tree's `CMakeCache.txt`: with it on, the zip gets `licenses\miniz.txt` and
   `licenses\Unicode.txt`, and both in `sbom.spdx.json`.
 
@@ -103,6 +104,7 @@ in this order:
 | `definition.keys` | every key of the definition reader is used by a definition that builds, or has a reason in `tests/definition-keys-untested.txt` |
 | `api.surface` | the declarations of `types/msi.d.ts` match the frozen API in `tests/api/msi.d.ts.api` ([compatibility.md](compatibility.md)); needs Node.js and `npm ci` |
 | `release.sbom` | `tools/make-sbom.mjs` writes the SBOM of the release zip for the binaries of this tree; needs Node.js |
+| `release.no-experimental-macos` | the release presets, and the option by default, leave the [experimental macOS targets](macos.md#enabling-the-macos-targets) out |
 | `gui.codemirror` | `src/gui/web/codemirror.js` and `third_party/licenses/CodeMirror.txt` are what `node tools/bundle-codemirror.mjs` makes from `package-lock.json` ([gui.md](gui.md)); needs Node.js and `npm ci` |
 | `lifecycle.*` | the packages of the [lifecycle tests](#lifecycle-tests) build with `--validate` for every scope and every platform whose host is embedded |
 | `extras.*` | the scripts of `extras\` (the [sandbox E2E test](#clean-environments) of the release zip) without a sandbox: they parse and have a UTF-8 BOM, the `.wsb`, the checks of the PC and of scenarios, the leftover comparison (`extras.scripts`); and the automatic expectation of a package covers what every install round trip of CI expects (`extras.ci-parity`, read from `ci.yml`); the VC++ runtime tools of `extras\vcredist` with the demo programs of `tests\fixtures\vcrt-demo` and made-up programs of every architecture: the dependency finder, the demo packages (built with ICE validation), `install.ps1` of the setup folder with a fake `vc_redist` and `msiexec`, `make-template.bat`, and that the knowledge, `vcruntime.ts` and the cookbook's VC++ runtime recipe agree (`extras.vcredist`) |

@@ -90,8 +90,28 @@ work=$(mktemp -d) || fail "no temporary folder"
 trap 'rm -rf "$work"' EXIT
 cd "$target/" || fail "no folder $target/"
 
-# The packages that are installed, and the paths in their receipts. Without a receipt there is nothing to remove.
+# The paths in the receipt of the package $1, relative to the target, into $work/receipt. A receipt lists them relative to
+# the location of its package: / for the packages of Kompou, any folder for those of other tools. It does not list that
+# folder, so it and the folders above it are added. pkgutil --files ends with 0 also when it cannot read the receipt, with
+# no paths and a message on stderr: any message there is an error.
 # Not with --only-files or --only-dirs: pkgutil then leaves out names with characters that can be decomposed (é, プ).
+read_receipt() {
+  pkgutil --volume "$volume" --pkg-info "$1" > "$work/info" || return 1
+  pkgutil --volume "$volume" --files "$1" > "$work/list" 2> "$work/messages" || return 1
+  if [ -s "$work/messages" ]; then
+    cat "$work/messages" >&2
+    return 1
+  fi
+  location=$(sed -n 's/^location: //p' "$work/info")
+  location=${location#/}
+  location=${location%/}
+  LOCATION=$location awk '
+    BEGIN { location = ENVIRON["LOCATION"]; prefix = location == "" ? "" : location "/" }
+    NR == 1 { for (f = location; f != ""; ) { print f; if (!sub("/[^/]*$", "", f)) f = "" } }
+    { print prefix $0 }' "$work/list" > "$work/receipt"
+}
+
+# The packages that are installed, and the paths in their receipts. Without a receipt there is nothing to remove.
 printf '%s\n' "$ids" > "$work/ids"
 printf '%s\n' "$shared" > "$work/shared"
 : > "$work/installed"
@@ -99,23 +119,22 @@ printf '%s\n' "$shared" > "$work/shared"
 while IFS= read -r id; do
   pkgutil --volume "$volume" --pkg-info "$id" > /dev/null 2>&1 || continue
   echo "$id" >> "$work/installed"
-  pkgutil --volume "$volume" --files "$id" >> "$work/paths" || fail "cannot read the receipt of $id"
+  read_receipt "$id" || fail "cannot read the receipt of $id"
+  cat "$work/receipt" >> "$work/paths"
 done < "$work/ids"
 if [ ! -s "$work/installed" ]; then
   log "not installed: nothing to remove"
   exit 0
 fi
 
-# The paths of all other packages. A receipt lists its files relative to the location of its package.
+# The paths of all other packages. Without one of their receipts, a file that the two share would be deleted: stop before
+# anything is.
 pkgutil --volume "$volume" --pkgs > "$work/packages" || fail "cannot list the receipts"
 grep -v '^com\.apple\.' "$work/packages" | grep -vxFf "$work/ids" > "$work/others"
 : > "$work/others-paths"
 while IFS= read -r id; do
-  location=$(pkgutil --volume "$volume" --pkg-info "$id" | sed -n 's/^location: //p')
-  location=${location#/}
-  location=${location%/}
-  pkgutil --volume "$volume" --files "$id" |
-    LOCATION=${location:+$location/} awk '{ print ENVIRON["LOCATION"] $0 }' >> "$work/others-paths"
+  read_receipt "$id" || fail "cannot read the receipt of another package, $id, which may have some of the files; nothing was removed"
+  cat "$work/receipt" >> "$work/others-paths"
 done < "$work/others"
 sort -u "$work/others-paths" > "$work/others.sorted"
 

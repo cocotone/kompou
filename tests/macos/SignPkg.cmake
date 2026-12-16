@@ -49,6 +49,10 @@ endif()
 run("rcodesign print-signature-info" "${RCODESIGN}" print-signature-info "${WORK}/signed.pkg")
 expect("${_out}" "Developer ID Installer: Kompou Test \\(KOMPOUTEST\\)" "the signature of the .pkg")
 expect("${_out}" "checksum_verifies: true" "the table of contents of the .pkg")
+# The uninstaller next to it, signed with the same certificate.
+run("rcodesign print-signature-info" "${RCODESIGN}" print-signature-info "${WORK}/Uninstall signed.pkg")
+expect("${_out}" "Developer ID Installer: Kompou Test \\(KOMPOUTEST\\)" "the signature of the uninstaller")
+expect("${_out}" "checksum_verifies: true" "the table of contents of the uninstaller")
 
 # The bundle inside, as installed: signed with the application certificate and the hardened runtime.
 if(BSDTAR)

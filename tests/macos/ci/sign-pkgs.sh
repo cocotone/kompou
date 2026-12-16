@@ -12,6 +12,8 @@
 #                      ID Application certificate, and notarized with the .pkg inside when the notary secrets
 #                      are set
 #   adhoc/plugin.pkg   the bundles signed ad hoc, the .pkg unsigned
+#   signed/Uninstall plugin.pkg, adhoc/Uninstall plugin.pkg
+#                      the uninstallers that kompou writes next to them, signed (and notarized) as the .pkg is
 #   kind               notarized | developer-id | self-signed: what signed/plugin.pkg is
 #
 # The secrets, all optional, come from the environment: KOMPOU_MACOS_CERTIFICATE and
@@ -80,4 +82,5 @@ echo "== adhoc/plugin.pkg"
 "$kompou" build "$tests/macos/audio-plugin.ts" --target pkg -o "$out/adhoc/plugin.pkg" --signing "$keys/adhoc.json"
 echo "$kind" > "$out/kind"
 "$rcodesign" print-signature-info "$out/signed/plugin.pkg"
+"$rcodesign" print-signature-info "$out/signed/Uninstall plugin.pkg"
 "$rcodesign" print-signature-info "$out/signed/plugin.dmg"

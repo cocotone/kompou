@@ -81,6 +81,9 @@ if ! ssh_vm sudo -n true 2> /dev/null; then
     || fail "sudo does not work for $user in the VM"
 fi
 
+# Gatekeeper on, as on the runner: the images have it off, and spctl then accepts every package.
+ssh_vm 'spctl --status 2>&1 | grep -q enabled || sudo spctl --global-enable; spctl --status' || fail "Gatekeeper is off in the VM"
+
 echo "== copy the packages and the files the checks compare with"
 stage="$work/stage"
 mkdir -p "$stage/artifacts"

@@ -9,6 +9,10 @@ add_test(NAME porting.check-root-selftest
     COMMAND ${CMAKE_COMMAND} -DPORTING=${KOMPOU_PORTING_DIR} -DWORK=${CMAKE_CURRENT_BINARY_DIR}/check-root-selftest
             -P "${CMAKE_CURRENT_SOURCE_DIR}/CheckRootSelfTest.cmake")
 
+# The release builds leave the experimental macOS targets out (the root's release.no-experimental-macos).
+add_test(NAME release.no-experimental-macos
+    COMMAND ${CMAKE_COMMAND} "-DROOT=${KOMPOU_ROOT}" -P "${KOMPOU_ROOT}/tests/ReleasePresets.cmake")
+
 # The root's practices (practices/*.json): data, checked the same way everywhere (the root's practices.check).
 find_program(KOMPOU_NODE node)
 if(KOMPOU_NODE)
@@ -36,6 +40,14 @@ if(KOMPOU_EXPERIMENTAL_MACOS)
     add_test(NAME macos.import-symlink
         COMMAND ${CMAKE_COMMAND} -DKOMPOU=$<TARGET_FILE:kompou> "-DPLUGIN=${KOMPOU_ROOT}/tests/macos/plugin"
                 "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/import-symlink" -P "${KOMPOU_ROOT}/tests/macos/ImportSymlink.cmake")
+    # The script of an uninstaller, run on a folder with a stand-in for pkgutil. Here only: the root's tests run on Windows.
+    if(KOMPOU_BSDTAR)
+        add_test(NAME macos.uninstall-script
+            COMMAND ${CMAKE_COMMAND} -DKOMPOU=$<TARGET_FILE:kompou> "-DBSDTAR=${KOMPOU_BSDTAR}"
+                    "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/uninstall-script" -P "${KOMPOU_ROOT}/tests/macos/UninstallScript.cmake")
+    else()
+        message(STATUS "porting: no bsdtar: no test macos.uninstall-script")
+    endif()
 endif()
 
 # The Win32 compatibility layer against the behavior of the Windows API.

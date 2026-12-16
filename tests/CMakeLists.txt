@@ -451,6 +451,10 @@ foreach(_entry IN LISTS _failing)
   endif()
 endforeach()
 
+# The release builds leave the experimental macOS targets out: the option is OFF in the release presets and by default.
+add_test(NAME release.no-experimental-macos
+         COMMAND ${CMAKE_COMMAND} "-DROOT=${PROJECT_SOURCE_DIR}" -P "${CMAKE_CURRENT_SOURCE_DIR}/ReleasePresets.cmake")
+
 # macOS packages (--target pkg / dmg, docs/macos.md): experimental, built with KOMPOU_EXPERIMENTAL_MACOS only.
 if(KOMPOU_EXPERIMENTAL_MACOS)
   # macOS packages (--target pkg / dmg, docs/macos.md). keys-macos builds as a .pkg and as a .dmg with no error.

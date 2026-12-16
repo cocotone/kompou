@@ -2,8 +2,8 @@
 # Checks the packages of sign-pkgs.sh with Apple's tools, on macOS (the macOS job of
 # .github/workflows/macos-pkg.yml): pkgutil and spctl on the .pkg, stapler when it is notarized, and
 # codesign on the bundles it installs (the hardened runtime, the certificate or the ad hoc signature);
-# codesign, spctl and stapler on the .dmg, and pkgutil on the .pkg inside it; then removes what it
-# installed. A self-signed .pkg installs with its certificate trusted by the computer, which stays
+# the same on the uninstaller next to it, which then removes what the package installed;
+# codesign, spctl and stapler on the .dmg, and pkgutil on the .pkg inside it. A self-signed .pkg installs with its certificate trusted by the computer, which stays
 # trusted: run this on a machine that is thrown away after (the runner, the Tart VM of
 # tests/macos/local). Uses sudo to install for the whole computer and to trust the certificate.
 #
@@ -62,6 +62,37 @@ remove_plugins() {
   done
 }
 
+# <.pkg>: signed, and accepted by Gatekeeper only when it is notarized (a downloaded package has to be).
+check_signed_pkg() {
+  name=$(basename "$1")
+  out=$(pkgutil --check-signature "$1" 2>&1 || true)
+  echo "$out"
+  echo "$out" | grep -q 'Status: signed' || fail "$name is not signed"
+  if out=$(spctl --assess --type install -vv "$1" 2>&1); then accepted=yes; else accepted=no; fi
+  echo "$out"
+  if [ "$kind" = notarized ]; then
+    [ "$accepted" = yes ] || fail "spctl rejects the notarized $name"
+    echo "$out" | grep -q 'Notarized Developer ID' || fail "spctl does not see the notarization of $name"
+    xcrun stapler validate "$1"
+  else
+    [ "$accepted" = no ] || fail "spctl accepts $name, which is not notarized"
+  fi
+}
+
+# <uninstaller> [<option of installer>]: removes the bundles that the package before it installed, and their receipts.
+uninstall_plugins() {
+  uninstaller=$1
+  shift
+  [ -e "$plugins/VST3/Unit.vst3" ] && [ -e "$plugins/Components/Unit.component" ] || fail "nothing to uninstall"
+  sudo installer "$@" -pkg "$uninstaller" -target / || fail "$(basename "$uninstaller") fails"
+  for f in "$plugins/VST3/Unit.vst3" "$plugins/Components/Unit.component"; do
+    [ ! -e "$f" ] || fail "$(basename "$uninstaller") leaves $f"
+  done
+  left=$(pkgutil --pkgs | grep '^com\.example\.kompou\.unitsynth\.' || true)
+  [ -z "$left" ] || fail "$(basename "$uninstaller") leaves receipts: $left"
+  echo "ok: $(basename "$uninstaller") removed the plug-ins"
+}
+
 # <bundle> <adhoc | certificate>
 check_bundle() {
   details=$(codesign --display --verbose=4 "$1" 2>&1) || fail "codesign cannot read $1: $details"
@@ -86,19 +117,7 @@ check_bundle() {
 
 echo "== signed/plugin.pkg ($kind)"
 pkg="$dir/signed/plugin.pkg"
-out=$(pkgutil --check-signature "$pkg" 2>&1 || true)
-echo "$out"
-echo "$out" | grep -q 'Status: signed' || fail "plugin.pkg is not signed"
-# Gatekeeper accepts a downloaded package only when it is notarized.
-if out=$(spctl --assess --type install -vv "$pkg" 2>&1); then accepted=yes; else accepted=no; fi
-echo "$out"
-if [ "$kind" = notarized ]; then
-  [ "$accepted" = yes ] || fail "spctl rejects the notarized package"
-  echo "$out" | grep -q 'Notarized Developer ID' || fail "spctl does not see the notarization"
-  xcrun stapler validate "$pkg"
-else
-  [ "$accepted" = no ] || fail "spctl accepts a package that is not notarized"
-fi
+check_signed_pkg "$pkg"
 remove_plugins
 if [ "$kind" = self-signed ]; then
   trust_installer_certificate "$pkg"
@@ -109,7 +128,12 @@ fi
 check_bundle "$plugins/VST3/Unit.vst3" certificate
 check_bundle "$plugins/Components/Unit.component" certificate
 [ -e "$plugins/VST3/Unit.vst3/Contents/_CodeSignature/CodeResources" ] || fail "no CodeResources was installed"
-remove_plugins
+
+echo "== signed/Uninstall plugin.pkg ($kind)"
+pkg="$dir/signed/Uninstall plugin.pkg"
+check_signed_pkg "$pkg"
+# Self-signed: with the certificate of plugin.pkg, which the computer trusts now.
+if [ "$kind" = self-signed ]; then uninstall_plugins "$pkg" -allowUntrusted; else uninstall_plugins "$pkg"; fi
 
 echo "== signed/plugin.dmg ($kind)"
 dmg="$dir/signed/plugin.dmg"
@@ -148,5 +172,11 @@ echo "$out" | grep -q 'no signature' || fail "the ad hoc build has a signed .pkg
 sudo installer -pkg "$pkg" -target /
 check_bundle "$plugins/VST3/Unit.vst3" adhoc
 check_bundle "$plugins/Components/Unit.component" adhoc
-remove_plugins
+
+echo "== adhoc/Uninstall plugin.pkg"
+pkg="$dir/adhoc/Uninstall plugin.pkg"
+out=$(pkgutil --check-signature "$pkg" 2>&1 || true)
+echo "$out"
+echo "$out" | grep -q 'no signature' || fail "the ad hoc build has a signed uninstaller"
+uninstall_plugins "$pkg"
 echo "ok: the signatures"
