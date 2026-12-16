@@ -1,4 +1,5 @@
 name: Release (Linux)
+run-name: Release (Linux) ${{ inputs.tag }}
 
 # The Linux packages of a tag (rust backend). Started by hand from main: Actions tab -> Release (Linux) -> Run workflow,
 # with the tag (e.g. v1.2.0).
@@ -18,7 +19,8 @@ name: Release (Linux)
 #             there is none)
 #
 # Variable (optional): KOMPOU_DEB_MAINTAINER, the .deb's Maintainer field ("Name <address>"; package.mjs has a default).
-# Secrets (docs/releasing.md says how to make them; optional):
+# Secrets of the environment signing-linux, for which the sign job waits for an approval (docs/releasing.md says how to
+# make them; optional):
 #   KOMPOU_GPG_PRIVATE_KEY   the signing key, ASCII-armored (gpg --armor --export-secret-keys <key>)
 #   KOMPOU_GPG_PASSPHRASE    its passphrase (leave it out for a key without one)
 # Without KOMPOU_GPG_PRIVATE_KEY the packages have no .asc signatures, with a warning. The packages themselves are not
@@ -235,6 +237,7 @@ jobs:
   sign:
     needs: [cahosts, linux, linux-gui, linux-deb]
     runs-on: ubuntu-24.04
+    environment: signing-linux
     steps:
       - uses: actions/download-artifact@v7
         with:
