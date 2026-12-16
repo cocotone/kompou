@@ -16,6 +16,7 @@
 // file block) pairs sorted by parent id and then name; a path info block holds the path id and the
 // block of its record (type, mode, owner, time, size, checksum); a file block holds the parent id
 // and the name. With more than one leaf, a root node lists (leaf, last file block of the leaf).
+// The record of a symbolic link has its target, and the size and the checksum of that.
 // HLIndex, VIndex and Size64 are empty trees (no hard links, no files of 4 GiB or more).
 #pragma once
 
@@ -28,11 +29,12 @@ namespace kompou::pkg {
 struct BomEntry {
     std::string path;  // "." (the install location) or "./dir/file"
     bool directory = false;
-    uint32_t mode = 0;  // the full st_mode: S_IFDIR or S_IFREG with the permissions
+    uint32_t mode = 0;  // the full st_mode: S_IFDIR, S_IFREG or S_IFLNK with the permissions
     uint32_t uid = 0, gid = 0;
     uint32_t mtime = 0;
     uint64_t size = 0;    // files only; less than 4 GiB
     uint32_t cksum = 0;   // files only: PosixCksum of the content
+    std::string link;     // a symbolic link: its target; size and cksum are those of the target then
 };
 
 /// The largest file a Bom record describes (its size field has 32 bits; Size64 is not written).

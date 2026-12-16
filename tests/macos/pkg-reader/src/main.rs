@@ -4,7 +4,8 @@
 //!   <out>/Distribution.txt              the parsed Distribution
 //!   <out>/<identifier>.info.txt         the parsed PackageInfo of each component package
 //!   <out>/<identifier>.payload.txt      the Payload as lsbom prints a Bom: "path mode uid/gid" for folders,
-//!                                       "path mode uid/gid size cksum" for files, sorted
+//!                                       "path mode uid/gid size cksum" for files, sorted; for a symbolic link with
+//!                                       its target at the end
 //!   <out>/<identifier>.scripts.txt      the Scripts, the same way
 //!
 //! It fails when the archive, the Distribution or a PackageInfo cannot be read, when the Distribution and
@@ -51,6 +52,9 @@ fn listing(mut reader: apple_flat_package::component_package::CpioReader) -> Res
         let owner = format!("{}/{}", header.uid(), header.gid());
         if mode & 0o170000 == 0o040000 {
             lines.push(format!("{}\t{:o}\t{}", header.name(), mode, owner));
+        } else if mode & 0o170000 == 0o120000 {
+            let target = String::from_utf8(data.clone())?;
+            lines.push(format!("{}\t{:o}\t{}\t{}\t{}\t{}", header.name(), mode, owner, data.len(), cksum(&data), target));
         } else {
             lines.push(format!("{}\t{:o}\t{}\t{}\t{}", header.name(), mode, owner, data.len(), cksum(&data)));
         }

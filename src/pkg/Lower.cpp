@@ -70,7 +70,8 @@ public:
     void file(const std::string& absolute, const std::string& source, const std::string& where) {
         std::string p = payloadPath(absolute);
         std::error_code ec;
-        uint64_t size = fs::file_size(fs::u8path(source), ec);
+        std::string link = linkTarget(source);
+        uint64_t size = link.empty() ? uint64_t(fs::file_size(fs::u8path(source), ec)) : link.size();
         if (ec) return;  // reported by pkg::check
         if (size > kBomMaxFileSize) {
             d_.error("KOMPOU4101", where, source + " is 4 GiB or larger, which a .pkg cannot carry",
@@ -89,8 +90,29 @@ public:
         item.source = source;
         item.size = size;
         item.gid = kWheel;
-        item.mode = kReg | filePermissions(firstBytes(source, 8));
+        item.mode = link.empty() ? kReg | filePermissions(firstBytes(source, 8)) : kLinkMode;
+        item.link = link;
         items_.emplace(p, item);
+        if (!link.empty()) links_.emplace_back(p, where);
+    }
+
+    /// Reports the symbolic links that do not lead to something in the package (KOMPOU1711).
+    void checkLinks() const {
+        for (auto& [p, where] : links_) {
+            auto& item = items_.at(p);
+            std::string why;
+            if (fs::u8path(item.link).has_root_path() || item.link[0] == '/') {
+                why = ", an absolute path, which may not exist on another Mac";
+            } else if (std::string target = resolve(p); target.empty()) {
+                why = ", which is not in the package of its feature";
+            } else if (target == "." || p.compare(0, target.size() + 1, target + "/") == 0) {
+                why = ", a folder that the link itself is in";
+            }
+            if (!why.empty())
+                d_.error("KOMPOU1711", where, "the symbolic link " + item.source + " points to " + item.link + why,
+                         "A package can have a link to something that it installs with it. Add what the link points to, leave the\n"
+                         "link out (`exclude` of importDirectory), or give the file that it points to instead of the link.");
+        }
     }
 
     std::vector<PayloadItem> items() const {
@@ -101,12 +123,57 @@ public:
     }
 
 private:
+    /// The entry that the link `path` leads to, through other links; "" when there is none.
+    std::string resolve(const std::string& path) const {
+        std::vector<std::string> todo;  // the names still to follow, the next one last
+        auto push = [&](const std::string& relative) {
+            std::vector<std::string> names;
+            for (size_t i = 0; i <= relative.size();) {
+                size_t slash = std::min(relative.find('/', i), relative.size());
+                if (slash > i) names.push_back(relative.substr(i, slash - i));
+                i = slash + 1;
+            }
+            todo.insert(todo.end(), names.rbegin(), names.rend());
+        };
+        push(path);
+        std::string at = ".";
+        for (int links = 0; !todo.empty();) {
+            std::string name = todo.back();
+            todo.pop_back();
+            if (name == ".") continue;
+            if (name == "..") {
+                if (at == ".") return {};
+                at = at.substr(0, at.rfind('/'));
+                continue;
+            }
+            auto it = items_.find(at + "/" + name);
+            if (it == items_.end()) return {};
+            if (it->second.link.empty()) {
+                if (!it->second.directory && !todo.empty()) return {};
+                at = it->first;
+                continue;
+            }
+            if (it->second.link[0] == '/' || ++links > 32) return {};  // 32: links in a circle (MAXSYMLINKS of macOS)
+            push(it->second.link);
+        }
+        return at;
+    }
+
     const std::set<std::string>& ownDirs_;
     Diagnostics& d_;
     std::map<std::string, PayloadItem> items_;
+    std::vector<std::pair<std::string, std::string>> links_;  // path, where it is declared
 };
 
 } // namespace
+
+std::string linkTarget(const std::string& source) {
+    std::error_code ec;
+    auto path = fs::u8path(source);
+    if (!fs::is_symlink(path, ec)) return {};
+    auto target = fs::read_symlink(path, ec);
+    return ec ? std::string() : target.generic_u8string();
+}
 
 uint32_t filePermissions(const std::string& b) {
     if (b.size() >= 2 && b[0] == '#' && b[1] == '!') return 0755;
@@ -193,6 +260,7 @@ Product lower(const ir::Package& pkg, const Layout& layout, Diagnostics& d) {
                 if (auto it = layout.paths.find(cf.directory); it != layout.paths.end()) payload.directory(it->second);
         }
         if (any) {
+            payload.checkLinks();
             ComponentPackage cp;
             cp.identifier = c.id;
             cp.fileName = f.id + ".pkg";

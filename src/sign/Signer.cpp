@@ -748,7 +748,7 @@ public:
     }
 
 private:
-    /// The Mach-O files and nested bundles inside a bundle, deepest first.
+    /// The Mach-O files and nested bundles and frameworks inside a bundle, deepest first.
     static std::vector<std::string> insideOut(const std::string& bundle) {
         std::vector<std::pair<size_t, std::string>> found;
         std::error_code ec;
@@ -756,7 +756,12 @@ private:
         for (auto it = fs::recursive_directory_iterator(root, ec); !ec && it != fs::recursive_directory_iterator(); it.increment(ec)) {
             auto rel = it->path().lexically_relative(root);
             size_t depth = size_t(std::distance(rel.begin(), rel.end()));
-            if (it->is_directory(ec) && fs::is_regular_file(it->path() / "Contents" / "Info.plist", ec))
+            if (it->is_symlink(ec)) continue;  // what it points to is signed where it is
+            // The version of a framework ("X.framework/Versions/A") is a bundle too.
+            auto versions = it->path().parent_path();
+            bool framework = versions.filename() == "Versions" && versions.parent_path().extension() == ".framework" &&
+                             fs::is_regular_file(it->path() / "Resources" / "Info.plist", ec);
+            if (it->is_directory(ec) && (framework || fs::is_regular_file(it->path() / "Contents" / "Info.plist", ec)))
                 found.push_back({depth, it->path().u8string()});
             else if (it->is_regular_file(ec) && inspectMachO(it->path().u8string()).isMachO)
                 found.push_back({depth, it->path().u8string()});

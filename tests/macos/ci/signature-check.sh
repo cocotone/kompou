@@ -179,4 +179,20 @@ out=$(pkgutil --check-signature "$pkg" 2>&1 || true)
 echo "$out"
 echo "$out" | grep -q 'no signature' || fail "the ad hoc build has a signed uninstaller"
 uninstall_plugins "$pkg"
+
+# The links of a framework are part of its signature, and --deep checks the framework too.
+echo "== adhoc/framework.pkg"
+bundle=$plugins/VST3/Framework.vst3
+remove_framework() {
+  sudo rm -rf "$bundle"
+  sudo pkgutil --forget com.example.kompou.framework.main > /dev/null 2>&1 || true
+}
+remove_framework
+sudo installer -pkg "$dir/adhoc/framework.pkg" -target /
+check_bundle "$bundle" adhoc
+[ -e "$bundle/Contents/Frameworks/Fx.framework/Versions/A/_CodeSignature/CodeResources" ] || fail "the framework is not signed"
+[ "$(readlink "$bundle/Contents/Frameworks/Fx.framework/Versions/Current")" = A ] || fail "the framework has no link Versions/Current"
+verify=$(codesign --verify --deep --strict --verbose=2 "$bundle" 2>&1) || fail "codesign --verify --deep $bundle: $verify"
+echo "$verify"
+remove_framework
 echo "ok: the signatures"

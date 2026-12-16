@@ -12,6 +12,8 @@
 #                      ID Application certificate, and notarized with the .pkg inside when the notary secrets
 #                      are set
 #   adhoc/plugin.pkg   the bundles signed ad hoc, the .pkg unsigned
+#   adhoc/framework.pkg
+#                      the same for a bundle with a framework and symbolic links (tests/macos/framework.ts)
 #   signed/Uninstall plugin.pkg, adhoc/Uninstall plugin.pkg
 #                      the uninstallers that kompou writes next to them, signed (and notarized) as the .pkg is
 #   kind               notarized | developer-id | self-signed: what signed/plugin.pkg is
@@ -80,6 +82,10 @@ echo "== signed/plugin.dmg ($kind)"
 "$kompou" build "$tests/macos/audio-plugin.ts" --target dmg -o "$out/signed/plugin.dmg" --signing "$keys/signing.json"
 echo "== adhoc/plugin.pkg"
 "$kompou" build "$tests/macos/audio-plugin.ts" --target pkg -o "$out/adhoc/plugin.pkg" --signing "$keys/adhoc.json"
+echo "== adhoc/framework.pkg"
+sh "$tests/macos/ci/framework-bundle.sh" 1.0 "$keys"
+KOMPOU_TEST_BUNDLE="$keys/Framework.vst3" "$kompou" build "$tests/macos/framework.ts" --target pkg -o "$out/adhoc/framework.pkg" \
+  --signing "$keys/adhoc.json"
 echo "$kind" > "$out/kind"
 "$rcodesign" print-signature-info "$out/signed/plugin.pkg"
 "$rcodesign" print-signature-info "$out/signed/Uninstall plugin.pkg"

@@ -39,7 +39,7 @@ if(KOMPOU_EXPERIMENTAL_MACOS)
     # Symbolic links below a folder of importDirectory (the root's macos.import-symlink).
     add_test(NAME macos.import-symlink
         COMMAND ${CMAKE_COMMAND} -DKOMPOU=$<TARGET_FILE:kompou> "-DPLUGIN=${KOMPOU_ROOT}/tests/macos/plugin"
-                "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/import-symlink" -P "${KOMPOU_ROOT}/tests/macos/ImportSymlink.cmake")
+                "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/import-symlink" "-DBSDTAR=${KOMPOU_BSDTAR}" -P "${KOMPOU_ROOT}/tests/macos/ImportSymlink.cmake")
     # The script of an uninstaller, run on a folder with a stand-in for pkgutil. Here only: the root's tests run on Windows.
     if(KOMPOU_BSDTAR)
         add_test(NAME macos.uninstall-script

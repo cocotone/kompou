@@ -1,8 +1,7 @@
-# importDirectory() of a bundle with a framework, whose symbolic links a .pkg cannot carry yet: kompou build stops
-# with KOMPOU1711 and names each link as it is in the folder (not what it points to), for --target pkg and dmg.
-# Links that `exclude` leaves out are no error, and a link to a folder is reported with `include` too. A .msi
-# build is as before.
-#   cmake -DKOMPOU=<kompou> -DPLUGIN=<tests/macos/plugin> -DWORK=<folder> -P ImportSymlink.cmake
+# importDirectory() of a bundle with a framework: --target pkg and dmg package its symbolic links as links, also one to a
+# folder, with `exclude` and `include` as for files. A link that does not lead to something in the package is
+# KOMPOU1711, and so is a file where a framework has the link Versions/Current. A .msi build is as before.
+#   cmake -DKOMPOU=<kompou> -DPLUGIN=<tests/macos/plugin> -DWORK=<folder> [-DBSDTAR=<bsdtar>] -P ImportSymlink.cmake
 # The links are made here: a Git checkout on Windows has none. Where the system does not let a test make links
 # (Windows without the developer mode), there is nothing to check.
 # The definition is CommonJS, which kompou reads without esbuild too.
@@ -21,12 +20,12 @@ function(link target name)
     set(_no_links TRUE PARENT_SCOPE)
   endif()
 endfunction()
-link("${framework}/Versions/A" "${framework}/Versions/Current")  # a folder
+link(A "${framework}/Versions/Current")     # a folder
 if(_no_links)
   return()
 endif()
-link("${framework}/Versions/A/F" "${framework}/F")               # a file
-link("${framework}/Versions/B" "${framework}/Missing")           # nothing
+link(Versions/Current/F "${framework}/F")  # a file
+link(B "${framework}/Missing")             # nothing
 
 # <name> <options of importDirectory>: <name>.js
 function(definition name options)
@@ -54,45 +53,71 @@ endfunction()
 # <name> <target> <regex>: the build fails with KOMPOU1711 and this message, and writes nothing.
 function(expect_links name target regex)
   build(${name} ${target})
-  if(_rc EQUAL 0 OR NOT _out MATCHES "error KOMPOU1711 at importDirectory[^\n]*${regex}")
+  if(_rc EQUAL 0 OR NOT _out MATCHES "error KOMPOU1711 at [^\n]*${regex}")
     message(FATAL_ERROR "${name}, ${target}: expected KOMPOU1711 with ${regex}, got exit code ${_rc} and\n${_out}")
+  endif()
+  string(REGEX MATCHALL "error KOMPOU" _errors "${_out}")
+  list(LENGTH _errors _count)
+  if(NOT _count EQUAL 1)
+    message(FATAL_ERROR "${name}, ${target}: expected one error, got\n${_out}")
   endif()
   if(EXISTS "${WORK}/${name}.${target}")
     message(FATAL_ERROR "${name}, ${target}: the package was written")
   endif()
 endfunction()
 
+# <name> <target> [<number of files>]
 function(expect_built name target)
   build(${name} ${target})
-  if(NOT _rc EQUAL 0 OR _out MATCHES "error KOMPOU|KOMPOU1711")
+  if(NOT _rc EQUAL 0 OR _out MATCHES "error KOMPOU")
     message(FATAL_ERROR "${name}, ${target}: expected a package, got exit code ${_rc} and\n${_out}")
   endif()
-  set(_out "${_out}" PARENT_SCOPE)
+  if(ARGC GREATER 2 AND NOT _out MATCHES "\\(1 packages, ${ARGV2} files\\)")
+    message(FATAL_ERROR "${name}: expected ${ARGV2} files, got\n${_out}")
+  endif()
 endfunction()
 
 set(in "Contents/Frameworks/F\\.framework")
 definition(all "")
 foreach(target pkg dmg)
-  expect_links(all ${target} "3 symbolic links[^\n]*\\.${target} [^\n]*: ${in}/F, ${in}/Missing, ${in}/Versions/Current\n")
+  expect_links(all ${target} "${in}/Missing points to B, which is not in the package of its feature")
 endforeach()
 expect_built(all msi)
 
-definition(some ", exclude: [\"**/F.framework/F\", \"Missing\"]")
-expect_links(some pkg "a symbolic link [^\n]*: ${in}/Versions/Current\n")
-
-definition(include ", include: \"Info.plist\"")
-expect_links(include pkg "a symbolic link [^\n]*: ${in}/Versions/Current\n")
-
-# Four files of the bundle and Versions/A/F.
-definition(none ", exclude: [\"**/F.framework/F\", \"Missing\", \"Current\"]")
-expect_built(none pkg)
-if(NOT _out MATCHES "\\(1 packages, 5 files\\)")
-  message(FATAL_ERROR "none: expected 5 files, got\n${_out}")
+# Four files of the bundle, Versions/A/F and the two links.
+definition(links ", exclude: \"Missing\"")
+expect_built(links pkg 7)
+expect_built(links dmg)
+if(BSDTAR)
+  file(MAKE_DIRECTORY "${WORK}/x" "${WORK}/payload")
+  execute_process(COMMAND "${BSDTAR}" -xf "${WORK}/links.pkg" -C "${WORK}/x" COMMAND_ERROR_IS_FATAL ANY)
+  execute_process(COMMAND "${BSDTAR}" -tvf "${WORK}/x/Main.pkg/Payload" OUTPUT_VARIABLE _list COMMAND_ERROR_IS_FATAL ANY)
+  foreach(_link "${in}/Versions/Current -> A" "${in}/F -> Versions/Current/F")
+    if(NOT _list MATCHES "\nlrwxr-xr-x [^\n]*/${_link}\r?\n")
+      message(FATAL_ERROR "the Payload has no link ${_link}:\n${_list}")
+    endif()
+  endforeach()
 endif()
+
+# A link whose way leads through one that is left out, and links that `include` does not name.
+definition(some ", exclude: [\"Missing\", \"Current\"]")
+expect_links(some pkg "${in}/F points to Versions/Current/F, which is not in the package")
+definition(include ", include: \"Info.plist\"")
+expect_built(include pkg 1)
+definition(none ", exclude: [\"**/F.framework/F\", \"Missing\", \"Current\"]")
+expect_built(none pkg 5)
 
 # The links are in a folder that is left out.
 definition(folder ", exclude: \"Frameworks\"")
-expect_built(folder pkg)
-if(NOT _out MATCHES "\\(1 packages, 4 files\\)")
-  message(FATAL_ERROR "folder: expected 4 files, got\n${_out}")
-endif()
+expect_built(folder pkg 4)
+
+# An absolute path, on the machine that built the plug-in.
+file(REMOVE "${framework}/Missing")
+link("${framework}/Versions/A/F" "${framework}/Absolute")
+expect_links(all pkg "${in}/Absolute points to [^\n]*, an absolute path")
+file(REMOVE "${framework}/Absolute")
+
+# What Git writes without symbolic links: a file with the path that the link points to.
+file(REMOVE "${framework}/Versions/Current" "${framework}/F")
+file(WRITE "${framework}/Versions/Current" "A")
+expect_links(all pkg "${in}/Versions/Current is a file, not the symbolic link")

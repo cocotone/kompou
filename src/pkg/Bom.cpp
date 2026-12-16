@@ -79,7 +79,7 @@ std::string node(bool leaf, const std::vector<std::pair<uint32_t, uint32_t>>& en
 
 std::string record(const BomEntry& e) {
     std::string r;
-    r += char(e.directory ? 2 : 1);  // type: 1 file, 2 directory
+    r += char(e.directory ? 2 : e.link.empty() ? 1 : 3);  // type: 1 file, 2 directory, 3 symbolic link
     r += char(1);
     be16(r, 0x000F);                 // architecture: not a Mach-O file with slices
     be16(r, e.mode & 0xFFFF);
@@ -89,7 +89,12 @@ std::string record(const BomEntry& e) {
     be32(r, e.directory ? 0 : uint32_t(e.size));
     r += char(1);
     be32(r, e.directory ? 0 : e.cksum);
-    be32(r, 0);                      // length of the link name
+    be32(r, e.link.empty() ? 0 : uint32_t(e.link.size() + 1));  // length of the link name, with the NUL
+    if (!e.link.empty()) {
+        r += e.link;
+        r += '\0';
+        be32(r, 0);
+    }
     if (!e.directory) be32(r, 0);    // files: 4 more bytes (0 unless the file has architectures)
     return r;
 }

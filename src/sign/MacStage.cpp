@@ -74,7 +74,7 @@ std::string bundleOf(const std::string& path, const std::vector<std::string>& bu
 
 std::string filesSha256(const std::vector<BundleFile>& files) {
     std::vector<std::string> lines;
-    for (auto& f : files) lines.push_back(f.path + "\t" + f.sha256 + "\n");
+    for (auto& f : files) lines.push_back(f.path + "\t" + (f.link.empty() ? "" : "-> ") + f.sha256 + "\n");
     std::sort(lines.begin(), lines.end());
     std::string all;
     for (auto& l : lines) all += l;
@@ -95,6 +95,21 @@ bool copyInto(const std::string& from, const fs::path& to, const std::string& di
         return false;
     }
     fs::permissions(to, fs::perms::owner_write, fs::perm_options::add, ec);  // the signing tool changes it
+    return true;
+}
+
+/// The symbolic link `f` of a bundle, made again in the staging folder.
+bool linkInto(const BundleFile& f, const fs::path& to, const std::string& dir, const std::string& what, Diagnostics& d) {
+    std::error_code ec;
+    fs::create_directories(to.parent_path(), ec);
+    auto target = fs::u8path(f.link).make_preferred();
+    // Windows has links to files and links to folders.
+    if (fs::is_directory(fs::u8path(f.source), ec)) fs::create_directory_symlink(target, to, ec);
+    else fs::create_symlink(target, to, ec);
+    if (ec) {
+        folderError(d, dir, "could not make the symbolic link " + what + " in the staging folder: " + ec.message());
+        return false;
+    }
     return true;
 }
 
@@ -145,8 +160,10 @@ std::vector<PlanEntry> makeMacPlan(const pkg::Product& product, const std::strin
         e.item = {Origin::Bundle, b, folder, relativeTo(baseDir, folder)};
         std::vector<std::string> rels;
         for (auto it = files.lower_bound(b + "/"); it != files.end() && startsWith(it->first, b + "/"); ++it) {
-            e.bundleFiles.push_back({it->first.substr(b.size() + 1), it->second->source, sha256File(it->second->source)});
-            rels.push_back(e.bundleFiles.back().path);
+            auto& item = *it->second;
+            e.bundleFiles.push_back({it->first.substr(b.size() + 1), item.source,
+                                     item.link.empty() ? sha256File(item.source) : sha256Hex(item.link), item.link});
+            if (item.link.empty()) rels.push_back(e.bundleFiles.back().path);
         }
         e.sourceSha256 = filesSha256(e.bundleFiles);
         AppleSignature signature = AppleSignature::None;
@@ -160,7 +177,7 @@ std::vector<PlanEntry> makeMacPlan(const pkg::Product& product, const std::strin
     }
 
     for (auto& [path, item] : files) {
-        if (!bundleOf(path, bundles).empty()) continue;
+        if (!bundleOf(path, bundles).empty() || !item->link.empty()) continue;
         PlanEntry e;
         e.installPath = path;
         e.item = {Origin::File, path, item->source, relativeTo(baseDir, item->source)};
@@ -237,8 +254,11 @@ bool prepareMacStage(const ir::Package& pkg, const pkg::Product& product, const 
         auto rel = fs::u8path(std::string("files/") + originName(e.item.origin) + "/" + std::to_string(i)) / name;
         e.staged = rel.generic_u8string();
         if (e.kind == Kind::Bundle) {
-            for (auto& f : e.bundleFiles)
-                if (!copyInto(f.source, root / rel / fs::u8path(f.path), out.dir, e.item.display + "/" + f.path, d)) return false;
+            for (auto& f : e.bundleFiles) {
+                auto to = root / rel / fs::u8path(f.path);
+                std::string what = e.item.display + "/" + f.path;
+                if (!(f.link.empty() ? copyInto(f.source, to, out.dir, what, d) : linkInto(f, to, out.dir, what, d))) return false;
+            }
         } else if (!copyInto(e.item.source, root / rel, out.dir, e.item.display, d)) {
             return false;
         }
@@ -290,6 +310,18 @@ bool applyMacStage(pkg::Product& product, const std::string& baseDir, const Stag
                     "Run `kompou sign --stage payload` again; the staging folder may have been changed.");
             continue;
         }
+        // A staging folder that was copied without its links has the files they point to twice, and the signature of
+        // the bundle does not hold.
+        auto lost = std::find_if(e.bundleFiles.begin(), e.bundleFiles.end(), [&](const BundleFile& f) {
+            return !f.link.empty() && pkg::linkTarget((fs::u8path(copy) / fs::u8path(f.path)).u8string()) != f.link;
+        });
+        if (lost != e.bundleFiles.end()) {
+            d.error("KOMPOU0418", c.item.id, lost->path + " in the staged copy of " + c.item.display + " is not the symbolic link to " +
+                                                 lost->link + " any more",
+                    "Copy the staging folder with its symbolic links, for example as a .tar: a .zip file or an artifact of a CI\n"
+                    "service may have what they point to instead.");
+            continue;
+        }
         replacement[c.installPath] = {e.kind, copy};
     }
     if (matched != stage.entries.size())
@@ -304,7 +336,7 @@ bool applyMacStage(pkg::Product& product, const std::string& baseDir, const Stag
             auto& [kind, copy] = what;
             if (kind == Kind::MachO) {
                 for (auto& item : cp.payload)
-                    if (!item.directory && item.path == "." + install) {
+                    if (!item.directory && item.link.empty() && item.path == "." + install) {
                         std::error_code ec;
                         item.source = copy;
                         item.size = fs::file_size(fs::u8path(copy), ec);
@@ -336,15 +368,19 @@ bool applyMacStage(pkg::Product& product, const std::string& baseDir, const Stag
             auto root = fs::u8path(copy);
             for (auto it = fs::recursive_directory_iterator(root, ec); !ec && it != fs::recursive_directory_iterator(); it.increment(ec)) {
                 std::string path = prefix + it->path().lexically_relative(root).generic_u8string();
+                if (std::string source = it->path().u8string(), link = pkg::linkTarget(source); !link.empty()) {
+                    if (whole && !others.count(path)) cp.payload.push_back({path, false, pkg::kLinkMode, 0, 0, source, link.size(), link});
+                    continue;
+                }
                 if (it->is_directory(ec)) {
-                    if (whole && dirs.insert(path).second) cp.payload.push_back({path, true, kDir | 0755, 0, 0, {}, 0});
+                    if (whole && dirs.insert(path).second) cp.payload.push_back({path, true, kDir | 0755, 0, 0, {}, 0, {}});
                     continue;
                 }
                 if (!it->is_regular_file(ec)) continue;
                 std::string source = it->path().u8string();
                 uint64_t size = fs::file_size(it->path(), ec);
                 if (whole && !others.count(path)) {
-                    cp.payload.push_back({path, false, kReg | pkg::filePermissions(firstBytes(source, 8)), 0, 0, source, size});
+                    cp.payload.push_back({path, false, kReg | pkg::filePermissions(firstBytes(source, 8)), 0, 0, source, size, {}});
                 } else if (!whole && own.count(path)) {
                     for (auto& i : cp.payload)
                         if (i.path == path) {

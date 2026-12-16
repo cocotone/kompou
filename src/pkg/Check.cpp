@@ -342,11 +342,18 @@ private:
             for (auto& file : c.files) {
                 ++out_.files;
                 std::error_code ec;
-                if (!fs::is_regular_file(fs::u8path(file.source), ec))
+                auto source = fs::u8path(file.source);
+                if (fs::is_symlink(source, ec)) {
+                    // Packaged as a link: pkg::lower looks for what it points to.
+                } else if (!fs::is_regular_file(source, ec)) {
                     d_.error("KOMPOU1043", file.where, "source file not found: " + file.source, "Check the path; it is relative to installer.ts.");
-                else if (fs::is_symlink(fs::u8path(file.source), ec))
-                    d_.error("KOMPOU1711", file.where, file.source + " is a symbolic link, which a ." + target_ + " cannot carry yet",
-                             "Give the file the link points to, or leave it out of the macOS build for now.");
+                } else if (auto dir = out_.paths.find(c.directory);
+                           dir != out_.paths.end() && endsWith(dir->second, ".framework/Versions") &&
+                           (file.name.empty() ? source.filename().u8string() : file.name) == "Current") {
+                    d_.error("KOMPOU1711", file.where, file.source + " is a file, not the symbolic link that a framework has there",
+                             "Git writes a link as a text file when core.symlinks is off, the default on Windows without the developer\n"
+                             "mode. Turn both on and check the files out again, or build the package on macOS or Linux.");
+                }
                 if (!file.permissions.empty()) windowsOnly(file.where + ".permissions", "permissions", "Windows permissions, SDDL");
                 if (file.font) windowsOnly(file.where + ".font", "font", "registering a font with Windows");
             }

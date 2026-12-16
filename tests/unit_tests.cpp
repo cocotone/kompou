@@ -865,14 +865,14 @@ TEST(user_folders_follow_xdg) {
 struct MacChecked {
     bool ok = false;
     Diagnostics diags;
+    ir::Package pkg;
     pkg::Layout layout;
 };
 
 MacChecked macCheck(const std::string& json, const std::string& target = "pkg") {
     MacChecked m;
-    ir::Package p;
-    if (!ir::packageFromJson(json, fixtures(), p, m.diags)) return m;
-    m.ok = pkg::check(p, target, m.layout, m.diags);
+    if (!ir::packageFromJson(json, fixtures(), m.pkg, m.diags)) return m;
+    m.ok = pkg::check(m.pkg, target, m.layout, m.diags);
     return m;
 }
 
@@ -1061,14 +1061,17 @@ TEST(pkg_cpio_odc) {
     pkg::CpioWriter cpio([&](const char* p, size_t n) { out.append(p, n); });
     cpio.directory(".", 040755, 0, 0, 1700000000);
     cpio.file("./a.txt", 0100644, 0, 80, 1700000000, "hello");
+    cpio.link("./l", 0120755, 0, 0, 1700000000, "a.txt");
     cpio.finish();
     // magic dev ino mode uid gid nlink rdev mtime namesize filesize name
     std::string dir = "070707" "000000" "000001" "040755" "000000" "000000" "000002" "000000" "14524770400" "000002" "00000000000" + std::string(".\0", 2);
     std::string file = "070707" "000000" "000002" "100644" "000000" "000120" "000001" "000000" "14524770400" "000010" "00000000005" +
                        std::string("./a.txt\0", 8) + "hello";
+    std::string link = "070707" "000000" "000003" "120755" "000000" "000000" "000001" "000000" "14524770400" "000004" "00000000005" +
+                       std::string("./l\0", 4) + "a.txt";
     std::string trailer = "070707" "000000" "000000" "000000" "000000" "000000" "000001" "000000" "00000000000" "000013" "00000000000" +
                           std::string("TRAILER!!!\0", 11);
-    CHECK(out == dir + file + trailer);
+    CHECK(out == dir + file + link + trailer);
     CHECK_EQ(cpio.size(), uint64_t(out.size()));
 }
 
@@ -1145,6 +1148,11 @@ TEST(pkg_bom) {
     CHECK_EQ(r.cksums[4], 7u);
     CHECK_EQ(be32At(bom, 12), be32At(bom, be32At(bom, 16)) - 1);  // blocks, without the null block
     CHECK(bom == pkg::writeBom(entries));
+    // A symbolic link, as pkgbuild of macOS 26 writes the record of "Versions/Current -> A".
+    pkg::BomEntry current{"./Current", false, 0120755, 0, 0, 0x6B22F263, 1, 1751207896};
+    current.link = "A";
+    const char record[] = "\x03\x01\x00\x0f\xa1\xed\0\0\0\0\0\0\0\0\x6b\x22\xf2\x63\0\0\0\x01\x01\x68\x61\x4f\xd8\0\0\0\x02" "A\0\0\0\0\0\0\0\0";
+    CHECK(pkg::writeBom({{".", true, 040755}, current}).find(std::string(record, sizeof record)) != std::string::npos);
     // More paths than a node holds: leaves linked forward, under a root node.
     std::vector<pkg::BomEntry> many = {{".", true, 040755}};
     for (int i = 0; i < 1200; ++i) many.push_back({"./f" + std::to_string(1000 + i), false, 0100644, 0, 0, 0, 1, 1});
@@ -1453,18 +1461,59 @@ TEST(pkg_build_product_archive) {
     CHECK(hasCode(features(R"("Fx.Vst": {}, "fx_vst": {})"), "KOMPOU1710"));
     auto distinct = features(R"("Fx.Vst": {}, "Fx.Clap": {}, "_fx2": {})");
     CHECK(!hasCode(distinct, "KOMPOU1020") && !hasCode(distinct, "KOMPOU1710"));
-    // A source that is a symbolic link (KOMPOU1711), where the system lets a test make one.
+    // A source that is a symbolic link, where the system lets a test make one: packaged as a link, when it leads to
+    // something in the package, else KOMPOU1711.
+    auto links = dir / "links";
+    writeBytes(links / "A" / "lib", "library");
     std::error_code ec;
-    std::filesystem::create_symlink(dir / "bin" / "tool", dir / "link", ec);
+    std::filesystem::create_directory_symlink("A", links / "Current", ec);
     if (!ec) {
-        auto link = macCheck(R"({
-      "product": { "name": "Unit", "manufacturer": "Kompou tests", "version": "1.0.0",
-                   "upgradeCode": "{2FA96AF0-60F3-47A9-9B86-62996CE2215B}" },
-      "features": { "Tools": {} },
-      "components": { "Tool": { "directory": "MacApplicationsFolder", "feature": "Tools", "file": ")" +
-                             (dir / "link").generic_u8string() + R"(" } },
+        auto make = [&](const std::string& name, const std::filesystem::path& target) { std::filesystem::create_symlink(target, links / name); };
+        make("lib", std::filesystem::path("Current") / "lib");
+        make("missing", "B");
+        make("absolute", links / "A" / "lib");
+        make("up", "..");
+        make("circle", "circle");
+        make("through", std::filesystem::path("lib") / "x");
+        // The messages for the links of these files, next to A/lib and Current.
+        auto lowered = [&](const std::vector<std::string>& names, pkg::Product* out = nullptr) {
+            std::string files;
+            for (auto& n : names) files += std::string(files.empty() ? "" : ", ") + "{ \"source\": \"" + (links / n).generic_u8string() + "\" }";
+            auto m = macCheck(R"({
+      "product": { "name": "Unit", "manufacturer": "Kompou tests", "version": "1.0.0", "upgradeCode": "{2FA96AF0-60F3-47A9-9B86-62996CE2215B}" },
+      "directories": { "TOP": { "parent": "MacLibraryFolder", "name": "Unit" }, "A": { "parent": "TOP", "name": "A" } },
+      "features": { "Main": {} },
+      "components": { "Lib": { "directory": "A", "feature": "Main", "file": ")" + (links / "A" / "lib").generic_u8string() + R"(" },
+                      "Links": { "directory": "TOP", "feature": "Main", "files": [)" + files + R"(] } },
       "macos": { "pkg": { "identifier": "com.example.unit" } } })");
-        CHECK(hasCode(link.diags, "KOMPOU1711"));
+            CHECK(m.ok);
+            Diagnostics dl;
+            auto p = pkg::lower(m.pkg, m.layout, dl);
+            if (out) *out = p;
+            std::string text;
+            for (auto& i : dl.items) text += i.code + " " + i.message + "\n";
+            return text;
+        };
+        pkg::Product product2;
+        CHECK_EQ(lowered({"Current", "lib"}, &product2), std::string());
+        size_t found = 0;
+        for (auto& i : product2.packages[0].payload) {
+            if (i.path == "./Library/Unit/Current") {
+                ++found;
+                CHECK(i.link == "A" && i.mode == 0120755 && i.size == 1 && !i.directory);
+            }
+            if (i.path == "./Library/Unit/lib") {
+                ++found;
+                CHECK(i.link == "Current/lib" && i.mode == 0120755 && i.size == 11);
+            }
+        }
+        CHECK_EQ(found, size_t(2));
+        for (auto [name, why] : {std::pair{"lib", "Current/lib, which is not in the package"}, {"missing", "B, which is not in the package"},
+                                 {"absolute", "an absolute path"}, {"up", "a folder that the link itself is in"},
+                                 {"circle", "which is not in the package"}, {"through", "lib/x, which is not in the package"}}) {
+            auto text = lowered({name});
+            CHECK(text.find("KOMPOU1711") == 0 && text.find(why) != std::string::npos);
+        }
     }
 }
 

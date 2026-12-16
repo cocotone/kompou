@@ -39,6 +39,7 @@
 #include <memory>
 #include <sstream>
 #include <string>
+#include <tuple>
 #include <vector>
 
 #ifdef _WIN32
@@ -1636,6 +1637,12 @@ void test_mac_stage() {
     write(base / "payload/bin/tool", makeMachO(AS::None));
     write(base / "payload/bin/tool-copy", makeMachO(AS::None));
     write(base / "payload/readme.txt", "readme");
+    // Where the system lets a test make symbolic links: one to a folder in the bundle and one outside it.
+    write(base / "payload/Synth.vst3/Contents/Resources/Banks/c.txt", "c");
+    std::error_code linkError;
+    fs::create_directory_symlink("Banks", base / "payload/Synth.vst3/Contents/Resources/Presets", linkError);
+    const bool links = !linkError;
+    if (links) fs::create_symlink("tool", base / "payload/bin/tool-link");
 
     // Main: the VST3 (but b.txt, which is in Extras), the tools and the readme; Vendor: the component.
     const std::string vst3 = "/Library/Audio/Plug-Ins/VST3/Synth.vst3";
@@ -1652,7 +1659,15 @@ void test_mac_stage() {
         add(main, vst3 + "/" + f, std::string("payload/Synth.vst3/") + f);
     add(main, "/usr/local/bin/tool", "payload/bin/tool");
     add(main, "/usr/local/bin/tool-copy", "payload/bin/tool-copy");
+    if (links) {
+        add(main, vst3 + "/Contents/Resources/Banks/c.txt", "payload/Synth.vst3/Contents/Resources/Banks/c.txt");
+        for (auto& [install, src, target] : {std::tuple{vst3 + "/Contents/Resources/Presets", "payload/Synth.vst3/Contents/Resources/Presets", "Banks"},
+                                             {std::string("/usr/local/bin/tool-link"), "payload/bin/tool-link", "tool"}})
+            main.payload.push_back({"." + install, false, pkg::kLinkMode, 0, 0, (base / fs::u8path(src)).make_preferred().u8string(),
+                                    std::string(target).size(), target});
+    }
     add(main, "/Library/Application Support/Synth/readme.txt", "payload/readme.txt");
+    const size_t bundleFileCount = links ? 7 : 5;
     extras.identifier = "com.example.extras";
     extras.fileName = "Extras.pkg";
     add(extras, vst3 + "/Contents/Resources/b.txt", "payload/Synth.vst3/Contents/Resources/b.txt");
@@ -1671,7 +1686,7 @@ void test_mac_stage() {
     auto bundle = entry(plan, "payload/Synth.vst3");
     CHECK(bundle && bundle->kind == Kind::Bundle && bundle->action == Action::Sign);
     CHECK(bundle && bundle->reason == "replaces its ad hoc signature");
-    CHECK(bundle && bundle->installPath == vst3 && bundle->bundleFiles.size() == 5);  // b.txt of Extras too
+    CHECK(bundle && bundle->installPath == vst3 && bundle->bundleFiles.size() == bundleFileCount);  // b.txt of Extras too
     auto vendorEntry = entry(plan, "payload/Vendor.component");
     CHECK(vendorEntry && vendorEntry->action == Action::Skip && vendorEntry->reason.find("already signed") != std::string::npos);
     auto tool = entry(plan, "payload/bin/tool");
@@ -1681,6 +1696,7 @@ void test_mac_stage() {
     auto readme = entry(plan, "payload/readme.txt");
     CHECK(readme && readme->action == Action::Skip && readme->reason == "not a Mach-O file or bundle");
     CHECK(!entry(plan, "payload/Synth.vst3/Contents/MacOS/Synth"));  // signed with its bundle
+    CHECK(!entry(plan, "payload/bin/tool-link"));                    // what it points to is signed
 
     // alreadySigned: "replace" signs the vendor's bundle again, "append" cannot (KOMPOU0421); include of a file
     // that is not code (KOMPOU0414); patterns that match nothing (KOMPOU0424).
@@ -1719,6 +1735,8 @@ void test_mac_stage() {
     CHECK(fs::is_regular_file(dir / kStageFile));
     auto stagedBundle = entry(st.entries, "payload/Synth.vst3");
     CHECK(stagedBundle && fs::is_regular_file(dir / fs::u8path(stagedBundle->staged) / "Contents/Resources/b.txt"));
+    auto stagedLink = stagedBundle ? dir / fs::u8path(stagedBundle->staged) / "Contents/Resources/Presets" : fs::path();
+    if (links) CHECK_EQ(pkg::linkTarget(stagedLink.u8string()), std::string("Banks"));
 
     auto unsignedProduct = product;
     Diagnostics d0;
@@ -1745,7 +1763,7 @@ void test_mac_stage() {
     dump(db);
     CHECK(back.target == "pkg" && back.payloadSigned);
     auto backBundle = entry(back.entries, "payload/Synth.vst3");
-    CHECK(backBundle && backBundle->bundleFiles.size() == 5);
+    CHECK(backBundle && backBundle->bundleFiles.size() == bundleFileCount);
     auto built = product;
     Diagnostics dapply;
     CHECK(applyMacStage(built, base.u8string(), back, dapply));
@@ -1757,6 +1775,22 @@ void test_mac_stage() {
     CHECK(copyItem && hasSignature(copyItem->source, Kind::MachO));
     auto exe = item(m, "." + vst3 + "/Contents/MacOS/Synth");
     CHECK(exe && hasSignature(exe->source, Kind::MachO));
+    if (links) {
+        auto presets = item(m, "." + vst3 + "/Contents/Resources/Presets");
+        CHECK(presets && presets->link == "Banks" && presets->mode == pkg::kLinkMode && presets->size == 5);
+        CHECK(!item(m, "." + vst3 + "/Contents/Resources/Presets/c.txt"));
+        auto toolLink = item(m, "./usr/local/bin/tool-link");
+        CHECK(toolLink && toolLink->link == "tool" && toolLink->mode == pkg::kLinkMode);
+        // A copy of the staging folder with the folder instead of the link to it.
+        fs::remove(stagedLink);
+        write(stagedLink / "c.txt", "c");
+        auto lost = product;
+        Diagnostics dlost;
+        CHECK(!applyMacStage(lost, base.u8string(), back, dlost));
+        CHECK(hasMessage(dlost, "KOMPOU0418", "Contents/Resources/Presets"));
+        fs::remove_all(stagedLink);
+        fs::create_directory_symlink("Banks", stagedLink);
+    }
     auto resources = item(m, "." + vst3 + "/Contents/_CodeSignature/CodeResources");
     CHECK(resources && read(resources->source) == "<plist>signed</plist>");
     auto signatureDir = item(m, "." + vst3 + "/Contents/_CodeSignature");

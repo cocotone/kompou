@@ -1,7 +1,7 @@
 #!/bin/sh
 # Installs the .pkg files of build-pkgs.sh with Apple's installer, on macOS (the macOS job of
 # .github/workflows/macos-pkg.yml), and checks where the files went, their modes and owners, the choices
-# and the scripts, the features an upgrade selects, then an upgrade and the older package over the newer one; then
+# and the scripts, the features an upgrade selects, symbolic links, then an upgrade and the older package over the newer one; then
 # removes what it installed. Uses sudo for the packages of the whole computer.
 #
 #   tests/macos/ci/install-check.sh <folder of build-pkgs.sh>
@@ -40,7 +40,7 @@ forget() {
 }
 
 echo "== unsigned"
-for p in keys plugin plugin-1.1 per-user upgrade-1.0 upgrade-1.1 features-1.0 features-1.1; do
+for p in keys plugin plugin-1.1 per-user upgrade-1.0 upgrade-1.1 features-1.0 features-1.1 framework-1.0 framework-1.1; do
   # pkgutil fails on a package without a signature; the text says which it is.
   out=$(pkgutil --check-signature "$pkgs/$p.pkg" 2>&1 || true)
   echo "$out"
@@ -292,5 +292,46 @@ case $version in
 esac
 expect_user_file
 remove_upgrade
+
+# A framework with version A in 1.0 and B in 1.1, a folder that is a link in 1.1, and a link that is a file in 1.1
+# (framework-bundle.sh). The bundle is compared with one made here: the same files, folders and links, and no others.
+bundle=$plugins/VST3/Framework.vst3
+framework_id=com.example.kompou.framework.main
+remove_framework() {
+  sudo rm -rf "$bundle"
+  forget "$framework_id"
+}
+# The files and folders of a folder, with what its links point to and the checksums of its files.
+tree() {
+  (
+    cd "$1"
+    find . | LC_ALL=C sort | while IFS= read -r f; do
+      if [ -L "$f" ]; then echo "$f -> $(readlink "$f")"; elif [ -d "$f" ]; then echo "$f/"; else echo "$f $(cksum < "$f")"; fi
+    done
+  )
+}
+expect_framework() {
+  sh "$tests/macos/ci/framework-bundle.sh" "$1" "$work/$1"
+  tree "$work/$1/Framework.vst3" > "$work/expected.txt"
+  tree "$bundle" > "$work/installed.txt"
+  [ "$(grep -c -- ' -> ' "$work/expected.txt")" -eq 4 ] || fail "framework-bundle.sh made no links"
+  diff -u "$work/expected.txt" "$work/installed.txt" || fail "$bundle is not the one of release $1 (- expected, + installed)"
+  expect_mode "$bundle/Contents/Frameworks/Fx.framework/Versions/Current" "lrwxr-xr-x root:wheel"
+  expect_same "$bundle/Contents/Frameworks/Fx.framework/Fx" "$bundle/Contents/MacOS/Unit"
+  version=$(pkgutil --pkg-info "$framework_id" | sed -n 's/^version: //p')
+  [ "$version" = "$1.0" ] || fail "the receipt of $framework_id is version $version, expected $1.0"
+  echo "ok: the bundle of $1, with its links"
+}
+remove_framework
+echo "== framework-1.0.pkg: a framework with symbolic links"
+sudo installer -pkg "$pkgs/framework-1.0.pkg" -target /
+expect_framework 1.0
+echo "== framework-1.1.pkg over it"
+sudo installer -pkg "$pkgs/framework-1.1.pkg" -target /
+expect_framework 1.1
+echo "== framework-1.0.pkg over framework-1.1.pkg"
+sudo installer -pkg "$pkgs/framework-1.0.pkg" -target /
+expect_framework 1.0
+remove_framework
 
 echo "the packages in $pkgs install as expected"

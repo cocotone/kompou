@@ -13,6 +13,8 @@
 //     root:admin).
 //   - Files are owned by root:wheel. A file is executable (0755) when it is a Mach-O file or starts
 //     with "#!"; others get 0644. Folders get 0755.
+//   - A source that is a symbolic link is packaged as the link. It must lead to something in the same package
+//     (KOMPOU1711): what it names on the build machine may not be on another Mac.
 //   - macos.pkg.preinstall runs in a package "<identifier>.preinstall" installed before all others,
 //     postinstall in "<identifier>.postinstall" after all others: hidden choices, always selected.
 #pragma once
@@ -30,11 +32,16 @@ namespace kompou::pkg {
 struct PayloadItem {
     std::string path;  // "." or "./Library/..."
     bool directory = false;
-    uint32_t mode = 0;  // full st_mode (S_IFDIR or S_IFREG | permissions)
+    uint32_t mode = 0;  // full st_mode (S_IFDIR, S_IFREG or S_IFLNK | permissions)
     uint32_t uid = 0, gid = 0;
     std::string source;  // files: the file on the build machine
     uint64_t size = 0;   // files
+    std::string link;    // a symbolic link: its target, with '/' ("Versions/Current/Synth"); `source` is the link itself
 };
+
+/// The target of the symbolic link `source`, with '/'; "" when it is none.
+std::string linkTarget(const std::string& source);
+constexpr uint32_t kLinkMode = 0120755;  // as pkgbuild writes links
 
 struct ComponentPackage {
     std::string identifier;  // "com.example.synth.main"

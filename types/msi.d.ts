@@ -262,7 +262,7 @@ declare module "kompou" {
 
   /** File table row (one file of a component). */
   export interface FileSpec {
-    /** Path on the build machine, relative to installer.ts. */
+    /** Path on the build machine, relative to installer.ts. macOS packages have a symbolic link as a link. */
     source: string;
     /** File table key. Default: the component id for single-file components, else "<component>.<name>". */
     id?: string;

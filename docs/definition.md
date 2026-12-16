@@ -718,8 +718,8 @@ const bin = importDirectory("build/Release", {
   (`bin/app.pdb`). `*` and `?` stay within a name, `**` crosses folders, and a pattern without `/`
   matches the name at any depth. An excluded folder takes its contents along; folders left
   without files are dropped.
-- With `--target pkg` and `dmg`, a symbolic link below `source` that `exclude` does not leave out is an
-  error (`KOMPOU1711`, [macos.md](macos.md#features-components-and-files)).
+- With `--target pkg` and `dmg`, a symbolic link below `source` is packaged as a link, when what it points to is in
+  the package too (`KOMPOU1711`, [macos.md](macos.md#features-components-and-files)).
 - `file` is merged into every file (`readOnly`, `hidden`, `system`, `vital`, `permissions`, …),
   `component` into every component (`condition`, `permanent`, `neverOverwrite`,
   `sharedDllRefCount`, `transitive`).

@@ -231,10 +231,21 @@ that exist keep their owner and permissions; the ones the installer makes get 07
 A bundle (`.app`, `.vst3`, `.component`) is a folder of files: import it with `importDirectory()` into a
 directory named after it.
 
-Symbolic links (`KOMPOU1711`) and files of 4 GiB or more (`KOMPOU4101`) cannot be packaged yet. A
-framework has symbolic links (`Versions/Current` and those next to `Versions`), so a bundle with one in
-`Contents/Frameworks` cannot be packaged. `importDirectory()` stops at every link that `exclude` does not
-leave out; leave out only links that the product works without.
+Symbolic links are packaged as links, with the target that they have: the ones that `importDirectory()` finds,
+such as `Versions/Current` of a framework in `Contents/Frameworks`, and a file whose `source` is a link. `exclude`
+and `include` apply to them as to files, and a link to a folder is one entry. These are errors (`KOMPOU1711`):
+
+- a link to something that the package of its feature does not install, such as a file that `exclude` leaves out, or
+  that does not exist;
+- a link with an absolute path, and one to a folder that it is in itself;
+- a file in the place of the link `Versions/Current` of a framework. Git checks links out as text files when
+  `core.symlinks` is off, the default on Windows without the developer mode; Kompou notices it in frameworks only. Build
+  a package with links on macOS or Linux, or turn on the developer mode and `core.symlinks` before the checkout.
+
+A copy of a framework without its links (some programs that copy or unpack files write what a link points to instead)
+has its files twice, and its signature does not hold.
+
+Files of 4 GiB or more (`KOMPOU4101`) cannot be packaged yet.
 
 ## What a macOS package cannot install
 
@@ -317,10 +328,10 @@ uninstaller: {
 Not supported yet: an uninstaller in the disk image of `--target dmg` (build the `.pkg` too, and ship its
 uninstaller next to the `.dmg`), and one for `product.scope: "perUserOrMachine"`.
 
-An upgrade needs no uninstaller: install the new `.pkg` over the old one, with the same `identifier` and
-feature ids. It selects [the features that are installed](#features-components-and-files). An older `.pkg` installs over a newer one in the same way: `installer` puts the older release back
-without a warning (seen on macOS 26), and Kompou cannot block it yet (`majorUpgrade`, which blocks it for an
-`.msi`, has no effect on macOS).
+An upgrade needs no uninstaller: install the new `.pkg` over the old one, with the same `identifier` and feature
+ids. It selects [the features that are installed](#features-components-and-files). An older `.pkg` installs over a
+newer one in the same way: `installer` puts the older release back without a warning (seen on macOS 26), and Kompou
+cannot block it yet (`majorUpgrade`, which blocks it for an `.msi`, has no effect on macOS).
 
 To look at the receipts (`--volume "$HOME"` for those of the home folder):
 
@@ -385,8 +396,8 @@ and read them back: the packages with libarchive (`bsdtar`), the disk images wit
 installed (the image's checksums, its volume, and the `.pkg` on it, which must be the `.pkg` of
 `--target pkg`). The workflow
 [.github/workflows/macos-pkg.yml](../.github/workflows/macos-pkg.yml), started by hand, goes
-further with the packages of [tests/macos/ci/build-pkgs.sh](../tests/macos/ci/build-pkgs.sh) (the
-key test, an audio plug-in in three formats, a package for one user, two releases of two products):
+further with the packages of [tests/macos/ci/build-pkgs.sh](../tests/macos/ci/build-pkgs.sh) (the key test, an audio
+plug-in in three formats, a package for one user, two releases of three products, one with a framework):
 
 - Windows and Linux build them, and the disk images of two of them, and they must be the same bytes.
 - On Linux, [tests/macos/pkg-reader](../tests/macos/pkg-reader/src/main.rs) reads the Distribution,
@@ -398,13 +409,14 @@ key test, an audio plug-in in three formats, a package for one user, two release
   ([tests/macos/ci/install-check.sh](../tests/macos/ci/install-check.sh)): where the files go, their
   modes and owners, the choices selected by default and changed, the scripts before and after the
   files, and the receipts. An upgrade must install the features that were installed, with files of a feature above
-  another one, for the whole computer and in the home folder. It also installs a release over an older one, and the older one over it:
-  the files of the other release must be gone, in folders and in bundles, and a file of the user's kept.
+  another one, for the whole computer and in the home folder. It also installs a release over an older one, and the
+  older one over it: the files of the other release must be gone, in folders and in bundles, and a file of the user's
+  kept. The same for a bundle with a framework, whose links, files and folders must be those of the release.
 - The uninstallers ([tests/macos/ci/uninstall-check.sh](../tests/macos/ci/uninstall-check.sh)), on macOS: what goes
-  and what stays (files of the user and of other products, the folders of macOS), daemons and agents, the
-  home folder, the receipts, a script or a deletion that fails, a release that `pkgbuild` built, and a damaged
-  receipt of another package. `macos.uninstall-script`, a test of the builds for macOS and Linux, runs the script
-  of an uninstaller with a stand-in for `pkgutil`
+  and what stays (files of the user and of other products, the folders of macOS), daemons and agents, the home
+  folder, symbolic links, the receipts, a script or a deletion that fails, a release that `pkgbuild` built, and a
+  damaged receipt of another package. `macos.uninstall-script`, a test of the builds for macOS and Linux, runs the
+  script of an uninstaller with a stand-in for `pkgutil`
   ([tests/macos/UninstallScript.cmake](../tests/macos/UninstallScript.cmake)).
 - The disk images: on Linux, 7-Zip tests them and unpacks their volumes, and `fsck.hfsplus` of
   hfsprogs checks the volumes ([tests/macos/ci/check-dmgs.sh](../tests/macos/ci/check-dmgs.sh)).
@@ -414,15 +426,14 @@ key test, an audio plug-in in three formats, a package for one user, two release
   and the Python packages are run by the workflow only.
 
 Signing is checked the same way. `ctest -R sign.pkg` signs the plug-in package with
-[rcodesign](signing.md#macos-packages) and throwaway certificates, in one build and step by step, and
-reads the signatures back (when rcodesign is installed: CI downloads it). In the workflow, Linux
-builds the plug-in package signed ([tests/macos/ci/sign-pkgs.sh](../tests/macos/ci/sign-pkgs.sh))
-with self-signed certificates, and ad hoc, and the signed disk image with it. Started from main, the
-workflow then waits for an approval and signs them again with the Developer ID certificates of the
-environment `signing-macos`, notarized when the notary key is there too. On macOS,
-`pkgutil --check-signature` and `spctl` check the `.pkg` (Gatekeeper accepts only a notarized one), and
-`codesign` checks the bundles that `installer` installs: the hardened runtime, and the
-certificate or the ad hoc signature. The uninstaller is checked like the `.pkg`, and has to remove those
+[rcodesign](signing.md#macos-packages) and throwaway certificates, in one build and step by step, and reads the
+signatures back (when rcodesign is installed: CI downloads it). In the workflow, Linux builds the plug-in package
+signed ([tests/macos/ci/sign-pkgs.sh](../tests/macos/ci/sign-pkgs.sh)) with self-signed certificates, and ad hoc,
+and the signed disk image with it. Started from main, the workflow then waits for an approval and signs them again
+with the Developer ID certificates of the environment `signing-macos`, notarized when the notary key is there too.
+On macOS, `pkgutil --check-signature` and `spctl` check the `.pkg` (Gatekeeper accepts only a notarized one), and
+`codesign` checks the bundles that `installer` installs: the hardened runtime, and the certificate or the ad hoc
+signature, and the framework inside a bundle. The uninstaller is checked like the `.pkg`, and has to remove those
 bundles. `codesign`, `spctl` and `stapler` check the `.dmg`
 ([tests/macos/ci/signature-check.sh](../tests/macos/ci/signature-check.sh)).
 

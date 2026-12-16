@@ -14,6 +14,8 @@
 #                 tests/macos/upgrade.ts: two releases of one product, each with a file the other does not have
 #   features-1.0.pkg, features-1.1.pkg
 #                 tests/macos/features.ts: two releases, with a feature below another one and, in 1.1, new ones
+#   framework-1.0.pkg, framework-1.1.pkg
+#                 tests/macos/framework.ts: two releases of a bundle with a framework and symbolic links
 #   uninstall-a.pkg, uninstall-b.pkg
 #                 tests/macos/uninstall.ts: two products with a file in common, one with an app, a daemon and an agent
 #   Uninstall <name>.pkg
@@ -33,6 +35,14 @@ KOMPOU_TEST_RELEASE=1.1 "$kompou" build "$tests/macos/audio-plugin.ts" --target 
 for release in 1.0 1.1; do
   KOMPOU_TEST_RELEASE=$release "$kompou" build "$tests/macos/upgrade.ts" --target pkg -o "$out/upgrade-$release.pkg"
   KOMPOU_TEST_RELEASE=$release "$kompou" build "$tests/macos/features.ts" --target pkg -o "$out/features-$release.pkg"
+done
+bundles=$(mktemp -d)
+trap 'rm -rf "$bundles"' EXIT
+if command -v cygpath > /dev/null 2>&1; then bundles=$(cygpath -m "$bundles"); fi
+for release in 1.0 1.1; do
+  sh "$tests/macos/ci/framework-bundle.sh" "$release" "$bundles/$release"
+  KOMPOU_TEST_BUNDLE="$bundles/$release/Framework.vst3" KOMPOU_TEST_RELEASE=$release \
+    "$kompou" build "$tests/macos/framework.ts" --target pkg -o "$out/framework-$release.pkg"
 done
 for product in a b; do
   KOMPOU_TEST_PRODUCT=$product "$kompou" build "$tests/macos/uninstall.ts" --target pkg -o "$out/uninstall-$product.pkg"

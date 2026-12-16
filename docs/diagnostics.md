@@ -227,7 +227,7 @@ See [signing.md](signing.md).
 | `KOMPOU0415` | warning | `alreadySigned: "replace"` keeps the signature of a kernel-mode driver |
 | `KOMPOU0416` | warning | a PE file to sign has data after its last section (self-extracting or packed programs) |
 | `KOMPOU0417` | error | the staging folder is not empty and not a staging folder, or cannot be written |
-| `KOMPOU0418` | error | the staging folder does not match the definition (a file was added, or its source changed after staging), or it was made for the other target (`.msi` or `.pkg`) |
+| `KOMPOU0418` | error | the staging folder does not match the definition (a file was added, or its source changed after staging, or a symbolic link of a bundle is gone), or it was made for the other target (`.msi` or `.pkg`) |
 | `KOMPOU0419` | error | the package is built with `--payload` before `kompou sign --stage payload` |
 | `KOMPOU0420` | error | the signer certificate of an external cabinet could not be read, or could not be recorded in the package |
 | `KOMPOU0421` | error | the signer cannot sign this kind of file or this target (jsign and signtool sign Windows files, rcodesign and apple macOS code and packages, quill Mach-O files only), cannot notarize, `alreadySigned: "append"` meets signed macOS code, or the `.pkg` to sign is signed already |
@@ -434,7 +434,7 @@ keep their codes there: `KOMPOU1011` (a macOS folder is redefined), `KOMPOU1013`
 | `KOMPOU1708` | error | a folder of the whole computer (`MacLaunchDaemonsFolder`, `MacUsrLocalBinFolder`) in a per-user package |
 | `KOMPOU1709` | error | a file of `macos.pkg` or `macos.dmg` (a page, a picture, a script) was not found |
 | `KOMPOU1710` | error | two features (or a feature and a script of `macos.pkg`) would have the same package identifier: ids that differ only in case, or `preinstall` / `postinstall` / `uninstaller`. Also two features whose ids differ only in `.` and `_`, which the installer of macOS takes for one choice |
-| `KOMPOU1711` | error | a source file, or something in a folder of `importDirectory()` that `exclude` does not leave out, is a symbolic link, which a `.pkg` cannot carry yet |
+| `KOMPOU1711` | error | a symbolic link points to something that the package of its feature does not install, has an absolute path, or points to a folder that it is in; or a framework has a file in the place of its link `Versions/Current` ([macos.md](macos.md#features-components-and-files)) |
 | `KOMPOU1712` | error | `macos.pkg.preinstall`, `postinstall` or `uninstaller.script` has Windows line endings (CR LF) |
 | `KOMPOU1713` | warning | there is a `macos.pkg.postinstall`, but no `uninstaller.script` that undoes what it does |
 | `KOMPOU1714` | error | an entry of `macos.pkg.uninstaller.previousFeatures` is not a feature id, or is a feature of this definition |

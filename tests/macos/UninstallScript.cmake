@@ -118,6 +118,23 @@ expect_gone("${support}/Receipts")
 expect_there("${support}")
 expect_receipts()
 
+# Symbolic links: the links go, also one that points nowhere, and what they point to stays.
+start(links)
+install(${id} "" ${own} "${support}/Receipts/folder" "${support}/Receipts/nowhere")
+file(WRITE "${disk}/${support}/Other/user.txt" "the user's\n")
+file(REMOVE "${disk}/${support}/Receipts/folder" "${disk}/${support}/Receipts/nowhere")
+file(CREATE_LINK ../Other "${disk}/${support}/Receipts/folder" SYMBOLIC)
+file(CREATE_LINK missing "${disk}/${support}/Receipts/nowhere" SYMBOLIC)
+uninstall(0 "removed ${id}")
+foreach(_link folder nowhere)
+  if(IS_SYMLINK "${disk}/${support}/Receipts/${_link}")
+    message(FATAL_ERROR "links: ${_link} is left over")
+  endif()
+endforeach()
+expect_gone("${support}/Receipts")
+expect_there("${support}/Other/user.txt")
+expect_receipts()
+
 # Another package has shared.txt, with a location of its own and spaces in its id.
 start(shared)
 install(${id} "" ${own})

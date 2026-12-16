@@ -32,7 +32,7 @@ sh tests/macos/ci/sign-pkgs.sh build/linux-rust/kompou "$(command -v rcodesign)"
 
 echo "== read the packages and compare their Boms with their Payloads"
 cargo build --release --locked --manifest-path tests/macos/pkg-reader/Cargo.toml --target-dir build/pkg-reader
-for p in keys plugin per-user features-1.1; do
+for p in keys plugin per-user features-1.1 framework-1.0; do
   build/pkg-reader/release/kompou-pkg-reader "$out/pkgs/$p.pkg" "$out/listings/$p"
   sh tests/macos/ci/check-boms.sh /opt/stuckliste/bin/lsbom "$out/pkgs/$p.pkg" "$out/listings/$p"
 done

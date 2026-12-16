@@ -28,6 +28,10 @@ public:
     void data(const char* bytes, size_t size);
     /// A whole file.
     void file(const std::string& path, uint32_t mode, uint32_t uid, uint32_t gid, uint32_t mtime, const std::string& bytes);
+    /// A symbolic link to `target`. `mode` is the full st_mode (S_IFLNK | permissions).
+    void link(const std::string& path, uint32_t mode, uint32_t uid, uint32_t gid, uint32_t mtime, const std::string& target) {
+        file(path, mode, uid, gid, mtime, target);  // its data is the target
+    }
     /// The TRAILER!!! entry that ends the archive.
     void finish();
 

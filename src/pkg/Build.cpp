@@ -47,6 +47,13 @@ std::vector<BomEntry> writePayload(const ComponentPackage& c, const std::string&
         e.mtime = mtime;
         if (item.directory) {
             cpio.directory(item.path, item.mode, item.uid, item.gid, mtime);
+        } else if (!item.link.empty()) {
+            cpio.link(item.path, item.mode, item.uid, item.gid, mtime, item.link);
+            PosixCksum sum;
+            sum.update(item.link);
+            e.link = item.link;
+            e.size = item.link.size();
+            e.cksum = sum.value();
         } else {
             std::ifstream in(fs::u8path(item.source), std::ios::binary);
             if (!in) throw std::runtime_error("cannot read " + item.source);

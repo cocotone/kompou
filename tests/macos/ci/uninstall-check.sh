@@ -91,6 +91,17 @@ expect_there "$support/Kompou Upgrade/user.txt"
 sudo rm -rf "$support/Kompou Upgrade"
 expect_no_receipts upgrade
 
+echo "== framework: symbolic links, and what one points to now that is not the product's"
+install framework-1.1
+sudo mkdir "$support/Kompou Kept"
+echo "the user's" | sudo tee "$support/Kompou Kept/user.txt" > /dev/null
+sudo ln -sfn "$support/Kompou Kept" "$plugins/VST3/Framework.vst3/Contents/Resources/Presets"
+uninstall framework-1.1
+expect_gone "$plugins/VST3/Framework.vst3"
+expect_there "$support/Kompou Kept/user.txt"
+expect_no_receipts framework
+sudo rm -rf "$support/Kompou Kept"
+
 echo "== uninstall-a: an app, a daemon, an agent, and a file that uninstall-b has too"
 folder="$support/Kompou Uninstall"
 daemon=system/com.example.kompou.uninstall.daemon-job

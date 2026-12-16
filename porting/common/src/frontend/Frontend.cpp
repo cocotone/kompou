@@ -194,21 +194,19 @@ std::string readText(const fs::path& base, const std::string& rel) {
 
 // The files and folders below `rel`. With `separateLinks` (the macOS targets), symbolic links are listed on their own, under
 // their own names, and are not among the files and folders: fs::relative resolves a link to what it points to, so that
-// the link itself would be missing from the package with nothing said (importDirectory reports them, KOMPOU1711).
+// the link itself would be missing from the package with nothing said.
 choc::value::Value listFiles(const fs::path& base, const std::string& rel, bool separateLinks) {
     auto root = (base / fs::u8path(rel)).lexically_normal();
     auto files = choc::value::createEmptyArray();
     auto dirs = choc::value::createEmptyArray();
-    auto fileLinks = choc::value::createEmptyArray();
-    auto dirLinks = choc::value::createEmptyArray();
+    auto links = choc::value::createEmptyArray();
     std::error_code ec;
     if (!fs::is_directory(root, ec))
         throw choc::javascript::Error("importDirectory(): folder not found: " + root.u8string());
-    std::vector<std::string> f, dd, fl, dl;
+    std::vector<std::string> f, dd, l;
     for (auto it = fs::recursive_directory_iterator(root, ec); it != fs::recursive_directory_iterator(); it.increment(ec)) {
         if (separateLinks && it->is_symlink(ec)) {
-            // A link that points nowhere counts as a file.
-            (it->is_directory(ec) ? dl : fl).push_back(it->path().lexically_relative(root).generic_u8string());
+            l.push_back(it->path().lexically_relative(root).generic_u8string());
             continue;
         }
         auto r = fs::relative(it->path(), root, ec).generic_u8string();
@@ -217,17 +215,14 @@ choc::value::Value listFiles(const fs::path& base, const std::string& rel, bool 
     }
     std::sort(f.begin(), f.end());
     std::sort(dd.begin(), dd.end());
-    std::sort(fl.begin(), fl.end());
-    std::sort(dl.begin(), dl.end());
+    std::sort(l.begin(), l.end());
     for (auto& x : f) files.addArrayElement(x);
     for (auto& x : dd) dirs.addArrayElement(x);
-    for (auto& x : fl) fileLinks.addArrayElement(x);
-    for (auto& x : dl) dirLinks.addArrayElement(x);
+    for (auto& x : l) links.addArrayElement(x);
     auto obj = choc::value::createObject("Listing");
     obj.addMember("files", files);
     obj.addMember("directories", dirs);
-    obj.addMember("fileLinks", fileLinks);
-    obj.addMember("directoryLinks", dirLinks);
+    obj.addMember("links", links);
     return obj;
 }
 
