@@ -124,6 +124,8 @@ From v1.0.0 the codes are stable:
   below.
 - New checks get new codes in the range of their stage.
 - A warning becomes an error, or an error becomes a warning, only in a new major version.
+- The codes of macOS packages are [experimental](compatibility.md#experimental): their meaning and severity
+  may change in a minor version. They are not reused either.
 
 The ctest `diagnostics.coverage` keeps this list, the code and the tests in step: every code that
 Kompou reports is listed here, every code listed here is reported by Kompou, and every code has a
