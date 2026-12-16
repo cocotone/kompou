@@ -55,6 +55,8 @@ jobs:
           Expand-Archive $zip -DestinationPath (Join-Path $tools "osslsigncode") -Force
           java -version
 
+      # The release presets: without the experimental macOS targets (KOMPOU_EXPERIMENTAL_MACOS), so the
+      # tests check that kompou refuses them (macos.not-built-*). macos-pkg.yml tests the targets.
       - name: Configure
         run: cmake --preset x64-all-hosts
 

@@ -1,0 +1,334 @@
+# macOS installer packages (pkg, dmg)
+
+Kompou builds Windows Installer packages (`.msi`). The same definition can also describe the macOS
+installer package (`.pkg`) and the disk image that carries it (`.dmg`) of a product: `kompou build
+--target pkg` and `--target dmg`.
+
+> **Status: experimental.** The macOS targets are built only into a kompou configured with the CMake
+> option `KOMPOU_EXPERIMENTAL_MACOS` ([Enabling the macOS targets](#enabling-the-macos-targets)). The
+> released kompou is built without it, and refuses `--target pkg` and `--target dmg` (`KOMPOU0005`).
+>
+> `--target pkg` writes an installer package, and `--target dmg` a disk image with the
+> package; with `--signing` both are signed and notarized ([signing.md](signing.md#macos-packages)).
+> They are read back in Kompou's tests (libarchive, and 7-Zip where it is installed), and the workflow
+> [macos-pkg.yml](../.github/workflows/macos-pkg.yml) reads them with other readers, checks their
+> signatures, mounts the disk images and installs the packages with macOS Installer
+> ([How the packages are checked](#how-the-packages-are-checked)).
+
+- [Enabling the macOS targets](#enabling-the-macos-targets)
+- [Building for macOS](#building-for-macos)
+- [One definition, three targets](#one-definition-three-targets)
+- [The macos section](#the-macos-section)
+- [Folders](#folders)
+- [Features, components and files](#features-components-and-files)
+- [What a macOS package cannot install](#what-a-macos-package-cannot-install)
+- [Inside a .pkg](#inside-a-pkg)
+- [Inside a .dmg](#inside-a-dmg)
+- [Diagnostics](#diagnostics)
+
+## Enabling the macOS targets
+
+The writers of `.pkg` and `.dmg` files, and the signing of them, are compiled only with
+`-DKOMPOU_EXPERIMENTAL_MACOS=ON`. Without it (the default, and the release presets
+`*-all-hosts`), kompou contains none of that code, does not link miniz and has no table from the Unicode
+Character Database (src/dmg/HfsUnicodeTable.inc), so its license texts and SBOM are those of a kompou
+without macOS targets. `kompou build --target pkg|dmg`, `kompou stage
+--target pkg` and `kompou sign --stage pkg` then stop with `KOMPOU0005`. `--target` still knows the
+names, `target()` in a definition works, and `kompou init --practice audio-plugin-macos` writes its
+definition.
+
+```console
+cmake --preset x64 -DKOMPOU_EXPERIMENTAL_MACOS=ON                                     # Windows
+cmake --preset macos-rust -S porting/macos/rust -DKOMPOU_EXPERIMENTAL_MACOS=ON        # macOS
+cmake --preset linux-rust -S porting/linux/rust -DKOMPOU_EXPERIMENTAL_MACOS=ON        # Linux
+```
+
+The option adds the tests of the macOS targets (`macos.*`, `sign.pkg-*`, `sign.dmg-dry-run`,
+`init.practice-macos`); without it, `macos.not-built-*` check the refusal. The workflow
+[macos-pkg.yml](../.github/workflows/macos-pkg.yml) and the matrix of
+[porting.yml](../.github/workflows/porting.yml) build with it.
+
+## Building for macOS
+
+```console
+kompou build installer.ts --target pkg      # installer.pkg next to installer.ts
+kompou build installer.ts --target dmg      # installer.dmg, with the .pkg inside
+```
+
+`--target` is `msi` (the default), `pkg` or `dmg`. Without `-o` the output is named after the entry
+with the extension of the target. `--culture` works as for `.msi` builds.
+
+The options that belong to Windows Installer packages are refused with `pkg` and `dmg`
+(`KOMPOU0004`): `--validate`, `--cub`, `--baseline`, `--dump-tables` and `--cahost`. The signing
+options `--signing`, `--staging`, `--payload` and `--dry-run` work with both
+([Code signing: macOS packages](signing.md#macos-packages)):
+
+```console
+kompou build installer.ts --target pkg --signing signing.json   # signed, notarized when signing.json says so
+kompou build installer.ts --target dmg --signing signing.json   # the signed .pkg in a signed, notarized .dmg
+kompou build installer.ts --target pkg --signing signing.json --dry-run   # what would be signed
+```
+
+The `kompou` of every platform takes `--target`: a `.pkg` can be checked on Windows and Linux too.
+
+## One definition, three targets
+
+`target()` returns what the build writes: `"msi"`, `"pkg"` or `"dmg"`. Use it where Windows and
+macOS differ, usually the folders and the Windows-only declarations:
+
+```ts
+import { defineProduct, target } from "kompou";
+
+const mac = target() !== "msi";
+
+export default defineProduct({
+  product: { name: "Example Synth", manufacturer: "Example", version: "1.0.0",
+             upgradeCode: "{7C1F7E8B-3D3A-4E4B-9F11-2C5D0A6B8E21}" },
+  directories: {
+    INSTALLFOLDER: { parent: mac ? "MacApplicationSupportFolder" : "ProgramFiles64Folder", name: "Example Synth" },
+  },
+  features: { Main: { title: "Example Synth" } },
+  components: {
+    Presets: {
+      directory: "INSTALLFOLDER", feature: "Main",
+      files: [{ source: "presets/factory.xml", keyPath: true }],
+      registry: mac ? undefined
+        : [{ root: "HKMU", key: "Software\\Example\\Synth", name: "Presets", value: "[INSTALLFOLDER]" }],
+    },
+  },
+  macos: { pkg: { identifier: "com.example.synth", minimumSystemVersion: "11.0" } },
+});
+```
+
+A Windows Installer build reads the `macos` section and ignores it, and a macOS build ignores the
+settings that only `.msi` files have (`media`, `arp`, `majorUpgrade`, the dialog sets of `ui`, the
+GUIDs and codes of the product).
+
+When the platforms have different folders or features, not only different values, give
+`directories` and `features` as maps typed `{ [id: string]: DirectorySpec<string> }` and
+`{ [id: string]: FeatureSpec<string, string> }`: an object literal must have the same keys on both
+sides of a `?:`. [examples/audio-plugin](../examples/audio-plugin/installer.ts) does so for an audio
+plug-in (VST3 and CLAP on Windows; VST3, Audio Unit and CLAP on macOS). For a new audio plug-in,
+`kompou init --practice audio-plugin-macos` writes a definition for macOS from the folders that the
+formats document ([practices.md](practices.md#audio-plug-ins-for-macos)).
+
+## The macos section
+
+```ts
+macos: {
+  pkg: { identifier, version, hostArchitectures, minimumSystemVersion,
+         welcome, readme, license, conclusion, background, preinstall, postinstall, installLocations },
+  dmg: { volumeName, background, window: { width, height }, iconSize },
+}
+```
+
+Paths are relative to installer.ts, like every path of the definition.
+
+### macos.pkg
+
+| Key | |
+| --- | - |
+| `identifier` | **required for `pkg` and `dmg`.** The reverse-DNS prefix of the package identifiers, e.g. `"com.example.synth"` (two or more parts of letters, digits and `-`). The package of a feature is `<identifier>.<feature id in lowercase>`. Never change it after a release: macOS keeps the receipts of installed packages under it. |
+| `version` | the version of the packages. Default: `product.version` |
+| `hostArchitectures` | `["arm64", "x86_64"]` or one of them: the processors the product runs on. Default: both |
+| `minimumSystemVersion` | the oldest macOS the product installs on, `major[.minor[.patch]]`, e.g. `"11.0"` |
+| `welcome`, `readme`, `conclusion` | pages of the installer: `.txt`, `.rtf` or `.html` files |
+| `license` | the license the user accepts. Default: `ui.license` |
+| `background` | a picture shown behind the pages of the installer |
+| `preinstall`, `postinstall` | scripts run before and after the files are installed. The file must be executable (mode 755) |
+| `installLocations` | replaces the path of a [macOS folder](#folders): `{ MacVST3Folder: "/Library/Audio/Plug-Ins/VST3" }`. Keys are MacFolder ids, values absolute paths |
+
+### macos.dmg
+
+| Key | |
+| --- | - |
+| `volumeName` | the name of the volume. Default: `product.name` |
+| `background` | the picture of the Finder window (PNG, or any picture the Finder shows) |
+| `window` | `{ width, height }`: the size of the Finder window in points. Default: the size of a PNG `background` in pixels, else 640 × 400 |
+| `iconSize` | the size of the icons in the Finder window in points. Default: 128 |
+
+The disk image holds the installer package, `<product.name>.pkg`, with its icon in the middle of
+the window ([Inside a .dmg](#inside-a-dmg)). Its files are checked only for `--target dmg`. Names on
+the volume have at most 255 UTF-16 code units (`KOMPOU4106`).
+
+## Folders
+
+A directory of a macOS build has a macOS folder as its root, the way an `.msi` directory has a
+standard folder of Windows such as `ProgramFiles64Folder`. The folders are named `Mac...` so that
+they cannot be taken for Windows folders:
+
+| Folder | Path |
+| ------ | ---- |
+| `MacApplicationsFolder` | `/Applications` |
+| `MacUtilitiesFolder` | `/Applications/Utilities` |
+| `MacLibraryFolder` | `/Library` |
+| `MacApplicationSupportFolder` | `/Library/Application Support` |
+| `MacAudioPlugInsFolder` | `/Library/Audio/Plug-Ins` |
+| `MacComponentsFolder` | `/Library/Audio/Plug-Ins/Components` (Audio Units) |
+| `MacVST3Folder` | `/Library/Audio/Plug-Ins/VST3` |
+| `MacVSTFolder` | `/Library/Audio/Plug-Ins/VST` |
+| `MacCLAPFolder` | `/Library/Audio/Plug-Ins/CLAP` |
+| `MacAAXFolder` | `/Library/Application Support/Avid/Audio/Plug-Ins` |
+| `MacAudioPresetsFolder` | `/Library/Audio/Presets` |
+| `MacFontsFolder` | `/Library/Fonts` |
+| `MacFrameworksFolder` | `/Library/Frameworks` |
+| `MacPreferencesFolder` | `/Library/Preferences` |
+| `MacLaunchAgentsFolder` | `/Library/LaunchAgents` |
+| `MacLaunchDaemonsFolder` | `/Library/LaunchDaemons` (per-machine packages only) |
+| `MacUsrLocalBinFolder` | `/usr/local/bin` (per-machine packages only) |
+
+The audio plug-in folders are the ones the hosts look in (Apple's Audio Unit documentation,
+Steinberg's VST 3 plug-in locations, the CLAP and AAX SDKs).
+
+`product.scope` says where a package can be installed: `"perMachine"` (the default) for the whole
+computer, `"perUser"` below the user's home folder (`MacLibraryFolder` is then `~/Library`), and
+`"perUserOrMachine"` for either, chosen in the installer. `MacLaunchDaemonsFolder` and
+`MacUsrLocalBinFolder` exist for the whole computer only, so a package that can be installed for one
+user cannot use them (`KOMPOU1708`).
+
+`directories`, `components[].directory` and `createFolders` take these folders; a folder of Windows
+there is an error (`KOMPOU1704`). A directory named `"."` is its parent folder itself.
+
+## Features, components and files
+
+| Definition | macOS package |
+| ---------- | ------------- |
+| a feature | a component package `<identifier>.<feature id in lowercase>` and a choice of the installer |
+| a component | its files, installed into its directory; a component of several features is in each of their packages |
+| `files` | the files, owned by root:wheel: mode 755 for Mach-O files and scripts that start with `#!`, 644 for the others |
+| `createFolders` | empty folders |
+| `product.scope` | the domains the installer offers: `perMachine` the computer, `perUser` the home folder, `perUserOrMachine` either |
+
+Features nest as choices do. A choice is selected when its feature has `level: 1` (the default) and
+not selected with a higher level; `level: 0` and `allowAbsent: false` make it a choice the user
+cannot change, `display: "hidden"` hides it. The installer lets the user customize only when there is
+more than one visible choice.
+
+The folders above the files are in the package too (`./Library/Audio/Plug-Ins/VST3/...`). Folders
+that exist keep their owner and permissions; the ones the installer makes get 0755 root:wheel
+(`/Applications` 0775 root:admin).
+
+Symbolic links (`KOMPOU1711`) and files of 4 GiB or more (`KOMPOU4101`) cannot be packaged yet. A
+bundle (`.app`, `.vst3`, `.component`) is a folder of files: import it with `importDirectory()` into a
+directory named after it.
+
+## What a macOS package cannot install
+
+A `.pkg` installs files and runs its two scripts. The declarations that only Windows Installer
+carries out are errors for `pkg` and `dmg` (`KOMPOU1705`), so that a package does not silently
+install less than its `.msi`:
+
+- `registry`, `removeRegistry`, `environment`, `services`, `iniFiles`, `extensions`, `classes`,
+  `typeLibs`, `shortcuts`, `removeFiles`, `moveFiles`;
+- `permissions` and `font` of files, `permissions` of `createFolders`;
+- the conditions of features and components, `launchConditions`, `searches`;
+- `customActions`, `closeApplications`, `firewall`, `configEdits`, `scheduledTasks`;
+- `binaries`, `tables`, `sequences`, `ui.pages`.
+
+Leave them out of the macOS build with `target()`, e.g.
+`registry: target() === "msi" ? [...] : undefined`. What a macOS product needs at install time goes
+into `macos.pkg.preinstall` and `postinstall`.
+
+`duplicateFiles` and the `configurableDirectory` of features are not supported for macOS yet
+(`KOMPOU1706`).
+
+`preinstall` and `postinstall` run with the shell of macOS, so they need LF line endings
+(`KOMPOU1712`). A Git checkout on Windows turns LF into CR LF unless `.gitattributes` says otherwise,
+for example `macos/scripts/* text eol=lf`. They run as root (as the user for a package installed
+into the home folder); `preinstall` before any file is installed, `postinstall` after all of them.
+
+## Inside a .pkg
+
+A `.pkg` is a product archive (xar), the format of Apple's `productbuild`:
+
+```text
+Distribution                the title, pages, choices and packages (installer-gui-script)
+Resources/                  welcome, readme, license, conclusion and background, renamed after their key
+<Feature>.pkg/PackageInfo   the identifier, version and install location ("/") of a component package
+<Feature>.pkg/Bom           the files of the package, with modes, sizes and checksums
+<Feature>.pkg/Payload       the files (cpio, gzip)
+preinstall.pkg/Scripts      macos.pkg.preinstall, in a package of its own that installs first
+postinstall.pkg/Scripts     macos.pkg.postinstall, in a package that installs last
+```
+
+The same definition and files give the same `.pkg`, byte for byte, on Windows, macOS and Linux,
+except for the time written into it: the time of the build, or `SOURCE_DATE_EPOCH` (seconds since
+1970) when it is set. Set it, for example to the time of the release commit
+(`git log -1 --format=%ct`), to reproduce a package exactly. The version of Kompou is written into
+each PackageInfo (`generator-version`).
+
+## Inside a .dmg
+
+A `.dmg` is a compressed disk image (UDIF, zlib: the "UDZO" format of `hdiutil`) of one Mac OS
+Extended volume:
+
+```text
+<volumeName>/
+  <product.name>.pkg         the installer package, as --target pkg writes it (signed with --signing)
+  .background/<picture>      macos.dmg.background (hidden)
+  .DS_Store                  the Finder window: its size, the icon view and size, the picture, the
+                             place of the package's icon (hidden)
+```
+
+When the disk image is opened, the Finder shows the window of the volume. The volume is "Mac OS
+Extended (Case-sensitive)" (HFSX) without a journal: it is read-only in a UDZO image, and the
+case-sensitive form keeps the order of names simple, so that every platform writes the same bytes.
+Its files belong to "unknown" (the user who mounts it sees them as their own). As for a `.pkg`, the
+same definition gives the same `.dmg` on Windows, macOS and Linux, and every date in it is the time of
+the build or `SOURCE_DATE_EPOCH`.
+
+Kompou writes the volume (HFS+, Apple's Technical Note TN1150), the `.DS_Store` and the image itself
+on its own, so a `.dmg` can be built on Windows and Linux; `hdiutil` is not needed.
+
+### How the packages are checked
+
+The tests of every build (`ctest -R macos`) build test packages and disk images twice, compare them,
+and read them back: the packages with libarchive (`bsdtar`), the disk images with 7-Zip where it is
+installed (the image's checksums, its volume, and the `.pkg` on it, which must be the `.pkg` of
+`--target pkg`). The workflow
+[.github/workflows/macos-pkg.yml](../.github/workflows/macos-pkg.yml), started by hand, goes
+further with the packages of [tests/macos/ci/build-pkgs.sh](../tests/macos/ci/build-pkgs.sh) (the
+key test, an audio plug-in in three formats, a package for one user):
+
+- Windows and Linux build them, and the disk images of two of them, and they must be the same bytes.
+- On Linux, [tests/macos/pkg-reader](../tests/macos/pkg-reader/src/main.rs) reads the Distribution,
+  each PackageInfo and Payload with the Rust crate `apple-flat-package`, and the `lsbom` of
+  stuckliste lists each Bom, which must name what its Payload holds. stuckliste is GPL-3.0: the
+  workflow installs and runs it, and Kompou neither contains nor links its code.
+- On macOS, Apple's `pkgutil` expands them and Apple's `lsbom` lists the Boms, and `installer`
+  installs them, for the whole computer and into the home folder
+  ([tests/macos/ci/install-check.sh](../tests/macos/ci/install-check.sh)): where the files go, their
+  modes and owners, the choices selected by default and changed, the scripts before and after the
+  files, and the receipts.
+- The disk images: on Linux, 7-Zip tests them and unpacks their volumes, and `fsck.hfsplus` of
+  hfsprogs checks the volumes ([tests/macos/ci/check-dmgs.sh](../tests/macos/ci/check-dmgs.sh)).
+  On macOS, `hdiutil` verifies and mounts them, the Python packages `ds_store` and `mac_alias` read
+  the `.DS_Store` (the window, the icon, the picture), and `installer` installs the package from the
+  mounted volume ([tests/macos/ci/dmg-check.sh](../tests/macos/ci/dmg-check.sh)). 7-Zip, hfsprogs
+  and the Python packages are run by the workflow only.
+
+Signing is checked the same way. `ctest -R sign.pkg` signs the plug-in package with
+[rcodesign](signing.md#macos-packages) and throwaway certificates, in one build and step by step, and
+reads the signatures back (when rcodesign is installed: CI downloads it). In the workflow, Linux
+builds the plug-in package signed ([tests/macos/ci/sign-pkgs.sh](../tests/macos/ci/sign-pkgs.sh))
+with self-signed certificates, and ad hoc, and the signed disk image with it. Started from main, the
+workflow then waits for an approval and signs them again with the Developer ID certificates of the
+environment `signing-macos`, notarized when the notary key is there too. On macOS,
+`pkgutil --check-signature` and `spctl` check the `.pkg` (Gatekeeper accepts only a notarized one), and
+`codesign` checks the bundles that `installer` installs: the hardened runtime, and the
+certificate or the ad hoc signature; `codesign`, `spctl` and `stapler` check the `.dmg`
+([tests/macos/ci/signature-check.sh](../tests/macos/ci/signature-check.sh)).
+
+The linux and macos jobs also run without GitHub Actions, on a Mac with Apple silicon:
+[tests/macos/local/run.sh](../tests/macos/local/run.sh) runs the steps of the linux job in Docker
+(`linux.sh`), then those of the macos job in a fresh macOS VM of [Tart](https://tart.run) (`macos.sh`,
+which deletes the VM at the end), and writes the logs and `install.log` to `build/macos-local`. Docker
+and Tart may be on two machines: `linux.sh` on one, `macos.sh` on the Mac with what it wrote. The windows
+job has no local counterpart.
+
+## Diagnostics
+
+The checks of the macOS targets use the codes `KOMPOU1700`–`1799` (the definition) and
+`KOMPOU4100`–`4199` (writing the package and the disk image), and the codes of `.msi` builds where the mistake is the
+same (a parent that does not exist, a component without a feature, a missing source file): see
+[diagnostics.md](diagnostics.md#macos-packages-kompou17001799).

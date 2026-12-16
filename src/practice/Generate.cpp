@@ -3,6 +3,8 @@
 #include "core/JsonWriter.h"
 #include "core/Text.h"
 #include "core/Uuid.h"
+#include "pkg/Check.h"
+#include "pkg/Folders.h"
 #include "practice/Practices.h"
 
 #include <choc/text/choc_JSON.h>
@@ -107,6 +109,20 @@ std::set<std::string> archFolderNames(const ValueView& targets) {
     for (const auto& [id, t] : members(targets))
         for (const auto& [arch, folder] : members(member(member(t, "artifact"), "archFolders"))) out.insert(arch);
     return out;
+}
+
+/// The platform of a practice: that of its supported targets ("windows" when they say none).
+std::string platformOf(const ValueView& p) {
+    for (const auto& [id, t] : members(member(p, "targets"))) {
+        auto supported = member(t, "supported");
+        if (supported.isBool() && !supported.getBool()) continue;
+        if (std::string platform = str(t, "platform"); !platform.empty()) return platform;
+    }
+    return "windows";
+}
+
+std::string platformName(const std::string& platform) {
+    return platform == "macos" ? "macOS" : platform == "linux" ? "Linux" : platform == "windows" ? "Windows" : platform;
 }
 
 std::vector<Question> questionsOf(const ValueView& p) {
@@ -290,11 +306,19 @@ bool isProfileFolder(const std::string& standard) {
 }
 
 struct Location {
-    std::string parent;              // a StandardDirectory
+    std::string parent;              // a StandardDirectory, or a MacFolder in a practice for macOS
     std::vector<std::string> names;  // the folders below it
 };
 
-std::string describe(const Location& l) {
+/// A location as the user reads it: CommonFiles64Folder\VST3 on Windows; on macOS the path, /Library/Audio/Plug-Ins/VST3
+/// (~/Library/... for a package per user, which the installer puts below the home folder).
+std::string describe(const Location& l, bool perUser = false) {
+    if (const auto* mac = pkg::findMacFolder(l.parent)) {
+        std::string s = mac->path;
+        if (perUser && startsWith(s, "/Library")) s = "~" + s;
+        for (const auto& n : l.names) s += "/" + n;
+        return s;
+    }
     std::string s = l.parent;
     for (const auto& n : l.names) s += "\\" + n;
     return s;
@@ -361,6 +385,60 @@ std::optional<Location> parseFolder(std::string s, std::string& error) {
     return l;
 }
 
+/// A folder the user entered as a macOS path, below a folder of macOS that Kompou knows (the MacFolder ids of
+/// msi.d.ts): "/Library/Application Support/Avid/Audio/Plug-Ins" or "MacAAXFolder/...". The deepest folder that
+/// contains it is the parent: MacAAXFolder here, MacApplicationSupportFolder for "/Library/Application Support/Other".
+std::optional<Location> parseMacFolder(std::string s, std::string& error) {
+    while (!s.empty() && (s.front() == ' ' || s.front() == '"')) s.erase(0, 1);
+    while (!s.empty() && (s.back() == ' ' || s.back() == '"' || s.back() == '/')) s.pop_back();
+    Location l;
+    size_t rest = std::string::npos;
+    if (startsWith(s, "~")) {
+        error = "give it as for the whole computer, /Library/... (a package for one user installs it below the home "
+                "folder, ~/Library/...)";
+        return std::nullopt;
+    }
+    if (startsWith(s, "/")) {
+        // The longest path of a folder that contains it; names of macOS folders compared without case, as the
+        // file system of a Mac does by default.
+        std::string lower = toLowerAscii(s);
+        size_t best = 0;
+        for (const auto& f : pkg::macFolders()) {
+            std::string path = toLowerAscii(f.path);
+            if (path.size() > best && startsWith(lower, path) && (lower.size() == path.size() || lower[path.size()] == '/')) {
+                best = path.size();
+                l.parent = f.id;
+                rest = path.size();
+            }
+        }
+    } else {
+        std::string head = s.substr(0, s.find('/'));
+        if (pkg::findMacFolder(head)) {
+            l.parent = head;
+            rest = head.size();
+        }
+    }
+    if (l.parent.empty()) {
+        error = "give it below a folder of macOS that Kompou knows, such as /Library/Application Support/... or "
+                "/Library/Audio/Plug-Ins/... (docs/macos.md#folders)";
+        return std::nullopt;
+    }
+    for (const auto& part : split(s.substr(rest), '/')) {
+        if (part.empty()) continue;
+        if (part == "." || part == ".." || part.find(':') != std::string::npos) {
+            error = "\"" + part + "\" is not a folder name";
+            return std::nullopt;
+        }
+        l.names.push_back(part);
+    }
+    return l;
+}
+
+/// A folder of a `folder` parameter: a Windows path, or a macOS path in a practice for macOS.
+std::optional<Location> parseFolderOf(const std::string& platform, const std::string& s, std::string& error) {
+    return platform == "macos" ? parseMacFolder(s, error) : parseFolder(s, error);
+}
+
 /// The id of a folder from its name: "VST3 Presets" -> "VST3PresetsFolder"; "SubFolder" for a name without ASCII
 /// letters or digits.
 std::string folderId(const std::string& name) {
@@ -417,6 +495,7 @@ struct Generator {
     std::map<std::string, std::vector<std::string>> multi;   // choices
     std::vector<std::string> chosenTargets;
     std::string scope = "perMachine";
+    std::string platform = "windows";  // of the practice's targets: "macos" gives a definition for --target pkg / dmg
     std::vector<std::string> archs;
     std::string replaceChars, replaceWith = "_";
 
@@ -424,6 +503,7 @@ struct Generator {
         : p(practice), answers(a), lang(l == "ja" ? "ja" : "en") {}
 
     bool ja() const { return lang == "ja"; }
+    bool mac() const { return platform == "macos"; }
     const char* pick(const char* en, const char* jaText) const { return ja() ? jaText : en; }
 
     std::string text(const ValueView& v) const {
@@ -484,6 +564,7 @@ struct Generator {
 
     void answer() {
         questions = questionsOf(p);
+        platform = platformOf(p);
         for (const auto& [id, value] : answers)
             if (!question(id)) errors.push_back("the practice has no parameter " + id);
         // The targets first: a parameter for a target is asked only when that target is chosen.
@@ -532,7 +613,7 @@ struct Generator {
                 return;
             }
             std::string error;
-            if (!parseFolder(value, error)) {
+            if (!parseFolderOf(platform, value, error)) {
                 errors.push_back(what + ": " + error);
                 return;
             }
@@ -581,7 +662,7 @@ struct Generator {
             auto it = single.find(param);
             if (it == single.end()) return std::nullopt;  // reported when it was answered
             std::string error;
-            return parseFolder(it->second, error);
+            return parseFolderOf(platform, it->second, error);
         }
         Location out;
         out.parent = str(l, "parent");
@@ -596,7 +677,8 @@ struct Generator {
         for (const auto& t : chosenTargets) {
             auto target = member(targets, t.c_str());
             if (member(target, "supported").isBool() && !member(target, "supported").getBool())
-                errors.push_back(str(target, "title") + " cannot be installed by a Windows Installer package");
+                errors.push_back(str(target, "title") + (mac() ? " cannot be installed by a macOS installer package"
+                                                               : " cannot be installed by a Windows Installer package"));
         }
         if (!errors.empty()) {
             g.errors = errors;
@@ -610,6 +692,13 @@ struct Generator {
         std::string manufacturer = expand(str(member(p, "product"), "manufacturer"), false);
         if (productName.empty()) productName = "My Product";
         if (manufacturer.empty()) manufacturer = "My Company";
+        // macOS: the reverse-DNS prefix of the packages (macos.pkg.identifier), which a practice for macOS gives.
+        std::string identifier = expand(str(member(p, "product"), "identifier"), false);
+        if (mac() && identifier.empty())
+            errors.push_back("the practice gives no package identifier (product.identifier), which a macOS package needs");
+        else if (mac() && !pkg::isReverseDnsIdentifier(identifier))
+            errors.push_back("the package identifier \"" + identifier + "\" is not a reverse-DNS name: use two or more parts "
+                             "of letters, digits and -, separated by ., such as com.example.synth");
 
         // A component in the profile gets a value under HKCU as its key path (ICE38): userKeyPaths().
         auto keyPaths = [&](const std::string& dirId, const std::string& components) {
@@ -635,7 +724,7 @@ struct Generator {
 
             std::string folderId = dirs.chain(*loc, base + "Folder");
             std::string constName = constant(t) + (kind == "bundle" ? "_BUNDLE" : "_FILE");
-            sections += "\n// ---- " + title + ": " + describe(*loc) + "\\" + name + "\n";
+            sections += "\n// ---- " + title + ": " + describe(*loc, scope == "perUser") + (mac() ? "/" : "\\") + name + "\n";
             facts(sections, member(target, "facts"));
             for (const auto& r : strings(member(target, "requires"))) {
                 if (auto f = fact(r)) comment(sections, std::string(pick("Before the build: ", "ビルドの前に: ")) + f->text, "// ! ", "//   ");
@@ -718,7 +807,7 @@ struct Generator {
             doc(consts, title + pick(": a folder of them, installed as it is; undefined installs none.",
                                      ": それを入れたフォルダー。そのまま入る。undefined なら入れない。"));
             consts += "const " + constName + ": string | undefined = undefined;\n";
-            sections += "\n// ---- " + title + ": " + describe(loc) + "\n";
+            sections += "\n// ---- " + title + ": " + describe(loc, scope == "perUser") + "\n";
             facts(sections, member(c, "facts"));
             needsImport = true;
             sections += "const " + var + " = " + constName + " === undefined ? { directories: {}, components: {} }\n" +
@@ -753,7 +842,18 @@ struct Generator {
         out += "//\n";
         comment(out, pick("Put what your build makes where the paths below say (relative to this file), then:",
                           "ビルドで作ったものを下のパス（このファイルからの相対パス）に置いてから:"));
-        out += "//   kompou build installer.ts --validate\n";
+        if (mac()) {
+            out += std::string("//   kompou build installer.ts --target pkg   ") +
+                   pick("(an installer package, installer.pkg)", "（インストーラーパッケージ installer.pkg）") + "\n";
+            out += std::string("//   kompou build installer.ts --target dmg   ") +
+                   pick("(the package in a disk image, installer.dmg)", "（パッケージを入れたディスクイメージ installer.dmg）") + "\n";
+            comment(out, pick("Sign and notarize with --signing (docs/signing.md#macos-packages). This definition is for "
+                              "macOS: its folders are macOS folders, so it does not build a .msi.",
+                              "署名と公証は --signing で行う（docs/signing.md#macos-packages）。この定義は macOS 用で、フォルダーは "
+                              "macOS のフォルダーなので、.msi はビルドできない。"));
+        } else {
+            out += "//   kompou build installer.ts --validate\n";
+        }
         auto scopeFacts = member(member(member(p, "scopes"), scope.c_str()), "facts");
         if (strings(scopeFacts).size()) {
             out += "//\n";
@@ -805,7 +905,9 @@ struct Generator {
         out += "    manufacturer: " + tsString(manufacturer) + ",\n";
         out += "    version: \"1.0.0\",\n";
         out += "    upgradeCode: " + tsString(formatGuid(uuidV4())) + ", " +
-               pick("// keep this GUID forever: it ties versions together", "// この GUID は変えない: 版どうしをつなぐもの") + "\n";
+               (mac() ? pick("// a .msi of the product uses it; a .pkg does not", "// 製品の .msi が使う。.pkg は使わない")
+                      : pick("// keep this GUID forever: it ties versions together", "// この GUID は変えない: 版どうしをつなぐもの")) +
+               "\n";
         out += "    scope: " + tsString(scope) + ",\n  },\n";
         out += "  directories: {\n";
         for (const auto& r : dirs.rows)
@@ -813,6 +915,11 @@ struct Generator {
         out += spreadDirs + "  },\n";
         out += "  features: {\n" + featureLines + "  },\n";
         out += "  components: {\n" + spreadComponents + "  },\n";
+        if (mac())
+            out += "  macos: {\n    pkg: { identifier: " + tsString(identifier) + " }, " +
+                   pick("// never change it after a release: macOS keeps the receipts under it",
+                        "// リリース後は変えない: macOS はこの名前でレシートを残す") +
+                   "\n  },\n";
         out += "});\n";
         g.installerTs = out;
         return g;
@@ -832,13 +939,14 @@ Form readForm(const std::string& file) {
     f.summaryEn = str(member(v, "summary"), "en");
     f.summaryJa = str(member(v, "summary"), "ja");
     f.checkedOn = str(v, "checkedOn");
+    f.platform = platformOf(v);
+    f.platformName = platformName(f.platform);
     f.questions = questionsOf(v);
     for (const auto& [id, t] : members(member(v, "targets"))) {
         auto supported = member(t, "supported");
         if (!supported.isBool() || supported.getBool()) continue;
         std::string platform = str(t, "platform");
-        std::string name = platform == "macos" ? "macOS" : platform == "linux" ? "Linux" : platform == "windows" ? "Windows" : platform;
-        f.unsupported.push_back({id, str(t, "title"), platform, name});
+        f.unsupported.push_back({id, str(t, "title"), platform, platformName(platform)});
     }
     return f;
 }
@@ -856,6 +964,7 @@ std::string toJson(const Form& f) {
     w.key("summary").beginObject().field("en", f.summaryEn).field("ja", f.summaryJa).endObject();
     w.field("checkedOn", f.checkedOn);
     w.field("path", f.path);
+    w.field("platform", f.platform).field("platformName", f.platformName);
     w.key("unsupported").beginArray();
     for (const auto& u : f.unsupported)
         w.beginObject().field("id", u.id).field("title", u.title).field("platform", u.platform).field("platformName", u.platformName).endObject();

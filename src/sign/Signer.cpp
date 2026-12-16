@@ -6,6 +6,7 @@
 #include <chrono>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <thread>
 
 namespace fs = std::filesystem;
@@ -70,6 +71,16 @@ protected:
                     "Read the tool's message above. Check the key settings in signing.json and that the secrets are set\n"
                     "in the environment; run with the same signing.json and --dry-run to see the files.");
         return r.exitCode == 0;
+    }
+
+    /// KOMPOU0421 when this signer cannot sign files of this kind.
+    bool supports(Kind kind, Diagnostics& d) const {
+        std::string why = unsupportedKind(c_, kind);
+        if (why.empty()) return true;
+        d.error("KOMPOU0421", "signing.json.signer", why,
+                "Use a signer for this kind of file: jsign, signtool or command for Windows Installer packages; rcodesign\n"
+                "(or apple on a Mac) for macOS packages; quill only for Mach-O files.");
+        return false;
     }
 
     /// Tries each timestamp server `retries + 1` times until `make(url)` succeeds (KOMPOU0410).
@@ -150,6 +161,7 @@ public:
     }
 
     bool sign(const std::vector<std::string>& files, const SignContext& ctx, Diagnostics& d) override {
+        if (!supports(ctx.kind, d)) return false;
         std::vector<std::string> args = prefix_;
         args.insert(args.end(), store_.begin(), store_.end());
         args.insert(args.end(), {"--alg", "SHA-256"});
@@ -297,6 +309,7 @@ public:
     }
 
     bool sign(const std::vector<std::string>& files, const SignContext& ctx, Diagnostics& d) override {
+        if (!supports(ctx.kind, d)) return false;
         std::vector<std::string> args = {"sign", "/fd", "SHA256"};
         if (!ctx.description.empty()) args.insert(args.end(), {"/d", ctx.description});
         if (!ctx.url.empty()) args.insert(args.end(), {"/du", ctx.url});
@@ -433,7 +446,357 @@ private:
     std::string signExe_, timestampExe_;
 };
 
+
+// ------------------------------------------------------------------------------------------ macOS signers
+
+/// A secret in a file that only the user can read, in a folder of its own; both are removed with the object.
+class SecretFile {
+public:
+    SecretFile(const std::string& workDir, const std::string& name, const std::string& value) {
+        std::error_code ec;
+        static unsigned counter = 0;
+        auto base = fs::u8path(workDir.empty() ? fs::temp_directory_path(ec).u8string() : workDir);
+        dir_ = base / ("kompou-secret-" + std::to_string(++counter) + "-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+        fs::create_directories(dir_, ec);
+        fs::permissions(dir_, fs::perms::owner_all, fs::perm_options::replace, ec);
+        path_ = dir_ / name;
+        {
+            std::ofstream f(path_, std::ios::binary);
+            fs::permissions(path_, fs::perms::owner_read | fs::perms::owner_write, fs::perm_options::replace, ec);
+            f << value;
+            ok_ = bool(f);
+        }
+    }
+    ~SecretFile() {
+        std::error_code ec;
+        if (fs::exists(path_, ec)) {
+            // Overwrite before removing, so that the value does not stay in the free space of the disk as easily.
+            auto size = fs::file_size(path_, ec);
+            std::ofstream f(path_, std::ios::binary | std::ios::in);
+            if (f && !ec) f << std::string(size_t(size), '\0');
+        }
+        fs::remove_all(dir_, ec);
+    }
+    SecretFile(const SecretFile&) = delete;
+    SecretFile& operator=(const SecretFile&) = delete;
+    bool ok() const { return ok_; }
+    std::string path() const { return path_.u8string(); }
+    std::string dir() const { return dir_.u8string(); }
+
+private:
+    fs::path dir_, path_;
+    bool ok_ = false;
+};
+
+class AppleBase : public Base {
+public:
+    using Base::Base;
+    bool adHoc() const override { return !c_.developerIdApplication.present; }
+
+protected:
+    const AppleIdentity& identity(Kind kind) const {
+        return kind == Kind::Pkg ? c_.developerIdInstaller : c_.developerIdApplication;
+    }
+    /// The .pkg needs the installer certificate and the .dmg the application certificate: an ad hoc signature
+    /// of either is of no use.
+    bool pkgIdentity(Kind kind, Diagnostics& d) const {
+        if (kind == Kind::Dmg && !c_.developerIdApplication.present) {
+            d.error("KOMPOU0403", "signing.json.developerIdApplication", "a .dmg can only be signed with a Developer ID Application certificate",
+                    "Add \"developerIdApplication\" to signing.json, or build without signing the .dmg.");
+            return false;
+        }
+        if (kind != Kind::Pkg || c_.developerIdInstaller.present) return true;
+        d.error("KOMPOU0403", "signing.json.developerIdInstaller", "a .pkg can only be signed with a Developer ID Installer certificate",
+                "Add \"developerIdInstaller\" to signing.json, or build without signing the .pkg.");
+        return false;
+    }
+    bool findTool(const std::string& configured, const std::string& name, const char* where, std::string& exe, Diagnostics& d,
+                  const std::string& fix) {
+        exe = o_.checkTools ? findExecutable(configured.empty() ? name : configured, c_.dir) : (configured.empty() ? name : configured);
+        if (exe.empty()) {
+            d.error("KOMPOU0407", where, name + " was not found" + (configured.empty() ? std::string() : ": " + configured), fix);
+            return false;
+        }
+        if (isBatchFile(exe)) {
+            d.error("KOMPOU0408", where, "refusing to run " + exe + ": Windows runs .bat and .cmd files through cmd.exe",
+                    "Give the path of the program itself.");
+            return false;
+        }
+        return true;
+    }
+    /// Runs `make(url)` once with the default server (url ""), with "none", or with each configured server in turn.
+    bool withTimestamp(const std::function<std::vector<Invocation>(const std::string&)>& make, bool timestamped, Diagnostics& d) {
+        if (!timestamped || c_.timestamp.none || c_.timestamp.urls.empty()) {
+            for (auto& inv : make(timestamped && c_.timestamp.none ? "none" : ""))
+                if (!run(inv, d)) return false;
+            return true;
+        }
+        return withTimestampServers(make, d);
+    }
+    bool notarizeFailed(const std::string& file, const std::string& output, Diagnostics& d) {
+        d.error("KOMPOU0422", "signing.json.notarization",
+                "notarizing " + fs::u8path(file).filename().u8string() + " failed:\n" + secrets_.mask(tail(output)),
+                "Read Apple's answer above; the log of the submission names the files Apple rejected (rcodesign notary-log,\n"
+                "xcrun notarytool log). Apple notarizes a .pkg signed with Developer ID Installer (a .dmg: Developer ID\n"
+                "Application) whose code is signed with Developer ID Application, the hardened runtime and a timestamp.");
+        return false;
+    }
+};
+
+class RcodesignSigner : public AppleBase {
+public:
+    using AppleBase::AppleBase;
+    const char* name() const override { return "rcodesign"; }
+
+    bool init(Diagnostics& d) {
+        if (!findTool(c_.rcodesign, "rcodesign", "signing.json.rcodesign", exe_, d,
+                      "Install rcodesign (apple-codesign 0.29.0: https://github.com/indygreg/apple-platform-rs/releases) and put it\n"
+                      "on PATH, or give \"rcodesign\": { \"path\": \"...\" }."))
+            return false;
+        size_t errors = d.count(Severity::Error);
+        for (auto* id : {&c_.developerIdApplication, &c_.developerIdInstaller}) {
+            if (!id->present) continue;
+            const char* where = id == &c_.developerIdApplication ? "signing.json.developerIdApplication" : "signing.json.developerIdInstaller";
+            auto pw = secrets_.read(id->passwordEnv, std::string(where) + ".passwordEnv", d);
+            (id == &c_.developerIdApplication ? appPassword_ : installerPassword_) = pw.value_or("");
+            std::error_code ec;
+            if (o_.checkTools && !fs::is_regular_file(fs::u8path(id->file), ec))
+                d.error("KOMPOU0407", std::string(where) + ".file", "the .p12 file was not found: " + id->file,
+                        "Check \"file\" (relative to signing.json).");
+        }
+        return d.count(Severity::Error) == errors;
+    }
+
+    bool sign(const std::vector<std::string>& files, const SignContext& ctx, Diagnostics& d) override {
+        if (!supports(ctx.kind, d) || !pkgIdentity(ctx.kind, d)) return false;
+        const auto& id = identity(ctx.kind);
+        for (auto& file : files) {
+            std::unique_ptr<SecretFile> pw;
+            std::vector<std::string> args = {"sign"};
+            if (id.present) {
+                pw = std::make_unique<SecretFile>(o_.workDir, "p12-password", ctx.kind == Kind::Pkg ? installerPassword_ : appPassword_);
+                if (!pw->ok()) {
+                    d.error("KOMPOU0409", "signing.json.signer", "could not write the password file for rcodesign in " + pw->dir(),
+                            "Check that the temp folder can be written.");
+                    return false;
+                }
+                args.insert(args.end(), {"--p12-file", id.file, "--p12-password-file", pw->path()});
+            }
+            if (ctx.kind != Kind::Pkg && ctx.kind != Kind::Dmg) {
+                // The hardened runtime; --for-notarization also sets it on nested code and checks the certificate.
+                if (c_.notarization.present) args.push_back("--for-notarization");
+                else args.insert(args.end(), {"--code-signature-flags", "runtime"});
+            }
+            if (!withTimestamp(
+                    [&](const std::string& url) {
+                        Invocation inv{exe_, args, {}};
+                        if (!url.empty()) inv.args.insert(inv.args.end(), {"--timestamp-url", url});
+                        inv.args.push_back(file);
+                        return std::vector<Invocation>{inv};
+                    },
+                    id.present, d))
+                return false;
+        }
+        return true;
+    }
+
+    bool notarize(const std::string& file, Diagnostics& d) override {
+        const auto& n = c_.notarization;
+        // The API key as rcodesign reads it: a JSON file with the private key, in a folder of its own.
+        SecretFile key(o_.workDir, "api-key.json", "");
+        std::error_code ec;
+        fs::remove(fs::u8path(key.path()), ec);  // rcodesign writes it
+        std::string out;
+        if (!run({exe_, {"encode-app-store-connect-api-key", "--output-path", key.path(), n.issuer, n.keyId, n.keyFile}, {}}, d, true, &out))
+            return notarizeFailed(file, out, d);
+        if (!run({exe_, {"notary-submit", "--api-key-file", key.path(), "--max-wait-seconds", std::to_string(n.maxWaitSeconds), "--staple", file}, {}},
+                 d, true, &out))
+            return notarizeFailed(file, out, d);
+        return true;
+    }
+
+private:
+    std::string exe_, appPassword_, installerPassword_;
+};
+
+class QuillSigner : public AppleBase {
+public:
+    using AppleBase::AppleBase;
+    const char* name() const override { return "quill"; }
+
+    bool init(Diagnostics& d) {
+        if (!findTool(c_.quill, "quill", "signing.json.quill", exe_, d,
+                      "Install quill (https://github.com/anchore/quill/releases) and put it on PATH, or give \"quill\": { \"path\": \"...\" }."))
+            return false;
+        const auto& id = c_.developerIdApplication;
+        if (!id.present) return true;
+        auto pw = secrets_.read(id.passwordEnv, "signing.json.developerIdApplication.passwordEnv", d);
+        if (!pw) return false;
+        env_ = {{"QUILL_SIGN_P12", id.file}, {"QUILL_SIGN_PASSWORD", *pw}};
+        return true;
+    }
+
+    bool sign(const std::vector<std::string>& files, const SignContext& ctx, Diagnostics& d) override {
+        if (!supports(ctx.kind, d)) return false;
+        for (auto& file : files) {
+            Invocation inv{exe_, {"sign"}, env_};
+            if (env_.empty()) inv.args.push_back("--ad-hoc");
+            inv.args.push_back(file);
+            if (!run(inv, d)) return false;
+        }
+        return true;
+    }
+
+private:
+    std::string exe_;
+    EnvironmentOverrides env_;
+};
+
+class AppleSigner : public AppleBase {
+public:
+    using AppleBase::AppleBase;
+    const char* name() const override { return "apple"; }
+
+    bool init(Diagnostics& d) {
+#ifndef __APPLE__
+        if (o_.checkTools) {
+            d.error("KOMPOU0407", "signing.json.signer", "the apple signer (codesign, productsign, notarytool) runs on macOS only",
+                    "Use \"signer\": \"rcodesign\" on Windows and Linux.");
+            return false;
+        }
+#endif
+        const std::string fix = "Install Xcode or its Command Line Tools (xcode-select --install).";
+        return findTool({}, "codesign", "signing.json.signer", codesign_, d, fix) &&
+               findTool({}, "productsign", "signing.json.signer", productsign_, d, fix) && findTool({}, "xcrun", "signing.json.signer", xcrun_, d, fix);
+    }
+
+    bool sign(const std::vector<std::string>& files, const SignContext& ctx, Diagnostics& d) override {
+        if (!supports(ctx.kind, d) || !pkgIdentity(ctx.kind, d)) return false;
+        const auto& id = identity(ctx.kind);
+        if (ctx.kind == Kind::Pkg) {
+            for (auto& file : files) {
+                std::string signedCopy = file + ".signed";
+                std::vector<std::string> args = {"--sign", id.identity};
+                if (!id.keychain.empty()) args.insert(args.end(), {"--keychain", id.keychain});
+                if (!withTimestamp(
+                        [&](const std::string& url) {
+                            Invocation inv{productsign_, args, {}};
+                            if (url != "none") inv.args.push_back("--timestamp");
+                            inv.args.insert(inv.args.end(), {file, signedCopy});
+                            return std::vector<Invocation>{inv};
+                        },
+                        true, d))
+                    return false;
+                std::error_code ec;
+                fs::rename(fs::u8path(signedCopy), fs::u8path(file), ec);
+                if (ec) {
+                    d.error("KOMPOU0409", "signing.json.signer", "could not replace " + file + " by its signed copy: " + ec.message(),
+                            "Check the output folder.");
+                    return false;
+                }
+            }
+            return true;
+        }
+        if (ctx.kind == Kind::Dmg) {
+            // A disk image has no hardened runtime and nothing inside to sign first.
+            std::vector<std::string> args = {"--force", "--sign", id.identity};
+            if (!id.keychain.empty()) args.insert(args.end(), {"--keychain", id.keychain});
+            for (auto& file : files)
+                if (!withTimestamp(
+                        [&](const std::string& url) {
+                            Invocation inv{codesign_, args, {}};
+                            inv.args.push_back(url == "none" ? "--timestamp=none" : url.empty() ? "--timestamp" : "--timestamp=" + url);
+                            inv.args.push_back(file);
+                            return std::vector<Invocation>{inv};
+                        },
+                        true, d))
+                    return false;
+            return true;
+        }
+        // Code: each bundle from the inside out (its Mach-O files and nested bundles first), deepest first.
+        std::vector<std::string> paths;
+        for (auto& file : files) {
+            if (ctx.kind == Kind::Bundle)
+                for (auto& inner : insideOut(file)) paths.push_back(inner);
+            paths.push_back(file);
+        }
+        std::vector<std::string> args = {"--force", "--sign", id.present ? id.identity : "-", "--options", "runtime"};
+        if (id.present && !id.keychain.empty()) args.insert(args.end(), {"--keychain", id.keychain});
+        for (auto& path : paths)
+            if (!withTimestamp(
+                    [&](const std::string& url) {
+                        Invocation inv{codesign_, args, {}};
+                        if (id.present) inv.args.push_back(url == "none" ? "--timestamp=none" : url.empty() ? "--timestamp" : "--timestamp=" + url);
+                        inv.args.push_back(path);
+                        return std::vector<Invocation>{inv};
+                    },
+                    id.present, d))
+                return false;
+        return true;
+    }
+
+    bool notarize(const std::string& file, Diagnostics& d) override {
+        const auto& n = c_.notarization;
+        std::vector<std::string> args = {"notarytool", "submit", file, "--wait", "--timeout", std::to_string(n.maxWaitSeconds) + "s"};
+        if (!n.keychainProfile.empty()) args.insert(args.end(), {"--keychain-profile", n.keychainProfile});
+        else args.insert(args.end(), {"--key", n.keyFile, "--key-id", n.keyId, "--issuer", n.issuer});
+        std::string out;
+        // notarytool ends with 0 when the submission was processed, also when Apple rejected it: read the status.
+        if (!run({xcrun_, args, {}}, d, true, &out) || out.find("status: Accepted") == std::string::npos) return notarizeFailed(file, out, d);
+        if (!run({xcrun_, {"stapler", "staple", file}, {}}, d, true, &out)) return notarizeFailed(file, out, d);
+        return true;
+    }
+
+private:
+    /// The Mach-O files and nested bundles inside a bundle, deepest first.
+    static std::vector<std::string> insideOut(const std::string& bundle) {
+        std::vector<std::pair<size_t, std::string>> found;
+        std::error_code ec;
+        auto root = fs::u8path(bundle);
+        for (auto it = fs::recursive_directory_iterator(root, ec); !ec && it != fs::recursive_directory_iterator(); it.increment(ec)) {
+            auto rel = it->path().lexically_relative(root);
+            size_t depth = size_t(std::distance(rel.begin(), rel.end()));
+            if (it->is_directory(ec) && fs::is_regular_file(it->path() / "Contents" / "Info.plist", ec))
+                found.push_back({depth, it->path().u8string()});
+            else if (it->is_regular_file(ec) && inspectMachO(it->path().u8string()).isMachO)
+                found.push_back({depth, it->path().u8string()});
+        }
+        std::stable_sort(found.begin(), found.end(), [](auto& a, auto& b) { return a.first > b.first; });
+        std::vector<std::string> out;
+        for (auto& f : found) out.push_back(f.second);
+        return out;
+    }
+
+    std::string codesign_, productsign_, xcrun_;
+};
+
 } // namespace
+
+bool Signer::notarize(const std::string&, Diagnostics& d) {
+    d.error("KOMPOU0421", "signing.json.notarization", std::string(name()) + " does not notarize",
+            "Notarize with \"signer\": \"rcodesign\" or \"apple\".");
+    return false;
+}
+
+std::string unsupportedKind(const Config& c, Kind kind) {
+    bool appleKind = isAppleKind(kind);
+    switch (c.signer) {
+    case SignerType::Jsign:
+    case SignerType::Signtool:
+        return appleKind ? std::string(signerName(c.signer)) + " signs Windows files; it cannot sign macOS code or packages (" +
+                               kindName(kind) + ")"
+                         : std::string();
+    case SignerType::Command: return {};
+    case SignerType::Quill:
+        if (kind == Kind::Bundle || kind == Kind::Pkg || kind == Kind::Dmg)
+            return std::string("quill signs Mach-O files only, not ") +
+                   (kind == Kind::Bundle ? "bundles" : kind == Kind::Pkg ? "installer packages" : "disk images");
+        [[fallthrough]];
+    default:
+        return appleKind ? std::string() : std::string(signerName(c.signer)) + " signs macOS code and packages; it cannot sign " + kindName(kind) +
+                                               " files of Windows";
+    }
+}
 
 bool isBatchFile(const std::string& path) {
     std::string ext = toLowerAscii(fs::u8path(path).extension().u8string());
@@ -481,6 +844,21 @@ std::unique_ptr<Signer> makeSigner(const Config& config, Secrets& secrets, const
     }
     case SignerType::Signtool: {
         auto s = std::make_unique<SigntoolSigner>(config, secrets, options);
+        if (!s->init(d)) return nullptr;
+        return s;
+    }
+    case SignerType::Rcodesign: {
+        auto s = std::make_unique<RcodesignSigner>(config, secrets, options);
+        if (!s->init(d)) return nullptr;
+        return s;
+    }
+    case SignerType::Quill: {
+        auto s = std::make_unique<QuillSigner>(config, secrets, options);
+        if (!s->init(d)) return nullptr;
+        return s;
+    }
+    case SignerType::Apple: {
+        auto s = std::make_unique<AppleSigner>(config, secrets, options);
         if (!s->init(d)) return nullptr;
         return s;
     }

@@ -34,9 +34,11 @@ Errors stop the build (exit code 1). Warnings and info messages do not.
 | `KOMPOU1400`–`1499` | sequences |
 | `KOMPOU1500`–`1599` | media |
 | `KOMPOU1600`–`1699` | firewall rules, configuration edits, scheduled tasks, closeApplications |
+| `KOMPOU1700`–`1799` | macOS packages (`--target pkg`, `--target dmg`; [macos.md](macos.md)) |
 | `KOMPOU2000`–`2099` | table rows (checked against `_Validation`) |
 | `KOMPOU3000`–`3099` | writing the database |
 | `KOMPOU4000`–`4099` | cabinets and files next to the package |
+| `KOMPOU4100`–`4199` | writing macOS packages (`--target pkg`, `--target dmg`; [macos.md](macos.md)) |
 | `KOMPOU5000`–`5099` | ICE validation setup |
 | `KOMPOU6000`–`6099` | upgrade checks (`kompou diff`, `--baseline`) |
 | `KOMPOU7000`–`7099` | `kompou preview` |
@@ -122,6 +124,8 @@ From v1.0.0 the codes are stable:
   below.
 - New checks get new codes in the range of their stage.
 - A warning becomes an error, or an error becomes a warning, only in a new major version.
+- The codes of macOS packages are [experimental](compatibility.md#experimental): their meaning and severity
+  may change in a minor version. They are not reused either.
 
 The ctest `diagnostics.coverage` keeps this list, the code and the tests in step: every code that
 Kompou reports is listed here, every code listed here is reported by Kompou, and every code has a
@@ -135,6 +139,9 @@ test (or a reason in `tests/diagnostics-untested.txt`).
 | ---- | -------- | ------- |
 | `KOMPOU0001` | error | a pipe to a child process could not be created (out of system resources) |
 | `KOMPOU0002` | error | a program such as esbuild could not be started |
+| `KOMPOU0003` | error | `--target` is not `msi`, `pkg` or `dmg` |
+| `KOMPOU0004` | error | an option of Windows Installer packages (`--validate`, `--signing`, …) with `--target pkg` or `dmg` |
+| `KOMPOU0005` | error | `--target pkg` or `dmg`, `stage --target pkg` or `sign --stage pkg` in a kompou built without the experimental macOS targets (`KOMPOU_EXPERIMENTAL_MACOS`, [macos.md](macos.md#enabling-the-macos-targets)) |
 
 ### Reading the definition (`KOMPOU0100`–`0199`)
 
@@ -205,24 +212,27 @@ See [signing.md](signing.md).
 | `KOMPOU0400` | error | `signing.json` was not found or is not valid JSON |
 | `KOMPOU0401` | error | `signing.json` has an unknown key (with the closest key) |
 | `KOMPOU0402` | error | `signing.json` holds a secret (a `password`, `token`, ... key), or an `...Env` key holds something that is not a variable name |
-| `KOMPOU0403` | error | a value in `signing.json` has the wrong type, or the signer and the keystore type do not go together |
+| `KOMPOU0403` | error | a value in `signing.json` has the wrong type, or the signer and the keystore type do not go together; for macOS packages, a Developer ID certificate or `notarization` that the signer cannot use, notarization without both certificates or without timestamps, a `.pkg` to sign without `developerIdInstaller` |
 | `KOMPOU0404` | error | `signing.json` gives no timestamp servers (`"timestamp": "none"` must be explicit) |
 | `KOMPOU0405` | warning | `"timestamp": "none"`: the signatures get no timestamp (test builds only) |
 | `KOMPOU0406` | error | an environment variable named in `signing.json` is not set |
-| `KOMPOU0407` | error | the signing tool, Java, the jsign jar, the PFX or the dlib was not found, or the tool could not be started |
+| `KOMPOU0407` | error | the signing tool, Java, the jsign jar, the PFX, the `.p12` or the dlib was not found, the tool could not be started, or the `apple` signer runs on a machine that is not a Mac |
 | `KOMPOU0408` | error | the signing tool is a `.bat` or `.cmd` file (Windows would run it through cmd.exe) |
 | `KOMPOU0409` | error | the signing tool failed (exit code not 0) |
 | `KOMPOU0410` | error | adding the timestamp failed with every server |
 | `KOMPOU0411` | error | a command template has an unknown placeholder, or lacks `{file}`/`{files}` or `{timestampUrl}` |
 | `KOMPOU0412` | error | a file is not signed after signing, or the finished package contains a file that was to be signed unsigned |
 | `KOMPOU0413` | error | the `verify` command of `signing.json` rejected a signed file |
-| `KOMPOU0414` | error | `signing.include` names a file that is neither a PE file nor a script |
+| `KOMPOU0414` | error | `signing.include` names a file that is neither a PE file nor a script (in a macOS package: neither a Mach-O file nor a bundle) |
 | `KOMPOU0415` | warning | `alreadySigned: "replace"` keeps the signature of a kernel-mode driver |
 | `KOMPOU0416` | warning | a PE file to sign has data after its last section (self-extracting or packed programs) |
 | `KOMPOU0417` | error | the staging folder is not empty and not a staging folder, or cannot be written |
-| `KOMPOU0418` | error | the staging folder does not match the definition (a file was added, or its source changed after staging) |
+| `KOMPOU0418` | error | the staging folder does not match the definition (a file was added, or its source changed after staging), or it was made for the other target (`.msi` or `.pkg`) |
 | `KOMPOU0419` | error | the package is built with `--payload` before `kompou sign --stage payload` |
 | `KOMPOU0420` | error | the signer certificate of an external cabinet could not be read, or could not be recorded in the package |
+| `KOMPOU0421` | error | the signer cannot sign this kind of file or this target (jsign and signtool sign Windows files, rcodesign and apple macOS code and packages, quill Mach-O files only), cannot notarize, `alreadySigned: "append"` meets signed macOS code, or the `.pkg` to sign is signed already |
+| `KOMPOU0422` | error | notarization failed: Apple rejected the package, or submitting, waiting or stapling failed |
+| `KOMPOU0423` | warning | a macOS package that is not ready for release: its code is signed ad hoc, the `.pkg` is not signed (no `developerIdInstaller`), or it is signed but not notarized |
 | `KOMPOU0424` | warning | a `signing.include` or `signing.exclude` pattern matches no file |
 | `KOMPOU0425` | warning | signtool gets the PFX password on its command line |
 
@@ -404,6 +414,29 @@ See also [ui.md](ui.md#diagnostics).
 | `KOMPOU1625` | error | a boot trigger on a task for the installing user |
 | `KOMPOU1630` | error | a `closeApplications` entry with an empty `target` |
 
+### macOS packages (`KOMPOU1700`–`1799`)
+
+Reported by `kompou build --target pkg` and `--target dmg` ([macos.md](macos.md)). The rules that a .msi has too
+keep their codes there: `KOMPOU1011` (a macOS folder is redefined), `KOMPOU1013`, `KOMPOU1014`, `KOMPOU1015`
+(directories), `KOMPOU1022` (features), `KOMPOU1030`, `KOMPOU1033`, `KOMPOU1034`, `KOMPOU1035` (components),
+`KOMPOU1043` (a source file was not found) and `KOMPOU1071` (`createFolders`).
+
+| Code | Severity | Meaning |
+| ---- | -------- | ------- |
+| `KOMPOU1700` | error | `macos.pkg.identifier` is missing |
+| `KOMPOU1701` | error | `macos.pkg.identifier` is not a reverse-DNS identifier (`com.example.product`) |
+| `KOMPOU1702` | error | a key of `macos.pkg.installLocations` is not a macOS folder |
+| `KOMPOU1703` | error | a path of `macos.pkg.installLocations` is not an absolute macOS path |
+| `KOMPOU1704` | error | a folder of Windows (`ProgramFiles64Folder`, …) is used where a macOS folder is needed |
+| `KOMPOU1705` | error | a Windows-only declaration (registry values, services, custom actions, conditions, …) |
+| `KOMPOU1706` | error | a declaration that the macOS targets do not support yet (`duplicateFiles`, `configurableDirectory`) |
+| `KOMPOU1707` | error | `macos.pkg.minimumSystemVersion` is not a macOS version |
+| `KOMPOU1708` | error | a folder of the whole computer (`MacLaunchDaemonsFolder`, `MacUsrLocalBinFolder`) in a per-user package |
+| `KOMPOU1709` | error | a file of `macos.pkg` or `macos.dmg` (a page, a picture, a script) was not found |
+| `KOMPOU1710` | error | two features (or a feature and a script of `macos.pkg`) would have the same package identifier: ids that differ only in case, or `preinstall` / `postinstall` |
+| `KOMPOU1711` | error | a source file is a symbolic link, which a `.pkg` cannot carry yet |
+| `KOMPOU1712` | error | `macos.pkg.preinstall` or `postinstall` has Windows line endings (CR LF) |
+
 ### Table rows (`KOMPOU2000`–`2099`)
 
 | Code | Severity | Meaning |
@@ -442,6 +475,17 @@ See also [ui.md](ui.md#diagnostics).
 | `KOMPOU4005` | error | a cabinet could not be written |
 | `KOMPOU4006` | error | the embedded cabinets exceed 2 GB (use `layout: "external"`) |
 | `KOMPOU4007` | error | a cabinet, a file next to the package, or a `--dump-tables` / `--dump-ir` file could not be written |
+
+### Writing macOS packages (`KOMPOU4100`–`4199`)
+
+| Code | Severity | Meaning |
+| ---- | -------- | ------- |
+| `KOMPOU4101` | error | a file of 4 GiB or more, which a `.pkg` cannot carry |
+| `KOMPOU4102` | error | two files, or a file and a folder, install to the same path in one package |
+| `KOMPOU4103` | error | the `.pkg` could not be written (a source file cannot be read, the output folder is missing or not writable) |
+| `KOMPOU4104` | error | `SOURCE_DATE_EPOCH` is not a number of seconds since 1970 |
+| `KOMPOU4105` | error | the `.dmg` could not be written (a file for the volume cannot be read, the output folder is missing or not writable) |
+| `KOMPOU4106` | error | a name on the disk image is empty or longer than 255 UTF-16 code units (`macos.dmg.volumeName`, `product.name`, the picture of `macos.dmg.background`) |
 
 ### ICE validation setup (`KOMPOU5000`–`5099`)
 
@@ -500,3 +544,4 @@ Please report them with the command line and the definition.
 | Code | Was | Retired in |
 | ---- | --- | ---------- |
 | `KOMPOU0210` | the `--sign-command` failed | 0.13.0: `--sign-command` was replaced by `--signing` (`KOMPOU0400`–`0499`) |
+| `KOMPOU4100` | writing a `.dmg` is not implemented yet | never released: `--target dmg` writes disk images |

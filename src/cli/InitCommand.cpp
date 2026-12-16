@@ -6,6 +6,7 @@
 #include "core/Text.h"
 #include "core/Uuid.h"
 #include "frontend/Frontend.h"
+#include "pipeline/BuildPipeline.h"
 #include "practice/Generate.h"
 
 #include <filesystem>
@@ -88,7 +89,9 @@ bool writeIfMissing(const fs::path& p, const std::string& content, bool force) {
 }
 
 /// The project around installer.ts: msi.d.ts, tsconfig.json, package.json (and the README.txt the example one installs).
-int scaffold(const fs::path& dir, const std::string& installerTs, bool exampleReadme, bool force) {
+/// `build` is the command to build it, shown as the next step.
+int scaffold(const fs::path& dir, const std::string& installerTs, bool exampleReadme, bool force,
+             const std::string& build = "kompou build --validate") {
     std::string dts(reinterpret_cast<const char*>(kompou_types_dts), size_t(kompou_types_dts_size));
     writeIfMissing(dir / "installer.ts", installerTs, force);
     writeIfMissing(dir / "msi.d.ts", dts, true);  // always refresh the types
@@ -107,14 +110,14 @@ int scaffold(const fs::path& dir, const std::string& installerTs, bool exampleRe
     // npm only pins esbuild in the project and adds the type check (npm run typecheck).
     auto esbuild = frontend::findEsbuild("", dir.u8string());
     if (!esbuild.empty()) {
-        fprintf(stderr, "\nesbuild: %s\nnext: kompou build --validate\n", esbuild.c_str());
+        fprintf(stderr, "\nesbuild: %s\nnext: %s\n", esbuild.c_str(), build.c_str());
         fprintf(stderr, "optional, with Node.js: %s (pins esbuild in the project, adds npm run typecheck)\n",
                 npmStep.c_str());
     } else {
         fprintf(stderr,
                 "\nesbuild was not found. Put esbuild.exe next to kompou.exe (the release zip has it), or with Node.js:\n"
-                "next: %s && kompou build --validate\n",
-                npmStep.c_str());
+                "next: %s && %s\n",
+                npmStep.c_str(), build.c_str());
     }
     return 0;
 }
@@ -208,7 +211,13 @@ int cmdInitFromPractice(const std::vector<std::string>& in) {
     std::error_code ec;
     fs::create_directories(dir, ec);
     fprintf(stderr, "practice: %s\n", file.c_str());
-    return scaffold(dir, g.installerTs, false, force);
+    // A practice for macOS makes a definition for the macOS targets, which only a kompou built with them builds.
+    bool mac = practice::readForm(file).platform == "macos";
+    std::string build = !mac ? "kompou build --validate"
+                        : pipeline::kMacosTargets
+                            ? "kompou build --target pkg"
+                            : "kompou build --target pkg, with a kompou built with -DKOMPOU_EXPERIMENTAL_MACOS=ON (docs/macos.md)";
+    return scaffold(dir, g.installerTs, false, force, build);
 }
 
 } // namespace kompou::cli

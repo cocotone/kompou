@@ -1,0 +1,4 @@
+{
+  "$comment": "ctest sign.pkg-dry-run and sign.msi-rcodesign: rcodesign without certificates (ad hoc code, the .pkg unsigned); nothing runs.",
+  "signer": "rcodesign"
+}

@@ -1,0 +1,7 @@
+{
+  "$comment": "ctest sign.pkg-jsign: jsign cannot sign a macOS package (KOMPOU0421); nothing runs.",
+  "signer": "jsign",
+  "jsign": { "jar": "jsign.jar" },
+  "keystore": { "type": "pkcs12", "file": "codesign.pfx", "passwordEnv": "KOMPOU_TEST_PFX_PASSWORD" },
+  "timestamp": "none"
+}

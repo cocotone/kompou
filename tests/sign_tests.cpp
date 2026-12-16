@@ -2,7 +2,9 @@
 // include/exclude, duplicates), signing.json, the arguments and environment each signing tool gets
 // (with a recording runner instead of the real tools: nothing connects to a signing service), the
 // masking of secrets, and the staging folder. Real processes are this executable started again with
-// --print-env, --exit or --fake-sign, so no signing tool is needed.
+// --print-env, --exit or --fake-sign, so no signing tool is needed. macOS: Mach-O files, bundles and .pkg
+// archives made here (signatures as their headers carry them), and the arguments of rcodesign, quill and
+// codesign/productsign/notarytool.
 //
 //   kompou_sign_tests <work dir>
 #include "core/Process.h"
@@ -18,6 +20,14 @@
 #include "sign/Sha256.h"
 #include "sign/Signer.h"
 #include "sign/Stage.h"
+
+// The .pkg writer and its staging: only in a kompou built with KOMPOU_EXPERIMENTAL_MACOS.
+#if KOMPOU_EXPERIMENTAL_MACOS
+#include "core/Compress.h"
+#include "pkg/Bom.h"
+#include "pkg/Lower.h"
+#include "sign/MacStage.h"
+#endif
 
 #include <algorithm>
 #include <cstdio>
@@ -472,6 +482,7 @@ void test_config() {
 struct Recorder {
     std::vector<Invocation> calls;
     std::vector<int> exitCodes;
+    std::function<void(const Invocation&, ProcessResult&)> onCall;  // sees each run while it happens (files the tool reads)
     Runner runner() {
         return [this](const Invocation& i) {
             calls.push_back(i);
@@ -479,6 +490,7 @@ struct Recorder {
             r.exitCode = exitCodes.empty() ? 0 : exitCodes.front();
             if (!exitCodes.empty()) exitCodes.erase(exitCodes.begin());
             r.output = "tool output with secret s3cr3t-value";
+            if (onCall) onCall(i, r);
             return r;
         };
     }
@@ -946,6 +958,924 @@ void test_cabinet_rows() {
     CHECK(hasCode(d3, "KOMPOU0420"));
 }
 
+// ---- macOS: Mach-O files, bundles, .pkg archives
+
+void putBe32(std::string& b, size_t o, uint32_t v) {
+    for (size_t i = 0; i < 4; ++i) b[o + i] = char((v >> (24 - 8 * i)) & 0xFF);
+}
+
+/// A code signature: a SuperBlob with a CodeDirectory and a CMS wrapper (empty for ad hoc).
+std::string superBlob(AppleSignature sig) {
+    const std::string cms =
+        sig == AppleSignature::Certificate ? pkcs7({certificate(7, "Apple", "Developer ID Application: Test")}, "Apple", 7) : "";
+    const uint32_t size = 48 + uint32_t(cms.size());
+    std::string b(size, '\0');
+    putBe32(b, 0, 0xFADE0CC0);  // SuperBlob
+    putBe32(b, 4, size);
+    putBe32(b, 8, 2);
+    putBe32(b, 12, 0);  // slot 0: the CodeDirectory
+    putBe32(b, 16, 28);
+    putBe32(b, 20, 0x10000);  // the CMS signature
+    putBe32(b, 24, 40);
+    putBe32(b, 28, 0xFADE0C02);
+    putBe32(b, 32, 12);
+    putBe32(b, 40, 0xFADE0B01);
+    putBe32(b, 44, 8 + uint32_t(cms.size()));
+    b.replace(48, cms.size(), cms);
+    return b;
+}
+
+/// A disk image: data, the code signature unless `sig` is None, and the koly trailer that points to it
+/// (offset at 296, size at 304).
+std::string makeDmg(AppleSignature sig) {
+    std::string b(1024, 'd');
+    std::string koly(512, '\0');
+    koly.replace(0, 4, "koly");
+    if (sig != AppleSignature::None) {
+        std::string blob = superBlob(sig);
+        putBe32(koly, 300, uint32_t(b.size()));
+        putBe32(koly, 308, uint32_t(blob.size()));
+        b += blob;
+    }
+    return b + koly;
+}
+
+/// A thin 64-bit Mach-O (little-endian, MH_BUNDLE) of 0x1000 bytes with an LC_UUID and, unless `sig` is
+/// None, an LC_CODE_SIGNATURE with superBlob(sig).
+std::string makeMachO(AppleSignature sig, char fill = 0) {
+    std::string b(0x1000, fill);
+    b.replace(0, 0x100, std::string(0x100, '\0'));
+    const bool signedCode = sig != AppleSignature::None;
+    put32(b, 0, 0xFEEDFACF);
+    put32(b, 4, 0x01000007);  // x86_64
+    put32(b, 12, 8);          // MH_BUNDLE
+    put32(b, 16, signedCode ? 2 : 1);
+    put32(b, 20, signedCode ? 40 : 24);
+    put32(b, 32, 0x1B);  // LC_UUID
+    put32(b, 36, 24);
+    if (!signedCode) return b;
+    const uint32_t off = 0x800;
+    const std::string blob = superBlob(sig);
+    put32(b, 56, 0x1D);  // LC_CODE_SIGNATURE
+    put32(b, 60, 16);
+    put32(b, 64, off);
+    put32(b, 68, uint32_t(blob.size()));
+    b.replace(off, blob.size(), blob);
+    return b;
+}
+
+/// A universal file of the given slices.
+std::string makeFat(const std::vector<std::string>& slices) {
+    std::string b(0x1000, '\0');
+    putBe32(b, 0, 0xCAFEBABE);
+    putBe32(b, 4, uint32_t(slices.size()));
+    for (size_t i = 0; i < slices.size(); ++i) {
+        size_t e = 8 + 20 * i;
+        putBe32(b, e, i == 0 ? 0x01000007 : 0x0100000C);  // x86_64, arm64
+        putBe32(b, e + 8, uint32_t(b.size()));
+        putBe32(b, e + 12, uint32_t(slices[i].size()));
+        putBe32(b, e + 16, 12);
+        b += slices[i];
+    }
+    return b;
+}
+
+#if KOMPOU_EXPERIMENTAL_MACOS
+/// A xar archive with this table of contents and no heap.
+std::string makeXar(const std::string& toc) {
+    std::string z = zlibCompress(toc);
+    std::string h(28, '\0');
+    h.replace(0, 4, "xar!");
+    putBe32(h, 4, (28u << 16) | 1);
+    putBe32(h, 12, uint32_t(z.size()));
+    putBe32(h, 20, uint32_t(toc.size()));
+    putBe32(h, 24, 1);  // SHA-1
+    return h + z;
+}
+
+const std::string kSignedToc = "<xar><toc><signature style=\"RSA\"><offset>20</offset><size>256</size></signature></toc></xar>";
+#endif
+
+std::string plist(const std::string& executable) {
+    return "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<plist version=\"1.0\">\n<dict>\n  <key>CFBundleExecutable</key>\n  <string> " +
+           executable + " </string>\n</dict>\n</plist>\n";
+}
+
+void test_apple_detection() {
+    using AS = AppleSignature;
+    auto dir = g_work / "apple";
+    auto none = write(dir / "none", makeMachO(AS::None));
+    auto adhoc = write(dir / "adhoc", makeMachO(AS::AdHoc));
+    auto cert = write(dir / "cert", makeMachO(AS::Certificate));
+    auto m = inspectMachO(none);
+    CHECK(m.isMachO);
+    CHECK_EQ(m.slices, size_t(1));
+    CHECK(m.signature == AS::None);
+    CHECK(inspectMachO(adhoc).signature == AS::AdHoc);
+    CHECK(inspectMachO(cert).signature == AS::Certificate);
+    CHECK(!hasSignature(none, Kind::MachO, true));
+    CHECK(!hasSignature(adhoc, Kind::MachO));  // ad hoc counts only when asked
+    CHECK(hasSignature(adhoc, Kind::MachO, true));
+    CHECK(hasSignature(cert, Kind::MachO));
+
+    // Universal files: the weakest slice.
+    m = inspectMachO(write(dir / "fat", makeFat({makeMachO(AS::Certificate), makeMachO(AS::Certificate)})));
+    CHECK(m.isMachO);
+    CHECK_EQ(m.slices, size_t(2));
+    CHECK(m.signature == AS::Certificate);
+    CHECK(inspectMachO(write(dir / "mixed", makeFat({makeMachO(AS::Certificate), makeMachO(AS::AdHoc)}))).signature == AS::AdHoc);
+    // Not Mach-O: a Java class (same magic, its version where the number of slices would be), a slice past the
+    // end, a truncated header, a PE file, text, a missing file.
+    std::string java = std::string("\xCA\xFE\xBA\xBE\x00\x00\x00\x34", 8) + std::string(64, '\0');
+    CHECK(!inspectMachO(write(dir / "A.class", java)).isMachO);
+    auto fat = makeFat({makeMachO(AS::None), makeMachO(AS::None)});
+    CHECK(!inspectMachO(write(dir / "cut-fat", fat.substr(0, fat.size() - 16))).isMachO);
+    CHECK(!inspectMachO(write(dir / "cut", makeMachO(AS::None).substr(0, 40))).isMachO);
+    CHECK(!inspectMachO(write(dir / "app.exe", makePe())).isMachO);
+    CHECK(!inspectMachO(write(dir / "readme.txt", "hello")).isMachO);
+    CHECK(!inspectMachO((dir / "missing").u8string()).isMachO);
+
+    // The main executable of a bundle.
+    std::vector<std::string> files = {"Contents/Info.plist", "Contents/MacOS/Synth", "Contents/MacOS/helper", "Contents/Resources/a"};
+    CHECK_EQ(bundleExecutable(plist("Synth"), files), std::string("Contents/MacOS/Synth"));
+    CHECK_EQ(bundleExecutable("<plist/>", files), std::string());  // two candidates and no CFBundleExecutable
+    CHECK_EQ(bundleExecutable("<plist/>", {"Contents/MacOS/Only"}), std::string("Contents/MacOS/Only"));
+    CHECK_EQ(bundleExecutable(plist("Gone"), {"Contents/MacOS/Synth"}), std::string("Contents/MacOS/Synth"));
+    CHECK_EQ(bundleExecutable(plist("Synth"), {"Contents/MacOS/sub/Synth"}), std::string());
+
+    // Bundles: CodeResources and the signature of the main executable.
+    auto b = dir / "Synth.vst3";
+    write(b / "Contents/Info.plist", plist("Synth"));
+    write(b / "Contents/MacOS/Synth", makeMachO(AS::Certificate));
+    CHECK(bundleSignature(b.u8string()) == AS::None);
+    write(b / "Contents/_CodeSignature/CodeResources", "<plist/>");
+    CHECK(bundleSignature(b.u8string()) == AS::Certificate);
+    CHECK(hasSignature(b.u8string(), Kind::Bundle));
+    write(b / "Contents/MacOS/Synth", makeMachO(AS::AdHoc));
+    CHECK(bundleSignature(b.u8string()) == AS::AdHoc);
+    CHECK(!hasSignature(b.u8string(), Kind::Bundle));
+    CHECK(hasSignature(b.u8string(), Kind::Bundle, true));
+    auto r = dir / "Data.bundle";  // resources only
+    write(r / "Contents/Info.plist", "<plist/>");
+    write(r / "Contents/_CodeSignature/CodeResources", "<plist/>");
+    CHECK(bundleSignature(r.u8string()) == AS::AdHoc);
+
+#if KOMPOU_EXPERIMENTAL_MACOS
+    // .pkg: a <signature> in the table of contents (the archive is compressed with the macOS targets' zlib).
+    auto unsignedPkg = write(dir / "unsigned.pkg", makeXar("<xar><toc><checksum style=\"sha1\"/></toc></xar>"));
+    auto signedPkg = write(dir / "signed.pkg", makeXar(kSignedToc));
+    CHECK(!pkgHasSignature(unsignedPkg));
+    CHECK(pkgHasSignature(signedPkg));
+    CHECK(pkgHasSignature(write(dir / "cms.pkg", makeXar("<xar><toc><x-signature style=\"CMS\"/></toc></xar>"))));
+    CHECK(hasSignature(signedPkg, Kind::Pkg));
+    CHECK(!hasSignature(unsignedPkg, Kind::Pkg));
+    CHECK(!pkgHasSignature(write(dir / "broken.pkg", makeXar(kSignedToc).substr(0, 40))));
+    CHECK(!pkgHasSignature(write(dir / "text.pkg", "not a xar archive at all, but long enough")));
+#endif
+
+    // .dmg: the code signature that the koly trailer points to.
+    auto unsignedDmg = write(dir / "unsigned.dmg", makeDmg(AS::None));
+    auto adhocDmg = write(dir / "adhoc.dmg", makeDmg(AS::AdHoc));
+    auto signedDmg = write(dir / "signed.dmg", makeDmg(AS::Certificate));
+    CHECK(dmgSignature(unsignedDmg) == AS::None);
+    CHECK(dmgSignature(adhocDmg) == AS::AdHoc);
+    CHECK(dmgSignature(signedDmg) == AS::Certificate);
+    CHECK(hasSignature(signedDmg, Kind::Dmg) && !hasSignature(adhocDmg, Kind::Dmg) && hasSignature(adhocDmg, Kind::Dmg, true));
+    std::string pastEnd = makeDmg(AS::Certificate);
+    putBe32(pastEnd, pastEnd.size() - 512 + 308, 0x100000);
+    CHECK(dmgSignature(write(dir / "past-end.dmg", pastEnd)) == AS::None);
+    CHECK(dmgSignature(write(dir / "short.dmg", "koly")) == AS::None);
+    CHECK(dmgSignature(write(dir / "not-a-dmg.pkg", std::string(1024, 'x'))) == AS::None);
+
+    CHECK(isAppleKind(Kind::MachO) && isAppleKind(Kind::Bundle) && isAppleKind(Kind::Pkg) && isAppleKind(Kind::Dmg));
+    CHECK_EQ(std::string(kindName(Kind::Dmg)), std::string("dmg"));
+    CHECK(!isAppleKind(Kind::Pe) && !isAppleKind(Kind::Msi));
+    CHECK_EQ(std::string(kindName(Kind::Bundle)), std::string("bundle"));
+}
+
+bool hasMessage(const Diagnostics& d, const std::string& code, const std::string& text) {
+    for (auto& x : d.items)
+        if (x.code == code && x.message.find(text) != std::string::npos) return true;
+    return false;
+}
+
+const std::string kAppId = R"("developerIdApplication": { "type": "pkcs12", "file": "app.p12", "passwordEnv": "KOMPOU_T_APP" })";
+const std::string kInstallerId = R"("developerIdInstaller": { "type": "pkcs12", "file": "installer.p12", "passwordEnv": "KOMPOU_T_INST" })";
+const std::string kNotary = R"("notarization": { "issuer": "ISS", "keyId": "KID", "keyFile": "AuthKey_KID.p8", "maxWaitSeconds": 900 })";
+const std::string kKeychainIds =
+    R"J("developerIdApplication": { "type": "keychain", "identity": "Developer ID Application: T (TEAM)", "keychain": "build.keychain" },
+       "developerIdInstaller": { "type": "keychain", "identity": "Developer ID Installer: T (TEAM)" })J";
+
+void test_apple_config() {
+    Config c;
+    Diagnostics d;
+    CHECK(loadConfig(writeConfig("mac-full.json", R"({"signer": "rcodesign", "rcodesign": { "path": "tools/rcodesign" }, )" + kAppId + ", " +
+                                                      kInstallerId + ", " + kNotary + "}"),
+                     c, d));
+    dump(d);
+    CHECK(c.signer == SignerType::Rcodesign && isAppleSigner(c.signer));
+    CHECK(c.developerIdApplication.present && c.developerIdInstaller.present && c.notarization.present);
+    CHECK(fs::u8path(c.developerIdApplication.file).is_absolute());  // relative to signing.json
+    CHECK_EQ(c.developerIdInstaller.passwordEnv, std::string("KOMPOU_T_INST"));
+    CHECK_EQ(c.notarization.issuer, std::string("ISS"));
+    CHECK_EQ(c.notarization.maxWaitSeconds, 900);
+    CHECK(fs::u8path(c.notarization.keyFile).is_absolute());
+    CHECK(!c.rcodesign.empty());
+    CHECK(c.timestamp.urls.empty() && !c.timestamp.none);  // Apple's timestamp server
+
+    // Ad hoc: the signer alone.
+    Config a;
+    Diagnostics da;
+    CHECK(loadConfig(writeConfig("mac-adhoc.json", R"({"signer": "rcodesign"})"), a, da));
+    dump(da);
+    CHECK(!a.developerIdApplication.present && !a.notarization.present);
+
+    Config k;
+    Diagnostics dk;
+    CHECK(loadConfig(writeConfig("mac-keychain.json", R"({"signer": "apple", )" + kKeychainIds +
+                                                          R"(, "notarization": { "keychainProfile": "kompou" }})"),
+                     k, dk));
+    dump(dk);
+    CHECK_EQ(k.developerIdApplication.identity, std::string("Developer ID Application: T (TEAM)"));
+    CHECK(fs::u8path(k.developerIdApplication.keychain).is_absolute());
+    CHECK_EQ(k.notarization.keychainProfile, std::string("kompou"));
+    CHECK_EQ(k.notarization.maxWaitSeconds, 1800);
+
+    auto expect = [](const std::string& file, const std::string& json, const std::string& text) {
+        Diagnostics x;
+        Config cc;
+        loadConfig(writeConfig(file, json), cc, x);
+        if (!hasMessage(x, "KOMPOU0403", text)) {
+            std::fprintf(stderr, "  %s: expected KOMPOU0403 \"%s\"\n", file.c_str(), text.c_str());
+            dump(x);
+        }
+        CHECK(hasMessage(x, "KOMPOU0403", text));
+    };
+    const std::string jsign = R"("signer": "jsign", "jsign": { "jar": "j.jar" },
+        "keystore": { "type": "pkcs12", "file": "a.pfx", "passwordEnv": "X" }, "timestamp": "none")";
+    const std::string rc = R"("signer": "rcodesign", )";
+    expect("mac-jsign-id.json", "{" + jsign + ", " + kAppId + "}", "does not use \"developerIdApplication\"");
+    expect("mac-jsign-notary.json", "{" + jsign + ", " + kNotary + "}", "does not notarize");
+    expect("mac-keystore.json", "{" + rc + R"("keystore": { "type": "pkcs12", "file": "a.pfx", "passwordEnv": "X" }})",
+           "does not use \"keystore\"");
+    expect("mac-tool-key.json", R"({"signer": "quill", "rcodesign": { "path": "rcodesign" }})", "is for \"signer\": \"rcodesign\"");
+    expect("mac-apple-p12.json", R"({"signer": "apple", )" + kAppId + "}", "takes identities from a keychain");
+    expect("mac-rc-keychain.json", "{" + rc + R"("developerIdApplication": { "type": "keychain", "identity": "X" }})",
+           "reads the certificate from a .p12 file");
+    expect("mac-notype.json", "{" + rc + R"("developerIdApplication": { "file": "a.p12" }})", "has no \"type\"");
+    expect("mac-quill-installer.json", R"({"signer": "quill", )" + kAppId + ", " + kInstallerId + "}", "quill does not sign installer packages");
+    expect("mac-quill-notary.json", R"({"signer": "quill", )" + kAppId + ", " + kNotary + "}", "quill cannot notarize");
+    expect("mac-notary-one.json", "{" + rc + kAppId + ", " + kNotary + "}", "needs both Developer ID certificates");
+    expect("mac-notary-tsnone.json", "{" + rc + kAppId + ", " + kInstallerId + ", " + kNotary + R"(, "timestamp": "none"})",
+           "needs timestamps");
+    expect("mac-notary-profile.json", "{" + rc + kAppId + ", " + kInstallerId + R"(, "notarization": { "keychainProfile": "p" }})",
+           "is for the apple signer");
+    expect("mac-notary-both.json", R"({"signer": "apple", )" + kKeychainIds + R"(, "notarization": { "keychainProfile": "p", "issuer": "I" }})",
+           "not both");
+    expect("mac-notary-wait.json",
+           "{" + rc + kAppId + ", " + kInstallerId + R"(, "notarization": { "issuer": "I", "keyId": "K", "keyFile": "k.p8", "maxWaitSeconds": 5 }})",
+           "expected a whole number from 60 to 86400");
+
+    // Which signer signs which kind (KOMPOU0421).
+    Config s;
+    s.signer = SignerType::Jsign;
+    CHECK(unsupportedKind(s, Kind::Pe).empty() && !unsupportedKind(s, Kind::MachO).empty() && !unsupportedKind(s, Kind::Pkg).empty());
+    s.signer = SignerType::Signtool;
+    CHECK(unsupportedKind(s, Kind::Msi).empty() && !unsupportedKind(s, Kind::Bundle).empty());
+    s.signer = SignerType::Rcodesign;
+    CHECK(unsupportedKind(s, Kind::MachO).empty() && unsupportedKind(s, Kind::Bundle).empty() && unsupportedKind(s, Kind::Pkg).empty());
+    CHECK(!unsupportedKind(s, Kind::Pe).empty() && !unsupportedKind(s, Kind::Script).empty());
+    s.signer = SignerType::Apple;
+    CHECK(unsupportedKind(s, Kind::Pkg).empty() && !unsupportedKind(s, Kind::Msi).empty());
+    s.signer = SignerType::Quill;
+    CHECK(unsupportedKind(s, Kind::MachO).empty() && !unsupportedKind(s, Kind::Pe).empty());
+    CHECK(unsupportedKind(s, Kind::Bundle).find("Mach-O files only") != std::string::npos);
+    CHECK(!unsupportedKind(s, Kind::Pkg).empty());
+    CHECK(unsupportedKind(s, Kind::Dmg).find("disk images") != std::string::npos);
+    s.signer = SignerType::Rcodesign;
+    CHECK(unsupportedKind(s, Kind::Dmg).empty());
+    s.signer = SignerType::Jsign;
+    CHECK(!unsupportedKind(s, Kind::Dmg).empty());
+    s.signer = SignerType::Command;
+    for (auto kind : {Kind::Pe, Kind::Script, Kind::Msi, Kind::Cab, Kind::MachO, Kind::Bundle, Kind::Pkg, Kind::Dmg})
+        CHECK(unsupportedKind(s, kind).empty());
+}
+
+/// The value after `flag` in `args`, or "".
+std::string after(const std::vector<std::string>& args, const std::string& flag) {
+    auto it = std::find(args.begin(), args.end(), flag);
+    return it == args.end() || it + 1 == args.end() ? std::string() : *(it + 1);
+}
+
+bool diagnosticsContain(const Diagnostics& d, const std::string& text) {
+    for (auto& x : d.items)
+        if (x.message.find(text) != std::string::npos || x.fix.find(text) != std::string::npos) return true;
+    return false;
+}
+
+void test_rcodesign_arguments() {
+    setEnv("KOMPOU_T_APP", "s3cr3t-value");
+    setEnv("KOMPOU_T_INST", "inst-s3cr3t");
+    {
+        Recorder rec;
+        std::vector<std::string> passwordFiles, passwords;  // as rcodesign sees them while it runs
+        rec.onCall = [&](const Invocation& i, ProcessResult&) {
+            auto f = after(i.args, "--p12-password-file");
+            if (f.empty()) return;
+            passwordFiles.push_back(f);
+            passwords.push_back(read(f));
+        };
+        Secrets secrets;
+        Diagnostics d;
+        std::vector<std::string> log;
+        auto s = signer(R"({"signer": "rcodesign", )" + kAppId + ", " + kInstallerId + R"(, "timestamp": { "urls": ["http://ts1", "http://ts2"] }})",
+                        rec, secrets, d, &log);
+        CHECK(s != nullptr);
+        dump(d);
+        if (!s) return;
+        CHECK_EQ(std::string(s->name()), std::string("rcodesign"));
+        CHECK(!s->adHoc());
+        SignContext ctx;
+        ctx.kind = Kind::Bundle;
+        CHECK(s->sign({"a/Synth.vst3", "b/Synth.component"}, ctx, d));  // one run per bundle
+        dump(d);
+        CHECK_EQ(rec.calls.size(), size_t(2));
+        auto& a = rec.calls[0].args;
+        CHECK_EQ(a[0], std::string("sign"));
+        CHECK(endsWith(after(a, "--p12-file"), "app.p12"));
+        CHECK_EQ(after(a, "--code-signature-flags"), std::string("runtime"));  // the hardened runtime
+        CHECK(!contains(a, "--for-notarization"));
+        CHECK_EQ(after(a, "--timestamp-url"), std::string("http://ts1"));
+        CHECK_EQ(a.back(), std::string("a/Synth.vst3"));
+        CHECK_EQ(rec.calls[1].args.back(), std::string("b/Synth.component"));
+        CHECK(!anyContains(a, "s3cr3t"));  // the password is in a file, never on the command line
+        CHECK(passwords == (std::vector<std::string>{"s3cr3t-value", "s3cr3t-value"}));
+        CHECK(passwordFiles.size() == 2 && passwordFiles[0] != passwordFiles[1]);
+        for (auto& f : passwordFiles) {
+            CHECK(!fs::exists(fs::u8path(f)));                // removed after the run,
+            CHECK(!fs::exists(fs::u8path(f).parent_path()));  // with its folder
+        }
+        CHECK(!anyContains(log, "s3cr3t"));
+
+        // The .pkg: the installer certificate, no runtime flags. A failing server: the next one.
+        rec.calls.clear();
+        rec.exitCodes = {1, 1, 1, 1, 0};  // ts1 and its 3 retries
+        ctx.kind = Kind::Pkg;
+        Diagnostics dp;
+        CHECK(s->sign({"out/plugin.pkg"}, ctx, dp));
+        dump(dp);
+        CHECK_EQ(rec.calls.size(), size_t(5));
+        auto& p = rec.calls.back().args;
+        CHECK(endsWith(after(p, "--p12-file"), "installer.p12"));
+        CHECK(!contains(p, "--code-signature-flags") && !contains(p, "--for-notarization"));
+        CHECK_EQ(after(p, "--timestamp-url"), std::string("http://ts2"));
+        CHECK_EQ(passwords.back(), std::string("inst-s3cr3t"));
+
+        // The .dmg: the application certificate, no runtime flags.
+        rec.calls.clear();
+        ctx.kind = Kind::Dmg;
+        Diagnostics dd;
+        CHECK(s->sign({"out/plugin.dmg"}, ctx, dd));
+        dump(dd);
+        auto& g = rec.calls.back().args;
+        CHECK(endsWith(after(g, "--p12-file"), "app.p12"));
+        CHECK(!contains(g, "--code-signature-flags") && !contains(g, "--for-notarization"));
+        CHECK_EQ(g.back(), std::string("out/plugin.dmg"));
+        CHECK_EQ(passwords.back(), std::string("s3cr3t-value"));
+
+        // Windows files are not rcodesign's.
+        ctx.kind = Kind::Pe;
+        Diagnostics de;
+        CHECK(!s->sign({"app.exe"}, ctx, de));
+        CHECK(hasCode(de, "KOMPOU0421"));
+    }
+    {
+        // Notarization: --for-notarization, then the API key and notary-submit --staple.
+        Recorder rec;
+        std::string keyPath;
+        bool keyDirReady = false;
+        rec.onCall = [&](const Invocation& i, ProcessResult&) {
+            if (i.args[0] != "encode-app-store-connect-api-key") return;
+            keyPath = after(i.args, "--output-path");
+            keyDirReady = !fs::exists(fs::u8path(keyPath)) && fs::is_directory(fs::u8path(keyPath).parent_path());
+            write(fs::u8path(keyPath), "{\"private_key\": \"k\"}");
+        };
+        Secrets secrets;
+        Diagnostics d;
+        auto s = signer(R"({"signer": "rcodesign", )" + kAppId + ", " + kInstallerId + ", " + kNotary + "}", rec, secrets, d);
+        CHECK(s != nullptr);
+        dump(d);
+        if (!s) return;
+        SignContext ctx;
+        ctx.kind = Kind::MachO;
+        CHECK(s->sign({"bin/tool"}, ctx, d));
+        CHECK(contains(rec.calls[0].args, "--for-notarization"));
+        CHECK(!contains(rec.calls[0].args, "--code-signature-flags"));
+        CHECK(!contains(rec.calls[0].args, "--timestamp-url"));  // Apple's server
+        rec.calls.clear();
+        CHECK(s->notarize("out/plugin.pkg", d));
+        dump(d);
+        CHECK_EQ(rec.calls.size(), size_t(2));
+        auto& e = rec.calls[0].args;
+        CHECK(e.size() == 6 && e[3] == "ISS" && e[4] == "KID" && endsWith(e[5], "AuthKey_KID.p8"));
+        CHECK(keyDirReady);  // a folder of its own, the file left for rcodesign to write
+        CHECK(rec.calls[1].args == (std::vector<std::string>{"notary-submit", "--api-key-file", keyPath, "--max-wait-seconds", "900", "--staple",
+                                                              "out/plugin.pkg"}));
+        CHECK(!fs::exists(fs::u8path(keyPath).parent_path()));  // removed with the key
+        // Apple rejects it (rcodesign ends with an error): KOMPOU0422, the output masked.
+        rec.calls.clear();
+        rec.exitCodes = {0, 1};
+        Diagnostics dn;
+        CHECK(!s->notarize("out/plugin.pkg", dn));
+        CHECK(hasCode(dn, "KOMPOU0422"));
+        CHECK(!diagnosticsContain(dn, "s3cr3t-value"));
+    }
+    {
+        // Ad hoc: no certificate, no timestamp; a .pkg cannot be signed ad hoc.
+        Recorder rec;
+        Secrets secrets;
+        Diagnostics d;
+        auto s = signer(R"({"signer": "rcodesign"})", rec, secrets, d);
+        CHECK(s != nullptr);
+        if (!s) return;
+        CHECK(s->adHoc());
+        SignContext ctx;
+        ctx.kind = Kind::MachO;
+        CHECK(s->sign({"bin/tool"}, ctx, d));
+        CHECK(rec.calls[0].args == (std::vector<std::string>{"sign", "--code-signature-flags", "runtime", "bin/tool"}));
+        CHECK_EQ(rec.calls[0].exe, std::string("rcodesign"));
+        ctx.kind = Kind::Pkg;
+        Diagnostics dp;
+        CHECK(!s->sign({"out/plugin.pkg"}, ctx, dp));
+        CHECK(hasCode(dp, "KOMPOU0403"));
+        // Nor a .dmg: it needs the application certificate.
+        ctx.kind = Kind::Dmg;
+        Diagnostics dd;
+        CHECK(!s->sign({"out/plugin.dmg"}, ctx, dd));
+        CHECK(hasMessage(dd, "KOMPOU0403", "Developer ID Application"));
+    }
+}
+
+void test_quill_and_apple_arguments() {
+    setEnv("KOMPOU_T_APP", "s3cr3t-value");
+    {
+        Recorder rec;
+        Secrets secrets;
+        Diagnostics d;
+        auto s = signer(R"({"signer": "quill", )" + kAppId + "}", rec, secrets, d);
+        CHECK(s != nullptr);
+        dump(d);
+        if (!s) return;
+        SignContext ctx;
+        ctx.kind = Kind::MachO;
+        CHECK(s->sign({"bin/tool", "bin/other"}, ctx, d));
+        CHECK_EQ(rec.calls.size(), size_t(2));
+        CHECK(rec.calls[0].args == (std::vector<std::string>{"sign", "bin/tool"}));
+        bool p12 = false, password = false;
+        for (auto& [k, v] : rec.calls[0].env) {
+            p12 = p12 || (k == "QUILL_SIGN_P12" && endsWith(v, "app.p12"));
+            password = password || (k == "QUILL_SIGN_PASSWORD" && v == "s3cr3t-value");
+        }
+        CHECK(p12 && password);
+        ctx.kind = Kind::Bundle;
+        Diagnostics db;
+        CHECK(!s->sign({"Synth.vst3"}, ctx, db));
+        CHECK(hasCode(db, "KOMPOU0421"));
+        Diagnostics dn;
+        CHECK(!s->notarize("out.pkg", dn));
+        CHECK(hasCode(dn, "KOMPOU0421"));
+    }
+    {
+        Recorder rec;
+        Secrets secrets;
+        Diagnostics d;
+        auto s = signer(R"({"signer": "quill"})", rec, secrets, d);
+        CHECK(s != nullptr);
+        if (!s) return;
+        CHECK(s->adHoc());
+        SignContext ctx;
+        ctx.kind = Kind::MachO;
+        CHECK(s->sign({"bin/tool"}, ctx, d));
+        CHECK(rec.calls[0].args == (std::vector<std::string>{"sign", "--ad-hoc", "bin/tool"}));
+        CHECK(rec.calls[0].env.empty());
+    }
+    {
+        // apple: codesign from the inside out, productsign into a copy, notarytool and stapler.
+        auto b = g_work / "apple-sign" / "Synth.vst3";
+        write(b / "Contents/Info.plist", plist("Synth"));
+        write(b / "Contents/MacOS/Synth", makeMachO(AppleSignature::None));
+        write(b / "Contents/Frameworks/Core.framework/Contents/Info.plist", plist("Core"));
+        write(b / "Contents/Frameworks/Core.framework/Contents/MacOS/Core", makeMachO(AppleSignature::None));
+        write(b / "Contents/Resources/readme.txt", "not code");
+        auto pkgPath = write(g_work / "apple-sign" / "plugin.pkg", "unsigned");
+        Recorder rec;
+        std::string status = "Accepted";
+        rec.onCall = [&](const Invocation& i, ProcessResult& r) {
+            if (i.exe == "productsign") write(fs::u8path(i.args.back()), "signed");
+            if (i.args[0] == "notarytool") r.output = "Processing complete\n  id: 1\n  status: " + status + "\n";
+        };
+        Secrets secrets;
+        Diagnostics d;
+        auto s = signer(R"({"signer": "apple", )" + kKeychainIds + R"(, "notarization": { "issuer": "ISS", "keyId": "KID", "keyFile": "AuthKey.p8" }})",
+                        rec, secrets, d);
+        CHECK(s != nullptr);
+        dump(d);
+        if (!s) return;
+        SignContext ctx;
+        ctx.kind = Kind::Bundle;
+        CHECK(s->sign({b.u8string()}, ctx, d));
+        dump(d);
+        CHECK_EQ(rec.calls.size(), size_t(4));  // Core, then Core.framework and Synth, then the bundle
+        auto position = [&](const std::string& name) {
+            for (size_t i = 0; i < rec.calls.size(); ++i)
+                if (fs::u8path(rec.calls[i].args.back()).filename().u8string() == name) return i;
+            return size_t(99);
+        };
+        CHECK(position("Core") < position("Core.framework"));
+        CHECK(position("Core.framework") < position("Synth.vst3") && position("Synth") < position("Synth.vst3"));
+        CHECK_EQ(position("Synth.vst3"), size_t(3));
+        CHECK_EQ(position("readme.txt"), size_t(99));
+        auto& c = rec.calls[3].args;
+        CHECK_EQ(rec.calls[3].exe, std::string("codesign"));
+        CHECK(contains(c, "--force") && after(c, "--sign") == "Developer ID Application: T (TEAM)" && after(c, "--options") == "runtime");
+        CHECK(endsWith(after(c, "--keychain"), "build.keychain"));
+        CHECK(contains(c, "--timestamp"));
+
+        rec.calls.clear();
+        ctx.kind = Kind::Pkg;
+        CHECK(s->sign({pkgPath}, ctx, d));
+        dump(d);
+        CHECK(rec.calls[0].args == (std::vector<std::string>{"--sign", "Developer ID Installer: T (TEAM)", "--timestamp", pkgPath, pkgPath + ".signed"}));
+        CHECK_EQ(read(pkgPath), std::string("signed"));
+        CHECK(!fs::exists(fs::u8path(pkgPath + ".signed")));
+
+        // The .dmg: codesign with the application certificate and a timestamp, no hardened runtime.
+        rec.calls.clear();
+        ctx.kind = Kind::Dmg;
+        CHECK(s->sign({"out/plugin.dmg"}, ctx, d));
+        dump(d);
+        CHECK_EQ(rec.calls.size(), size_t(1));
+        CHECK_EQ(rec.calls[0].exe, std::string("codesign"));
+        auto& g = rec.calls[0].args;
+        CHECK(contains(g, "--force") && after(g, "--sign") == "Developer ID Application: T (TEAM)" && !contains(g, "--options"));
+        CHECK(endsWith(after(g, "--keychain"), "build.keychain"));
+        CHECK(contains(g, "--timestamp") && g.back() == "out/plugin.dmg");
+
+        rec.calls.clear();
+        CHECK(s->notarize(pkgPath, d));
+        dump(d);
+        CHECK_EQ(rec.calls.size(), size_t(2));
+        auto& n = rec.calls[0].args;
+        CHECK(n.size() > 6 && n[0] == "notarytool" && n[1] == "submit" && n[2] == pkgPath && contains(n, "--wait"));
+        CHECK_EQ(after(n, "--timeout"), std::string("1800s"));
+        CHECK(endsWith(after(n, "--key"), "AuthKey.p8") && after(n, "--key-id") == "KID" && after(n, "--issuer") == "ISS");
+        CHECK(rec.calls[1].args == (std::vector<std::string>{"stapler", "staple", pkgPath}));
+        // notarytool ends with 0 also when Apple rejects the package: the status decides, and nothing is stapled.
+        rec.calls.clear();
+        status = "Invalid";
+        Diagnostics dn;
+        CHECK(!s->notarize(pkgPath, dn));
+        CHECK(hasCode(dn, "KOMPOU0422"));
+        CHECK_EQ(rec.calls.size(), size_t(1));
+    }
+    {
+        // Ad hoc with codesign: "-" and no timestamp; a .pkg needs the installer identity.
+        Recorder rec;
+        Secrets secrets;
+        Diagnostics d;
+        auto s = signer(R"({"signer": "apple"})", rec, secrets, d);
+        CHECK(s != nullptr);
+        if (!s) return;
+        CHECK(s->adHoc());
+        SignContext ctx;
+        ctx.kind = Kind::MachO;
+        CHECK(s->sign({"bin/tool"}, ctx, d));
+        CHECK(rec.calls.back().args == (std::vector<std::string>{"--force", "--sign", "-", "--options", "runtime", "bin/tool"}));
+        ctx.kind = Kind::Pkg;
+        Diagnostics dp;
+        CHECK(!s->sign({"x.pkg"}, ctx, dp));
+        CHECK(hasCode(dp, "KOMPOU0403"));
+    }
+#ifndef __APPLE__
+    {
+        // Elsewhere the apple signer is refused when the tools are looked for.
+        Config c;
+        Diagnostics d;
+        CHECK(loadConfig(writeConfig("apple-here.json", R"({"signer": "apple"})"), c, d));
+        Secrets secrets;
+        SignerOptions o;
+        CHECK(makeSigner(c, secrets, o, d) == nullptr);
+        CHECK(hasMessage(d, "KOMPOU0407", "runs on macOS only"));
+    }
+#endif
+    {
+        // jsign cannot sign Mach-O files; the command signer cannot notarize.
+        setEnv("KOMPOU_T_PFX", "s3cr3t-value");
+        Recorder rec;
+        Secrets secrets;
+        Diagnostics d;
+        auto j = signer(R"({"signer": "jsign", "jsign": { "jar": "jsign.jar", "java": "java" },
+            "keystore": { "type": "pkcs12", "file": "a.pfx", "passwordEnv": "KOMPOU_T_PFX" }, "timestamp": "none"})",
+                        rec, secrets, d);
+        CHECK(j != nullptr);
+        if (!j) return;
+        SignContext ctx;
+        ctx.kind = Kind::MachO;
+        Diagnostics dj;
+        CHECK(!j->sign({"bin/tool"}, ctx, dj));
+        CHECK(hasCode(dj, "KOMPOU0421"));
+        CHECK(rec.calls.empty());
+        auto cmd = signer(R"({"signer": "command", "command": { "sign": ["tool", "{file}"] }, "timestamp": "none"})", rec, secrets, d);
+        CHECK(cmd != nullptr);
+        if (!cmd) return;
+        Diagnostics dn;
+        CHECK(!cmd->notarize("x.pkg", dn));
+        CHECK(hasCode(dn, "KOMPOU0421"));
+    }
+}
+
+#if KOMPOU_EXPERIMENTAL_MACOS
+/// Signs as far as the headers show what rcodesign with a certificate does: Mach-O files get a CMS signature,
+/// bundles CodeResources and signed executables, a .pkg a <signature> in its table of contents.
+struct FakeAppleSigner : Signer {
+    const char* name() const override { return "fake-apple"; }
+    std::vector<std::string> signedFiles;
+    bool sign(const std::vector<std::string>& files, const SignContext& ctx, Diagnostics&) override {
+        for (auto& f : files) {
+            signedFiles.push_back(f);
+            if (ctx.kind == Kind::MachO) write(fs::u8path(f), makeMachO(AppleSignature::Certificate, 'x'));
+            if (ctx.kind == Kind::Pkg) write(fs::u8path(f), makeXar(kSignedToc));
+            if (ctx.kind == Kind::Dmg) write(fs::u8path(f), makeDmg(AppleSignature::Certificate));
+            if (ctx.kind != Kind::Bundle) continue;
+            std::error_code ec;
+            for (auto& e : fs::directory_iterator(fs::u8path(f) / "Contents" / "MacOS", ec))
+                write(e.path(), makeMachO(AppleSignature::Certificate, 'x'));
+            write(fs::u8path(f) / "Contents" / "_CodeSignature" / "CodeResources", "<plist>signed</plist>");
+        }
+        return true;
+    }
+};
+
+const pkg::PayloadItem* item(const pkg::ComponentPackage& cp, const std::string& path) {
+    for (auto& i : cp.payload)
+        if (i.path == path) return &i;
+    return nullptr;
+}
+
+void test_mac_stage() {
+    using AS = AppleSignature;
+    auto base = g_work / "mac-src";
+    write(base / "payload/Synth.vst3/Contents/Info.plist", plist("Synth"));
+    write(base / "payload/Synth.vst3/Contents/MacOS/Synth", makeMachO(AS::AdHoc));  // the linker's signature
+    write(base / "payload/Synth.vst3/Contents/_CodeSignature/CodeResources", "<plist>ad hoc</plist>");
+    write(base / "payload/Synth.vst3/Contents/Resources/a.txt", "a");
+    write(base / "payload/Synth.vst3/Contents/Resources/b.txt", "b");
+    write(base / "payload/Vendor.component/Contents/Info.plist", plist("Vendor"));
+    write(base / "payload/Vendor.component/Contents/MacOS/Vendor", makeMachO(AS::Certificate));
+    write(base / "payload/Vendor.component/Contents/_CodeSignature/CodeResources", "<plist/>");
+    write(base / "payload/bin/tool", makeMachO(AS::None));
+    write(base / "payload/bin/tool-copy", makeMachO(AS::None));
+    write(base / "payload/readme.txt", "readme");
+
+    // Main: the VST3 (but b.txt, which is in Extras), the tools and the readme; Vendor: the component.
+    const std::string vst3 = "/Library/Audio/Plug-Ins/VST3/Synth.vst3";
+    const std::string component = "/Library/Audio/Plug-Ins/Components/Vendor.component";
+    auto add = [&](pkg::ComponentPackage& cp, const std::string& install, const std::string& src) {
+        auto source = (base / fs::u8path(src)).make_preferred().u8string();
+        cp.payload.push_back({"." + install, false, 0100644, 0, 0, source, uint64_t(fs::file_size(fs::u8path(source)))});
+    };
+    pkg::ComponentPackage main, extras, vendor;
+    main.identifier = "com.example.main";
+    main.fileName = "Main.pkg";
+    main.payload.push_back({".", true, 040755, 0, 0, {}, 0});
+    for (auto f : {"Contents/Info.plist", "Contents/MacOS/Synth", "Contents/_CodeSignature/CodeResources", "Contents/Resources/a.txt"})
+        add(main, vst3 + "/" + f, std::string("payload/Synth.vst3/") + f);
+    add(main, "/usr/local/bin/tool", "payload/bin/tool");
+    add(main, "/usr/local/bin/tool-copy", "payload/bin/tool-copy");
+    add(main, "/Library/Application Support/Synth/readme.txt", "payload/readme.txt");
+    extras.identifier = "com.example.extras";
+    extras.fileName = "Extras.pkg";
+    add(extras, vst3 + "/Contents/Resources/b.txt", "payload/Synth.vst3/Contents/Resources/b.txt");
+    vendor.identifier = "com.example.vendor";
+    vendor.fileName = "Vendor.pkg";
+    for (auto f : {"Contents/Info.plist", "Contents/MacOS/Vendor", "Contents/_CodeSignature/CodeResources"})
+        add(vendor, component + "/" + f, std::string("payload/Vendor.component/") + f);
+    pkg::Product product;
+    product.packages = {main, extras, vendor};
+
+    ir::Signing policy;  // alreadySigned: "skip"
+    Diagnostics d;
+    auto plan = makeMacPlan(product, base.u8string(), policy, d);
+    dump(d);
+    CHECK_EQ(d.count(Severity::Error), size_t(0));
+    auto bundle = entry(plan, "payload/Synth.vst3");
+    CHECK(bundle && bundle->kind == Kind::Bundle && bundle->action == Action::Sign);
+    CHECK(bundle && bundle->reason == "replaces its ad hoc signature");
+    CHECK(bundle && bundle->installPath == vst3 && bundle->bundleFiles.size() == 5);  // b.txt of Extras too
+    auto vendorEntry = entry(plan, "payload/Vendor.component");
+    CHECK(vendorEntry && vendorEntry->action == Action::Skip && vendorEntry->reason.find("already signed") != std::string::npos);
+    auto tool = entry(plan, "payload/bin/tool");
+    auto copy = entry(plan, "payload/bin/tool-copy");
+    CHECK(tool && tool->kind == Kind::MachO && tool->action == Action::Sign);
+    CHECK(copy && tool && copy->action == Action::Copy && copy->duplicateOf == tool->item.id);
+    auto readme = entry(plan, "payload/readme.txt");
+    CHECK(readme && readme->action == Action::Skip && readme->reason == "not a Mach-O file or bundle");
+    CHECK(!entry(plan, "payload/Synth.vst3/Contents/MacOS/Synth"));  // signed with its bundle
+
+    // alreadySigned: "replace" signs the vendor's bundle again, "append" cannot (KOMPOU0421); include of a file
+    // that is not code (KOMPOU0414); patterns that match nothing (KOMPOU0424).
+    ir::Signing replace;
+    replace.alreadySigned = "replace";
+    Diagnostics dr;
+    auto planR = makeMacPlan(product, base.u8string(), replace, dr);
+    auto vendorR = entry(planR, "payload/Vendor.component");
+    CHECK(vendorR && vendorR->action == Action::Sign && vendorR->replace);
+    ir::Signing append;
+    append.alreadySigned = "append";
+    Diagnostics da;
+    makeMacPlan(product, base.u8string(), append, da);
+    CHECK(hasCode(da, "KOMPOU0421"));
+    ir::Signing patterns;
+    patterns.include = {"payload/readme.txt"};
+    patterns.exclude = {"payload/Synth.vst3", "nothing/*"};
+    Diagnostics dpat;
+    auto planP = makeMacPlan(product, base.u8string(), patterns, dpat);
+    CHECK(hasCode(dpat, "KOMPOU0414"));
+    CHECK(hasMessage(dpat, "KOMPOU0424", "nothing/*"));
+    auto excluded = entry(planP, "payload/Synth.vst3");
+    CHECK(excluded && excluded->action == Action::Skip);
+
+    // Stage, sign, build from the signed copies.
+    ir::Package pkg;
+    pkg.baseDir = base.u8string();
+    pkg.product.name = "Synth";
+    pkg.product.version = "1.0.0";
+    auto dir = g_work / "mac-staging";
+    Stage st;
+    Diagnostics ds;
+    CHECK(prepareMacStage(pkg, product, dir.u8string(), false, st, ds));
+    dump(ds);
+    CHECK_EQ(st.target, std::string("pkg"));
+    CHECK(fs::is_regular_file(dir / kStageFile));
+    auto stagedBundle = entry(st.entries, "payload/Synth.vst3");
+    CHECK(stagedBundle && fs::is_regular_file(dir / fs::u8path(stagedBundle->staged) / "Contents/Resources/b.txt"));
+
+    auto unsignedProduct = product;
+    Diagnostics d0;
+    CHECK(!applyMacStage(unsignedProduct, base.u8string(), st, d0));
+    CHECK(hasCode(d0, "KOMPOU0419"));
+
+    Config c;
+    Diagnostics dc;
+    loadConfig(writeConfig("mac-fake.json", R"({"signer": "command", "command": { "sign": ["tool", "{file}"] }, "timestamp": "none"})"), c, dc);
+    Secrets secrets;
+    FakeAppleSigner fake;
+    std::vector<std::string> log;
+    Diagnostics dsign;
+    CHECK(signPayload(st, fake, c, secrets, dsign, [&](const std::string& l) { log.push_back(l); }));
+    dump(dsign);
+    CHECK_EQ(fake.signedFiles.size(), size_t(2));  // the bundle and the tool; the copy is copied
+    CHECK(anyContains(log, "1 bundle(s)"));
+    CHECK(st.payloadSigned && !st.adHoc);
+    CHECK(inspectMachO((base / "payload/bin/tool").u8string()).signature == AS::None);  // the input is not changed
+
+    Stage back;
+    Diagnostics db;
+    CHECK(readStage(dir.u8string(), back, db));
+    dump(db);
+    CHECK(back.target == "pkg" && back.payloadSigned);
+    auto backBundle = entry(back.entries, "payload/Synth.vst3");
+    CHECK(backBundle && backBundle->bundleFiles.size() == 5);
+    auto built = product;
+    Diagnostics dapply;
+    CHECK(applyMacStage(built, base.u8string(), back, dapply));
+    dump(dapply);
+    auto& m = built.packages[0];
+    auto toolItem = item(m, "./usr/local/bin/tool");
+    auto copyItem = item(m, "./usr/local/bin/tool-copy");
+    CHECK(toolItem && hasSignature(toolItem->source, Kind::MachO));
+    CHECK(copyItem && hasSignature(copyItem->source, Kind::MachO));
+    auto exe = item(m, "." + vst3 + "/Contents/MacOS/Synth");
+    CHECK(exe && hasSignature(exe->source, Kind::MachO));
+    auto resources = item(m, "." + vst3 + "/Contents/_CodeSignature/CodeResources");
+    CHECK(resources && read(resources->source) == "<plist>signed</plist>");
+    auto signatureDir = item(m, "." + vst3 + "/Contents/_CodeSignature");
+    CHECK(signatureDir && signatureDir->directory);
+    CHECK(!item(m, "." + vst3 + "/Contents/Resources/b.txt"));  // stays in Extras
+    auto readmeItem = item(m, "./Library/Application Support/Synth/readme.txt");
+    CHECK(readmeItem && readmeItem->source == product.packages[0].payload.back().source);
+    auto& x = built.packages[1];
+    CHECK_EQ(x.payload.size(), size_t(1));  // only its own file, from the signed folder
+    CHECK(!x.payload.empty() && x.payload[0].source != product.packages[1].payload[0].source && read(x.payload[0].source) == "b");
+    CHECK(built.packages[2].payload[1].source == product.packages[2].payload[1].source);  // the vendor's, skipped
+    for (size_t i = 1; i < m.payload.size(); ++i) CHECK(!pkg::payloadPathLess(m.payload[i].path, m.payload[i - 1].path));
+    CHECK(m.installKBytes > 0);
+
+    // A tool rebuilt after staging, a stage made for a .msi, a .pkg stage given to an .msi build: KOMPOU0418.
+    auto before = read((base / "payload/bin/tool").u8string());
+    write(base / "payload/bin/tool", makeMachO(AS::None, 'y'));
+    auto changed = product;
+    Diagnostics dch;
+    CHECK(!applyMacStage(changed, base.u8string(), back, dch));
+    CHECK(hasMessage(dch, "KOMPOU0418", "changed since it was staged"));
+    write(base / "payload/bin/tool", before);
+    Stage msi = back;
+    msi.target = "msi";
+    auto p2 = product;
+    Diagnostics dm;
+    CHECK(!applyMacStage(p2, base.u8string(), msi, dm));
+    CHECK(hasCode(dm, "KOMPOU0418"));
+    std::string caHost;
+    Diagnostics dw;
+    CHECK(!applyStage(pkg, back, caHost, dw));
+    CHECK(hasMessage(dw, "KOMPOU0418", "was made for a .pkg"));
+
+    // The .pkg: unsigned without the installer certificate, signed with it, then notarized.
+    auto pkgFile = write(g_work / "mac-out" / "plugin.pkg", makeXar("<xar><toc/></xar>"));
+    Config noInstaller;
+    noInstaller.signer = SignerType::Rcodesign;
+    Diagnostics dn;
+    CHECK(signMacPackage(pkgFile, fake, noInstaller, secrets, dn, [](const std::string&) {}));
+    CHECK(hasMessage(dn, "KOMPOU0423", "is not signed"));
+    CHECK(!pkgHasSignature(pkgFile));
+    CHECK(macPackageStep(&noInstaller, pkgFile).find("not signed") != std::string::npos);
+
+    Config withInstaller = noInstaller;
+    withInstaller.developerIdInstaller.present = true;
+    Diagnostics di;
+    CHECK(signMacPackage(pkgFile, fake, withInstaller, secrets, di, [](const std::string&) {}));
+    CHECK(pkgHasSignature(pkgFile));
+    CHECK(hasMessage(di, "KOMPOU0423", "signed but not notarized"));
+
+    NoOpSigner noop;
+    write(fs::u8path(pkgFile), makeXar("<xar><toc/></xar>"));
+    Diagnostics dnoop;
+    CHECK(!signMacPackage(pkgFile, noop, withInstaller, secrets, dnoop, [](const std::string&) {}));
+    CHECK(hasCode(dnoop, "KOMPOU0412"));
+
+    Config quill = withInstaller;
+    quill.signer = SignerType::Quill;
+    Diagnostics dq;
+    CHECK(!signMacPackage(pkgFile, fake, quill, secrets, dq, [](const std::string&) {}));
+    CHECK(hasCode(dq, "KOMPOU0421"));
+
+    // Notarization is the signer's (this one cannot: KOMPOU0421 from Signer::notarize).
+    Config notarized = withInstaller;
+    notarized.notarization.present = true;
+    Diagnostics dnot;
+    std::vector<std::string> notarizeLog;
+    CHECK(!signMacPackage(pkgFile, fake, notarized, secrets, dnot, [&](const std::string& l) { notarizeLog.push_back(l); }));
+    CHECK(hasMessage(dnot, "KOMPOU0421", "does not notarize"));
+    CHECK(anyContains(notarizeLog, "notarizing plugin.pkg"));
+    CHECK(macPackageStep(&notarized, pkgFile).find("then its notarization") != std::string::npos);
+    CHECK(macPackageStep(nullptr, pkgFile).find("(pkg)") != std::string::npos);
+
+    // A .pkg in a .dmg is signed and not notarized on its own.
+    write(fs::u8path(pkgFile), makeXar("<xar><toc/></xar>"));
+    Diagnostics dinner;
+    std::vector<std::string> innerLog;
+    CHECK(signMacPackage(pkgFile, fake, notarized, secrets, dinner, [&](const std::string& l) { innerLog.push_back(l); }, false));
+    CHECK(pkgHasSignature(pkgFile));
+    CHECK(dinner.items.empty());
+    CHECK(!anyContains(innerLog, "notarizing"));
+
+    // The .dmg: unsigned without the application certificate, signed with it, then notarized.
+    auto dmgFile = write(g_work / "mac-out" / "plugin.dmg", makeDmg(AS::None));
+    Diagnostics dmgNone;
+    CHECK(signDiskImage(dmgFile, fake, noInstaller, secrets, dmgNone, [](const std::string&) {}));
+    CHECK(hasMessage(dmgNone, "KOMPOU0423", "plugin.dmg is not signed"));
+    CHECK(dmgSignature(dmgFile) == AS::None);
+    Config withApplication = withInstaller;
+    withApplication.developerIdApplication.present = true;
+    Diagnostics dmgSigned;
+    CHECK(signDiskImage(dmgFile, fake, withApplication, secrets, dmgSigned, [](const std::string&) {}));
+    CHECK(dmgSignature(dmgFile) == AS::Certificate);
+    CHECK(hasMessage(dmgSigned, "KOMPOU0423", "signed but not notarized"));
+    write(fs::u8path(dmgFile), makeDmg(AS::None));
+    Diagnostics dmgNoop;
+    CHECK(!signDiskImage(dmgFile, noop, withApplication, secrets, dmgNoop, [](const std::string&) {}));
+    CHECK(hasCode(dmgNoop, "KOMPOU0412"));
+    Config dmgQuill = withApplication;
+    dmgQuill.signer = SignerType::Quill;
+    Diagnostics dmgQ;
+    CHECK(!signDiskImage(dmgFile, fake, dmgQuill, secrets, dmgQ, [](const std::string&) {}));
+    CHECK(hasCode(dmgQ, "KOMPOU0421"));
+    Config dmgNotarized = withApplication;
+    dmgNotarized.notarization.present = true;
+    Diagnostics dmgNot;
+    std::vector<std::string> dmgLog;
+    CHECK(!signDiskImage(dmgFile, fake, dmgNotarized, secrets, dmgNot, [&](const std::string& l) { dmgLog.push_back(l); }));
+    CHECK(hasMessage(dmgNot, "KOMPOU0421", "does not notarize"));
+    CHECK(anyContains(dmgLog, "notarizing plugin.dmg"));
+
+    // What --dry-run says of a .dmg build.
+    auto step = macPackageStep(&dmgNotarized, "Synth.pkg", "out/plugin.dmg");
+    CHECK(step.find("Synth.pkg (pkg)") != std::string::npos && step.find("out/plugin.dmg (dmg), then its notarization") != std::string::npos);
+    CHECK(step.find("(pkg), then its notarization") == std::string::npos);
+    CHECK(macPackageStep(&noInstaller, "Synth.pkg", "out/plugin.dmg").find("not signed (no developerIdApplication)") != std::string::npos);
+}
+#endif
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -997,6 +1927,13 @@ int main(int argc, char** argv) {
         {"environment_of_child", test_environment_of_child},
         {"stage", test_stage},
         {"cabinet_rows", test_cabinet_rows},
+        {"apple_detection", test_apple_detection},
+        {"apple_config", test_apple_config},
+        {"rcodesign_arguments", test_rcodesign_arguments},
+        {"quill_and_apple_arguments", test_quill_and_apple_arguments},
+#if KOMPOU_EXPERIMENTAL_MACOS
+        {"mac_stage", test_mac_stage},
+#endif
     };
     for (auto& [name, fn] : tests) {
         int before = g_failures;

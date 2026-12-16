@@ -134,6 +134,7 @@ names the missing secret or variable. Both Windows sets at once is an error too.
 | ----------- | ----------------- | ----- |
 | `signing-windows` | `build` of release-windows.yml (waits before the build) | `KOMPOU_AZURE_*` secrets and variables, or `KOMPOU_WINDOWS_*` |
 | `signing-macos` | `macos` of release-macos.yml (waits before the build, after `cahosts`) | `KOMPOU_MACOS_*`, `KOMPOU_NOTARY_*` |
+| | `sign` of macos-pkg.yml, a test of the macOS packages (waits after the checks; only when started from main) | also `KOMPOU_MACOS_INSTALLER_CERTIFICATE` and its `_PASSWORD`, the "Developer ID Installer" certificate |
 | `signing-linux` | `sign` of release-linux.yml (waits after the tests) | `KOMPOU_GPG_*` |
 
 ![Which job reads which secret and variable: the three signing environments, the repository variable, and the jobs and steps that read them](images/signing-references.svg)

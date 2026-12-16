@@ -289,6 +289,9 @@ bool evaluateDefinition(const Options& opt, std::string& json, Diagnostics& d) {
         ctx.registerFunction("__kompou_host_version", [](choc::javascript::ArgumentList) -> choc::value::Value {
             return choc::value::createString(KOMPOU_VERSION);
         });
+        ctx.registerFunction("__kompou_host_target", [target = opt.target](choc::javascript::ArgumentList) -> choc::value::Value {
+            return choc::value::createString(target);
+        });
         ctx.registerFunction("__kompou_host_warn", [&d](choc::javascript::ArgumentList args) -> choc::value::Value {
             d.warning(args.get<std::string>(0), args.get<std::string>(1), args.get<std::string>(2), args.get<std::string>(3));
             return {};

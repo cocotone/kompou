@@ -2,7 +2,8 @@
 
 From v1.0.0 on, Kompou follows semantic versioning. A minor or patch release (1.x) does not break a
 definition that builds with an earlier 1.x, and the packages that two 1.x versions build from the
-same definition upgrade each other. Breaking changes come only with a major version (2.0).
+same definition upgrade each other. Breaking changes come only with a major version (2.0). The
+[experimental](#experimental) parts are the exception.
 
 ## What stays compatible in 1.x
 
@@ -34,6 +35,25 @@ Not covered, and free to improve in a minor version:
 A package always contains its own copy of the custom action host, so a package built with one
 Kompou version never depends on another version at install time.
 
+## Experimental
+
+The macOS targets ([macos.md](macos.md)) are experimental, and the releases are built without them. The
+promises above do not cover these parts yet, and a minor version may change, rename or remove them:
+
+- in a definition: the `macos` section (`MacosSpec`, `MacPkgSpec`, `MacDmgSpec`), the folders of
+  `MacFolder`, and the values `"pkg"` and `"dmg"` of `target()`
+- on the command line: `--target pkg`, `--target dmg` and `kompou sign --stage pkg`, with their options and
+  output
+- in `signing.json`: the signers `rcodesign`, `quill` and `apple`, and the keys for Developer ID
+  certificates and notarization ([signing.md](signing.md#macos-packages))
+- the `.pkg` and `.dmg` files that a definition builds
+- the diagnostics of macOS packages: `KOMPOU1700`–`1799`, `KOMPOU4100`–`4199`, `KOMPOU0422` and
+  `KOMPOU0423`. Their meaning and severity may change; a retired code is still not reused.
+
+Every build reads the `macos` section, so a change to its keys can also stop the `.msi` build of a
+definition that has one. A definition that uses none of these parts is not affected. `target()` itself and
+its value `"msi"` are covered by the promises above.
+
 ## Deprecated
 
 Deprecated names keep building in 1.x, most of them with a warning that names the replacement.
@@ -52,7 +72,7 @@ For contributors:
 1. Only add: a new optional key, a new value of a union, a new function. Removing or renaming
    something, making a key required or a type narrower, or changing a default waits for 2.0;
    until then, add the new name and deprecate the old one (it keeps working, with a warning, and
-   is listed above).
+   is listed above). The [experimental](#experimental) parts may change in a minor version.
 2. Describe the key in [definition.md](definition.md) and use it in a definition that the tests
    build (ctest `definition.keys`).
 3. Update the frozen declarations: `node tools/api-surface.mjs --write` (`npm run api` checks them).

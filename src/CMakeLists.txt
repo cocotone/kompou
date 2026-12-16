@@ -26,10 +26,13 @@ add_library(kompou_lib STATIC
     msi/Inspect.cpp
     msi/Import.cpp
     pipeline/BuildPipeline.cpp
+    pkg/Check.cpp
+    pkg/Folders.cpp
     practice/Generate.cpp
     practice/Practices.cpp
     sign/Config.cpp
     sign/Detect.cpp
+    sign/DetectApple.cpp
     sign/Glob.cpp
     sign/Package.cpp
     sign/Plan.cpp
@@ -40,6 +43,30 @@ add_library(kompou_lib STATIC
 )
 target_include_directories(kompou_lib PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(kompou_lib PUBLIC kompou_quickjs choc msi cabinet version bcrypt ole32 shell32 windowscodecs)
+# The experimental macOS targets (KOMPOU_EXPERIMENTAL_MACOS, the root's CMakeLists.txt): the writers of .pkg and .dmg
+# files, the signing of their code (sign/MacStage), and what they need (miniz, SHA-1). pkg/Check and pkg/Folders,
+# which read definitions for macOS, are built either way.
+set(KOMPOU_MACOS_SOURCES
+    core/Sha1.cpp
+    core/Compress.cpp
+    pkg/Bom.cpp
+    pkg/Build.cpp
+    pkg/Cpio.cpp
+    pkg/Distribution.cpp
+    pkg/Lower.cpp
+    pkg/Xar.cpp
+    dmg/Build.cpp
+    dmg/DsStore.cpp
+    dmg/Hfs.cpp
+    dmg/Udif.cpp
+    sign/MacStage.cpp)
+if(KOMPOU_EXPERIMENTAL_MACOS)
+    target_sources(kompou_lib PRIVATE ${KOMPOU_MACOS_SOURCES})
+    target_link_libraries(kompou_lib PUBLIC kompou_miniz)
+    target_compile_definitions(kompou_lib PUBLIC KOMPOU_EXPERIMENTAL_MACOS=1)
+else()
+    target_compile_definitions(kompou_lib PUBLIC KOMPOU_EXPERIMENTAL_MACOS=0)
+endif()
 kompou_embed_text(kompou_lib kompou_runtime_js ${CMAKE_CURRENT_SOURCE_DIR}/frontend/runtime.js)
 kompou_embed_text(kompou_lib kompou_types_dts ${PROJECT_SOURCE_DIR}/types/msi.d.ts)
 

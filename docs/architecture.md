@@ -26,6 +26,22 @@ installer.ts ──esbuild──▶ CJS bundle ──QuickJS──▶ definition
                                                  package.msi ──▶ ICE (darice.cub)   src/msi/Validate.cpp
 ```
 
+For macOS (`--target pkg`, `--target dmg`, [macos.md](macos.md)) the same `ir::Package` goes to a
+second backend, which uses no API of the OS:
+
+```
+ir::Package ──▶ pkg::check (macOS folders, features → packages) ──▶ pkg::lower()   src/pkg/Check.cpp, Lower.cpp
+                                                      ▼
+                  Distribution · PackageInfo · Bom · cpio Payload · xar (miniz)    src/pkg
+                                                      ▼
+                                                 package.pkg
+                                                      │  --target dmg
+                                                      ▼
+                     HFS+ volume (the .pkg, .background, .DS_Store) · UDIF (UDZO)   src/dmg
+                                                      ▼
+                                                 package.dmg
+```
+
 | Directory | Contents |
 | --------- | -------- |
 | `src/core` | UTF-8/UTF-16 text, UUID v5/v4 (BCrypt SHA-1), diagnostics, process spawning |
@@ -33,6 +49,8 @@ installer.ts ──esbuild──▶ CJS bundle ──QuickJS──▶ definition
 | `src/ir` | the product model (`Model.h`) and JSON → model conversion with key checking |
 | `src/lint` | custom action lint rules |
 | `src/msi` | schema (generated from the Windows Installer `_Validation` table), in-memory tables, lowering, writer, cabinet, dump/snapshots, package comparison and upgrade checks (`Compare.cpp`), `kompou import` (`Import.cpp`), ICE runner, installer dialogs (`Ui.cpp`, texts in `UiStrings.cpp`), dialog preview (`Preview.cpp`) |
+| `src/pkg` | the macOS installer package: checks of a definition for macOS, lowering to component packages, the Distribution and PackageInfo XML, Bom, cpio and xar ([macos.md](macos.md)) |
+| `src/dmg` | the disk image: the HFS+ volume (TN1150), the `.DS_Store` of its Finder window, UDIF (UDZO) |
 | `src/cli` | `kompou` commands |
 | `cahost` | the custom action host DLL (0BSD) |
 | `extras` | PowerShell tools of the release zip: the Windows Sandbox E2E test ([extras/README.md](../extras/README.md)) |
@@ -49,6 +67,9 @@ later. MSI-only escape hatches (`tables`, `sequences`) live in `Package::msi`.
 - [choc](https://github.com/Tracktion/choc) (ISC), which includes QuickJS (MIT). It is fetched by
   CMake at a pinned commit. It is the source of QuickJS and also provides the engine wrapper and
   JSON code (see "Dependencies" under Design decisions).
+- [miniz](https://github.com/richgel999/miniz) (MIT): deflate, inflate and CRC-32 for the macOS
+  packages ([macos.md](macos.md)), fetched by CMake as a pinned release. SHA-1 (the checksums of a
+  `.pkg`) is Kompou's own code (`src/core/Sha1.cpp`), so it does not need an OS API on macOS and Linux.
 - esbuild is an external executable. It is not linked and is found at run time.
 - kompou-gui's code editor is [CodeMirror 6](https://codemirror.net/) (MIT), npm packages pinned by
   `package-lock.json` and bundled into `src/gui/web/codemirror.js` by `tools/bundle-codemirror.mjs`.
@@ -243,7 +264,7 @@ so they can be reviewed.
 
 ### Dependencies
 
-37. **choc is the only C++ dependency, and QuickJS comes from it.** QuickJS is not fetched
+37. **choc and miniz are the only C++ dependencies, and QuickJS comes from choc.** QuickJS is not fetched
     separately. `choc/javascript/choc_javascript_QuickJS.h` contains the QuickJS sources (version
     2021-03-27) in a single header, compiled as C++ inside a namespace and patched to build with
     MSVC, which upstream QuickJS does not support. `src/js/QuickJS.cpp` is the only translation
@@ -260,6 +281,13 @@ so they can be reviewed.
     `KOMPOU_CHOC_SHA256` in `cmake/Dependencies.cmake`. Removing choc would
     mean fetching an engine that builds with MSVC (quickjs-ng, for example), writing a C++ wrapper
     over its C API and replacing the JSON code. That is only worth doing to get a newer engine.
+
+    miniz (version 3.1.2, pinned by `KOMPOU_MINIZ_VERSION` and `KOMPOU_MINIZ_SHA256`) compresses
+    the parts of the macOS packages (zlib and gzip streams) and computes CRC-32. It is a single C
+    file, built as `kompou_miniz` without its archive, stdio and time APIs, and used only through
+    `src/core/Compress.h`. No API for zlib and gzip streams exists on Windows, macOS and Linux alike,
+    so a library is needed; miniz is small, has no dependencies and builds the same with MSVC, Clang
+    and GCC.
 
 ### Desktop app
 
@@ -301,7 +329,8 @@ so they can be reviewed.
 
 ## Out of scope
 
-Kompou builds one Windows Installer package (.msi) per product. These stay out of scope for
+Kompou builds one Windows Installer package (.msi) per product, and for macOS one installer package
+(.pkg) and the disk image that carries it (.dmg). These stay out of scope for
 v1.0.0; [cookbook.md](cookbook.md#what-kompou-does-not-build) lists what to do instead.
 
 - **Bundles / bootstrappers** (a setup.exe that installs prerequisites and chains packages). This is
@@ -319,6 +348,13 @@ v1.0.0; [cookbook.md](cookbook.md#what-kompou-does-not-build) lists what to do i
   language has to be tested through that path.
 - **Embedded UI handlers**: the dialog sets of `ui`, or a silent install.
 - **MSIX**: planned as a separate backend that shares the IR, after v1.0.0.
+
+The macOS installer package and disk image (`--target pkg`, `--target dmg`, [macos.md](macos.md))
+are a second backend on the same IR: `src/pkg` checks a definition for macOS and writes the product
+archive (xar, Bom, cpio and the Distribution XML, in plain C++ with miniz for deflate), and `src/dmg`
+writes the disk image (an HFS+ volume with the `.pkg` and a `.DS_Store`, compressed into UDIF), so that
+every platform builds the same bytes. Signing and notarization go through the macOS signers of
+`src/sign` (rcodesign, apple, quill).
 
 ## Limitations / future work
 

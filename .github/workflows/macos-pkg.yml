@@ -1,0 +1,353 @@
+name: macOS packages
+
+# The .pkg and .dmg files of `kompou build --target pkg|dmg` (docs/macos.md), checked by readers that are not
+# kompou's, mounted by hdiutil and installed by Apple's installer. Nothing here is part of kompou: the tools of
+# these jobs are run, not shipped. The macOS targets are experimental: both kompou builds here are configured
+# with -DKOMPOU_EXPERIMENTAL_MACOS=ON (the release builds are not).
+#
+# - windows: kompou.exe (x64) builds the packages of tests/macos/ci/build-pkgs.sh and runs the unit, macos.*
+#   and sign.* tests of macOS packages (bsdtar of Windows reads the packages back; sign.pkg-e2e signs one with
+#   rcodesign and throwaway certificates).
+# - linux: kompou of porting/ (linux-rust) builds the same packages; tests/macos/pkg-reader (apple-flat-package,
+#   MPL-2.0) reads the Distribution, the PackageInfo files and the Payloads, and the lsbom of stuckliste
+#   (stuckliste-cli, GPL-3.0, installed with cargo and run here only, its code neither copied nor linked nor
+#   shipped) lists the Boms, which must name what the Payloads hold (tests/macos/ci/check-boms.sh). 7-Zip
+#   (LGPL-2.1) tests the disk images and unpacks their volumes, and fsck.hfsplus of hfsprogs (APSL-2.0) checks
+#   the volumes (tests/macos/ci/check-dmgs.sh); both from Ubuntu, run here only. With
+#   rcodesign (apple-codesign 0.29.0, MPL-2.0, pinned by SHA-256) it builds the plug-in package signed
+#   (tests/macos/ci/sign-pkgs.sh) with throwaway self-signed certificates, and ad hoc. No secrets.
+# - macos: takes the packages of both jobs, which must be the same bytes (a fixed SOURCE_DATE_EPOCH); Apple's
+#   lsbom and pkgutil read them (check-boms.sh again) and installer installs them, for the whole computer and
+#   for the user (tests/macos/ci/install-check.sh): where the files go, their modes and owners, the choices,
+#   the scripts. /var/log/install.log is uploaded when it fails. hdiutil verifies and mounts the disk images,
+#   the Python packages ds_store and mac_alias (MIT, in a virtual environment) read their .DS_Store, and the
+#   .pkg installs from the volume (tests/macos/ci/dmg-check.sh). The signed packages: pkgutil
+#   --check-signature, spctl (Gatekeeper accepts only the notarized one), stapler, and codesign on the bundles
+#   they install, and on the signed disk image (tests/macos/ci/signature-check.sh).
+# - sign: only when started from main, after the jobs above and an approval: the same signed packages with the
+#   Developer ID certificates, notarized when the notary secrets are set. It builds no program: kompou, esbuild
+#   and rcodesign come from the linux job.
+# - macos-signed: signature-check.sh again, on the packages of sign.
+#
+# Secrets of the environment signing-macos, which the sign job names (docs/releasing.md):
+# KOMPOU_MACOS_CERTIFICATE, KOMPOU_MACOS_CERTIFICATE_PASSWORD (Developer ID Application, .p12 in base64),
+# KOMPOU_MACOS_INSTALLER_CERTIFICATE, KOMPOU_MACOS_INSTALLER_CERTIFICATE_PASSWORD (Developer ID Installer),
+# KOMPOU_NOTARY_KEY (App Store Connect API key, .p8 in base64), KOMPOU_NOTARY_KEY_ID, KOMPOU_NOTARY_ISSUER
+# (optional). They reach the one step that signs. Without the two certificates the job fails.
+#
+# Runs only when started by hand, as ci.yml: Actions tab -> macOS packages -> Run workflow, or
+# `gh workflow run macos-pkg.yml --ref <branch>`.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    name: windows / build the packages
+    runs-on: windows-latest
+    steps:
+      # The files of the packages are LF in every checkout (.gitattributes), so that Windows writes the bytes
+      # Linux writes.
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install esbuild
+        run: npm ci
+
+      # For sign.pkg-e2e: CMake finds it in %LOCALAPPDATA%\kompou-test-tools when it configures.
+      - name: rcodesign
+        shell: pwsh
+        run: |
+          $zip = Join-Path $env:RUNNER_TEMP "rcodesign.zip"
+          Invoke-WebRequest "https://github.com/indygreg/apple-platform-rs/releases/download/apple-codesign%2F0.29.0/apple-codesign-0.29.0-x86_64-pc-windows-msvc.zip" -OutFile $zip
+          $actual = (Get-FileHash -Algorithm SHA256 $zip).Hash
+          if ($actual -ne "54BB500E2DA7A8DE02FCAE0F331D1CAC6E6D7173B4281042FF9C528BA3159AAA") { throw "rcodesign.zip has SHA-256 $actual" }
+          Expand-Archive $zip -DestinationPath (Join-Path $env:RUNNER_TEMP "rcodesign") -Force
+          $tools = Join-Path $env:LOCALAPPDATA "kompou-test-tools\rcodesign"
+          New-Item -ItemType Directory -Force $tools | Out-Null
+          Copy-Item (Join-Path $env:RUNNER_TEMP "rcodesign\apple-codesign-0.29.0-x86_64-pc-windows-msvc\rcodesign.exe") $tools
+
+      - name: Configure
+        run: cmake --preset x64 -DKOMPOU_EXPERIMENTAL_MACOS=ON
+
+      - name: Build kompou and the unit tests
+        run: cmake --build build/x64 --config Release --target kompou kompou_unit_tests kompou_sign_tests -- -m
+
+      - name: Test (unit, macos.*, signing of macOS packages)
+        run: ctest --test-dir build/x64 -C Release -R "^(unit|macos\.|sign\.unit$|sign\.pkg-(dry-run|jsign|stage|unsigned-payload|e2e)$|sign\.dmg-dry-run$)" --output-on-failure
+
+      - name: Build the packages
+        shell: bash
+        run: sh tests/macos/ci/build-pkgs.sh build/x64/src/Release/kompou.exe build/pkgs
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: pkgs-windows
+          path: build/pkgs/
+
+  linux:
+    name: linux / build and read the packages
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+
+      # As porting.yml: the toolchain of porting/common/rust/rust-toolchain.toml for kompou. kompou-pkg-reader
+      # and stuckliste build with the runner's default toolchain.
+      - name: Rust toolchain
+        working-directory: porting/common/rust
+        run: |
+          rustup toolchain install "$(sed -n 's/^channel *= *"\(.*\)"/\1/p' rust-toolchain.toml)" --profile minimal
+          rustc --version
+          cargo --version
+
+      # GTK and WebKitGTK for kompou-gui, which the linux-rust entry builds too (porting.yml); bsdtar
+      # (libarchive) for check-boms.sh; 7-Zip and hfsprogs for check-dmgs.sh.
+      - name: GTK, WebKitGTK and bsdtar
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends libgtk-3-dev libwebkit2gtk-4.1-dev libarchive-tools 7zip hfsprogs
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install esbuild
+        run: npm ci
+
+      - name: Configure
+        run: cmake --preset linux-rust -S porting/linux/rust -DKOMPOU_PORTING_STRICT=ON -DKOMPOU_EXPERIMENTAL_MACOS=ON
+
+      - name: Build kompou
+        run: cmake --build build/linux-rust --parallel --target kompou
+
+      - name: Build the packages
+        run: sh tests/macos/ci/build-pkgs.sh build/linux-rust/kompou build/pkgs
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: pkgs-linux
+          path: build/pkgs/
+
+      - name: rcodesign
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/rcodesign.tar.gz" \
+            "https://github.com/indygreg/apple-platform-rs/releases/download/apple-codesign%2F0.29.0/apple-codesign-0.29.0-x86_64-unknown-linux-musl.tar.gz"
+          echo "dbe85cedd8ee4217b64e9a0e4c2aef92ab8bcaaa41f20bde99781ff02e600002  $RUNNER_TEMP/rcodesign.tar.gz" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/rcodesign"
+          tar -xzf "$RUNNER_TEMP/rcodesign.tar.gz" -C "$RUNNER_TEMP/rcodesign" --strip-components=1
+          "$RUNNER_TEMP/rcodesign/rcodesign" --version
+
+      # No secrets in this job: throwaway certificates. The job sign uses the Developer ID.
+      - name: Build the signed packages (throwaway certificates)
+        run: sh tests/macos/ci/sign-pkgs.sh build/linux-rust/kompou "$RUNNER_TEMP/rcodesign/rcodesign" build/signed
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: pkgs-signed
+          path: build/signed/
+
+      # For the job sign, which builds nothing and installs nothing. A tar: upload-artifact drops the executable bit.
+      # kompou takes the esbuild next to it.
+      - name: The programs of the job sign
+        run: |
+          mkdir -p build/sign-tools
+          cp build/linux-rust/kompou node_modules/@esbuild/linux-x64/bin/esbuild "$RUNNER_TEMP/rcodesign/rcodesign" build/sign-tools/
+          tar -cf build/sign-tools.tar -C build/sign-tools .
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: sign-tools
+          path: build/sign-tools.tar
+
+      # GPL-3.0: run in this job only. Pinned to the version the listings were compared with.
+      - name: lsbom of stuckliste
+        run: cargo install stuckliste-cli --version 0.4.3 --locked --root "$RUNNER_TEMP/stuckliste"
+
+      - name: Build kompou-pkg-reader
+        run: cargo build --release --locked --manifest-path tests/macos/pkg-reader/Cargo.toml --target-dir build/pkg-reader
+
+      - name: Read the packages and compare their Boms with their Payloads
+        run: |
+          for p in keys plugin per-user; do
+            build/pkg-reader/release/kompou-pkg-reader build/pkgs/$p.pkg build/listings/$p
+            sh tests/macos/ci/check-boms.sh "$RUNNER_TEMP/stuckliste/bin/lsbom" build/pkgs/$p.pkg build/listings/$p
+          done
+          # The signed package: the signature in the table of contents, CodeResources in the Payloads.
+          build/pkg-reader/release/kompou-pkg-reader build/signed/signed/plugin.pkg build/listings/signed-plugin
+          sh tests/macos/ci/check-boms.sh "$RUNNER_TEMP/stuckliste/bin/lsbom" build/signed/signed/plugin.pkg build/listings/signed-plugin
+
+      - name: Read the disk images
+        run: sh tests/macos/ci/check-dmgs.sh build/pkgs
+
+      # What the reader found (the parsed Distribution and PackageInfo files, the Payloads and the Boms as
+      # lsbom lists them), for the macOS job to compare with Apple's lsbom.
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: listings-linux
+          path: build/listings/
+          if-no-files-found: ignore
+
+  macos:
+    name: macos / read and install the packages
+    needs: [windows, linux]
+    runs-on: macos-latest
+    # The checks take a few minutes. A tool that waits for a user (a dialog that no one can answer on the
+    # runner) is stopped here, not at the six hours of GitHub's limit.
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v7
+        with:
+          name: pkgs-windows
+          path: pkgs/windows
+
+      - uses: actions/download-artifact@v7
+        with:
+          name: pkgs-linux
+          path: pkgs/linux
+
+      - uses: actions/download-artifact@v7
+        with:
+          name: listings-linux
+          path: listings
+
+      - uses: actions/download-artifact@v7
+        with:
+          name: pkgs-signed
+          path: pkgs/signed
+
+      - name: macOS version
+        run: sw_vers
+
+      # Windows and Linux wrote the same bytes, and they arrived whole.
+      - name: The same packages from Windows and Linux
+        run: |
+          (cd pkgs/windows && shasum -a 256 -c SHA256SUMS)
+          (cd pkgs/linux && shasum -a 256 -c SHA256SUMS)
+          diff pkgs/windows/SHA256SUMS pkgs/linux/SHA256SUMS
+
+      # Apple's pkgutil expands the packages, Payloads too, and Apple's lsbom lists the Boms of the Windows
+      # packages, which must be the Linux reader's listings of the Payloads.
+      - name: Apple's lsbom and pkgutil
+        if: success() || failure()
+        run: |
+          for p in keys plugin per-user; do
+            sh tests/macos/ci/check-boms.sh /usr/bin/lsbom pkgs/windows/$p.pkg listings/$p
+          done
+
+      - name: Install the packages of Windows
+        if: success() || failure()
+        run: sh tests/macos/ci/install-check.sh pkgs/windows
+
+      - name: Install the packages of Linux
+        if: success() || failure()
+        run: sh tests/macos/ci/install-check.sh pkgs/linux
+
+      - name: The disk images
+        if: success() || failure()
+        run: |
+          python3 -m venv "$RUNNER_TEMP/ds-store"
+          "$RUNNER_TEMP/ds-store/bin/pip" install --quiet ds_store==1.3.1 mac_alias==2.2.2
+          sh tests/macos/ci/dmg-check.sh pkgs/windows "$RUNNER_TEMP/ds-store/bin/python"
+
+      - name: The signatures
+        if: success() || failure()
+        run: sh tests/macos/ci/signature-check.sh pkgs/signed
+
+      - name: Copy the installer log
+        if: failure() || cancelled()
+        run: |
+          mkdir -p logs
+          sudo cp /var/log/install.log logs/
+          sudo chmod 644 logs/install.log
+
+      - uses: actions/upload-artifact@v7
+        if: failure() || cancelled()
+        with:
+          name: macos-install-log
+          path: logs/
+          if-no-files-found: ignore
+
+  # The Developer ID and notarization. Only when started by hand from main, and after an approval (the
+  # environment signing-macos, which holds the secrets). The jobs above do not wait for it.
+  sign:
+    name: sign / Developer ID
+    needs: macos
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    environment: signing-macos
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v7
+        with:
+          name: sign-tools
+          path: build
+
+      - name: Unpack the programs
+        run: mkdir -p build/sign-tools && tar -xf build/sign-tools.tar -C build/sign-tools
+
+      # The only step of this workflow with the signing secrets.
+      - name: Build the signed packages (Developer ID)
+        env:
+          KOMPOU_MACOS_CERTIFICATE: ${{ secrets.KOMPOU_MACOS_CERTIFICATE }}
+          KOMPOU_MACOS_CERTIFICATE_PASSWORD: ${{ secrets.KOMPOU_MACOS_CERTIFICATE_PASSWORD }}
+          KOMPOU_MACOS_INSTALLER_CERTIFICATE: ${{ secrets.KOMPOU_MACOS_INSTALLER_CERTIFICATE }}
+          KOMPOU_MACOS_INSTALLER_CERTIFICATE_PASSWORD: ${{ secrets.KOMPOU_MACOS_INSTALLER_CERTIFICATE_PASSWORD }}
+          KOMPOU_NOTARY_KEY: ${{ secrets.KOMPOU_NOTARY_KEY }}
+          KOMPOU_NOTARY_KEY_ID: ${{ secrets.KOMPOU_NOTARY_KEY_ID }}
+          KOMPOU_NOTARY_ISSUER: ${{ secrets.KOMPOU_NOTARY_ISSUER }}
+        run: sh tests/macos/ci/sign-pkgs.sh build/sign-tools/kompou "$PWD/build/sign-tools/rcodesign" build/signed
+
+      # sign-pkgs.sh falls back to throwaway certificates when a certificate is not set: an error here.
+      - name: Signed with the Developer ID
+        run: |
+          kind=$(cat build/signed/kind)
+          echo "$kind"
+          [ "$kind" != self-signed ] || { echo "::error::the environment signing-macos lacks KOMPOU_MACOS_CERTIFICATE or KOMPOU_MACOS_INSTALLER_CERTIFICATE"; exit 1; }
+          [ "$kind" = notarized ] || echo "::warning::not notarized: KOMPOU_NOTARY_KEY, KOMPOU_NOTARY_KEY_ID or KOMPOU_NOTARY_ISSUER is not set"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: pkgs-developer-id
+          path: build/signed/
+
+  macos-signed:
+    name: macos / the Developer ID signatures
+    needs: sign
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v7
+        with:
+          name: pkgs-developer-id
+          path: pkgs/signed
+
+      - name: The signatures
+        run: sh tests/macos/ci/signature-check.sh pkgs/signed
+
+      - name: Copy the installer log
+        if: failure() || cancelled()
+        run: |
+          mkdir -p logs
+          sudo cp /var/log/install.log logs/
+          sudo chmod 644 logs/install.log
+
+      - uses: actions/upload-artifact@v7
+        if: failure() || cancelled()
+        with:
+          name: macos-signed-install-log
+          path: logs/
+          if-no-files-found: ignore

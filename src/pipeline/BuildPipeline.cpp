@@ -16,11 +16,19 @@
 #include "sign/Package.h"
 #include "sign/Signer.h"
 #include "sign/Stage.h"
+#if KOMPOU_EXPERIMENTAL_MACOS
+#include "dmg/Build.h"
+#include "pkg/Build.h"
+#include "pkg/Check.h"
+#include "pkg/Lower.h"
+#include "sign/MacStage.h"
+#endif
 
 #include <choc/text/choc_JSON.h>
 
 #include <windows.h>
 
+#include <algorithm>
 #include <atomic>
 #include <cstdlib>
 #include <filesystem>
@@ -159,35 +167,45 @@ bool writeText(const std::string& path, const std::string& text) {
     return bool(f);
 }
 
-} // namespace
-
-BuildResult runBuild(const BuildRequest& request, Diagnostics& d, const Log& log) {
-    BuildResult result;
-    std::error_code ec;
-    auto entryPath = fs::absolute(fs::u8path(request.entry), ec);
-
+/// The definition evaluated for one culture: the IR and the request with "{culture}" resolved.
+struct Evaluated {
+    fs::path entryPath;
     frontend::Options fo;
+    BuildRequest req;
+    ir::Package pkg;
+};
+
+/// installer.ts -> definition JSON -> IR (+ culture, strings, custom action scripts, lint): the part of
+/// the pipeline that every target shares.
+bool evaluate(const BuildRequest& request, Diagnostics& d, const Log& log, BuildResult& result, Evaluated& ev) {
+    std::error_code ec;
+    ev.entryPath = fs::absolute(fs::u8path(request.entry), ec);
+    auto& entryPath = ev.entryPath;
+
+    auto& fo = ev.fo;
     fo.entry = entryPath.u8string();
     fo.esbuildPath = request.esbuildPath;
+    fo.target = targetName(request.target);
     std::string defJson;
-    if (!frontend::evaluateDefinition(fo, defJson, d)) return result;
+    if (!frontend::evaluateDefinition(fo, defJson, d)) return false;
 
     // The culture of this build and its strings file; loc("Id") texts are replaced in the
     // evaluated definition.
     ir::Culture culture;
-    if (!ir::resolveCulture(request.culture, defJson, culture, d)) return result;
+    if (!ir::resolveCulture(request.culture, defJson, culture, d)) return false;
     result.culture = culture.name;
     std::string stringsDir = request.stringsDir.empty()
                                  ? (entryPath.parent_path() / "strings").u8string()
                                  : fs::absolute(fs::u8path(request.stringsDir), ec).u8string();
     ir::StringFile strings;
-    if (!ir::loadStringFile(stringsDir, culture, strings, d)) return result;
+    if (!ir::loadStringFile(stringsDir, culture, strings, d)) return false;
     std::vector<ir::LocUse> locUses;
-    if (!ir::substituteLoc(defJson, culture, strings, stringsDir, locUses, d)) return result;
+    if (!ir::substituteLoc(defJson, culture, strings, stringsDir, locUses, d)) return false;
     if (culture.requested || !strings.path.empty())
         log("culture " + culture.name + (strings.path.empty() ? std::string() : " (" + strings.path + ")"));
 
-    BuildRequest req = request;
+    ev.req = request;
+    auto& req = ev.req;
     for (auto* p : {&req.outputPath, &req.dumpTablesPath, &req.dumpIrPath, &req.baselinePath})
         *p = replaceAll(*p, "{culture}", culture.name);
 
@@ -199,16 +217,162 @@ BuildResult runBuild(const BuildRequest& request, Diagnostics& d, const Log& log
         }
         if (!writeText(req.dumpIrPath, text)) {
             d.error("KOMPOU4007", "--dump-ir", "could not write " + req.dumpIrPath, "Check the --dump-ir path.");
-            return result;
+            return false;
         }
         log("wrote " + req.dumpIrPath);
     }
 
-    ir::Package pkg;
-    if (!ir::packageFromJson(defJson, entryPath.parent_path().u8string(), pkg, d)) return result;
+    auto& pkg = ev.pkg;
+    if (!ir::packageFromJson(defJson, entryPath.parent_path().u8string(), pkg, d)) return false;
     ir::applyCulture(pkg, culture, strings, locUses, d);
-    if (!frontend::bundleCustomActions(pkg, fo, d)) return result;
+    // Script custom actions run in Windows Installer only; for the other targets they are reported
+    // (pkg::check) and not compiled.
+    if (request.target == Target::Msi && !frontend::bundleCustomActions(pkg, fo, d)) return false;
     lint::run(pkg, d);
+    return true;
+}
+
+/// The default output: <entry name>.<extension of the target> next to the entry.
+std::string defaultOutput(const fs::path& entryPath, Target target) {
+    return (entryPath.parent_path() / (entryPath.stem().u8string() + "." + targetName(target))).u8string();
+}
+
+#if KOMPOU_EXPERIMENTAL_MACOS
+/// The macOS installer package (.pkg) or disk image (.dmg).
+void buildMacos(Evaluated& ev, BuildResult& result, Diagnostics& d, const Log& log) {
+    std::error_code ec;
+    auto& req = ev.req;
+    std::string out = fs::absolute(fs::u8path(req.outputPath.empty() ? defaultOutput(ev.entryPath, req.target) : req.outputPath), ec)
+                          .u8string();
+    pkg::Layout layout;
+    if (!pkg::check(ev.pkg, targetName(req.target), layout, d) || d.hasErrors()) return;
+    log("checked the definition for a ." + std::string(targetName(req.target)) + " (" + std::to_string(layout.components) +
+        " components, " + std::to_string(layout.files) + " files)");
+    auto time = pkg::packageTime();
+    if (!time) {
+        d.error("KOMPOU4104", "SOURCE_DATE_EPOCH", "SOURCE_DATE_EPOCH is not a number of seconds since 1970",
+                "Set it to the time of the release as seconds since 1970 (e.g. git log -1 --format=%ct), or unset it.");
+        return;
+    }
+    auto product = pkg::lower(ev.pkg, layout, d);
+    if (d.hasErrors()) return;
+
+    // Code signing (sign/MacStage.h): the bundles and Mach-O files, then the .pkg is built from the signed
+    // copies, then it is signed and notarized. A .dmg: the .pkg is built in the work folder and signed, then the
+    // disk image with it is written, signed and notarized.
+    static std::atomic<unsigned> counter{0};
+    auto work = fs::temp_directory_path() / ("kompou-pkg-" + std::to_string(GetCurrentProcessId()) + "-" + std::to_string(++counter));
+    struct Cleanup {
+        fs::path p;
+        ~Cleanup() {
+            std::error_code e;
+            fs::remove_all(p, e);
+        }
+    } cleanup{work};
+    const bool diskImage = req.target == Target::Dmg;
+    const std::string packageName = dmg::fileNameFor(ev.pkg.product.name) + ".pkg";
+    const std::string pkgOut = diskImage ? (work / "image" / fs::u8path(packageName)).u8string() : out;
+    sign::Config config;
+    sign::Secrets secrets;
+    std::unique_ptr<sign::Signer> signer;
+    sign::Stage stage;
+    bool staged = false;
+    if (!req.signingConfig.empty() && !req.stageOnly) {
+        if (!sign::loadConfig(req.signingConfig, config, d)) return;
+        if (!sign::isAppleSigner(config.signer) && config.signer != sign::SignerType::Command) {
+            d.error("KOMPOU0421", "signing.json.signer", std::string(sign::signerName(config.signer)) + " cannot sign a macOS package",
+                    "Use \"signer\": \"rcodesign\" (every platform) or \"apple\" (on a Mac) in the signing.json of the .pkg build;\n"
+                    "see docs/signing.md#macos-packages.");
+            return;
+        }
+        if (config.timestamp.none)
+            d.warning("KOMPOU0405", "signing.json.timestamp", "the signatures get no timestamp",
+                      "Without a timestamp a signature stops being valid when the certificate expires, and Apple does not\n"
+                      "notarize it. Use \"timestamp\": \"none\" for test builds only.");
+    }
+    auto makeSigner = [&] {
+        fs::create_directories(work, ec);
+        sign::SignerOptions so;
+        so.log = log;
+        so.workDir = work.u8string();
+        signer = sign::makeSigner(config, secrets, so, d);
+        return signer != nullptr;
+    };
+    if (!req.payloadDir.empty()) {
+        if (!sign::readStage(req.payloadDir, stage, d) || !sign::applyMacStage(product, ev.pkg.baseDir, stage, d)) return;
+        staged = true;
+        log("using the signed payload in " + stage.dir);
+        if (!req.signingConfig.empty() && !makeSigner()) return;
+    } else if (!req.signingConfig.empty() || req.stageOnly || req.dryRun) {
+        std::string dir = req.stagingDir.empty() ? (work / "staging").u8string() : req.stagingDir;
+        if (!sign::prepareMacStage(ev.pkg, product, dir, req.dryRun, stage, d)) return;
+        sign::logPlan(stage, log);
+        if (req.dryRun) {
+            log("  " + sign::macPackageStep(req.signingConfig.empty() ? nullptr : &config, diskImage ? packageName : out,
+                                            diskImage ? out : std::string()));
+            return;
+        }
+        if (req.stageOnly) {
+            log("staged the payload in " + stage.dir + "; next: kompou sign --stage payload \"" + stage.dir + "\" --signing <signing.json>");
+            return;
+        }
+        if (!makeSigner()) return;
+        bool code = std::any_of(stage.entries.begin(), stage.entries.end(), [](auto& e) { return e.action != sign::Action::Skip; });
+        if (code && signer->adHoc())
+            d.warning("KOMPOU0423", "signing.json.developerIdApplication", "the code of the package is signed ad hoc",
+                      "An ad hoc signature has no certificate: Gatekeeper does not accept it in a downloaded package. Add\n"
+                      "\"developerIdApplication\" to signing.json for a release.");
+        if (!sign::signPayload(stage, *signer, config, secrets, d, log)) return;
+        if (!sign::applyMacStage(product, ev.pkg.baseDir, stage, d)) return;
+        staged = true;
+    }
+
+    if (diskImage) fs::create_directories(fs::u8path(pkgOut).parent_path(), ec);
+    if (!pkg::build(product, pkgOut, *time, d)) return;
+    std::string built = "(" + std::to_string(product.packages.size()) + " packages, " + std::to_string(layout.files) + " files)";
+    if (!diskImage) {
+        result.built = true;
+        result.outputPath = out;
+        result.components = layout.components;
+        result.files = layout.files;
+        log("built " + out + " " + built);
+        if (signer)
+            sign::signMacPackage(out, *signer, config, secrets, d, log);
+        else if (staged)
+            log("next: kompou sign --stage pkg \"" + out + "\" --signing <signing.json>");
+        return;
+    }
+
+    // The disk image: the .pkg (signed; the notarization of the .dmg covers it), then the .dmg itself.
+    log("built " + packageName + " " + built);
+    if (signer && (!sign::signMacPackage(pkgOut, *signer, config, secrets, d, log, false) || d.hasErrors())) return;
+    const auto& m = ev.pkg.macos.dmg;
+    dmg::DiskImage image;
+    image.volumeName = m.volumeName.empty() ? ev.pkg.product.name : m.volumeName;
+    image.packagePath = pkgOut;
+    image.packageName = packageName;
+    image.background = m.background;
+    image.windowWidth = m.windowWidth;
+    image.windowHeight = m.windowHeight;
+    image.iconSize = m.iconSize;
+    image.time = *time;
+    if (!dmg::build(image, out, (work / "volume").u8string(), d)) return;
+    result.built = true;
+    result.outputPath = out;
+    result.components = layout.components;
+    result.files = layout.files;
+    log("built " + out + " (the volume \"" + image.volumeName + "\" with " + packageName + ")");
+    if (signer) sign::signDiskImage(out, *signer, config, secrets, d, log);
+    else if (staged) log("the package in " + out + " is not signed: build with --signing <signing.json> to sign it and the disk image");
+}
+#endif
+
+/// The Windows Installer package (.msi): lowering, cabinets, signing, upgrade and ICE checks.
+void buildWindowsInstaller(Evaluated& ev, BuildResult& result, Diagnostics& d, const Log& log) {
+    std::error_code ec;
+    auto& entryPath = ev.entryPath;
+    auto& req = ev.req;
+    auto& pkg = ev.pkg;
 
     // A private work folder per build (the GUI can build several times in one process).
     static std::atomic<unsigned> counter{0};
@@ -224,7 +388,7 @@ BuildResult runBuild(const BuildRequest& request, Diagnostics& d, const Log& log
     } cleanup{work};
 
     msi::BuildOptions bo;
-    std::string defaultOut = (entryPath.parent_path() / (entryPath.stem().u8string() + ".msi")).u8string();
+    std::string defaultOut = defaultOutput(entryPath, Target::Msi);
     bo.outputPath = fs::absolute(fs::u8path(req.outputPath.empty() ? defaultOut : req.outputPath), ec).u8string();
     bo.dumpTablesPath = req.dumpTablesPath;
 
@@ -241,12 +405,12 @@ BuildResult runBuild(const BuildRequest& request, Diagnostics& d, const Log& log
             if (ec) {
                 d.error("KOMPOU0211", "customActions", "could not copy the CA host DLL: " + ec.message(),
                         "Check the --cahost path and the temp folder.");
-                return result;
+                return;
             }
             fs::permissions(copy, fs::perms::owner_write, fs::perm_options::add, ec);  // a read-only --cahost
             caHost = copy.u8string();
-            if (!embedDeferredScripts(pkg, copy, d)) return result;
-            if (!embedNativeSettings(pkg, copy, d)) return result;
+            if (!embedDeferredScripts(pkg, copy, d)) return;
+            if (!embedNativeSettings(pkg, copy, d)) return;
         }
     }
 
@@ -258,7 +422,13 @@ BuildResult runBuild(const BuildRequest& request, Diagnostics& d, const Log& log
     sign::Stage stage;
     bool staged = false, cabinetsSigned = false;
     if (!req.signingConfig.empty() && !req.stageOnly) {
-        if (!sign::loadConfig(req.signingConfig, config, d)) return result;
+        if (!sign::loadConfig(req.signingConfig, config, d)) return;
+        if (sign::isAppleSigner(config.signer)) {
+            d.error("KOMPOU0421", "signing.json.signer", std::string(sign::signerName(config.signer)) + " cannot sign a Windows Installer package",
+                    "Use \"signer\": \"jsign\", \"signtool\" or \"command\" in the signing.json of the .msi build\n"
+                    "(rcodesign, quill and apple sign macOS packages: --target pkg).");
+            return;
+        }
         if (config.timestamp.none)
             d.warning("KOMPOU0405", "signing.json.timestamp", "the signatures get no timestamp",
                       "Without a timestamp a signature stops being valid when the certificate expires. Use \"timestamp\": \"none\"\n"
@@ -272,13 +442,13 @@ BuildResult runBuild(const BuildRequest& request, Diagnostics& d, const Log& log
         return signer != nullptr;
     };
     if (!req.payloadDir.empty()) {
-        if (!sign::readStage(req.payloadDir, stage, d) || !sign::applyStage(pkg, stage, caHost, d)) return result;
+        if (!sign::readStage(req.payloadDir, stage, d) || !sign::applyStage(pkg, stage, caHost, d)) return;
         staged = true;
         log("using the signed payload in " + stage.dir);
-        if (!req.signingConfig.empty() && !makeSigner()) return result;
+        if (!req.signingConfig.empty() && !makeSigner()) return;
     } else if (!req.signingConfig.empty() || req.stageOnly || req.dryRun) {
         // Errors of the definition first: nothing is signed (or staged for signing) for a package that cannot be built.
-        if (d.hasErrors()) return result;
+        if (d.hasErrors()) return;
         {
             Diagnostics check;
             msi::LowerOptions lo;
@@ -290,24 +460,24 @@ BuildResult runBuild(const BuildRequest& request, Diagnostics& d, const Log& log
             if (!lowered || check.hasErrors()) {
                 for (auto& x : check.items)
                     if (x.severity == Severity::Error) d.add(x);
-                return result;
+                return;
             }
         }
         std::string dir = req.stagingDir.empty() ? (work / "staging").u8string() : req.stagingDir;
-        if (!sign::prepareStage(pkg, caHost, dir, req.dryRun, stage, d)) return result;
+        if (!sign::prepareStage(pkg, caHost, dir, req.dryRun, stage, d)) return;
         sign::logPlan(stage, log);
         if (req.dryRun) {
             log(std::string("  then: ") + (pkg.media.layout == "external" ? "the external cabinets, then " : "") + "the package " +
                 bo.outputPath + " (msi)");
-            return result;
+            return;
         }
         if (req.stageOnly) {
             log("staged the payload in " + stage.dir + "; next: kompou sign --stage payload \"" + stage.dir + "\" --signing <signing.json>");
-            return result;
+            return;
         }
-        if (!makeSigner()) return result;
-        if (!sign::signPayload(stage, *signer, config, secrets, d, log)) return result;
-        if (!sign::applyStage(pkg, stage, caHost, d)) return result;
+        if (!makeSigner()) return;
+        if (!sign::signPayload(stage, *signer, config, secrets, d, log)) return;
+        if (!sign::applyStage(pkg, stage, caHost, d)) return;
         staged = true;
     }
     if (signer)
@@ -319,7 +489,7 @@ BuildResult runBuild(const BuildRequest& request, Diagnostics& d, const Log& log
     bo.caHostDll = caHost;
     std::vector<std::string> extra;
     bo.extraOutputs = &extra;
-    if (!msi::buildMsi(pkg, bo, d)) return result;
+    if (!msi::buildMsi(pkg, bo, d)) return;
 
     result.built = true;
     result.outputPath = bo.outputPath;
@@ -382,6 +552,37 @@ BuildResult runBuild(const BuildRequest& request, Diagnostics& d, const Log& log
         sign::signPackage(bo.outputPath, staged ? &stage : nullptr, stage.policy, *signer, config, secrets, cabinetsSigned, d, log);
     else if (staged && !d.hasErrors())
         log("next: kompou sign --stage msi \"" + bo.outputPath + "\" --payload \"" + stage.dir + "\" --signing <signing.json>");
+}
+
+} // namespace
+
+const char* targetName(Target t) { return t == Target::Pkg ? "pkg" : t == Target::Dmg ? "dmg" : "msi"; }
+
+std::optional<Target> parseTarget(const std::string& name) {
+    if (name == "msi") return Target::Msi;
+    if (name == "pkg") return Target::Pkg;
+    if (name == "dmg") return Target::Dmg;
+    return std::nullopt;
+}
+
+void refuseMacosTargets(const std::string& what, Diagnostics& d) {
+    d.error("KOMPOU0005", what, what + " needs the macOS targets, which are experimental: this kompou is built without them",
+            "Build kompou with the CMake option -DKOMPOU_EXPERIMENTAL_MACOS=ON for .pkg and .dmg files (docs/macos.md).\n"
+            "Releases are built without it.");
+}
+
+BuildResult runBuild(const BuildRequest& request, Diagnostics& d, const Log& log) {
+    BuildResult result;
+    if (request.target != Target::Msi && !kMacosTargets) {
+        refuseMacosTargets(std::string("--target ") + targetName(request.target), d);
+        return result;
+    }
+    Evaluated ev;
+    if (!evaluate(request, d, log, result, ev)) return result;
+    if (request.target == Target::Msi) buildWindowsInstaller(ev, result, d, log);
+#if KOMPOU_EXPERIMENTAL_MACOS
+    else buildMacos(ev, result, d, log);
+#endif
     return result;
 }
 

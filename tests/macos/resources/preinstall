@@ -1,0 +1,6 @@
+#!/bin/sh
+# Runs before the files of the Kompou macOS key test are installed. It leaves a note for the macOS job of
+# .github/workflows/macos-pkg.yml, which checks that it ran before hello.txt was there ($3: the volume).
+if [ -e "$3/Library/Application Support/Keys macOS/hello.txt" ]; then state=present; else state=absent; fi
+echo "preinstall hello.txt $state" > /private/tmp/kompou-keys-scripts.txt
+exit 0

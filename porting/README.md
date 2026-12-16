@@ -196,8 +196,8 @@ cmake --build build/macos-rust --target kompou_third_party
 
 - configure のときに common/cmake/ThirdParty.cmake が build/<プリセット>/third-party/manifest.json（何が入っているか、
   版・ハッシュ・ライセンス文をどこから取るか）を書き、common/tools/third-party.mjs がそれを読む。
-- 入るもの: kompou（ルートの LICENSE）、choc と QuickJS（ルートの third_party/licenses と cmake/Dependencies.cmake の
-  固定）。kompou-gui を `--binary` に渡したときは、そのコードエディターの CodeMirror の npm パッケージ（ルートの
+- 入るもの: kompou（ルートの LICENSE）、choc と QuickJS、KOMPOU_EXPERIMENTAL_MACOS のビルドでは miniz（ルートの third_party/licenses と cmake/Dependencies.cmake の
+  固定）と src/dmg の Unicode のデータ（third_party/licenses/Unicode.txt）。kompou-gui を `--binary` に渡したときは、そのコードエディターの CodeMirror の npm パッケージ（ルートの
   tools/codemirror-packages.mjs が src/gui/web/codemirror.js の一覧と package-lock.json から挙げる。ライセンス文は
   third_party/licenses/CodeMirror.txt）。rust の入口では、ターゲットごとの `cargo metadata --filter-platform` からリンクされる crate（normal の依存
   だけ）を、各 crate のライセンスのファイルと Cargo.lock のチェックサムとともに入れる。msi crate は固定したコミットと
@@ -258,7 +258,8 @@ docs/platforms.md に英語で書いています（ここを変えたら、そ�
   文字があると、Windows と同じく KOMPOU3001 で止まる（下の「rust バックエンドの範囲」「gnome バックエンドの範囲」）。
 - **`inspect` のシステムの情報**（互換層の System.cpp）: 動いている OS ではなく、ターゲット環境の
   プロファイルから答える。`--target <名前>`（`--target=<名前>` も。どの位置でもよく、main がルートに渡す前に
-  取り除く）で選び、既定は `win11-x64`。プロファイルは `win11-x64` と `win11-arm64` で、どちらも Windows 11
+  取り除く。ルートの `kompou build` と `kompou stage` のターゲット `msi`・`pkg`・`dmg` は取り除かずに渡す）で
+  選び、既定は `win11-x64`。プロファイルは `win11-x64` と `win11-arm64` で、どちらも Windows 11
   （10.0.26100、ワークステーション）、言語 0x0409（en-US）、ユーザー名 `User`、コンピューター名はプロファイルの
   名前の大文字（`WIN11-X64` など。レポートを見てどのプロファイルで解いたかわかるように）。既知のフォルダー
   （`ProgramFilesFolder`・`SystemFolder`・`AppDataFolder` など）は common/data/known-folders.tsv（Windows で

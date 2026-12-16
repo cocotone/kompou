@@ -11,15 +11,17 @@
 | [custom-actions.md](custom-actions.md) | JavaScript/TypeScript custom actions |
 | [cli.md](cli.md) | `kompou` commands and options |
 | [signing.md](signing.md) | code signing: what is signed and in which order, signing.json, secrets, timestamps, signing in CI |
+| [signing-agents.md](signing-agents.md) | code signing with a coding agent: secrets, pinned tool versions, what to confirm with the user before signing or notarizing, checking the result |
 | [migration.md](migration.md) | moving a product built with another tool to Kompou (`kompou import`), without breaking upgrades |
 | [gui.md](gui.md) | `kompou-gui`: the Editor (edit and build) and the Previewer (what a package does to the system); the Examples menu and the Practices dialog |
-| [practices.md](practices.md) | practices: how a kind of product is installed, with sources; `installer.ts` from a practice (`kompou init --practice`, **New installer…**); audio plug-ins; your own practices |
+| [practices.md](practices.md) | practices: how a kind of product is installed, with sources; `installer.ts` from a practice (`kompou init --practice`, **New installer…**); audio plug-ins for Windows and macOS; your own practices |
 | [diagnostics.md](diagnostics.md) | error codes, ICE validation policy, custom action lint rules |
 | [compatibility.md](compatibility.md) | what stays compatible in 1.x, deprecated names, how the API may change |
 | [security.md](security.md) | the security model: custom actions and native actions as LocalSystem, signing, license texts, pinned dependencies and the SBOM |
 | [architecture.md](architecture.md) | how it works, design decisions, limitations |
 | [build.md](build.md) | build and user environments, presets, release files (x64, x86, ARM64) |
 | [releasing.md](releasing.md) | how Kompou is released: the release workflows, and the signing secrets for Windows, macOS and Linux |
+| [macos.md](macos.md) | macOS installer packages and disk images from the same definition: `--target pkg`/`dmg`, `target()`, the `macos` section, macOS folders, what a `.pkg` cannot install, what is inside a `.pkg` and a `.dmg`, how they are checked |
 | [platforms.md](platforms.md) | Kompou on macOS and Linux: packages, what differs from Windows, building from source |
 | [samples/](samples/) | short buildable samples |
 | [llms.txt](llms.txt) | compact overview for AI assistants and tools |
@@ -37,7 +39,7 @@ The API itself is documented in [types/msi.d.ts](../types/msi.d.ts).
 | - | - |
 | [getting-started.svg](images/getting-started.svg) | the first package, step by step |
 | [commands.svg](images/commands.svg) | the `kompou` commands and what each one reads and writes |
-| [pipeline.svg](images/pipeline.svg) | how `kompou build` turns installer.ts into a package |
+| [pipeline.svg](images/pipeline.svg) | how `kompou build` turns installer.ts into a package: a `.msi`, or a `.pkg` and a `.dmg` for macOS |
 | [definition-to-tables.svg](images/definition-to-tables.svg) | which definition key writes which table |
 | [sequences.svg](images/sequences.svg) | what runs when during an installation |
 | [custom-actions.svg](images/custom-actions.svg) | how a script custom action is packaged and run |

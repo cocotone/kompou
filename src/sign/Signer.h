@@ -22,6 +22,21 @@
 //               {env:NAME}      the value of an environment variable (masked in the output)
 //             With {timestampUrl} in the sign command, the whole command is retried with the next
 //             server; a separate "timestamp" command avoids repeating the signing.
+//
+// For macOS packages (Mach-O files, bundles, the .pkg; docs/signing.md#macos-packages):
+//
+//   rcodesign  rcodesign (apple-codesign, pinned at 0.29.0 in CI) on every platform: Mach-O files and
+//              bundles with the Developer ID Application certificate and the hardened runtime, the .pkg with
+//              the Developer ID Installer certificate; notarization with an App Store Connect API key
+//              (notary-submit --staple). rcodesign reads the .p12 password only from its command line or a
+//              file: Kompou writes it into a file that only the user can read, in a folder of its own, and
+//              removes it when the run ends.
+//   quill      quill (anchore/quill): Mach-O files only, not bundles and not the .pkg (KOMPOU0421). The .p12
+//              and its password reach it through its environment (QUILL_SIGN_P12, QUILL_SIGN_PASSWORD).
+//   apple      codesign, productsign and notarytool/stapler of Xcode, on a Mac, with identities from a
+//              keychain. Bundles are signed from the inside out: the Mach-O files and nested bundles first.
+//
+// Without developerIdApplication, Mach-O files and bundles are signed ad hoc (digests only).
 #pragma once
 
 #include "core/Diagnostics.h"
@@ -61,7 +76,17 @@ public:
     virtual const char* name() const = 0;
     /// Signs `files` (all of one kind) in place. Returns false with diagnostics when it failed.
     virtual bool sign(const std::vector<std::string>& files, const SignContext& ctx, Diagnostics& d) = 0;
+    /// True when Mach-O files and bundles are signed ad hoc (Apple's signers without developerIdApplication).
+    virtual bool adHoc() const { return false; }
+    /// Notarizes a signed .pkg or .dmg: submits it to Apple, waits for the result and staples the ticket to it.
+    /// Fails with KOMPOU0422 (KOMPOU0421 for a signer that cannot notarize).
+    virtual bool notarize(const std::string& file, Diagnostics& d);
 };
+
+/// Why the signer of `config` cannot sign files of this kind (KOMPOU0421), or "" when it can: jsign and
+/// signtool sign Windows files, rcodesign and apple macOS code and packages, quill Mach-O files; the command
+/// signer takes every kind.
+std::string unsupportedKind(const Config& config, Kind kind);
 
 struct SignerOptions {
     Runner runner;                       // default: runProcess

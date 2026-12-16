@@ -86,6 +86,10 @@ Key facts for writing definitions:
   ...Env: "VARIABLE_NAME" }, timestamp: { urls: [...] } | "none" }`; secrets only as environment variable names.
   Order: payload copies (PE files, .ps1/.psm1/.psd1/.vbs/.wsf, CA host) -> external cabinets -> package, then checks
   (KOMPOU0412 when anything stays unsigned). CI split: `kompou stage`, `kompou sign --stage payload|msi`.
+  As an agent (signing-agents.md): never read, print or commit key files, `.p8` files or the variables; run
+  `--dry-run` (reads no secret, starts no tool) and get the user's approval before signing with a real certificate
+  or notarizing; pin the tools (jsign 7.6, rcodesign 0.29.0, with SHA-256); report Kompou's diagnostics and the
+  platform's checks (`signtool verify`, `pkgutil --check-signature`, `spctl`), not your own conclusion.
 - `product.platform: "x86"|"arm64"` builds 32-bit / ARM64 packages; script custom actions use the matching host DLL.
 - Dialogs: `ui: { dialogs: "simple"|"folder"|"features"|"setupType"|"scope", license?: "LICENSE.rtf"|"LICENSE.txt",
   installDirectory?: "INSTALLFOLDER", launch?: { file: "<FileId>" }, strings?: { WelcomeTitle: "..." } }`.
@@ -112,6 +116,8 @@ Key facts for writing definitions:
   its source. `kompou practices` lists them; `kompou init <dir> --practice audio-plugin --set vendor=... --set plugin=...
   --set formats=vst3,clap,aax,lv2 --set scope=perMachine|perUser [--set aaxFolder=...]` writes installer.ts (VST3/CLAP/
   AAX/LV2 audio plug-ins; Audio Unit is macOS-only). Missing answers: exit 2 and a list of the parameters.
+  `--practice audio-plugin-macos --set identifier=com.example.plugin [--set formats=vst3,au,clap,aax,lv2]` writes one for
+  `kompou build --target pkg|dmg` (MacVST3Folder, MacComponentsFolder, ...; aaxFolder as a macOS path).
 - Test: `msiexec /i app.msi /l*v install.log` and `msiexec /x app.msi`. In a clean, disposable Windows
   (Windows 11 Pro/Enterprise/Education with Windows Sandbox): `extras\sandbox-e2e\try-sandbox-e2e.bat app.msi`
   from the release zip installs it, checks what inspect says it installs, uninstalls it and lists leftovers;
@@ -136,6 +142,7 @@ Key facts for writing definitions:
 - [Custom actions](custom-actions.md): script actions, the session API, execution modes and generated rows
 - [CLI](cli.md): build (signing, baseline), stage, sign, strings, validate, dump, diff, preview, inspect, import, init (also from a practice), practices and guid
 - [Code signing](signing.md): what is signed and in which order, signing.json (jsign, signtool, commands; PFX, Azure Artifact Signing, SSL.com eSigner), secrets, timestamps, CI
+- [Code signing with a coding agent](signing-agents.md): secrets stay in environment variables and CI secrets; pinned tool versions and hashes; `--dry-run` and the user's approval before real certificates or notarization; checking with Kompou's diagnostics (KOMPOU0412, 0413, 0422, 0423) and pkgutil/spctl/signtool; the tools' licenses; macOS targets only with KOMPOU_EXPERIMENTAL_MACOS
 - [Migration](migration.md): move a product built with another tool to Kompou without breaking upgrades
 - [Desktop app](gui.md): kompou-gui Editor and Previewer, the Examples menu and the Practices dialog
 - [Practices](practices.md): how a kind of product is installed, with sources; installer.ts from a practice (`kompou init --practice`); audio plug-ins; your own practices
@@ -146,6 +153,7 @@ Key facts for writing definitions:
 - [Architecture](architecture.md): pipeline and design decisions
 - [Building](build.md): build and user environments, presets, release files (win-x64, win-x86, win-arm64 zips)
 - [Releasing](releasing.md): the release workflows (release.yml, release-windows/macos/linux.yml) and their signing secrets
+- [macOS packages](macos.md): `kompou build --target pkg|dmg` and `target()`; `macos.pkg` (identifier, version, hostArchitectures, minimumSystemVersion, welcome/readme/license/conclusion, background, preinstall/postinstall, installLocations) and `macos.dmg`; Mac... folders (MacApplicationsFolder, MacVST3Folder, ...); Windows-only declarations are errors (KOMPOU1705); --target pkg writes a product archive, --target dmg a disk image (UDZO, HFSX volume) with the .pkg, its picture and Finder window (.DS_Store); --signing signs code, .pkg and .dmg and notarizes (signing.md); SOURCE_DATE_EPOCH for reproducible bytes; KOMPOU4100-4199
 - [macOS and Linux](platforms.md): the packages for macOS and Linux, and what differs there (no ICE validation, no LZX, `/` in paths, `inspect --target`)
 - [Sandbox E2E test](../extras/sandbox-e2e/README.md): install, check, uninstall and find leftovers in Windows Sandbox; scenarios and results
 - [VC++ runtime tools](../extras/vcredist/README.md): find what programs need; write the check, app-local DLLs or a setup folder; try each way in Windows Sandbox

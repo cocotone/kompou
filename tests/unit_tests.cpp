@@ -9,14 +9,31 @@
 #include "msi/Lower.h"
 #include "msi/Sequences.h"
 #include "msi/ShortNames.h"
+#include "pkg/Check.h"
+#include "pkg/Folders.h"
 #include "practice/Generate.h"
 #include "practice/Practices.h"
+#if KOMPOU_EXPERIMENTAL_MACOS
+#include "core/Compress.h"
+#include "core/Sha1.h"
+#include "dmg/DsStore.h"
+#include "dmg/Hfs.h"
+#include "dmg/Udif.h"
+#include "pkg/Bom.h"
+#include "pkg/Build.h"
+#include "pkg/Cpio.h"
+#include "pkg/Distribution.h"
+#include "pkg/Lower.h"
+#include "pkg/Xar.h"
+#endif
 
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <filesystem>
 #include <fstream>
 #include <functional>
+#include <iterator>
 #include <map>
 #include <set>
 #include <string>
@@ -75,6 +92,67 @@ TEST(uuid_v5_matches_rfc_vector) {
     CHECK(dns.has_value());
     CHECK_EQ(formatGuid(uuidV5(*dns, "python.org")), std::string("{886313E1-3B8A-5372-9B90-0C9AEE199E5D}"));
 }
+
+#if KOMPOU_EXPERIMENTAL_MACOS
+// ---------------------------------------------------------------------------
+// SHA-1 (core/Sha1, the checksums of the macOS package formats). With the experimental macOS targets only, as
+// the writers below.
+
+TEST(sha1_matches_fips_vectors) {
+    CHECK_EQ(sha1Hex(""), std::string("da39a3ee5e6b4b0d3255bfef95601890afd80709"));
+    CHECK_EQ(sha1Hex("abc"), std::string("a9993e364706816aba3e25717850c26c9cd0d89d"));
+    CHECK_EQ(sha1Hex("abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq"),
+             std::string("84983e441c3bd26ebaae4aa1f95129e5e54670f1"));
+    CHECK_EQ(sha1Hex(std::string(1000000, 'a')), std::string("34aa973cd4c4daa4f61eeb2bdbad27316534016f"));
+    CHECK_EQ(sha1Digest("abc").size(), size_t(20));
+    CHECK_EQ(uint8_t(sha1Digest("abc")[0]), uint8_t(0xa9));
+}
+
+TEST(sha1_in_pieces_equals_at_once) {
+    std::string data;
+    for (int i = 0; i < 1000; ++i) data += char(i * 7 + 3);
+    for (size_t step : {size_t(1), size_t(55), size_t(56), size_t(63), size_t(64), size_t(65), size_t(999)}) {
+        Sha1 h;
+        for (size_t at = 0; at < data.size(); at += step) h.update(data.substr(at, step));
+        CHECK_EQ(h.hex(), sha1Hex(data));
+    }
+    // The same digest as Windows CNG (core/Uuid.h), which the GUIDs use.
+    auto cng = sha1(data);
+    CHECK_EQ(sha1Digest(data), std::string(reinterpret_cast<const char*>(cng.data()), cng.size()));
+}
+
+// ---------------------------------------------------------------------------
+// Deflate and CRC-32 (core/Compress, miniz)
+
+TEST(crc32_check_value) {
+    CHECK_EQ(crc32(std::string("123456789")), uint32_t(0xCBF43926));
+    CHECK_EQ(crc32(std::string()), uint32_t(0));
+    CHECK_EQ(crc32(std::string("6789"), crc32(std::string("12345"))), uint32_t(0xCBF43926));
+}
+
+TEST(zlib_and_gzip_round_trip) {
+    std::string text;
+    for (int i = 0; i < 5000; ++i) text += "kompou " + std::to_string(i % 97) + "\n";
+    for (const std::string& data : {std::string(), std::string("a"), text}) {
+        auto z = zlibCompress(data);
+        CHECK(z.size() >= 2 && uint8_t(z[0]) == 0x78);
+        CHECK(zlibDecompress(z) == std::optional<std::string>(data));
+        auto g = gzipCompress(data);
+        CHECK(gzipDecompress(g) == std::optional<std::string>(data));
+    }
+    CHECK(zlibCompress(text).size() < text.size() / 10);
+    // The same input gives the same bytes; the gzip header has no time (MTIME 0) and OS 3.
+    CHECK_EQ(gzipCompress(text), gzipCompress(text));
+    auto g = gzipCompress(text);
+    CHECK_EQ(g.substr(0, 8), std::string("\x1f\x8b\x08\x00\x00\x00\x00\x00", 8));
+    CHECK_EQ(uint8_t(g[9]), uint8_t(3));
+    // A damaged stream is refused.
+    auto bad = g;
+    bad[bad.size() - 6] ^= 1;  // the CRC-32
+    CHECK(!gzipDecompress(bad));
+    CHECK(!zlibDecompress(zlibCompress(text).substr(0, 20)));
+}
+#endif
 
 TEST(uuid_v4_is_random_and_versioned) {
     auto a = uuidV4(), b = uuidV4();
@@ -777,6 +855,891 @@ TEST(user_folders_follow_xdg) {
     restore("XDG_CONFIG_HOME", savedConfig);
     std::error_code ec;
     fs::remove_all(home, ec);
+}
+#endif
+
+// ---------------------------------------------------------------------------
+// macOS packages (src/pkg): the folders and the checks of --target pkg / dmg
+
+struct MacChecked {
+    bool ok = false;
+    Diagnostics diags;
+    pkg::Layout layout;
+};
+
+MacChecked macCheck(const std::string& json, const std::string& target = "pkg") {
+    MacChecked m;
+    ir::Package p;
+    if (!ir::packageFromJson(json, fixtures(), p, m.diags)) return m;
+    m.ok = pkg::check(p, target, m.layout, m.diags);
+    return m;
+}
+
+/// A VST3 plug-in bundle in MacVST3Folder; `product`, `macos` and `more` (top-level keys) are added.
+std::string macDefinition(const std::string& more = {}, const std::string& macos = R"("pkg": { "identifier": "com.example.unit" })",
+                          const std::string& product = {}) {
+    return R"({
+      "product": { "name": "Unit", "manufacturer": "Kompou tests", "version": "1.0.0",
+                   "upgradeCode": "{2FA96AF0-60F3-47A9-9B86-62996CE2215B}")" + product + R"( },
+      "directories": { "PLUGIN": { "parent": "MacVST3Folder", "name": "Unit.vst3" },
+                       "CONTENTS": { "parent": "PLUGIN", "name": "Contents" } },
+      "features": { "VST3": { "title": "VST3" } },
+      "macos": { )" + macos + R"( })" + more + "}";
+}
+
+std::string macComponents(const std::string& extra) {
+    return R"(, "components": { "Bin": { "directory": "CONTENTS", "feature": "VST3", "file": "hello.txt" )" + extra + " } }";
+}
+
+TEST(mac_folders_and_paths) {
+    auto m = macCheck(macDefinition(macComponents("")));
+    CHECK(m.ok);
+    CHECK_EQ(m.layout.paths["CONTENTS"], std::string("/Library/Audio/Plug-Ins/VST3/Unit.vst3/Contents"));
+    CHECK_EQ(m.layout.components, size_t(1));
+    CHECK_EQ(m.layout.files, size_t(1));
+    CHECK(pkg::findMacFolder("MacComponentsFolder") != nullptr);
+    CHECK(pkg::findMacFolder("ProgramFiles64Folder") == nullptr);
+    CHECK(pkg::findMacFolder("MacLaunchDaemonsFolder")->systemOnly);
+    // installLocations replaces the path of a folder.
+    auto moved = macCheck(macDefinition(macComponents(""), R"("pkg": { "identifier": "com.example.unit",
+        "installLocations": { "MacVST3Folder": "/Users/Shared/VST3" } })"));
+    CHECK(moved.ok);
+    CHECK_EQ(moved.layout.paths["PLUGIN"], std::string("/Users/Shared/VST3/Unit.vst3"));
+}
+
+TEST(mac_identifier_and_versions) {
+    CHECK(hasCode(macCheck(macDefinition(macComponents(""), R"("dmg": {})")).diags, "KOMPOU1700"));
+    CHECK(hasCode(macCheck(macDefinition(macComponents(""), R"("pkg": { "identifier": "unit" })")).diags, "KOMPOU1701"));
+    CHECK(hasCode(macCheck(macDefinition(macComponents(""), R"("pkg": { "identifier": "com.example.unit",
+        "minimumSystemVersion": "eleven" })")).diags, "KOMPOU1707"));
+    CHECK(macCheck(macDefinition(macComponents(""), R"("pkg": { "identifier": "com.example.unit",
+        "minimumSystemVersion": "10.15.7" })")).ok);
+    CHECK(pkg::isReverseDnsIdentifier("com.example.synth-plugin"));
+    CHECK(!pkg::isReverseDnsIdentifier("com..example"));
+    CHECK(!pkg::isReverseDnsIdentifier("com.example_synth"));
+    // The processors: arm64 and x86_64 only (the reader reports others).
+    CHECK(hasCode(macCheck(macDefinition(macComponents(""), R"("pkg": { "identifier": "com.example.unit",
+        "hostArchitectures": ["x64"] })")).diags, "KOMPOU0105"));
+}
+
+TEST(mac_install_locations) {
+    auto m = macCheck(macDefinition(macComponents(""), R"("pkg": { "identifier": "com.example.unit",
+        "installLocations": { "ProgramFiles64Folder": "/Applications", "MacCLAPFolder": "Library/CLAP" } })"));
+    CHECK(hasCode(m.diags, "KOMPOU1702"));
+    CHECK(hasCode(m.diags, "KOMPOU1703"));
+}
+
+TEST(mac_windows_folders_and_directories) {
+    auto m = macCheck(R"({
+      "product": { "name": "Unit", "manufacturer": "Kompou tests", "version": "1.0.0",
+                   "upgradeCode": "{2FA96AF0-60F3-47A9-9B86-62996CE2215B}" },
+      "directories": { "WIN": { "parent": "ProgramFiles64Folder", "name": "Unit" },
+                       "LOST": { "parent": "NoSuchFolder", "name": "Lost" },
+                       "A": { "parent": "B", "name": "a" }, "B": { "parent": "A", "name": "b" },
+                       "MacVST3Folder": { "parent": "MacLibraryFolder", "name": "VST3" },
+                       "BAD": { "parent": "MacLibraryFolder", "name": "a/b" } },
+      "features": { "Main": { "title": "Main" } },
+      "components": { "C": { "directory": "CommonAppDataFolder", "feature": "Main", "file": "hello.txt" },
+                      "D": { "directory": "Nowhere", "feature": "Main", "file": "hello.txt" } },
+      "macos": { "pkg": { "identifier": "com.example.unit" } } })");
+    CHECK(!m.ok);
+    for (auto code : {"KOMPOU1704", "KOMPOU1013", "KOMPOU1014", "KOMPOU1011", "KOMPOU1015", "KOMPOU1033"}) CHECK(hasCode(m.diags, code));
+}
+
+TEST(mac_windows_only_declarations) {
+    auto m = macCheck(macDefinition(macComponents(R"(, "condition": "VersionNT",
+        "registry": [{ "key": "Software\\Unit", "name": "x", "value": "1" }],
+        "shortcuts": [{ "directory": "ProgramMenuFolder", "name": "Unit", "target": "[#Bin]" }],
+        "duplicateFiles": [{ "file": "Bin", "name": "copy.txt" }])") +
+                                    R"(, "launchConditions": [{ "condition": "VersionNT >= 603", "message": "Windows 8.1" }])"));
+    CHECK(!m.ok);
+    size_t windowsOnly = 0;
+    for (auto& i : m.diags.items) windowsOnly += i.code == "KOMPOU1705";
+    CHECK_EQ(windowsOnly, size_t(4));  // condition, registry, shortcuts, launchConditions
+    CHECK(hasCode(m.diags, "KOMPOU1706"));  // duplicateFiles
+    auto f = macCheck(R"({
+      "product": { "name": "Unit", "manufacturer": "Kompou tests", "version": "1.0.0",
+                   "upgradeCode": "{2FA96AF0-60F3-47A9-9B86-62996CE2215B}" },
+      "features": { "Main": { "conditions": [{ "level": 0, "condition": "NOT X" }], "configurableDirectory": "APPDIR" } },
+      "macos": { "pkg": { "identifier": "com.example.unit" } } })");
+    CHECK(hasCode(f.diags, "KOMPOU1705"));
+    CHECK(hasCode(f.diags, "KOMPOU1706"));
+}
+
+TEST(mac_scope_files_and_features) {
+    // A folder of the whole computer in a package that can be installed for one user.
+    auto user = macCheck(R"({
+      "product": { "name": "Unit", "manufacturer": "Kompou tests", "version": "1.0.0", "scope": "perUser",
+                   "upgradeCode": "{2FA96AF0-60F3-47A9-9B86-62996CE2215B}" },
+      "features": { "Main": { "title": "Main" } },
+      "components": { "Daemon": { "directory": "MacLaunchDaemonsFolder", "feature": "Main", "file": "hello.txt" } },
+      "macos": { "pkg": { "identifier": "com.example.unit" } } })");
+    CHECK(hasCode(user.diags, "KOMPOU1708"));
+    // Missing files: a page of the installer, a payload file, the background of the disk image (dmg only).
+    auto missing = macCheck(macDefinition(R"(, "components": { "Bin": { "directory": "CONTENTS", "feature": "VST3",
+        "file": "no-such-file.bin" } })", R"("pkg": { "identifier": "com.example.unit", "welcome": "no-such-welcome.txt" },
+        "dmg": { "background": "no-such-background.png" })"));
+    CHECK(hasCode(missing.diags, "KOMPOU1709"));
+    CHECK(hasCode(missing.diags, "KOMPOU1043"));
+    size_t pkgMissing = 0;
+    for (auto& i : missing.diags.items) pkgMissing += i.code == "KOMPOU1709";
+    CHECK_EQ(pkgMissing, size_t(1));
+    auto dmg = macCheck(macDefinition(macComponents(""), R"("pkg": { "identifier": "com.example.unit" },
+        "dmg": { "background": "no-such-background.png" })"), "dmg");
+    CHECK(hasCode(dmg.diags, "KOMPOU1709"));
+    // Components need features; the features of a component must exist.
+    auto noFeatures = macCheck(R"({
+      "product": { "name": "Unit", "manufacturer": "Kompou tests", "version": "1.0.0",
+                   "upgradeCode": "{2FA96AF0-60F3-47A9-9B86-62996CE2215B}" },
+      "components": { "Bin": { "directory": "MacApplicationsFolder", "file": "hello.txt" } },
+      "macos": { "pkg": { "identifier": "com.example.unit" } } })");
+    CHECK(hasCode(noFeatures.diags, "KOMPOU1030"));
+    CHECK(hasCode(macCheck(macDefinition(R"(, "components": { "Bin": { "directory": "CONTENTS", "feature": "AU",
+        "file": "hello.txt" } })")).diags, "KOMPOU1035"));
+}
+
+#if KOMPOU_EXPERIMENTAL_MACOS
+// ---------------------------------------------------------------------------
+// Writing .pkg files (src/pkg): the formats, then the whole product archive. Down to the end of the file, the
+// writers of the experimental macOS targets (KOMPOU_EXPERIMENTAL_MACOS).
+
+TEST(pkg_gzip_writer_and_cksum) {
+    std::string text;
+    for (int i = 0; i < 40000; ++i) text += "payload " + std::to_string(i * 7919 % 1000) + "\n";
+    std::string streamed;
+    {
+        GzipWriter gz([&](const char* p, size_t n) { streamed.append(p, n); });
+        for (size_t at = 0; at < text.size(); at += 777) gz.write(text.substr(at, 777));
+        gz.finish();
+        CHECK_EQ(gz.size(), uint64_t(text.size()));
+    }
+    // The same bytes as at once, however the data is split.
+    CHECK(streamed == gzipCompress(text));
+    CHECK(gzipDecompress(streamed) == std::optional<std::string>(text));
+    // POSIX cksum: `printf 123456789 | cksum` and an empty file.
+    pkg::PosixCksum c;
+    c.update("1234");
+    c.update("56789");
+    CHECK_EQ(c.value(), 930766865u);
+    CHECK_EQ(pkg::PosixCksum().value(), 0xFFFFFFFFu);
+}
+
+TEST(pkg_cpio_odc) {
+    std::string out;
+    pkg::CpioWriter cpio([&](const char* p, size_t n) { out.append(p, n); });
+    cpio.directory(".", 040755, 0, 0, 1700000000);
+    cpio.file("./a.txt", 0100644, 0, 80, 1700000000, "hello");
+    cpio.finish();
+    // magic dev ino mode uid gid nlink rdev mtime namesize filesize name
+    std::string dir = "070707" "000000" "000001" "040755" "000000" "000000" "000002" "000000" "14524770400" "000002" "00000000000" + std::string(".\0", 2);
+    std::string file = "070707" "000000" "000002" "100644" "000000" "000120" "000001" "000000" "14524770400" "000010" "00000000005" +
+                       std::string("./a.txt\0", 8) + "hello";
+    std::string trailer = "070707" "000000" "000000" "000000" "000000" "000000" "000001" "000000" "00000000000" "000013" "00000000000" +
+                          std::string("TRAILER!!!\0", 11);
+    CHECK(out == dir + file + trailer);
+    CHECK_EQ(cpio.size(), uint64_t(out.size()));
+}
+
+uint32_t be32At(const std::string& s, size_t at) {
+    return uint32_t(uint8_t(s[at])) << 24 | uint32_t(uint8_t(s[at + 1])) << 16 | uint32_t(uint8_t(s[at + 2])) << 8 |
+           uint8_t(s[at + 3]);
+}
+
+/// The paths of a Bom as (parent id, name) in the order of its leaves, read the way lsbom reads them.
+struct BomRead {
+    std::vector<std::string> vars;
+    std::vector<std::pair<uint32_t, std::string>> paths;
+    std::vector<uint32_t> modes, sizes, cksums;
+    size_t leaves = 0;
+};
+
+BomRead readBom(const std::string& b) {
+    BomRead r;
+    if (b.compare(0, 8, "BOMStore") != 0) return r;
+    uint32_t indexOffset = be32At(b, 16), varsOffset = be32At(b, 24);
+    auto block = [&](uint32_t i) {
+        uint32_t at = indexOffset + 4 + 8 * i;
+        return b.substr(be32At(b, at), be32At(b, at + 4));
+    };
+    uint32_t paths = 0;
+    size_t at = varsOffset + 4;
+    for (uint32_t v = 0, n = be32At(b, varsOffset); v < n; ++v) {
+        uint32_t index = be32At(b, at);
+        size_t len = uint8_t(b[at + 4]);
+        r.vars.push_back(b.substr(at + 5, len));
+        if (r.vars.back() == "Paths") paths = index;
+        at += 5 + len;
+    }
+    std::string tree = block(paths);
+    std::string node = block(be32At(tree, 8));
+    while (be32At(node, 0) >> 16 == 0) node = block(be32At(node, 12));  // a root node: its first child
+    for (;;) {
+        ++r.leaves;
+        uint32_t count = be32At(node, 0) & 0xFFFF;
+        for (uint32_t k = 0; k < count; ++k) {
+            std::string info = block(be32At(node, 12 + 8 * k));
+            std::string file = block(be32At(node, 16 + 8 * k));
+            std::string rec = block(be32At(info, 4));
+            r.paths.emplace_back(be32At(file, 0), file.substr(4, file.size() - 5));
+            r.modes.push_back(uint32_t(uint8_t(rec[4])) << 8 | uint8_t(rec[5]));
+            r.sizes.push_back(be32At(rec, 18));
+            r.cksums.push_back(be32At(rec, 23));
+        }
+        uint32_t forward = be32At(node, 4);
+        if (!forward) break;
+        node = block(forward);
+    }
+    return r;
+}
+
+TEST(pkg_bom) {
+    // The payload order: a folder before what is inside it.
+    CHECK(pkg::payloadPathLess(".", "./a"));
+    CHECK(pkg::payloadPathLess("./a", "./a/b"));
+    CHECK(pkg::payloadPathLess("./a/b", "./a b"));
+    CHECK(!pkg::payloadPathLess("./a", "./a"));
+    CHECK(!pkg::payloadPathLess("./a/b", "./a"));
+    std::vector<pkg::BomEntry> entries = {
+        {"./b", true, 040755}, {".", true, 040755}, {"./a", true, 040755},
+        {"./b/z", false, 0100755, 0, 0, 0, 3, 7}, {"./a/y", false, 0100644, 0, 0, 0, 5, 9}};
+    auto bom = pkg::writeBom(entries);
+    auto r = readBom(bom);
+    CHECK((r.vars == std::vector<std::string>{"BomInfo", "Paths", "HLIndex", "VIndex", "Size64"}));
+    // Ids in payload order (. a a/y b b/z); the leaf sorted by parent id, then name.
+    std::vector<std::pair<uint32_t, std::string>> expected = {{0, "."}, {1, "a"}, {1, "b"}, {2, "y"}, {4, "z"}};
+    CHECK(r.paths == expected);
+    CHECK((r.modes == std::vector<uint32_t>{040755, 040755, 040755, 0100644, 0100755}));
+    CHECK_EQ(r.sizes[3], 5u);
+    CHECK_EQ(r.cksums[4], 7u);
+    CHECK_EQ(be32At(bom, 12), be32At(bom, be32At(bom, 16)) - 1);  // blocks, without the null block
+    CHECK(bom == pkg::writeBom(entries));
+    // More paths than a node holds: leaves linked forward, under a root node.
+    std::vector<pkg::BomEntry> many = {{".", true, 040755}};
+    for (int i = 0; i < 1200; ++i) many.push_back({"./f" + std::to_string(1000 + i), false, 0100644, 0, 0, 0, 1, 1});
+    auto big = readBom(pkg::writeBom(many));
+    CHECK_EQ(big.paths.size(), size_t(1201));
+    CHECK_EQ(big.leaves, size_t(3));
+    CHECK(big.paths.back().second == "f2199");
+    // "." and every parent are required.
+    bool threw = false;
+    try {
+        pkg::writeBom({{".", true, 040755}, {"./a/b", false, 0100644}});
+    } catch (const std::invalid_argument&) {
+        threw = true;
+    }
+    CHECK(threw);
+}
+
+std::string readBytes(const std::filesystem::path& p) {
+    std::ifstream in(p, std::ios::binary);
+    return std::string(std::istreambuf_iterator<char>(in), {});
+}
+
+void writeBytes(const std::filesystem::path& p, const std::string& bytes) {
+    std::filesystem::create_directories(p.parent_path());
+    std::ofstream(p, std::ios::binary) << bytes;
+}
+
+/// A folder of its own for a test, empty.
+std::filesystem::path scratch(const std::string& name) {
+    auto dir = std::filesystem::temp_directory_path() / ("kompou-unit-" + name);
+    std::error_code ec;
+    std::filesystem::remove_all(dir, ec);
+    std::filesystem::create_directories(dir);
+    return dir;
+}
+
+TEST(pkg_xar) {
+    auto dir = scratch("xar");
+    writeBytes(dir / "payload.bin", std::string(3000, 'p'));
+    std::vector<pkg::XarFile> files(2);
+    files[0].path = "Distribution";
+    files[0].data = "<installer-gui-script/>";
+    files[1].path = "Main.pkg/PackageInfo";
+    files[1].data = "<pkg-info/>";
+    pkg::XarFile payload;
+    payload.path = "Main.pkg/Payload";
+    payload.source = (dir / "payload.bin").u8string();
+    payload.compress = false;
+    files.push_back(payload);
+    auto out = (dir / "out.xar").u8string();
+    pkg::writeXar(files, out, 1700000000);
+    auto x = readBytes(out);
+    CHECK_EQ(x.substr(0, 4), std::string("xar!"));
+    CHECK_EQ(be32At(x, 4), 0x001C0001u);  // header size 28, version 1
+    uint64_t tocLength = uint64_t(be32At(x, 8)) << 32 | be32At(x, 12);
+    CHECK_EQ(be32At(x, 24), 1u);  // SHA-1
+    auto toc = zlibDecompress(x.substr(28, size_t(tocLength)));
+    CHECK(toc.has_value());
+    if (!toc) return;
+    size_t heap = 28 + size_t(tocLength);
+    CHECK(x.substr(heap, 20) == sha1Digest(x.substr(28, size_t(tocLength))));
+    CHECK(toc->find("<creation-time>2023-11-14T22:13:20</creation-time>") != std::string::npos);
+    CHECK(toc->find("<name>Main.pkg</name>") != std::string::npos);
+    CHECK(toc->find("<type>directory</type>") != std::string::npos);
+    // Distribution is compressed (zlib), the Payload stored; offsets follow the TOC checksum.
+    CHECK(toc->find("<offset>20</offset>") != std::string::npos);
+    CHECK(toc->find("<encoding style=\"application/x-gzip\"/>") != std::string::npos);
+    CHECK(toc->find("<encoding style=\"application/octet-stream\"/>") != std::string::npos);
+    CHECK(toc->find(sha1Hex(std::string(3000, 'p'))) != std::string::npos);
+    CHECK(x.substr(x.size() - 3000) == std::string(3000, 'p'));
+    CHECK_EQ(pkg::isoTime(0), std::string("1970-01-01T00:00:00"));
+    CHECK_EQ(pkg::isoTime(951782400), std::string("2000-02-29T00:00:00"));
+}
+
+TEST(pkg_lower_and_xml) {
+    CHECK_EQ(pkg::filePermissions(std::string("\xCF\xFA\xED\xFE\x0C\x00\x00\x01", 8)), 0755u);  // Mach-O 64, arm64
+    CHECK_EQ(pkg::filePermissions(std::string("\xCA\xFE\xBA\xBE\x00\x00\x00\x02", 8)), 0755u);  // universal, 2 slices
+    CHECK_EQ(pkg::filePermissions(std::string("\xCA\xFE\xBA\xBE\x00\x00\x00\x34", 8)), 0644u);  // a Java class
+    CHECK_EQ(pkg::filePermissions("#!/bin/sh"), 0755u);
+    CHECK_EQ(pkg::filePermissions("hello"), 0644u);
+
+    auto m = macCheck(R"({
+      "product": { "name": "Unit & Co", "manufacturer": "Kompou tests", "version": "1.2.3",
+                   "upgradeCode": "{2FA96AF0-60F3-47A9-9B86-62996CE2215B}" },
+      "directories": { "APP": { "parent": "MacApplicationsFolder", "name": "Unit" },
+                       "AU": { "parent": "MacComponentsFolder", "name": "Unit.component" } },
+      "features": { "Main": { "title": "Unit", "allowAbsent": false },
+                    "AU": { "parent": "Main", "title": "Audio Unit", "level": 2, "description": "The AU" },
+                    "Hidden": { "display": "hidden" } },
+      "components": { "App": { "directory": "APP", "feature": "Main", "file": "hello.txt" },
+                      "Au": { "directory": "AU", "feature": "AU", "files": [{ "source": "hello.txt", "name": "Info.plist" }] } },
+      "macos": { "pkg": { "identifier": "com.example.unit", "hostArchitectures": ["arm64"], "minimumSystemVersion": "12.0" } } })");
+    CHECK(m.ok);
+    ir::Package p;
+    Diagnostics d;
+    ir::packageFromJson(R"({
+      "product": { "name": "Unit & Co", "manufacturer": "Kompou tests", "version": "1.2.3",
+                   "upgradeCode": "{2FA96AF0-60F3-47A9-9B86-62996CE2215B}" },
+      "directories": { "APP": { "parent": "MacApplicationsFolder", "name": "Unit" },
+                       "AU": { "parent": "MacComponentsFolder", "name": "Unit.component" } },
+      "features": { "Main": { "title": "Unit", "allowAbsent": false },
+                    "AU": { "parent": "Main", "title": "Audio Unit", "level": 2, "description": "The AU" },
+                    "Hidden": { "display": "hidden" } },
+      "components": { "App": { "directory": "APP", "feature": "Main", "file": "hello.txt" },
+                      "Au": { "directory": "AU", "feature": "AU", "files": [{ "source": "hello.txt", "name": "Info.plist" }] } },
+      "macos": { "pkg": { "identifier": "com.example.unit", "hostArchitectures": ["arm64"], "minimumSystemVersion": "12.0" } } })",
+                        fixtures(), p, d);
+    auto product = pkg::lower(p, m.layout, d);
+    CHECK(!d.hasErrors());
+    CHECK_EQ(product.packages.size(), size_t(2));
+    if (product.packages.size() != 2) return;
+    auto& main = product.packages[0];
+    CHECK_EQ(main.identifier, std::string("com.example.unit.main"));
+    CHECK_EQ(main.fileName, std::string("Main.pkg"));
+    std::vector<std::string> paths;
+    for (auto& item : main.payload) paths.push_back(item.path);
+    CHECK((paths == std::vector<std::string>{".", "./Applications", "./Applications/Unit", "./Applications/Unit/hello.txt"}));
+    CHECK_EQ(main.payload[1].mode, 040775u);  // /Applications: root:admin 0775
+    CHECK_EQ(main.payload[1].gid, 80u);
+    CHECK_EQ(main.payload[2].mode, 040755u);
+    CHECK_EQ(main.payload[3].mode, 0100644u);
+    CHECK_EQ(product.packages[1].payload.back().path, std::string("./Library/Audio/Plug-Ins/Components/Unit.component/Info.plist"));
+    // Choices: Main (required) holds AU (not selected: level 2); Hidden is invisible and has no package.
+    CHECK_EQ(product.choices.size(), size_t(2));
+    CHECK(!product.choices[0].enabled && product.choices[0].selected);
+    CHECK_EQ(product.choices[0].children.size(), size_t(1));
+    CHECK(!product.choices[0].children[0].selected && product.choices[0].children[0].enabled);
+    CHECK(!product.choices[1].visible && product.choices[1].packages.empty());
+
+    auto dist = pkg::distribution(product);
+    for (auto part : {"<title>Unit &amp; Co</title>", "customize=\"allow\"", "hostArchitectures=\"arm64\"",
+                      "enable_localSystem=\"true\"", "<os-version min=\"12.0\"/>",
+                      "<line choice=\"com.example.unit.main\">", "<line choice=\"com.example.unit.au\"/>",
+                      "description=\"The AU\"", ">#Main.pkg</pkg-ref>", "<product id=\"com.example.unit\" version=\"1.2.3\"/>"})
+        CHECK(dist.find(part) != std::string::npos);
+    auto info = pkg::packageInfo(product, main);
+    for (auto part : {"identifier=\"com.example.unit.main\"", "install-location=\"/\"", "auth=\"root\"",
+                      "overwrite-permissions=\"false\"", "<payload numberOfFiles=\"4\" installKBytes=\"4\"/>"})
+        CHECK(info.find(part) != std::string::npos);
+
+    // Two files to one path in a package (KOMPOU4102).
+    ir::Package twice;
+    Diagnostics d2;
+    ir::packageFromJson(macDefinition(R"(, "components": { "A": { "directory": "CONTENTS", "feature": "VST3", "file": "hello.txt" },
+        "B": { "directory": "CONTENTS", "feature": "VST3", "files": [{ "source": "qword.reg", "name": "hello.txt" }] } })"),
+                        fixtures(), twice, d2);
+    pkg::Layout layout;
+    pkg::check(twice, "pkg", layout, d2);
+    pkg::lower(twice, layout, d2);
+    CHECK(hasCode(d2, "KOMPOU4102"));
+}
+
+TEST(pkg_build_product_archive) {
+    auto dir = scratch("pkg");
+    writeBytes(dir / "bin" / "tool", std::string("\xCF\xFA\xED\xFE\x07\x00\x00\x01", 8) + std::string(100, 'm'));
+    writeBytes(dir / "pre.sh", "#!/bin/sh\nexit 0\n");
+    auto json = [&](const std::string& scripts) {
+        return R"({
+      "product": { "name": "Unit", "manufacturer": "Kompou tests", "version": "1.0.0",
+                   "upgradeCode": "{2FA96AF0-60F3-47A9-9B86-62996CE2215B}" },
+      "features": { "Tools": { "title": "Tools" } },
+      "components": { "Tool": { "directory": "MacUsrLocalBinFolder", "feature": "Tools", "file": ")" +
+               (dir / "bin" / "tool").generic_u8string() + R"(" } },
+      "macos": { "pkg": { "identifier": "com.example.unit")" + scripts + R"( } } })";
+    };
+    auto m = macCheck(json(R"(, "preinstall": ")" + (dir / "pre.sh").generic_u8string() + "\""));
+    CHECK(m.ok);
+    ir::Package p;
+    Diagnostics d;
+    ir::packageFromJson(json(R"(, "preinstall": ")" + (dir / "pre.sh").generic_u8string() + "\""), fixtures(), p, d);
+    auto product = pkg::lower(p, m.layout, d);
+    product.generator = "Kompou unit test";  // not the version, which changes
+    auto out = (dir / "unit.pkg").u8string();
+    CHECK(pkg::build(product, out, 1700000000, d));
+    auto first = readBytes(out);
+    CHECK(pkg::build(product, out, 1700000000, d));
+    CHECK(readBytes(out) == first);  // the same bytes every time
+    // ... and on every system: the port runs this test on macOS and Linux. A change of the format
+    // changes the digest; check the package on macOS (installer, pkgutil) before updating it.
+    CHECK_EQ(sha1Hex(first), std::string("cb56a1cb3b1da122e312fc366c7e5d0182cb0b46"));
+    CHECK(!std::filesystem::exists(out + ".partial"));
+    auto tocLength = size_t(be32At(first, 12));
+    auto toc = zlibDecompress(first.substr(28, tocLength));
+    CHECK(toc.has_value());
+    if (toc) {
+        for (auto name : {"<name>Distribution</name>", "<name>preinstall.pkg</name>", "<name>Tools.pkg</name>", "<name>Bom</name>",
+                          "<name>Payload</name>", "<name>Scripts</name>", "<name>PackageInfo</name>"})
+            CHECK(toc->find(name) != std::string::npos);
+    }
+    // An output folder that does not exist (KOMPOU4103).
+    Diagnostics bad;
+    CHECK(!pkg::build(product, (dir / "no-such-folder" / "x.pkg").u8string(), 0, bad));
+    CHECK(hasCode(bad, "KOMPOU4103"));
+
+    // Scripts with CR LF (KOMPOU1712); two packages with one identifier (KOMPOU1710).
+    writeBytes(dir / "crlf.sh", "#!/bin/sh\r\nexit 0\r\n");
+    CHECK(hasCode(macCheck(json(R"(, "postinstall": ")" + (dir / "crlf.sh").generic_u8string() + "\"")).diags, "KOMPOU1712"));
+    auto clash = macCheck(R"({
+      "product": { "name": "Unit", "manufacturer": "Kompou tests", "version": "1.0.0",
+                   "upgradeCode": "{2FA96AF0-60F3-47A9-9B86-62996CE2215B}" },
+      "features": { "Main": {}, "MAIN": {}, "PreInstall": {} },
+      "macos": { "pkg": { "identifier": "com.example.unit", "preinstall": ")" + (dir / "pre.sh").generic_u8string() + R"(" } } })");
+    size_t clashes = 0;
+    for (auto& i : clash.diags.items) clashes += i.code == "KOMPOU1710";
+    CHECK_EQ(clashes, size_t(2));
+    // A source that is a symbolic link (KOMPOU1711), where the system lets a test make one.
+    std::error_code ec;
+    std::filesystem::create_symlink(dir / "bin" / "tool", dir / "link", ec);
+    if (!ec) {
+        auto link = macCheck(R"({
+      "product": { "name": "Unit", "manufacturer": "Kompou tests", "version": "1.0.0",
+                   "upgradeCode": "{2FA96AF0-60F3-47A9-9B86-62996CE2215B}" },
+      "features": { "Tools": {} },
+      "components": { "Tool": { "directory": "MacApplicationsFolder", "feature": "Tools", "file": ")" +
+                             (dir / "link").generic_u8string() + R"(" } },
+      "macos": { "pkg": { "identifier": "com.example.unit" } } })");
+        CHECK(hasCode(link.diags, "KOMPOU1711"));
+    }
+}
+
+uint16_t be16At(const std::string& s, size_t at) { return uint16_t(uint8_t(s[at]) << 8 | uint8_t(s[at + 1])); }
+
+TEST(dmg_hfs_names) {
+    using dmg::hfsName;
+    CHECK(hfsName("Synth.pkg") == u"Synth.pkg");
+    CHECK(hfsName("a:b") == u"a/b");                                  // the Finder's ':' is '/' on HFS+
+    CHECK(hfsName("\xE3\x81\x8C") == std::u16string({0x304B, 0x3099}));  // が: か and the voiced mark
+    CHECK(hfsName("\xC3\x85") == std::u16string({0x0041, 0x030A}));      // Å
+    CHECK(hfsName("\xE1\xB9\xA9") == std::u16string({0x0073, 0x0323, 0x0307}));  // ṩ, fully decomposed
+    CHECK(hfsName("\xED\x95\x9C") == std::u16string({0x1112, 0x1161, 0x11AB}));  // 한 (Hangul)
+    CHECK(hfsName("\xE2\x84\xA6") == std::u16string({0x2126}));          // Ω (U+2126) is not decomposed on HFS+
+    CHECK(hfsName("\xEF\xA4\x80") == std::u16string({0xF900}));          // nor the CJK compatibility ideographs
+    CHECK(hfsName("\xF0\x9F\x8E\xB9") == std::u16string({0xD83C, 0xDFB9}));  // 🎹: a surrogate pair
+    CHECK(hfsName("a\xFF" "b") == std::u16string({u'a', 0xFFFD, u'b'}));
+    CHECK(hfsName("\xC0\xAF") == std::u16string({0xFFFD, 0xFFFD}));       // an overlong form
+    CHECK_EQ(dmg::hfsTime(0), 2082844800u);
+}
+
+TEST(dmg_hfs_volume) {
+    auto dir = scratch("hfs");
+    writeBytes(dir / "back.png", std::string(5000, 'b'));
+    dmg::HfsVolume v;
+    v.name = "Unit \xE3\x82\xAE\xE3\x82\xBF\xE3\x83\xBC";  // Unit ギター
+    v.time = 1700000000;
+    v.items = {{"Unit Synth.pkg", false, 0644, "", std::string(10000, 'p')},
+               {".background", true, 0755, "", "", true},
+               {".background/back.png", false, 0644, (dir / "back.png").u8string()},
+               {"Read Me.txt", false, 0644, "", "hello"},
+               {"empty", false, 0644, "", ""},
+               {".DS_Store", false, 0644, "", "ds", true}};
+    for (int i = 0; i < 300; ++i) v.items.push_back({"many/f" + std::to_string(1000 + i), false, 0644, "", "x"});
+    v.items.push_back({"many", true, 0755});
+    auto ids = dmg::hfsCatalogIds(v);
+    // By path: .DS_Store, .background, .background/back.png, Read Me.txt, Unit Synth.pkg, empty, many, many/...
+    CHECK_EQ(ids[".DS_Store"], 16u);
+    CHECK_EQ(ids[".background"], 17u);
+    CHECK_EQ(ids[".background/back.png"], 18u);
+    CHECK_EQ(ids["Unit Synth.pkg"], 20u);
+    CHECK_EQ(ids["many/f1299"], 22u + 300u);
+    auto out = (dir / "volume.img").u8string();
+    Diagnostics d;
+    CHECK(dmg::writeHfs(v, out, d));
+    auto img = readBytes(out);
+    CHECK_EQ(img.size() % 4096, size_t(0));
+    CHECK_EQ(be16At(img, 1024), 0x4858);  // "HX"
+    CHECK_EQ(be16At(img, 1026), 5);
+    CHECK_EQ(uint64_t(be32At(img, 1024 + 44)) * 4096, uint64_t(img.size()));
+    CHECK(img.substr(1024, 512) == img.substr(img.size() - 1024, 512));  // the alternate volume header
+    CHECK_EQ(be32At(img, 1024 + 32), 305u);  // files
+    CHECK_EQ(be32At(img, 1024 + 36), 2u);    // folders, without the root
+    CHECK_EQ(be32At(img, 1024 + 88), 2u);    // finderInfo[2]: open the root folder
+    // Walk the leaves of the catalog: keys in order, the names decomposed.
+    uint32_t catalogStart = be32At(img, 1024 + 272 + 16);
+    std::string header = img.substr(size_t(catalogStart) * 4096, 4096);
+    CHECK_EQ(int(header[8]), 1);  // a header node
+    CHECK_EQ(uint8_t(header[14 + 37]), 0xBC);  // binary compare
+    uint32_t depth = be16At(header, 14), leafRecords = be32At(header, 14 + 6), nodeNo = be32At(header, 14 + 10);
+    CHECK(depth >= 2);  // 300 files need more than one leaf
+    std::vector<std::pair<uint32_t, std::u16string>> keys;
+    size_t threads = 0;
+    while (nodeNo) {
+        std::string node = img.substr(size_t(catalogStart + nodeNo) * 4096, 4096);
+        CHECK_EQ(int(int8_t(node[8])), -1);
+        for (uint16_t r = 0; r < be16At(node, 10); ++r) {
+            size_t at = be16At(node, 4096 - 2 * (r + 1));
+            uint16_t len = be16At(node, at + 6);
+            std::u16string name;
+            for (uint16_t k = 0; k < len; ++k) name += char16_t(be16At(node, at + 8 + 2 * k));
+            keys.push_back({be32At(node, at + 2), name});
+            uint16_t type = be16At(node, at + 2 + be16At(node, at));
+            threads += type == 3 || type == 4;
+        }
+        nodeNo = be32At(node, 0);
+    }
+    CHECK_EQ(keys.size(), size_t(leafRecords));
+    CHECK_EQ(threads, keys.size() / 2);
+    CHECK(std::is_sorted(keys.begin(), keys.end()));
+    CHECK(keys[0] == std::make_pair(1u, std::u16string(u"Unit \u30AD\u3099\u30BF\u30FC")));  // the root folder, ギ decomposed
+    CHECK(keys[1] == std::make_pair(2u, std::u16string()));  // its thread
+    CHECK(keys[2].second == u".DS_Store" && keys[3].second == u".background");  // binary order: 'D' before 'b'
+    // The same volume, the same bytes.
+    auto again = (dir / "again.img").u8string();
+    CHECK(dmg::writeHfs(v, again, d));
+    CHECK(readBytes(again) == img);
+    // A folder that is not listed.
+    dmg::HfsVolume bad = v;
+    bad.items.push_back({"nowhere/x", false, 0644, "", "x"});
+    bool threw = false;
+    try {
+        dmg::hfsCatalogIds(bad);
+    } catch (const std::invalid_argument&) {
+        threw = true;
+    }
+    CHECK(threw);
+    // A source file that cannot be read.
+    dmg::HfsVolume missing = v;
+    missing.items.push_back({"gone.txt", false, 0644, (dir / "no-such-file.txt").u8string()});
+    Diagnostics dm;
+    CHECK(!dmg::writeHfs(missing, (dir / "missing.img").u8string(), dm));
+    CHECK(hasCode(dm, "KOMPOU4105"));
+}
+
+std::string base64Decode(const std::string& in) {
+    std::string out;
+    uint32_t v = 0;
+    int bits = 0;
+    for (char c : in) {
+        int x = c >= 'A' && c <= 'Z' ? c - 'A' : c >= 'a' && c <= 'z' ? c - 'a' + 26 : c >= '0' && c <= '9' ? c - '0' + 52
+              : c == '+' ? 62 : c == '/' ? 63 : -1;
+        if (x < 0) continue;
+        v = v << 6 | uint32_t(x);
+        bits += 6;
+        if (bits >= 8) {
+            bits -= 8;
+            out += char((v >> bits) & 0xFF);
+        }
+    }
+    return out;
+}
+
+uint64_t be64At(const std::string& s, size_t at) { return uint64_t(be32At(s, at)) << 32 | be32At(s, at + 4); }
+
+/// The raw image of a UDZO image, read as a reader of the format would; "" when something does not add up.
+std::string readUdzo(const std::string& dmgBytes, std::string* why) {
+    auto fail = [&](const std::string& w) {
+        *why = w;
+        return std::string();
+    };
+    if (dmgBytes.size() < 512) return fail("too short");
+    std::string koly = dmgBytes.substr(dmgBytes.size() - 512);
+    if (koly.substr(0, 4) != "koly" || be32At(koly, 4) != 4 || be32At(koly, 8) != 512) return fail("koly");
+    uint64_t dataLength = be64At(koly, 32), xmlOffset = be64At(koly, 216), xmlLength = be64At(koly, 224);
+    if (xmlOffset + xmlLength + 512 != dmgBytes.size()) return fail("the XML is not before koly");
+    if (crc32(dmgBytes.substr(0, size_t(dataLength))) != be32At(koly, 88)) return fail("the data fork checksum");
+    std::string xml = dmgBytes.substr(size_t(xmlOffset), size_t(xmlLength));
+    size_t blkx = xml.find("<key>blkx</key>");
+    size_t data = xml.find("<data>", blkx), end = xml.find("</data>", data);
+    std::string mish = base64Decode(xml.substr(data + 6, end - data - 6));
+    if (mish.substr(0, 4) != "mish") return fail("mish");
+    uint64_t sectors = be64At(mish, 16);
+    if (sectors != be64At(koly, 492)) return fail("sectors");
+    std::string raw;
+    uint32_t n = be32At(mish, 200);
+    for (uint32_t i = 0; i < n; ++i) {
+        size_t o = 204 + 40 * size_t(i);
+        uint32_t type = be32At(mish, o);
+        uint64_t sector = be64At(mish, o + 8), count = be64At(mish, o + 16), off = be64At(mish, o + 24), len = be64At(mish, o + 32);
+        if (type == 0xFFFFFFFF) break;
+        if (sector * 512 != raw.size()) return fail("a gap at sector " + std::to_string(sector));
+        std::string chunk = dmgBytes.substr(size_t(off), size_t(len));
+        if (type == 0) chunk = std::string(size_t(count) * 512, '\0');
+        else if (type == 0x80000005) chunk = zlibDecompress(chunk).value_or("?");
+        else if (type != 1) return fail("type " + std::to_string(type));
+        if (chunk.size() != count * 512) return fail("the size of chunk " + std::to_string(i));
+        raw += chunk;
+    }
+    if (raw.size() != sectors * 512) return fail("the sectors");
+    if (crc32(raw) != be32At(mish, 72)) return fail("the partition checksum");
+    std::string partition(4, '\0');
+    for (int k = 0; k < 4; ++k) partition[k] = mish[72 + k];
+    if (crc32(partition) != be32At(koly, 360)) return fail("the master checksum");
+    return raw;
+}
+
+TEST(dmg_udif) {
+    auto dir = scratch("udif");
+    // Compressible text, random bytes (stored), zeros (left out), and a last chunk that is short.
+    std::string raw = std::string(300 * 1024, 'k');
+    uint32_t x = 12345;
+    for (int i = 0; i < 300 * 1024; ++i) {
+        x = x * 1103515245 + 12345;
+        raw += char(x >> 16);
+    }
+    raw += std::string(1024 * 1024, '\0');
+    raw += std::string(512 * 3, 'e');
+    writeBytes(dir / "raw.img", raw);
+    Diagnostics d;
+    CHECK(dmg::writeUdzo((dir / "raw.img").u8string(), (dir / "x.dmg").u8string(), d));
+    auto img = readBytes(dir / "x.dmg");
+    std::string why;
+    CHECK(readUdzo(img, &why) == raw);
+    if (!why.empty()) std::fprintf(stderr, "  readUdzo: %s\n", why.c_str());
+    CHECK(img.size() < raw.size() / 2 + 200 * 1024);
+    CHECK(img.find("<string>whole disk (Apple_HFSX : 0)</string>") != std::string::npos);
+    CHECK(dmg::writeUdzo((dir / "raw.img").u8string(), (dir / "y.dmg").u8string(), d));
+    CHECK(readBytes(dir / "y.dmg") == img);
+    // Not a whole number of sectors.
+    writeBytes(dir / "odd.img", "odd");
+    Diagnostics bad;
+    CHECK(!dmg::writeUdzo((dir / "odd.img").u8string(), (dir / "z.dmg").u8string(), bad));
+    CHECK(hasCode(bad, "KOMPOU4105"));
+    // The volume of dmg_hfs_volume as a disk image (for 7-Zip and fsck in the tests of CI).
+    auto vol = std::filesystem::temp_directory_path() / "kompou-unit-hfs" / "volume.img";
+    if (std::filesystem::exists(vol)) {
+        CHECK(dmg::writeUdzo(vol.u8string(), (dir / "volume.dmg").u8string(), d));
+        CHECK(readUdzo(readBytes(dir / "volume.dmg"), &why) == readBytes(vol));
+    }
+}
+
+// A reader of binary property lists with one dictionary (what dmg::binaryPlist writes): each value as
+// text ("true", "7", "1.5", the string, or "data:<size>").
+std::map<std::string, std::string> readPlist(const std::string& b) {
+    std::map<std::string, std::string> out;
+    if (b.size() < 40 || b.compare(0, 8, "bplist00") != 0) return out;
+    size_t t = b.size() - 32;
+    int offsetSize = uint8_t(b[t + 6]), refSize = uint8_t(b[t + 7]);
+    uint64_t count = be64At(b, t + 8), top = be64At(b, t + 16), table = be64At(b, t + 24);
+    auto uint = [&](size_t o, int n) {
+        uint64_t v = 0;
+        for (int k = 0; k < n; ++k) v = v << 8 | uint8_t(b[o + k]);
+        return v;
+    };
+    auto offset = [&](uint64_t ref) { return size_t(uint(size_t(table + ref * offsetSize), offsetSize)); };
+    auto length = [&](size_t& o) {  // the count of an object at o; o moves to its contents
+        size_t n = uint8_t(b[o]) & 0x0F;
+        ++o;
+        if (n == 15) {
+            int size = 1 << (uint8_t(b[o]) & 0x0F);
+            n = size_t(uint(o + 1, size));
+            o += 1 + size;
+        }
+        return n;
+    };
+    auto text = [&](uint64_t ref) -> std::string {
+        size_t o = offset(ref);
+        uint8_t m = uint8_t(b[o]);
+        if (m == 0x08) return "false";
+        if (m == 0x09) return "true";
+        if ((m & 0xF0) == 0x10) return std::to_string(int64_t(uint(o + 1, 1 << (m & 0x0F))));
+        if (m == 0x23) {
+            uint64_t bits = uint(o + 1, 8);
+            double r;
+            std::memcpy(&r, &bits, 8);
+            char buf[32];
+            std::snprintf(buf, sizeof buf, "%g", r);
+            return buf;
+        }
+        size_t n = length(o);
+        if ((m & 0xF0) == 0x40) return "data:" + std::to_string(n);
+        if ((m & 0xF0) == 0x50) return b.substr(o, n);
+        if ((m & 0xF0) == 0x60) {
+            std::string s;
+            for (size_t k = 0; k < n; ++k) {
+                uint16_t c = uint16_t(uint(o + 2 * k, 2));
+                s += c < 0x80 ? std::string(1, char(c)) : "U+" + std::to_string(c);
+            }
+            return s;
+        }
+        return "?";
+    };
+    if (top >= count) return out;
+    size_t o = offset(top);
+    if ((uint8_t(b[o]) & 0xF0) != 0xD0) return out;
+    size_t n = length(o);
+    for (size_t k = 0; k < n; ++k)
+        out[text(uint(o + k * refSize, refSize))] = text(uint(o + (n + k) * refSize, refSize));
+    return out;
+}
+
+struct DsRecord {
+    std::u16string name;
+    std::string code, type, data;
+};
+
+// A reader of a .DS_Store: the Bud1 header, the info block, the DSDB block and its one leaf node.
+std::vector<DsRecord> readDsStore(const std::string& f, std::string* why) {
+    auto fail = [&](const char* m) {
+        *why = m;
+        return std::vector<DsRecord>{};
+    };
+    if (f.size() < 36 || be32At(f, 0) != 1 || f.compare(4, 4, "Bud1") != 0) return fail("no Bud1 header");
+    std::string b = f.substr(4);
+    uint32_t infoOffset = be32At(b, 4), infoSize = be32At(b, 8);
+    if (be32At(b, 12) != infoOffset || infoOffset + infoSize > b.size()) return fail("bad info block");
+    uint32_t blocks = be32At(b, infoOffset);
+    std::vector<uint32_t> address(blocks);
+    for (uint32_t k = 0; k < blocks; ++k) address[k] = be32At(b, infoOffset + 8 + 4 * k);
+    size_t o = infoOffset + 8 + 4 * ((blocks + 255) / 256 * 256);
+    if (be32At(b, o) != 1 || b[o + 4] != 4 || b.compare(o + 5, 4, "DSDB") != 0) return fail("no DSDB entry");
+    uint32_t dsdb = be32At(b, o + 9);
+    // The free lists: each free block is aligned to its size and overlaps no block in use.
+    o += 13;
+    for (int k = 0; k < 32; ++k) {
+        uint32_t n = be32At(b, o);
+        o += 4;
+        for (uint32_t i = 0; i < n; ++i, o += 4) {
+            uint32_t at = be32At(b, o);
+            if (at % (1u << k)) return fail("free block not aligned");
+            for (auto a : address) {
+                uint32_t start = a & ~31u, end = start + (1u << (a & 31));
+                if (at < end && start < at + (1u << k)) return fail("free block in use");
+            }
+        }
+    }
+    auto block = [&](uint32_t id) { return address[id] & ~31u; };
+    if (dsdb >= blocks) return fail("bad DSDB block");
+    size_t d = block(dsdb);
+    uint32_t root = be32At(b, d), levels = be32At(b, d + 4), count = be32At(b, d + 8);
+    if (levels != 0 || be32At(b, d + 12) != 1 || be32At(b, d + 16) != 4096) return fail("bad DSDB");
+    size_t n = block(root);
+    if (be32At(b, n) != 0 || be32At(b, n + 4) != count) return fail("bad leaf");
+    std::vector<DsRecord> records;
+    n += 8;
+    for (uint32_t k = 0; k < count; ++k) {
+        DsRecord r;
+        uint32_t len = be32At(b, n);
+        for (uint32_t i = 0; i < len; ++i) r.name += char16_t(be16At(b, n + 4 + 2 * i));
+        n += 4 + 2 * len;
+        r.code = b.substr(n, 4);
+        r.type = b.substr(n + 4, 4);
+        n += 8;
+        size_t size = r.type == "blob" ? be32At(b, n) : r.type == "long" || r.type == "type" ? 0 : 999999;
+        if (size == 999999) return fail("unknown data type");
+        if (r.type == "blob") n += 4;
+        else size = 4;
+        r.data = b.substr(n, size);
+        n += size;
+        records.push_back(r);
+    }
+    return records;
+}
+
+TEST(dmg_ds_store) {
+    std::string why;
+    // Property lists: values, a long string, and a string that is not ASCII.
+    std::string longText(40, 'w');
+    std::vector<std::pair<std::string, dmg::PlistValue>> dict(5);
+    dict[0] = {"zeta", {dmg::PlistValue::Type::Bool, true}};
+    dict[1] = {"alpha", {dmg::PlistValue::Type::Int, false, 300}};
+    dict[2] = {"mid", {dmg::PlistValue::Type::Real, false, 0, 1.5}};
+    dict[3] = {"text", {dmg::PlistValue::Type::String, false, 0, 0, longText}};
+    dict[4] = {"uni", {dmg::PlistValue::Type::String, false, 0, 0, "\xC3\xA9"}};
+    auto plist = readPlist(dmg::binaryPlist(dict));
+    CHECK_EQ(plist.size(), size_t(5));
+    CHECK_EQ(plist["zeta"], std::string("true"));
+    CHECK_EQ(plist["alpha"], std::string("300"));
+    CHECK_EQ(plist["mid"], std::string("1.5"));
+    CHECK_EQ(plist["text"], longText);
+    CHECK_EQ(plist["uni"], std::string("U+233"));
+
+    // The alias of the background picture.
+    dmg::AliasTarget target;
+    target.volumeName = "Unit Synth";
+    target.volumeCreated = 0x12345678;
+    target.path = ".background/back.png";
+    target.fileId = 18;
+    target.parentId = 17;
+    target.created = 0x12345678;
+    std::string alias = dmg::aliasRecord(target);
+    CHECK_EQ(be16At(alias, 4), uint16_t(alias.size()));
+    CHECK_EQ(be16At(alias, 6), uint16_t(2));
+    CHECK_EQ(alias.substr(10, 11), std::string("\x0AUnit Synth"));
+    CHECK_EQ(alias.substr(42, 2), std::string("H+"));
+    CHECK_EQ(be32At(alias, 46), 17u);
+    CHECK_EQ(alias.substr(50, 9), std::string("\x08" "back.png"));
+    CHECK_EQ(be32At(alias, 114), 18u);
+    std::map<int, std::string> tags;
+    for (size_t o = 150; o + 4 <= alias.size();) {
+        int type = int16_t(be16At(alias, o));
+        uint16_t len = be16At(alias, o + 2);
+        if (type == -1) break;
+        tags[type] = alias.substr(o + 4, len);
+        o += 4 + len + len % 2;
+    }
+    CHECK_EQ(tags[0], std::string(".background"));
+    CHECK_EQ(be32At(tags[1], 0), 17u);
+    CHECK_EQ(tags[2], std::string("Unit Synth:.background:back.png"));
+    CHECK_EQ(tags[18], std::string("/.background/back.png"));
+    CHECK_EQ(tags[19], std::string("/Volumes/Unit Synth"));
+    CHECK_EQ(be16At(tags[14], 0), uint16_t(8));
+    CHECK(alias.compare(alias.size() - 4, 4, std::string("\xFF\xFF\0\0", 4)) == 0);
+
+    // The .DS_Store: the window, the icon view with the picture, and the icons sorted without case.
+    dmg::FinderWindow w;
+    w.width = 600;
+    w.height = 380;
+    w.icons = {{"Unit Synth.pkg", 300, 190}, {"Applications", 450, 190}, {"\xC3\xA9t\xC3\xA9", 10, 20}};
+    w.backgroundAlias = alias;
+    std::string store = dmg::dsStore(w);
+    auto records = readDsStore(store, &why);
+    if (!why.empty()) std::fprintf(stderr, "  readDsStore: %s\n", why.c_str());
+    CHECK_EQ(records.size(), size_t(7));
+    std::vector<std::string> order;
+    for (auto& r : records) order.push_back(std::string(1, char(r.name[0])) + r.code);
+    std::vector<std::string> expected = {".bwsp", ".icvl", ".icvp", ".vSrn", "AIloc", "eIloc", "UIloc"};
+    CHECK(order == expected);
+    CHECK_EQ(records[5].name, std::u16string(u"e\u0301te\u0301"));
+    CHECK_EQ(records[6].data, std::string("\0\0\x01\x2C\0\0\0\xBE\xFF\xFF\xFF\xFF\xFF\xFF\0\0", 16));
+    auto bwsp = readPlist(records[0].data);
+    CHECK_EQ(bwsp["WindowBounds"], std::string("{{200, 120}, {600, 380}}"));
+    CHECK_EQ(bwsp["ShowToolbar"], std::string("false"));
+    auto icvp = readPlist(records[2].data);
+    CHECK_EQ(icvp["backgroundType"], std::string("2"));
+    CHECK_EQ(icvp["backgroundImageAlias"], "data:" + std::to_string(alias.size()));
+    CHECK_EQ(icvp["iconSize"], std::string("128"));
+    CHECK_EQ(icvp["arrangeBy"], std::string("none"));
+    CHECK_EQ(records[1].type + records[1].data, std::string("typeicnv"));
+    // Without a picture.
+    w.backgroundAlias.clear();
+    records = readDsStore(dmg::dsStore(w), &why);
+    CHECK_EQ(readPlist(records[2].data)["backgroundType"], std::string("0"));
+    CHECK_EQ(readPlist(records[2].data).count("backgroundImageAlias"), size_t(0));
+
+    // PNG size.
+    std::string png = std::string("\x89PNG\r\n\x1a\n\0\0\0\x0DIHDR", 16) + std::string("\0\0\x02\x80\0\0\x01\x90", 8);
+    CHECK(dmg::pngSize(png) == std::make_pair(640, 400));
+    CHECK(dmg::pngSize("GIF89a") == std::make_pair(0, 0));
 }
 #endif
 

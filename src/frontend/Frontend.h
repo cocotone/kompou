@@ -16,6 +16,7 @@ namespace kompou::frontend {
 struct Options {
     std::string entry;        // installer.ts / installer.js / definition.json
     std::string esbuildPath;  // explicit esbuild executable (optional)
+    std::string target = "msi";  // what the build writes, as target() returns it: msi | pkg | dmg
 };
 
 /// Evaluates the entry and returns the definition as JSON text.

@@ -25,8 +25,29 @@ Kind kindFromName(const std::string& s) {
     if (s == "script") return Kind::Script;
     if (s == "msi") return Kind::Msi;
     if (s == "cab") return Kind::Cab;
+    if (s == "macho") return Kind::MachO;
+    if (s == "bundle") return Kind::Bundle;
+    if (s == "pkg") return Kind::Pkg;
+    if (s == "dmg") return Kind::Dmg;
     return Kind::None;
 }
+
+} // namespace
+
+std::string treeSha256(const std::string& dir) {
+    std::vector<std::string> lines;
+    std::error_code ec;
+    auto root = fs::u8path(dir);
+    for (auto it = fs::recursive_directory_iterator(root, ec); !ec && it != fs::recursive_directory_iterator(); it.increment(ec))
+        if (it->is_regular_file(ec))
+            lines.push_back(it->path().lexically_relative(root).generic_u8string() + "\t" + sha256File(it->path().u8string()) + "\n");
+    std::sort(lines.begin(), lines.end());
+    std::string all;
+    for (auto& l : lines) all += l;
+    return sha256Hex(all);
+}
+
+namespace {
 
 void folderError(Diagnostics& d, const std::string& dir, const std::string& what) {
     d.error("KOMPOU0417", dir, what, "Check the staging folder (-o / --staging / --payload): it must be writable, and a folder\n"
@@ -79,6 +100,7 @@ bool prepareStage(const ir::Package& pkg, const std::string& caHost, const std::
 bool writeStage(const Stage& s, Diagnostics& d) {
     auto root = choc::value::createObject("");
     root.addMember("format", "kompou-stage/1");
+    root.addMember("target", s.target);
     auto product = choc::value::createObject("");
     product.addMember("name", s.productName);
     product.addMember("version", s.productVersion);
@@ -90,6 +112,7 @@ bool writeStage(const Stage& s, Diagnostics& d) {
     policy.addMember("verifyExternalCabinets", s.policy.verifyExternalCabinets);
     root.addMember("signing", policy);
     root.addMember("payloadSigned", s.payloadSigned);
+    if (s.adHoc) root.addMember("adHoc", true);
     auto entries = choc::value::createEmptyArray();
     for (auto& e : s.entries) {
         auto x = choc::value::createObject("");
@@ -105,6 +128,17 @@ bool writeStage(const Stage& s, Diagnostics& d) {
         if (!e.duplicateOf.empty()) x.addMember("duplicateOf", e.duplicateOf);
         if (e.replace) x.addMember("replace", true);
         if (e.append) x.addMember("append", true);
+        if (!e.installPath.empty()) x.addMember("installPath", e.installPath);
+        if (e.kind == Kind::Bundle) {
+            auto files = choc::value::createEmptyArray();
+            for (auto& f : e.bundleFiles) {
+                auto y = choc::value::createObject("");
+                y.addMember("path", f.path);
+                y.addMember("sha256", f.sha256);
+                files.addArrayElement(y);
+            }
+            x.addMember("files", files);
+        }
         entries.addArrayElement(x);
     }
     root.addMember("entries", entries);
@@ -137,6 +171,10 @@ bool readStage(const std::string& dir, Stage& s, Diagnostics& d) {
         auto flag = [](const choc::value::ValueView& v, const char* k, bool def) {
             return v.isObject() && v.hasObjectMember(k) && v[k].isBool() ? v[k].getBool() : def;
         };
+        s.target = str(root, "target");
+        if (s.target.empty()) s.target = "msi";  // written before macOS packages
+        if (s.target != "msi" && s.target != "pkg") throw std::runtime_error("unknown target " + s.target);
+        s.adHoc = flag(root, "adHoc", false);
         s.productName = str(root["product"], "name");
         s.productVersion = str(root["product"], "version");
         auto p = root["signing"];
@@ -150,7 +188,10 @@ bool readStage(const std::string& dir, Stage& s, Diagnostics& d) {
             auto x = entries[i];
             PlanEntry e;
             std::string origin = str(x, "origin");
-            e.item.origin = origin == "binary" ? Origin::Binary : origin == "cahost" ? Origin::CaHost : Origin::File;
+            e.item.origin = origin == "binary"   ? Origin::Binary
+                            : origin == "cahost" ? Origin::CaHost
+                            : origin == "bundle" ? Origin::Bundle
+                                                 : Origin::File;
             e.item.id = str(x, "id");
             e.item.display = str(x, "source");
             e.kind = kindFromName(str(x, "kind"));
@@ -163,6 +204,15 @@ bool readStage(const std::string& dir, Stage& s, Diagnostics& d) {
             e.duplicateOf = str(x, "duplicateOf");
             e.replace = flag(x, "replace", false);
             e.append = flag(x, "append", false);
+            e.installPath = str(x, "installPath");
+            auto files = x["files"];
+            for (uint32_t k = 0; files.isArray() && k < files.size(); ++k) {
+                BundleFile bf{str(files[k], "path"), {}, str(files[k], "sha256")};
+                auto rel = fs::u8path(bf.path).lexically_normal();
+                if (bf.path.empty() || rel.is_absolute() || rel.has_root_name() || rel.begin()->u8string() == "..")
+                    throw std::runtime_error("a file of a bundle points outside it");
+                e.bundleFiles.push_back(std::move(bf));
+            }
             // The staged path must stay inside the staging folder.
             if (!e.staged.empty()) {
                 auto rel = fs::u8path(e.staged).lexically_normal();
@@ -222,6 +272,15 @@ bool signPayload(Stage& stage, Signer& signer, const Config& config, const Secre
         std::vector<size_t> entries;
     };
     std::vector<Group> groups;
+    // A signer that cannot sign one of the kinds stops the signing before anything is signed.
+    for (auto& e : stage.entries)
+        if (e.action == Action::Sign)
+            if (auto why = unsupportedKind(config, e.kind); !why.empty()) {
+                d.error("KOMPOU0421", e.item.id, why + ": " + e.item.display,
+                        "Use a signer for this kind of file: jsign, signtool or command for Windows Installer packages;\n"
+                        "rcodesign (or apple on a Mac) for macOS packages, which sign bundles too.");
+                return false;
+            }
     for (size_t i = 0; i < stage.entries.size(); ++i) {
         auto& e = stage.entries[i];
         if (e.action != Action::Sign) continue;
@@ -234,7 +293,8 @@ bool signPayload(Stage& stage, Signer& signer, const Config& config, const Secre
         std::vector<std::string> files;
         for (size_t i : g.entries) files.push_back((root / fs::u8path(stage.entries[i].staged)).make_preferred().u8string());
         SignContext ctx{g.kind, stage.policy.description, stage.policy.url, g.replace, g.append};
-        log("signing " + std::to_string(files.size()) + " " + kindName(g.kind) + " file(s) with " + signer.name() +
+        log("signing " + std::to_string(files.size()) + " " + (g.kind == Kind::Bundle ? std::string("bundle(s)") : kindName(g.kind) + std::string(" file(s)")) +
+            " with " + signer.name() +
             (g.replace ? " (replacing signatures)" : g.append ? " (adding a signature)" : ""));
         if (!signer.sign(files, ctx, d)) return false;
     }
@@ -245,14 +305,14 @@ bool signPayload(Stage& stage, Signer& signer, const Config& config, const Secre
     for (auto& e : stage.entries) {
         if (e.action != Action::Sign) continue;
         auto path = (root / fs::u8path(e.staged)).make_preferred().u8string();
-        if (!hasSignature(path, e.kind)) {
+        if (!hasSignature(path, e.kind, signer.adHoc())) {
             d.error("KOMPOU0412", e.item.id, e.item.display + " is not signed after signing",
                     "The signing tool reported success but did not sign the file. Check the tool's settings (for the\n"
                     "command signer: that it signs the files in place) and its output above.");
             continue;
         }
         runVerifyCommand(config, path, secrets, d, log);
-        e.signedSha256 = sha256File(path);
+        e.signedSha256 = e.kind == Kind::Bundle ? treeSha256(path) : sha256File(path);
     }
     for (auto& e : stage.entries) {
         if (e.action != Action::Copy) continue;
@@ -265,11 +325,17 @@ bool signPayload(Stage& stage, Signer& signer, const Config& config, const Secre
         e.signedSha256 = from.signedSha256;
     }
     stage.payloadSigned = d.count(Severity::Error) == errors;
+    stage.adHoc = signer.adHoc();
     writeStage(stage, d);
     return d.count(Severity::Error) == errors;
 }
 
 bool applyStage(ir::Package& pkg, const Stage& stage, std::string& caHost, Diagnostics& d) {
+    if (stage.target != "msi") {
+        d.error("KOMPOU0418", stage.dir, "the staging folder " + stage.dir + " was made for a .pkg, not a .msi",
+                "Stage the payload for the Windows Installer package: kompou stage <installer.ts> -o <folder>.");
+        return false;
+    }
     if (!stage.payloadSigned) {
         d.error("KOMPOU0419", stage.dir, "the payload in " + stage.dir + " has not been signed",
                 "Run `kompou sign --stage payload " + stage.dir + " --signing <signing.json>` first: the package must be\n"

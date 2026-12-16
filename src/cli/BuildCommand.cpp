@@ -1,4 +1,5 @@
-// `kompou build`: installer.ts -> IR -> .msi (+ optional table dump / ICE validation).
+// `kompou build`: installer.ts -> IR -> .msi (+ optional table dump / ICE validation), or with
+// --target pkg / dmg a macOS installer package or disk image.
 // The pipeline itself is in pipeline/BuildPipeline.cpp (shared with kompou-gui).
 //
 // `--culture de-DE,fr-FR` builds one package per culture. Paths may contain "{culture}";
@@ -46,6 +47,31 @@ int cmdBuild(const ParsedArgs& a) {
     auto entryPath = fs::absolute(fs::u8path(entry), ec);
 
     pipeline::BuildRequest req;
+    if (a.has("--target")) {
+        auto name = a.get("--target");
+        auto target = pipeline::parseTarget(name);
+        if (!target) {
+            Diagnostics d;
+            d.error("KOMPOU0003", "--target", "unknown target '" + name + "'",
+                    "Use --target msi (a Windows Installer package, the default), pkg (a macOS installer package) or\n"
+                    "dmg (a macOS disk image with the installer package).");
+            return finishDiagnostics(d, json);
+        }
+        req.target = *target;
+    }
+    if (req.target != pipeline::Target::Msi) {
+        // What only a Windows Installer package has. A .pkg and a .dmg are signed with --signing
+        // (docs/signing.md#macos-packages).
+        Diagnostics d;
+        for (const char* option : {"--validate", "--cub", "--baseline", "--dump-tables", "--cahost"}) {
+            if (!a.has(option)) continue;
+            d.error("KOMPOU0004", option, std::string(option) + " is for Windows Installer packages only",
+                    std::string("Leave it out of the --target ") + pipeline::targetName(req.target) +
+                        " build; build the .msi with it (--target msi, the default).");
+        }
+        if (d.hasErrors()) return finishDiagnostics(d, json);
+    }
+    const std::string extension = std::string(".") + pipeline::targetName(req.target);
     req.entry = entryPath.u8string();
     req.outputPath = a.get("--out");
     req.esbuildPath = a.get("--esbuild");
@@ -74,7 +100,7 @@ int cmdBuild(const ParsedArgs& a) {
     if (cultures.empty()) cultures.push_back({});
     if (cultures.size() > 1) {
         if (req.outputPath.empty())
-            req.outputPath = (entryPath.parent_path() / (entryPath.stem().u8string() + ".msi")).u8string();
+            req.outputPath = (entryPath.parent_path() / (entryPath.stem().u8string() + extension)).u8string();
         for (auto* p : {&req.outputPath, &req.dumpTablesPath, &req.dumpIrPath}) *p = perCulture(*p);
     }
 

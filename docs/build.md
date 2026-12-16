@@ -81,6 +81,12 @@ in this order:
   a 32-bit process. For example, `kompou inspect` reads the 64-bit Program Files and System32
   folders from the environment there, because `FOLDERID_ProgramFilesX64` is not available to 32-bit
   processes.
+- The macOS targets (`--target pkg`, `dmg`) are experimental and built only with the CMake option
+  `-DKOMPOU_EXPERIMENTAL_MACOS=ON` ([macos.md](macos.md#enabling-the-macos-targets)). The `*-all-hosts`
+  presets set it `OFF`, so the release zips never contain those targets, miniz or the Unicode data of
+  `src/dmg`, even in a tree once configured with it. [tools/package-release.ps1](../tools/package-release.ps1)
+  reads the option from each tree's `CMakeCache.txt`: with it on, the zip gets `licenses\miniz.txt` and
+  `licenses\Unicode.txt`, and both in `sbom.spdx.json`.
 
 ## Tests
 
@@ -218,7 +224,7 @@ that need no sandbox.
 
 ![The GitHub Actions workflows: tests, releases, the GitHub release and the install scripts](images/workflows-map.svg)
 
-Every workflow is started by hand. The test workflows (ci.yml, porting.yml, porting-cross.yml) leave
+Every workflow is started by hand. The test workflows (ci.yml, porting.yml, porting-cross.yml, macos-pkg.yml) leave
 their results as artifacts of the run; the release workflows write to the GitHub release of a tag, which
 the install scripts ([install.md](install.md)) read. The Windows build's two workflows, job by job:
 
@@ -286,6 +292,9 @@ integrity of `package-lock.json` as for the zips.
 [.github/workflows/porting.yml](../.github/workflows/porting.yml) builds and tests the macOS and Linux entries, and
 [.github/workflows/porting-cross.yml](../.github/workflows/porting-cross.yml) compares their packages with those of
 `kompou.exe`. The jobs of the release workflows are in [releasing.md](releasing.md#the-jobs).
+[.github/workflows/macos-pkg.yml](../.github/workflows/macos-pkg.yml) checks the `.pkg` files of `--target pkg`: built on
+Windows and Linux, read by other readers, installed with macOS Installer
+([macos.md](macos.md#how-the-packages-are-checked)).
 
 ![The jobs of porting.yml and porting-cross.yml](images/porting-workflows.svg)
 

@@ -1,5 +1,6 @@
-# Third-party dependencies. Kompou depends only on choc (which bundles QuickJS), plus the x86
-# WebView2 loader for the 32-bit kompou-gui.exe (below).
+# Third-party dependencies. Kompou depends on choc (which bundles QuickJS), plus the x86 WebView2
+# loader for the 32-bit kompou-gui.exe (below); with KOMPOU_EXPERIMENTAL_MACOS, also on miniz (deflate
+# and CRC-32 for the macOS package formats).
 include(FetchContent)
 
 # The commit and the SHA-256 of its archive go together: the build fails when the download differs.
@@ -18,6 +19,31 @@ FetchContent_MakeAvailable(choc_src)
 add_library(choc INTERFACE)
 target_include_directories(choc SYSTEM INTERFACE ${choc_src_SOURCE_DIR})
 set(KOMPOU_CHOC_DIR ${choc_src_SOURCE_DIR} CACHE INTERNAL "")
+
+# miniz: zlib-compatible deflate / inflate and CRC-32, for the macOS package writers (src/pkg,
+# src/dmg: gzip payloads, the zlib-compressed xar table of contents, UDZO chunks), downloaded and
+# built only for the experimental macOS targets (KOMPOU_EXPERIMENTAL_MACOS). The release zip holds
+# the amalgamated miniz.c / miniz.h. Version and hash go together, as for choc. The archive (ZIP)
+# API, stdio and time are left out; the zlib names (crc32, compress, ...) are left out too, so that
+# miniz cannot clash with a zlib that another library brings (the gnome backend).
+set(KOMPOU_MINIZ_VERSION 3.1.2)
+set(KOMPOU_MINIZ_SHA256 f0446d863f9c19926ad9483c523fdc42e42b8d4a6a431d27e09d49c79a140d9a)
+
+if(KOMPOU_EXPERIMENTAL_MACOS)
+    FetchContent_Declare(miniz_src
+        URL https://github.com/richgel999/miniz/releases/download/${KOMPOU_MINIZ_VERSION}/miniz-${KOMPOU_MINIZ_VERSION}.zip
+        URL_HASH SHA256=${KOMPOU_MINIZ_SHA256}
+        DOWNLOAD_EXTRACT_TIMESTAMP TRUE
+        SOURCE_SUBDIR do-not-add-subdirectory)  # the amalgamated files: built below
+    FetchContent_MakeAvailable(miniz_src)
+
+    add_library(kompou_miniz STATIC ${miniz_src_SOURCE_DIR}/miniz.c)
+    target_include_directories(kompou_miniz SYSTEM PUBLIC ${miniz_src_SOURCE_DIR})
+    target_compile_definitions(kompou_miniz PUBLIC
+        MINIZ_NO_ARCHIVE_APIS MINIZ_NO_STDIO MINIZ_NO_TIME MINIZ_NO_ZLIB_COMPATIBLE_NAMES)
+    target_compile_options(kompou_miniz PRIVATE $<IF:$<C_COMPILER_ID:MSVC>,/W0,-w>)
+    set(KOMPOU_MINIZ_DIR ${miniz_src_SOURCE_DIR} CACHE INTERNAL "")
+endif()
 
 # The WebView2 SDK, for one file: the x86 WebView2Loader.dll. choc embeds the loader for x64 and
 # ARM64 only, so the 32-bit kompou-gui.exe embeds this one itself (src/CMakeLists.txt,

@@ -6,6 +6,11 @@ package itself. Kompou decides **what** is signed and **in which order**. A sign
 choose does the signing: jsign, signtool, or any command. Kompou never holds a certificate, a
 private key or cloud credentials.
 
+macOS installer packages (`--target pkg`) are signed the same way, with Apple's certificates and
+notarization: see [macOS packages](#macos-packages). For a coding agent that sets up signing in a
+project, [signing-agents.md](signing-agents.md) covers secrets, tool versions, what to ask the user
+first and how to check the result.
+
 - [The order](#the-order)
 - [A first signed build](#a-first-signed-build)
 - [What is signed: the definition's `signing`](#what-is-signed-the-definitions-signing)
@@ -16,6 +21,7 @@ private key or cloud credentials.
 - [Checks after signing](#checks-after-signing)
 - [Signing in a separate CI job](#signing-in-a-separate-ci-job)
 - [External cabinets](#external-cabinets)
+- [macOS packages](#macos-packages)
 - [Notes](#notes)
 
 ## The order
@@ -137,12 +143,13 @@ given to `--signing`. Relative paths in it are relative to signing.json.
 
 | Key | Meaning |
 | --- | ------- |
-| `signer` | `"jsign"` (default), `"signtool"` or `"command"` |
+| `signer` | `"jsign"` (default), `"signtool"` or `"command"`; for macOS packages `"rcodesign"`, `"apple"` or `"quill"` ([macOS packages](#macos-packages)) |
 | `jsign` | `jar` (or the `KOMPOU_JSIGN_JAR` environment variable), `java` (default: `JAVA_HOME`, then `PATH`), or `executable` for a jsign launcher |
 | `signtool` | `path` of signtool.exe (default: `PATH`, then the newest Windows SDK) |
 | `command` | `sign` and optionally `timestamp`: argument templates (see [Any signing command](#any-signing-command)) |
 | `keystore` | the key, for jsign and signtool: `type` `"pkcs12"`, `"certStore"`, `"artifactSigning"` or `"esigner"` |
 | `timestamp` | `{ "urls": [...], "retries": 3, "retryWait": 10 }`, or `"none"` |
+| `developerIdApplication`, `developerIdInstaller`, `notarization`, `rcodesign`, `quill` | macOS packages: see [macOS packages](#macos-packages) |
 | `verify` | an extra check run on every signed file, e.g. `["osslsigncode", "verify", "-CAfile", "root.pem", "-in", "{file}"]` |
 
 Which keystore each signer takes:
@@ -324,7 +331,7 @@ with the next server; with a separate `"timestamp"` template, only that one is.
 A signature without a timestamp stops being valid when the certificate expires; with one, it stays
 valid. A timestamp is therefore required: signing.json without `timestamp` is an error (`KOMPOU0404`).
 `"timestamp": "none"` must be written out, and is reported on every build (`KOMPOU0405`): for test
-certificates only.
+certificates only. The macOS signers use Apple's timestamp server when `timestamp` is left out.
 
 The servers are tried in order, each `retries + 1` times with `retryWait` seconds between attempts
 (defaults 3 and 10). When every server fails, the build fails (`KOMPOU0410`). signtool signs first and
@@ -388,6 +395,154 @@ signature covers the database, and with it these records.
 
 `kompou import` leaves the records out of the definition it writes, since a rebuilt package has new
 cabinets: build it with `--signing` to record them again.
+
+## macOS packages
+
+The macOS targets are experimental: what this section describes needs a kompou built with
+`KOMPOU_EXPERIMENTAL_MACOS` ([macos.md](macos.md#enabling-the-macos-targets)). Every build reads
+the macOS signers and keys of signing.json; with a `.msi` they are refused, as jsign and signtool are
+for macOS code (`KOMPOU0421`).
+
+`kompou build --target pkg --signing signing.json` signs a macOS installer package in the order that
+Apple checks it (`--target dmg`: [disk images](#disk-images) below):
+
+1. **Code.** Kompou copies the bundles (`.app`, `.vst3`, `.component`, `.clap`: any folder of the
+   payload with `Contents/Info.plist`) and the Mach-O files outside bundles into the staging folder.
+   The signer signs the copies with the Developer ID Application certificate, the hardened runtime and
+   a timestamp. A bundle is signed as a whole, from the inside out, with the bundles and Mach-O files
+   nested in it. Signing adds `Contents/_CodeSignature/CodeResources`, and the package gets the
+   signed folder.
+2. **The package.** The `.pkg` built from the signed copies is signed with the Developer ID
+   Installer certificate.
+3. **Notarization.** With `notarization` in signing.json, the signed `.pkg` goes to Apple's notary
+   service. Kompou waits for Apple's answer (`maxWaitSeconds`, default 1800) and staples the ticket to
+   the `.pkg`, so that Gatekeeper accepts it without asking Apple. A rejection fails the build
+   (`KOMPOU0422`); the notary log names the files that Apple rejected.
+
+The definition's `signing` applies. `include` and `exclude` match the source path of a Mach-O file
+or the folder of a bundle (`"plugins/Synth.vst3"`); a file inside a bundle is signed with its bundle,
+and `include` cannot add a file that is neither (`KOMPOU0414`). A signature made with a certificate
+counts as signed for `alreadySigned`. The ad hoc signature that the linker gives arm64 code does
+not: it is replaced. Apple's code carries one signature, so `alreadySigned: "append"` is an error
+for signed macOS code (`KOMPOU0421`). When one definition builds both targets, write
+`alreadySigned: target() === "msi" ? "append" : "skip"`.
+
+**Signers.**
+
+| `signer` | Runs on | Signs | Notarizes |
+| -------- | ------- | ----- | --------- |
+| `rcodesign` | Windows, macOS, Linux | Mach-O files, bundles, the `.pkg`, the `.dmg` | yes, with an App Store Connect API key |
+| `apple` | macOS: Xcode's `codesign`, `productsign`, `notarytool` and `stapler` | Mach-O files, bundles, the `.pkg`, the `.dmg` | yes, with an API key or a `keychainProfile` |
+| `quill` | macOS, Linux | Mach-O files only; a bundle, the `.pkg` or the `.dmg` is `KOMPOU0421` | no |
+| `command` | anywhere | what the command does; `{kind}` is `macho`, `bundle`, `pkg` or `dmg` | no |
+
+[rcodesign](https://github.com/indygreg/apple-platform-rs) (apple-codesign) is the recommended
+signer. It signs and notarizes on any system, so a Windows or Linux CI job can make a release
+`.pkg`. Kompou is tested with version 0.29.0: put it on `PATH`, or give
+`"rcodesign": { "path": "..." }`. jsign and signtool sign only Windows files, and the macOS signers
+sign no Windows files (`KOMPOU0421`).
+
+rcodesign, with `.p12` files and an App Store Connect API key:
+
+```json
+{
+  "signer": "rcodesign",
+  "developerIdApplication": { "type": "pkcs12", "file": "certs/developer-id-application.p12", "passwordEnv": "MACOS_APP_P12_PASSWORD" },
+  "developerIdInstaller": { "type": "pkcs12", "file": "certs/developer-id-installer.p12", "passwordEnv": "MACOS_INSTALLER_P12_PASSWORD" },
+  "notarization": { "issuer": "00000000-0000-0000-0000-000000000000", "keyId": "ABCDE12345", "keyFile": "certs/AuthKey_ABCDE12345.p8" }
+}
+```
+
+apple, on a Mac, with identities in a keychain and the credentials that
+`xcrun notarytool store-credentials` saved:
+
+```json
+{
+  "signer": "apple",
+  "developerIdApplication": { "type": "keychain", "identity": "Developer ID Application: Example Inc (TEAMID1234)" },
+  "developerIdInstaller": { "type": "keychain", "identity": "Developer ID Installer: Example Inc (TEAMID1234)", "keychain": "build.keychain" },
+  "notarization": { "keychainProfile": "kompou-notary" }
+}
+```
+
+| Key | Meaning |
+| --- | ------- |
+| `developerIdApplication` | the certificate for code and for the `.dmg`. `"type": "pkcs12"` (rcodesign, quill): `file`, `passwordEnv`; `"type": "keychain"` (apple): `identity` (its name or SHA-1 hash), `keychain` |
+| `developerIdInstaller` | the certificate for the `.pkg` (rcodesign, apple), with the same keys |
+| `notarization` | `issuer`, `keyId` and `keyFile` (the `.p8` file of an App Store Connect API key), or `keychainProfile` (apple); `maxWaitSeconds` from 60 to 86400 (default 1800). It needs both certificates and timestamps (`KOMPOU0403`) |
+| `timestamp` | optional: Apple's timestamp server by default; `urls` for other servers; `"none"` for tests only, and not with `notarization` |
+| `rcodesign`, `quill` | `path` of the tool (default: `PATH`) |
+
+The `keystore` of jsign and signtool is not used by the macOS signers (`KOMPOU0403`).
+
+**Without certificates** the code is signed ad hoc: digests and the hardened runtime, but no
+identity. That is enough for tests and for arm64 Macs to run the code, but Gatekeeper treats it as
+unsigned. A `.pkg` cannot be signed ad hoc, so without `developerIdInstaller` it stays unsigned. Each
+of these is a warning (`KOMPOU0423`), and so is a `.pkg` that is signed but not notarized. The
+smallest signing.json signs ad hoc:
+
+```json
+{ "signer": "rcodesign" }
+```
+
+**Secrets.** rcodesign reads a `.p12` password only from its command line or from a file. Kompou
+writes the password into a file that only the user can read, in a folder of its own, for one run of
+rcodesign, and then overwrites and removes it. The API key takes the same path:
+`rcodesign encode-app-store-connect-api-key` writes it into a private folder, which is removed after
+the submission. quill gets the `.p12` and its password in its environment (`QUILL_SIGN_P12`,
+`QUILL_SIGN_PASSWORD`).
+
+**In separate steps**, as for `.msi` builds ([Signing in a separate CI job](#signing-in-a-separate-ci-job)):
+
+```console
+build job:    kompou stage installer.ts --target pkg -o staging
+signing job:  kompou sign --stage payload staging --signing signing.json
+build job:    kompou build installer.ts --target pkg -o out/plugin.pkg --payload staging
+signing job:  kompou sign --stage pkg out/plugin.pkg --signing signing.json
+```
+
+`kompou sign --stage pkg` signs the `.pkg`, notarizes it and staples the ticket. A `.pkg` that is
+signed already is refused (`KOMPOU0421`): build it again. A staging folder made for one target is
+refused by the other (`KOMPOU0418`).
+
+**Checks.** After signing, Kompou reads the signatures itself: every slice of a Mach-O file has a
+code signature (made with a certificate, unless the code is signed ad hoc), every bundle has
+`CodeResources` and a signed main executable, and the `.pkg` has a signature in its table of
+contents (`KOMPOU0412`). The package is built from the signed copies (`KOMPOU0418` when a source
+changed after staging). `verify` runs on every signed file and on the `.pkg`. Whether Apple accepts
+the signatures is decided by notarization. Check a release on a Mac:
+
+```console
+pkgutil --check-signature out/plugin.pkg
+spctl --assess --type install -vv out/plugin.pkg     # accepted, source=Notarized Developer ID
+xcrun stapler validate out/plugin.pkg
+```
+
+### Disk images
+
+`kompou build --target dmg --signing signing.json` signs the code and the `.pkg` as above, puts the
+signed `.pkg` on the volume of the disk image, and then signs the `.dmg`:
+
+1. **Code**, as for a `.pkg`.
+2. **The package**, signed with the Developer ID Installer certificate. It is not notarized on its
+   own: the notarization of the disk image covers it.
+3. **The disk image**, signed with the Developer ID Application certificate and a timestamp (a code
+   signature in the image, which `codesign` and `spctl` read).
+4. **Notarization.** With `notarization`, the `.dmg` goes to Apple's notary service, which checks the
+   `.pkg` and the code inside it too, and the ticket is stapled to the `.dmg`.
+
+Without `developerIdApplication` the `.dmg` stays unsigned (`KOMPOU0423`): an ad hoc signature of a
+disk image is of no use to Gatekeeper. `--staging`, `--payload` and `--dry-run` work as for a
+`.pkg`. A `.dmg` is signed in the build that writes it: there is no `kompou sign --stage dmg`; sign
+the payload in a separate job and build the disk image with `--payload` and `--signing`.
+
+Check a release on a Mac:
+
+```console
+codesign --verify --verbose=2 out/plugin.dmg
+spctl --assess --type open --context context:primary-signature -vv out/plugin.dmg   # accepted, source=Notarized Developer ID
+xcrun stapler validate out/plugin.dmg
+```
 
 ## Notes
 

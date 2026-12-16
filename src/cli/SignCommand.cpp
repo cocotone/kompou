@@ -6,15 +6,26 @@
 //   kompou build installer.ts --payload staging                  build from the signed files (no secrets)
 //   kompou sign --stage msi out.msi --payload staging --signing signing.json
 //
+// and for a macOS package (docs/signing.md#macos-packages):
+//
+//   kompou stage installer.ts --target pkg -o staging
+//   kompou sign --stage payload staging --signing signing.json
+//   kompou build installer.ts --target pkg --payload staging
+//   kompou sign --stage pkg out.pkg --signing signing.json      sign the .pkg, notarize it
+//
 // `kompou build --signing signing.json` runs the same steps in one process.
 #include "cli/Commands.h"
 
 #include "core/Diagnostics.h"
 #include "pipeline/BuildPipeline.h"
 #include "sign/Config.h"
+#include "sign/Detect.h"
 #include "sign/Package.h"
 #include "sign/Signer.h"
 #include "sign/Stage.h"
+#if KOMPOU_EXPERIMENTAL_MACOS
+#include "sign/MacStage.h"
+#endif
 
 #include <cstdio>
 #include <filesystem>
@@ -39,11 +50,21 @@ void warnNoTimestamp(const sign::Config& c, Diagnostics& d) {
 int cmdStage(const ParsedArgs& a) {
     bool json = a.has("--json-diagnostics");
     if (a.get("--out").empty()) {
-        fprintf(stderr, "usage: kompou stage [installer.ts] -o <staging folder>\n");
+        fprintf(stderr, "usage: kompou stage [installer.ts] -o <staging folder> [--target msi|pkg]\n");
         return 2;
     }
     std::error_code ec;
     pipeline::BuildRequest req;
+    if (a.has("--target")) {
+        auto target = pipeline::parseTarget(a.get("--target"));
+        if (!target || *target == pipeline::Target::Dmg) {
+            Diagnostics d;
+            d.error("KOMPOU0003", "--target", "kompou stage takes --target msi or pkg, not '" + a.get("--target") + "'",
+                    "Stage the payload of a Windows Installer package (msi, the default) or of a macOS installer package (pkg).");
+            return finishDiagnostics(d, json);
+        }
+        req.target = *target;
+    }
     req.entry = fs::absolute(fs::u8path(a.positional.empty() ? "installer.ts" : a.positional[0]), ec).u8string();
     req.stagingDir = fs::absolute(fs::u8path(a.get("--out")), ec).u8string();
     req.stageOnly = true;
@@ -64,13 +85,18 @@ int cmdSign(const ParsedArgs& a) {
     bool json = a.has("--json-diagnostics");
     std::string stage = a.get("--stage");
     bool dryRun = a.has("--dry-run");
-    if ((stage != "payload" && stage != "msi") || a.positional.empty() || (a.get("--signing").empty() && !dryRun)) {
+    if ((stage != "payload" && stage != "msi" && stage != "pkg") || a.positional.empty() || (a.get("--signing").empty() && !dryRun)) {
         fprintf(stderr,
                 "usage: kompou sign --stage payload <staging folder> --signing <signing.json> [--dry-run]\n"
-                "       kompou sign --stage msi <package.msi> --signing <signing.json> [--payload <staging folder>] [--dry-run]\n");
+                "       kompou sign --stage msi <package.msi> --signing <signing.json> [--payload <staging folder>] [--dry-run]\n"
+                "       kompou sign --stage pkg <package.pkg> --signing <signing.json> [--dry-run]\n");
         return 2;
     }
     Diagnostics d;
+    if (stage == "pkg" && !pipeline::kMacosTargets) {
+        pipeline::refuseMacosTargets("--stage pkg", d);
+        return finishDiagnostics(d, json);
+    }
     try {
         sign::Config config;
         sign::Secrets secrets;
@@ -94,9 +120,39 @@ int cmdSign(const ParsedArgs& a) {
             auto signer = sign::makeSigner(config, secrets, so, d);
             if (!signer) return finishDiagnostics(d, json);
             if (sign::signPayload(st, *signer, config, secrets, d, logLine))
-                logLine("signed the payload in " + st.dir + "; next: kompou build <installer.ts> --payload \"" + st.dir + "\"");
+                logLine("signed the payload in " + st.dir + "; next: kompou build <installer.ts>" +
+                        (st.target == "pkg" ? " --target pkg" : "") + " --payload \"" + st.dir + "\"");
             return finishDiagnostics(d, json);
         }
+
+#if KOMPOU_EXPERIMENTAL_MACOS
+        if (stage == "pkg") {
+            std::error_code ec;
+            std::string pkgPath = fs::absolute(fs::u8path(a.positional[0]), ec).u8string();
+            if (dryRun) {
+                logLine("  " + sign::macPackageStep(a.get("--signing").empty() ? nullptr : &config, pkgPath));
+                return finishDiagnostics(d, json);
+            }
+            if (!fs::is_regular_file(fs::u8path(pkgPath), ec)) {
+                d.error("KOMPOU0400", pkgPath, pkgPath + " was not found", "Give the .pkg that kompou build --target pkg wrote.");
+                return finishDiagnostics(d, json);
+            }
+            if (sign::pkgHasSignature(pkgPath)) {
+                d.error("KOMPOU0421", pkgPath, pkgPath + " is signed already",
+                        "A .pkg has one signature. Build it again (kompou build --target pkg --payload <staging folder>) and sign that.");
+                return finishDiagnostics(d, json);
+            }
+            if (!sign::isAppleSigner(config.signer) && config.signer != sign::SignerType::Command) {
+                d.error("KOMPOU0421", "signing.json.signer", std::string(sign::signerName(config.signer)) + " cannot sign a macOS package",
+                        "Use \"signer\": \"rcodesign\" (every platform) or \"apple\" (on a Mac).");
+                return finishDiagnostics(d, json);
+            }
+            auto signer = sign::makeSigner(config, secrets, so, d);
+            if (!signer) return finishDiagnostics(d, json);
+            if (sign::signMacPackage(pkgPath, *signer, config, secrets, d, logLine) && !d.hasErrors()) logLine("signed " + pkgPath);
+            return finishDiagnostics(d, json);
+        }
+#endif
 
         // --stage msi
         std::error_code ec;

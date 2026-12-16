@@ -19,6 +19,11 @@ set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 
 option(KOMPOU_BUILD_TESTS "Build Kompou tests" ON)
 option(KOMPOU_BUILD_GUI "Build kompou-gui.exe (Editor and Previewer)" ON)
+# The macOS targets (kompou build --target pkg / dmg, docs/macos.md) are experimental: built only with this option.
+# Without it, kompou is what it was before them: no miniz, no writers of .pkg and .dmg files, and those targets are
+# refused (KOMPOU0005). Definitions for them, the practice for macOS and the macOS keys of signing.json are still
+# read: they bring no dependency. Releases are built without it.
+option(KOMPOU_EXPERIMENTAL_MACOS "Build the experimental macOS targets (--target pkg, dmg)" OFF)
 
 include(cmake/Dependencies.cmake)
 include(cmake/EmbedFile.cmake)

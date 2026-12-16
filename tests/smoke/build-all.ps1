@@ -29,7 +29,7 @@ $entries += Get-ChildItem (Join-Path $root "docs\samples") -File | Where-Object 
 $entries += Get-ChildItem (Join-Path $root "tests\integration") -File -Filter *.ts
 # docs/cookbook: files starting with "_" are shared modules, not packages.
 $entries += Get-ChildItem (Join-Path $root "docs\cookbook") -File -Filter *.ts | Where-Object { $_.Name -notlike "_*" }
-foreach ($e in "hello", "full", "start-menu", "multi-folder", "localized") {
+foreach ($e in "hello", "full", "start-menu", "multi-folder", "localized", "audio-plugin") {
     $entries += Get-Item (Join-Path $root "examples\$e\installer.ts")
 }
 

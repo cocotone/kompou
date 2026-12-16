@@ -1,12 +1,13 @@
 @echo off
 rem Builds every package in this folder into out\ next to this file:
 rem   hello.msi, full.msi, start-menu.msi, multi-folder.msi, ui-<name>.msi (one per ui-showcase\*.ts),
-rem   localized-en-US.msi, localized-ja-JP.msi, localized-de-DE.msi
+rem   localized-en-US.msi, localized-ja-JP.msi, localized-de-DE.msi,
+rem   audio-plugin.msi, and audio-plugin.pkg and audio-plugin.dmg for macOS
 rem
 rem   examples\build-all.bat [--validate] [other kompou build options]
 rem
 rem The options are passed to every "kompou build". --validate runs ICE validation on each package
-rem and needs the Windows SDK (its MsiVal2 package).
+rem and needs the Windows SDK (its MsiVal2 package). The macOS packages are built without them.
 rem Made for the release zip: uses the kompou.exe in the folder above. In the repository, use
 rem scripts\build-examples.bat instead.
 setlocal
@@ -29,6 +30,9 @@ call :build full\installer.ts full
 call :build start-menu\installer.ts start-menu
 call :build multi-folder\installer.ts multi-folder
 call :build localized\installer.ts localized "--culture=en-US,ja-JP,de-DE"
+call :build audio-plugin\installer.ts audio-plugin
+call :mac audio-plugin\installer.ts audio-plugin pkg
+call :mac audio-plugin\installer.ts audio-plugin dmg
 for %%f in (ui-showcase\*.ts) do call :showcase "%%f"
 
 echo.
@@ -50,4 +54,11 @@ exit /b 0
 echo.
 echo === %~2: %~1
 "%KOMPOU%" build "%~1" -o "out\%~2.msi" %~3 %OPTS% || set /a FAILED+=1
+exit /b 0
+
+rem A macOS package (pkg) or disk image (dmg): the options of .msi builds do not apply.
+:mac
+echo.
+echo === %~2.%~3: %~1
+"%KOMPOU%" build "%~1" --target %~3 -o "out\%~2.%~3" || set /a FAILED+=1
 exit /b 0

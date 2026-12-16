@@ -5,6 +5,7 @@ declare module "kompou" {
     export type ProductVersion = `${number}.${number}.${number}` | `${number}.${number}` | `${number}.${number}.${number}.${number}`;
     export type Sddl = string;
     export type StandardDirectory = "TARGETDIR" | "ProgramFiles64Folder" | "ProgramFilesFolder" | "CommonFiles64Folder" | "CommonFilesFolder" | "CommonAppDataFolder" | "LocalAppDataFolder" | "AppDataFolder" | "ProgramMenuFolder" | "StartMenuFolder" | "StartupFolder" | "DesktopFolder" | "PersonalFolder" | "FavoritesFolder" | "MyPicturesFolder" | "SendToFolder" | "TemplateFolder" | "AdminToolsFolder" | "FontsFolder" | "System64Folder" | "SystemFolder" | "System16Folder" | "WindowsFolder" | "WindowsVolume" | "TempFolder" | "NetHoodFolder" | "PrintHoodFolder" | "RecentFolder";
+    export type MacFolder = "MacApplicationsFolder" | "MacUtilitiesFolder" | "MacLibraryFolder" | "MacApplicationSupportFolder" | "MacAudioPlugInsFolder" | "MacComponentsFolder" | "MacVST3Folder" | "MacVSTFolder" | "MacCLAPFolder" | "MacAAXFolder" | "MacAudioPresetsFolder" | "MacFontsFolder" | "MacFrameworksFolder" | "MacPreferencesFolder" | "MacLaunchAgentsFolder" | "MacLaunchDaemonsFolder" | "MacUsrLocalBinFolder";
     export type StandardAction = "FindRelatedProducts" | "AppSearch" | "LaunchConditions" | "ValidateProductID" | "CostInitialize" | "FileCost" | "CostFinalize" | "MigrateFeatureStates" | "ExecuteAction" | "InstallValidate" | "RemoveExistingProducts" | "InstallInitialize" | "ProcessComponents" | "UnpublishFeatures" | "RemoveRegistryValues" | "RemoveShortcuts" | "RemoveEnvironmentStrings" | "RemoveFiles" | "RemoveFolders" | "CreateFolders" | "InstallFiles" | "CreateShortcuts" | "WriteRegistryValues" | "WriteEnvironmentStrings" | "RegisterUser" | "RegisterProduct" | "PublishFeatures" | "PublishProduct" | "InstallExecute" | "InstallFinalize";
     export type SequenceTable = "InstallExecuteSequence" | "InstallUISequence" | "AdminExecuteSequence" | "AdminUISequence" | "AdvtExecuteSequence";
     export interface ProductInfo {
@@ -49,7 +50,7 @@ declare module "kompou" {
         maxCabinetFiles?: number;
     }
     export interface DirectorySpec<D extends string> {
-        parent: D | StandardDirectory;
+        parent: D | StandardDirectory | MacFolder;
         name: string;
         shortName?: string;
     }
@@ -327,7 +328,7 @@ declare module "kompou" {
         timeout?: number;
     }
     export interface ComponentSpec<D extends string, F extends string> {
-        directory: D | StandardDirectory;
+        directory: D | StandardDirectory | MacFolder;
         feature?: F | F[];
         features?: F[];
         guid?: Guid | null;
@@ -343,8 +344,8 @@ declare module "kompou" {
         removeRegistry?: RemoveRegistrySpec[];
         shortcuts?: ShortcutSpec<D>[];
         removeFiles?: RemoveFileSpec<D>[];
-        createFolders?: (D | StandardDirectory | {
-            directory: D | StandardDirectory;
+        createFolders?: (D | StandardDirectory | MacFolder | {
+            directory: D | StandardDirectory | MacFolder;
             permissions?: Sddl;
         })[];
         environment?: EnvironmentSpec[];
@@ -523,6 +524,36 @@ declare module "kompou" {
         tables?: TablesSpec;
         ui?: UiSpec<NoInfer<D>>;
         signing?: SigningPolicy;
+        macos?: MacosSpec;
+    }
+    export interface MacosSpec {
+        pkg?: MacPkgSpec;
+        dmg?: MacDmgSpec;
+    }
+    export interface MacPkgSpec {
+        identifier?: string;
+        version?: string;
+        hostArchitectures?: ("arm64" | "x86_64")[];
+        minimumSystemVersion?: string;
+        welcome?: string;
+        readme?: string;
+        license?: string;
+        conclusion?: string;
+        background?: string;
+        preinstall?: string;
+        postinstall?: string;
+        installLocations?: {
+            [K in MacFolder]?: string;
+        };
+    }
+    export interface MacDmgSpec {
+        volumeName?: string;
+        background?: string;
+        window?: {
+            width: number;
+            height: number;
+        };
+        iconSize?: number;
     }
     export interface SigningPolicy {
         description?: string;
@@ -590,6 +621,7 @@ declare module "kompou" {
     }): ComponentSpec<D, F>;
     export function env(name: string): string | undefined;
     export function env(name: string, fallback: string): string;
+    export function target(): "msi" | "pkg" | "dmg";
     export const version: string;
     export interface Session {
         readonly action: string;

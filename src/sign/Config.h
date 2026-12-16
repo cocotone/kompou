@@ -10,6 +10,20 @@
 //     "verify": ["osslsigncode", "verify", "-CAfile", "root.pem", "-in", "{file}"]            // optional
 //   }
 //
+// For macOS packages (--target pkg) the signer is rcodesign, quill or apple (codesign, productsign and
+// notarytool of Xcode), with two certificates and an App Store Connect API key:
+//
+//   {
+//     "signer": "rcodesign",
+//     "rcodesign": { "path": "tools/rcodesign" },
+//     "developerIdApplication": { "type": "pkcs12", "file": "app.p12", "passwordEnv": "APP_P12_PASSWORD" },
+//     "developerIdInstaller": { "type": "pkcs12", "file": "installer.p12", "passwordEnv": "INSTALLER_P12_PASSWORD" },
+//     "notarization": { "issuer": "<issuer id>", "keyId": "<key id>", "keyFile": "AuthKey_<key id>.p8" }
+//   }
+//
+// Without developerIdApplication the code is signed ad hoc; without developerIdInstaller the .pkg is not
+// signed. The timestamp is optional there: Apple's server by default.
+//
 // Relative paths are relative to the folder of signing.json. The schema is types/signing.schema.json.
 #pragma once
 
@@ -20,7 +34,26 @@
 
 namespace kompou::sign {
 
-enum class SignerType { Jsign, Signtool, Command };
+enum class SignerType { Jsign, Signtool, Command, Rcodesign, Quill, Apple };
+
+/// rcodesign, quill and apple: the signers of macOS code and packages.
+bool isAppleSigner(SignerType t);
+
+/// A Developer ID certificate (developerIdApplication, developerIdInstaller).
+struct AppleIdentity {
+    bool present = false;
+    std::string type;                 // pkcs12 (rcodesign, quill) | keychain (apple)
+    std::string file, passwordEnv;    // pkcs12
+    std::string identity, keychain;   // keychain: the name of the identity ("Developer ID Application: ..."), a keychain file
+};
+
+/// Notarization of the .pkg (submitted, waited for, the ticket stapled).
+struct Notarization {
+    bool present = false;
+    std::string issuer, keyId, keyFile;  // App Store Connect API key (keyFile: the .p8)
+    std::string keychainProfile;         // apple: credentials stored with `xcrun notarytool store-credentials`
+    int maxWaitSeconds = 1800;
+};
 
 struct Keystore {
     std::string type;  // pkcs12 | certStore | artifactSigning | esigner
@@ -56,11 +89,16 @@ struct Config {
     Keystore keystore;
     Timestamp timestamp;
     std::vector<std::string> verify;  // argument template run on every signed file ({file})
+    // rcodesign, quill: the executable (default: on PATH)
+    std::string rcodesign, quill;
+    AppleIdentity developerIdApplication, developerIdInstaller;
+    Notarization notarization;
 };
 
 const char* signerName(SignerType t);
 
 /// Reads and checks signing.json. Problems are KOMPOU0400-0404 and KOMPOU0411.
+/// (Whether the signer suits the target is checked by the build: KOMPOU0421.)
 bool loadConfig(const std::string& path, Config& out, Diagnostics& d);
 
 /// Splits a command written as one string into arguments: whitespace separates them, "..." and '...'

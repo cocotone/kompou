@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 480" width="960" height="480" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="13">
-  <title>kompou build pipeline: installer.ts to package.msi</title>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 650" width="960" height="650" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="13">
+  <title>kompou build pipeline: installer.ts to package.msi, and to package.pkg and package.dmg for macOS</title>
   <style>
     .n { font-size: 14px; font-weight: 600; fill: #1d2733; }
     .s { font-size: 11.5px; fill: #5b6775; }
@@ -11,7 +11,7 @@
       <path d="M0 0 L10 5 L0 10 z" fill="#6b7785"/>
     </marker>
   </defs>
-  <rect width="960" height="480" rx="14" fill="#ffffff"/>
+  <rect width="960" height="650" rx="14" fill="#ffffff"/>
   <text x="30" y="38" font-size="18" font-weight="700" fill="#1d2733">kompou build: from installer.ts to package.msi</text>
 
   <!-- legend -->
@@ -127,4 +127,36 @@
     <text class="n" x="785" y="436" font-size="13">msiexec /i</text>
     <text class="s" x="785" y="452">install on Windows</text>
   </g>
+  <!-- macOS: the second backend -->
+  <path d="M30 486 H930" fill="none" stroke="#dde3ea" stroke-width="1.2"/>
+  <text x="30" y="514" font-size="14" font-weight="700" fill="#1d2733">--target pkg, --target dmg: the same model, a second backend (src/pkg, src/dmg)</text>
+  <g>
+    <rect x="30" y="532" width="160" height="70" rx="10" fill="#efeaf8" stroke="#6b4fa3" stroke-width="1.4"/>
+    <text class="n" x="45" y="562">ir::Package</text>
+    <text class="s" x="45" y="582">as above; target()</text>
+    <text class="s" x="45" y="596">returns "pkg" or "dmg"</text>
+    <rect x="215" y="532" width="160" height="70" rx="10" fill="#e3f4ee" stroke="#2e8b6e" stroke-width="1.4"/>
+    <text class="n" x="230" y="562">pkg::check, lower()</text>
+    <text class="s" x="230" y="582">macOS folders; a package</text>
+    <text class="s" x="230" y="596">and a choice per feature</text>
+    <rect x="400" y="532" width="160" height="70" rx="10" fill="#fdf0e2" stroke="#c8701e" stroke-width="1.4"/>
+    <text class="n" x="415" y="562">pkg writer</text>
+    <text class="s" x="415" y="582">Distribution · Bom · cpio</text>
+    <text class="s" x="415" y="596">xar (miniz for deflate)</text>
+    <rect x="585" y="532" width="160" height="70" rx="10" fill="#1f3b5c"/>
+    <text x="665" y="562" text-anchor="middle" font-size="15" font-weight="700" fill="#ffffff">package.pkg</text>
+    <text x="665" y="582" text-anchor="middle" font-size="11.5" fill="#cfe0f2">product archive</text>
+    <text x="665" y="596" text-anchor="middle" font-size="11.5" fill="#cfe0f2">for macOS Installer</text>
+    <rect x="770" y="532" width="160" height="70" rx="10" fill="#1f3b5c"/>
+    <text x="850" y="562" text-anchor="middle" font-size="15" font-weight="700" fill="#ffffff">package.dmg</text>
+    <text x="850" y="582" text-anchor="middle" font-size="11.5" fill="#cfe0f2">HFS+ volume, .DS_Store,</text>
+    <text x="850" y="596" text-anchor="middle" font-size="11.5" fill="#cfe0f2">UDIF (UDZO)</text>
+  </g>
+  <g class="line" marker-end="url(#a)">
+    <path d="M190 567 H213"/>
+    <path d="M375 567 H398"/>
+    <path d="M560 567 H583"/>
+    <path d="M745 567 H768"/>
+  </g>
+  <text class="s" x="30" y="630">No OS API: the same bytes on Windows, macOS and Linux. With --signing the bundles and the .pkg are signed, and the .pkg or the .dmg notarized (rcodesign, codesign, quill).</text>
 </svg>

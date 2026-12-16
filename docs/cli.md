@@ -3,9 +3,10 @@
 ```
 kompou init [dir] [--force] [--types-only]
 kompou build [installer.ts] [-o out.msi] [options]
-kompou stage [installer.ts] -o <staging dir>
+kompou stage [installer.ts] -o <staging dir> [--target msi|pkg]
 kompou sign --stage payload <staging dir> --signing <signing.json> [--dry-run]
 kompou sign --stage msi <package.msi> --signing <signing.json> [--payload <staging dir>] [--dry-run]
+kompou sign --stage pkg <package.pkg> --signing <signing.json> [--dry-run]
 kompou strings <culture> [-o strings/<culture>.json]
 kompou validate <package.msi> [--cub darice.cub] [--verbose]
 kompou dump <package.msi> [-o tables.json] [--all]
@@ -70,12 +71,23 @@ AAX's, is entered as a Windows path below a standard folder: `%CommonProgramFile
 standard folder on the PC that installs it. The definition does not check your build against the
 practice's checks: they are listed at the end as comments.
 
+A practice for macOS, such as `audio-plugin-macos`, writes a definition for `kompou build --target pkg`
+(or `dmg`): macOS folders, `macos.pkg.identifier` from the `identifier` answer, and no key paths in
+`HKEY_CURRENT_USER`. Its folder answers are macOS paths below a folder of macOS that Kompou knows
+(`/Library/Application Support/...`; [macos.md](macos.md#folders)).
+
+```
+kompou init my-plugin-mac --practice audio-plugin-macos --set "vendor=My Company" --set "plugin=My Plug-in" \
+    --set identifier=com.mycompany.myplugin --set formats=vst3,au,clap
+```
+
 ## build
 
 | Option | Meaning |
 | ------ | ------- |
 | `installer.ts` | entry file: `.ts`, `.js` (CommonJS or ESM) or `.json`; default `installer.ts` |
-| `-o, --out <file>` | output package; default `<entry name>.msi` next to the entry |
+| `-o, --out <file>` | output package; default `<entry name>.msi` (`.pkg`, `.dmg` with `--target`) next to the entry |
+| `--target msi\|pkg\|dmg` | what to build: a Windows Installer package (`msi`, the default), a macOS installer package (`pkg`) or a macOS disk image with it (`dmg`). The definition sees the target through `target()`. With `pkg` the definition is checked for macOS and an installer package is written; with `dmg` a disk image with the package. Both are signed and notarized with `--signing` ([signing.md](signing.md#macos-packages)). `SOURCE_DATE_EPOCH` sets the time written into a `.pkg` and a `.dmg`. The options of Windows Installer packages (`--validate`, `--cub`, `--baseline`, `--dump-tables`, `--cahost`) are refused with them (`KOMPOU0004`). `pkg` and `dmg` are experimental: only a kompou built with `KOMPOU_EXPERIMENTAL_MACOS` writes them, and the released one refuses them (`KOMPOU0005`). See [macos.md](macos.md) |
 | `--culture <name>[,...]` | build for this culture (`ja-JP`), or once per culture (`en-US,ja-JP,de-DE`); default: from `product.language`, else `en-US` (see [localization.md](localization.md)) |
 | `--strings <dir>` | folder of the strings files `<culture>.json`; default `strings` next to the entry |
 | `--validate` | run ICE validation afterwards; ICE errors fail the build |
@@ -150,7 +162,9 @@ en-US,de-DE` writes `app-en-US.msi` and `app-de-DE.msi`. Each culture is a compl
 `kompou stage [installer.ts] -o <dir>` evaluates the definition, checks it, and copies the files to
 sign into the staging folder `dir`, with the plan in `dir/kompou-stage.json`. It takes the build's
 `--culture`, `--strings` and `--esbuild` options. The folder must be empty or an earlier staging
-folder (`KOMPOU0417`).
+folder (`KOMPOU0417`). With `--target pkg` it stages the bundles and Mach-O files of the macOS
+package instead ([signing.md](signing.md#macos-packages)); the staging folder then serves only
+`kompou build --target pkg --payload` (`KOMPOU0418`).
 
 Use it with [sign](#sign) when the signing credentials live in a separate CI job: that job then runs
 nothing but Kompou's signing steps on the staging folder and the package.
@@ -168,6 +182,7 @@ nothing but Kompou's signing steps on the staging folder and the package.
 | ------- | ------------ |
 | `kompou sign --stage payload <dir> --signing <file>` | signs the staged files in place and checks their signatures; a folder that is signed already is left as it is |
 | `kompou sign --stage msi <package.msi> --signing <file> [--payload <dir>]` | signs the external cabinets next to the package (recording them in `MsiDigitalSignature`), then the package, then checks everything; with `--payload`, also that every file of the package is the signed one |
+| `kompou sign --stage pkg <package.pkg> --signing <file>` | signs a macOS installer package with the Developer ID Installer certificate, then notarizes it and staples the ticket when signing.json has `notarization`; a `.pkg` that is signed already is refused (`KOMPOU0421`) |
 
 `--dry-run` prints what would be signed. A package built with `--payload` before the payload was
 signed fails with `KOMPOU0419`; a definition or file that changed after staging, with `KOMPOU0418`.

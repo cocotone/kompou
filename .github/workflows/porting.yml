@@ -6,6 +6,8 @@ name: Porting
 # C++ tests and cargo test), the root's unit tests (with the failures porting/common/tests/unit-expected-failures.txt
 # still allows), the CLI tests, the installed layout (with kompou-gui: kompou-gui.app on macOS; on Linux, rust, the
 # program, its desktop file and icons), and the code page corrections against Microsoft's tables.
+# The entries of the matrix are configured with the experimental macOS targets (-DKOMPOU_EXPERIMENTAL_MACOS=ON), so that
+# their tests run here; linux-musl and the release workflows build kompou without them.
 #
 # The rust entries use rustup, which the runners have: porting/common/rust/rust-toolchain.toml pins the Rust version
 # and the configure step adds the targets. macOS rust builds the universal binary (preset macos-universal); Linux rust
@@ -97,6 +99,7 @@ jobs:
       - name: Configure
         run: >
           cmake --preset ${{ matrix.preset }} -S porting/${{ matrix.os }}/${{ matrix.backend }} -DKOMPOU_PORTING_STRICT=ON
+          -DKOMPOU_EXPERIMENTAL_MACOS=ON
           ${{ matrix.backend == 'gnome' && format('-DKOMPOU_GNOME_DEPS_PREFIX={0}/build/gnome-deps', github.workspace) || '' }}
 
       # -k (keep going): one run lists every file that does not compile, not only the first ones.

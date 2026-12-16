@@ -654,6 +654,19 @@ Generates the installer dialogs. `dialogs` is `"simple"`, `"folder"`, `"features
 that set public properties ([ui.md](ui.md#pages-of-your-own)). The dialog texts follow the
 culture of the build ([localization.md](localization.md)).
 
+## macos → the macOS installer package and disk image
+
+```ts
+macos: { pkg: { identifier: "com.example.synth", minimumSystemVersion: "11.0" }, dmg: { volumeName: "Synth" } }
+```
+
+Read only by `kompou build --target pkg` and `--target dmg`; a Windows Installer build ignores it.
+`pkg` names the packages (`identifier`, required for the macOS targets), sets the pages and scripts of
+the installer and can move a macOS folder (`installLocations`); `dmg` sets the volume and its Finder
+window. The definition says per target what to install with `target()`: directories below `Mac...`
+folders for macOS, and the Windows-only declarations (`registry`, `services`, custom actions, ...)
+only for `"msi"`. See [macos.md](macos.md).
+
 ## tables / product.table() (escape hatch)
 
 Any row in any table:

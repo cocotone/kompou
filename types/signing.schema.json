@@ -1,16 +1,22 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Kompou signing.json",
-  "description": "Who signs and how: the signing tool, the key, the timestamp servers (docs/signing.md). Secrets are never written here: keys ending in Env name the environment variables that hold them.",
+  "description": "Who signs and how: the signing tool, the key, the timestamp servers (docs/signing.md); for macOS packages the Developer ID certificates and notarization (docs/signing.md#macos-packages). Secrets are never written here: keys ending in Env name the environment variables that hold them.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["timestamp"],
+  "allOf": [
+    {
+      "$comment": "Windows signers need \"timestamp\"; the macOS signers use Apple's timestamp server without it.",
+      "if": { "not": { "required": ["signer"], "properties": { "signer": { "enum": ["rcodesign", "quill", "apple"] } } } },
+      "then": { "required": ["timestamp"] }
+    }
+  ],
   "properties": {
     "$schema": { "type": "string" },
     "$comment": { "type": "string" },
     "signer": {
-      "description": "The signing tool. Default jsign.",
-      "enum": ["jsign", "signtool", "command"],
+      "description": "The signing tool. Default jsign. jsign and signtool sign Windows files; rcodesign and apple sign macOS code and packages (apple only on a Mac), quill Mach-O files only; command runs any tool.",
+      "enum": ["jsign", "signtool", "command", "rcodesign", "quill", "apple"],
       "default": "jsign"
     },
     "jsign": {
@@ -35,12 +41,65 @@
       "type": "object",
       "additionalProperties": false,
       "required": ["sign"],
-      "description": "Any signing tool, run without a shell. Placeholders: {files} (an argument of its own: every file), {file} (one run per file), {description}, {url}, {kind} (pe, script, cab, msi), {timestampUrl}, {env:NAME} (masked in the log).",
+      "description": "Any signing tool, run without a shell. Placeholders: {files} (an argument of its own: every file), {file} (one run per file), {description}, {url}, {kind} (pe, script, cab, msi, macho, bundle, pkg), {timestampUrl}, {env:NAME} (masked in the log).",
       "properties": {
         "$comment": { "type": "string" },
         "sign": { "$ref": "#/$defs/template" },
         "timestamp": { "$ref": "#/$defs/template", "description": "Adds the timestamp to signed files ({timestampUrl} and {file} or {files}), tried server by server." }
       }
+    },
+    "rcodesign": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "$comment": { "type": "string" },
+        "path": { "type": "string", "description": "Path of rcodesign (apple-codesign 0.29.0). Default: rcodesign on PATH." }
+      }
+    },
+    "quill": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "$comment": { "type": "string" },
+        "path": { "type": "string", "description": "Path of quill. Default: quill on PATH." }
+      }
+    },
+    "developerIdApplication": {
+      "$ref": "#/$defs/appleIdentity",
+      "description": "The Developer ID Application certificate: signs Mach-O files and bundles (hardened runtime, timestamp). Without it they are signed ad hoc (KOMPOU0423)."
+    },
+    "developerIdInstaller": {
+      "$ref": "#/$defs/appleIdentity",
+      "description": "The Developer ID Installer certificate: signs the .pkg (rcodesign, apple). Without it the .pkg stays unsigned (KOMPOU0423)."
+    },
+    "notarization": {
+      "description": "Submit the signed .pkg to Apple's notary service, wait for the result and staple the ticket (rcodesign, apple). Needs both certificates and timestamps.",
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["issuer", "keyId", "keyFile"],
+          "description": "An App Store Connect API key.",
+          "properties": {
+            "$comment": { "type": "string" },
+            "issuer": { "type": "string", "description": "The issuer ID (a UUID) of the API key." },
+            "keyId": { "type": "string", "description": "The key ID." },
+            "keyFile": { "type": "string", "description": "The AuthKey_<keyId>.p8 file (relative to signing.json). Keep it out of the repository." },
+            "maxWaitSeconds": { "$ref": "#/$defs/maxWaitSeconds" }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["keychainProfile"],
+          "description": "Credentials stored with xcrun notarytool store-credentials (apple).",
+          "properties": {
+            "$comment": { "type": "string" },
+            "keychainProfile": { "type": "string" },
+            "maxWaitSeconds": { "$ref": "#/$defs/maxWaitSeconds" }
+          }
+        }
+      ]
     },
     "keystore": {
       "description": "The key (jsign and signtool).",
@@ -127,6 +186,35 @@
   },
   "$defs": {
     "env": { "type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_]*$", "description": "The name of an environment variable." },
+    "appleIdentity": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type", "file", "passwordEnv"],
+          "description": "A .p12 file (rcodesign, quill).",
+          "properties": {
+            "type": { "const": "pkcs12" },
+            "$comment": { "type": "string" },
+            "file": { "type": "string", "description": "The .p12 file with the certificate and its private key (relative to signing.json)." },
+            "passwordEnv": { "$ref": "#/$defs/env" }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type", "identity"],
+          "description": "An identity in a keychain (apple).",
+          "properties": {
+            "type": { "const": "keychain" },
+            "$comment": { "type": "string" },
+            "identity": { "type": "string", "description": "The certificate's name (\"Developer ID Application: Name (TEAMID)\") or its SHA-1 hash." },
+            "keychain": { "type": "string", "description": "The keychain file. Default: the search list." }
+          }
+        }
+      ]
+    },
+    "maxWaitSeconds": { "type": "integer", "minimum": 60, "maximum": 86400, "default": 1800, "description": "How long to wait for Apple's answer." },
     "template": {
       "description": "A command: an array of arguments, or one string split at spaces (quotes group).",
       "oneOf": [{ "type": "string" }, { "type": "array", "items": { "type": "string" }, "minItems": 1 }]

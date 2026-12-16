@@ -24,7 +24,7 @@ namespace kompou::cli {
 
 namespace {
 
-const char* kUsage = R"(kompou - build Windows Installer (.msi) packages from TypeScript
+const char* kUsage = R"(kompou - build Windows Installer (.msi) packages from TypeScript (and macOS packages, --target: experimental)
 
 usage:
   kompou init [dir] [--force] [--types-only]           scaffold installer.ts, msi.d.ts, tsconfig.json, package.json
@@ -35,6 +35,8 @@ usage:
   kompou sign --stage payload <dir> --signing <file>   sign the staged files
   kompou sign --stage msi <package.msi> --signing <file> [--payload <dir>]
                                                        sign the external cabinets and the package
+  kompou sign --stage pkg <package.pkg> --signing <file>
+                                                       sign the macOS package and notarize it (experimental)
   kompou strings <culture> [-o file]                   write (or complete) a strings file for a culture
   kompou validate <package.msi> [--cub darice.cub]     run ICE validation
   kompou dump <package.msi> [-o tables.json] [--all]   dump all tables as JSON
@@ -48,7 +50,10 @@ usage:
   kompou --version
 
 build options:
-  -o, --out <file>          output .msi (default: <entry name>.msi next to the entry)
+  -o, --out <file>          output package (default: <entry name>.msi, .pkg or .dmg next to the entry)
+  --target msi|pkg|dmg      what to build: a Windows Installer package (msi, the default), a macOS
+                            installer package (pkg) or a macOS disk image with it (dmg); pkg and dmg are
+                            experimental, in a kompou built with KOMPOU_EXPERIMENTAL_MACOS (docs/macos.md)
   --culture <name>[,...]    build for these cultures, e.g. ja-JP or en-US,de-DE (default: from
                             product.language, else en-US); {culture} in paths is replaced
   --strings <dir>           strings files <culture>.json (default: strings/ next to the entry)
@@ -86,9 +91,11 @@ diff options:
 
 stage options:
   -o, --out <dir>           the staging folder (required); also --culture, --strings, --esbuild, --cahost
+  --target msi|pkg          the payload of a Windows Installer package (default) or of a macOS package
 
 sign options:
-  --stage payload|msi       payload: sign the files of a staging folder; msi: sign a built package
+  --stage payload|msi|pkg   payload: sign the files of a staging folder; msi, pkg: sign a built package
+                            (pkg: and notarize it when signing.json has "notarization")
   --signing <file>          signing.json: the signing tool, the key and the timestamp servers
   --payload <dir>           (msi) the staging folder the package was built from: also check the files
                             inside the package
@@ -111,8 +118,8 @@ using Args = ParsedArgs;
 
 // Options that take a value; for --dump-tables/--dump-ir the value is optional.
 const std::map<std::string, std::string> kAliases = {{"-o", "--out"}};
-const std::vector<std::string> kValued = {"--out",    "--cub",     "--esbuild", "--cahost",  "--baseline", "--culture",
-                                          "--strings", "--signing", "--staging", "--payload", "--stage"};
+const std::vector<std::string> kValued = {"--out",     "--cub",     "--esbuild", "--cahost",  "--baseline", "--culture",
+                                          "--strings", "--signing", "--staging", "--payload", "--stage",    "--target"};
 const std::vector<std::string> kOptionalValued = {"--dump-tables", "--dump-ir"};
 
 Args parse(const std::vector<std::string>& in, size_t start) {

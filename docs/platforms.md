@@ -3,6 +3,8 @@
 Windows is the primary platform of Kompou. Kompou also runs on macOS and Linux, as a secondary platform: it builds
 the same `.msi` packages from the same definitions, so a project can build its installer on a Mac or in a Linux
 CI job. A few things need Windows Installer itself and stay on Windows (see [Differences](#differences-from-windows)).
+Every platform also builds the macOS installer package and disk image of a definition (`--target pkg`,
+`--target dmg`, [macos.md](macos.md)), the same bytes as on Windows.
 
 ![Kompou on Windows, macOS and Linux: what each platform does](images/platforms.svg)
 

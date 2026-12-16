@@ -11,8 +11,8 @@
 // named relative to it in the SBOM.
 //
 // The manifest comes from porting/common/cmake/ThirdParty.cmake. What kompou contains:
-// - kompou (the root's LICENSE), choc and the QuickJS inside it (the root's third_party/licenses, the pins of
-//   cmake/Dependencies.cmake), the custom action hosts when they are embedded (cahost/LICENSE);
+// - kompou (the root's LICENSE), choc and the QuickJS inside it, miniz and the Unicode data of src/dmg in a build
+//   with KOMPOU_EXPERIMENTAL_MACOS (the root's third_party/licenses, the pins of cmake/Dependencies.cmake), the custom action hosts when they are embedded (cahost/LICENSE);
 // - with kompou-gui among the --binary: the CodeMirror packages of its code editor (the root's
 //   tools/codemirror-packages.mjs and third_party/licenses/CodeMirror.txt);
 // - the rust backend: the crates that are linked, from `cargo metadata --filter-platform <target>` for each target
@@ -193,6 +193,22 @@ add({
   key: "quickjs", name: "QuickJS", version: quickjsVersion, license: "MIT", parent: choc.key,
   comment: `The copy of QuickJS inside choc ${m.choc.commit} (choc/javascript/choc_javascript_QuickJS.h).`,
   files: [[join(m.root, "third_party", "licenses", "QuickJS.txt"), "QuickJS.txt"]],
+});
+// miniz: only in a build with the experimental macOS targets (KOMPOU_EXPERIMENTAL_MACOS, ThirdParty.cmake).
+if (m.miniz) add({
+  key: "miniz", name: "miniz", version: m.miniz.version, license: "MIT", parent: "kompou",
+  download: `https://github.com/richgel999/miniz/releases/download/${m.miniz.version}/miniz-${m.miniz.version}.zip`,
+  checksums: [{ algorithm: "SHA256", checksumValue: m.miniz.sha256 }],
+  purl: `pkg:github/richgel999/miniz@${m.miniz.version}`,
+  comment: "Deflate and CRC-32 for the macOS package formats (.pkg, .dmg).",
+  files: [[join(m.root, "third_party", "licenses", "miniz.txt"), "miniz.txt"]],
+});
+// Unicode data: also only with the experimental macOS targets.
+if (m.unicode) add({
+  key: "unicode-ucd", name: "Unicode Character Database", version: m.unicode.version, license: "Unicode-3.0",
+  parent: "kompou", download: "https://www.unicode.org/Public/3.2-Update/",
+  comment: "The canonical decompositions of the Unicode Character Database 3.2.0 in src/dmg/HfsUnicodeTable.inc (tools/gen-hfs-unicode.py), for the names on the HFS+ volume of a .dmg.",
+  files: [[join(m.root, "third_party", "licenses", "Unicode.txt"), "Unicode.txt"]],
 });
 
 const licenseFile = /^(licen[cs]e|copying|copyright|notice|unlicense)/i;

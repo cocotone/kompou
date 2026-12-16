@@ -431,6 +431,8 @@ build/
 /.secrets/
 /out/
 /.out/
+# the cargo build of the test tool kompou-pkg-reader (CI builds it into build/pkg-reader)
+/tests/macos/pkg-reader/target/
 # example payloads may contain bin/ folders
 !examples/**/[Bb]in/*
 !docs/samples/**/[Bb]in/*
