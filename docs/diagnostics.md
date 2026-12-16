@@ -256,7 +256,7 @@ See [signing.md](signing.md).
 | `KOMPOU1014` | error | a directory is its own ancestor |
 | `KOMPOU1015` | error | a directory name is not a valid folder name |
 | `KOMPOU1016` | error | an x86 package uses a 64-bit folder |
-| `KOMPOU1020` | error | a feature id is not an identifier of at most 38 characters |
+| `KOMPOU1020` | error | a feature id is not an identifier of at most 38 characters (a `.pkg` has no limit of the length) |
 | `KOMPOU1021` | error | a feature is defined twice |
 | `KOMPOU1022` | error | the parent of a feature does not exist |
 | `KOMPOU1023` | error | `configurableDirectory` is not one of your directories with an UPPERCASE id |
@@ -433,7 +433,7 @@ keep their codes there: `KOMPOU1011` (a macOS folder is redefined), `KOMPOU1013`
 | `KOMPOU1707` | error | `macos.pkg.minimumSystemVersion` is not a macOS version |
 | `KOMPOU1708` | error | a folder of the whole computer (`MacLaunchDaemonsFolder`, `MacUsrLocalBinFolder`) in a per-user package |
 | `KOMPOU1709` | error | a file of `macos.pkg` or `macos.dmg` (a page, a picture, a script) was not found |
-| `KOMPOU1710` | error | two features (or a feature and a script of `macos.pkg`) would have the same package identifier: ids that differ only in case, or `preinstall` / `postinstall` / `uninstaller` |
+| `KOMPOU1710` | error | two features (or a feature and a script of `macos.pkg`) would have the same package identifier: ids that differ only in case, or `preinstall` / `postinstall` / `uninstaller`. Also two features whose ids differ only in `.` and `_`, which the installer of macOS takes for one choice |
 | `KOMPOU1711` | error | a source file, or something in a folder of `importDirectory()` that `exclude` does not leave out, is a symbolic link, which a `.pkg` cannot carry yet |
 | `KOMPOU1712` | error | `macos.pkg.preinstall`, `postinstall` or `uninstaller.script` has Windows line endings (CR LF) |
 | `KOMPOU1713` | warning | there is a `macos.pkg.postinstall`, but no `uninstaller.script` that undoes what it does |

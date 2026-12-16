@@ -76,7 +76,20 @@ fn run(pkg_path: &str, out: &Path) -> Result<(), Box<dyn Error>> {
         }
         _ => (xml, String::new()),
     };
-    let dist = Distribution::from_xml(&xml)?;
+    // It also wants true or false for start_selected and selected, which are JavaScript expressions:
+    // startSelected(<by default>) and selectedWith([<ids>]), functions in the <script> of the Distribution. The first is
+    // read here as what it is by default, the second is left out.
+    let mut plain = xml.replace("\"startSelected(true)\"", "\"true\"").replace("\"startSelected(false)\"", "\"false\"");
+    for function in ["startSelected", "selectedWith"] {
+        if xml.contains(&format!("=\"{function}(")) && !xml.contains(&format!("function {function}(")) {
+            return Err(format!("a choice calls {function}, which the Distribution does not have").into());
+        }
+    }
+    while let Some(start) = plain.find(" selected=\"selectedWith([") {
+        let end = plain[start..].find("])\"").ok_or("a selectedWith without an end")?;
+        plain.replace_range(start..start + end + 3, "");
+    }
+    let dist = Distribution::from_xml(&plain)?;
     fs::write(out.join("Distribution.txt"), format!("{dist:#?}\n{volume_check}\n"))?;
     let title = dist.title.as_ref().map(|t| t.title.clone()).unwrap_or_default();
     println!("{pkg_path}: \"{title}\", {} choices, {} pkg-refs", dist.choice.len(), dist.pkg_ref.len());

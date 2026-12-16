@@ -177,7 +177,7 @@ jobs:
 
       - name: Read the packages and compare their Boms with their Payloads
         run: |
-          for p in keys plugin per-user; do
+          for p in keys plugin per-user features-1.1; do
             build/pkg-reader/release/kompou-pkg-reader build/pkgs/$p.pkg build/listings/$p
             sh tests/macos/ci/check-boms.sh "$RUNNER_TEMP/stuckliste/bin/lsbom" build/pkgs/$p.pkg build/listings/$p
           done
@@ -242,7 +242,7 @@ jobs:
       - name: Apple's lsbom and pkgutil
         if: success() || failure()
         run: |
-          for p in keys plugin per-user; do
+          for p in keys plugin per-user features-1.1; do
             sh tests/macos/ci/check-boms.sh /usr/bin/lsbom pkgs/windows/$p.pkg listings/$p
           done
 

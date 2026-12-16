@@ -205,7 +205,24 @@ there is an error (`KOMPOU1704`). A directory named `"."` is its parent folder i
 Features nest as choices do. A choice is selected when its feature has `level: 1` (the default) and
 not selected with a higher level; `level: 0` and `allowAbsent: false` make it a choice the user
 cannot change, `display: "hidden"` hides it. The installer lets the user customize only when there is
-more than one visible choice.
+more than one visible choice. A feature with files and features below it is installed whenever one of those is,
+as in an `.msi`; its own files do not depend on them.
+
+Over another release, the installer selects the features that are installed instead of those with `level: 1`, so
+that an upgrade without any choice neither leaves an optional feature at the old release nor adds one that the user
+left out. It reads the receipts of the Mac to find them, and the user can still change the choices. This means for a
+new release:
+
+- A new feature is not selected in an upgrade, whatever its `level`: the user selects it under Customize. A feature
+  with a new id, or one that was split off from another, is new too. Give it `allowAbsent: false` when the product
+  does not work without it.
+- Features the user cannot change or see (`level: 0`, `allowAbsent: false`, `display: "hidden"`) are selected as in a
+  first installation.
+- With `product.scope: "perUserOrMachine"`, a feature counts as installed when it is installed for the computer or
+  in the home folder of the user: with both, an upgrade of the home folder selects the features of both.
+
+A feature id is letters, digits, `_` and `.` (`KOMPOU1020`), and two ids must differ in more than case, `.` and `_`
+(`KOMPOU1710`): the installer names JavaScript functions after the choices.
 
 The folders above the files are in the package too (`./Library/Audio/Plug-Ins/VST3/...`). Folders
 that exist keep their owner and permissions; the ones the installer makes get 0755 root:wheel
@@ -270,7 +287,8 @@ features. In this order, it
 3. deletes the files in the receipts of the product, except those that the receipt of another product has
    too;
 4. deletes the folders that are empty then, except those of macOS, such as
-   `/Library/Audio/Plug-Ins/VST3`. A folder with files of the user stays;
+   `/Library/Audio/Plug-Ins/VST3`, and those that the receipt of another product has too. A folder with files
+   of the user stays;
 5. deletes the receipts.
 
 When the script of the product fails or a file cannot be deleted, the uninstaller stops with an error and
@@ -300,7 +318,9 @@ Not supported yet: an uninstaller in the disk image of `--target dmg` (build the
 uninstaller next to the `.dmg`), and one for `product.scope: "perUserOrMachine"`.
 
 An upgrade needs no uninstaller: install the new `.pkg` over the old one, with the same `identifier` and
-feature ids.
+feature ids. It selects [the features that are installed](#features-components-and-files). An older `.pkg` installs over a newer one in the same way: `installer` puts the older release back
+without a warning (seen on macOS 26), and Kompou cannot block it yet (`majorUpgrade`, which blocks it for an
+`.msi`, has no effect on macOS).
 
 To look at the receipts (`--volume "$HOME"` for those of the home folder):
 
@@ -366,7 +386,7 @@ installed (the image's checksums, its volume, and the `.pkg` on it, which must b
 `--target pkg`). The workflow
 [.github/workflows/macos-pkg.yml](../.github/workflows/macos-pkg.yml), started by hand, goes
 further with the packages of [tests/macos/ci/build-pkgs.sh](../tests/macos/ci/build-pkgs.sh) (the
-key test, an audio plug-in in three formats, a package for one user, two releases of one product):
+key test, an audio plug-in in three formats, a package for one user, two releases of two products):
 
 - Windows and Linux build them, and the disk images of two of them, and they must be the same bytes.
 - On Linux, [tests/macos/pkg-reader](../tests/macos/pkg-reader/src/main.rs) reads the Distribution,
@@ -377,7 +397,8 @@ key test, an audio plug-in in three formats, a package for one user, two release
   installs them, for the whole computer and into the home folder
   ([tests/macos/ci/install-check.sh](../tests/macos/ci/install-check.sh)): where the files go, their
   modes and owners, the choices selected by default and changed, the scripts before and after the
-  files, and the receipts. It also installs a release over an older one, and the older one over it:
+  files, and the receipts. An upgrade must install the features that were installed, with files of a feature above
+  another one, for the whole computer and in the home folder. It also installs a release over an older one, and the older one over it:
   the files of the other release must be gone, in folders and in bundles, and a file of the user's kept.
 - The uninstallers ([tests/macos/ci/uninstall-check.sh](../tests/macos/ci/uninstall-check.sh)), on macOS: what goes
   and what stays (files of the user and of other products, the folders of macOS), daemons and agents, the

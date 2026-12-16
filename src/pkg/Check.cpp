@@ -1,8 +1,10 @@
 #include "pkg/Check.h"
 
+#include "core/Text.h"
 #include "msi/Lower.h"
 #include "pkg/Folders.h"
 
+#include <algorithm>
 #include <cctype>
 #include <filesystem>
 #include <fstream>
@@ -284,6 +286,11 @@ private:
     void features() {
         std::set<std::string> ids;
         for (auto& f : pkg_.features) ids.insert(f.id);
+        for (auto& f : pkg_.features)
+            if (!isMsiIdentifier(f.id))
+                d_.error("KOMPOU1020", f.where, "feature id '" + f.id + "' is invalid",
+                         "Feature ids are letters, digits, '_' and '.', and start with a letter or '_'. macOS cannot install a\n"
+                         "package with other characters in the id of a choice.");
         // Package identifiers: "<identifier>.<feature id in lowercase>", and the scripts' packages.
         std::map<std::string, std::string> packageOf;  // lowercase suffix -> what has it
         if (!pkg_.macos.pkg.preinstall.empty()) packageOf["preinstall"] = "macos.pkg.preinstall";
@@ -295,6 +302,17 @@ private:
             if (!fresh)
                 d_.error("KOMPOU1710", f.where, "feature '" + f.id + "' and " + it->second + " would both be the package <identifier>." + suffix,
                          "A feature's package is named after its id in lowercase: rename the feature.");
+        }
+        // The installer makes JavaScript functions of a choice's attributes and names them after its id, with "_" for ".":
+        // of two choices with the same name, one gets the attributes of the other.
+        std::map<std::string, std::string> functionOf;
+        for (auto& f : pkg_.features) {
+            std::string name = lowercase(f.id);
+            std::replace(name.begin(), name.end(), '.', '_');
+            auto [it, fresh] = functionOf.emplace(name, f.id);
+            if (!fresh && lowercase(it->second) != lowercase(f.id))
+                d_.error("KOMPOU1710", f.where, "macOS cannot tell the choices of the features '" + it->second + "' and '" + f.id + "' apart",
+                         "The ids differ only in '.' and '_': rename one of the features.");
         }
         for (auto& f : pkg_.features) {
             if (!f.parent.empty() && !ids.count(f.parent))

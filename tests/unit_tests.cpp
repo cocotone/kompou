@@ -1311,11 +1311,19 @@ TEST(pkg_lower_and_xml) {
     CHECK_EQ(main.payload[2].mode, 040755u);
     CHECK_EQ(main.payload[3].mode, 0100644u);
     CHECK_EQ(product.packages[1].payload.back().path, std::string("./Library/Audio/Plug-Ins/Components/Unit.component/Info.plist"));
-    // Choices: Main (required) holds AU (not selected: level 2); Hidden is invisible and has no package.
+    // Choices: Main (required) holds AU (not selected: level 2) and, in a hidden choice, its own package; Hidden is
+    // invisible and has no package.
     CHECK_EQ(product.choices.size(), size_t(2));
     CHECK(!product.choices[0].enabled && product.choices[0].selected);
-    CHECK_EQ(product.choices[0].children.size(), size_t(1));
-    CHECK(!product.choices[0].children[0].selected && product.choices[0].children[0].enabled);
+    CHECK(product.choices[0].packages.empty());
+    CHECK_EQ(product.choices[0].children.size(), size_t(2));
+    if (product.choices[0].children.size() != 2) return;
+    auto& files = product.choices[0].children[0];
+    CHECK_EQ(files.id, std::string("com.example.unit.main$files"));
+    CHECK(files.selected && !files.enabled && !files.visible && files.ofFeature);
+    CHECK((files.packages == std::vector<std::string>{"com.example.unit.main"}));
+    CHECK((files.neededBy == std::vector<std::string>{"com.example.unit.au"}));
+    CHECK(!product.choices[0].children[1].selected && product.choices[0].children[1].enabled);
     CHECK(!product.choices[1].visible && product.choices[1].packages.empty());
 
     auto dist = pkg::distribution(product);
@@ -1324,6 +1332,47 @@ TEST(pkg_lower_and_xml) {
                       "<line choice=\"com.example.unit.main\">", "<line choice=\"com.example.unit.au\"/>",
                       "description=\"The AU\"", ">#Main.pkg</pkg-ref>", "<product id=\"com.example.unit\" version=\"1.2.3\"/>"})
         CHECK(dist.find(part) != std::string::npos);
+    // AU, which the user can change, starts as it is installed; Main is required.
+    auto startOf = [](const std::string& xml, const std::string& id) {
+        auto at = xml.find("<choice id=\"" + id + "\"");
+        if (at == std::string::npos) return std::string("no choice");
+        at = xml.find("start_selected=\"", at) + 16;
+        return xml.substr(at, xml.find('"', at) - at);
+    };
+    CHECK_EQ(startOf(dist, "com.example.unit.main$files"), std::string("true"));
+    CHECK_EQ(startOf(dist, "com.example.unit.au"), std::string("startSelected(false)"));
+    CHECK(dist.find("var packages = {\"com.example.unit.main$files\": \"com.example.unit.main\", \"com.example.unit.au\": "
+                    "\"com.example.unit.au\"};") != std::string::npos);
+    CHECK(dist.find(" selected=\"") == std::string::npos);    // a required feature does not depend on the one below it
+    CHECK(dist.find("/Library/Receipts/") == std::string::npos);  // only for the home folder
+    {
+        // A feature that the user can change: its files are changed with it, and needed by the feature below it.
+        auto changeable = product;
+        changeable.choices[0].enabled = changeable.choices[0].children[0].enabled = true;
+        changeable.currentUserHome = true;
+        auto xml = pkg::distribution(changeable);
+        CHECK_EQ(startOf(xml, "com.example.unit.main$files"), std::string("startSelected(true)"));
+        CHECK(xml.find(" selected=\"selectedWith([&apos;com.example.unit.au&apos;])\"") != std::string::npos);
+        CHECK(xml.find("/Library/Receipts/") != std::string::npos);
+        // One that the user cannot change and that is not selected: only the feature below it brings it.
+        changeable.choices[0].children[0].enabled = changeable.choices[0].children[0].selected = false;
+        xml = pkg::distribution(changeable);
+        CHECK_EQ(startOf(xml, "com.example.unit.main$files"), std::string("false"));
+        CHECK(xml.find(" selected=\"selectedWith([") != std::string::npos);
+    }
+    {
+        // A hidden choice: selected by default, it always installs; else it stays as it is installed.
+        auto hidden = product;
+        hidden.choices[0].children[1].visible = false;
+        CHECK_EQ(startOf(pkg::distribution(hidden), "com.example.unit.au"), std::string("startSelected(false)"));
+        hidden.choices[0].children[1].selected = true;
+        auto all = pkg::distribution(hidden);
+        CHECK_EQ(startOf(all, "com.example.unit.au"), std::string("true"));
+        CHECK(all.find("<script>") == std::string::npos);
+        // One visible choice: there is nothing to customize.
+        hidden.choices[0].enabled = hidden.choices[0].children[0].enabled = true;
+        CHECK_EQ(startOf(pkg::distribution(hidden), "com.example.unit.main$files"), std::string("true"));
+    }
     auto info = pkg::packageInfo(product, main);
     for (auto part : {"identifier=\"com.example.unit.main\"", "install-location=\"/\"", "auth=\"root\"",
                       "overwrite-permissions=\"false\"", "<payload numberOfFiles=\"4\" installKBytes=\"4\"/>"})
@@ -1394,6 +1443,16 @@ TEST(pkg_build_product_archive) {
     size_t clashes = 0;
     for (auto& i : clash.diags.items) clashes += i.code == "KOMPOU1710";
     CHECK_EQ(clashes, size_t(2));
+    // Ids that the installer's JavaScript cannot take (KOMPOU1020) or tell apart (KOMPOU1710).
+    auto features = [](const std::string& f) {
+        return macCheck(R"({ "product": { "name": "Unit", "manufacturer": "Kompou tests", "version": "1.0.0",
+                   "upgradeCode": "{2FA96AF0-60F3-47A9-9B86-62996CE2215B}" },
+      "features": { )" + f + R"( }, "macos": { "pkg": { "identifier": "com.example.unit" } } })").diags;
+    };
+    for (auto id : {"A B", "A-B", "A$files", "\u00e9"}) CHECK(hasCode(features("\"" + std::string(id) + "\": {}"), "KOMPOU1020"));
+    CHECK(hasCode(features(R"("Fx.Vst": {}, "fx_vst": {})"), "KOMPOU1710"));
+    auto distinct = features(R"("Fx.Vst": {}, "Fx.Clap": {}, "_fx2": {})");
+    CHECK(!hasCode(distinct, "KOMPOU1020") && !hasCode(distinct, "KOMPOU1710"));
     // A source that is a symbolic link (KOMPOU1711), where the system lets a test make one.
     std::error_code ec;
     std::filesystem::create_symlink(dir / "bin" / "tool", dir / "link", ec);

@@ -202,6 +202,22 @@ Product lower(const ir::Package& pkg, const Layout& layout, Diagnostics& d) {
             p.packages.push_back(std::move(cp));
         }
         for (auto* child : childrenOf[f.id]) c.children.push_back(choiceOf(*child));
+        if (!c.packages.empty() && !c.children.empty()) {
+            // Else macOS would not install this feature when none of the features below is selected.
+            Choice files;
+            files.id = c.id + "$files";  // no feature has a "$" in its id
+            files.visible = false;
+            files.enabled = c.enabled;
+            files.selected = c.selected;
+            files.packages.swap(c.packages);
+            files.ofFeature = c.visible;
+            std::function<void(const Choice&)> below = [&](const Choice& child) {
+                if (!child.packages.empty()) files.neededBy.push_back(child.id);
+                for (auto& next : child.children) below(next);
+            };
+            for (auto& child : c.children) below(child);
+            c.children.insert(c.children.begin(), std::move(files));
+        }
         return c;
     };
     for (auto* top : childrenOf[""]) p.choices.push_back(choiceOf(*top));

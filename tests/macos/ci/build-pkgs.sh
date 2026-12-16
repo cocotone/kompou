@@ -7,9 +7,13 @@
 #
 #   keys.pkg      tests/integration/keys-macos.ts: pages, scripts (which leave a note), one file
 #   plugin.pkg    tests/macos/audio-plugin.ts: VST3, AU and CLAP bundles, a choice each, CLAP not selected
+#   plugin-1.1.pkg
+#                 the next release of plugin.pkg
 #   per-user.pkg  tests/macos/per-user.ts: the home folder only
 #   upgrade-1.0.pkg, upgrade-1.1.pkg
 #                 tests/macos/upgrade.ts: two releases of one product, each with a file the other does not have
+#   features-1.0.pkg, features-1.1.pkg
+#                 tests/macos/features.ts: two releases, with a feature below another one and, in 1.1, new ones
 #   uninstall-a.pkg, uninstall-b.pkg
 #                 tests/macos/uninstall.ts: two products with a file in common, one with an app, a daemon and an agent
 #   Uninstall <name>.pkg
@@ -24,9 +28,11 @@ mkdir -p "$out"
 export SOURCE_DATE_EPOCH=1700000000
 "$kompou" build "$tests/integration/keys-macos.ts" --target pkg -o "$out/keys.pkg"
 "$kompou" build "$tests/macos/audio-plugin.ts" --target pkg -o "$out/plugin.pkg"
+KOMPOU_TEST_RELEASE=1.1 "$kompou" build "$tests/macos/audio-plugin.ts" --target pkg -o "$out/plugin-1.1.pkg"
 "$kompou" build "$tests/macos/per-user.ts" --target pkg -o "$out/per-user.pkg"
 for release in 1.0 1.1; do
   KOMPOU_TEST_RELEASE=$release "$kompou" build "$tests/macos/upgrade.ts" --target pkg -o "$out/upgrade-$release.pkg"
+  KOMPOU_TEST_RELEASE=$release "$kompou" build "$tests/macos/features.ts" --target pkg -o "$out/features-$release.pkg"
 done
 for product in a b; do
   KOMPOU_TEST_PRODUCT=$product "$kompou" build "$tests/macos/uninstall.ts" --target pkg -o "$out/uninstall-$product.pkg"

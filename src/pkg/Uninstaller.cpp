@@ -190,8 +190,8 @@ if [ -s "$work/left" ]; then
   fail "some files could not be deleted; the receipts are kept, so that the uninstaller can run again"
 fi
 
-# The folders, from the bottom up: the empty ones that are not folders of macOS.
-sort -r "$work/own" > "$work/folders"
+# The folders, from the bottom up: the empty ones that are not folders of macOS and that no other package has.
+comm -23 "$work/own" "$work/others.sorted" | sort -r > "$work/folders"
 while IFS= read -r f; do
   if [ ! -d "$f" ] || [ -L "$f" ]; then continue; fi
   if [ "$(ls -A "$f")" = .DS_Store ]; then rm -f "$f/.DS_Store"; fi

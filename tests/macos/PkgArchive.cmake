@@ -105,11 +105,12 @@ if(CHECKS STREQUAL "keys")
   list_archive("${WORK}/x/preinstall.pkg/Scripts" _scripts)
   expect("${_scripts}" "-rwxr-xr-x +[^\n]* \\./preinstall\n" "the Scripts")
 elseif(CHECKS STREQUAL "plugin")
-  # A package and a choice per format; CLAP is not selected (level 2). The uninstaller removes any of them.
+  # A package and a choice per format; CLAP is not selected (level 2) unless it is installed. The uninstaller removes any
+  # of them.
   expect("${_script}" "\nids='com.example.kompou.unitsynth.vst3\ncom.example.kompou.unitsynth.au\ncom.example.kompou.unitsynth.clap'\n"
          "the script of the uninstaller")
   expect("${_distribution}" "customize=\"allow\"" "Distribution")
-  expect("${_distribution}" "<choice id=\"com.example.kompou.unitsynth.clap\"[^>]*start_selected=\"false\"" "Distribution")
+  expect("${_distribution}" "<choice id=\"com.example.kompou.unitsynth.clap\"[^>]*start_selected=\"startSelected\\(false\\)\"" "Distribution")
   foreach(_format VST3:VST3/Unit.vst3 AU:Components/Unit.component CLAP:CLAP/Unit.clap)
     string(REPLACE ":" ";" _parts "${_format}")
     list(GET _parts 0 _feature)

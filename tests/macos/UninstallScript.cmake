@@ -127,6 +127,16 @@ expect_gone("${support}/Receipts/own.txt")
 expect_there("${support}/Receipts/shared.txt")
 expect_receipts("com.example.other Extra Files")
 
+# Another package has a folder that is empty, too, and the folder above it: they stay until that package is removed. Other
+# empty folders go.
+start(shared-folder)
+install(${id} "" ${own} "${support}/Receipts/Presets/" "${support}/Receipts/Own/")
+install(com.example.other "${support}/Receipts" Presets/)
+uninstall(0 "removed ${id}")
+expect_gone("${support}/Receipts/own.txt" "${support}/Receipts/Own")
+expect_there("${support}/Receipts/Presets")
+expect_receipts(com.example.other)
+
 # The receipt of the other package cannot be read: nothing is deleted. Once it can be, the uninstaller runs again.
 start(damaged)
 install(${id} "" ${own})

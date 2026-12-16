@@ -7,7 +7,7 @@
 //   1. stop the launchd jobs among the files (LaunchDaemons, LaunchAgents)
 //   2. run macos.pkg.uninstaller.script, when there is one
 //   3. delete the files in the receipts of the product that no other receipt has
-//   4. delete the folders of those receipts that are empty now, except the folders of macOS
+//   4. delete the folders of those receipts that are empty now and that no other receipt has, except the folders of macOS
 //   5. forget the receipts
 //
 // When a step fails, the script stops with an error and the receipts stay, so that it can run again.

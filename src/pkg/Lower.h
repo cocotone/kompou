@@ -3,7 +3,8 @@
 //
 //   - Each feature with components is a component package "<identifier>.<feature id in lowercase>"
 //     and a choice; features nest as their choices do. A component in several features is in each
-//     of their packages.
+//     of their packages. macOS selects a choice with choices below it only as those are, so a feature with a
+//     package and features below it has its package in a hidden choice of its own, "<identifier>.<feature>$files".
 //   - The packages install to "/" (install-location) and their Payload holds the full paths:
 //     "./Library/Audio/Plug-Ins/VST3/Synth.vst3/...". In a package installed into the user's home
 //     folder (product.scope perUser or perUserOrMachine) "/" is the home folder. The Payload has the
@@ -50,6 +51,10 @@ struct Choice {
     std::string title, description;
     bool visible = true, enabled = true, selected = true;
     std::vector<std::string> packages;  // identifiers
+    // The hidden choice with the package of the feature above it: the user changes it with that feature (`ofFeature`: one
+    // that is visible), and it is selected with any of `neededBy`, the choices with packages of the features below.
+    bool ofFeature = false;
+    std::vector<std::string> neededBy;
     std::vector<Choice> children;
 };
 

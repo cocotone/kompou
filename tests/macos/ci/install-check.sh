@@ -1,8 +1,8 @@
 #!/bin/sh
 # Installs the .pkg files of build-pkgs.sh with Apple's installer, on macOS (the macOS job of
 # .github/workflows/macos-pkg.yml), and checks where the files went, their modes and owners, the choices
-# and the scripts, then an upgrade and the older package over the newer one; then removes what it installed.
-# Uses sudo for the packages of the whole computer.
+# and the scripts, the features an upgrade selects, then an upgrade and the older package over the newer one; then
+# removes what it installed. Uses sudo for the packages of the whole computer.
 #
 #   tests/macos/ci/install-check.sh <folder of build-pkgs.sh>
 set -eu
@@ -40,7 +40,7 @@ forget() {
 }
 
 echo "== unsigned"
-for p in keys plugin per-user upgrade-1.0 upgrade-1.1; do
+for p in keys plugin plugin-1.1 per-user upgrade-1.0 upgrade-1.1 features-1.0 features-1.1; do
   # pkgutil fails on a package without a signature; the text says which it is.
   out=$(pkgutil --check-signature "$pkgs/$p.pkg" 2>&1 || true)
   echo "$out"
@@ -116,6 +116,30 @@ sudo installer -pkg "$pkgs/plugin.pkg" -target / -applyChoiceChangesXML "$work/c
 expect_bundle "$plugins/CLAP/Unit.clap" Unit.clap
 expect_bundle "$plugins/Components/Unit.component" Unit.component
 expect_absent "$plugins/VST3/Unit.vst3"
+
+# An upgrade without any choice keeps the choices of the release before: CLAP, not selected by default, is upgraded, and
+# VST3, selected by default, is not added.
+# <version of the Audio Unit> <of CLAP> <of VST3>, "none" when it is not installed
+expect_plugins() {
+  for expected in "au $1 Components/Unit.component" "clap $2 CLAP/Unit.clap" "vst3 $3 VST3/Unit.vst3"; do
+    set -- $expected
+    version=$(pkgutil --pkg-info "com.example.kompou.unitsynth.$1" 2> /dev/null | sed -n 's/^version: //p')
+    [ "${version:-none}" = "$2" ] || fail "the receipt of $1 is version ${version:-none}, expected $2"
+    if [ "$2" = none ]; then expect_absent "$plugins/$3"; else [ -e "$plugins/$3" ] || fail "$plugins/$3 is gone"; fi
+    echo "ok: $1 $2"
+  done
+}
+echo "== plugin-1.1.pkg over plugin.pkg with CLAP and without VST3"
+expect_plugins 1.0.0 1.0.0 none
+sudo installer -pkg "$pkgs/plugin-1.1.pkg" -target /
+expect_plugins 1.1.0 1.1.0 none
+remove_plugins
+
+echo "== plugin-1.1.pkg over plugin.pkg with the default choices"
+sudo installer -pkg "$pkgs/plugin.pkg" -target /
+expect_plugins 1.0.0 none 1.0.0
+sudo installer -pkg "$pkgs/plugin-1.1.pkg" -target /
+expect_plugins 1.1.0 none 1.1.0
 remove_plugins
 
 echo "== per-user.pkg: the home folder, without root"
@@ -133,6 +157,77 @@ expect_absent "/Library/Application Support/Kompou Per User"
 pkgutil --volume "$HOME" --pkg-info com.example.kompou.peruser.main || true
 rm -rf "$home_folder"
 pkgutil --volume "$HOME" --forget com.example.kompou.peruser.main > /dev/null 2>&1 || true
+
+# A feature with files and a feature below it, for the whole computer and in the home folder.
+feature_id=com.example.kompou.features
+features="host extras skin new needed"
+# <"" | $HOME>: root for the whole computer, the user for the home folder.
+in_domain() {
+  domain=$1
+  shift
+  if [ -n "$domain" ]; then "$@"; else sudo "$@"; fi
+}
+remove_features() { # <"" | $HOME>
+  in_domain "$1" rm -rf "$1/Library/Application Support/Kompou Features"
+  for f in $features; do
+    in_domain "$1" pkgutil --volume "${1:-/}" --forget "$feature_id.$f" > /dev/null 2>&1 || true
+  done
+}
+expect_features() { # <"" | $HOME> <the version of each of $features, or "none">
+  root=$1
+  shift
+  for f in $features; do
+    version=$(pkgutil --volume "${root:-/}" --pkg-info "$feature_id.$f" 2> /dev/null | sed -n 's/^version: //p')
+    [ "${version:-none}" = "$1" ] || fail "the receipt of $f in ${root:-/} is version ${version:-none}, expected $1"
+    # The files are named after the features: Host.txt for host.
+    found=$(find "$root/Library/Application Support/Kompou Features" -iname "$f.txt" 2> /dev/null | wc -l)
+    if [ "$1" = none ]; then expected=0; else expected=1; fi
+    [ "$found" -eq "$expected" ] || fail "$f.txt in ${root:-/}: $((found)) files, expected $expected"
+    echo "ok: $f $1"
+    shift
+  done
+}
+cat > "$work/features.plist" << 'PLIST'
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<array>
+  <dict>
+    <key>attributeSetting</key><integer>0</integer>
+    <key>choiceAttribute</key><string>selected</string>
+    <key>choiceIdentifier</key><string>com.example.kompou.features.host</string>
+  </dict>
+  <dict>
+    <key>attributeSetting</key><integer>1</integer>
+    <key>choiceAttribute</key><string>selected</string>
+    <key>choiceIdentifier</key><string>com.example.kompou.features.extras</string>
+  </dict>
+  <dict>
+    <key>attributeSetting</key><integer>0</integer>
+    <key>choiceAttribute</key><string>selected</string>
+    <key>choiceIdentifier</key><string>com.example.kompou.features.skin</string>
+  </dict>
+</array>
+</plist>
+PLIST
+for root in "" "$HOME"; do
+  if [ -n "$root" ]; then target=CurrentUserHomeDirectory; else target=/; fi
+  remove_features "$root"
+  echo "== features-1.0.pkg, $target: Host without Extras below it"
+  in_domain "$root" installer -pkg "$pkgs/features-1.0.pkg" -target "$target"
+  expect_features "$root" 1.0.0 none 1.0.0 none none
+  echo "== features-1.1.pkg over it: not New, which the user did not choose"
+  in_domain "$root" installer -pkg "$pkgs/features-1.1.pkg" -target "$target"
+  expect_features "$root" 1.1.0 none 1.1.0 none 1.1.0
+  remove_features "$root"
+  echo "== features-1.0.pkg, $target: Extras chosen, which takes Host with it, and Skin not"
+  in_domain "$root" installer -pkg "$pkgs/features-1.0.pkg" -target "$target" -applyChoiceChangesXML "$work/features.plist"
+  expect_features "$root" 1.0.0 1.0.0 none none none
+  echo "== features-1.1.pkg over it"
+  in_domain "$root" installer -pkg "$pkgs/features-1.1.pkg" -target "$target"
+  expect_features "$root" 1.1.0 1.1.0 none none 1.1.0
+  remove_features "$root"
+done
 
 echo "== upgrade-1.1.pkg over upgrade-1.0.pkg"
 upgrade="/Library/Application Support/Kompou Upgrade"

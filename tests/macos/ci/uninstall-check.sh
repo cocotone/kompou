@@ -134,7 +134,7 @@ expect_no_receipts uninstall-b
 
 # The packages of other tools, as pkgbuild makes them: their receipts list the files relative to a location.
 made=$(mktemp -d)
-mkdir "$made/b" "$made/other"
+mkdir -p "$made/b/Presets" "$made/other/Presets"
 echo old > "$made/b/old.txt"
 echo other > "$made/other/shared.txt"
 other=com.example.kompou.uninstall-other
@@ -147,6 +147,14 @@ expect_there "$folder/old.txt"
 pkgutil --pkg-info com.example.kompou.uninstall-b.main | grep -q '^location: .*Kompou Uninstall' || fail "the receipt has no location"
 uninstall uninstall-b
 expect_gone "$folder"
+expect_no_receipts uninstall-b
+
+echo "== uninstall-b: an empty folder that another package has too"
+sudo installer -pkg "$made/b.pkg" -target / > /dev/null
+sudo installer -pkg "$made/other.pkg" -target / > /dev/null
+uninstall uninstall-b
+expect_gone "$folder/old.txt"
+expect_there "$folder/Presets" "$folder/shared.txt"
 expect_no_receipts uninstall-b
 
 echo "== uninstall-b: the receipt of another package is damaged"
