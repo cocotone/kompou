@@ -253,6 +253,11 @@ jobs:
         if: success() || failure()
         run: sh tests/macos/ci/install-check.sh pkgs/linux
 
+      # The packages of Windows and Linux are the same bytes (above): once is enough.
+      - name: Uninstall the packages
+        if: success() || failure()
+        run: sh tests/macos/ci/uninstall-check.sh pkgs/linux
+
       - name: The disk images
         if: success() || failure()
         run: |

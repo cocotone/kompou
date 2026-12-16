@@ -1,0 +1,287 @@
+#include "pkg/Uninstaller.h"
+
+#include "ir/Localization.h"
+#include "pkg/Folders.h"
+
+#include <algorithm>
+#include <cctype>
+#include <set>
+
+namespace kompou::pkg {
+
+namespace {
+
+/// Folders of macOS besides the MacFolder ids that a product may put files into (a directory below MacLibraryFolder).
+const char* const kSystemFolders[] = {
+    "/Library/Audio/Apple Loops",
+    "/Library/Audio/Impulse Responses",
+    "/Library/Audio/MIDI Drivers",
+    "/Library/Audio/Plug-Ins/Digidesign",
+    "/Library/Audio/Plug-Ins/HAL",
+    "/Library/Audio/Plug-Ins/MAS",
+    "/Library/Audio/Sounds",
+    "/Library/Caches",
+    "/Library/ColorPickers",
+    "/Library/ColorSync/Profiles",
+    "/Library/Components",
+    "/Library/Contextual Menu Items",
+    "/Library/CoreMediaIO/Plug-Ins/DAL",
+    "/Library/Desktop Pictures",
+    "/Library/Documentation",
+    "/Library/Extensions",
+    "/Library/Filesystems",
+    "/Library/Image Capture",
+    "/Library/Input Methods",
+    "/Library/Internet Plug-Ins",
+    "/Library/Keyboard Layouts",
+    "/Library/Logs",
+    "/Library/PreferencePanes",
+    "/Library/Printers",
+    "/Library/PrivilegedHelperTools",
+    "/Library/QuickLook",
+    "/Library/QuickTime",
+    "/Library/Screen Savers",
+    "/Library/Scripts",
+    "/Library/ScriptingAdditions",
+    "/Library/Security/SecurityAgentPlugins",
+    "/Library/Services",
+    "/Library/Spotlight",
+    "/Library/StartupItems",
+    "/Library/SystemExtensions",
+    "/Library/User Pictures",
+    "/Library/WebServer",
+    "/Users/Shared",
+    "/usr/local/etc",
+    "/usr/local/include",
+    "/usr/local/lib",
+    "/usr/local/sbin",
+    "/usr/local/share/man/man1",
+    "/private/etc",
+    "/private/var",
+    "/opt",
+};
+
+/// `lines` as one single-quoted word of the shell, a line each.
+std::string shellLines(const std::vector<std::string>& lines) {
+    std::string out = "'";
+    for (size_t i = 0; i < lines.size(); ++i) {
+        if (i) out += '\n';
+        for (char c : lines[i]) {
+            if (c == '\'') out += "'\\''";
+            else out += c;
+        }
+    }
+    return out + "'";
+}
+
+// After the header, which sets `ids`, `shared` and `hook`.
+const char* const kScript = R"SH(
+target=${2%/}
+volume=${2:-/}
+here=$(cd "$(dirname "$0")" && pwd)
+
+log() { echo "uninstall: $*"; }
+fail() {
+  log "error: $*"
+  exit 1
+}
+
+work=$(mktemp -d) || fail "no temporary folder"
+trap 'rm -rf "$work"' EXIT
+cd "$target/" || fail "no folder $target/"
+
+# The packages that are installed, and the paths in their receipts. Without a receipt there is nothing to remove.
+# Not with --only-files or --only-dirs: pkgutil then leaves out names with characters that can be decomposed (é, プ).
+printf '%s\n' "$ids" > "$work/ids"
+printf '%s\n' "$shared" > "$work/shared"
+: > "$work/installed"
+: > "$work/paths"
+while IFS= read -r id; do
+  pkgutil --volume "$volume" --pkg-info "$id" > /dev/null 2>&1 || continue
+  echo "$id" >> "$work/installed"
+  pkgutil --volume "$volume" --files "$id" >> "$work/paths" || fail "cannot read the receipt of $id"
+done < "$work/ids"
+if [ ! -s "$work/installed" ]; then
+  log "not installed: nothing to remove"
+  exit 0
+fi
+
+# The paths of all other packages. A receipt lists its files relative to the location of its package.
+pkgutil --volume "$volume" --pkgs > "$work/packages" || fail "cannot list the receipts"
+grep -v '^com\.apple\.' "$work/packages" | grep -vxFf "$work/ids" > "$work/others"
+: > "$work/others-paths"
+while IFS= read -r id; do
+  location=$(pkgutil --volume "$volume" --pkg-info "$id" | sed -n 's/^location: //p')
+  location=${location#/}
+  location=${location%/}
+  pkgutil --volume "$volume" --files "$id" |
+    LOCATION=${location:+$location/} awk '{ print ENVIRON["LOCATION"] $0 }' >> "$work/others-paths"
+done < "$work/others"
+sort -u "$work/others-paths" > "$work/others.sorted"
+
+# The files: paths with nothing below them that are no folder on the disk. A folder that is a symbolic link now (moved
+# to another disk) has files below it in the receipt, so the link stays.
+sort -u "$work/paths" | grep -vxFf "$work/shared" > "$work/own"
+awk '{ path[NR] = $0; if (sub("/[^/]*$", "")) parent[$0] = 1 }
+     END { for (i = 1; i <= NR; i++) if (!(path[i] in parent)) print path[i] }' "$work/own" |
+  while IFS= read -r f; do
+    if [ -L "$f" ] || { [ -e "$f" ] && [ ! -d "$f" ]; }; then printf '%s\n' "$f"; fi
+  done > "$work/files"
+comm -23 "$work/files" "$work/others.sorted" > "$work/remove"
+comm -12 "$work/files" "$work/others.sorted" | while IFS= read -r f; do
+  log "kept, another package has it: $target/$f"
+done
+
+# Stops the job $2 of the launchd domain $1, and waits until it is gone.
+stop_job() {
+  launchctl print "$1/$2" > /dev/null 2>&1 || return 0
+  log "stopping $1/$2"
+  launchctl bootout "$1/$2" > /dev/null 2>&1
+  tries=0
+  while launchctl print "$1/$2" > /dev/null 2>&1; do
+    tries=$((tries + 1))
+    [ "$tries" -le 60 ] || fail "$1/$2 does not stop"
+    sleep 0.5
+  done
+}
+grep -E '^Library/Launch(Daemons|Agents)/[^/]*\.plist$' "$work/remove" > "$work/jobs"
+while IFS= read -r f; do
+  label=$(/usr/libexec/PlistBuddy -c 'Print :Label' "$target/$f" 2> /dev/null) || continue
+  case $f in
+    Library/LaunchDaemons/*) stop_job system "$label" ;;
+    *)
+      # An agent runs in the session of each user who is logged in.
+      if [ -n "$target" ]; then uids=$(id -u); else uids=$(ps -axo uid= | sort -un); fi
+      for uid in $uids; do stop_job "gui/$uid" "$label"; done
+      ;;
+  esac
+done < "$work/jobs"
+
+if [ -n "$hook" ]; then
+  "$here/uninstall" "$@" || fail "the uninstall script of the product failed (exit code $?)"
+fi
+
+sed 's|^|./|' "$work/remove" | tr '\n' '\0' | xargs -0 rm -f
+: > "$work/left"
+while IFS= read -r f; do
+  if [ -L "$f" ] || { [ -e "$f" ] && [ ! -d "$f" ]; }; then printf '%s\n' "$f" >> "$work/left"; fi
+done < "$work/remove"
+if [ -s "$work/left" ]; then
+  while IFS= read -r f; do log "cannot delete $target/$f"; done < "$work/left"
+  fail "some files could not be deleted; the receipts are kept, so that the uninstaller can run again"
+fi
+
+# The folders, from the bottom up: the empty ones that are not folders of macOS.
+sort -r "$work/own" > "$work/folders"
+while IFS= read -r f; do
+  if [ ! -d "$f" ] || [ -L "$f" ]; then continue; fi
+  if [ "$(ls -A "$f")" = .DS_Store ]; then rm -f "$f/.DS_Store"; fi
+  rmdir "$f" 2> /dev/null || log "kept, not empty: $target/$f"
+done < "$work/folders"
+
+while IFS= read -r id; do
+  pkgutil --volume "$volume" --forget "$id" > /dev/null || fail "cannot forget the receipt of $id"
+  log "removed $id"
+done < "$work/installed"
+exit 0
+)SH";
+
+std::string escapeHtml(const std::string& s) {
+    std::string out;
+    for (char c : s) {
+        switch (c) {
+        case '&': out += "&amp;"; break;
+        case '<': out += "&lt;"; break;
+        case '>': out += "&gt;"; break;
+        default: out += c;
+        }
+    }
+    return out;
+}
+
+std::string page(const std::string& language, const std::string& text) {
+    return "<!DOCTYPE html>\n<html lang=\"" + language +
+           "\">\n<head>\n<meta charset=\"utf-8\">\n<style>body { font: 13px -apple-system, sans-serif; } "
+           "@media (prefers-color-scheme: dark) { body { color: #fff; } }</style>\n</head>\n<body>\n<p>" +
+           text + "</p>\n</body>\n</html>\n";
+}
+
+} // namespace
+
+std::vector<std::string> sharedFolders(const std::vector<std::pair<std::string, std::string>>& installLocations) {
+    std::set<std::string> out;
+    auto add = [&](std::string path) {
+        while (path.size() > 1) {
+            out.insert(path.substr(1));
+            path.resize(path.rfind('/'));
+        }
+    };
+    for (auto& f : macFolders()) add(f.path);
+    for (auto* f : kSystemFolders) add(f);
+    for (auto& [id, path] : installLocations) add(path);
+    return {out.begin(), out.end()};
+}
+
+std::string uninstallScript(const std::vector<std::string>& identifiers, const std::vector<std::string>& shared, bool hook) {
+    std::string s = "#!/bin/sh\n"
+                    "# Removes what the packages below installed. Written by Kompou (docs/macos.md#uninstalling).\n"
+                    "# $2 is the folder that the packages were installed into: / or the home folder of the user.\n"
+                    "export LC_ALL=C PATH=/usr/bin:/bin:/usr/sbin:/sbin\n"
+                    "ids=" + shellLines(identifiers) + "\n"
+                    "# Folders of macOS, which stay.\n"
+                    "shared=" + shellLines(shared) + "\n"
+                    "hook=" + (hook ? "yes" : "") + "\n" + kScript;
+    s.erase(std::remove(s.begin(), s.end(), '\r'), s.end());
+    return s;
+}
+
+Product uninstaller(const ir::Package& pkg, const Product& product) {
+    auto& mac = pkg.macos.pkg;
+    std::vector<std::string> identifiers;
+    for (auto& c : product.packages)
+        if (!c.payload.empty()) identifiers.push_back(c.identifier);
+    for (auto id : mac.uninstaller.previousFeatures) {
+        for (auto& c : id) c = char(std::tolower(static_cast<unsigned char>(c)));
+        identifiers.push_back(product.identifier + "." + id);
+    }
+
+    const bool ja = ir::builtinTextLanguage(pkg.product.culture) == "ja";
+    const std::string name = escapeHtml(product.title);
+    Product u;
+    // Installer shows it as "Install <title>" and "Welcome to the <title> Installer".
+    u.title = product.title + (ja ? " (アンインストール)" : " (Uninstall)");
+    u.identifier = product.identifier + ".uninstaller";
+    u.version = product.version;
+    u.localSystem = product.localSystem;
+    u.currentUserHome = product.currentUserHome;
+    u.hostArchitectures = product.hostArchitectures;
+    u.minimumSystemVersion = product.minimumSystemVersion;
+    u.generator = product.generator;
+    if (identifiers.empty()) return u;
+
+    Resource welcome, conclusion;
+    welcome.element = "welcome";
+    welcome.name = "welcome.html";
+    welcome.data = ja ? page("ja", name + " をこの Mac から削除します。「続ける」、「インストール」の順にクリックすると、アンインストールが始まります。")
+                      : page("en", "This removes " + name + " from this Mac. Click Continue, then Install, to uninstall it.");
+    conclusion.element = "conclusion";
+    conclusion.name = "conclusion.html";
+    conclusion.data = ja ? page("ja", name + " をアンインストールしました。") : page("en", name + " was uninstalled.");
+    u.resources = {welcome, conclusion};
+
+    ComponentPackage c;
+    c.identifier = u.identifier;
+    c.fileName = "uninstaller.pkg";
+    c.postinstallData = uninstallScript(identifiers, sharedFolders(mac.installLocations), !mac.uninstaller.script.empty());
+    c.uninstallHook = mac.uninstaller.script;
+    Choice choice;
+    choice.id = c.identifier;
+    choice.visible = false;
+    choice.enabled = false;
+    choice.packages.push_back(c.identifier);
+    u.packages.push_back(std::move(c));
+    u.choices.push_back(std::move(choice));
+    return u;
+}
+
+} // namespace kompou::pkg

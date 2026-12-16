@@ -49,7 +49,7 @@ ir::Package ──▶ pkg::check (macOS folders, features → packages) ──�
 | `src/ir` | the product model (`Model.h`) and JSON → model conversion with key checking |
 | `src/lint` | custom action lint rules |
 | `src/msi` | schema (generated from the Windows Installer `_Validation` table), in-memory tables, lowering, writer, cabinet, dump/snapshots, package comparison and upgrade checks (`Compare.cpp`), `kompou import` (`Import.cpp`), ICE runner, installer dialogs (`Ui.cpp`, texts in `UiStrings.cpp`), dialog preview (`Preview.cpp`) |
-| `src/pkg` | the macOS installer package: checks of a definition for macOS, lowering to component packages, the Distribution and PackageInfo XML, Bom, cpio and xar ([macos.md](macos.md)) |
+| `src/pkg` | the macOS installer package: checks of a definition for macOS, lowering to component packages, the Distribution and PackageInfo XML, Bom, cpio and xar, and the uninstaller ([macos.md](macos.md)) |
 | `src/dmg` | the disk image: the HFS+ volume (TN1150), the `.DS_Store` of its Finder window, UDIF (UDZO) |
 | `src/cli` | `kompou` commands |
 | `cahost` | the custom action host DLL (0BSD) |

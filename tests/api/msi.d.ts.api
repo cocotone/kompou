@@ -545,6 +545,11 @@ declare module "kompou" {
         installLocations?: {
             [K in MacFolder]?: string;
         };
+        uninstaller?: false | MacUninstallerSpec;
+    }
+    export interface MacUninstallerSpec {
+        script?: string;
+        previousFeatures?: string[];
     }
     export interface MacDmgSpec {
         volumeName?: string;

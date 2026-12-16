@@ -10,6 +10,10 @@
 #   per-user.pkg  tests/macos/per-user.ts: the home folder only
 #   upgrade-1.0.pkg, upgrade-1.1.pkg
 #                 tests/macos/upgrade.ts: two releases of one product, each with a file the other does not have
+#   uninstall-a.pkg, uninstall-b.pkg
+#                 tests/macos/uninstall.ts: two products with a file in common, one with an app, a daemon and an agent
+#   Uninstall <name>.pkg
+#                 the uninstaller that kompou writes next to each .pkg
 #   keys.dmg      keys.pkg in a disk image, with a picture in the Finder window
 #   plugin.dmg    plugin.pkg in a disk image, no picture
 set -eu
@@ -24,8 +28,12 @@ export SOURCE_DATE_EPOCH=1700000000
 for release in 1.0 1.1; do
   KOMPOU_TEST_RELEASE=$release "$kompou" build "$tests/macos/upgrade.ts" --target pkg -o "$out/upgrade-$release.pkg"
 done
+for product in a b; do
+  KOMPOU_TEST_PRODUCT=$product "$kompou" build "$tests/macos/uninstall.ts" --target pkg -o "$out/uninstall-$product.pkg"
+done
 "$kompou" build "$tests/integration/keys-macos.ts" --target dmg -o "$out/keys.dmg"
 "$kompou" build "$tests/macos/audio-plugin.ts" --target dmg -o "$out/plugin.dmg"
 cd "$out"
-sha256sum -b keys.pkg plugin.pkg per-user.pkg upgrade-1.0.pkg upgrade-1.1.pkg keys.dmg plugin.dmg > SHA256SUMS
+export LC_ALL=C  # the order of the names
+sha256sum -b ./*.pkg ./*.dmg > SHA256SUMS
 cat SHA256SUMS

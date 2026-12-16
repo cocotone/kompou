@@ -52,7 +52,7 @@ The option adds the tests of the macOS targets (`macos.*`, `sign.pkg-*`, `sign.d
 ## Building for macOS
 
 ```console
-kompou build installer.ts --target pkg      # installer.pkg next to installer.ts
+kompou build installer.ts --target pkg      # installer.pkg and "Uninstall installer.pkg" next to installer.ts
 kompou build installer.ts --target dmg      # installer.dmg, with the .pkg inside
 ```
 
@@ -118,7 +118,8 @@ formats document ([practices.md](practices.md#audio-plug-ins-for-macos)).
 ```ts
 macos: {
   pkg: { identifier, version, hostArchitectures, minimumSystemVersion,
-         welcome, readme, license, conclusion, background, preinstall, postinstall, installLocations },
+         welcome, readme, license, conclusion, background, preinstall, postinstall, installLocations,
+         uninstaller: { script, previousFeatures } },
   dmg: { volumeName, background, window: { width, height }, iconSize },
 }
 ```
@@ -138,6 +139,7 @@ Paths are relative to installer.ts, like every path of the definition.
 | `background` | a picture shown behind the pages of the installer |
 | `preinstall`, `postinstall` | scripts run before and after the files are installed. The file must be executable (mode 755) |
 | `installLocations` | replaces the path of a [macOS folder](#folders): `{ MacVST3Folder: "/Library/Audio/Plug-Ins/VST3" }`. Keys are MacFolder ids, values absolute paths |
+| `uninstaller` | the [uninstaller](#uninstalling) that `--target pkg` writes next to the package: `false` for none, or `{ script, previousFeatures }`. `script` runs before the files are deleted (an executable file); `previousFeatures` are ids of features that only earlier releases had |
 
 ### macos.dmg
 
@@ -237,60 +239,73 @@ into `macos.pkg.preinstall` and `postinstall`.
 `duplicateFiles` and the `configurableDirectory` of features are not supported for macOS yet
 (`KOMPOU1706`).
 
-`preinstall` and `postinstall` run with the shell of macOS, so they need LF line endings
+`preinstall`, `postinstall` and `uninstaller.script` run with the shell of macOS, so they need LF line endings
 (`KOMPOU1712`). A Git checkout on Windows turns LF into CR LF unless `.gitattributes` says otherwise,
 for example `macos/scripts/* text eol=lf`. They run as root (as the user for a package installed
 into the home folder); `preinstall` before any file is installed, `postinstall` after all of them.
 
 ## Uninstalling
 
-macOS does not uninstall a `.pkg`. Windows Installer removes what an `.msi` installed, from Settings or
-with `msiexec /x`; Installer and the `installer` command only install. What macOS keeps is a receipt per
-component package, with its version and the paths it installed ([uninstall.md](uninstall.md) compares the
-formats of Windows, macOS and Linux):
+macOS does not uninstall a `.pkg` ([uninstall.md](uninstall.md) compares the formats of Windows, macOS and
+Linux). It only keeps a receipt per component package, with its version and the paths it installed. So
+`kompou build --target pkg` writes an uninstaller next to the package:
 
-```console
-pkgutil --pkgs | grep '^com\.example\.synth\.'         # the packages of the product
-pkgutil --only-files --files com.example.synth.main    # the files of one, relative to /
-sudo pkgutil --forget com.example.synth.main           # deletes the receipt, not the files
+```text
+Example Synth.pkg
+Uninstall Example Synth.pkg     "Uninstall " and the name of the package
 ```
 
-For a package installed into the home folder, add `--volume "$HOME"` and leave out `sudo`.
+The uninstaller is a package without files, whose script removes the product. Ship it with the product
+or offer it as a download: the user opens it like any other package, or runs
+`sudo installer -pkg "Uninstall Example Synth.pkg" -target /`
+(`-target CurrentUserHomeDirectory` without `sudo` for `product.scope: "perUser"`). Installer calls what it
+does an installation; the title and the pages of the package say that it uninstalls.
 
-Kompou does not write an uninstaller. A product that needs one ships a script of its own, for example as
-a file of the package or as a separate download (the `.dmg` holds only the `.pkg`). For the product
-[above](#one-definition-three-targets):
+It reads the receipts on the Mac, not the list of files of the build, so it also removes another release of
+the product, or an installation with some of the features. In this order, it
 
-```sh
-#!/bin/sh
-# Removes Example Synth. Run it with sudo.
-set -eu
+1. stops the jobs of the product in `MacLaunchDaemonsFolder` and `MacLaunchAgentsFolder`;
+2. runs `macos.pkg.uninstaller.script`;
+3. deletes the files in the receipts of the product, except those that the receipt of another product has
+   too;
+4. deletes the folders that are empty then, except those of macOS, such as
+   `/Library/Audio/Plug-Ins/VST3`. A folder with files of the user stays;
+5. deletes the receipts.
 
-rm -rf "/Library/Application Support/Example Synth"
+When the script of the product fails or a file cannot be deleted, the uninstaller stops with an error and
+the receipts stay, so that it can run again. What it did is in `/var/log/install.log`, in lines with
+`uninstall:`. The uninstaller itself leaves nothing behind.
 
-# The packages of every release: a feature that was not chosen has no receipt.
-for id in com.example.synth.main; do
-  if pkgutil --pkg-info "$id" > /dev/null 2>&1; then
-    pkgutil --forget "$id"
-  fi
-done
+```ts
+uninstaller: {
+  script: "macos/scripts/uninstall",   // undoes what postinstall and the product did
+  previousFeatures: ["Presets"],       // features of earlier releases
+},
 ```
 
-- Stop what is running first: `launchctl bootout system/<label>` for a daemon of
-  `MacLaunchDaemonsFolder`, `launchctl bootout gui/<uid>/<label>` for an agent of
-  `MacLaunchAgentsFolder`. Then remove the files, and the receipts last, because they are the record of
-  what is installed.
-- Delete the product's own folders and bundles by name, as above. Do not delete every folder that
-  `pkgutil --files` lists: the folders above the files are in the receipt too, such as
-  `Library/Audio/Plug-Ins/VST3`, and other products use them.
-- macOS does not count the products that use a file, as Windows Installer does for shared components.
-  Leave a file that another product installs too.
-- What `postinstall` or the product itself wrote is in no receipt. The script has to know those paths.
-  Settings and presets in the user's `~/Library` are the user's: keep them, or ask.
-- A renamed feature is a new package. The receipt of the old one stays, so keep its identifier in the list.
+- No receipt says what `postinstall` or the product itself wrote. `script` deletes it: it runs as root (as the
+  user for a package in the home folder), with the arguments of `postinstall`, before any file is deleted. A
+  build with a `postinstall` and no `script` warns (`KOMPOU1713`). Settings and presets in the user's
+  `~/Library` are the user's: keep them.
+- A renamed or removed feature is a package that this definition does not know. List its old id in
+  `previousFeatures`.
+- `uninstaller: false` writes no uninstaller.
+
+Not supported yet: an uninstaller in the disk image of `--target dmg` (build the `.pkg` too, and ship its
+uninstaller next to the `.dmg`), and one for `product.scope: "perUserOrMachine"`.
 
 An upgrade needs no uninstaller: install the new `.pkg` over the old one, with the same `identifier` and
 feature ids.
+
+To look at the receipts (`--volume "$HOME"` for those of the home folder):
+
+```console
+pkgutil --pkgs | grep '^com\.example\.synth\.'    # the packages of the product
+pkgutil --files com.example.synth.main            # the files and folders of one, relative to /
+```
+
+`pkgutil --only-files` leaves out some files whose names are not ASCII (seen on macOS 26.6 with `é` and
+`プ`), also for packages of Apple's `pkgbuild`: do not delete files by that list.
 
 ## Inside a .pkg
 
@@ -305,6 +320,9 @@ Resources/                  welcome, readme, license, conclusion and background,
 preinstall.pkg/Scripts      macos.pkg.preinstall, in a package of its own that installs first
 postinstall.pkg/Scripts     macos.pkg.postinstall, in a package that installs last
 ```
+
+The [uninstaller](#uninstalling) is a `.pkg` with one package, `uninstaller.pkg`, that has only a PackageInfo
+and Scripts: `postinstall`, which Kompou writes, and `uninstall`, the script of the product.
 
 The same definition and files give the same `.pkg`, byte for byte, on Windows, macOS and Linux,
 except for the time written into it: the time of the build, or `SOURCE_DATE_EPOCH` (seconds since
@@ -356,6 +374,9 @@ key test, an audio plug-in in three formats, a package for one user, two release
   modes and owners, the choices selected by default and changed, the scripts before and after the
   files, and the receipts. It also installs a release over an older one, and the older one over it:
   the files of the other release must be gone, in folders and in bundles, and a file of the user's kept.
+- The uninstallers ([tests/macos/ci/uninstall-check.sh](../tests/macos/ci/uninstall-check.sh)), on macOS: what goes
+  and what stays (files of the user and of other products, the folders of macOS), daemons and agents, the
+  home folder, the receipts, and a script or a deletion that fails.
 - The disk images: on Linux, 7-Zip tests them and unpacks their volumes, and `fsck.hfsplus` of
   hfsprogs checks the volumes ([tests/macos/ci/check-dmgs.sh](../tests/macos/ci/check-dmgs.sh)).
   On macOS, `hdiutil` verifies and mounts them, the Python packages `ds_store` and `mac_alias` read

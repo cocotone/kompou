@@ -4,7 +4,8 @@ Which package formats the system itself can uninstall, and what stays afterwards
 and `.pkg` and `.dmg` ([macos.md](macos.md), experimental); the other formats are here for comparison.
 
 Windows Installer, MSIX and the package managers of Linux remove what they installed. macOS has no such
-step for a `.pkg` or a `.dmg`: a product that needs an uninstaller ships its own.
+step for a `.pkg` or a `.dmg`: a product that needs an uninstaller ships its own. Kompou writes one with every
+`.pkg` ([macos.md](macos.md#uninstalling)).
 
 ## By format
 
@@ -13,7 +14,7 @@ step for a `.pkg` or a `.dmg`: a product that needs an uninstaller ships its own
 | Windows | `.msi` | Windows Installer | Settings, `msiexec /x` |
 | Windows | `.msix` | Windows | Settings, `Remove-AppxPackage` |
 | Windows | setup `.exe` (Inno Setup, NSIS, ...) | the product's own uninstaller | Settings lists it and starts the command in the `Uninstall` registry key [1] |
-| macOS | `.pkg` | **nothing** | a script of the product; `pkgutil --forget` deletes the receipt only [2] |
+| macOS | `.pkg` | **nothing** | an uninstaller of the product, such as the one Kompou writes; `pkgutil --forget` deletes the receipt only [2] |
 | macOS | `.dmg` with an `.app` to drag | **nothing** | the user moves the app to the Trash [3] |
 | macOS | `.dmg` with a `.pkg` (`--target dmg`) | **nothing** | as for the `.pkg` |
 | Linux | `.deb` | dpkg, apt | `apt remove`, `apt purge` |
@@ -28,7 +29,7 @@ step for a `.pkg` or a `.dmg`: a product that needs an uninstaller ships its own
 | ------ | ------------------------ |
 | `.msi` | files and registry values the program wrote itself, `permanent` components, what a custom action changed without an action that undoes it |
 | `.msix` | files the user created, and folders and registry keys that the app excludes from virtualization. Other writes to AppData and the registry are kept per app and removed with it [4] |
-| `.pkg` | everything, until the product's script removes it |
+| `.pkg` | everything, unless the product has an uninstaller |
 | `.app` from a `.dmg` | login items, extensions and data the app stored elsewhere [3], such as settings in `~/Library` |
 | `.deb` | with `remove`, the configuration files (conffiles); `purge` removes them too [5]. Files in home folders stay |
 | `.rpm` | configuration files (`%config`) that were changed, renamed to `.rpmsave` [6]. Files in home folders stay |
@@ -40,14 +41,16 @@ an `.rpm`), the package has to undo what its scripts did.
 
 ## In a Kompou definition
 
-The same definition uninstalls on Windows and not on macOS.
+Windows Installer uninstalls an `.msi`; for a `.pkg`, Kompou writes the uninstaller.
 
 - `.msi`: standard declarations (`files`, `registry`, `services`, `shortcuts`, ...) are removed without
   further work. `removeFiles` deletes what the program wrote, and `permanent` keeps a component
   ([definition.md](definition.md)). `kompou inspect` lists what stays ([cli.md](cli.md)), and the
   [Windows Sandbox test](../extras/sandbox-e2e/README.md) finds leftovers of a real uninstall.
-- `.pkg` and `.dmg`: ship a script. [macos.md](macos.md#uninstalling) has an example and what to take
-  care of.
+- `.pkg`: ship the uninstaller that `kompou build --target pkg` writes next to it. It removes what the package
+  installed; `macos.pkg.uninstaller.script` undoes the rest ([macos.md](macos.md#uninstalling)). It is not in Settings,
+  and there is no rollback.
+- `.dmg`: the disk image does not hold the uninstaller yet. Ship the one of the `.pkg` build next to it.
 
 ## Sources
 

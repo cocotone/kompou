@@ -81,9 +81,9 @@ ICE validation: 0 error(s), 0 warning(s)
   own bitmaps and texts, and pages of your own (`ui.pages`: edit boxes, check boxes, choices). Other languages come from a strings file: one package per language with
   `--culture` ([localization](docs/localization.md)). `kompou preview` draws the dialogs as SVG without installing anything.
 - **macOS packages from the same definition.** `kompou build --target pkg` writes a macOS installer
-  package (a package and a choice per feature) and `--target dmg` a disk image with it; `target()` picks
-  what differs. Kompou writes both itself, so they build the same bytes on Windows, macOS and Linux, and
-  `--signing` signs and notarizes them ([macOS packages](docs/macos.md)). Experimental: only in a kompou
+  package (a package and a choice per feature) with its uninstaller, which macOS does not have, and
+  `--target dmg` a disk image with the package; `target()` picks what differs. Kompou writes them itself, so
+  they build the same bytes on Windows, macOS and Linux, and `--signing` signs and notarizes them ([macOS packages](docs/macos.md)). Experimental: only in a kompou
   built with `-DKOMPOU_EXPERIMENTAL_MACOS=ON`; the releases are built without it.
 - **Desktop app.** `kompou-gui.exe` has an Editor (edit, build, jump to diagnostics) and a
   Previewer that shows what any `.msi` would do to this PC: files, registry, shortcuts, services,

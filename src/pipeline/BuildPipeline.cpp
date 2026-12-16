@@ -21,6 +21,7 @@
 #include "pkg/Build.h"
 #include "pkg/Check.h"
 #include "pkg/Lower.h"
+#include "pkg/Uninstaller.h"
 #include "sign/MacStage.h"
 #endif
 
@@ -272,6 +273,8 @@ void buildMacos(Evaluated& ev, BuildResult& result, Diagnostics& d, const Log& l
     const bool diskImage = req.target == Target::Dmg;
     const std::string packageName = dmg::fileNameFor(ev.pkg.product.name) + ".pkg";
     const std::string pkgOut = diskImage ? (work / "image" / fs::u8path(packageName)).u8string() : out;
+    const std::string uninstallerOut =
+        (fs::u8path(out).parent_path() / fs::u8path("Uninstall " + fs::u8path(out).filename().u8string())).u8string();
     sign::Config config;
     sign::Secrets secrets;
     std::unique_ptr<sign::Signer> signer;
@@ -310,6 +313,8 @@ void buildMacos(Evaluated& ev, BuildResult& result, Diagnostics& d, const Log& l
         if (req.dryRun) {
             log("  " + sign::macPackageStep(req.signingConfig.empty() ? nullptr : &config, diskImage ? packageName : out,
                                             diskImage ? out : std::string()));
+            if (pkg::makesUninstaller(ev.pkg, targetName(req.target)) && !pkg::uninstaller(ev.pkg, product).packages.empty())
+                log("  " + sign::macPackageStep(req.signingConfig.empty() ? nullptr : &config, uninstallerOut));
             return;
         }
         if (req.stageOnly) {
@@ -336,10 +341,23 @@ void buildMacos(Evaluated& ev, BuildResult& result, Diagnostics& d, const Log& l
         result.components = layout.components;
         result.files = layout.files;
         log("built " + out + " " + built);
-        if (signer)
-            sign::signMacPackage(out, *signer, config, secrets, d, log);
-        else if (staged)
-            log("next: kompou sign --stage pkg \"" + out + "\" --signing <signing.json>");
+        auto finish = [&](const std::string& path) {
+            if (signer) return sign::signMacPackage(path, *signer, config, secrets, d, log);
+            if (staged) log("next: kompou sign --stage pkg \"" + path + "\" --signing <signing.json>");
+            return true;
+        };
+        if (!finish(out) || d.hasErrors()) return;
+        // The uninstaller next to it (pkg/Uninstaller.h).
+        if (!pkg::makesUninstaller(ev.pkg, targetName(req.target))) {
+            if (ev.pkg.macos.pkg.uninstaller.enabled)
+                log("no uninstaller: not supported yet for a package that can be installed for one user or the whole computer");
+            return;
+        }
+        auto uninstaller = pkg::uninstaller(ev.pkg, product);
+        if (uninstaller.packages.empty()) return;  // nothing to uninstall
+        if (!pkg::build(uninstaller, uninstallerOut, *time, d)) return;
+        log("built " + uninstallerOut + " (the uninstaller)");
+        finish(uninstallerOut);
         return;
     }
 

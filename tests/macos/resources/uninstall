@@ -1,0 +1,7 @@
+#!/bin/sh
+# The macos.pkg.uninstaller.script of the Kompou macOS key test: it runs before the files are deleted, and undoes
+# what preinstall and postinstall did. It leaves a note for tests/macos/ci/install-check.sh ($2: the target).
+if [ -e "${2%/}/Library/Application Support/Keys macOS/hello.txt" ]; then state=present; else state=absent; fi
+rm -f /private/tmp/kompou-keys-scripts.txt
+echo "uninstall hello.txt $state" > /private/tmp/kompou-keys-uninstall.txt
+exit 0

@@ -40,7 +40,7 @@ Kompou version never depends on another version at install time.
 The macOS targets ([macos.md](macos.md)) are experimental, and the releases are built without them. The
 promises above do not cover these parts yet, and a minor version may change, rename or remove them:
 
-- in a definition: the `macos` section (`MacosSpec`, `MacPkgSpec`, `MacDmgSpec`), the folders of
+- in a definition: the `macos` section (`MacosSpec`, `MacPkgSpec`, `MacUninstallerSpec`, `MacDmgSpec`), the folders of
   `MacFolder`, and the values `"pkg"` and `"dmg"` of `target()`
 - on the command line: `--target pkg`, `--target dmg` and `kompou sign --stage pkg`, with their options and
   output

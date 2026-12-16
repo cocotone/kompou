@@ -40,6 +40,8 @@ struct ComponentPackage {
     std::string fileName;    // "Main.pkg": its folder in the product archive
     std::vector<PayloadItem> payload;  // in payload order ("." first); empty: scripts only
     std::string preinstall, postinstall;  // script files on the build machine
+    std::string postinstallData;          // the text of a postinstall that Kompou writes (pkg/Uninstaller.h), instead of a file
+    std::string uninstallHook;            // a script file next to it, packed as "uninstall", which it runs
     uint64_t installKBytes = 0;
 };
 
@@ -55,6 +57,7 @@ struct Resource {
     std::string element;  // welcome | readme | license | conclusion | background
     std::string source;   // the file on the build machine
     std::string name;     // its name under Resources/ ("license.rtf")
+    std::string data;     // the text of a page that Kompou writes, instead of `source`
 };
 
 struct Product {

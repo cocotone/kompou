@@ -499,7 +499,11 @@ build job:    kompou stage installer.ts --target pkg -o staging
 signing job:  kompou sign --stage payload staging --signing signing.json
 build job:    kompou build installer.ts --target pkg -o out/plugin.pkg --payload staging
 signing job:  kompou sign --stage pkg out/plugin.pkg --signing signing.json
+signing job:  kompou sign --stage pkg "out/Uninstall plugin.pkg" --signing signing.json
 ```
+
+The [uninstaller](macos.md#uninstalling) next to the package is a package of its own: `kompou build --signing`
+signs and notarizes it too, as a second submission, and in separate steps it is signed like the first.
 
 `kompou sign --stage pkg` signs the `.pkg`, notarizes it and staples the ticket. A `.pkg` that is
 signed already is refused (`KOMPOU0421`): build it again. A staging folder made for one target is

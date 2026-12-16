@@ -79,7 +79,9 @@ std::string scriptsArchive(const ComponentPackage& c, uint32_t mtime) {
     CpioWriter cpio([&](const char* p, size_t n) { bytes.append(p, n); });
     cpio.directory(".", kDir | 0755, 0, 0, mtime);
     if (!c.postinstall.empty()) cpio.file("./postinstall", kReg | 0755, 0, 0, mtime, readAll(c.postinstall));
+    if (!c.postinstallData.empty()) cpio.file("./postinstall", kReg | 0755, 0, 0, mtime, c.postinstallData);
     if (!c.preinstall.empty()) cpio.file("./preinstall", kReg | 0755, 0, 0, mtime, readAll(c.preinstall));
+    if (!c.uninstallHook.empty()) cpio.file("./uninstall", kReg | 0755, 0, 0, mtime, readAll(c.uninstallHook));
     cpio.finish();
     return gzipCompress(bytes);
 }
@@ -125,7 +127,7 @@ bool build(const Product& p, const std::string& outPath, int64_t time, Diagnosti
         uint32_t mtime = uint32_t(std::clamp<int64_t>(time, 0, 0xFFFFFFFFll));
         std::vector<XarFile> files;
         files.push_back(inMemory("Distribution", distribution(p)));
-        for (auto& r : p.resources) files.push_back(inMemory("Resources/" + r.name, readAll(r.source)));
+        for (auto& r : p.resources) files.push_back(inMemory("Resources/" + r.name, r.data.empty() ? readAll(r.source) : r.data));
         int n = 0;
         for (auto& c : p.packages) {
             if (!c.payload.empty()) {
@@ -138,7 +140,7 @@ bool build(const Product& p, const std::string& outPath, int64_t time, Diagnosti
                 pf.compress = false;
                 files.push_back(pf);
             }
-            if (!c.preinstall.empty() || !c.postinstall.empty()) {
+            if (!c.preinstall.empty() || !c.postinstall.empty() || !c.postinstallData.empty()) {
                 XarFile sf;
                 sf.path = c.fileName + "/Scripts";
                 sf.data = scriptsArchive(c, mtime);

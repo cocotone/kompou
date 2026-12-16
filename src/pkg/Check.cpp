@@ -55,6 +55,18 @@ bool isFolderName(const std::string& n) {
     return !n.empty() && n != ".." && n.size() <= 255 && n.find('/') == std::string::npos && n.find('\0') == std::string::npos;
 }
 
+std::string lowercase(std::string s) {
+    for (auto& c : s) c = char(std::tolower(static_cast<unsigned char>(c)));
+    return s;
+}
+
+/// Letters, digits, "_", "-" and ".": what the ids of features are made of.
+bool isFeatureId(const std::string& id) {
+    for (char c : id)
+        if (!(std::isalnum(static_cast<unsigned char>(c)) || c == '_' || c == '-' || c == '.')) return false;
+    return !id.empty();
+}
+
 /// True when the file has a CR LF line ending (a missing file is reported elsewhere).
 bool hasCrLf(const std::string& path) {
     if (path.empty()) return false;
@@ -141,15 +153,39 @@ private:
         const std::pair<const char*, const std::string*> files[] = {
             {"welcome", &p.welcome},       {"readme", &p.readme},         {"license", &p.license},
             {"conclusion", &p.conclusion}, {"background", &p.background}, {"preinstall", &p.preinstall},
-            {"postinstall", &p.postinstall}};
+            {"postinstall", &p.postinstall}, {"uninstaller.script", &p.uninstaller.script}};
         for (auto& [key, path] : files) needFile(*path, p.where + "." + key);
-        const std::pair<const char*, const std::string*> scripts[] = {{"preinstall", &p.preinstall}, {"postinstall", &p.postinstall}};
+        const std::pair<const char*, const std::string*> scripts[] = {
+            {"preinstall", &p.preinstall}, {"postinstall", &p.postinstall}, {"uninstaller.script", &p.uninstaller.script}};
         for (auto& [key, path] : scripts)
             if (hasCrLf(*path))
                 d_.error("KOMPOU1712", p.where + "." + key, *path + " has Windows line endings (CRLF), which the shell of macOS cannot run",
                          "Save the script with LF line endings. In a Git checkout on Windows, keep them with a line\n"
                          "such as `macos/scripts/* text eol=lf` in .gitattributes.");
+        uninstaller();
         if (target_ == "dmg") needFile(pkg_.macos.dmg.background, pkg_.macos.dmg.where + ".background");
+    }
+
+    void uninstaller() {
+        auto& u = pkg_.macos.pkg.uninstaller;
+        if (u.given && u.enabled && pkg_.product.scope == ir::InstallScope::PerUserOrMachine)
+            notYet(u.where, "uninstaller", "an uninstaller of a package for one user or the whole computer");
+        std::set<std::string> current;
+        for (auto& f : pkg_.features) current.insert(lowercase(f.id));
+        for (size_t i = 0; i < u.previousFeatures.size(); ++i) {
+            auto& id = u.previousFeatures[i];
+            auto where = u.where + ".previousFeatures[" + std::to_string(i) + "]";
+            if (!isFeatureId(id))
+                d_.error("KOMPOU1714", where, "'" + id + "' is not the id of a feature",
+                         "Give the id that the feature had in `features` of the earlier release, e.g. \"Presets\".");
+            else if (current.count(lowercase(id)))
+                d_.error("KOMPOU1714", where, "'" + id + "' is a feature of this definition, which the uninstaller removes anyway",
+                         "List only features that earlier releases had and this one does not.");
+        }
+        if (!pkg_.macos.pkg.postinstall.empty() && u.script.empty() && makesUninstaller(pkg_, target_))
+            d_.warning("KOMPOU1713", pkg_.macos.pkg.where + ".postinstall", "the uninstaller does not undo what postinstall does",
+                       "Give macos.pkg.uninstaller: { script: \"...\" }, a script that undoes it (one that only exits with 0 when\n"
+                       "there is nothing to undo), or uninstaller: false for no uninstaller (docs/macos.md#uninstalling).");
     }
 
     /// The macOS folder `id` (an override or the standard path), or "" when it is none.
@@ -252,9 +288,9 @@ private:
         std::map<std::string, std::string> packageOf;  // lowercase suffix -> what has it
         if (!pkg_.macos.pkg.preinstall.empty()) packageOf["preinstall"] = "macos.pkg.preinstall";
         if (!pkg_.macos.pkg.postinstall.empty()) packageOf["postinstall"] = "macos.pkg.postinstall";
+        if (makesUninstaller(pkg_, target_)) packageOf["uninstaller"] = "the uninstaller";
         for (auto& f : pkg_.features) {
-            std::string suffix = f.id;
-            for (auto& c : suffix) c = char(std::tolower(static_cast<unsigned char>(c)));
+            std::string suffix = lowercase(f.id);
             auto [it, fresh] = packageOf.emplace(suffix, "feature '" + f.id + "'");
             if (!fresh)
                 d_.error("KOMPOU1710", f.where, "feature '" + f.id + "' and " + it->second + " would both be the package <identifier>." + suffix,
@@ -355,6 +391,10 @@ bool isReverseDnsIdentifier(const std::string& id) {
         start = dot + 1;
     }
     return parts >= 2;
+}
+
+bool makesUninstaller(const ir::Package& pkg, const std::string& target) {
+    return target == "pkg" && pkg.macos.pkg.uninstaller.enabled && pkg.product.scope != ir::InstallScope::PerUserOrMachine;
 }
 
 bool check(const ir::Package& pkg, const std::string& target, Layout& out, Diagnostics& d) {

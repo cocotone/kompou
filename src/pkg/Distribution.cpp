@@ -37,10 +37,11 @@ std::string packageInfo(const Product& p, const ComponentPackage& c) {
     if (!c.payload.empty())
         x += "    <payload numberOfFiles=\"" + std::to_string(c.payload.size()) + "\" installKBytes=\"" +
              std::to_string(c.installKBytes) + "\"/>\n";
-    if (!c.preinstall.empty() || !c.postinstall.empty()) {
+    const bool postinstall = !c.postinstall.empty() || !c.postinstallData.empty();
+    if (!c.preinstall.empty() || postinstall) {
         x += "    <scripts>\n";
         if (!c.preinstall.empty()) x += "        <preinstall file=\"./preinstall\"/>\n";
-        if (!c.postinstall.empty()) x += "        <postinstall file=\"./postinstall\"/>\n";
+        if (postinstall) x += "        <postinstall file=\"./postinstall\"/>\n";
         x += "    </scripts>\n";
     }
     x += "</pkg-info>\n";

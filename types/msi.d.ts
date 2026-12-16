@@ -1052,6 +1052,25 @@ declare module "kompou" {
     postinstall?: string;
     /** Replaces the location of a macOS folder: folder id -> absolute path. */
     installLocations?: { [K in MacFolder]?: string };
+    /**
+     * The uninstaller that `--target pkg` writes next to the package, "Uninstall <package>.pkg": a package that
+     * removes what this one installed (docs/macos.md#uninstalling). Default: written. `false`: not written.
+     */
+    uninstaller?: false | MacUninstallerSpec;
+  }
+
+  /**
+   * What the uninstaller of a macOS package does besides removing the installed files.
+   * @experimental May change in a minor version (docs/compatibility.md#experimental).
+   */
+  export interface MacUninstallerSpec {
+    /**
+     * A script run before the files are deleted (an executable file, relative to installer.ts), which undoes what
+     * `postinstall` and the product did. It gets the arguments of `postinstall`; when it fails, nothing is deleted.
+     */
+    script?: string;
+    /** Ids of features that earlier releases had and this definition does not: their packages are removed too. */
+    previousFeatures?: string[];
   }
 
   /**

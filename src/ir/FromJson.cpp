@@ -474,7 +474,7 @@ private:
         if (f.has("pkg")) {
             Fields pf(f.get("pkg"), f.at("pkg"), diags,
                       {"identifier", "version", "hostArchitectures", "minimumSystemVersion", "welcome", "readme", "license",
-                       "conclusion", "background", "preinstall", "postinstall", "installLocations"});
+                       "conclusion", "background", "preinstall", "postinstall", "installLocations", "uninstaller"});
             if (pf.ok()) {
                 auto& p = pkg.macos.pkg;
                 p.where = pf.path();
@@ -496,6 +496,18 @@ private:
                     if (!lv.isString()) diags.error("KOMPOU0104", path, "expected a string", "Give the absolute path, e.g. \"/Library/Audio/Plug-Ins/VST3\".");
                     else p.installLocations.emplace_back(id, std::string(lv.getString()));
                 });
+                if (pf.has("uninstaller")) {
+                    auto& u = p.uninstaller;
+                    u.where = pf.at("uninstaller");
+                    u.given = true;
+                    if (pf.get("uninstaller").isBool()) {
+                        u.enabled = pf.get("uninstaller").getBool();
+                    } else {
+                        Fields uf(pf.get("uninstaller"), u.where, diags, {"script", "previousFeatures"});
+                        if (uf.has("script")) u.script = resolve(uf.str("script"));
+                        u.previousFeatures = uf.strings("previousFeatures");
+                    }
+                }
             }
         }
         if (f.has("dmg")) {

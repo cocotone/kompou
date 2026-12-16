@@ -1,0 +1,144 @@
+#!/bin/sh
+# Installs packages of build-pkgs.sh with Apple's installer and removes them with the uninstallers that kompou wrote
+# next to them (docs/macos.md#uninstalling), on macOS (the macOS job of .github/workflows/macos-pkg.yml): what goes,
+# what stays, the receipts, and what happens when a step fails. Uses sudo for the packages of the whole computer.
+#
+#   tests/macos/ci/uninstall-check.sh <folder of build-pkgs.sh>
+set -eu
+pkgs=$1
+support="/Library/Application Support"
+plugins=/Library/Audio/Plug-Ins
+fails_note=/private/tmp/kompou-uninstall-fails
+
+fail() {
+  echo "error: $*" >&2
+  exit 1
+}
+expect_there() {
+  for f in "$@"; do [ -e "$f" ] || fail "$f is gone"; done
+  echo "ok: there: $*"
+}
+expect_gone() {
+  for f in "$@"; do
+    if [ -e "$f" ] || [ -L "$f" ]; then fail "$f is left over"; fi
+  done
+  echo "ok: gone: $*"
+}
+# <regular expression> [<pkgutil option>...]: no receipt of these packages, nor of their uninstaller and scripts.
+expect_no_receipts() {
+  ids=$1
+  shift
+  left=$(pkgutil "$@" --pkgs | grep -E "^com\.example\.kompou\.$ids\." || true)
+  [ -z "$left" ] || fail "receipts are left over: $left"
+  echo "ok: no receipts of com.example.kompou.$ids"
+}
+install() { sudo installer -pkg "$pkgs/$1.pkg" -target / > /dev/null || fail "$1.pkg does not install"; }
+uninstall() {
+  sudo installer -pkg "$pkgs/Uninstall $1.pkg" -target / || fail "Uninstall $1.pkg fails"
+}
+uninstall_fails() {
+  if sudo installer -pkg "$pkgs/Uninstall $1.pkg" -target /; then fail "Uninstall $1.pkg does not fail"; fi
+  echo "ok: Uninstall $1.pkg fails"
+}
+
+echo "== nothing installed"
+sudo rm -f "$fails_note"
+uninstall keys
+expect_no_receipts keys
+
+echo "== keys: the script of the product runs before the files are deleted"
+install keys
+uninstall keys
+[ "$(cat /private/tmp/kompou-keys-uninstall.txt)" = "uninstall hello.txt present" ] || fail "the script did not run before the files were deleted"
+sudo rm -f /private/tmp/kompou-keys-uninstall.txt
+expect_gone "$support/Keys macOS" /private/tmp/kompou-keys-scripts.txt
+expect_no_receipts keys
+
+echo "== plugin: some of the features, and the folders of macOS"
+install plugin
+expect_there "$plugins/VST3/Unit.vst3" "$plugins/Components/Unit.component"
+uninstall plugin
+expect_gone "$plugins/VST3/Unit.vst3" "$plugins/Components/Unit.component"
+expect_there "$plugins/VST3" "$plugins/Components"
+expect_no_receipts unitsynth
+
+echo "== plugin: folders that the user moved, with a symbolic link in their place"
+moved=$(mktemp -d)
+install plugin
+sudo mv "$plugins/Components/Unit.component" "$moved/Unit.component"
+sudo ln -s "$moved/Unit.component" "$plugins/Components/Unit.component"
+sudo mv "$plugins/VST3" "$moved/VST3"
+sudo ln -s "$moved/VST3" "$plugins/VST3"
+uninstall plugin
+expect_gone "$moved/VST3/Unit.vst3" "$moved/Unit.component/Contents/Info.plist"
+[ -L "$plugins/VST3" ] || fail "the link $plugins/VST3 is gone"
+echo "ok: the files behind the links are gone, and the link of the folder of macOS is there"
+sudo rm "$plugins/VST3" "$plugins/Components/Unit.component"
+sudo mv "$moved/VST3" "$plugins/VST3"
+sudo rm -rf "$moved"
+expect_no_receipts unitsynth
+
+echo "== upgrade: the uninstaller of 1.1 for 1.0, and a file of the user's"
+install upgrade-1.0
+uninstall upgrade-1.1
+expect_gone "$support/Kompou Upgrade" "$plugins/VST3/Upgrade.vst3"
+install upgrade-1.0
+install upgrade-1.1
+echo "the user's" | sudo tee "$support/Kompou Upgrade/user.txt" > /dev/null
+uninstall upgrade-1.1
+expect_gone "$support/Kompou Upgrade/changed.txt" "$support/Kompou Upgrade/added.txt" "$plugins/VST3/Upgrade.vst3"
+expect_there "$support/Kompou Upgrade/user.txt"
+sudo rm -rf "$support/Kompou Upgrade"
+expect_no_receipts upgrade
+
+echo "== uninstall-a: an app, a daemon, an agent, and a file that uninstall-b has too"
+folder="$support/Kompou Uninstall"
+daemon=system/com.example.kompou.uninstall.daemon-job
+agent=gui/$(stat -f %u /dev/console)/com.example.kompou.uninstall.agent-job
+install uninstall-a
+install uninstall-b
+sudo launchctl print "$daemon" > /dev/null || fail "the daemon does not run"
+if [ "$agent" = "gui/0/com.example.kompou.uninstall.agent-job" ]; then
+  echo "nobody is logged in: the agent is not checked"
+  agent=""
+else
+  sudo launchctl print "$agent" > /dev/null || fail "the agent does not run"
+fi
+expect_there "$folder/a.txt" "$folder/プリセット é 'a'.txt" "$folder/cache.txt" "/Applications/Kompou Uninstall.app/Contents/MacOS/Unit"
+
+# The script of the product fails: nothing is deleted.
+touch "$fails_note"
+uninstall_fails uninstall-a
+rm -f "$fails_note"
+expect_there "$folder/a.txt" "$folder/cache.txt" "/Applications/Kompou Uninstall.app/Contents/MacOS/Unit"
+pkgutil --pkg-info com.example.kompou.uninstall-a.main > /dev/null || fail "the receipt is gone"
+
+# A file that cannot be deleted (schg: rm -f of root clears uchg): the receipt stays, and the uninstaller runs again.
+sudo chflags schg "$folder/a.txt"
+uninstall_fails uninstall-a
+expect_there "$folder/a.txt"
+pkgutil --pkg-info com.example.kompou.uninstall-a.main > /dev/null || fail "the receipt is gone"
+sudo chflags noschg "$folder/a.txt"
+uninstall uninstall-a
+expect_gone "$folder/a.txt" "$folder/プリセット é 'a'.txt" "$folder/cache.txt" "/Applications/Kompou Uninstall.app" \
+  /Library/LaunchDaemons/com.example.kompou.uninstall.daemon.plist /Library/LaunchAgents/com.example.kompou.uninstall.agent.plist
+for job in "$daemon" $agent; do
+  if sudo launchctl print "$job" > /dev/null 2>&1; then fail "$job still runs"; fi
+  echo "ok: stopped: $job"
+done
+expect_no_receipts uninstall-a
+expect_there "$folder/shared.txt" "$folder/b.txt" /Library/LaunchDaemons /Library/LaunchAgents
+uninstall uninstall-b
+expect_gone "$folder"
+expect_no_receipts uninstall-b
+
+echo "== per-user: the home folder, without root"
+home_folder="$HOME/Library/Application Support/Kompou Per User"
+installer -pkg "$pkgs/per-user.pkg" -target CurrentUserHomeDirectory > /dev/null
+expect_there "$home_folder/hello.txt"
+installer -pkg "$pkgs/Uninstall per-user.pkg" -target CurrentUserHomeDirectory
+expect_gone "$home_folder"
+expect_there "$HOME/Library/Application Support"
+expect_no_receipts peruser --volume "$HOME"
+
+echo "the uninstallers in $pkgs work as expected"

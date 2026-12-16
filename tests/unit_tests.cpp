@@ -24,6 +24,7 @@
 #include "pkg/Cpio.h"
 #include "pkg/Distribution.h"
 #include "pkg/Lower.h"
+#include "pkg/Uninstaller.h"
 #include "pkg/Xar.h"
 #endif
 
@@ -929,6 +930,37 @@ TEST(mac_install_locations) {
     CHECK(hasCode(m.diags, "KOMPOU1703"));
 }
 
+TEST(mac_uninstaller_settings) {
+    auto with = [](const std::string& pkg, const std::string& product = {}, const std::string& target = "pkg") {
+        return macCheck(macDefinition(macComponents(""), R"("pkg": { "identifier": "com.example.unit", )" + pkg + " }", product), target);
+    };
+    CHECK(with(R"("uninstaller": false)").ok);
+    CHECK(with(R"("uninstaller": { "script": "hello.txt", "previousFeatures": ["Old_1"] })").ok);
+    CHECK(hasCode(with(R"("uninstaller": { "scripts": "x" })").diags, "KOMPOU0102"));
+    CHECK(hasCode(with(R"("uninstaller": { "script": "no-such-file" })").diags, "KOMPOU1709"));
+    CHECK(hasCode(with(R"("uninstaller": { "previousFeatures": ["a b"] })").diags, "KOMPOU1714"));
+    CHECK(hasCode(with(R"("uninstaller": { "previousFeatures": ["vst3"] })").diags, "KOMPOU1714"));  // a feature of today
+    // Not for a package that can be installed for either yet: an error only when the definition asks for it.
+    const std::string dual = R"(, "scope": "perUserOrMachine")";
+    CHECK(hasCode(with(R"("uninstaller": {})", dual).diags, "KOMPOU1706"));
+    CHECK(with(R"("uninstaller": false)", dual).ok);
+    CHECK(with(R"("version": "1")", dual).ok);
+    // postinstall without a script that undoes it: a warning, unless there is no uninstaller.
+    CHECK(hasCode(with(R"("postinstall": "hello.txt")").diags, "KOMPOU1713"));
+    CHECK(with(R"("postinstall": "hello.txt")").ok);
+    CHECK(!hasCode(with(R"("postinstall": "hello.txt", "uninstaller": { "script": "hello.txt" })").diags, "KOMPOU1713"));
+    CHECK(!hasCode(with(R"("postinstall": "hello.txt", "uninstaller": false)").diags, "KOMPOU1713"));
+    CHECK(!hasCode(with(R"("postinstall": "hello.txt")", {}, "dmg").diags, "KOMPOU1713"));
+    // The package <identifier>.uninstaller is the uninstaller's.
+    auto clash = [](const std::string& uninstaller) {
+        return hasCode(macCheck(R"({ "product": { "name": "Unit", "manufacturer": "Kompou tests", "version": "1.0.0",
+            "upgradeCode": "{2FA96AF0-60F3-47A9-9B86-62996CE2215B}" }, "features": { "Uninstaller": {} },
+            "macos": { "pkg": { "identifier": "com.example.unit")" + uninstaller + " } } }").diags, "KOMPOU1710");
+    };
+    CHECK(clash(""));
+    CHECK(!clash(R"(, "uninstaller": false)"));
+}
+
 TEST(mac_windows_folders_and_directories) {
     auto m = macCheck(R"({
       "product": { "name": "Unit", "manufacturer": "Kompou tests", "version": "1.0.0",
@@ -1185,6 +1217,50 @@ TEST(pkg_xar) {
     CHECK(x.substr(x.size() - 3000) == std::string(3000, 'p'));
     CHECK_EQ(pkg::isoTime(0), std::string("1970-01-01T00:00:00"));
     CHECK_EQ(pkg::isoTime(951782400), std::string("2000-02-29T00:00:00"));
+}
+
+TEST(pkg_uninstaller) {
+    ir::Package p;
+    Diagnostics d;
+    auto json = macDefinition(macComponents(""), R"("pkg": { "identifier": "com.example.unit",
+        "installLocations": { "MacVST3Folder": "/Users/Shared/It's/VST3" }, "uninstaller": { "previousFeatures": ["Presets"] } })");
+    CHECK(ir::packageFromJson(json, fixtures(), p, d));
+    p.product.name = "Unit & Co";
+    pkg::Layout layout;
+    CHECK(pkg::check(p, "pkg", layout, d));
+    auto product = pkg::lower(p, layout, d);
+    auto u = pkg::uninstaller(p, product);
+    CHECK_EQ(u.title, std::string("Unit & Co (Uninstall)"));
+    CHECK_EQ(u.packages.size(), size_t(1));
+    if (u.packages.size() != 1) return;
+    auto& c = u.packages[0];
+    CHECK_EQ(c.identifier, std::string("com.example.unit.uninstaller"));
+    CHECK(c.payload.empty());  // no payload: macOS keeps no receipt of it
+    auto& script = c.postinstallData;
+    CHECK(script.rfind("#!/bin/sh\n", 0) == 0);
+    CHECK(script.find('\r') == std::string::npos);
+    CHECK(script.find("ids='com.example.unit.vst3\ncom.example.unit.presets'\n") != std::string::npos);
+    CHECK(script.find("\nhook=\n") != std::string::npos);
+    CHECK(script.find("\nUsers/Shared/It'\\''s/VST3\n") != std::string::npos);  // quoted for the shell
+    CHECK(pkg::packageInfo(u, c).find("<postinstall file=\"./postinstall\"/>") != std::string::npos);
+    CHECK(pkg::packageInfo(u, c).find("<payload") == std::string::npos);
+    for (auto& r : u.resources) CHECK(r.data.find("Unit &amp; Co") != std::string::npos);
+    p.product.culture = "ja-JP";
+    CHECK_EQ(pkg::uninstaller(p, product).title, std::string("Unit & Co (アンインストール)"));
+    p.product.culture = "en-US";
+    // The folders of macOS, the ones of installLocations and the folders above them stay; those of the product do not.
+    auto shared = pkg::sharedFolders(p.macos.pkg.installLocations);
+    auto has = [&](const std::string& f) { return std::find(shared.begin(), shared.end(), f) != shared.end(); };
+    for (auto f : {"Library", "Library/Audio", "Library/Audio/Plug-Ins/VST3", "Library/Application Support/Avid", "Applications",
+                   "Library/PrivilegedHelperTools", "usr/local", "Users", "Users/Shared/It's", "Users/Shared/It's/VST3"})
+        CHECK(has(f));
+    CHECK(!has("Users/Shared/It's/VST3/Unit.vst3"));
+    CHECK(!has(""));
+    CHECK(pkg::uninstallScript({"com.example.a"}, shared, true).find("\nhook=yes\n") != std::string::npos);
+    // Nothing installed, nothing to uninstall.
+    p.macos.pkg.uninstaller.previousFeatures.clear();
+    product.packages.clear();
+    CHECK(pkg::uninstaller(p, product).packages.empty());
 }
 
 TEST(pkg_lower_and_xml) {
