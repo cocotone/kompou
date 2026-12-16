@@ -84,7 +84,7 @@ fi
 echo "== copy the packages and the files the checks compare with"
 stage="$work/stage"
 mkdir -p "$stage/artifacts"
-(cd "$repo" && COPYFILE_DISABLE=1 tar -cf - tests/macos/ci tests/macos/local tests/macos/plugin \
+(cd "$repo" && COPYFILE_DISABLE=1 tar -cf - tests/macos/ci tests/macos/local tests/macos/plugin tests/macos/upgrade \
   tests/fixtures/hello.txt docs/images/logo/png/kompou-icon.png) | (cd "$stage" && tar -xf -)
 (cd "$out/linux" && COPYFILE_DISABLE=1 tar -cf - pkgs signed listings) | (cd "$stage/artifacts" && tar -xf -)
 (cd "$stage" && COPYFILE_DISABLE=1 tar -cf - .) | ssh_vm_in 'rm -rf kompou && mkdir kompou && tar -xf - -C kompou'

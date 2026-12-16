@@ -292,7 +292,7 @@ installed (the image's checksums, its volume, and the `.pkg` on it, which must b
 `--target pkg`). The workflow
 [.github/workflows/macos-pkg.yml](../.github/workflows/macos-pkg.yml), started by hand, goes
 further with the packages of [tests/macos/ci/build-pkgs.sh](../tests/macos/ci/build-pkgs.sh) (the
-key test, an audio plug-in in three formats, a package for one user):
+key test, an audio plug-in in three formats, a package for one user, two releases of one product):
 
 - Windows and Linux build them, and the disk images of two of them, and they must be the same bytes.
 - On Linux, [tests/macos/pkg-reader](../tests/macos/pkg-reader/src/main.rs) reads the Distribution,
@@ -303,7 +303,8 @@ key test, an audio plug-in in three formats, a package for one user):
   installs them, for the whole computer and into the home folder
   ([tests/macos/ci/install-check.sh](../tests/macos/ci/install-check.sh)): where the files go, their
   modes and owners, the choices selected by default and changed, the scripts before and after the
-  files, and the receipts.
+  files, and the receipts. It also installs a release over an older one, and the older one over it:
+  the files of the other release must be gone, in folders and in bundles, and a file of the user's kept.
 - The disk images: on Linux, 7-Zip tests them and unpacks their volumes, and `fsck.hfsplus` of
   hfsprogs checks the volumes ([tests/macos/ci/check-dmgs.sh](../tests/macos/ci/check-dmgs.sh)).
   On macOS, `hdiutil` verifies and mounts them, the Python packages `ds_store` and `mac_alias` read

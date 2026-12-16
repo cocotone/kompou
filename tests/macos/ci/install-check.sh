@@ -1,9 +1,10 @@
 #!/bin/sh
 # Installs the .pkg files of build-pkgs.sh with Apple's installer, on macOS (the macOS job of
 # .github/workflows/macos-pkg.yml), and checks where the files went, their modes and owners, the choices
-# and the scripts; then removes what it installed. Uses sudo for the packages of the whole computer.
+# and the scripts, then an upgrade and the older package over the newer one; then removes what it installed.
+# Uses sudo for the packages of the whole computer.
 #
-#   tests/macos/ci/install-check.sh <folder of keys.pkg, plugin.pkg, per-user.pkg>
+#   tests/macos/ci/install-check.sh <folder of build-pkgs.sh>
 set -eu
 pkgs=$1
 tests=$(cd "$(dirname "$0")/../.." && pwd)
@@ -39,7 +40,7 @@ forget() {
 }
 
 echo "== unsigned"
-for p in keys plugin per-user; do
+for p in keys plugin per-user upgrade-1.0 upgrade-1.1; do
   # pkgutil fails on a package without a signature; the text says which it is.
   out=$(pkgutil --check-signature "$pkgs/$p.pkg" 2>&1 || true)
   echo "$out"
@@ -132,5 +133,69 @@ expect_absent "/Library/Application Support/Kompou Per User"
 pkgutil --volume "$HOME" --pkg-info com.example.kompou.peruser.main || true
 rm -rf "$home_folder"
 pkgutil --volume "$HOME" --forget com.example.kompou.peruser.main > /dev/null 2>&1 || true
+
+echo "== upgrade-1.1.pkg over upgrade-1.0.pkg"
+upgrade="/Library/Application Support/Kompou Upgrade"
+upgrade_bundle=$plugins/VST3/Upgrade.vst3
+upgrade_id=com.example.kompou.upgrade.main
+remove_upgrade() {
+  sudo rm -rf "$upgrade" "$upgrade_bundle"
+  forget "$upgrade_id"
+}
+receipt_version() {
+  pkgutil --pkg-info "$upgrade_id" | sed -n 's/^version: //p'
+}
+# <1.0 | 1.1>: the files of this release, none that only the other one has, and a receipt that says the same. A file
+# left over in a bundle would break the signature of the bundle.
+expect_release() {
+  case $1 in
+    1.0) only=removed other=added ;;
+    1.1) only=added other=removed ;;
+    *) fail "expect_release $1" ;;
+  esac
+  files="$tests/macos/upgrade/$1"
+  expect_same "$upgrade/changed.txt" "$files/folder/changed.txt"
+  expect_same "$upgrade/$only.txt" "$files/folder/$only.txt"
+  expect_same "$upgrade_bundle/Contents/Info.plist" "$files/Upgrade.vst3/Contents/Info.plist"
+  expect_same "$upgrade_bundle/Contents/Resources/$only.json" "$files/Upgrade.vst3/Contents/Resources/$only.json"
+  for left in "$upgrade/$other.txt" "$upgrade_bundle/Contents/Resources/$other.json"; do
+    [ ! -e "$left" ] || fail "$left is left over: it is not in release $1"
+  done
+  version=$(receipt_version)
+  [ "$version" = "$1.0" ] || fail "the receipt of $upgrade_id is version $version, expected $1.0"
+  pkgutil --files "$upgrade_id" > "$work/receipt.txt"
+  grep -qx "Library/Application Support/Kompou Upgrade/$only.txt" "$work/receipt.txt" || fail "the receipt does not list $only.txt"
+  if grep -q "/$other\." "$work/receipt.txt"; then fail "the receipt lists a file that is not in release $1"; fi
+  echo "ok: release $1, with nothing of the other one"
+}
+# A file of the user's in the folder of the product, which no package has.
+expect_user_file() {
+  [ "$(cat "$upgrade/user.txt" 2> /dev/null)" = "the user's" ] || fail "$upgrade/user.txt, which no package has, is gone or changed"
+  echo "ok: the user's file is kept"
+}
+remove_upgrade
+sudo installer -pkg "$pkgs/upgrade-1.0.pkg" -target /
+expect_release 1.0
+echo "the user's" | sudo tee "$upgrade/user.txt" > /dev/null
+sudo installer -pkg "$pkgs/upgrade-1.1.pkg" -target /
+expect_release 1.1
+expect_user_file
+
+# Whether installer takes an older package is up to macOS. Either way the files are those of one release, the one in
+# the receipt.
+echo "== upgrade-1.0.pkg over upgrade-1.1.pkg"
+if sudo installer -pkg "$pkgs/upgrade-1.0.pkg" -target /; then
+  echo "installer: exit code 0 for the older package"
+else
+  echo "installer: exit code $? for the older package"
+fi
+version=$(receipt_version)
+echo "the receipt is now version $version"
+case $version in
+  1.0.0 | 1.1.0) expect_release "${version%.0}" ;;
+  *) fail "the receipt of $upgrade_id is version '$version', expected 1.0.0 or 1.1.0" ;;
+esac
+expect_user_file
+remove_upgrade
 
 echo "the packages in $pkgs install as expected"

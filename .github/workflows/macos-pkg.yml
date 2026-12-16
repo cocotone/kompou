@@ -19,8 +19,8 @@ name: macOS packages
 # - macos: takes the packages of both jobs, which must be the same bytes (a fixed SOURCE_DATE_EPOCH); Apple's
 #   lsbom and pkgutil read them (check-boms.sh again) and installer installs them, for the whole computer and
 #   for the user (tests/macos/ci/install-check.sh): where the files go, their modes and owners, the choices,
-#   the scripts. /var/log/install.log is uploaded when it fails. hdiutil verifies and mounts the disk images,
-#   the Python packages ds_store and mac_alias (MIT, in a virtual environment) read their .DS_Store, and the
+#   the scripts, an upgrade and a downgrade. /var/log/install.log is uploaded when it fails. hdiutil verifies and
+#   mounts the disk images, the Python packages ds_store and mac_alias (MIT, in a virtual environment) read their .DS_Store, and the
 #   .pkg installs from the volume (tests/macos/ci/dmg-check.sh). The signed packages: pkgutil
 #   --check-signature, spctl (Gatekeeper accepts only the notarized one), stapler, and codesign on the bundles
 #   they install, and on the signed disk image (tests/macos/ci/signature-check.sh).
