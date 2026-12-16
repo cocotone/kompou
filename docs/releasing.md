@@ -132,7 +132,7 @@ names the missing secret or variable. Both Windows sets at once is an error too.
 
 | Environment | Job that names it | Holds |
 | ----------- | ----------------- | ----- |
-| `signing-windows` | `build` of release-windows.yml (waits before the build) | `KOMPOU_AZURE_*` secrets, or `KOMPOU_WINDOWS_*` |
+| `signing-windows` | `build` of release-windows.yml (waits before the build) | `KOMPOU_AZURE_*` secrets and variables, or `KOMPOU_WINDOWS_*` |
 | `signing-macos` | `macos` of release-macos.yml (waits before the build, after `cahosts`) | `KOMPOU_MACOS_*`, `KOMPOU_NOTARY_*` |
 | `signing-linux` | `sign` of release-linux.yml (waits after the tests) | `KOMPOU_GPG_*` |
 
@@ -228,9 +228,9 @@ In Azure, once:
    before the rename). The identity can then sign with that profile and do nothing else.
 
 ```console
-$ gh variable set KOMPOU_AZURE_SIGNING_ENDPOINT --body https://weu.codesigning.azure.net
-$ gh variable set KOMPOU_AZURE_SIGNING_ACCOUNT --body contoso-signing
-$ gh variable set KOMPOU_AZURE_SIGNING_PROFILE --body contoso-public
+$ gh variable set KOMPOU_AZURE_SIGNING_ENDPOINT --env signing-windows --body https://weu.codesigning.azure.net
+$ gh variable set KOMPOU_AZURE_SIGNING_ACCOUNT --env signing-windows --body contoso-signing
+$ gh variable set KOMPOU_AZURE_SIGNING_PROFILE --env signing-windows --body contoso-public
 $ gh secret set KOMPOU_AZURE_CLIENT_ID --env signing-windows
 $ gh secret set KOMPOU_AZURE_TENANT_ID --env signing-windows
 $ gh secret set KOMPOU_AZURE_SUBSCRIPTION_ID --env signing-windows
