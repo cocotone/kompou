@@ -50,9 +50,11 @@ function(build name target)
   set(_out "${_out}${_err}" PARENT_SCOPE)
 endfunction()
 
-# <name> <target> <regex>: the build fails with KOMPOU1711 and this message, and writes nothing.
+# <name> <target> <regex>: the build fails with KOMPOU1711 and this message, and writes nothing. The regex has "/" in
+# paths; the message has those of the system, with "\" on Windows.
 function(expect_links name target regex)
   build(${name} ${target})
+  string(REPLACE "\\" "/" _out "${_out}")
   if(_rc EQUAL 0 OR NOT _out MATCHES "error KOMPOU1711 at [^\n]*${regex}")
     message(FATAL_ERROR "${name}, ${target}: expected KOMPOU1711 with ${regex}, got exit code ${_rc} and\n${_out}")
   endif()
