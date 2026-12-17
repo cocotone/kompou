@@ -22,6 +22,7 @@ installer package (`.pkg`) and the disk image that carries it (`.dmg`) of a prod
 - [Folders](#folders)
 - [Features, components and files](#features-components-and-files)
 - [What a macOS package cannot install](#what-a-macos-package-cannot-install)
+- [Deployment with a management tool](#deployment-with-a-management-tool)
 - [Uninstalling](#uninstalling)
 - [Inside a .pkg](#inside-a-pkg)
 - [Inside a .dmg](#inside-a-dmg)
@@ -352,6 +353,17 @@ into `macos.pkg.preinstall` and `postinstall`.
 for example `macos/scripts/* text eol=lf`. They run as root (as the user for a package installed
 into the home folder); `preinstall` before any file is installed, `postinstall` after all of them.
 
+## Deployment with a management tool
+
+An MDM, or another tool that runs as root, installs a package with `installer -pkg <package> -target /`, or the same way:
+
+- Use `product.scope: "perMachine"`. A first installation gets the features that are selected by default, an upgrade those that are
+  installed. `installer -applyChoiceChangesXML` changes the choices.
+- `perUserOrMachine` is installed for the computer. Features in the home folder of a user are another installation of the product
+  and stay as they are: root does not see their receipts, so they do not count in the choices either.
+- Do not use `perUser`. `installer -target /` does not refuse such a package: it installs the files into `/Library`, with
+  receipts for the computer, and root has no session to install into a home folder from (seen on macOS 26).
+
 ## Uninstalling
 
 macOS does not uninstall a `.pkg` ([uninstall.md](uninstall.md) compares the formats of Windows, macOS and
@@ -539,6 +551,11 @@ On macOS, `pkgutil --check-signature` and `spctl` check the `.pkg` (Gatekeeper a
 signature, and the framework inside a bundle. The uninstaller is checked like the `.pkg`, and has to remove those
 bundles. `codesign`, `spctl` and `stapler` check the `.dmg`
 ([tests/macos/ci/signature-check.sh](../tests/macos/ci/signature-check.sh)).
+
+The checks on macOS passed on macOS 26.6 and 13.7 on arm64, with the command `installer` in a VM. On macOS 26.6, the pages of
+Installer were looked at too: the destination (the computer or the home folder), the check boxes of an upgrade in the home folder,
+a feature that is cleared, and an older package that is refused. Packages with files of more than 4 GiB, and one with 300,000 files,
+were installed there as well. The workflow runs the checks on the newest macOS of GitHub, and on macOS 15 on arm64 and on Intel.
 
 The linux and macos jobs also run without GitHub Actions, on a Mac with Apple silicon:
 [tests/macos/local/run.sh](../tests/macos/local/run.sh) runs the steps of the linux job in Docker

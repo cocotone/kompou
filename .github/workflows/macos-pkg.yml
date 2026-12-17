@@ -16,7 +16,8 @@ name: macOS packages
 #   the volumes (tests/macos/ci/check-dmgs.sh); both from Ubuntu, run here only. With
 #   rcodesign (apple-codesign 0.29.0, MPL-2.0, pinned by SHA-256) it builds the plug-in package signed
 #   (tests/macos/ci/sign-pkgs.sh) with throwaway self-signed certificates, and ad hoc. No secrets.
-# - macos: takes the packages of both jobs, which must be the same bytes (a fixed SOURCE_DATE_EPOCH); Apple's
+# - macos (the newest macOS, and macOS 15 on arm64 and on Intel): takes the packages of both jobs, which must be
+#   the same bytes (a fixed SOURCE_DATE_EPOCH); Apple's
 #   lsbom and pkgutil read them (check-boms.sh again) and installer installs them, for the whole computer and
 #   for the user (tests/macos/ci/install-check.sh): where the files go, their modes and owners, the choices,
 #   the scripts, an upgrade and a downgrade. /var/log/install.log is uploaded when it fails. hdiutil verifies and
@@ -198,9 +199,14 @@ jobs:
           if-no-files-found: ignore
 
   macos:
-    name: macos / read and install the packages
+    name: ${{ matrix.os }} / read and install the packages
     needs: [windows, linux]
-    runs-on: macos-latest
+    # The newest macOS of GitHub, and an older one on arm64 and on Intel.
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, macos-15, macos-15-intel]
+    runs-on: ${{ matrix.os }}
     # The checks take a few minutes. A tool that waits for a user (a dialog that no one can answer on the
     # runner) is stopped here, not at the six hours of GitHub's limit.
     timeout-minutes: 30
@@ -280,7 +286,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: failure() || cancelled()
         with:
-          name: macos-install-log
+          name: macos-install-log-${{ matrix.os }}
           path: logs/
           if-no-files-found: ignore
 

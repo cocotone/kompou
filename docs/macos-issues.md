@@ -1,6 +1,6 @@
 # Open issues of the macOS targets
 
-A work list for `--target pkg` and `--target dmg`, as of 2026-12-17 at `542fae3` (branch `build/experimental-macos`).
+A work list for `--target pkg` and `--target dmg`, as of 2026-12-17 (branch `build/experimental-macos`).
 It is what is left between [experimental](macos.md) and stable. Delete an entry when it is done, and this file when it is
 empty: what stays a limitation belongs in [macos.md](macos.md).
 
@@ -14,7 +14,7 @@ Each entry says how it is known:
 
 ## Order
 
-1. Check 5, 6 and 9 in a VM, and Intel (5) on a runner of GitHub.
+1. Run macos-pkg.yml (5).
 2. Check 8, from `main`.
 
 The targets can be called stable after 1 and 2. 18 stays a limitation.
@@ -23,10 +23,8 @@ The targets can be called stable after 1 and 2. 18 stays a limitation.
 
 | # | Issue | Kind | Known |
 | - | ----- | ---- | ----- |
-| [5](#5-older-macos-and-intel) | Older macOS and Intel | unverified | not checked |
-| [6](#6-installerapp-with-the-home-folder) | Installer.app with the home folder | unverified | not checked |
+| [5](#5-macos-15-and-intel) | macOS 15 and Intel | unverified | not checked |
 | [8](#8-developer-id-and-notarization-of-a-bundle-with-links) | Developer ID and notarization of a bundle with links | unverified | not checked |
-| [9](#9-deployment-as-root-mdm) | Deployment as root (MDM) | unverified | not checked |
 | [18](#18-a-framework-outside-a-bundle-is-not-signed-as-a-whole) | A framework outside a bundle is not signed as a whole | missing | documented |
 
 ## Working on these
@@ -71,34 +69,20 @@ ctest --test-dir build/macos-rust --output-on-failure
 
 ## Not verified yet
 
-### 5. Older macOS and Intel
+### 5. macOS 15 and Intel
 
-All installations ran on macOS 26.6.2 on arm64, in a VM. The docs give `minimumSystemVersion: "11.0"` as an example. Most
-at risk is the JavaScript in the Distribution: `packageUpgradeAction`, `system.files`, `my.choice`, and `choices` while
-the start state is computed. If it throws, `startSelected` falls back to the defaults of the definition and writes to
-`install.log`, so an upgrade would go wrong quietly.
+The checks passed in VMs with macOS 26.6 and 13.7 on arm64. The job `macos` of macos-pkg.yml runs them on `macos-15` and on
+`macos-15-intel` too, which has not happened yet. GitHub has runners with Intel processors until the fall of 2027.
 
-**To do.** Run `macos.sh` with another image: `KOMPOU_TART_IMAGE=<image of an older macOS>`. Tart needs Apple silicon, so
-Intel needs a real Mac or a CI runner. Write the versions that were checked into macos.md.
-
-### 6. Installer.app with the home folder
-
-The command line installs into the home folder as it should. In Installer.app, only the Customize page of a package for
-the whole computer was looked at. Check `perUser` and `perUserOrMachine`: the page for the destination, and whether an
-upgrade shows the right check boxes after the user picks the home folder (the script runs before or after that choice,
-which is not known).
+macOS 11 and 12 cannot be checked this way: there are no runners, and Tart cannot read the images of macOS 12 any more ("disk
+chunks must start with a disk.v2 base"). `minimumSystemVersion: "11.0"` in the docs and tests is an example, not a version that was
+checked.
 
 ### 8. Developer ID and notarization of a bundle with links
 
 Bundles with a framework were signed ad hoc and with self-signed certificates only; `codesign --verify --deep --strict`
 accepted the ad hoc ones after the installation. A build with Developer ID certificates and notarization is missing. The job
 `sign` of macos-pkg.yml does it (`signed/framework.pkg` of `sign-pkgs.sh`), and only from `main`.
-
-### 9. Deployment as root (MDM)
-
-For `perUser` and `perUserOrMachine`, the Distribution looks for receipts below `system.env.HOME`. When root installs (an
-MDM, a script), that may be root's home folder, or empty, so that features in the home folder of the user are not found
-and the defaults are selected. `perMachine` packages do not use it (**read**).
 
 ## Missing
 
