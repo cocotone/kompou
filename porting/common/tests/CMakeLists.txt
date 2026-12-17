@@ -9,6 +9,10 @@ add_test(NAME porting.check-root-selftest
     COMMAND ${CMAKE_COMMAND} -DPORTING=${KOMPOU_PORTING_DIR} -DWORK=${CMAKE_CURRENT_BINARY_DIR}/check-root-selftest
             -P "${CMAKE_CURRENT_SOURCE_DIR}/CheckRootSelfTest.cmake")
 
+# The release builds leave the experimental macOS targets out (the root's release.no-experimental-macos).
+add_test(NAME release.no-experimental-macos
+    COMMAND ${CMAKE_COMMAND} "-DROOT=${KOMPOU_ROOT}" -P "${KOMPOU_ROOT}/tests/ReleasePresets.cmake")
+
 # The root's practices (practices/*.json): data, checked the same way everywhere (the root's practices.check).
 find_program(KOMPOU_NODE node)
 if(KOMPOU_NODE)
@@ -24,14 +28,24 @@ endif()
 add_test(NAME init.practice
     COMMAND ${CMAKE_COMMAND} -DKOMPOU=$<TARGET_FILE:kompou> "-DPRACTICE=${KOMPOU_ROOT}/practices/audio-plugin.json"
             "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/init-practice" ${_practice_tsc} -P "${KOMPOU_ROOT}/tests/CliPractice.cmake")
-# The same for the practice for macOS (tests/macos/PracticeMacos.cmake): built as a .pkg, read back by bsdtar. Only
-# with the experimental macOS targets (KOMPOU_EXPERIMENTAL_MACOS), as the root's tests.
+# The macOS packages, only with the experimental macOS targets (KOMPOU_EXPERIMENTAL_MACOS), as the root's tests. The tests
+# that the root has too are below, after esbuild.
 if(KOMPOU_EXPERIMENTAL_MACOS)
     find_program(KOMPOU_BSDTAR NAMES bsdtar)
-    add_test(NAME init.practice-macos
-        COMMAND ${CMAKE_COMMAND} -DKOMPOU=$<TARGET_FILE:kompou> "-DPRACTICE=${KOMPOU_ROOT}/practices/audio-plugin-macos.json"
-                "-DPLUGIN=${KOMPOU_ROOT}/tests/macos/plugin" "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/init-practice-macos" ${_practice_tsc}
-                "-DBSDTAR=${KOMPOU_BSDTAR}" -P "${KOMPOU_ROOT}/tests/macos/PracticeMacos.cmake")
+    # The script of an uninstaller, run on a folder with a stand-in for pkgutil. Here only: the root's tests run on Windows.
+    if(KOMPOU_BSDTAR)
+        add_test(NAME macos.uninstall-script
+            COMMAND ${CMAKE_COMMAND} -DKOMPOU=$<TARGET_FILE:kompou> "-DBSDTAR=${KOMPOU_BSDTAR}"
+                    "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/uninstall-script" -P "${KOMPOU_ROOT}/tests/macos/UninstallScript.cmake")
+    else()
+        message(STATUS "porting: no bsdtar: no test macos.uninstall-script")
+    endif()
+    # The signer "apple" on a bundle with a framework, ad hoc. Here only: it needs a Mac.
+    if(APPLE)
+        add_test(NAME sign.pkg-apple
+            COMMAND ${CMAKE_COMMAND} -DKOMPOU=$<TARGET_FILE:kompou> "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/sign-pkg-apple"
+                    -P "${KOMPOU_ROOT}/tests/macos/SignApple.cmake")
+    endif()
 endif()
 
 # The Win32 compatibility layer against the behavior of the Windows API.
@@ -120,30 +134,29 @@ if(_esbuild)
         COMMAND ${CMAKE_COMMAND} -DKOMPOU=$<TARGET_FILE:kompou> -DESBUILD=${_esbuild}
                 -DREG=${CMAKE_CURRENT_SOURCE_DIR}/fixtures -DWORK=${CMAKE_CURRENT_BINARY_DIR}/cli-typescript
                 -P "${CMAKE_CURRENT_SOURCE_DIR}/CliTypeScript.cmake")
-    # The macOS packages (the root's macos.keys-pkg and macos.keys-dmg): --target pkg and --target=dmg go to the
-    # root's `kompou build`, not to the target environment profiles (common/src/cli/PosixMain.cpp). Without
-    # KOMPOU_EXPERIMENTAL_MACOS, `kompou build` refuses them (KOMPOU0005).
-    if(KOMPOU_EXPERIMENTAL_MACOS)
-        add_test(NAME macos.keys-pkg
-            COMMAND kompou build "${KOMPOU_ROOT}/tests/integration/keys-macos.ts" --target pkg --esbuild "${_esbuild}"
-                    -o "${CMAKE_CURRENT_BINARY_DIR}/keys-macos.pkg")
-        set_tests_properties(macos.keys-pkg PROPERTIES
-            PASS_REGULAR_EXPRESSION "built [^\n]*keys-macos\\.pkg \\(3 packages, 1 files\\)"
-            FAIL_REGULAR_EXPRESSION "(error|warning) KOMPOU")
-        add_test(NAME macos.keys-dmg
-            COMMAND kompou build "${KOMPOU_ROOT}/tests/integration/keys-macos.ts" --target=dmg --esbuild "${_esbuild}"
-                    -o "${CMAKE_CURRENT_BINARY_DIR}/keys-macos.dmg")
-        set_tests_properties(macos.keys-dmg PROPERTIES
-            PASS_REGULAR_EXPRESSION "built [^\n]*keys-macos\\.dmg \\(the volume \"Keys macOS\" with Keys macOS\\.pkg\\)"
-            FAIL_REGULAR_EXPRESSION "(error|warning) KOMPOU")
-    else()
+    # Without KOMPOU_EXPERIMENTAL_MACOS, `kompou build` refuses the macOS targets (KOMPOU0005).
+    if(NOT KOMPOU_EXPERIMENTAL_MACOS)
         add_test(NAME macos.not-built-pkg
             COMMAND kompou build "${KOMPOU_ROOT}/tests/integration/keys-macos.ts" --target pkg --esbuild "${_esbuild}"
                     -o "${CMAKE_CURRENT_BINARY_DIR}/keys-macos.pkg")
         set_tests_properties(macos.not-built-pkg PROPERTIES PASS_REGULAR_EXPRESSION "error KOMPOU0005")
     endif()
 else()
-    message(STATUS "porting: no esbuild in ${KOMPOU_ROOT}/node_modules (npm ci): no tests cli.typescript, macos.keys-pkg and macos.keys-dmg")
+    message(STATUS "porting: no esbuild in ${KOMPOU_ROOT}/node_modules (npm ci): no test cli.typescript, and few of macos.* and sign.*")
+endif()
+# Building and signing macOS packages: the root's tests (tests/macos/PkgTests.cmake, SignTests.cmake). 7-Zip does not read the
+# disk images back here: the root's tests on Windows and tests/macos/ci/check-dmgs.sh do.
+if(KOMPOU_EXPERIMENTAL_MACOS)
+    set(_mac_out "${CMAKE_CURRENT_BINARY_DIR}")
+    set(_mac_typescript FALSE)
+    if(_esbuild)
+        set(_mac_typescript TRUE)
+        set(_mac_env "KOMPOU_ESBUILD=${_esbuild}")
+    endif()
+    include("${KOMPOU_ROOT}/tests/macos/PkgTests.cmake")
+    if(_esbuild)
+        include("${KOMPOU_ROOT}/tests/macos/SignTests.cmake")
+    endif()
 endif()
 if(KOMPOU_PORTING_BACKEND STREQUAL "rust")
     # The wrapper crate's own tests (kompou-native, cargo test).
@@ -180,6 +193,11 @@ add_test(NAME unit
             -P "${CMAKE_CURRENT_SOURCE_DIR}/RunUnitTests.cmake")
 set_tests_properties(unit PROPERTIES FIXTURES_REQUIRED versioned_dll)
 
+# Code signing (the root's tests/sign_tests.cpp): detection, plans, signing.json, the arguments of each signing tool.
+add_executable(kompou_sign_tests "${KOMPOU_ROOT}/tests/sign_tests.cpp")
+target_link_libraries(kompou_sign_tests PRIVATE kompou_lib)
+add_test(NAME sign.unit COMMAND kompou_sign_tests "${CMAKE_CURRENT_BINARY_DIR}/sign-unit")
+
 # The CLI: what works without a backend.
 add_test(NAME cli.version COMMAND kompou --version)
 set_tests_properties(cli.version PROPERTIES PASS_REGULAR_EXPRESSION "^kompou ${PROJECT_VERSION}\n$")
@@ -188,6 +206,22 @@ set_tests_properties(cli.help PROPERTIES PASS_REGULAR_EXPRESSION "usage:")
 add_test(NAME cli.guid COMMAND kompou guid)
 set_tests_properties(cli.guid PROPERTIES
     PASS_REGULAR_EXPRESSION "^[{][0-9A-F]+-[0-9A-F]+-4[0-9A-F]+-[89AB][0-9A-F]+-[0-9A-F]+[}]\n$")
+# kompou targets: every target, and whether this kompou can build it (KOMPOU_EXPERIMENTAL_MACOS).
+if(KOMPOU_EXPERIMENTAL_MACOS)
+    set(_macos_notes "experimental")
+    set(_macos_available "true")
+else()
+    set(_macos_notes "experimental, not in this build")
+    set(_macos_available "false")
+endif()
+add_test(NAME cli.targets COMMAND kompou targets)
+set_tests_properties(cli.targets PROPERTIES PASS_REGULAR_EXPRESSION
+    "^msi  [^\n]*[(]default[)]\r?\npkg  [^\n]*[(]${_macos_notes}[)]\r?\ndmg  [^\n]*[(]${_macos_notes}[)]\r?\n$")
+add_test(NAME cli.targets-json COMMAND kompou targets --json)
+set_tests_properties(cli.targets-json PROPERTIES PASS_REGULAR_EXPRESSION
+    "\"name\":\"msi\"[^}]*\"default\":true,\"experimental\":false,\"available\":true}.*\"name\":\"pkg\"[^}]*\"default\":false,\"experimental\":true,\"available\":${_macos_available}}.*\"name\":\"dmg\"[^}]*\"default\":false,\"experimental\":true,\"available\":${_macos_available}}")
+add_test(NAME cli.targets-unknown-argument COMMAND kompou targets --all)
+set_tests_properties(cli.targets-unknown-argument PROPERTIES PASS_REGULAR_EXPRESSION "unknown argument '--all'")
 set(_init "${CMAKE_CURRENT_BINARY_DIR}/init-test")
 add_test(NAME cli.init COMMAND kompou init "${_init}" --force)
 add_test(NAME cli.init-package-json COMMAND ${CMAKE_COMMAND} -E cat "${_init}/package.json")

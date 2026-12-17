@@ -1,0 +1,30 @@
+#!/bin/sh
+# The postinstall of tests/macos/jobs.ts: notes the jobs that it finds, for tests/macos/ci/install-check.sh, then starts
+# those of its release as docs/macos.md#jobs-of-launchd says. Only a job whose .plist is in this release too may run by
+# then. The agents are for the user of the screen, when there is one.
+prefix=com.example.kompou.jobs
+uid=$(stat -f %u /dev/console)
+
+for job in "system/$prefix.legacy-daemon-job" "system/$prefix.helper-job" "gui/$uid/$prefix.legacy-agent-job" \
+  "gui/$uid/$prefix.sync-job" "user/$uid/$prefix.legacy-background-job"; do
+  if launchctl print "$job" > /dev/null 2>&1; then echo "${job##*.}"; fi
+done > /private/tmp/kompou-jobs.txt
+
+start() { # <domain> <plist>
+  label=$(/usr/libexec/PlistBuddy -c 'Print :Label' "$2")
+  launchctl bootout "$1/$label" 2> /dev/null
+  while launchctl print "$1/$label" > /dev/null 2>&1; do sleep 0.5; done
+  launchctl bootstrap "$1" "$2"
+}
+for plist in /Library/LaunchDaemons/$prefix.*.plist; do
+  if [ -e "$plist" ]; then start system "$plist"; fi
+done
+[ "$uid" != 0 ] || exit 0
+for plist in /Library/LaunchAgents/$prefix.*.plist; do
+  case $plist in
+    *-background.plist) domain=user/$uid ;;
+    *) domain=gui/$uid ;;
+  esac
+  if [ -e "$plist" ]; then start "$domain" "$plist"; fi
+done
+exit 0

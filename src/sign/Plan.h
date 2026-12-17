@@ -38,6 +38,7 @@ struct BundleFile {
     std::string path;    // relative to the bundle, with '/': "Contents/MacOS/Synth"
     std::string source;  // the file on the build machine
     std::string sha256;
+    std::string link;    // a symbolic link: its target; sha256 is that of the target then
 };
 
 struct Candidate {

@@ -16,14 +16,16 @@ name: macOS packages
 #   the volumes (tests/macos/ci/check-dmgs.sh); both from Ubuntu, run here only. With
 #   rcodesign (apple-codesign 0.29.0, MPL-2.0, pinned by SHA-256) it builds the plug-in package signed
 #   (tests/macos/ci/sign-pkgs.sh) with throwaway self-signed certificates, and ad hoc. No secrets.
-# - macos: takes the packages of both jobs, which must be the same bytes (a fixed SOURCE_DATE_EPOCH); Apple's
+# - macos (the newest macOS, and macOS 15 on arm64 and on Intel): takes the packages of both jobs, which must be
+#   the same bytes (a fixed SOURCE_DATE_EPOCH); Apple's
 #   lsbom and pkgutil read them (check-boms.sh again) and installer installs them, for the whole computer and
 #   for the user (tests/macos/ci/install-check.sh): where the files go, their modes and owners, the choices,
-#   the scripts. /var/log/install.log is uploaded when it fails. hdiutil verifies and mounts the disk images,
-#   the Python packages ds_store and mac_alias (MIT, in a virtual environment) read their .DS_Store, and the
+#   the scripts, an upgrade and a downgrade. /var/log/install.log is uploaded when it fails. hdiutil verifies and
+#   mounts the disk images, the Python packages ds_store and mac_alias (MIT, in a virtual environment) read their .DS_Store, and the
 #   .pkg installs from the volume (tests/macos/ci/dmg-check.sh). The signed packages: pkgutil
 #   --check-signature, spctl (Gatekeeper accepts only the notarized one), stapler, and codesign on the bundles
-#   they install, and on the signed disk image (tests/macos/ci/signature-check.sh).
+#   they install, on the signed uninstaller, which removes them, and on the signed disk image
+#   (tests/macos/ci/signature-check.sh).
 # - sign: only when started from main, after the jobs above and an approval: the same signed packages with the
 #   Developer ID certificates, notarized when the notary secrets are set. It builds no program: kompou, esbuild
 #   and rcodesign come from the linux job.
@@ -176,7 +178,7 @@ jobs:
 
       - name: Read the packages and compare their Boms with their Payloads
         run: |
-          for p in keys plugin per-user; do
+          for p in keys plugin per-user features-1.1 previous-1.1 framework-1.0; do
             build/pkg-reader/release/kompou-pkg-reader build/pkgs/$p.pkg build/listings/$p
             sh tests/macos/ci/check-boms.sh "$RUNNER_TEMP/stuckliste/bin/lsbom" build/pkgs/$p.pkg build/listings/$p
           done
@@ -197,9 +199,14 @@ jobs:
           if-no-files-found: ignore
 
   macos:
-    name: macos / read and install the packages
+    name: ${{ matrix.os }} / read and install the packages
     needs: [windows, linux]
-    runs-on: macos-latest
+    # The newest macOS of GitHub, and an older one on arm64 and on Intel.
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, macos-15, macos-15-intel]
+    runs-on: ${{ matrix.os }}
     # The checks take a few minutes. A tool that waits for a user (a dialog that no one can answer on the
     # runner) is stopped here, not at the six hours of GitHub's limit.
     timeout-minutes: 30
@@ -241,7 +248,7 @@ jobs:
       - name: Apple's lsbom and pkgutil
         if: success() || failure()
         run: |
-          for p in keys plugin per-user; do
+          for p in keys plugin per-user features-1.1 previous-1.1 framework-1.0; do
             sh tests/macos/ci/check-boms.sh /usr/bin/lsbom pkgs/windows/$p.pkg listings/$p
           done
 
@@ -252,6 +259,11 @@ jobs:
       - name: Install the packages of Linux
         if: success() || failure()
         run: sh tests/macos/ci/install-check.sh pkgs/linux
+
+      # The packages of Windows and Linux are the same bytes (above): once is enough.
+      - name: Uninstall the packages
+        if: success() || failure()
+        run: sh tests/macos/ci/uninstall-check.sh pkgs/linux
 
       - name: The disk images
         if: success() || failure()
@@ -274,7 +286,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: failure() || cancelled()
         with:
-          name: macos-install-log
+          name: macos-install-log-${{ matrix.os }}
           path: logs/
           if-no-files-found: ignore
 

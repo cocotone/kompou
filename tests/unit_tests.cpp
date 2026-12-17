@@ -24,6 +24,8 @@
 #include "pkg/Cpio.h"
 #include "pkg/Distribution.h"
 #include "pkg/Lower.h"
+#include "pkg/Names.h"
+#include "pkg/Uninstaller.h"
 #include "pkg/Xar.h"
 #endif
 
@@ -864,14 +866,14 @@ TEST(user_folders_follow_xdg) {
 struct MacChecked {
     bool ok = false;
     Diagnostics diags;
+    ir::Package pkg;
     pkg::Layout layout;
 };
 
 MacChecked macCheck(const std::string& json, const std::string& target = "pkg") {
     MacChecked m;
-    ir::Package p;
-    if (!ir::packageFromJson(json, fixtures(), p, m.diags)) return m;
-    m.ok = pkg::check(p, target, m.layout, m.diags);
+    if (!ir::packageFromJson(json, fixtures(), m.pkg, m.diags)) return m;
+    m.ok = pkg::check(m.pkg, target, m.layout, m.diags);
     return m;
 }
 
@@ -927,6 +929,52 @@ TEST(mac_install_locations) {
         "installLocations": { "ProgramFiles64Folder": "/Applications", "MacCLAPFolder": "Library/CLAP" } })"));
     CHECK(hasCode(m.diags, "KOMPOU1702"));
     CHECK(hasCode(m.diags, "KOMPOU1703"));
+}
+
+TEST(mac_previous_features) {
+    auto with = [](const std::string& previous) {
+        return macCheck(macDefinition(R"(, "components": { "Bin": { "directory": "CONTENTS", "feature": "VST3", "file": "hello.txt" } })",
+                                      R"("pkg": { "identifier": "com.example.unit", "previousFeatures": )" + previous + " }"));
+    };
+    CHECK(with("{}").ok);
+    CHECK(with(R"({ "Old_1": [], "Plug-in": ["VST3"], "Synth": ["VST3"] })").ok);
+    CHECK(hasCode(with(R"({ "a b": [] })").diags, "KOMPOU1714"));
+    CHECK(hasCode(with(R"({ "vst3": [] })").diags, "KOMPOU1714"));             // a feature of today
+    CHECK(hasCode(with(R"({ "Old": [], "old": [] })").diags, "KOMPOU1714"));   // one package
+    CHECK(hasCode(with(R"({ "Old": ["Vst3"] })").diags, "KOMPOU1714"));        // no such feature
+    CHECK(hasCode(with(R"({ "Old": "VST3" })").diags, "KOMPOU0104"));
+    CHECK(hasCode(with(R"({ "Old": [1] })").diags, "KOMPOU0104"));
+    CHECK(hasCode(with(R"(["Old"])").diags, "KOMPOU0101"));
+    // A feature without files has no receipt: it cannot stand for another.
+    auto heading = macCheck(R"({ "product": { "name": "Unit", "manufacturer": "Kompou tests", "version": "1.0.0",
+        "upgradeCode": "{2FA96AF0-60F3-47A9-9B86-62996CE2215B}" }, "features": { "Group": {} },
+        "macos": { "pkg": { "identifier": "com.example.unit", "previousFeatures": { "Old": ["Group"] } } } })");
+    CHECK(hasCode(heading.diags, "KOMPOU1714"));
+}
+
+TEST(mac_uninstaller_settings) {
+    auto with = [](const std::string& pkg, const std::string& product = {}, const std::string& target = "pkg") {
+        return macCheck(macDefinition(macComponents(""), R"("pkg": { "identifier": "com.example.unit", )" + pkg + " }", product), target);
+    };
+    CHECK(with(R"("uninstaller": false)").ok);
+    CHECK(with(R"("uninstaller": { "script": "hello.txt" })").ok);
+    CHECK(hasCode(with(R"("uninstaller": { "scripts": "x" })").diags, "KOMPOU0102"));
+    CHECK(hasCode(with(R"("uninstaller": { "script": "no-such-file" })").diags, "KOMPOU1709"));
+    CHECK(with(R"("uninstaller": { "script": "hello.txt" })", R"(, "scope": "perUserOrMachine")").ok);
+    // postinstall without a script that undoes it: a warning, unless there is no uninstaller.
+    CHECK(hasCode(with(R"("postinstall": "hello.txt")").diags, "KOMPOU1713"));
+    CHECK(with(R"("postinstall": "hello.txt")").ok);
+    CHECK(!hasCode(with(R"("postinstall": "hello.txt", "uninstaller": { "script": "hello.txt" })").diags, "KOMPOU1713"));
+    CHECK(!hasCode(with(R"("postinstall": "hello.txt", "uninstaller": false)").diags, "KOMPOU1713"));
+    CHECK(hasCode(with(R"("postinstall": "hello.txt")", {}, "dmg").diags, "KOMPOU1713"));  // it is next to the .dmg
+    // The package <identifier>.uninstaller is the uninstaller's.
+    auto clash = [](const std::string& uninstaller) {
+        return hasCode(macCheck(R"({ "product": { "name": "Unit", "manufacturer": "Kompou tests", "version": "1.0.0",
+            "upgradeCode": "{2FA96AF0-60F3-47A9-9B86-62996CE2215B}" }, "features": { "Uninstaller": {} },
+            "macos": { "pkg": { "identifier": "com.example.unit")" + uninstaller + " } } }").diags, "KOMPOU1710");
+    };
+    CHECK(clash(""));
+    CHECK(!clash(R"(, "uninstaller": false)"));
 }
 
 TEST(mac_windows_folders_and_directories) {
@@ -1029,15 +1077,33 @@ TEST(pkg_cpio_odc) {
     pkg::CpioWriter cpio([&](const char* p, size_t n) { out.append(p, n); });
     cpio.directory(".", 040755, 0, 0, 1700000000);
     cpio.file("./a.txt", 0100644, 0, 80, 1700000000, "hello");
+    cpio.link("./l", 0120755, 0, 0, 1700000000, "a.txt");
     cpio.finish();
     // magic dev ino mode uid gid nlink rdev mtime namesize filesize name
     std::string dir = "070707" "000000" "000001" "040755" "000000" "000000" "000002" "000000" "14524770400" "000002" "00000000000" + std::string(".\0", 2);
     std::string file = "070707" "000000" "000002" "100644" "000000" "000120" "000001" "000000" "14524770400" "000010" "00000000005" +
                        std::string("./a.txt\0", 8) + "hello";
+    std::string link = "070707" "000000" "000003" "120755" "000000" "000000" "000001" "000000" "14524770400" "000004" "00000000005" +
+                       std::string("./l\0", 4) + "a.txt";
     std::string trailer = "070707" "000000" "000000" "000000" "000000" "000000" "000001" "000000" "00000000000" "000013" "00000000000" +
                           std::string("TRAILER!!!\0", 11);
-    CHECK(out == dir + file + trailer);
+    CHECK(out == dir + file + link + trailer);
     CHECK_EQ(cpio.size(), uint64_t(out.size()));
+    // More entries than an inode number has 16 bits for: the rest is in the device number, as pkgbuild writes it.
+    std::string last;
+    pkg::CpioWriter numbers([&](const char* p, size_t n) { last.assign(p, n); });
+    for (int i = 1; i < 0x50001; ++i) numbers.directory("d", 040755, 0, 0, 0);
+    CHECK_EQ(last.substr(6, 12), std::string("000005" "000000"));
+    // A file of 8 GiB - 1 has a header, a larger one not.
+    numbers.fileHeader("f", 0100644, 0, 0, 0, pkg::CpioWriter::kMaxFileSize);
+    CHECK_EQ(last.substr(65, 11), std::string("77777777777"));
+    bool tooLarge = false;
+    try {
+        pkg::CpioWriter([](const char*, size_t) {}).fileHeader("f", 0100644, 0, 0, 0, pkg::CpioWriter::kMaxFileSize + 1);
+    } catch (const std::length_error&) {
+        tooLarge = true;
+    }
+    CHECK(tooLarge);
 }
 
 uint32_t be32At(const std::string& s, size_t at) {
@@ -1050,7 +1116,10 @@ struct BomRead {
     std::vector<std::string> vars;
     std::vector<std::pair<uint32_t, std::string>> paths;
     std::vector<uint32_t> modes, sizes, cksums;
+    std::map<std::string, uint64_t> sizes64;  // name -> the size in Size64
     size_t leaves = 0;
+    size_t depth = 0;                         // the nodes above the leaves
+    std::set<uint32_t> below;                 // the leaves that the nodes above them list
 };
 
 BomRead readBom(const std::string& b) {
@@ -1061,18 +1130,35 @@ BomRead readBom(const std::string& b) {
         uint32_t at = indexOffset + 4 + 8 * i;
         return b.substr(be32At(b, at), be32At(b, at + 4));
     };
-    uint32_t paths = 0;
+    uint32_t paths = 0, size64 = 0;
     size_t at = varsOffset + 4;
     for (uint32_t v = 0, n = be32At(b, varsOffset); v < n; ++v) {
         uint32_t index = be32At(b, at);
         size_t len = uint8_t(b[at + 4]);
         r.vars.push_back(b.substr(at + 5, len));
         if (r.vars.back() == "Paths") paths = index;
+        if (r.vars.back() == "Size64") size64 = index;
         at += 5 + len;
     }
     std::string tree = block(paths);
     std::string node = block(be32At(tree, 8));
-    while (be32At(node, 0) >> 16 == 0) node = block(be32At(node, 12));  // a root node: its first child
+    // The nodes above the leaves: the node and the last key below it, and at the end a node alone.
+    std::function<void(uint32_t)> walk = [&](uint32_t i) {
+        auto n = block(i);
+        if (be32At(n, 0) >> 16) {
+            r.below.insert(i);
+            return;
+        }
+        for (uint32_t k = 0; k <= (be32At(n, 0) & 0xFFFF); ++k) walk(be32At(n, 12 + 8 * k));
+    };
+    walk(be32At(tree, 8));
+    for (; be32At(node, 0) >> 16 == 0; ++r.depth) node = block(be32At(node, 12));
+    std::map<uint32_t, uint64_t> largeRecords;
+    std::string large = block(be32At(block(size64), 8));
+    for (uint32_t k = 0; k < (be32At(large, 0) & 0xFFFF); ++k) {
+        auto size = block(be32At(large, 12 + 8 * k));
+        largeRecords[be32At(block(be32At(large, 16 + 8 * k)), 0)] = uint64_t(be32At(size, 0)) << 32 | be32At(size, 4);
+    }
     for (;;) {
         ++r.leaves;
         uint32_t count = be32At(node, 0) & 0xFFFF;
@@ -1084,6 +1170,7 @@ BomRead readBom(const std::string& b) {
             r.modes.push_back(uint32_t(uint8_t(rec[4])) << 8 | uint8_t(rec[5]));
             r.sizes.push_back(be32At(rec, 18));
             r.cksums.push_back(be32At(rec, 23));
+            if (auto it = largeRecords.find(be32At(info, 4)); it != largeRecords.end()) r.sizes64[r.paths.back().second] = it->second;
         }
         uint32_t forward = be32At(node, 4);
         if (!forward) break;
@@ -1113,13 +1200,33 @@ TEST(pkg_bom) {
     CHECK_EQ(r.cksums[4], 7u);
     CHECK_EQ(be32At(bom, 12), be32At(bom, be32At(bom, 16)) - 1);  // blocks, without the null block
     CHECK(bom == pkg::writeBom(entries));
+    // A symbolic link, as pkgbuild of macOS 26 writes the record of "Versions/Current -> A".
+    pkg::BomEntry current{"./Current", false, 0120755, 0, 0, 0x6B22F263, 1, 1751207896};
+    current.link = "A";
+    const char record[] = "\x03\x01\x00\x0f\xa1\xed\0\0\0\0\0\0\0\0\x6b\x22\xf2\x63\0\0\0\x01\x01\x68\x61\x4f\xd8\0\0\0\x02" "A\0\0\0\0\0\0\0\0";
+    CHECK(pkg::writeBom({{".", true, 040755}, current}).find(std::string(record, sizeof record)) != std::string::npos);
     // More paths than a node holds: leaves linked forward, under a root node.
     std::vector<pkg::BomEntry> many = {{".", true, 040755}};
     for (int i = 0; i < 1200; ++i) many.push_back({"./f" + std::to_string(1000 + i), false, 0100644, 0, 0, 0, 1, 1});
     auto big = readBom(pkg::writeBom(many));
     CHECK_EQ(big.paths.size(), size_t(1201));
     CHECK_EQ(big.leaves, size_t(3));
+    CHECK_EQ(big.below.size(), size_t(3));
+    CHECK_EQ(big.depth, size_t(1));
     CHECK(big.paths.back().second == "f2199");
+    // ... and more leaves than a node holds: two nodes under the root.
+    many.resize(1);
+    for (int i = 0; i < 510 * 510; ++i) many.push_back({"./f" + std::to_string(1000000 + i), false, 0100644, 0, 0, 0, 1, 1});
+    big = readBom(pkg::writeBom(many));
+    CHECK_EQ(big.paths.size(), size_t(510 * 510 + 1));
+    CHECK_EQ(big.leaves, size_t(511));
+    CHECK_EQ(big.below.size(), size_t(511));
+    CHECK_EQ(big.depth, size_t(2));
+    // Files of 4 GiB or more: the lower 32 bits in the record, all of it in Size64.
+    auto large = readBom(pkg::writeBom({{".", true, 040755}, {"./a", false, 0100644, 0, 0, 0, 0xFFFFFFFFull, 1},
+                                        {"./b", false, 0100644, 0, 0, 0, 0x140000005ull, 1}, {"./c", false, 0100644, 0, 0, 0, 0x100000000ull, 1}}));
+    CHECK((large.sizes == std::vector<uint32_t>{0, 0xFFFFFFFFu, 0x40000005u, 0}));
+    CHECK((large.sizes64 == std::map<std::string, uint64_t>{{"b", 0x140000005ull}, {"c", 0x100000000ull}}));
     // "." and every parent are required.
     bool threw = false;
     try {
@@ -1187,6 +1294,131 @@ TEST(pkg_xar) {
     CHECK_EQ(pkg::isoTime(951782400), std::string("2000-02-29T00:00:00"));
 }
 
+TEST(pkg_uninstaller) {
+    ir::Package p;
+    Diagnostics d;
+    auto json = macDefinition(macComponents(""), R"("pkg": { "identifier": "com.example.unit",
+        "installLocations": { "MacVST3Folder": "/Users/Shared/It's/VST3" }, "previousFeatures": { "Presets": [] } })");
+    CHECK(ir::packageFromJson(json, fixtures(), p, d));
+    p.product.name = "Unit & Co";
+    pkg::Layout layout;
+    CHECK(pkg::check(p, "pkg", layout, d));
+    auto product = pkg::lower(p, layout, d);
+    auto u = pkg::uninstaller(p, product);
+    CHECK_EQ(u.title, std::string("Unit & Co (Uninstall)"));
+    CHECK_EQ(u.packages.size(), size_t(1));
+    if (u.packages.size() != 1) return;
+    auto& c = u.packages[0];
+    CHECK_EQ(c.identifier, std::string("com.example.unit.uninstaller"));
+    CHECK(c.payload.empty());  // no payload: macOS keeps no receipt of it
+    auto& script = c.postinstallData;
+    CHECK(script.rfind("#!/bin/sh\n", 0) == 0);
+    CHECK(script.find('\r') == std::string::npos);
+    CHECK(script.find("ids='com.example.unit.vst3\ncom.example.unit.presets'\n") != std::string::npos);
+    CHECK(script.find("\nhook=\n") != std::string::npos);
+    CHECK(script.find("\nUsers/Shared/It'\\''s/VST3\n") != std::string::npos);  // quoted for the shell
+    CHECK(pkg::packageInfo(u, c).find("<postinstall file=\"./postinstall\"/>") != std::string::npos);
+    CHECK(pkg::packageInfo(u, c).find("<payload") == std::string::npos);
+    for (auto& r : u.resources) CHECK(r.data.find("Unit &amp; Co") != std::string::npos);
+    p.product.culture = "ja-JP";
+    CHECK_EQ(pkg::uninstaller(p, product).title, std::string("Unit & Co (アンインストール)"));
+    p.product.culture = "en-US";
+    // The folders of macOS, the ones of installLocations and the folders above them stay; those of the product do not.
+    auto shared = pkg::sharedFolders(p.macos.pkg.installLocations);
+    auto has = [&](const std::string& f) { return std::find(shared.begin(), shared.end(), f) != shared.end(); };
+    for (auto f : {"Library", "Library/Audio", "Library/Audio/Plug-Ins/VST3", "Library/Application Support/Avid", "Applications",
+                   "Library/PrivilegedHelperTools", "usr/local", "Users", "Users/Shared/It's", "Users/Shared/It's/VST3"})
+        CHECK(has(f));
+    CHECK(!has("Users/Shared/It's/VST3/Unit.vst3"));
+    CHECK(!has(""));
+    CHECK(pkg::uninstallScript({"com.example.a"}, shared, true).find("\nhook=yes\n") != std::string::npos);
+    CHECK(pkg::distribution(u).find("isFound") == std::string::npos && script.find("\neither=\n") != std::string::npos);
+    {
+        // For the computer or the home folder: it says where the product is.
+        auto either = p;
+        either.product.scope = ir::InstallScope::PerUserOrMachine;
+        auto u2 = pkg::uninstaller(either, pkg::lower(either, layout, d));
+        CHECK(u2.localSystem && u2.currentUserHome);
+        CHECK(u2.packages[0].postinstallData.find("\neither=yes\n") != std::string::npos);
+        auto xml = pkg::distribution(u2);
+        CHECK(xml.find("<installation-check script=\"isFound()\"/>") != std::string::npos);
+        CHECK(xml.find("var ids = [\"com.example.unit.vst3\", \"com.example.unit.presets\"];") != std::string::npos);
+        CHECK(xml.find("Unit & Co is installed in your home folder only.") != std::string::npos);
+        CHECK(xml.find("isNotOlder") == std::string::npos);  // it removes every release
+    }
+    // Nothing installed, nothing to uninstall.
+    product.packages.clear();
+    CHECK(pkg::uninstaller(p, product).packages.empty());
+}
+
+TEST(pkg_previous_features) {
+    ir::Package p;
+    Diagnostics d;
+    CHECK(ir::packageFromJson(R"({
+      "product": { "name": "Unit", "manufacturer": "Kompou tests", "version": "2.0.0", "scope": "perUserOrMachine",
+                   "upgradeCode": "{2FA96AF0-60F3-47A9-9B86-62996CE2215B}" },
+      "directories": { "D": { "parent": "MacApplicationSupportFolder", "name": "Unit's" } },
+      "features": { "Main": {}, "Sounds": {}, "More": { "parent": "Sounds", "level": 2 }, "A": {}, "B": {} },
+      "components": { "Main": { "directory": "D", "feature": "Main", "file": "hello.txt" },
+                      "Sounds": { "directory": "D", "feature": "Sounds", "files": [{ "source": "hello.txt", "name": "s.txt" }] },
+                      "More": { "directory": "D", "feature": "More", "files": [{ "source": "hello.txt", "name": "m.txt" }] },
+                      "A": { "directory": "D", "feature": "A", "files": [{ "source": "hello.txt", "name": "a.txt" }] },
+                      "B": { "directory": "D", "feature": "B", "files": [{ "source": "hello.txt", "name": "b.txt" }] } },
+      "macos": { "pkg": { "identifier": "com.example.unit", "postinstall": "hello.txt", "uninstaller": false,
+        "previousFeatures": { "Legacy": [], "Presets": ["Sounds"], "Formats": ["A", "B"], "Tunes": ["Sounds"] } } } })",
+                              fixtures(), p, d));
+    pkg::Layout layout;
+    CHECK(pkg::check(p, "pkg", layout, d));
+    auto product = pkg::lower(p, layout, d);
+    // What removes 5 features and 3 earlier ones when they are cleared, 5 features, 4 earlier ones, postinstall.
+    CHECK_EQ(product.packages.size(), size_t(18));
+    if (product.packages.size() != 18) return;
+    auto& legacy = product.packages[13];  // after the features, before postinstall
+    CHECK_EQ(legacy.identifier, std::string("com.example.unit.legacy-previous"));
+    CHECK_EQ(legacy.fileName, std::string("Legacy-previous.pkg"));
+    CHECK_EQ(legacy.previous, std::string("com.example.unit.legacy"));
+    CHECK(legacy.payload.empty());  // no receipt
+    CHECK_EQ(product.packages[17].identifier, std::string("com.example.unit.postinstall"));
+    CHECK(pkg::packageInfo(product, legacy).find("<postinstall file=\"./postinstall\"/>") != std::string::npos);
+
+    auto dist = pkg::distribution(product);
+    auto has = [&](const std::string& part) { return dist.find(part) != std::string::npos; };
+    // Sounds has a feature below it: its package is in a choice of its own.
+    CHECK(has("var previousPackages = {\"com.example.unit.sounds$files\": [\"com.example.unit.presets\", \"com.example.unit.tunes\"], "
+              "\"com.example.unit.a\": [\"com.example.unit.formats\"], \"com.example.unit.b\": [\"com.example.unit.formats\"]};"));
+    CHECK(has("fileExistsAtPath(\"/private/var/db/receipts/\" + id + \".bom\")"));
+    CHECK(has("fileExistsAtPath(system.env.HOME + \"/Library/Receipts/\" + id + \".bom\")"));
+    // A removed feature always goes, another one only with all features that it became.
+    CHECK(has("<choice id=\"com.example.unit.previous$1\" start_visible=\"false\" start_enabled=\"false\" start_selected=\"true\">"));
+    CHECK(has("<choice id=\"com.example.unit.previous$2\" start_visible=\"false\" start_enabled=\"false\" start_selected=\"false\" "
+              "selected=\"allSelected([&apos;com.example.unit.sounds$files&apos;])\">"));
+    CHECK(has("selected=\"allSelected([&apos;com.example.unit.a&apos;, &apos;com.example.unit.b&apos;])\">"));
+    // ... and before the files when the user clears one of these.
+    CHECK(has("selected=\"leftOut(&apos;com.example.unit.formats&apos;, [&apos;com.example.unit.a&apos;, &apos;com.example.unit.b&apos;])\">"));
+    CHECK(!has("leftOut(&apos;com.example.unit.legacy&apos;"));
+    product.currentUserHome = false;
+    dist = pkg::distribution(product);
+    CHECK(has("/private/var/db/receipts/") && !has("/Library/Receipts/"));
+
+    // The script keeps what the packages have when they are written, with the files that signing adds.
+    product.packages[8].payload.push_back({"./Library/Application Support/Unit's/_CodeSignature", false, 0100644, 0, 0, {}, 1, {}});
+    auto script = pkg::previousScript(product, legacy.previous);
+    CHECK(script.find("\nname=upgrade\nfailed=0\nids='com.example.unit.legacy'\n") != std::string::npos);
+    CHECK(script.find("\nLibrary/Application Support/Unit'\\''s/_CodeSignature\n") != std::string::npos);
+    CHECK(script.find("\nLibrary/Application Support/Unit'\\''s/a.txt\n") != std::string::npos);
+    CHECK(script.find("\nLibrary/Fonts\n") != std::string::npos);  // folders of macOS
+    // The uninstaller removes them too, with the features of this release.
+    CHECK(pkg::uninstaller(p, product).packages[0].postinstallData.find("com.example.unit.b\ncom.example.unit.legacy\n") != std::string::npos);
+    CHECK(pkg::uninstallScript({"a"}, {}, false).find("\nname=uninstall\nfailed=1\n") != std::string::npos);
+
+    // Without earlier features nothing of this is in the package.
+    p.macos.pkg.previousFeatures.clear();
+    product = pkg::lower(p, layout, d);
+    CHECK_EQ(product.packages.size(), size_t(11));
+    dist = pkg::distribution(product);
+    CHECK(!has("previous"));
+}
+
 TEST(pkg_lower_and_xml) {
     CHECK_EQ(pkg::filePermissions(std::string("\xCF\xFA\xED\xFE\x0C\x00\x00\x01", 8)), 0755u);  // Mach-O 64, arm64
     CHECK_EQ(pkg::filePermissions(std::string("\xCA\xFE\xBA\xBE\x00\x00\x00\x02", 8)), 0755u);  // universal, 2 slices
@@ -1222,9 +1454,24 @@ TEST(pkg_lower_and_xml) {
                         fixtures(), p, d);
     auto product = pkg::lower(p, m.layout, d);
     CHECK(!d.hasErrors());
-    CHECK_EQ(product.packages.size(), size_t(2));
-    if (product.packages.size() != 2) return;
-    auto& main = product.packages[0];
+    CHECK_EQ(product.packages.size(), size_t(3));
+    if (product.packages.size() != 3) return;
+    // AU can be cleared in an upgrade: a package without files removes it first.
+    auto& leftOut = product.packages[0];
+    CHECK_EQ(leftOut.identifier, std::string("com.example.unit.au-leftout"));
+    CHECK_EQ(leftOut.fileName, std::string("AU-leftout.pkg"));
+    CHECK(leftOut.payload.empty());
+    CHECK(leftOut.preinstallData.find("\nname=upgrade\nfailed=0\nids='com.example.unit.au'\n") != std::string::npos);
+    CHECK(leftOut.preinstallData.find("\nkept=''\n") != std::string::npos);
+    CHECK(pkg::packageInfo(product, leftOut).find("<preinstall file=\"./preinstall\"/>") != std::string::npos);
+    CHECK_EQ(product.choices.size(), size_t(3));
+    if (product.choices.size() != 3) return;
+    CHECK(product.choices[0].leftOut == "com.example.unit.au" && !product.choices[0].visible && !product.choices[0].enabled);
+    CHECK(pkg::distribution(product).find("<choice id=\"com.example.unit.leftout$1\" start_visible=\"false\" start_enabled=\"false\" "
+                                          "start_selected=\"false\" selected=\"leftOut(&apos;com.example.unit.au&apos;, [&apos;com.example.unit.au&apos;])\">") !=
+          std::string::npos);
+    product.choices.erase(product.choices.begin());  // the rest is about the features
+    auto& main = product.packages[1];
     CHECK_EQ(main.identifier, std::string("com.example.unit.main"));
     CHECK_EQ(main.fileName, std::string("Main.pkg"));
     std::vector<std::string> paths;
@@ -1234,12 +1481,20 @@ TEST(pkg_lower_and_xml) {
     CHECK_EQ(main.payload[1].gid, 80u);
     CHECK_EQ(main.payload[2].mode, 040755u);
     CHECK_EQ(main.payload[3].mode, 0100644u);
-    CHECK_EQ(product.packages[1].payload.back().path, std::string("./Library/Audio/Plug-Ins/Components/Unit.component/Info.plist"));
-    // Choices: Main (required) holds AU (not selected: level 2); Hidden is invisible and has no package.
+    CHECK_EQ(product.packages[2].payload.back().path, std::string("./Library/Audio/Plug-Ins/Components/Unit.component/Info.plist"));
+    // Choices: Main (required) holds AU (not selected: level 2) and, in a hidden choice, its own package; Hidden is
+    // invisible and has no package.
     CHECK_EQ(product.choices.size(), size_t(2));
     CHECK(!product.choices[0].enabled && product.choices[0].selected);
-    CHECK_EQ(product.choices[0].children.size(), size_t(1));
-    CHECK(!product.choices[0].children[0].selected && product.choices[0].children[0].enabled);
+    CHECK(product.choices[0].packages.empty());
+    CHECK_EQ(product.choices[0].children.size(), size_t(2));
+    if (product.choices[0].children.size() != 2) return;
+    auto& files = product.choices[0].children[0];
+    CHECK_EQ(files.id, std::string("com.example.unit.main$files"));
+    CHECK(files.selected && !files.enabled && !files.visible && files.ofFeature);
+    CHECK((files.packages == std::vector<std::string>{"com.example.unit.main"}));
+    CHECK((files.neededBy == std::vector<std::string>{"com.example.unit.au"}));
+    CHECK(!product.choices[0].children[1].selected && product.choices[0].children[1].enabled);
     CHECK(!product.choices[1].visible && product.choices[1].packages.empty());
 
     auto dist = pkg::distribution(product);
@@ -1248,6 +1503,79 @@ TEST(pkg_lower_and_xml) {
                       "<line choice=\"com.example.unit.main\">", "<line choice=\"com.example.unit.au\"/>",
                       "description=\"The AU\"", ">#Main.pkg</pkg-ref>", "<product id=\"com.example.unit\" version=\"1.2.3\"/>"})
         CHECK(dist.find(part) != std::string::npos);
+    // AU, which the user can change, starts as it is installed; Main is required.
+    auto startOf = [](const std::string& xml, const std::string& id) {
+        auto at = xml.find("<choice id=\"" + id + "\"");
+        if (at == std::string::npos) return std::string("no choice");
+        at = xml.find("start_selected=\"", at) + 16;
+        return xml.substr(at, xml.find('"', at) - at);
+    };
+    CHECK_EQ(startOf(dist, "com.example.unit.main$files"), std::string("true"));
+    CHECK_EQ(startOf(dist, "com.example.unit.au"), std::string("startSelected(false)"));
+    CHECK(dist.find("var packages = {\"com.example.unit.main$files\": \"com.example.unit.main\", \"com.example.unit.au\": "
+                    "\"com.example.unit.au\"};") != std::string::npos);
+    CHECK(dist.find(" selected=\"") == std::string::npos);    // a required feature does not depend on the one below it
+    CHECK(dist.find("/Library/Receipts/") == std::string::npos);  // only for the home folder
+    {
+        // A feature that the user can change: its files are changed with it, and needed by the feature below it.
+        auto changeable = product;
+        changeable.choices[0].enabled = changeable.choices[0].children[0].enabled = true;
+        changeable.currentUserHome = true;
+        pkg::followInstalled(changeable.choices);
+        auto xml = pkg::distribution(changeable);
+        CHECK_EQ(startOf(xml, "com.example.unit.main$files"), std::string("startSelected(true)"));
+        CHECK(xml.find(" selected=\"selectedWith([&apos;com.example.unit.au&apos;])\"") != std::string::npos);
+        CHECK(xml.find("/Library/Receipts/") != std::string::npos);
+        // One that the user cannot change and that is not selected: only the feature below it brings it.
+        changeable.choices[0].children[0].enabled = changeable.choices[0].children[0].selected = false;
+        pkg::followInstalled(changeable.choices);
+        xml = pkg::distribution(changeable);
+        CHECK_EQ(startOf(xml, "com.example.unit.main$files"), std::string("false"));
+        CHECK(xml.find(" selected=\"selectedWith([") != std::string::npos);
+    }
+    {
+        // A hidden choice: selected by default, it always installs; else it stays as it is installed.
+        auto hidden = product;
+        hidden.choices[0].children[1].visible = false;
+        pkg::followInstalled(hidden.choices);
+        CHECK_EQ(startOf(pkg::distribution(hidden), "com.example.unit.au"), std::string("startSelected(false)"));
+        hidden.choices[0].children[1].selected = true;
+        pkg::followInstalled(hidden.choices);
+        auto all = pkg::distribution(hidden);
+        CHECK_EQ(startOf(all, "com.example.unit.au"), std::string("true"));
+        CHECK(all.find("startSelected") == std::string::npos && all.find("leftOut") == std::string::npos);
+        hidden.newerMessage.clear();
+        CHECK(pkg::distribution(hidden).find("<script>") == std::string::npos);
+        // One visible choice: there is nothing to customize.
+        hidden.choices[0].enabled = hidden.choices[0].children[0].enabled = true;
+        pkg::followInstalled(hidden.choices);
+        CHECK_EQ(startOf(pkg::distribution(hidden), "com.example.unit.main$files"), std::string("true"));
+    }
+    // A newer release that is installed stays, unless majorUpgrade says otherwise.
+    CHECK(dist.find("<installation-check script=\"isNotOlder()\"/>") != std::string::npos);
+    CHECK(dist.find("var ids = [\"com.example.unit.au\", \"com.example.unit.main\"];\n    var folders = [\"/private/var/db/receipts/\"];") != std::string::npos);
+    CHECK(dist.find("system.compareVersions(receipt.PackageVersion, \"1.2.3\") <= 0") != std::string::npos);
+    CHECK(dist.find("my.result.message = \"A newer version of Unit & Co is already installed.\";") != std::string::npos);
+    {
+        auto with = p;
+        with.product.scope = ir::InstallScope::PerUserOrMachine;
+        with.majorUpgrade.downgradeErrorMessage = "\"[ProductName]\" \\ [ProductVersion]\n]]>";
+        auto xml = pkg::distribution(pkg::lower(with, m.layout, d));
+        CHECK(xml.find("my.result.message = \"\\\"Unit & Co\\\" \\\\ 1.2.3\\n]]\\x3E\";") != std::string::npos);
+        CHECK(xml.find("[\"/private/var/db/receipts/\", system.env.HOME + \"/Library/Receipts/\"]") != std::string::npos);
+        auto expectNoCheck = [&] {
+            CHECK(pkg::lower(with, m.layout, d).newerMessage.empty());
+            CHECK(pkg::distribution(pkg::lower(with, m.layout, d)).find("isNotOlder") == std::string::npos);
+        };
+        with.majorUpgrade.downgradeErrorMessage.clear();
+        expectNoCheck();
+        with.majorUpgrade = {};
+        with.majorUpgrade.allowDowngrades = true;
+        expectNoCheck();
+        with.majorUpgrade = {};
+        with.majorUpgrade.enabled = false;
+        expectNoCheck();
+    }
     auto info = pkg::packageInfo(product, main);
     for (auto part : {"identifier=\"com.example.unit.main\"", "install-location=\"/\"", "auth=\"root\"",
                       "overwrite-permissions=\"false\"", "<payload numberOfFiles=\"4\" installKBytes=\"4\"/>"})
@@ -1292,7 +1620,7 @@ TEST(pkg_build_product_archive) {
     CHECK(readBytes(out) == first);  // the same bytes every time
     // ... and on every system: the port runs this test on macOS and Linux. A change of the format
     // changes the digest; check the package on macOS (installer, pkgutil) before updating it.
-    CHECK_EQ(sha1Hex(first), std::string("cb56a1cb3b1da122e312fc366c7e5d0182cb0b46"));
+    CHECK_EQ(sha1Hex(first), std::string("e098b986404a0ec30176b830ec887edbb7f58247"));
     CHECK(!std::filesystem::exists(out + ".partial"));
     auto tocLength = size_t(be32At(first, 12));
     auto toc = zlibDecompress(first.substr(28, tocLength));
@@ -1318,18 +1646,153 @@ TEST(pkg_build_product_archive) {
     size_t clashes = 0;
     for (auto& i : clash.diags.items) clashes += i.code == "KOMPOU1710";
     CHECK_EQ(clashes, size_t(2));
-    // A source that is a symbolic link (KOMPOU1711), where the system lets a test make one.
-    std::error_code ec;
-    std::filesystem::create_symlink(dir / "bin" / "tool", dir / "link", ec);
-    if (!ec) {
-        auto link = macCheck(R"({
-      "product": { "name": "Unit", "manufacturer": "Kompou tests", "version": "1.0.0",
+    // Ids that the installer's JavaScript cannot take (KOMPOU1020) or tell apart (KOMPOU1710).
+    auto features = [](const std::string& f) {
+        return macCheck(R"({ "product": { "name": "Unit", "manufacturer": "Kompou tests", "version": "1.0.0",
                    "upgradeCode": "{2FA96AF0-60F3-47A9-9B86-62996CE2215B}" },
-      "features": { "Tools": {} },
-      "components": { "Tool": { "directory": "MacApplicationsFolder", "feature": "Tools", "file": ")" +
-                             (dir / "link").generic_u8string() + R"(" } },
+      "features": { )" + f + R"( }, "macos": { "pkg": { "identifier": "com.example.unit" } } })").diags;
+    };
+    for (auto id : {"A B", "A-B", "A$files", "\u00e9"}) CHECK(hasCode(features("\"" + std::string(id) + "\": {}"), "KOMPOU1020"));
+    CHECK(hasCode(features(R"("Fx.Vst": {}, "fx_vst": {})"), "KOMPOU1710"));
+    auto distinct = features(R"("Fx.Vst": {}, "Fx.Clap": {}, "_fx2": {})");
+    CHECK(!hasCode(distinct, "KOMPOU1020") && !hasCode(distinct, "KOMPOU1710"));
+    // A source that is a symbolic link, where the system lets a test make one: packaged as a link, when it leads to
+    // something in the package, else KOMPOU1711.
+    auto links = dir / "links";
+    writeBytes(links / "A" / "lib", "library");
+    std::error_code ec;
+    std::filesystem::create_directory_symlink("A", links / "Current", ec);
+    if (!ec) {
+        auto make = [&](const std::string& name, const std::filesystem::path& target) { std::filesystem::create_symlink(target, links / name); };
+        make("lib", std::filesystem::path("Current") / "lib");
+        make("missing", "B");
+        make("absolute", links / "A" / "lib");
+        make("up", "..");
+        make("circle", "circle");
+        make("through", std::filesystem::path("lib") / "x");
+        // The messages for the links of these files, next to A/lib and Current.
+        auto lowered = [&](const std::vector<std::string>& names, pkg::Product* out = nullptr) {
+            std::string files;
+            for (auto& n : names) files += std::string(files.empty() ? "" : ", ") + "{ \"source\": \"" + (links / n).generic_u8string() + "\" }";
+            auto m = macCheck(R"({
+      "product": { "name": "Unit", "manufacturer": "Kompou tests", "version": "1.0.0", "upgradeCode": "{2FA96AF0-60F3-47A9-9B86-62996CE2215B}" },
+      "directories": { "TOP": { "parent": "MacLibraryFolder", "name": "Unit" }, "A": { "parent": "TOP", "name": "A" } },
+      "features": { "Main": {} },
+      "components": { "Lib": { "directory": "A", "feature": "Main", "file": ")" + (links / "A" / "lib").generic_u8string() + R"(" },
+                      "Links": { "directory": "TOP", "feature": "Main", "files": [)" + files + R"(] } },
       "macos": { "pkg": { "identifier": "com.example.unit" } } })");
-        CHECK(hasCode(link.diags, "KOMPOU1711"));
+            CHECK(m.ok);
+            Diagnostics dl;
+            auto p = pkg::lower(m.pkg, m.layout, dl);
+            if (out) *out = p;
+            std::string text;
+            for (auto& i : dl.items) text += i.code + " " + i.message + "\n";
+            return text;
+        };
+        pkg::Product product2;
+        CHECK_EQ(lowered({"Current", "lib"}, &product2), std::string());
+        size_t found = 0;
+        for (auto& i : product2.packages[0].payload) {
+            if (i.path == "./Library/Unit/Current") {
+                ++found;
+                CHECK(i.link == "A" && i.mode == 0120755 && i.size == 1 && !i.directory);
+            }
+            if (i.path == "./Library/Unit/lib") {
+                ++found;
+                CHECK(i.link == "Current/lib" && i.mode == 0120755 && i.size == 11);
+            }
+        }
+        CHECK_EQ(found, size_t(2));
+        for (auto [name, why] : {std::pair{"lib", "Current/lib, which is not in the package"}, {"missing", "B, which is not in the package"},
+                                 {"absolute", "an absolute path"}, {"up", "a folder that the link itself is in"},
+                                 {"circle", "which is not in the package"}, {"through", "lib/x, which is not in the package"}}) {
+            auto text = lowered({name});
+            CHECK(text.find("KOMPOU1711") == 0 && text.find(why) != std::string::npos);
+        }
+    }
+}
+
+TEST(pkg_equal_names) {
+    using pkg::caseKey;
+    using pkg::spellingKey;
+    const std::string composed = "Caf\xC3\xA9", apart = "Cafe\xCC\x81";  // é as one character, and as e with an accent
+    CHECK(spellingKey(composed) == spellingKey(apart));
+    CHECK(spellingKey("\xE3\x83\x97") == spellingKey("\xE3\x83\x95\xE3\x82\x9A"));  // プ
+    CHECK(spellingKey("\xED\x95\x9C") == spellingKey("\xE1\x84\x92\xE1\x85\xA1\xE1\x86\xAB"));  // 한
+    CHECK(spellingKey("a\xCC\xA3\xCC\x87") == spellingKey("a\xCC\x87\xCC\xA3"));  // two marks, in either order
+    CHECK(spellingKey("a") != spellingKey("A"));
+    CHECK(caseKey("CAF\xC3\x89/a.TXT") == caseKey("cafe\xCC\x81/A.txt"));
+    CHECK(caseKey("stra\xC3\x9F" "e") == caseKey("STRASSE"));
+    CHECK(caseKey("\xFF") != caseKey("\xC3\xBF") && caseKey("a\xFF" "b") == caseKey("A\xFF" "B"));  // not UTF-8
+    CHECK(caseKey("a") != caseKey("\xC3\xA1"));
+
+    auto dir = scratch("names");
+    writeBytes(dir / "one.txt", "1");
+    writeBytes(dir / "two.txt", "2");
+    writeBytes(dir / "same.txt", "1");
+    // "<code> <message>" of each diagnostic for components { name: [directory, feature, source, name of the file] }.
+    auto lowered = [&](const std::vector<std::vector<std::string>>& files, const std::string& more = "") {
+        std::string components;
+        for (size_t i = 0; i < files.size(); ++i)
+            components += std::string(i ? ", " : "") + "\"C" + std::to_string(i) + "\": { \"directory\": \"" + files[i][0] + "\", \"feature\": \"" +
+                          files[i][1] + "\", \"files\": [{ \"source\": \"" + (dir / std::filesystem::u8path(files[i][2])).generic_u8string() +
+                          "\", \"name\": \"" + files[i][3] + "\" }] }";
+        auto m = macCheck(R"({
+      "product": { "name": "Unit", "manufacturer": "Kompou tests", "version": "1.0.0", "upgradeCode": "{2FA96AF0-60F3-47A9-9B86-62996CE2215B}" },
+      "directories": { "TOP": { "parent": "MacLibraryFolder", "name": "Unit" }, "SUB": { "parent": "TOP", "name": "Sub" },
+                       "SUB2": { "parent": "TOP", "name": "sub" })" + more + R"( },
+      "features": { "Main": {}, "Extra": {} },
+      "components": { )" + components + R"( },
+      "macos": { "pkg": { "identifier": "com.example.unit" } } })");
+        CHECK(m.ok);
+        Diagnostics d;
+        pkg::lower(m.pkg, m.layout, d);
+        std::string text;
+        for (auto& i : d.items) text += i.code + " " + i.message + "\n";
+        return text;
+    };
+    CHECK_EQ(lowered({{"TOP", "Main", "one.txt", "A.txt"}, {"SUB", "Main", "two.txt", "a.txt"}}), std::string());
+    CHECK_EQ(lowered({{"TOP", "Main", "one.txt", "A.txt"}, {"TOP", "Main", "two.txt", "a.txt"}}),
+             std::string("KOMPOU4102 two entries install to /Library/Unit/A.txt and /Library/Unit/a.txt, which are the same to a Mac\n"));
+    CHECK_EQ(lowered({{"TOP", "Main", "one.txt", composed}, {"TOP", "Main", "two.txt", apart}}),
+             "KOMPOU4102 two entries install to /Library/Unit/" + composed + " and /Library/Unit/" + apart + ", which are the same to a Mac\n");
+    // Two spellings of a folder: once, not again for the files in it.
+    CHECK_EQ(lowered({{"SUB", "Main", "one.txt", "a.txt"}, {"SUB2", "Main", "two.txt", "A.txt"}}),
+             std::string("KOMPOU4102 two entries install to /Library/Unit/Sub and /Library/Unit/sub, which are the same to a Mac\n"));
+    // A file where another component has a folder.
+    CHECK_EQ(lowered({{"TOP", "Main", "one.txt", "Sub"}, {"SUB", "Main", "two.txt", "a.txt"}}),
+             std::string("KOMPOU4102 two entries install to /Library/Unit/Sub\n"));
+    // Two features (KOMPOU4107): the same file is no problem, whatever it is called on the build machine.
+    CHECK_EQ(lowered({{"TOP", "Main", "one.txt", "A.txt"}, {"TOP", "Extra", "same.txt", "A.txt"}}), std::string());
+    CHECK_EQ(lowered({{"TOP", "Main", "one.txt", "A.txt"}, {"TOP", "Extra", "two.txt", "A.txt"}}),
+             std::string("KOMPOU4107 features 'Main' and 'Extra' install different files to /Library/Unit/A.txt\n"));
+    CHECK_EQ(lowered({{"TOP", "Main", "one.txt", "A.txt"}, {"TOP", "Extra", "one.txt", "a.txt"}}),
+             std::string("KOMPOU4107 features 'Main' and 'Extra' install /Library/Unit/A.txt and /Library/Unit/a.txt, which are the same to a Mac\n"));
+    CHECK_EQ(lowered({{"TOP", "Main", "one.txt", "Sub"}, {"SUB", "Extra", "two.txt", "a.txt"}}),
+             std::string("KOMPOU4107 features 'Main' and 'Extra' install a file and a folder to /Library/Unit/Sub\n"));
+
+    // What was a symbolic link (KOMPOU1715): a text file that names something next to it, and a copy of a framework.
+    writeBytes(dir / "link.txt", "libfoo.1.dylib");
+    writeBytes(dir / "other.txt", "libbar.dylib");
+    CHECK(lowered({{"TOP", "Main", "one.txt", "libfoo.1.dylib"}, {"TOP", "Main", "link.txt", "libfoo.dylib"}})
+              .find("link.txt is a text file that names /Library/Unit/libfoo.1.dylib: a symbolic link that Git wrote as text") != std::string::npos);
+    CHECK_EQ(lowered({{"TOP", "Main", "one.txt", "libfoo.1.dylib"}, {"TOP", "Main", "other.txt", "libfoo.dylib"},
+                      {"TOP", "Main", "link.txt", "readme.txt"}}), std::string());
+    const std::string framework = R"(, "FW": { "parent": "TOP", "name": "Fx.framework" }, "VERSIONS": { "parent": "FW", "name": "Versions" },
+                       "CURRENT": { "parent": "VERSIONS", "name": "Current" }, "A": { "parent": "VERSIONS", "name": "A" })";
+    CHECK_EQ(lowered({{"A", "Main", "one.txt", "Fx"}}, framework), std::string());
+    CHECK_EQ(lowered({{"A", "Main", "one.txt", "Fx"}, {"CURRENT", "Main", "one.txt", "Fx"}}, framework),
+             std::string("KOMPOU1715 /Library/Unit/Fx.framework/Versions/Current is a folder, not the symbolic link that a framework has there\n"));
+
+    // Links to a name with another spelling lead there on every Mac, in another case only on some (KOMPOU1711).
+    std::error_code ec;
+    std::filesystem::create_symlink(std::filesystem::u8path(apart), dir / "spelling", ec);
+    if (!ec) {
+        std::filesystem::create_symlink(std::filesystem::u8path("sub/Name.txt"), dir / "case");
+        CHECK_EQ(lowered({{"TOP", "Main", "one.txt", composed}, {"TOP", "Main", "spelling", "link"}}), std::string());
+        auto text = lowered({{"SUB", "Main", "one.txt", "Name.txt"}, {"TOP", "Main", "case", "link"}});
+        CHECK(text.find("KOMPOU1711") == 0 &&
+              text.find("points to sub/Name.txt, but the package has /Library/Unit/Sub, in other upper and lower case") != std::string::npos);
     }
 }
 

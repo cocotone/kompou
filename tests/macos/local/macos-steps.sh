@@ -1,8 +1,8 @@
 #!/bin/sh
 # The steps of the macos job of .github/workflows/macos-pkg.yml, on macOS (the VM of macos.sh, or a Mac that
 # may be changed: the checks install into /Library and trust a certificate for a while, with sudo): the
-# SHA-256 of the packages, Apple's lsbom and pkgutil (check-boms.sh), installer (install-check.sh), the disk
-# images (dmg-check.sh, with ds_store and mac_alias in a virtual environment) and the signatures
+# SHA-256 of the packages, Apple's lsbom and pkgutil (check-boms.sh), installer (install-check.sh), the uninstallers
+# (uninstall-check.sh), the disk images (dmg-check.sh, with ds_store and mac_alias in a virtual environment) and the signatures
 # (signature-check.sh). As in the workflow, a step that fails does not stop the next; the packages come
 # from Linux only, so the comparison with the packages of Windows is left out.
 #
@@ -32,7 +32,7 @@ sums() {
 }
 
 boms() {
-  for p in keys plugin per-user; do
+  for p in keys plugin per-user features-1.1 previous-1.1 framework-1.0; do
     sh "$ci/check-boms.sh" /usr/bin/lsbom "$artifacts/pkgs/$p.pkg" "$artifacts/listings/$p" || return 1
   done
 }
@@ -47,6 +47,7 @@ step "macOS version" sw_vers
 step "The packages arrived whole" sums
 step "Apple's lsbom and pkgutil" boms
 step "Install the packages" sh "$ci/install-check.sh" "$artifacts/pkgs"
+step "Uninstall the packages" sh "$ci/uninstall-check.sh" "$artifacts/pkgs"
 step "The disk images" dmgs
 step "The signatures" sh "$ci/signature-check.sh" "$artifacts/signed"
 

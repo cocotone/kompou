@@ -1,0 +1,5 @@
+#!/bin/sh
+# macos.pkg.uninstaller.script of tests/macos/uninstall.ts: deletes the file that postinstall wrote. It fails when
+# tests/macos/ci/uninstall-check.sh asks for it.
+if [ -e /private/tmp/kompou-uninstall-fails ]; then exit 3; fi
+rm -f "/Library/Application Support/Kompou Uninstall/cache.txt"

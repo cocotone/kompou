@@ -39,7 +39,10 @@ std::string treeSha256(const std::string& dir) {
     std::error_code ec;
     auto root = fs::u8path(dir);
     for (auto it = fs::recursive_directory_iterator(root, ec); !ec && it != fs::recursive_directory_iterator(); it.increment(ec))
-        if (it->is_regular_file(ec))
+        if (it->is_symlink(ec))
+            lines.push_back(it->path().lexically_relative(root).generic_u8string() + "\t-> " +
+                            fs::read_symlink(it->path(), ec).generic_u8string() + "\n");
+        else if (it->is_regular_file(ec))
             lines.push_back(it->path().lexically_relative(root).generic_u8string() + "\t" + sha256File(it->path().u8string()) + "\n");
     std::sort(lines.begin(), lines.end());
     std::string all;
@@ -135,6 +138,7 @@ bool writeStage(const Stage& s, Diagnostics& d) {
                 auto y = choc::value::createObject("");
                 y.addMember("path", f.path);
                 y.addMember("sha256", f.sha256);
+                if (!f.link.empty()) y.addMember("link", f.link);
                 files.addArrayElement(y);
             }
             x.addMember("files", files);
@@ -207,7 +211,7 @@ bool readStage(const std::string& dir, Stage& s, Diagnostics& d) {
             e.installPath = str(x, "installPath");
             auto files = x["files"];
             for (uint32_t k = 0; files.isArray() && k < files.size(); ++k) {
-                BundleFile bf{str(files[k], "path"), {}, str(files[k], "sha256")};
+                BundleFile bf{str(files[k], "path"), {}, str(files[k], "sha256"), str(files[k], "link")};
                 auto rel = fs::u8path(bf.path).lexically_normal();
                 if (bf.path.empty() || rel.is_absolute() || rel.has_root_name() || rel.begin()->u8string() == "..")
                     throw std::runtime_error("a file of a bundle points outside it");

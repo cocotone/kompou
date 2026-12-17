@@ -410,8 +410,9 @@ Apple checks it (`--target dmg`: [disk images](#disk-images) below):
    payload with `Contents/Info.plist`) and the Mach-O files outside bundles into the staging folder.
    The signer signs the copies with the Developer ID Application certificate, the hardened runtime and
    a timestamp. A bundle is signed as a whole, from the inside out, with the bundles and Mach-O files
-   nested in it. Signing adds `Contents/_CodeSignature/CodeResources`, and the package gets the
-   signed folder.
+   nested in it, frameworks too. Signing adds `Contents/_CodeSignature/CodeResources`, and the package gets
+   the signed folder. A framework outside a bundle (in `/Library/Frameworks`) is not signed as a whole, only its
+   Mach-O files: sign it before the build, and keep its signature with `alreadySigned: "skip"`.
 2. **The package.** The `.pkg` built from the signed copies is signed with the Developer ID
    Installer certificate.
 3. **Notarization.** With `notarization` in signing.json, the signed `.pkg` goes to Apple's notary
@@ -499,7 +500,14 @@ build job:    kompou stage installer.ts --target pkg -o staging
 signing job:  kompou sign --stage payload staging --signing signing.json
 build job:    kompou build installer.ts --target pkg -o out/plugin.pkg --payload staging
 signing job:  kompou sign --stage pkg out/plugin.pkg --signing signing.json
+signing job:  kompou sign --stage pkg "out/Uninstall plugin.pkg" --signing signing.json
 ```
+
+The [uninstaller](macos.md#uninstalling) next to the package or the disk image is a package of its own: `kompou build
+--signing` signs and notarizes it too, as a second submission, and in separate steps it is signed like the first.
+
+The staging folder has the symbolic links of the bundles. Pass it on as a `.tar`: an artifact of a CI service may have
+the files that they point to instead, and the signature would not hold (`KOMPOU0418`).
 
 `kompou sign --stage pkg` signs the `.pkg`, notarizes it and staples the ticket. A `.pkg` that is
 signed already is refused (`KOMPOU0421`): build it again. A staging folder made for one target is
@@ -560,4 +568,4 @@ xcrun stapler validate out/plugin.dmg
   `kompou build --signing` records external cabinets as on Windows, but `kompou sign --stage msi`
   would have to change a finished package, which the MSI layer of the port cannot do yet
   (`KOMPOU0420`): run that step on Windows, or set `verifyExternalCabinets: false`.
-- **Diagnostics** of signing are `KOMPOU0400`–`0499`: see [diagnostics.md](diagnostics.md#code-signing-kompou0400kompou0499).
+- **Diagnostics** of signing are `KOMPOU0400`–`0499`: see [diagnostics.md](diagnostics.md#code-signing-kompou04000499).

@@ -9,6 +9,10 @@
 // are in Resources/), options (customize when there is more than one visible choice,
 // hostArchitectures), domains from product.scope, the oldest macOS (volume-check), the choices with
 // their outline, and a pkg-ref per component package ("#<file>.pkg").
+//
+// A choice that the user can change starts selected when its package is installed, if one of the product is, else as the
+// feature says (start_selected="startSelected(true)", a function in <script>). The hidden choice with the files of a
+// feature that has features below it is selected with any of those (selected="selectedWith([...])").
 #pragma once
 
 #include "pkg/Lower.h"

@@ -22,7 +22,7 @@ KOMPOU1505  more than 32767 cabinets.
 KOMPOU4001  more than 65535 files in one cabinet; the cabinet plan splits them before.
 KOMPOU4002  a cabinet path longer than 256 characters.
 KOMPOU4006  more than 2 GB of embedded cabinets.
-KOMPOU4101  a file of 4 GiB or more in a .pkg.
+KOMPOU4101  a file of 8 GiB or more in a .pkg.
 
 # Checked again after the definition reader rejected the value
 KOMPOU1012  directory ids are object keys: a TypeScript object cannot repeat one, a .json definition that does is KOMPOU0100.

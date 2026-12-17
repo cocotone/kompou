@@ -524,13 +524,13 @@ declare module "kompou" {
         tables?: TablesSpec;
         ui?: UiSpec<NoInfer<D>>;
         signing?: SigningPolicy;
-        macos?: MacosSpec;
+        macos?: MacosSpec<NoInfer<F>>;
     }
-    export interface MacosSpec {
-        pkg?: MacPkgSpec;
+    export interface MacosSpec<F extends string = string> {
+        pkg?: MacPkgSpec<F>;
         dmg?: MacDmgSpec;
     }
-    export interface MacPkgSpec {
+    export interface MacPkgSpec<F extends string = string> {
         identifier?: string;
         version?: string;
         hostArchitectures?: ("arm64" | "x86_64")[];
@@ -545,6 +545,13 @@ declare module "kompou" {
         installLocations?: {
             [K in MacFolder]?: string;
         };
+        previousFeatures?: {
+            [id: string]: F[];
+        };
+        uninstaller?: false | MacUninstallerSpec;
+    }
+    export interface MacUninstallerSpec {
+        script?: string;
     }
     export interface MacDmgSpec {
         volumeName?: string;

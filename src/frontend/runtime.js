@@ -112,7 +112,8 @@
       dirIds[rel] = id;
       directories[id] = { parent: dirIds[parentRel], name };
     }
-    for (const rel of listing.files) {
+    // Symbolic links (only listed for the macOS targets) are packaged as links, one to a folder too.
+    for (const rel of listing.files.concat(listing.links)) {
       if (inExcludedDir(rel) || exclude.some((g) => g(rel))) continue;
       if (include && !include.some((g) => g(rel))) continue;
       const parts = rel.split("/");

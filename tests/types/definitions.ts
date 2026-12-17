@@ -225,18 +225,25 @@ defineProduct({
       identifier: "com.example.types",
       hostArchitectures: ["arm64", "x86_64"],
       installLocations: { MacVST3Folder: "/Library/Audio/Plug-Ins/VST3" },
+      previousFeatures: { Presets: ["Main"], Extras: [] },
+      uninstaller: { script: "uninstall.sh" },
     },
     dmg: { volumeName: "Types", window: { width: 640, height: 400 } },
   },
 });
 defineProduct({
   product: { ...base },
+  features: { Main: { title: "Main" } },
   macos: {
     pkg: {
+      // @ts-expect-error not a feature of this definition
+      previousFeatures: { Presets: ["Sounds"] },
       // @ts-expect-error not a processor of macOS
       hostArchitectures: ["x64"],
       // @ts-expect-error not a macOS folder
       installLocations: { ProgramFiles64Folder: "/Applications" },
+      // @ts-expect-error written by default: only false, or the settings
+      uninstaller: true,
     },
     // @ts-expect-error the window needs both sizes
     dmg: { window: { width: 640 } },

@@ -1,8 +1,10 @@
 #include "pkg/Check.h"
 
+#include "core/Text.h"
 #include "msi/Lower.h"
 #include "pkg/Folders.h"
 
+#include <algorithm>
 #include <cctype>
 #include <filesystem>
 #include <fstream>
@@ -53,6 +55,18 @@ bool isInstallPath(const std::string& p) {
 /// "." is allowed: the directory is its parent.
 bool isFolderName(const std::string& n) {
     return !n.empty() && n != ".." && n.size() <= 255 && n.find('/') == std::string::npos && n.find('\0') == std::string::npos;
+}
+
+std::string lowercase(std::string s) {
+    for (auto& c : s) c = char(std::tolower(static_cast<unsigned char>(c)));
+    return s;
+}
+
+/// Letters, digits, "_", "-" and ".": what the ids of features are made of.
+bool isFeatureId(const std::string& id) {
+    for (char c : id)
+        if (!(std::isalnum(static_cast<unsigned char>(c)) || c == '_' || c == '-' || c == '.')) return false;
+    return !id.empty();
 }
 
 /// True when the file has a CR LF line ending (a missing file is reported elsewhere).
@@ -141,15 +155,57 @@ private:
         const std::pair<const char*, const std::string*> files[] = {
             {"welcome", &p.welcome},       {"readme", &p.readme},         {"license", &p.license},
             {"conclusion", &p.conclusion}, {"background", &p.background}, {"preinstall", &p.preinstall},
-            {"postinstall", &p.postinstall}};
+            {"postinstall", &p.postinstall}, {"uninstaller.script", &p.uninstaller.script}};
         for (auto& [key, path] : files) needFile(*path, p.where + "." + key);
-        const std::pair<const char*, const std::string*> scripts[] = {{"preinstall", &p.preinstall}, {"postinstall", &p.postinstall}};
+        const std::pair<const char*, const std::string*> scripts[] = {
+            {"preinstall", &p.preinstall}, {"postinstall", &p.postinstall}, {"uninstaller.script", &p.uninstaller.script}};
         for (auto& [key, path] : scripts)
             if (hasCrLf(*path))
                 d_.error("KOMPOU1712", p.where + "." + key, *path + " has Windows line endings (CRLF), which the shell of macOS cannot run",
                          "Save the script with LF line endings. In a Git checkout on Windows, keep them with a line\n"
                          "such as `macos/scripts/* text eol=lf` in .gitattributes.");
+        previousFeatures();
+        uninstaller();
         if (target_ == "dmg") needFile(pkg_.macos.dmg.background, pkg_.macos.dmg.where + ".background");
+    }
+
+    void previousFeatures() {
+        std::set<std::string> current, ids, withFiles, seen;
+        for (auto& f : pkg_.features) {
+            ids.insert(f.id);
+            current.insert(lowercase(f.id));
+        }
+        for (auto& c : pkg_.components) withFiles.insert(c.features.begin(), c.features.end());
+        for (auto& previous : pkg_.macos.pkg.previousFeatures) {
+            auto& id = previous.id;
+            if (!isFeatureId(id))
+                d_.error("KOMPOU1714", previous.where, "'" + id + "' is not the id of a feature",
+                         "Give the id that the feature had in `features` of the earlier release, e.g. \"Presets\".");
+            else if (current.count(lowercase(id)))
+                d_.error("KOMPOU1714", previous.where, "'" + id + "' is a feature of this definition",
+                         "List only features that earlier releases had and this one does not. Ids that differ only in case are the\n"
+                         "same package.");
+            else if (!seen.insert(lowercase(id)).second)
+                d_.error("KOMPOU1714", previous.where, "'" + id + "' is listed twice", "Ids that differ only in case are the same package: list one.");
+            for (size_t i = 0; i < previous.features.size(); ++i) {
+                auto& now = previous.features[i];
+                auto where = previous.where + "[" + std::to_string(i) + "]";
+                if (!ids.count(now))
+                    d_.error("KOMPOU1714", where, "feature '" + now + "' does not exist",
+                             "List features of this definition that '" + id + "' became, or give [] when it was removed.");
+                else if (!withFiles.count(now))
+                    d_.error("KOMPOU1714", where, "feature '" + now + "' has no components, so macOS does not know whether it is installed",
+                             "List the features below it that have the files of '" + id + "'.");
+            }
+        }
+    }
+
+    void uninstaller() {
+        auto& u = pkg_.macos.pkg.uninstaller;
+        if (!pkg_.macos.pkg.postinstall.empty() && u.script.empty() && u.enabled)
+            d_.warning("KOMPOU1713", pkg_.macos.pkg.where + ".postinstall", "the uninstaller does not undo what postinstall does",
+                       "Give macos.pkg.uninstaller: { script: \"...\" }, a script that undoes it (one that only exits with 0 when\n"
+                       "there is nothing to undo), or uninstaller: false for no uninstaller (docs/macos.md#uninstalling).");
     }
 
     /// The macOS folder `id` (an override or the standard path), or "" when it is none.
@@ -248,17 +304,33 @@ private:
     void features() {
         std::set<std::string> ids;
         for (auto& f : pkg_.features) ids.insert(f.id);
+        for (auto& f : pkg_.features)
+            if (!isMsiIdentifier(f.id))
+                d_.error("KOMPOU1020", f.where, "feature id '" + f.id + "' is invalid",
+                         "Feature ids are letters, digits, '_' and '.', and start with a letter or '_'. macOS cannot install a\n"
+                         "package with other characters in the id of a choice.");
         // Package identifiers: "<identifier>.<feature id in lowercase>", and the scripts' packages.
         std::map<std::string, std::string> packageOf;  // lowercase suffix -> what has it
         if (!pkg_.macos.pkg.preinstall.empty()) packageOf["preinstall"] = "macos.pkg.preinstall";
         if (!pkg_.macos.pkg.postinstall.empty()) packageOf["postinstall"] = "macos.pkg.postinstall";
+        if (pkg_.macos.pkg.uninstaller.enabled) packageOf["uninstaller"] = "the uninstaller";
         for (auto& f : pkg_.features) {
-            std::string suffix = f.id;
-            for (auto& c : suffix) c = char(std::tolower(static_cast<unsigned char>(c)));
+            std::string suffix = lowercase(f.id);
             auto [it, fresh] = packageOf.emplace(suffix, "feature '" + f.id + "'");
             if (!fresh)
                 d_.error("KOMPOU1710", f.where, "feature '" + f.id + "' and " + it->second + " would both be the package <identifier>." + suffix,
                          "A feature's package is named after its id in lowercase: rename the feature.");
+        }
+        // The installer makes JavaScript functions of a choice's attributes and names them after its id, with "_" for ".":
+        // of two choices with the same name, one gets the attributes of the other.
+        std::map<std::string, std::string> functionOf;
+        for (auto& f : pkg_.features) {
+            std::string name = lowercase(f.id);
+            std::replace(name.begin(), name.end(), '.', '_');
+            auto [it, fresh] = functionOf.emplace(name, f.id);
+            if (!fresh && lowercase(it->second) != lowercase(f.id))
+                d_.error("KOMPOU1710", f.where, "macOS cannot tell the choices of the features '" + it->second + "' and '" + f.id + "' apart",
+                         "The ids differ only in '.' and '_': rename one of the features.");
         }
         for (auto& f : pkg_.features) {
             if (!f.parent.empty() && !ids.count(f.parent))
@@ -288,11 +360,18 @@ private:
             for (auto& file : c.files) {
                 ++out_.files;
                 std::error_code ec;
-                if (!fs::is_regular_file(fs::u8path(file.source), ec))
+                auto source = fs::u8path(file.source);
+                if (fs::is_symlink(source, ec)) {
+                    // Packaged as a link: pkg::lower looks for what it points to.
+                } else if (!fs::is_regular_file(source, ec)) {
                     d_.error("KOMPOU1043", file.where, "source file not found: " + file.source, "Check the path; it is relative to installer.ts.");
-                else if (fs::is_symlink(fs::u8path(file.source), ec))
-                    d_.error("KOMPOU1711", file.where, file.source + " is a symbolic link, which a ." + target_ + " cannot carry yet",
-                             "Give the file the link points to, or leave it out of the macOS build for now.");
+                } else if (auto dir = out_.paths.find(c.directory);
+                           dir != out_.paths.end() && endsWith(dir->second, ".framework/Versions") &&
+                           (file.name.empty() ? source.filename().u8string() : file.name) == "Current") {
+                    d_.error("KOMPOU1711", file.where, file.source + " is a file, not the symbolic link that a framework has there",
+                             "Git writes a link as a text file when core.symlinks is off, the default on Windows without the developer\n"
+                             "mode. Turn both on and check the files out again, or build the package on macOS or Linux.");
+                }
                 if (!file.permissions.empty()) windowsOnly(file.where + ".permissions", "permissions", "Windows permissions, SDDL");
                 if (file.font) windowsOnly(file.where + ".font", "font", "registering a font with Windows");
             }

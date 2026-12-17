@@ -110,26 +110,37 @@ std::string readText(const fs::path& base, const std::string& rel) {
     return narrow(w);
 }
 
-choc::value::Value listFiles(const fs::path& base, const std::string& rel) {
+// The files and folders below `rel`. With `separateLinks` (the macOS targets), symbolic links are listed on their own, under
+// their own names, and are not among the files and folders: fs::relative resolves a link to what it points to, so that
+// the link itself would be missing from the package with nothing said.
+choc::value::Value listFiles(const fs::path& base, const std::string& rel, bool separateLinks) {
     auto root = (base / fs::u8path(rel)).lexically_normal();
     auto files = choc::value::createEmptyArray();
     auto dirs = choc::value::createEmptyArray();
+    auto links = choc::value::createEmptyArray();
     std::error_code ec;
     if (!fs::is_directory(root, ec))
         throw choc::javascript::Error("importDirectory(): folder not found: " + root.u8string());
-    std::vector<std::string> f, dd;
+    std::vector<std::string> f, dd, l;
     for (auto it = fs::recursive_directory_iterator(root, ec); it != fs::recursive_directory_iterator(); it.increment(ec)) {
+        if (separateLinks && it->is_symlink(ec)) {
+            l.push_back(it->path().lexically_relative(root).generic_u8string());
+            continue;
+        }
         auto r = fs::relative(it->path(), root, ec).generic_u8string();
         if (it->is_directory(ec)) dd.push_back(r);
         else if (it->is_regular_file(ec)) f.push_back(r);
     }
     std::sort(f.begin(), f.end());
     std::sort(dd.begin(), dd.end());
+    std::sort(l.begin(), l.end());
     for (auto& x : f) files.addArrayElement(x);
     for (auto& x : dd) dirs.addArrayElement(x);
+    for (auto& x : l) links.addArrayElement(x);
     auto obj = choc::value::createObject("Listing");
     obj.addMember("files", files);
     obj.addMember("directories", dirs);
+    obj.addMember("links", links);
     return obj;
 }
 
@@ -182,8 +193,8 @@ bool evaluateDefinition(const Options& opt, std::string& json, Diagnostics& d) {
     auto base = fs::absolute(entry, ec).parent_path();
     try {
         auto ctx = kompou::js::createContext();
-        ctx.registerFunction("__kompou_host_listFiles", [base](choc::javascript::ArgumentList args) -> choc::value::Value {
-            return listFiles(base, args.get<std::string>(0));
+        ctx.registerFunction("__kompou_host_listFiles", [base, separateLinks = opt.target != "msi"](choc::javascript::ArgumentList args) -> choc::value::Value {
+            return listFiles(base, args.get<std::string>(0), separateLinks);
         });
         ctx.registerFunction("__kompou_host_readText", [base](choc::javascript::ArgumentList args) -> choc::value::Value {
             return choc::value::createString(readText(base, args.get<std::string>(0)));
@@ -205,6 +216,10 @@ bool evaluateDefinition(const Options& opt, std::string& json, Diagnostics& d) {
         });
         ctx.registerFunction("__kompou_host_warn", [&d](choc::javascript::ArgumentList args) -> choc::value::Value {
             d.warning(args.get<std::string>(0), args.get<std::string>(1), args.get<std::string>(2), args.get<std::string>(3));
+            return {};
+        });
+        ctx.registerFunction("__kompou_host_error", [&d](choc::javascript::ArgumentList args) -> choc::value::Value {
+            d.error(args.get<std::string>(0), args.get<std::string>(1), args.get<std::string>(2), args.get<std::string>(3));
             return {};
         });
         ctx.registerFunction("__kompou_host_log", [](choc::javascript::ArgumentList args) -> choc::value::Value {

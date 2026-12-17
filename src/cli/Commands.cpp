@@ -46,6 +46,8 @@ usage:
   kompou import <package.msi> [-o installer.ts]        turn a package into a definition and its files
   kompou practices [add|remove <path>] [--json]        list the practices (how a kind of product is installed),
                                                        or use your own from a file or folder (see practices options)
+  kompou targets [--json]                              list what build --target takes and whether this kompou
+                                                       can build it
   kompou guid [count]                                  print new GUIDs
   kompou --version
 
@@ -438,6 +440,7 @@ int dispatch(const std::vector<std::string>& args) {
     if (cmd == "inspect") return cmdInspect(args);
     if (cmd == "import") return cmdImport(parse(args, 1));
     if (cmd == "practices") return cmdPractices(args);
+    if (cmd == "targets") return cmdTargets(args);
     fprintf(stderr, "kompou: unknown command '%s'\n\n%s", cmd.c_str(), kUsage);
     return 2;
 }

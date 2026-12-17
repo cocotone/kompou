@@ -49,6 +49,10 @@ endif()
 run("rcodesign print-signature-info" "${RCODESIGN}" print-signature-info "${WORK}/signed.pkg")
 expect("${_out}" "Developer ID Installer: Kompou Test \\(KOMPOUTEST\\)" "the signature of the .pkg")
 expect("${_out}" "checksum_verifies: true" "the table of contents of the .pkg")
+# The uninstaller next to it, signed with the same certificate.
+run("rcodesign print-signature-info" "${RCODESIGN}" print-signature-info "${WORK}/Uninstall signed.pkg")
+expect("${_out}" "Developer ID Installer: Kompou Test \\(KOMPOUTEST\\)" "the signature of the uninstaller")
+expect("${_out}" "checksum_verifies: true" "the table of contents of the uninstaller")
 
 # The bundle inside, as installed: signed with the application certificate and the hardened runtime.
 if(BSDTAR)
@@ -86,7 +90,9 @@ expect("${_out}" "warning KOMPOU0423[^\n]*not signed" "kompou build --signing (a
 run("kompou build --target dmg --signing" "${KOMPOU}" build "${ENTRY}" --target dmg -o "${WORK}/signed.dmg" --signing "${WORK}/signing.json")
 expect("${_out}" "signing [^\n]*\\.pkg with rcodesign.*signing signed\\.dmg with rcodesign" "kompou build --target dmg --signing")
 expect("${_out}" "warning KOMPOU0423[^\n]*signed\\.dmg is signed but not notarized" "kompou build --target dmg --signing")
-if(_out MATCHES "\\.pkg is signed but not notarized")
+expect("${_out}" "signing Uninstall signed\\.pkg with rcodesign" "kompou build --target dmg --signing")
+expect("${_out}" "warning KOMPOU0423[^\n]*Uninstall signed\\.pkg is signed but not notarized" "kompou build --target dmg --signing")
+if(_out MATCHES "Kompou Unit Synth\\.pkg is signed but not notarized")
   message(FATAL_ERROR "the package inside the disk image is notarized on its own:\n${_out}")
 endif()
 run("rcodesign print-signature-info" "${RCODESIGN}" print-signature-info "${WORK}/signed.dmg")

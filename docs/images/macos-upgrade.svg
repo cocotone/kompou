@@ -1,0 +1,97 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 690" width="1000" height="690" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="13">
+  <title>An upgrade of a .pkg: the features and files of 1.0 become those of 1.1</title>
+  <style>
+    text { white-space: pre; }
+    .t { font-size: 18px; font-weight: 700; fill: #1d2733; }
+    .h { font-size: 15px; font-weight: 700; fill: #1d2733; }
+    .n { font-size: 13.5px; font-weight: 700; fill: #1d2733; }
+    .b { font-size: 12px; fill: #1d2733; }
+    .s { font-size: 11.5px; fill: #5b6775; }
+    .k { font-size: 11px; font-weight: 700; fill: #5b6775; letter-spacing: 0.06em; }
+    .c { font-size: 11.5px; fill: #1f3b5c; font-family: Consolas, 'Cascadia Mono', Menlo, monospace; }
+    .w { font-size: 12px; font-weight: 700; fill: #ffffff; }
+    .go { font-size: 11.5px; font-weight: 600; fill: #2e8b6e; }
+    .no { font-size: 11.5px; font-weight: 600; fill: #c0392b; }
+    .l { fill: none; stroke: #6b7785; stroke-width: 1.6; }
+  </style>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#6b7785"/></marker>
+  </defs>
+  <rect width="1000" height="690" rx="14" fill="#ffffff"/>
+  <text class="t" x="30" y="38">An upgrade moves what is installed to what the release has</text>
+  <text class="s" x="30" y="58">The two releases of tests/macos/previous.ts, with every feature of 1.0 installed. macos.pkg.previousFeatures of 1.1 says what became of three of them.</text>
+
+  <!-- features -->
+  <text class="k" x="30" y="94">ON THE MAC: 1.0</text>
+  <text class="k" x="395" y="94">previousFeatures IN 1.1</text>
+  <text class="k" x="720" y="94">AFTER THE UPGRADE: 1.1</text>
+  <rect x="30" y="106" width="250" height="52" rx="10" fill="#f3f8fd" stroke="#2f6fb3" stroke-width="1.3"/>
+  <text class="n" x="44" y="126">Main</text>
+  <text class="c" x="44" y="144">main.txt</text>
+  <rect x="30" y="170" width="250" height="52" rx="10" fill="#f3f8fd" stroke="#2f6fb3" stroke-width="1.3"/>
+  <text class="n" x="44" y="190">Presets</text>
+  <text class="c" x="44" y="208">Sound.txt, presets.txt</text>
+  <rect x="30" y="234" width="250" height="52" rx="10" fill="#f3f8fd" stroke="#2f6fb3" stroke-width="1.3"/>
+  <text class="n" x="44" y="254">Formats</text>
+  <text class="c" x="44" y="272">a.txt, b.txt</text>
+  <rect x="30" y="330" width="250" height="64" rx="10" fill="#fdecea" stroke="#c0392b" stroke-width="1.3"/>
+  <text class="n" x="44" y="350">Legacy</text>
+  <text class="c" x="44" y="368">legacy.txt, moved.txt,</text>
+  <text class="c" x="44" y="386">Legacy/inside.txt</text>
+  <rect x="720" y="106" width="250" height="52" rx="10" fill="#e3f4ee" stroke="#2e8b6e" stroke-width="1.3"/>
+  <text class="n" x="734" y="127">Main</text>
+  <text class="c" x="734" y="146">main.txt, moved.txt</text>
+  <rect x="720" y="170" width="250" height="52" rx="10" fill="#e3f4ee" stroke="#2e8b6e" stroke-width="1.3"/>
+  <text class="n" x="734" y="191">Sounds</text>
+  <text class="c" x="734" y="210">sound.txt</text>
+  <rect x="720" y="234" width="250" height="52" rx="10" fill="#e3f4ee" stroke="#2e8b6e" stroke-width="1.3"/>
+  <text class="n" x="734" y="255">FormatA</text>
+  <text class="c" x="734" y="274">a.txt</text>
+  <rect x="720" y="298" width="250" height="52" rx="10" fill="#e3f4ee" stroke="#2e8b6e" stroke-width="1.3"/>
+  <text class="n" x="734" y="319">FormatB</text>
+  <text class="c" x="734" y="338">b.txt</text>
+  <path class="l" d="M280 132 H718" marker-end="url(#a)"/>
+  <text class="s" x="500" y="125" text-anchor="middle">the same id: needs no entry</text>
+  <path class="l" d="M280 196 H718" marker-end="url(#a)"/>
+  <text class="c" x="500" y="189" text-anchor="middle">Presets: ["Sounds"]</text>
+  <text class="s" x="500" y="212" text-anchor="middle">renamed</text>
+  <path class="l" d="M280 260 H718" marker-end="url(#a)"/>
+  <text class="c" x="500" y="253" text-anchor="middle">Formats: ["FormatA", "FormatB"]</text>
+  <text class="s" x="500" y="276" text-anchor="middle">split</text>
+  <path class="l" d="M650 260 V316 Q650 324 658 324 H718" marker-end="url(#a)"/>
+  <path class="l" d="M280 356 H560" stroke-dasharray="5 4" marker-end="url(#a)"/>
+  <text class="c" x="420" y="349" text-anchor="middle">Legacy: []</text>
+  <text class="s" x="420" y="372" text-anchor="middle">removed</text>
+  <rect x="562" y="334" width="60" height="44" rx="10" fill="#fdecea" stroke="#c0392b" stroke-width="1.3"/>
+  <text class="no" x="576" y="360">gone</text>
+
+  <!-- files -->
+  <text class="h" x="30" y="420">What happens to each file</text>
+  <rect x="30" y="434" width="306" height="232" rx="10" fill="#e3f4ee" stroke="#2e8b6e" stroke-width="1.3"/>
+  <text class="n" x="44" y="456">Replaced or new</text>
+  <text class="c" x="44" y="480">main.txt</text>
+  <text class="s" x="44" y="496">in the package of Main in both releases</text>
+  <text class="c" x="44" y="524">a.txt, b.txt</text>
+  <text class="s" x="44" y="540">were in Formats, now in FormatA and FormatB</text>
+  <text class="c" x="44" y="568">sound.txt</text>
+  <text class="s" x="44" y="584">was Sound.txt: the same file on most Macs</text>
+  <rect x="347" y="434" width="306" height="232" rx="10" fill="#f3f8fd" stroke="#2f6fb3" stroke-width="1.3"/>
+  <text class="n" x="361" y="456">Stays, with another owner</text>
+  <text class="c" x="361" y="480">moved.txt</text>
+  <text class="s" x="361" y="496">was in Legacy, now in Main: the new file</text>
+  <rect x="664" y="434" width="306" height="232" rx="10" fill="#fdecea" stroke="#c0392b" stroke-width="1.3"/>
+  <text class="n" x="678" y="456">Deleted</text>
+  <text class="c" x="678" y="480">legacy.txt</text>
+  <text class="s" x="678" y="496">only in Legacy</text>
+  <text class="c" x="678" y="524">Legacy/inside.txt</text>
+  <text class="s" x="678" y="540">and the folder Legacy, which is empty then</text>
+  <text class="c" x="678" y="568">presets.txt</text>
+  <text class="s" x="678" y="584">only in Presets</text>
+  <text class="c" x="678" y="612">the receipts</text>
+  <text class="s" x="678" y="628">of Legacy, Presets and Formats</text>
+  <text class="s" x="361" y="513">is there before Legacy is removed</text>
+  <rect x="361" y="566" width="278" height="86" rx="10" fill="#ffffff" stroke="#b4bdc8" stroke-width="1.3"/>
+  <text class="n" x="375" y="588">Not touched</text>
+  <text class="s" x="375" y="605">files of the user, of other products,</text>
+  <text class="s" x="375" y="622">folders of macOS</text>
+</svg>

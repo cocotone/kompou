@@ -1,8 +1,8 @@
 // The cpio archive of a .pkg's Payload and Scripts, in the portable "odc" format (POSIX.1 cpio,
 // magic 070707) that macOS Installer reads, gzip-compressed by the caller.
 //
-// Each entry gets its own inode number (1, 2, 3, ... in the order written) and the device number 0,
-// so that no two entries look like hard links of each other. The output depends only on what is
+// Each entry gets a number of its own (1, 2, 3, ... in the order written), so that no two entries look like hard links of
+// each other: the lower 16 bits are its inode number, the rest its device number, as pkgbuild writes them. The output depends only on what is
 // written, never on the time or the machine.
 #pragma once
 
@@ -28,6 +28,10 @@ public:
     void data(const char* bytes, size_t size);
     /// A whole file.
     void file(const std::string& path, uint32_t mode, uint32_t uid, uint32_t gid, uint32_t mtime, const std::string& bytes);
+    /// A symbolic link to `target`. `mode` is the full st_mode (S_IFLNK | permissions).
+    void link(const std::string& path, uint32_t mode, uint32_t uid, uint32_t gid, uint32_t mtime, const std::string& target) {
+        file(path, mode, uid, gid, mtime, target);  // its data is the target
+    }
     /// The TRAILER!!! entry that ends the archive.
     void finish();
 
@@ -39,7 +43,7 @@ private:
     void put(const char* bytes, size_t size);
 
     Sink sink_;
-    uint32_t nextInode_ = 1;
+    uint32_t next_ = 1;
     uint64_t written_ = 0;
     uint64_t pending_ = 0;  // data still owed to the last fileHeader
 };

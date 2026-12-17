@@ -22,6 +22,8 @@ installer package (`.pkg`) and the disk image that carries it (`.dmg`) of a prod
 - [Folders](#folders)
 - [Features, components and files](#features-components-and-files)
 - [What a macOS package cannot install](#what-a-macos-package-cannot-install)
+- [Deployment with a management tool](#deployment-with-a-management-tool)
+- [Uninstalling](#uninstalling)
 - [Inside a .pkg](#inside-a-pkg)
 - [Inside a .dmg](#inside-a-dmg)
 - [Diagnostics](#diagnostics)
@@ -31,11 +33,11 @@ installer package (`.pkg`) and the disk image that carries it (`.dmg`) of a prod
 The writers of `.pkg` and `.dmg` files, and the signing of them, are compiled only with
 `-DKOMPOU_EXPERIMENTAL_MACOS=ON`. Without it (the default, and the release presets
 `*-all-hosts`), kompou contains none of that code, does not link miniz and has no table from the Unicode
-Character Database (src/dmg/HfsUnicodeTable.inc), so its license texts and SBOM are those of a kompou
+Character Database (src/dmg/HfsUnicodeTable.inc, src/pkg/NameTable.inc), so its license texts and SBOM are those of a kompou
 without macOS targets. `kompou build --target pkg|dmg`, `kompou stage
 --target pkg` and `kompou sign --stage pkg` then stop with `KOMPOU0005`. `--target` still knows the
-names, `target()` in a definition works, and `kompou init --practice audio-plugin-macos` writes its
-definition.
+names, `kompou targets` lists them as `not in this build`, `target()` in a definition works, and
+`kompou init --practice audio-plugin-macos` writes its definition.
 
 ```console
 cmake --preset x64 -DKOMPOU_EXPERIMENTAL_MACOS=ON                                     # Windows
@@ -51,8 +53,8 @@ The option adds the tests of the macOS targets (`macos.*`, `sign.pkg-*`, `sign.d
 ## Building for macOS
 
 ```console
-kompou build installer.ts --target pkg      # installer.pkg next to installer.ts
-kompou build installer.ts --target dmg      # installer.dmg, with the .pkg inside
+kompou build installer.ts --target pkg      # installer.pkg and "Uninstall installer.pkg" next to installer.ts
+kompou build installer.ts --target dmg      # installer.dmg, with the .pkg inside, and "Uninstall installer.pkg"
 ```
 
 `--target` is `msi` (the default), `pkg` or `dmg`. Without `-o` the output is named after the entry
@@ -101,8 +103,8 @@ export default defineProduct({
 ```
 
 A Windows Installer build reads the `macos` section and ignores it, and a macOS build ignores the
-settings that only `.msi` files have (`media`, `arp`, `majorUpgrade`, the dialog sets of `ui`, the
-GUIDs and codes of the product).
+settings that only `.msi` files have (`media`, `arp`, the dialog sets of `ui`, the GUIDs and codes of the
+product). Of `majorUpgrade` it uses what says whether [an older package may replace a newer one](#an-older-package-over-a-newer-one).
 
 When the platforms have different folders or features, not only different values, give
 `directories` and `features` as maps typed `{ [id: string]: DirectorySpec<string> }` and
@@ -117,7 +119,8 @@ formats document ([practices.md](practices.md#audio-plug-ins-for-macos)).
 ```ts
 macos: {
   pkg: { identifier, version, hostArchitectures, minimumSystemVersion,
-         welcome, readme, license, conclusion, background, preinstall, postinstall, installLocations },
+         welcome, readme, license, conclusion, background, preinstall, postinstall, installLocations,
+         previousFeatures, uninstaller: { script } },
   dmg: { volumeName, background, window: { width, height }, iconSize },
 }
 ```
@@ -137,6 +140,8 @@ Paths are relative to installer.ts, like every path of the definition.
 | `background` | a picture shown behind the pages of the installer |
 | `preinstall`, `postinstall` | scripts run before and after the files are installed. The file must be executable (mode 755) |
 | `installLocations` | replaces the path of a [macOS folder](#folders): `{ MacVST3Folder: "/Library/Audio/Plug-Ins/VST3" }`. Keys are MacFolder ids, values absolute paths |
+| `previousFeatures` | the features that only earlier releases had, and what became of them: `{ Presets: ["Sounds"], Legacy: [] }` ([Renamed and removed features](#renamed-and-removed-features)) |
+| `uninstaller` | the [uninstaller](#uninstalling) that the build writes next to the package or the disk image: `false` for none, or `{ script }`, an executable file that runs before the files are deleted |
 
 ### macos.dmg
 
@@ -202,15 +207,128 @@ there is an error (`KOMPOU1704`). A directory named `"."` is its parent folder i
 Features nest as choices do. A choice is selected when its feature has `level: 1` (the default) and
 not selected with a higher level; `level: 0` and `allowAbsent: false` make it a choice the user
 cannot change, `display: "hidden"` hides it. The installer lets the user customize only when there is
-more than one visible choice.
+more than one visible choice. A feature with files and features below it is installed whenever one of those is,
+as in an `.msi`; its own files do not depend on them.
+
+Over another release, the installer selects the features that are installed instead of those with `level: 1`, so
+that an upgrade without any choice neither leaves an optional feature at the old release nor adds one that the user
+left out. It reads the receipts of the Mac to find them, and the user can still change the choices. This means for a
+new release:
+
+- A new feature is not selected in an upgrade, whatever its `level`: the user selects it under Customize. Give it
+  `allowAbsent: false` when the product does not work without it. A feature with a new id is new too, unless
+  [`previousFeatures`](#renamed-and-removed-features) says what it was.
+- Features the user cannot change or see (`level: 0`, `allowAbsent: false`, `display: "hidden"`) are selected as in a
+  first installation.
+- With `product.scope: "perUserOrMachine"`, a feature counts as installed when it is installed for the computer or
+  in the home folder of the user: with both, an upgrade of the home folder selects the features of both.
+
+A feature that is installed is removed when the user clears its check box, in an upgrade or with the package of the same
+release: its files that no other package has, the folders that are empty then, and the receipt, as the
+[uninstaller](#uninstalling) does it. The [jobs of launchd](#jobs-of-launchd) whose `.plist` is deleted are stopped. This is
+before the new files are installed, so a file that another selected feature has too is there afterwards.
+`installer -applyChoiceChangesXML` with `selected` 0 does the same. With `perUserOrMachine`, only the feature at the destination is
+removed, not one for the computer when the user installs into the home folder. The log has it in lines with `upgrade:`.
+
+A feature id is letters, digits, `_` and `.` (`KOMPOU1020`), and two ids must differ in more than case, `.` and `_`
+(`KOMPOU1710`): the installer names JavaScript functions after the choices.
 
 The folders above the files are in the package too (`./Library/Audio/Plug-Ins/VST3/...`). Folders
 that exist keep their owner and permissions; the ones the installer makes get 0755 root:wheel
 (`/Applications` 0775 root:admin).
 
-Symbolic links (`KOMPOU1711`) and files of 4 GiB or more (`KOMPOU4101`) cannot be packaged yet. A
-bundle (`.app`, `.vst3`, `.component`) is a folder of files: import it with `importDirectory()` into a
+A bundle (`.app`, `.vst3`, `.component`) is a folder of files: import it with `importDirectory()` into a
 directory named after it.
+
+Symbolic links are packaged as links, with the target that they have: the ones that `importDirectory()` finds,
+such as `Versions/Current` of a framework in `Contents/Frameworks`, and a file whose `source` is a link. `exclude`
+and `include` apply to them as to files, and a link to a folder is one entry. These are errors (`KOMPOU1711`):
+
+- a link to something that the package of its feature does not install, such as a file that `exclude` leaves out, or
+  that does not exist, or whose name differs from the target in upper and lower case;
+- a link with an absolute path, and one to a folder that it is in itself;
+- a file in the place of the link `Versions/Current` of a framework. Git checks links out as text files when
+  `core.symlinks` is off, the default on Windows without the developer mode. Build a package with links on macOS or Linux,
+  or turn on the developer mode and `core.symlinks` before the checkout.
+
+Other files in the place of links are a warning (`KOMPOU1715`): a `.dylib`, or a file in a framework, that is a text with the
+name of another file, as Git writes it; and a folder `Versions/Current` in a framework. Some programs that copy or unpack
+files write what a link points to instead of the link: such a framework has its files twice, and its signature does not hold.
+
+The disk of a Mac does not tell upper and lower case apart by default, nor `é` as one character from `e` with an accent. Two
+entries of a package with names that are the same in this way are an error (`KOMPOU4102`). Two features that install different
+files to one path, or to two such names, are a warning (`KOMPOU4107`): with both, the one that is installed last stays.
+
+`importDirectory()` takes the files and links of a folder, and nothing else:
+
+- folders without files are left out, as for an `.msi`: name one that a bundle needs in `createFolders`;
+- with `include`, a link to a folder is left out when no pattern matches the link itself;
+- the mode of a file on the disk does not count (755 or 644 comes from its content, see above), nor do extended attributes.
+
+Files of 8 GiB or more (`KOMPOU4101`) cannot be packaged: the archive format of a `.pkg` has no room for their size. (Apple's
+`pkgbuild` has another format for them, `--large-payload`, which only macOS 12 and later install.)
+
+### Renamed and removed features
+
+[Upgrades of a .pkg](macos-upgrades.md) explains with pictures how this works, and compares it with `.msi` and `.deb`.
+
+A feature is a package of its own for macOS. When a new release does not have it any more, macOS knows nothing about the
+package: an upgrade would leave its files, and a feature with a new id would not be selected. Say in
+`previousFeatures` what became of each feature that an earlier release had:
+
+```ts
+macos: {
+  pkg: {
+    identifier: "com.example.synth",
+    previousFeatures: {
+      Presets: ["Sounds"],      // renamed
+      Formats: ["VST3", "AU"],  // split into two
+      Legacy: [],               // removed
+    },
+  },
+},
+```
+
+An upgrade then
+
+- selects the new features when the old one is installed, and does not when the user left it out;
+- deletes the files of the old feature that this release does not have, the folders that are empty then, and the receipt.
+  Files of the user and of other products stay. The [jobs of launchd](#jobs-of-launchd) whose `.plist` is deleted are
+  stopped first. This is after the new files are installed and before `postinstall` runs.
+
+When the user clears a feature that an old one became, the old one goes too, with the files that the features still selected
+do not have. It is then removed before the new files are installed.
+
+- Keep an entry as long as someone may upgrade from a release with that feature. A Mac with files that an earlier
+  release left is cleaned up too.
+- When a file of a removed feature is in another feature now, name that feature: `Legacy: ["Extras"]`. With `[]`, the file
+  stays at the old release if the user does not have `Extras`.
+- A feature without components has no package, and cannot be on the right side. Name the features below it
+  (`KOMPOU1714`).
+- A user who had only features that were removed gets those of a first installation.
+- When the old files cannot be removed, or a job does not stop within 30 seconds, the installation goes on, and the next
+  upgrade tries again. What happened is in `/var/log/install.log`, in lines with `upgrade:`.
+
+### Jobs of launchd
+
+A `.plist` in `MacLaunchDaemonsFolder` or `MacLaunchAgentsFolder` is installed like any other file: macOS starts the job at
+the next restart or login. `postinstall` can start it at once.
+
+An upgrade does not stop a job whose `.plist` the new release has too, also when its feature has a new id in
+`previousFeatures`. The program of the old release then goes on running, so `postinstall` stops it first:
+
+```sh
+#!/bin/sh
+job=com.example.synth.helper                  # the Label in the .plist
+plist=/Library/LaunchDaemons/com.example.synth.helper.plist
+[ -e "$plist" ] || exit 0                     # its feature is not installed
+launchctl bootout "system/$job" 2> /dev/null
+while launchctl print "system/$job" > /dev/null 2>&1; do sleep 0.5; done
+launchctl bootstrap system "$plist"
+```
+
+An agent runs in `gui/<uid>` instead of `system`, with the uid of a user who is logged in, and in `user/<uid>` when its
+`.plist` has the `LimitLoadToSessionType` `Background`. The uninstaller and `previousFeatures` stop the jobs in all of these.
 
 ## What a macOS package cannot install
 
@@ -232,10 +350,112 @@ into `macos.pkg.preinstall` and `postinstall`.
 `duplicateFiles` and the `configurableDirectory` of features are not supported for macOS yet
 (`KOMPOU1706`).
 
-`preinstall` and `postinstall` run with the shell of macOS, so they need LF line endings
+`preinstall`, `postinstall` and `uninstaller.script` run with the shell of macOS, so they need LF line endings
 (`KOMPOU1712`). A Git checkout on Windows turns LF into CR LF unless `.gitattributes` says otherwise,
 for example `macos/scripts/* text eol=lf`. They run as root (as the user for a package installed
 into the home folder); `preinstall` before any file is installed, `postinstall` after all of them.
+When `preinstall` fails, nothing is changed; when `postinstall` fails, the new files stay
+([When something fails](macos-upgrades.md#when-something-fails)).
+
+## Deployment with a management tool
+
+An MDM, or another tool that runs as root, installs a package with `installer -pkg <package> -target /`, or the same way:
+
+- Use `product.scope: "perMachine"`. A first installation gets the features that are selected by default, an upgrade those that are
+  installed. `installer -applyChoiceChangesXML` changes the choices.
+- `perUserOrMachine` is installed for the computer. Features in the home folder of a user are another installation of the product
+  and stay as they are: root does not see their receipts, so they do not count in the choices either.
+- Do not use `perUser`. `installer -target /` does not refuse such a package: it installs the files into `/Library`, with
+  receipts for the computer, and root has no session to install into a home folder from (seen on macOS 26).
+
+## Uninstalling
+
+macOS does not uninstall a `.pkg` ([uninstall.md](uninstall.md) compares the formats of Windows, macOS and
+Linux). It only keeps a receipt per component package, with its version and the paths it installed. So
+`kompou build --target pkg` writes an uninstaller next to the package, and `--target dmg` one next to the disk image:
+
+```text
+Example Synth.pkg
+Uninstall Example Synth.pkg     "Uninstall " and the name of the package or the disk image
+```
+
+The uninstaller is a package without files, whose script removes the product. Ship it with the product
+or offer it as a download: the user opens it like any other package, or runs
+`sudo installer -pkg "Uninstall Example Synth.pkg" -target /`
+(`-target CurrentUserHomeDirectory` without `sudo` for `product.scope: "perUser"`). Installer calls what it
+does an installation; the title and the pages of the package say that it uninstalls.
+
+With `product.scope: "perUserOrMachine"` the user chooses the destination, as for the product, and the uninstaller removes
+the product from there. A package cannot choose the destination itself, so the uninstaller says first when the product is in the
+home folder of the user, only or too. When the product is not at the destination but at the other one, it stops with an error.
+
+It reads the receipts on the Mac, not the list of files of the build, so it also removes another release of
+the product (with the same package ids, also one that another tool built), or an installation with some of the
+features. In this order, it
+
+1. stops the [jobs of the product](#jobs-of-launchd) in `MacLaunchDaemonsFolder` and `MacLaunchAgentsFolder`, those of
+   agents for every user;
+2. runs `macos.pkg.uninstaller.script`;
+3. deletes the files in the receipts of the product, except those that the receipt of another product has
+   too;
+4. deletes the folders that are empty then, except those of macOS, such as
+   `/Library/Audio/Plug-Ins/VST3`, and those that the receipt of another product has too. A folder with files
+   of the user stays;
+5. deletes the receipts.
+
+When a job does not stop within 30 seconds, the script of the product fails or a file cannot be deleted, the
+uninstaller stops with an error and the receipts stay, so that it can run again. What it did is in
+`/var/log/install.log`, in lines with `uninstall:`. The uninstaller itself leaves nothing behind.
+
+It also stops, before it changes anything, when it cannot read the receipt of another package on the Mac: that
+package may have some of the same files. The log names the package. Install that package again, or delete its
+damaged receipt with `sudo pkgutil --forget <package id>`, and run the uninstaller again.
+
+`pkgutil` does not list a package whose receipt has lost its `.bom` file (in `/private/var/db/receipts`), so the uninstaller
+does not know that package: it deletes a file that both have. Installing that package again brings the file back.
+
+```ts
+uninstaller: {
+  script: "macos/scripts/uninstall",   // undoes what postinstall and the product did
+},
+```
+
+- No receipt says what `postinstall` or the product itself wrote. `script` deletes it: it runs as root (as the
+  user for a package in the home folder), with the arguments of `postinstall`, before any file is deleted. A
+  build with a `postinstall` and no `script` warns (`KOMPOU1713`). Settings and presets in the user's
+  `~/Library` are the user's: keep them.
+- It also removes the [features of earlier releases](#renamed-and-removed-features) in `macos.pkg.previousFeatures`.
+- `uninstaller: false` writes no uninstaller.
+
+An upgrade needs no uninstaller: install the new `.pkg` over the old one, with the same `identifier`. It selects
+[the features that are installed](#features-components-and-files), and removes those that the release or the user dropped
+([macos-upgrades.md](macos-upgrades.md)).
+
+To look at the receipts (`--volume "$HOME"` for those of the home folder):
+
+```console
+pkgutil --pkgs | grep '^com\.example\.synth\.'    # the packages of the product
+pkgutil --files com.example.synth.main            # the files and folders of one, relative to /
+```
+
+`pkgutil --only-files` leaves out some files whose names are not ASCII (seen on macOS 26.6 with `é` and
+`プ`), also for packages of Apple's `pkgbuild`: do not delete files by that list.
+
+### An older package over a newer one
+
+macOS itself installs an older `.pkg` over a newer one without a warning. A package of Kompou refuses that, as its `.msi`
+does: when a feature of the package is installed in a newer version, Installer shows `majorUpgrade.downgradeErrorMessage`
+(with `[ProductName]`, `[ProductVersion]` and `[Manufacturer]` filled in) and ends, and the command `installer` fails with
+it. The same version installs again.
+
+- `majorUpgrade: { allowDowngrades: true }` lets an older package replace a newer one, and the files that only the newer
+  release has are deleted then. So do `majorUpgrade: false` and an empty `downgradeErrorMessage`.
+- The version is that of the packages (`macos.pkg.version`, else `product.version`), compared number by number. When an
+  earlier installer of the product, made with another tool, has the same package ids and higher numbers, allow downgrades
+  in the release that replaces it.
+- With `product.scope: "perUserOrMachine"`, a newer version for the computer or in the home folder of the user stops the
+  installation into either: the check comes before the user chooses.
+- A newer release whose features all have other ids is not found.
 
 ## Inside a .pkg
 
@@ -248,8 +468,14 @@ Resources/                  welcome, readme, license, conclusion and background,
 <Feature>.pkg/Bom           the files of the package, with modes, sizes and checksums
 <Feature>.pkg/Payload       the files (cpio, gzip)
 preinstall.pkg/Scripts      macos.pkg.preinstall, in a package of its own that installs first
+<Feature>-leftout.pkg/Scripts
+                            the script that removes a feature that the user cleared, before the files are installed
+<Old>-previous.pkg/Scripts  the script that removes a feature of macos.pkg.previousFeatures, after the files are installed
 postinstall.pkg/Scripts     macos.pkg.postinstall, in a package that installs last
 ```
+
+The [uninstaller](#uninstalling) is a `.pkg` with one package, `uninstaller.pkg`, that has only a PackageInfo
+and Scripts: `postinstall`, which Kompou writes, and `uninstall`, the script of the product.
 
 The same definition and files give the same `.pkg`, byte for byte, on Windows, macOS and Linux,
 except for the time written into it: the time of the build, or `SOURCE_DATE_EPOCH` (seconds since
@@ -287,8 +513,8 @@ and read them back: the packages with libarchive (`bsdtar`), the disk images wit
 installed (the image's checksums, its volume, and the `.pkg` on it, which must be the `.pkg` of
 `--target pkg`). The workflow
 [.github/workflows/macos-pkg.yml](../.github/workflows/macos-pkg.yml), started by hand, goes
-further with the packages of [tests/macos/ci/build-pkgs.sh](../tests/macos/ci/build-pkgs.sh) (the
-key test, an audio plug-in in three formats, a package for one user):
+further with the packages of [tests/macos/ci/build-pkgs.sh](../tests/macos/ci/build-pkgs.sh) (the key test, an audio
+plug-in in three formats, a package for one user, two releases of five products, one with a framework):
 
 - Windows and Linux build them, and the disk images of two of them, and they must be the same bytes.
 - On Linux, [tests/macos/pkg-reader](../tests/macos/pkg-reader/src/main.rs) reads the Distribution,
@@ -299,7 +525,17 @@ key test, an audio plug-in in three formats, a package for one user):
   installs them, for the whole computer and into the home folder
   ([tests/macos/ci/install-check.sh](../tests/macos/ci/install-check.sh)): where the files go, their
   modes and owners, the choices selected by default and changed, the scripts before and after the
-  files, and the receipts.
+  files, and the receipts. An upgrade must install the features that were installed, with files of a feature above
+  another one, for the whole computer and in the home folder, must remove those that are cleared, and must remove, rename and
+  split the features of `previousFeatures` and stop their jobs of launchd. It also installs a release over an older one, and the
+  older one over it, which is refused unless the definition allows it: the files of the other release must be gone, in folders and in bundles, and a file of the user's
+  kept. The same for a bundle with a framework, whose links, files and folders must be those of the release.
+- The uninstallers ([tests/macos/ci/uninstall-check.sh](../tests/macos/ci/uninstall-check.sh)), on macOS: what goes
+  and what stays (files of the user and of other products, the folders of macOS), daemons and agents, the home
+  folder, a product for either destination, symbolic links, the receipts, a script or a deletion that fails, a release that `pkgbuild` built, and a
+  damaged receipt of another package. `macos.uninstall-script`, a test of the builds for macOS and Linux, runs the
+  script of an uninstaller with a stand-in for `pkgutil`
+  ([tests/macos/UninstallScript.cmake](../tests/macos/UninstallScript.cmake)).
 - The disk images: on Linux, 7-Zip tests them and unpacks their volumes, and `fsck.hfsplus` of
   hfsprogs checks the volumes ([tests/macos/ci/check-dmgs.sh](../tests/macos/ci/check-dmgs.sh)).
   On macOS, `hdiutil` verifies and mounts them, the Python packages `ds_store` and `mac_alias` read
@@ -308,16 +544,25 @@ key test, an audio plug-in in three formats, a package for one user):
   and the Python packages are run by the workflow only.
 
 Signing is checked the same way. `ctest -R sign.pkg` signs the plug-in package with
-[rcodesign](signing.md#macos-packages) and throwaway certificates, in one build and step by step, and
-reads the signatures back (when rcodesign is installed: CI downloads it). In the workflow, Linux
-builds the plug-in package signed ([tests/macos/ci/sign-pkgs.sh](../tests/macos/ci/sign-pkgs.sh))
-with self-signed certificates, and ad hoc, and the signed disk image with it. Started from main, the
-workflow then waits for an approval and signs them again with the Developer ID certificates of the
-environment `signing-macos`, notarized when the notary key is there too. On macOS,
-`pkgutil --check-signature` and `spctl` check the `.pkg` (Gatekeeper accepts only a notarized one), and
-`codesign` checks the bundles that `installer` installs: the hardened runtime, and the
-certificate or the ad hoc signature; `codesign`, `spctl` and `stapler` check the `.dmg`
+[rcodesign](signing.md#macos-packages) and throwaway certificates, in one build and step by step, and reads the
+signatures back (when rcodesign is installed: CI downloads it). On macOS, `sign.pkg-apple` signs a bundle with a framework,
+helpers and an app inside ad hoc with Apple's `codesign`, which then verifies what is in the package
+([tests/macos/SignApple.cmake](../tests/macos/SignApple.cmake)). In the workflow, Linux builds the plug-in package and
+a bundle with a framework signed ([tests/macos/ci/sign-pkgs.sh](../tests/macos/ci/sign-pkgs.sh)) with self-signed
+certificates, and ad hoc, and a signed disk image of the plug-in package. Started from main, the workflow then waits for an approval and signs them again
+with the Developer ID certificates of the environment `signing-macos`, notarized when the notary key is there too.
+On macOS, `pkgutil --check-signature` and `spctl` check the `.pkg` (Gatekeeper accepts only a notarized one), and
+`codesign` checks the bundles that `installer` installs: the hardened runtime, and the certificate or the ad hoc
+signature, and the framework inside a bundle. The uninstaller is checked like the `.pkg`, and has to remove those
+bundles. `codesign`, `spctl` and `stapler` check the `.dmg`
 ([tests/macos/ci/signature-check.sh](../tests/macos/ci/signature-check.sh)).
+
+The checks on macOS passed on macOS 26.6 and 13.7 on arm64, with the command `installer` in a VM. On macOS 26.6, the pages of
+Installer were looked at too: the destination (the computer or the home folder), the check boxes of an upgrade in the home folder,
+a feature that is cleared, and an older package that is refused. Packages with files of more than 4 GiB, and one with 300,000 files,
+were installed there as well. The workflow runs the checks on the newest macOS of GitHub, and on macOS 15 on arm64 and on Intel; they passed on
+all three on 2026-12-17. macOS 11 and 12 were not checked: GitHub has no runners for them, and Tart cannot read its images of macOS 12
+any more. `minimumSystemVersion: "11.0"` in the examples is not a version that was checked.
 
 The linux and macos jobs also run without GitHub Actions, on a Mac with Apple silicon:
 [tests/macos/local/run.sh](../tests/macos/local/run.sh) runs the steps of the linux job in Docker

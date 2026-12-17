@@ -15,7 +15,7 @@ same definition upgrade each other. Breaking changes come only with a major vers
 | Derived GUIDs | Without `productCode` and `guid`, the ProductCode and the component GUIDs come from the same inputs (upgrade code, version, platform; the key path's location) and are the same with every 1.x. Packages built by different 1.x versions follow the component rules across upgrades. | unit test `derived_guids_are_frozen` |
 | Diagnostic codes | A code keeps its meaning and severity; see [diagnostics.md](diagnostics.md#stability). | ctest `diagnostics.coverage` |
 | Command line | The commands and options in [cli.md](cli.md) keep their meaning; the exit codes stay (`0` success, `1` errors; warnings never fail a command). | the `cli.*` tests |
-| Machine-readable output | `kompou inspect` (`"format": "kompou-inspect/1"`), `--json-diagnostics`, `kompou dump` and `--dump-tables` keep their fields; new fields may be added. | |
+| Machine-readable output | `kompou inspect` (`"format": "kompou-inspect/1"`), `--json-diagnostics`, `kompou dump`, `--dump-tables` and `kompou targets --json` keep their fields; new fields may be added. | |
 
 Not covered, and free to improve in a minor version:
 
@@ -40,7 +40,7 @@ Kompou version never depends on another version at install time.
 The macOS targets ([macos.md](macos.md)) are experimental, and the releases are built without them. The
 promises above do not cover these parts yet, and a minor version may change, rename or remove them:
 
-- in a definition: the `macos` section (`MacosSpec`, `MacPkgSpec`, `MacDmgSpec`), the folders of
+- in a definition: the `macos` section (`MacosSpec`, `MacPkgSpec`, `MacUninstallerSpec`, `MacDmgSpec`), the folders of
   `MacFolder`, and the values `"pkg"` and `"dmg"` of `target()`
 - on the command line: `--target pkg`, `--target dmg` and `kompou sign --stage pkg`, with their options and
   output

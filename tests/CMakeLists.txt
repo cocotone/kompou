@@ -451,87 +451,22 @@ foreach(_entry IN LISTS _failing)
   endif()
 endforeach()
 
+# The release builds leave the experimental macOS targets out: the option is OFF in the release presets and by default.
+add_test(NAME release.no-experimental-macos
+         COMMAND ${CMAKE_COMMAND} "-DROOT=${PROJECT_SOURCE_DIR}" -P "${CMAKE_CURRENT_SOURCE_DIR}/ReleasePresets.cmake")
+
 # macOS packages (--target pkg / dmg, docs/macos.md): experimental, built with KOMPOU_EXPERIMENTAL_MACOS only.
 if(KOMPOU_EXPERIMENTAL_MACOS)
-  # macOS packages (--target pkg / dmg, docs/macos.md). keys-macos builds as a .pkg and as a .dmg with no error.
-  add_test(NAME macos.keys-pkg
-           COMMAND kompou build "${CMAKE_CURRENT_SOURCE_DIR}/integration/keys-macos.ts" --target pkg -o "${_out}/keys-macos.pkg")
-  set_tests_properties(macos.keys-pkg PROPERTIES PASS_REGULAR_EXPRESSION "built [^\n]*keys-macos\\.pkg \\(3 packages, 1 files\\)"
-                                                 FAIL_REGULAR_EXPRESSION "(error|warning) KOMPOU")
-  add_test(NAME macos.keys-dmg
-           COMMAND kompou build "${CMAKE_CURRENT_SOURCE_DIR}/integration/keys-macos.ts" --target dmg -o "${_out}/keys-macos.dmg")
-  set_tests_properties(macos.keys-dmg PROPERTIES
-                       PASS_REGULAR_EXPRESSION "built [^\n]*keys-macos\\.dmg \\(the volume \"Keys macOS\" with Keys macOS\\.pkg\\)"
-                       FAIL_REGULAR_EXPRESSION "(error|warning) KOMPOU")
-  # A volume name longer than HFS+ names can be (KOMPOU4106).
-  add_test(NAME macos.dmg-long-name
-           COMMAND kompou build "${CMAKE_CURRENT_SOURCE_DIR}/macos/dmg-long-name.ts" --target dmg -o "${_out}/dmg-long-name.dmg")
-  set_tests_properties(macos.dmg-long-name PROPERTIES PASS_REGULAR_EXPRESSION "error KOMPOU4106 at macos\\.dmg\\.volumeName")
-  # The disk images of keys-macos (a picture in the window) and of the audio plug-in (none) built twice, with the
-  # .pkg inside; read back by 7-Zip where there is one (the runners of GitHub have it).
+  # Shared with the ports (porting/common/tests/CMakeLists.txt). 7-Zip reads the disk images back where there is one (the
+  # Windows runners of GitHub have it), bsdtar the packages (libarchive; the tar.exe of Windows).
   find_program(KOMPOU_7ZIP NAMES 7z 7zz HINTS "$ENV{ProgramFiles}/7-Zip")
-  add_test(NAME macos.dmg-image
-           COMMAND ${CMAKE_COMMAND} -DKOMPOU=$<TARGET_FILE:kompou> "-DENTRY=${CMAKE_CURRENT_SOURCE_DIR}/integration/keys-macos.ts"
-                   "-DNAME=Keys macOS" -DBACKGROUND=kompou-icon.png "-DWORK=${_out}/dmg-image" "-DSEVENZIP=${KOMPOU_7ZIP}"
-                   -P "${CMAKE_CURRENT_SOURCE_DIR}/macos/DmgImage.cmake")
-  add_test(NAME macos.dmg-plugin
-           COMMAND ${CMAKE_COMMAND} -DKOMPOU=$<TARGET_FILE:kompou> "-DENTRY=${CMAKE_CURRENT_SOURCE_DIR}/macos/audio-plugin.ts"
-                   "-DNAME=Kompou Unit Synth" "-DWORK=${_out}/dmg-plugin" "-DSEVENZIP=${KOMPOU_7ZIP}"
-                   -P "${CMAKE_CURRENT_SOURCE_DIR}/macos/DmgImage.cmake")
-  # The same .pkg from two builds, read back by bsdtar (libarchive; the tar.exe of Windows) where there is one.
   find_program(KOMPOU_BSDTAR NAMES bsdtar)
   if(NOT KOMPOU_BSDTAR AND EXISTS "$ENV{SystemRoot}/System32/tar.exe")
     file(TO_CMAKE_PATH "$ENV{SystemRoot}/System32/tar.exe" KOMPOU_BSDTAR)
   endif()
-  add_test(NAME macos.pkg-archive
-           COMMAND ${CMAKE_COMMAND} -DKOMPOU=$<TARGET_FILE:kompou> "-DENTRY=${CMAKE_CURRENT_SOURCE_DIR}/integration/keys-macos.ts"
-                   -DCHECKS=keys "-DWORK=${_out}/pkg-archive" "-DBSDTAR=${KOMPOU_BSDTAR}"
-                   -P "${CMAKE_CURRENT_SOURCE_DIR}/macos/PkgArchive.cmake")
-  # An audio plug-in in three formats (tests/macos/audio-plugin.ts): bundles, executables, a choice per format.
-  add_test(NAME macos.audio-plugin
-           COMMAND ${CMAKE_COMMAND} -DKOMPOU=$<TARGET_FILE:kompou> "-DENTRY=${CMAKE_CURRENT_SOURCE_DIR}/macos/audio-plugin.ts"
-                   -DCHECKS=plugin "-DWORK=${_out}/audio-plugin" "-DBSDTAR=${KOMPOU_BSDTAR}"
-                   -P "${CMAKE_CURRENT_SOURCE_DIR}/macos/PkgArchive.cmake")
-  # A package for one user (tests/macos/per-user.ts): the home folder only, no root.
-  add_test(NAME macos.per-user
-           COMMAND ${CMAKE_COMMAND} -DKOMPOU=$<TARGET_FILE:kompou> "-DENTRY=${CMAKE_CURRENT_SOURCE_DIR}/macos/per-user.ts"
-                   -DCHECKS=peruser "-DWORK=${_out}/per-user" "-DBSDTAR=${KOMPOU_BSDTAR}"
-                   -P "${CMAKE_CURRENT_SOURCE_DIR}/macos/PkgArchive.cmake")
-  # examples/audio-plugin for macOS: the package (a package per format) and the disk image (build.audio-plugin is the .msi).
-  add_test(NAME macos.example-pkg
-           COMMAND kompou build "${PROJECT_SOURCE_DIR}/examples/audio-plugin/installer.ts" --target pkg -o "${_out}/example-audio-plugin.pkg")
-  set_tests_properties(macos.example-pkg PROPERTIES PASS_REGULAR_EXPRESSION "built [^\n]*example-audio-plugin\\.pkg \\(3 packages, 8 files\\)")
-  add_test(NAME macos.example-dmg
-           COMMAND kompou build "${PROJECT_SOURCE_DIR}/examples/audio-plugin/installer.ts" --target dmg -o "${_out}/example-audio-plugin.dmg")
-  set_tests_properties(macos.example-dmg PROPERTIES PASS_REGULAR_EXPRESSION "the volume \"Example Synth\" with Example Synth\\.pkg")
-  # `kompou init --practice audio-plugin-macos`: a definition for the macOS targets, built as a .pkg and read back
-  # (tests/macos/PracticeMacos.cmake; the porting's tests run it too).
-  add_test(NAME init.practice-macos
-           COMMAND ${CMAKE_COMMAND} -DKOMPOU=$<TARGET_FILE:kompou> "-DPRACTICE=${PROJECT_SOURCE_DIR}/practices/audio-plugin-macos.json"
-                   "-DPLUGIN=${CMAKE_CURRENT_SOURCE_DIR}/macos/plugin" "-DWORK=${_out}/init-practice-macos" ${_practice_tsc}
-                   "-DBSDTAR=${KOMPOU_BSDTAR}" -P "${CMAKE_CURRENT_SOURCE_DIR}/macos/PracticeMacos.cmake")
-  # SOURCE_DATE_EPOCH that is not a number (KOMPOU4104).
-  add_test(NAME macos.source-date-epoch
-           COMMAND ${CMAKE_COMMAND} -E env SOURCE_DATE_EPOCH=yesterday
-                   $<TARGET_FILE:kompou> build "${CMAKE_CURRENT_SOURCE_DIR}/integration/keys-macos.ts" --target pkg -o "${_out}/sde.pkg")
-  set_tests_properties(macos.source-date-epoch PROPERTIES PASS_REGULAR_EXPRESSION "error KOMPOU4104")
-  # Definitions that the macOS targets reject, as tests/fail (`// expect: CODE ...`), built with --target pkg.
-  file(GLOB _macos_failing "${CMAKE_CURRENT_SOURCE_DIR}/macos/fail/*.ts")
-  foreach(_entry IN LISTS _macos_failing)
-    get_filename_component(_stem "${_entry}" NAME_WE)
-    file(STRINGS "${_entry}" _first LIMIT_COUNT 1)
-    string(REGEX REPLACE "^// expect: *" "" _code "${_first}")
-    string(REGEX REPLACE " +" ";" _codes "${_code}")
-    add_test(NAME macos.fail.${_stem} COMMAND kompou build "${_entry}" --target pkg -o "${_out}/macos-fail-${_stem}.pkg")
-    set_tests_properties(macos.fail.${_stem} PROPERTIES WILL_FAIL TRUE)
-    foreach(_one IN LISTS _codes)
-      if(_one STREQUAL "")
-        continue()
-      endif()
-      add_test(NAME macos.fail.${_stem}.${_one} COMMAND kompou build "${_entry}" --target pkg -o "${_out}/macos-fail-${_stem}.pkg")
-      set_tests_properties(macos.fail.${_stem}.${_one} PROPERTIES PASS_REGULAR_EXPRESSION "error ${_one}")
-    endforeach()
-  endforeach()
+  set(_mac_out "${_out}")
+  set(_mac_typescript TRUE)
+  include("${CMAKE_CURRENT_SOURCE_DIR}/macos/PkgTests.cmake")
 else()
   # Without them, kompou refuses the macOS targets (KOMPOU0005): building, staging and signing.
   set(_keys_macos "${CMAKE_CURRENT_SOURCE_DIR}/integration/keys-macos.ts")
@@ -597,6 +532,22 @@ add_test(NAME cli.target-unknown COMMAND kompou build "${_minimal}" --target app
 set_tests_properties(cli.target-unknown PROPERTIES PASS_REGULAR_EXPRESSION "error KOMPOU0003")
 add_test(NAME cli.target-msi-only COMMAND kompou build "${_minimal}" --target pkg --validate -o "${_out}/cli-target.pkg")
 set_tests_properties(cli.target-msi-only PROPERTIES PASS_REGULAR_EXPRESSION "error KOMPOU0004 at --validate")
+# kompou targets: every target, and whether this kompou can build it (KOMPOU_EXPERIMENTAL_MACOS).
+if(KOMPOU_EXPERIMENTAL_MACOS)
+  set(_macos_notes "experimental")
+  set(_macos_available "true")
+else()
+  set(_macos_notes "experimental, not in this build")
+  set(_macos_available "false")
+endif()
+add_test(NAME cli.targets COMMAND kompou targets)
+set_tests_properties(cli.targets PROPERTIES PASS_REGULAR_EXPRESSION
+  "^msi  [^\n]*[(]default[)]\r?\npkg  [^\n]*[(]${_macos_notes}[)]\r?\ndmg  [^\n]*[(]${_macos_notes}[)]\r?\n$")
+add_test(NAME cli.targets-json COMMAND kompou targets --json)
+set_tests_properties(cli.targets-json PROPERTIES PASS_REGULAR_EXPRESSION
+  "\"name\":\"msi\"[^}]*\"default\":true,\"experimental\":false,\"available\":true}.*\"name\":\"pkg\"[^}]*\"default\":false,\"experimental\":true,\"available\":${_macos_available}}.*\"name\":\"dmg\"[^}]*\"default\":false,\"experimental\":true,\"available\":${_macos_available}}")
+add_test(NAME cli.targets-unknown-argument COMMAND kompou targets --all)
+set_tests_properties(cli.targets-unknown-argument PROPERTIES PASS_REGULAR_EXPRESSION "unknown argument '--all'")
 add_test(NAME cli.esbuild-missing COMMAND kompou build "${_minimal}" --esbuild "${_cli}/no-such-esbuild.exe" -o "${_out}/cli-esbuild.msi")
 set_tests_properties(cli.esbuild-missing PROPERTIES PASS_REGULAR_EXPRESSION "error KOMPOU0002")
 add_test(NAME cli.cahost-missing
@@ -677,42 +628,13 @@ add_test(NAME sign.msi-rcodesign
                  --signing "${CMAKE_CURRENT_SOURCE_DIR}/signing/configs/rcodesign-adhoc.json")
 set_tests_properties(sign.msi-rcodesign PROPERTIES ENVIRONMENT "${_sign_env}" PASS_REGULAR_EXPRESSION "error KOMPOU0421")
 if(KOMPOU_EXPERIMENTAL_MACOS)
-  # macOS packages (sign/MacStage.h): the plan of the plug-in's bundles, signers that do not suit the target, the
-  # staging folder of a .pkg.
-  set(_plugin_def "${CMAKE_CURRENT_SOURCE_DIR}/macos/audio-plugin.ts")
-  add_test(NAME sign.pkg-dry-run
-           COMMAND kompou build "${_plugin_def}" --target pkg -o "${_out}/sign-plugin.pkg" --dry-run
-                   --signing "${CMAKE_CURRENT_SOURCE_DIR}/signing/configs/rcodesign-adhoc.json")
-  set_tests_properties(sign.pkg-dry-run PROPERTIES PASS_REGULAR_EXPRESSION
-    "sign  bundle  plugin/Unit\\.clap.*sign  bundle  plugin/Unit\\.component.*sign  bundle  plugin/Unit\\.vst3.*3 file\\(s\\) to sign.*not signed \\(no developerIdInstaller\\)")
-  # A .dmg: the .pkg on it, then the disk image, neither signed without certificates.
-  add_test(NAME sign.dmg-dry-run
-           COMMAND kompou build "${_plugin_def}" --target dmg -o "${_out}/sign-plugin.dmg" --dry-run
-                   --signing "${CMAKE_CURRENT_SOURCE_DIR}/signing/configs/rcodesign-adhoc.json")
-  set_tests_properties(sign.dmg-dry-run PROPERTIES PASS_REGULAR_EXPRESSION
-    "3 file\\(s\\) to sign.*Kompou Unit Synth\\.pkg, not signed \\(no developerIdInstaller\\); then the disk image [^\n]*sign-plugin\\.dmg, not signed \\(no developerIdApplication\\)")
-  add_test(NAME sign.pkg-jsign
-           COMMAND kompou build "${_plugin_def}" --target pkg -o "${_out}/sign-plugin.pkg" --dry-run
-                   --signing "${CMAKE_CURRENT_SOURCE_DIR}/signing/configs/jsign.json")
-  set_tests_properties(sign.pkg-jsign PROPERTIES PASS_REGULAR_EXPRESSION "error KOMPOU0421")
-  add_test(NAME sign.pkg-stage COMMAND kompou stage "${_plugin_def}" --target pkg -o "${_out}/sign-pkg-staging")
-  set_tests_properties(sign.pkg-stage PROPERTIES PASS_REGULAR_EXPRESSION "next: kompou sign --stage payload")
-  add_test(NAME sign.pkg-unsigned-payload
-           COMMAND kompou build "${_plugin_def}" --target pkg -o "${_out}/sign-plugin.pkg" --payload "${_out}/sign-pkg-staging")
-  set_tests_properties(sign.pkg-unsigned-payload PROPERTIES DEPENDS sign.pkg-stage PASS_REGULAR_EXPRESSION "error KOMPOU0419")
+  # macOS packages (sign/MacStage.h): shared with the ports, whose tests do not have the .msi definition of this one.
+  set(_mac_out "${_out}")
+  include("${CMAKE_CURRENT_SOURCE_DIR}/macos/SignTests.cmake")
   add_test(NAME sign.pkg-msi-staging
            COMMAND kompou build "${_sign_def}" -o "${_out}/sign-unsigned.msi" --payload "${_out}/sign-pkg-staging")
   set_tests_properties(sign.pkg-msi-staging PROPERTIES DEPENDS sign.pkg-stage ENVIRONMENT "${_sign_env}"
                        PASS_REGULAR_EXPRESSION "error KOMPOU0418[^\n]*made for a \\.pkg")
-  # With rcodesign (apple-codesign 0.29.0; CI downloads it into %LOCALAPPDATA%\kompou-test-tools\rcodesign, or give
-  # -DKOMPOU_RCODESIGN=<path>) and throwaway certificates: the plug-in package signed, read back by rcodesign.
-  find_program(KOMPOU_RCODESIGN rcodesign HINTS "$ENV{LOCALAPPDATA}/kompou-test-tools/rcodesign")
-  if(KOMPOU_RCODESIGN)
-    add_test(NAME sign.pkg-e2e
-             COMMAND ${CMAKE_COMMAND} -DKOMPOU=$<TARGET_FILE:kompou> "-DRCODESIGN=${KOMPOU_RCODESIGN}" "-DENTRY=${_plugin_def}"
-                     "-DWORK=${_out}/sign-pkg-e2e" "-DBSDTAR=${KOMPOU_BSDTAR}" -P "${CMAKE_CURRENT_SOURCE_DIR}/macos/SignPkg.cmake")
-    set_tests_properties(sign.pkg-e2e PROPERTIES TIMEOUT 300)
-  endif()
 endif()
 
 # With real tools and a throwaway certificate (tests/signing/sign-e2e.mjs): jsign, osslsigncode and

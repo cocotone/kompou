@@ -37,6 +37,8 @@ export default defineProduct({
       preinstall: "../macos/resources/preinstall",
       postinstall: "../macos/resources/postinstall",
       installLocations: { MacVST3Folder: "/Library/Audio/Plug-Ins/VST3" },
+      previousFeatures: { Extras: [], Docs: ["Main"] },
+      uninstaller: { script: "../macos/resources/uninstall" },
     },
     dmg: {
       volumeName: "Keys macOS",

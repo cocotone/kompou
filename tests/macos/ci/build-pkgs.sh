@@ -7,7 +7,25 @@
 #
 #   keys.pkg      tests/integration/keys-macos.ts: pages, scripts (which leave a note), one file
 #   plugin.pkg    tests/macos/audio-plugin.ts: VST3, AU and CLAP bundles, a choice each, CLAP not selected
+#   plugin-1.1.pkg
+#                 the next release of plugin.pkg
 #   per-user.pkg  tests/macos/per-user.ts: the home folder only
+#   upgrade-1.0.pkg, upgrade-1.1.pkg
+#                 tests/macos/upgrade.ts: two releases of one product, each with a file the other does not have
+#   upgrade-1.0-downgrades.pkg
+#                 upgrade-1.0.pkg with majorUpgrade.allowDowngrades: it installs over 1.1
+#   features-1.0.pkg, features-1.1.pkg
+#                 tests/macos/features.ts: two releases, with a feature below another one and, in 1.1, new ones
+#   previous-1.0.pkg, previous-1.1.pkg
+#                 tests/macos/previous.ts: two releases, 1.1 with features of 1.0 removed, renamed and split
+#   jobs-1.0.pkg, jobs-1.1.pkg
+#                 tests/macos/jobs.ts: two releases, 1.1 with features of 1.0 removed and renamed that have jobs of launchd
+#   framework-1.0.pkg, framework-1.1.pkg
+#                 tests/macos/framework.ts: two releases of a bundle with a framework and symbolic links
+#   uninstall-a.pkg, uninstall-b.pkg
+#                 tests/macos/uninstall.ts: two products with a file in common, one with an app, a daemon and two agents
+#   Uninstall <name>.pkg
+#                 the uninstaller that kompou writes next to each .pkg and .dmg
 #   keys.dmg      keys.pkg in a disk image, with a picture in the Finder window
 #   plugin.dmg    plugin.pkg in a disk image, no picture
 set -eu
@@ -18,9 +36,29 @@ mkdir -p "$out"
 export SOURCE_DATE_EPOCH=1700000000
 "$kompou" build "$tests/integration/keys-macos.ts" --target pkg -o "$out/keys.pkg"
 "$kompou" build "$tests/macos/audio-plugin.ts" --target pkg -o "$out/plugin.pkg"
+KOMPOU_TEST_RELEASE=1.1 "$kompou" build "$tests/macos/audio-plugin.ts" --target pkg -o "$out/plugin-1.1.pkg"
 "$kompou" build "$tests/macos/per-user.ts" --target pkg -o "$out/per-user.pkg"
+for release in 1.0 1.1; do
+  KOMPOU_TEST_RELEASE=$release "$kompou" build "$tests/macos/upgrade.ts" --target pkg -o "$out/upgrade-$release.pkg"
+  KOMPOU_TEST_RELEASE=$release "$kompou" build "$tests/macos/features.ts" --target pkg -o "$out/features-$release.pkg"
+  KOMPOU_TEST_RELEASE=$release "$kompou" build "$tests/macos/previous.ts" --target pkg -o "$out/previous-$release.pkg"
+  KOMPOU_TEST_RELEASE=$release "$kompou" build "$tests/macos/jobs.ts" --target pkg -o "$out/jobs-$release.pkg"
+done
+KOMPOU_TEST_DOWNGRADES=1 "$kompou" build "$tests/macos/upgrade.ts" --target pkg -o "$out/upgrade-1.0-downgrades.pkg"
+bundles=$(mktemp -d)
+trap 'rm -rf "$bundles"' EXIT
+if command -v cygpath > /dev/null 2>&1; then bundles=$(cygpath -m "$bundles"); fi
+for release in 1.0 1.1; do
+  sh "$tests/macos/ci/framework-bundle.sh" "$release" "$bundles/$release"
+  KOMPOU_TEST_BUNDLE="$bundles/$release/Framework.vst3" KOMPOU_TEST_RELEASE=$release \
+    "$kompou" build "$tests/macos/framework.ts" --target pkg -o "$out/framework-$release.pkg"
+done
+for product in a b; do
+  KOMPOU_TEST_PRODUCT=$product "$kompou" build "$tests/macos/uninstall.ts" --target pkg -o "$out/uninstall-$product.pkg"
+done
 "$kompou" build "$tests/integration/keys-macos.ts" --target dmg -o "$out/keys.dmg"
 "$kompou" build "$tests/macos/audio-plugin.ts" --target dmg -o "$out/plugin.dmg"
 cd "$out"
-sha256sum -b keys.pkg plugin.pkg per-user.pkg keys.dmg plugin.dmg > SHA256SUMS
+export LC_ALL=C  # the order of the names
+sha256sum -b ./*.pkg ./*.dmg > SHA256SUMS
 cat SHA256SUMS

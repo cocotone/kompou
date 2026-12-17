@@ -11,7 +11,7 @@
 //
 // --stage is hashed: kompou.exe (required), kompou-gui.exe and esbuild.exe when present.
 // --experimental-macos: ON when the build has KOMPOU_EXPERIMENTAL_MACOS (CMakeLists.txt), which links miniz and the
-// Unicode data of src/dmg/HfsUnicodeTable.inc; default OFF.
+// Unicode data of src/dmg/HfsUnicodeTable.inc and src/pkg/NameTable.inc; default OFF.
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { dirname, join } from "node:path";
@@ -117,6 +117,11 @@ const packages = [
         primaryPackagePurpose: "OTHER",
         downloadLocation: "https://www.unicode.org/Public/3.2-Update/",
         comment: "The canonical decompositions of the Unicode Character Database 3.2.0 in src/dmg/HfsUnicodeTable.inc (tools/gen-hfs-unicode.py), for the names on the HFS+ volume of a .dmg.",
+      }),
+      pkg("unicode-ucd-names", "Unicode Character Database", "13.0.0", "Unicode-3.0", {
+        primaryPackagePurpose: "OTHER",
+        downloadLocation: "https://www.unicode.org/Public/13.0.0/",
+        comment: "The canonical decompositions, case foldings and combining classes of the Unicode Character Database 13.0.0 in src/pkg/NameTable.inc (tools/gen-mac-names.py), for the names that a Mac takes as equal.",
       })]
     : []),
   pkg("webview2loader", "WebView2Loader", webview2Version, "BSD-3-Clause", {
@@ -171,6 +176,7 @@ const relationships = [
 if (withMacos) {
   relationships.push(rel("SPDXRef-Package-kompou", "CONTAINS", "SPDXRef-Package-miniz"));
   relationships.push(rel("SPDXRef-Package-kompou", "CONTAINS", "SPDXRef-Package-unicode-ucd"));
+  relationships.push(rel("SPDXRef-Package-kompou", "CONTAINS", "SPDXRef-Package-unicode-ucd-names"));
 }
 for (const p of editor) relationships.push(rel("SPDXRef-Package-kompou", "CONTAINS", `SPDXRef-Package-${editorId(p)}`));
 if (shipped.includes("esbuild.exe")) relationships.push(rel("SPDXRef-Package-kompou", "DEPENDS_ON", "SPDXRef-Package-esbuild"));

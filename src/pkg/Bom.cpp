@@ -12,7 +12,7 @@ namespace {
 constexpr uint32_t kTreeBlockSize = 4096;
 constexpr uint32_t kVIndexBlockSize = 128;
 constexpr size_t kNodeHeader = 12;  // isLeaf u16, count u16, forward u32, backward u32
-constexpr size_t kEntriesPerNode = (kTreeBlockSize - kNodeHeader) / 8;
+constexpr size_t kEntriesPerNode = (kTreeBlockSize - kNodeHeader) / 8;  // a pair of blocks each
 
 void be16(std::string& out, uint32_t v) {
     out += char(uint8_t(v >> 8));
@@ -61,9 +61,10 @@ std::string tree(uint32_t child, uint32_t blockSize, uint32_t pathCount) {
     return t;
 }
 
-/// A tree node of `size` bytes (zero-padded).
-std::string node(bool leaf, const std::vector<std::pair<uint32_t, uint32_t>>& entries, uint32_t forward, uint32_t backward,
-                 uint32_t size) {
+using Pairs = std::vector<std::pair<uint32_t, uint32_t>>;
+
+/// A tree node of `size` bytes (zero-padded). `last`: the node below it that has no pair, 0 in a leaf.
+std::string node(bool leaf, const Pairs& entries, uint32_t forward, uint32_t backward, uint32_t size, uint32_t last = 0) {
     std::string n;
     be16(n, leaf ? 1 : 0);
     be16(n, uint32_t(entries.size()));
@@ -73,23 +74,58 @@ std::string node(bool leaf, const std::vector<std::pair<uint32_t, uint32_t>>& en
         be32(n, a);
         be32(n, b);
     }
+    if (last) be32(n, last);
     n.resize(size, '\0');
     return n;
 }
 
+/// The tree of (value, key) blocks, which are in the order of their keys. Adds its nodes to `blocks`.
+std::string addTree(Blocks& blocks, const Pairs& entries) {
+    // The leaves, linked forward and backward.
+    const size_t count = std::max<size_t>(1, (entries.size() + kEntriesPerNode - 1) / kEntriesPerNode);
+    Pairs level;  // (node, last key below it)
+    for (size_t k = 0; k < count; ++k) level.emplace_back(blocks.add({}), 0);
+    for (size_t k = 0; k < count; ++k) {
+        Pairs items(entries.begin() + std::ptrdiff_t(k * kEntriesPerNode),
+                    entries.begin() + std::ptrdiff_t(std::min(entries.size(), (k + 1) * kEntriesPerNode)));
+        auto leaf = node(true, items, k + 1 < count ? level[k + 1].first : 0, k > 0 ? level[k - 1].first : 0, kTreeBlockSize);
+        blocks.at(level[k].first) = std::move(leaf);
+        if (!items.empty()) level[k].second = items.back().second;
+    }
+    // The nodes above them, up to one.
+    while (level.size() > 1) {
+        Pairs above;
+        for (size_t i = 0; i < level.size();) {
+            size_t n = std::min(level.size() - i, kEntriesPerNode);
+            if (level.size() - i - n == 1) --n;  // every node has two below it
+            auto last = level[i + n - 1];
+            Pairs items(level.begin() + std::ptrdiff_t(i), level.begin() + std::ptrdiff_t(i + n - 1));
+            above.emplace_back(blocks.add(node(false, items, 0, 0, kTreeBlockSize, last.first)), last.second);
+            i += n;
+        }
+        level = std::move(above);
+    }
+    return tree(level[0].first, kTreeBlockSize, uint32_t(entries.size()));
+}
+
 std::string record(const BomEntry& e) {
     std::string r;
-    r += char(e.directory ? 2 : 1);  // type: 1 file, 2 directory
+    r += char(e.directory ? 2 : e.link.empty() ? 1 : 3);  // type: 1 file, 2 directory, 3 symbolic link
     r += char(1);
     be16(r, 0x000F);                 // architecture: not a Mach-O file with slices
     be16(r, e.mode & 0xFFFF);
     be32(r, e.uid);
     be32(r, e.gid);
     be32(r, e.mtime);
-    be32(r, e.directory ? 0 : uint32_t(e.size));
+    be32(r, e.directory ? 0 : uint32_t(e.size));  // the lower 32 bits (Size64)
     r += char(1);
     be32(r, e.directory ? 0 : e.cksum);
-    be32(r, 0);                      // length of the link name
+    be32(r, e.link.empty() ? 0 : uint32_t(e.link.size() + 1));  // length of the link name, with the NUL
+    if (!e.link.empty()) {
+        r += e.link;
+        r += '\0';
+        be32(r, 0);
+    }
     if (!e.directory) be32(r, 0);    // files: 4 more bytes (0 unless the file has architectures)
     return r;
 }
@@ -134,6 +170,7 @@ std::string writeBom(const std::vector<BomEntry>& input) {
         uint32_t info, file;
     };
     std::vector<Leaf> leaves;
+    Pairs largeFiles;
     uint64_t totalSize = 0;
     for (auto* e : entries) {
         uint32_t rec = blocks.add(record(*e));
@@ -150,30 +187,24 @@ std::string writeBom(const std::vector<BomEntry>& input) {
         uint32_t infoBlock = blocks.add(std::move(info));
         leaves.push_back({parent, name, infoBlock, fileBlock});
         if (!e->directory) totalSize += e->size;
+        if (!e->directory && e->size > 0xFFFFFFFFull) {
+            std::string size, key;
+            be32(size, uint32_t(e->size >> 32));
+            be32(size, uint32_t(e->size));
+            be32(key, rec);
+            uint32_t sizeBlock = blocks.add(std::move(size));
+            largeFiles.emplace_back(sizeBlock, blocks.add(std::move(key)));
+        }
     }
     std::sort(leaves.begin(), leaves.end(), [](const Leaf& x, const Leaf& y) {
         return x.parent != y.parent ? x.parent < y.parent : x.name < y.name;
     });
 
-    // Paths: the leaves, linked forward and backward, under a root node when there is more than one.
     uint32_t pathsTree = blocks.add({});
-    size_t leafCount = (leaves.size() + kEntriesPerNode - 1) / kEntriesPerNode;
-    if (leafCount > kEntriesPerNode) throw std::invalid_argument("Bom: too many paths");
-    std::vector<uint32_t> leafBlocks;
-    for (size_t k = 0; k < leafCount; ++k) leafBlocks.push_back(blocks.add({}));
-    std::vector<std::pair<uint32_t, uint32_t>> rootEntries;
-    for (size_t k = 0; k < leafCount; ++k) {
-        std::vector<std::pair<uint32_t, uint32_t>> items;
-        for (size_t i = k * kEntriesPerNode; i < std::min(leaves.size(), (k + 1) * kEntriesPerNode); ++i)
-            items.emplace_back(leaves[i].info, leaves[i].file);
-        uint32_t forward = k + 1 < leafCount ? leafBlocks[k + 1] : 0;
-        uint32_t backward = k > 0 ? leafBlocks[k - 1] : 0;
-        blocks.at(leafBlocks[k]) = node(true, items, forward, backward, kTreeBlockSize);
-        rootEntries.emplace_back(leafBlocks[k], items.back().second);
-    }
-    uint32_t pathsTop = leafBlocks.front();
-    if (leafCount > 1) pathsTop = blocks.add(node(false, rootEntries, 0, 0, kTreeBlockSize));
-    blocks.at(pathsTree) = tree(pathsTop, kTreeBlockSize, uint32_t(leaves.size()));
+    Pairs paths;
+    for (auto& l : leaves) paths.emplace_back(l.info, l.file);
+    auto pathsData = addTree(blocks, paths);
+    blocks.at(pathsTree) = std::move(pathsData);
 
     uint32_t hlLeaf = blocks.add(node(true, {}, 0, 0, kTreeBlockSize));
     uint32_t hlIndex = blocks.add(tree(hlLeaf, kTreeBlockSize, 0));
@@ -185,8 +216,8 @@ std::string writeBom(const std::vector<BomEntry>& input) {
     be32(vIndexData, 0);
     vIndexData += '\0';
     uint32_t vIndex = blocks.add(std::move(vIndexData));
-    uint32_t sizeLeaf = blocks.add(node(true, {}, 0, 0, kTreeBlockSize));
-    uint32_t size64 = blocks.add(tree(sizeLeaf, kTreeBlockSize, 0));
+    auto sizes = addTree(blocks, largeFiles);
+    uint32_t size64 = blocks.add(std::move(sizes));
 
     // BomInfo: version, number of paths + 1, one entry with the bytes of the files.
     std::string info;
@@ -195,7 +226,7 @@ std::string writeBom(const std::vector<BomEntry>& input) {
     be32(info, 1);
     be32(info, 0);
     be32(info, 0);
-    be32(info, uint32_t(std::min<uint64_t>(totalSize, 0xFFFFFFFFull)));
+    be32(info, uint32_t(totalSize));  // the lower 32 bits, as mkbom writes it
     be32(info, 0);
     blocks.at(bomInfo) = std::move(info);
 

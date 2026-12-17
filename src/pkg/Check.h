@@ -4,7 +4,8 @@
 //
 // A declaration that has no meaning on macOS is an error, never left out silently: the definition
 // says per target what to install (`target()`, docs/macos.md). The settings of the .msi that install
-// nothing (arp, majorUpgrade, media, properties, the dialog set, the product code page) are ignored.
+// nothing (arp, media, properties, the dialog set, the product code page) are ignored; of majorUpgrade, pkg::lower takes
+// whether an older package may replace a newer one.
 //
 // Codes: KOMPOU1700-1799 (docs/diagnostics.md); the rules shared with the .msi keep their codes
 // (KOMPOU1013 a missing parent directory, KOMPOU1043 a missing source file, ...).

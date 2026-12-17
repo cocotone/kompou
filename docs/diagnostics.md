@@ -227,7 +227,7 @@ See [signing.md](signing.md).
 | `KOMPOU0415` | warning | `alreadySigned: "replace"` keeps the signature of a kernel-mode driver |
 | `KOMPOU0416` | warning | a PE file to sign has data after its last section (self-extracting or packed programs) |
 | `KOMPOU0417` | error | the staging folder is not empty and not a staging folder, or cannot be written |
-| `KOMPOU0418` | error | the staging folder does not match the definition (a file was added, or its source changed after staging), or it was made for the other target (`.msi` or `.pkg`) |
+| `KOMPOU0418` | error | the staging folder does not match the definition (a file was added, or its source changed after staging, or a symbolic link of a bundle is gone), or it was made for the other target (`.msi` or `.pkg`) |
 | `KOMPOU0419` | error | the package is built with `--payload` before `kompou sign --stage payload` |
 | `KOMPOU0420` | error | the signer certificate of an external cabinet could not be read, or could not be recorded in the package |
 | `KOMPOU0421` | error | the signer cannot sign this kind of file or this target (jsign and signtool sign Windows files, rcodesign and apple macOS code and packages, quill Mach-O files only), cannot notarize, `alreadySigned: "append"` meets signed macOS code, or the `.pkg` to sign is signed already |
@@ -256,7 +256,7 @@ See [signing.md](signing.md).
 | `KOMPOU1014` | error | a directory is its own ancestor |
 | `KOMPOU1015` | error | a directory name is not a valid folder name |
 | `KOMPOU1016` | error | an x86 package uses a 64-bit folder |
-| `KOMPOU1020` | error | a feature id is not an identifier of at most 38 characters |
+| `KOMPOU1020` | error | a feature id is not an identifier of at most 38 characters (a `.pkg` has no limit of the length) |
 | `KOMPOU1021` | error | a feature is defined twice |
 | `KOMPOU1022` | error | the parent of a feature does not exist |
 | `KOMPOU1023` | error | `configurableDirectory` is not one of your directories with an UPPERCASE id |
@@ -429,13 +429,16 @@ keep their codes there: `KOMPOU1011` (a macOS folder is redefined), `KOMPOU1013`
 | `KOMPOU1703` | error | a path of `macos.pkg.installLocations` is not an absolute macOS path |
 | `KOMPOU1704` | error | a folder of Windows (`ProgramFiles64Folder`, …) is used where a macOS folder is needed |
 | `KOMPOU1705` | error | a Windows-only declaration (registry values, services, custom actions, conditions, …) |
-| `KOMPOU1706` | error | a declaration that the macOS targets do not support yet (`duplicateFiles`, `configurableDirectory`) |
+| `KOMPOU1706` | error | a declaration that the macOS targets do not support yet (`duplicateFiles`, `configurableDirectory`, `macos.pkg.uninstaller` with the scope `perUserOrMachine`) |
 | `KOMPOU1707` | error | `macos.pkg.minimumSystemVersion` is not a macOS version |
 | `KOMPOU1708` | error | a folder of the whole computer (`MacLaunchDaemonsFolder`, `MacUsrLocalBinFolder`) in a per-user package |
 | `KOMPOU1709` | error | a file of `macos.pkg` or `macos.dmg` (a page, a picture, a script) was not found |
-| `KOMPOU1710` | error | two features (or a feature and a script of `macos.pkg`) would have the same package identifier: ids that differ only in case, or `preinstall` / `postinstall` |
-| `KOMPOU1711` | error | a source file is a symbolic link, which a `.pkg` cannot carry yet |
-| `KOMPOU1712` | error | `macos.pkg.preinstall` or `postinstall` has Windows line endings (CR LF) |
+| `KOMPOU1710` | error | two features (or a feature and a script of `macos.pkg`) would have the same package identifier: ids that differ only in case, or `preinstall` / `postinstall` / `uninstaller`. Also two features whose ids differ only in `.` and `_`, which the installer of macOS takes for one choice |
+| `KOMPOU1711` | error | a symbolic link points to something that the package of its feature does not install or that has another name there in upper and lower case, has an absolute path, or points to a folder that it is in; or a framework has a file in the place of its link `Versions/Current` ([macos.md](macos.md#features-components-and-files)) |
+| `KOMPOU1712` | error | `macos.pkg.preinstall`, `postinstall` or `uninstaller.script` has Windows line endings (CR LF) |
+| `KOMPOU1713` | warning | there is a `macos.pkg.postinstall`, but no `uninstaller.script` that undoes what it does |
+| `KOMPOU1714` | error | an entry of `macos.pkg.previousFeatures` is not a feature id, is a feature of this definition or is listed twice, or it names a feature that does not exist or has no components |
+| `KOMPOU1715` | warning | a file is in the place of a symbolic link: a text file that Git wrote instead of the link (a `.dylib`, or in a framework), or a folder `Versions/Current` of a framework, which a tool copied without its links ([macos.md](macos.md#features-components-and-files)) |
 
 ### Table rows (`KOMPOU2000`–`2099`)
 
@@ -480,12 +483,13 @@ keep their codes there: `KOMPOU1011` (a macOS folder is redefined), `KOMPOU1013`
 
 | Code | Severity | Meaning |
 | ---- | -------- | ------- |
-| `KOMPOU4101` | error | a file of 4 GiB or more, which a `.pkg` cannot carry |
-| `KOMPOU4102` | error | two files, or a file and a folder, install to the same path in one package |
+| `KOMPOU4101` | error | a file of 8 GiB or more, which a `.pkg` cannot carry |
+| `KOMPOU4102` | error | two files, or a file and a folder, install to the same path in one package, or to paths that are the same to a Mac: they differ only in upper and lower case or in how a letter with an accent is written |
 | `KOMPOU4103` | error | the `.pkg` could not be written (a source file cannot be read, the output folder is missing or not writable) |
 | `KOMPOU4104` | error | `SOURCE_DATE_EPOCH` is not a number of seconds since 1970 |
 | `KOMPOU4105` | error | the `.dmg` could not be written (a file for the volume cannot be read, the output folder is missing or not writable) |
 | `KOMPOU4106` | error | a name on the disk image is empty or longer than 255 UTF-16 code units (`macos.dmg.volumeName`, `product.name`, the picture of `macos.dmg.background`) |
+| `KOMPOU4107` | warning | two features install different files, or a file and a folder, to the same path, or to paths that are the same to a Mac |
 
 ### ICE validation setup (`KOMPOU5000`–`5099`)
 

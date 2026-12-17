@@ -65,6 +65,10 @@ On by default. `false` disables it. Options:
 
 Detected products go into `KOMPOU_UPGRADE_DETECTED` / `KOMPOU_DOWNGRADE_DETECTED`.
 
+For `--target pkg` and `dmg`, `downgradeErrorMessage` and `allowDowngrades` say what an older package does to a newer
+release ([macos.md](macos.md#an-older-package-over-a-newer-one)); the other options have no effect there. [macos-upgrades.md](macos-upgrades.md) compares the
+upgrades of both formats.
+
 ![Identity and upgrades](images/upgrades.svg)
 
 ## media → Media table
@@ -718,6 +722,8 @@ const bin = importDirectory("build/Release", {
   (`bin/app.pdb`). `*` and `?` stay within a name, `**` crosses folders, and a pattern without `/`
   matches the name at any depth. An excluded folder takes its contents along; folders left
   without files are dropped.
+- With `--target pkg` and `dmg`, a symbolic link below `source` is packaged as a link, when what it points to is in
+  the package too (`KOMPOU1711`, [macos.md](macos.md#features-components-and-files)).
 - `file` is merged into every file (`readOnly`, `hidden`, `system`, `vital`, `permissions`, …),
   `component` into every component (`condition`, `permanent`, `neverOverwrite`,
   `sharedDllRefCount`, `transitive`).

@@ -44,9 +44,10 @@ function(kompou_porting_third_party)
         string(JSON j SET "${j}" miniz "{}")
         _kompou_json_set(j miniz version "${KOMPOU_MINIZ_VERSION}")
         _kompou_json_set(j miniz sha256 "${KOMPOU_MINIZ_SHA256}")
-        # The table generated from the Unicode Character Database (src/dmg/HfsUnicodeTable.inc).
+        # The tables generated from the Unicode Character Database (src/dmg/HfsUnicodeTable.inc, src/pkg/NameTable.inc).
         string(JSON j SET "${j}" unicode "{}")
         _kompou_json_set(j unicode version "3.2.0")
+        _kompou_json_set(j unicode namesVersion "13.0.0")
     endif()
 
     # The custom action hosts embedded in kompou (-DKOMPOU_CAHOST_<ARCH>, porting/common/winapi/CMakeLists.txt).

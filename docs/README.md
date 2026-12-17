@@ -22,6 +22,8 @@
 | [build.md](build.md) | build and user environments, presets, release files (x64, x86, ARM64) |
 | [releasing.md](releasing.md) | how Kompou is released: the release workflows, and the signing secrets for Windows, macOS and Linux |
 | [macos.md](macos.md) | macOS installer packages and disk images from the same definition: `--target pkg`/`dmg`, `target()`, the `macos` section, macOS folders, what a `.pkg` cannot install, what is inside a `.pkg` and a `.dmg`, how they are checked |
+| [macos-upgrades.md](macos-upgrades.md) | what happens when a `.pkg` is installed over another release: features and files that are kept, moved and removed, how it is implemented, compared with `.msi` and `.deb` |
+| [uninstall.md](uninstall.md) | which package formats Windows, macOS and Linux can uninstall themselves, and what stays, with sources |
 | [platforms.md](platforms.md) | Kompou on macOS and Linux: packages, what differs from Windows, building from source |
 | [samples/](samples/) | short buildable samples |
 | [llms.txt](llms.txt) | compact overview for AI assistants and tools |
@@ -56,6 +58,14 @@ The API itself is documented in [types/msi.d.ts](../types/msi.d.ts).
 | [install-layout.svg](images/install-layout.svg) | what the install scripts put where, and the PATH entry, per system |
 | [install-flow.svg](images/install-flow.svg) | how install.sh and install.ps1 work, step by step, and where they stop |
 | [upgrades.svg](images/upgrades.svg) | product codes, major upgrades and component GUIDs |
+| [macos-upgrade.svg](images/macos-upgrade.svg) | an upgrade of a `.pkg`: what becomes of each feature and file |
+| [macos-upgrade-steps.svg](images/macos-upgrade-steps.svg) | the steps of an upgrade of a `.pkg`, in order |
+| [macos-upgrade-choices.svg](images/macos-upgrade-choices.svg) | how a `.pkg` selects the features in an upgrade |
+| [macos-removal-script.svg](images/macos-removal-script.svg) | how the script of a `.pkg` decides what to delete, and where it stops |
+| [macos-removal-modes.svg](images/macos-removal-modes.svg) | the same script in the uninstaller and in an upgrade |
+| [macos-same-file.svg](images/macos-same-file.svg) | why the script compares files by inode |
+| [upgrade-formats.svg](images/upgrade-formats.svg) | an upgrade with `.msi`, `.pkg` and `.deb`, step by step |
+| [upgrade-failures.svg](images/upgrade-failures.svg) | what is on the computer when an upgrade with `.msi`, `.pkg` or `.deb` fails |
 | [scope.svg](images/scope.svg) | per-machine, per-user and dual-purpose packages |
 | [ui-flows.svg](images/ui-flows.svg) | the pages of each dialog set |
 | [ui-states.svg](images/ui-states.svg) | install, resume and maintenance paths through the dialogs |

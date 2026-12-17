@@ -210,6 +210,12 @@ if (m.unicode) add({
   comment: "The canonical decompositions of the Unicode Character Database 3.2.0 in src/dmg/HfsUnicodeTable.inc (tools/gen-hfs-unicode.py), for the names on the HFS+ volume of a .dmg.",
   files: [[join(m.root, "third_party", "licenses", "Unicode.txt"), "Unicode.txt"]],
 });
+if (m.unicode) add({
+  key: "unicode-ucd-names", name: "Unicode Character Database", version: m.unicode.namesVersion, license: "Unicode-3.0",
+  parent: "kompou", download: `https://www.unicode.org/Public/${m.unicode.namesVersion}/`,
+  comment: `The canonical decompositions, case foldings and combining classes of the Unicode Character Database ${m.unicode.namesVersion} in src/pkg/NameTable.inc (tools/gen-mac-names.py), for the names that a Mac takes as equal.`,
+  files: [[join(m.root, "third_party", "licenses", "Unicode.txt"), "Unicode.txt"]],
+});
 
 const licenseFile = /^(licen[cs]e|copying|copyright|notice|unlicense)/i;
 const licenseFilesIn = (dir, dest) =>

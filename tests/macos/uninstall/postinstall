@@ -1,0 +1,11 @@
+#!/bin/sh
+# Starts the daemon and the agents of tests/macos/uninstall.ts (the agents for the user of the screen, when there is one)
+# and writes a file that no package has, as products do.
+launchctl bootstrap system /Library/LaunchDaemons/com.example.kompou.uninstall.daemon.plist
+uid=$(stat -f %u /dev/console)
+if [ "$uid" != 0 ]; then
+  launchctl bootstrap "gui/$uid" /Library/LaunchAgents/com.example.kompou.uninstall.agent.plist
+  launchctl bootstrap "user/$uid" /Library/LaunchAgents/com.example.kompou.uninstall.background.plist
+fi
+echo cache > "/Library/Application Support/Kompou Uninstall/cache.txt"
+exit 0

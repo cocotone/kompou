@@ -3,7 +3,8 @@
 // a choice) per format. The bundles' MacOS/Unit files are universal Mach-O files (arm64, x86_64) made by
 // tests/macos/tools/make-macho.py, so they are installed executable (0755) and signing tools accept them;
 // their code is one return instruction: stand-ins, not plug-ins.
-import { defineProduct, importDirectory } from "kompou";
+// KOMPOU_TEST_RELEASE "1.1" makes the next release, which tests/macos/ci/install-check.sh installs over 1.0.
+import { defineProduct, env, importDirectory } from "kompou";
 
 const vst3 = importDirectory("plugin/Unit.vst3", { directory: "VST3BUNDLE", feature: "VST3", prefix: "Vst3" });
 const au = importDirectory("plugin/Unit.component", { directory: "AUBUNDLE", feature: "AU", prefix: "Au" });
@@ -13,7 +14,7 @@ export default defineProduct({
   product: {
     name: "Kompou Unit Synth",
     manufacturer: "Kompou tests",
-    version: "1.0.0",
+    version: env("KOMPOU_TEST_RELEASE", "1.0") === "1.1" ? "1.1.0" : "1.0.0",
     upgradeCode: "{5B1E7C3A-2D4F-4A86-9E0B-7C3D1F5A2E64}",
   },
   directories: {

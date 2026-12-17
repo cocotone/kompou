@@ -14,6 +14,8 @@ kompou diff <old.msi> <new.msi> [--all] [--no-upgrade-check]
 kompou preview <package.msi> [-o dir] [--dialog Name]... [--state State] [--set Property=Value]... [--dpi N]
 kompou inspect <package.msi> [-o report.json] [--scope machine|user] [--set Property=Value]...
 kompou import <package.msi> [-o installer.ts] [--force]
+kompou practices [add|remove <path>] [--path <file|folder>]... [--json]
+kompou targets [--json]
 kompou guid [count]
 kompou --version
 ```
@@ -87,7 +89,7 @@ kompou init my-plugin-mac --practice audio-plugin-macos --set "vendor=My Company
 | ------ | ------- |
 | `installer.ts` | entry file: `.ts`, `.js` (CommonJS or ESM) or `.json`; default `installer.ts` |
 | `-o, --out <file>` | output package; default `<entry name>.msi` (`.pkg`, `.dmg` with `--target`) next to the entry |
-| `--target msi\|pkg\|dmg` | what to build: a Windows Installer package (`msi`, the default), a macOS installer package (`pkg`) or a macOS disk image with it (`dmg`). The definition sees the target through `target()`. With `pkg` the definition is checked for macOS and an installer package is written; with `dmg` a disk image with the package. Both are signed and notarized with `--signing` ([signing.md](signing.md#macos-packages)). `SOURCE_DATE_EPOCH` sets the time written into a `.pkg` and a `.dmg`. The options of Windows Installer packages (`--validate`, `--cub`, `--baseline`, `--dump-tables`, `--cahost`) are refused with them (`KOMPOU0004`). `pkg` and `dmg` are experimental: only a kompou built with `KOMPOU_EXPERIMENTAL_MACOS` writes them, and the released one refuses them (`KOMPOU0005`). See [macos.md](macos.md) |
+| `--target msi\|pkg\|dmg` | what to build: a Windows Installer package (`msi`, the default), a macOS installer package (`pkg`) or a macOS disk image with it (`dmg`). The definition sees the target through `target()`. With `pkg` the definition is checked for macOS and an installer package is written, with its uninstaller (`Uninstall <output>`, [macos.md](macos.md#uninstalling)) next to it; with `dmg` a disk image with the package. Both are signed and notarized with `--signing` ([signing.md](signing.md#macos-packages)). `SOURCE_DATE_EPOCH` sets the time written into a `.pkg` and a `.dmg`. The options of Windows Installer packages (`--validate`, `--cub`, `--baseline`, `--dump-tables`, `--cahost`) are refused with them (`KOMPOU0004`). `pkg` and `dmg` are experimental: only a kompou built with `KOMPOU_EXPERIMENTAL_MACOS` writes them, and the released one refuses them (`KOMPOU0005`). See [macos.md](macos.md) |
 | `--culture <name>[,...]` | build for this culture (`ja-JP`), or once per culture (`en-US,ja-JP,de-DE`); default: from `product.language`, else `en-US` (see [localization.md](localization.md)) |
 | `--strings <dir>` | folder of the strings files `<culture>.json`; default `strings` next to the entry |
 | `--validate` | run ICE validation afterwards; ICE errors fail the build |
@@ -380,6 +382,32 @@ are read first:
 are used. `remove` stops using a path and leaves the files where they are. A file that is not a
 practice of this version (not JSON, another `format`, an `id` that is not its file name) is listed
 as a warning, and the exit code is 1. `--json` prints the same list as JSON.
+
+## targets
+
+Lists what `kompou build --target` takes, and whether this kompou can build it. The macOS targets are
+in a build with `KOMPOU_EXPERIMENTAL_MACOS` only ([macos.md](macos.md#enabling-the-macos-targets)); a
+kompou without them, such as a release, lists them as `not in this build` and refuses them with
+`KOMPOU0005`:
+
+```
+> kompou targets
+msi  Windows Installer package (default)
+pkg  macOS installer package (experimental, not in this build)
+dmg  macOS disk image with the installer package (experimental, not in this build)
+```
+
+`--json` prints `{ "targets": [...] }`, with these fields for each target:
+
+| Field | Value |
+| ----- | ----- |
+| `name` | the value for `--target`, also the extension of the output file |
+| `description` | what it is, in English |
+| `default` | `true` for the target of a build without `--target` |
+| `experimental` | `true` when the target may change in a minor version ([compatibility.md](compatibility.md#experimental)) |
+| `available` | `true` when this kompou can build it |
+
+The exit code is 0 whether or not the macOS targets are available.
 
 ## guid
 

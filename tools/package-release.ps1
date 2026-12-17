@@ -119,7 +119,7 @@ foreach ($a in $Arch) {
   }
   Copy-Item cahost\LICENSE (Join-Path $stage "licenses\kompou-cahost.txt")
   Copy-Item third_party\licenses\* (Join-Path $stage "licenses")
-  # miniz and the Unicode data of src/dmg are built in only with the experimental macOS targets
+  # miniz and the Unicode data of src/dmg and src/pkg are built in only with the experimental macOS targets
   # (KOMPOU_EXPERIMENTAL_MACOS, CMakeLists.txt): their license texts and SBOM entries go with them. The build tree's cache says how the binaries were configured.
   $cache = Join-Path $BuildDir "$a\CMakeCache.txt"
   if (-not (Test-Path $cache)) { Fail "$cache not found" }

@@ -81,10 +81,13 @@ if ! ssh_vm sudo -n true 2> /dev/null; then
     || fail "sudo does not work for $user in the VM"
 fi
 
+# Gatekeeper on, as on the runner: the images have it off, and spctl then accepts every package.
+ssh_vm 'spctl --status 2>&1 | grep -q enabled || sudo spctl --global-enable; spctl --status' || fail "Gatekeeper is off in the VM"
+
 echo "== copy the packages and the files the checks compare with"
 stage="$work/stage"
 mkdir -p "$stage/artifacts"
-(cd "$repo" && COPYFILE_DISABLE=1 tar -cf - tests/macos/ci tests/macos/local tests/macos/plugin \
+(cd "$repo" && COPYFILE_DISABLE=1 tar -cf - tests/macos/ci tests/macos/local tests/macos/plugin tests/macos/upgrade \
   tests/fixtures/hello.txt docs/images/logo/png/kompou-icon.png) | (cd "$stage" && tar -xf -)
 (cd "$out/linux" && COPYFILE_DISABLE=1 tar -cf - pkgs signed listings) | (cd "$stage/artifacts" && tar -xf -)
 (cd "$stage" && COPYFILE_DISABLE=1 tar -cf - .) | ssh_vm_in 'rm -rf kompou && mkdir kompou && tar -xf - -C kompou'

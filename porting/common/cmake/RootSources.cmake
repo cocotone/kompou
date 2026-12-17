@@ -45,7 +45,7 @@ kompou_root_source(core/Process.cpp             LIB REPLACED common/src/core/Pro
 kompou_root_source(ir/FromJson.cpp              LIB AS_IS)
 kompou_root_source(ir/Localization.cpp          LIB AS_IS)
 kompou_root_source(frontend/Frontend.cpp        LIB REPLACED common/src/frontend/Frontend.cpp
-    1d1249bacae83caec6263e88fdc7fe79e3e2eaf3687ae293c5371c39549a1715)   # esbuild's names, .reg files, getenv
+    4442a73301cb255292f978e7becb09fc1302b5c118c2618728060de59f357299)   # esbuild's names, .reg files, getenv
 kompou_root_source(lint/Lint.cpp                LIB AS_IS)
 kompou_root_source(msi/Schema.cpp               LIB AS_IS)
 kompou_root_source(msi/Tables.cpp               LIB AS_IS)
@@ -75,6 +75,8 @@ kompou_root_source(pkg/Cpio.cpp                 LIB EXPERIMENTAL)
 kompou_root_source(pkg/Distribution.cpp         LIB EXPERIMENTAL)
 kompou_root_source(pkg/Folders.cpp              LIB AS_IS)
 kompou_root_source(pkg/Lower.cpp                LIB EXPERIMENTAL)
+kompou_root_source(pkg/Names.cpp                LIB EXPERIMENTAL)
+kompou_root_source(pkg/Uninstaller.cpp          LIB EXPERIMENTAL)
 kompou_root_source(pkg/Xar.cpp                  LIB EXPERIMENTAL)
 kompou_root_source(dmg/Build.cpp                LIB EXPERIMENTAL)
 kompou_root_source(dmg/DsStore.cpp              LIB EXPERIMENTAL)
@@ -104,6 +106,7 @@ kompou_root_source(cli/BuildCommand.cpp         CLI AS_IS)
 kompou_root_source(cli/InitCommand.cpp          CLI AS_IS)
 kompou_root_source(cli/SignCommand.cpp          CLI AS_IS)
 kompou_root_source(cli/PracticesCommand.cpp     CLI AS_IS)
+kompou_root_source(cli/TargetsCommand.cpp       CLI AS_IS)
 
 # kompou-gui (Phase 6): macOS, and Linux with the rust backend (Porting.cmake). GuiApp.cpp takes
 # common/src/gui/SystemWebView.h first (<os>/common/Gui.cmake).

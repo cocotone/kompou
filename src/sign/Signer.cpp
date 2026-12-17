@@ -7,6 +7,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <set>
 #include <thread>
 
 namespace fs = std::filesystem;
@@ -543,6 +544,48 @@ protected:
     }
 };
 
+/// The main executable of the bundle `dir`, or "".
+std::string mainExecutable(const fs::path& dir) {
+    std::error_code ec;
+    std::vector<std::string> files;
+    for (auto it = fs::directory_iterator(dir / "Contents" / "MacOS", ec); !ec && it != fs::directory_iterator(); it.increment(ec))
+        if (it->is_regular_file(ec)) files.push_back("Contents/MacOS/" + it->path().filename().u8string());
+    std::ifstream plist(dir / "Contents" / "Info.plist", std::ios::binary);
+    std::string text{std::istreambuf_iterator<char>(plist), std::istreambuf_iterator<char>()};
+    auto rel = bundleExecutable(text, files);
+    return rel.empty() ? std::string() : (dir / fs::u8path(rel)).lexically_normal().u8string();
+}
+
+/// The Mach-O files and nested bundles and frameworks inside a bundle, deepest first. Not the main executables: they are
+/// signed with their bundles, and codesign takes one for its bundle, whose other code may not be signed yet.
+std::vector<std::string> insideOut(const std::string& bundle) {
+    std::vector<std::pair<size_t, std::string>> found;
+    std::error_code ec;
+    auto root = fs::u8path(bundle);
+    std::set<std::string> executables = {mainExecutable(root)};
+    for (auto it = fs::recursive_directory_iterator(root, ec); !ec && it != fs::recursive_directory_iterator(); it.increment(ec)) {
+        auto rel = it->path().lexically_relative(root);
+        size_t depth = size_t(std::distance(rel.begin(), rel.end()));
+        if (it->is_symlink(ec)) continue;  // what it points to is signed where it is
+        // The version of a framework ("X.framework/Versions/A") is a bundle too.
+        auto versions = it->path().parent_path();
+        bool framework = versions.filename() == "Versions" && versions.parent_path().extension() == ".framework" &&
+                         fs::is_regular_file(it->path() / "Resources" / "Info.plist", ec);
+        if (it->is_directory(ec) && (framework || fs::is_regular_file(it->path() / "Contents" / "Info.plist", ec))) {
+            found.push_back({depth, it->path().u8string()});
+            // The executable of a framework has the name of the framework.
+            executables.insert(framework ? (it->path() / versions.parent_path().stem()).lexically_normal().u8string() : mainExecutable(it->path()));
+        } else if (it->is_regular_file(ec) && inspectMachO(it->path().u8string()).isMachO) {
+            found.push_back({depth, it->path().u8string()});
+        }
+    }
+    std::stable_sort(found.begin(), found.end(), [](auto& a, auto& b) { return a.first > b.first; });
+    std::vector<std::string> out;
+    for (auto& f : found)
+        if (!executables.count(fs::u8path(f.second).lexically_normal().u8string())) out.push_back(f.second);
+    return out;
+}
+
 class RcodesignSigner : public AppleBase {
 public:
     using AppleBase::AppleBase;
@@ -583,9 +626,17 @@ public:
                 args.insert(args.end(), {"--p12-file", id.file, "--p12-password-file", pw->path()});
             }
             if (ctx.kind != Kind::Pkg && ctx.kind != Kind::Dmg) {
-                // The hardened runtime; --for-notarization also sets it on nested code and checks the certificate.
-                if (c_.notarization.present) args.push_back("--for-notarization");
-                else args.insert(args.end(), {"--code-signature-flags", "runtime"});
+                // The hardened runtime; --for-notarization also sets it on nested code and checks the certificate. Without it,
+                // rcodesign sets it on the bundle only, and on the code in it that is named.
+                if (c_.notarization.present) {
+                    args.push_back("--for-notarization");
+                } else {
+                    args.insert(args.end(), {"--code-signature-flags", "runtime"});
+                    if (ctx.kind == Kind::Bundle)
+                        for (auto& inner : insideOut(file))
+                            args.insert(args.end(), {"--code-signature-flags",
+                                                     fs::u8path(inner).lexically_relative(fs::u8path(file)).generic_u8string() + ":runtime"});
+                }
             }
             if (!withTimestamp(
                     [&](const std::string& url) {
@@ -748,25 +799,6 @@ public:
     }
 
 private:
-    /// The Mach-O files and nested bundles inside a bundle, deepest first.
-    static std::vector<std::string> insideOut(const std::string& bundle) {
-        std::vector<std::pair<size_t, std::string>> found;
-        std::error_code ec;
-        auto root = fs::u8path(bundle);
-        for (auto it = fs::recursive_directory_iterator(root, ec); !ec && it != fs::recursive_directory_iterator(); it.increment(ec)) {
-            auto rel = it->path().lexically_relative(root);
-            size_t depth = size_t(std::distance(rel.begin(), rel.end()));
-            if (it->is_directory(ec) && fs::is_regular_file(it->path() / "Contents" / "Info.plist", ec))
-                found.push_back({depth, it->path().u8string()});
-            else if (it->is_regular_file(ec) && inspectMachO(it->path().u8string()).isMachO)
-                found.push_back({depth, it->path().u8string()});
-        }
-        std::stable_sort(found.begin(), found.end(), [](auto& a, auto& b) { return a.first > b.first; });
-        std::vector<std::string> out;
-        for (auto& f : found) out.push_back(f.second);
-        return out;
-    }
-
     std::string codesign_, productsign_, xcrun_;
 };
 
