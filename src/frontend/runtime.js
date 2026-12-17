@@ -97,12 +97,15 @@
     const directories = {};
     const components = {};
     const dirIds = { "": o.directory };
-    const excludedDirs = [];
-    const inExcludedDir = (rel) => excludedDirs.some((d) => rel.startsWith(d + "/"));
+    const excludedDirs = new Set();
+    const inExcludedDir = (rel) => {
+      for (let i = rel.indexOf("/"); i >= 0; i = rel.indexOf("/", i + 1)) if (excludedDirs.has(rel.slice(0, i))) return true;
+      return false;
+    };
     for (const rel of listing.directories) {
       // An excluded folder takes everything below it along.
       if (inExcludedDir(rel) || exclude.some((g) => g(rel))) {
-        excludedDirs.push(rel);
+        excludedDirs.add(rel);
         continue;
       }
       const parts = rel.split("/");
@@ -131,13 +134,16 @@
     }
     // Folders left without files (everything in them excluded or not included) are dropped.
     const used = new Set(Object.values(components).map((c) => c.directory));
-    for (let changed = true; changed; ) {
-      changed = false;
-      for (const [id, d] of Object.entries(directories))
-        if (!used.has(id) && !Object.values(directories).some((x) => x.parent === id)) {
-          delete directories[id];
-          changed = true;
-        }
+    const subfolders = new Map();
+    for (const d of Object.values(directories)) subfolders.set(d.parent, (subfolders.get(d.parent) || 0) + 1);
+    const unneeded = Object.keys(directories).filter((id) => !used.has(id) && !subfolders.get(id));
+    while (unneeded.length) {
+      const id = unneeded.pop();
+      const parent = directories[id].parent;
+      delete directories[id];
+      // The folder above may have nothing left now.
+      subfolders.set(parent, subfolders.get(parent) - 1);
+      if (Object.hasOwn(directories, parent) && !used.has(parent) && !subfolders.get(parent)) unneeded.push(parent);
     }
     return { directories, components };
   }

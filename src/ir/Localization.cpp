@@ -1,5 +1,6 @@
 #include "ir/Localization.h"
 
+#include "core/Json.h"
 #include "core/Text.h"
 #include "msi/UiStrings.h"
 
@@ -127,7 +128,8 @@ bool resolveCulture(const std::string& requested, const std::string& definitionJ
     }
     int lcid = 1033;
     try {
-        auto v = choc::json::parse(definitionJson);
+        auto root = json::parse(definitionJson);
+        json::View v = root;
         if (v.isObject() && v.hasObjectMember("product")) {
             auto p = v["product"];
             if (p.isObject() && p.hasObjectMember("language")) {
@@ -227,9 +229,9 @@ bool loadStringFile(const std::string& dir, const Culture& c, StringFile& out, D
 bool substituteLoc(std::string& definitionJson, const Culture& c, const StringFile& sf, const std::string& stringsDir,
                    std::vector<LocUse>& uses, Diagnostics& d) {
     if (definitionJson.find(kToken) == std::string::npos) return true;
-    choc::value::Value root;
+    json::Value root;
     try {
-        root = choc::json::parse(definitionJson);
+        root = json::parse(definitionJson);
     } catch (...) {
         return true;  // reported by the definition reader
     }
@@ -272,29 +274,17 @@ bool substituteLoc(std::string& definitionJson, const Culture& c, const StringFi
         }
         return out + s.substr(pos);
     };
-    std::function<choc::value::Value(const choc::value::ValueView&, const std::string&)> walk =
-        [&](const choc::value::ValueView& v, const std::string& path) -> choc::value::Value {
-        if (v.isString()) {
-            std::string s(v.getString());
-            return choc::value::createString(s.find(kToken) == std::string::npos ? s : replace(s, path));
+    std::function<void(json::Value&, const std::string&)> walk = [&](json::Value& v, const std::string& path) {
+        if (auto s = std::get_if<std::string>(&v.data)) {
+            if (s->find(kToken) != std::string::npos) *s = replace(*s, path);
+        } else if (auto object = std::get_if<json::Object>(&v.data)) {
+            for (auto& m : *object) walk(m.value, path + "." + m.name);
+        } else if (auto array = std::get_if<json::Array>(&v.data)) {
+            for (size_t i = 0; i < array->size(); ++i) walk((*array)[i], path + "[" + std::to_string(i) + "]");
         }
-        if (v.isObject()) {
-            auto o = choc::value::createObject(v.getObjectClassName());
-            for (uint32_t i = 0; i < v.size(); ++i) {
-                auto m = v.getObjectMemberAt(i);
-                o.addMember(m.name, walk(m.value, path.empty() ? std::string(m.name) : path + "." + m.name));
-            }
-            return o;
-        }
-        if (v.isArray()) {
-            auto a = choc::value::createEmptyArray();
-            for (uint32_t i = 0; i < v.size(); ++i) a.addArrayElement(walk(v[i], path + "[" + std::to_string(i) + "]"));
-            return a;
-        }
-        return choc::value::Value(v);
     };
-    auto replaced = walk(root, "definition");
-    definitionJson = choc::json::toString(replaced);
+    walk(root, "definition");
+    definitionJson = json::toString(root);
     return ok;
 }
 

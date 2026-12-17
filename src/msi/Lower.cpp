@@ -1372,23 +1372,20 @@ private:
     /// ICE64: every directory this package creates under a per-user profile folder
     /// must be removed explicitly (RemoveFile row with a null FileName).
     void removeProfileFolders() {
+        // The first component that installs into each folder, that puts a shortcut into it, and that is in or below it.
+        std::map<std::string, const ir::Component*> installsInto, shortcutInto, below;
+        for (auto& c : pkg.components) {
+            installsInto.emplace(c.directory, &c);
+            for (auto& s : c.shortcuts) shortcutInto.emplace(s.directory, &c);
+            // Up to the first folder that has a component already: those above it have one too.
+            for (std::string cur = c.directory; userDirs.count(cur) && below.emplace(cur, &c).second;) cur = userDirs[cur]->parent;
+        }
         for (auto& d : pkg.directories) {
             if (!inProfile(d.id) || removedFolders.count(d.id) || d.name == ".") continue;
             // Attach to the first component that installs into, or puts a shortcut into, this folder.
             const ir::Component* owner = nullptr;
-            for (auto& c : pkg.components) {
-                if (c.directory == d.id) { owner = &c; break; }
-                for (auto& s : c.shortcuts)
-                    if (s.directory == d.id && !owner) owner = &c;
-            }
-            if (!owner) {
-                // Also accept a component in a sub-directory.
-                for (auto& c : pkg.components) {
-                    std::string cur = c.directory;
-                    while (userDirs.count(cur) && cur != d.id) cur = userDirs[cur]->parent;
-                    if (cur == d.id) { owner = &c; break; }
-                }
-            }
+            for (auto* owners : {&installsInto, &shortcutInto, &below})  // below: also accept a component in a sub-directory
+                if (auto it = owners->find(d.id); !owner && it != owners->end()) owner = it->second;
             if (!owner) continue;  // nothing is installed there, so the folder is never created
             db.table("RemoveFile").add({{"FileKey", limitId("rmdir." + d.id)}, {"Component_", owner->id},
                                         {"DirProperty", d.id}, {"InstallMode", 2}},

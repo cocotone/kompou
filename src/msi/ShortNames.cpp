@@ -55,7 +55,8 @@ std::string ShortNameScope::candidate(std::string_view longName, int n) const {
 }
 
 std::string ShortNameScope::generate(std::string_view longName) {
-    for (int n = 1; n < 1000000; ++n) {
+    int& n = next_.try_emplace(candidate(longName, 1), 1).first->second;
+    for (; n < 1000000; ++n) {
         auto cand = candidate(longName, n);
         if (used_.insert(cand).second) return cand;
     }

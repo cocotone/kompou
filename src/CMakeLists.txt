@@ -1,6 +1,7 @@
 # kompou_lib: everything except main(), so tests can link it.
 add_library(kompou_lib STATIC
     core/Text.cpp
+    core/Json.cpp
     core/Uuid.cpp
     core/Diagnostics.cpp
     core/Process.cpp
