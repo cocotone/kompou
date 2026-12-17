@@ -673,10 +673,6 @@ Apple ID とアプリ用パスワードのどちらかです。登録した後�
   `w.size() * 2` バイトだけ `memcpy` する。`wchar_t` が 2 バイトであることを前提にしていて、macOS / Linux では
   文字化けする。Frontend.cpp は Phase 4 で置き換えるので、置き換えたファイルで UTF-16LE を正しく読む。ルートでは
   `char16_t` で読んでから変換すれば OS に依らなくなる。
-- （観察）Release でない（assert が有効な）ビルドでは、定義の評価中にホストの関数が `choc::javascript::Error` を
-  投げると（`importRegFile` で .reg が見つからないときなど。ルートの Frontend.cpp も同じ）、QuickJS の
-  `JS_FreeRuntime` の assert（`list_empty(&rt->gc_obj_list)`）で止まる。Release のビルドでは診断（KOMPOU0202）に
-  なる。porting のプリセットの `-debug` で cli.typescript を回すと出る。
 - src/msi/Cabinet.cpp は FDI に渡すフォルダーと FCI の `szCabPath` の末尾に `\` を付ける。互換層の FCI / FDI
   （バックエンド）は、cabinet.dll と同じくこれを名前とつなぐので、`\` を区切りとして受ける必要がある。
   ルートが `fs::path` の区切りを使えば要らなくなる。
@@ -692,3 +688,8 @@ Apple ID とアプリ用パスワードのどちらかです。登録した後�
   Linux（WebKitGTK）は WebView のコンストラクターの中で知らせるので、まだ空のメンバーを参照して落ちた。
   ハンドラーが受け取る `wv` を `bindAll(wv)` と渡すようにした（Phase 6。Windows の振る舞いは変わらない）。
   ユーザーの許可を得た（2026-12-09）。
+- （ルートを直したもの）定義の評価中にホストの関数が `choc::javascript::Error` を投げると（`importRegFile` で .reg が
+  見つからないときなど）、C++ の例外が QuickJS のインタープリターを飛び越え、スタックの値の参照が残った。Release で
+  ない（assert が有効な）ビルドでは `JS_FreeRuntime` の assert（`list_empty(&rt->gc_obj_list)`）で止まる。
+  src/js/QuickJS.cpp がホストの関数の例外を JavaScript の Error に変えるようにした（CA ホストも同じ）。診断
+  （KOMPOU0202）のメッセージには、ほかの JavaScript のエラーと同じくスタックが付く。

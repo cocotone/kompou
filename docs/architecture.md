@@ -271,7 +271,9 @@ so they can be reviewed.
     unit that includes it (the `kompou_quickjs` library shared by the CLI and the host DLL). choc
     also provides the code around the engine:
     - `choc::javascript::Context`: host function registration (`__kompou_host_*` in
-      `src/frontend`, `__s_*` in `cahost`), argument conversion and JavaScript exceptions;
+      `src/frontend`, `__s_*` in `cahost`), argument conversion and JavaScript exceptions.
+      `src/js/QuickJS.cpp` replaces the call of a host function: a C++ exception from one becomes a
+      JavaScript `Error`, because it must not unwind through the interpreter (its values would leak);
     - `choc::value` and `choc::json`: reading the definition JSON (`src/ir/FromJson.cpp`), the
       CustomActionData envelope in the host DLL, and the `--dump-ir` output;
     - `choc::ui::WebView`, `DesktopWindow` and `choc::messageloop`: the window of `kompou-gui.exe`
