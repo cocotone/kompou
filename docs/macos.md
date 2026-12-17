@@ -53,7 +53,7 @@ The option adds the tests of the macOS targets (`macos.*`, `sign.pkg-*`, `sign.d
 
 ```console
 kompou build installer.ts --target pkg      # installer.pkg and "Uninstall installer.pkg" next to installer.ts
-kompou build installer.ts --target dmg      # installer.dmg, with the .pkg inside
+kompou build installer.ts --target dmg      # installer.dmg, with the .pkg inside, and "Uninstall installer.pkg"
 ```
 
 `--target` is `msi` (the default), `pkg` or `dmg`. Without `-o` the output is named after the entry
@@ -140,7 +140,7 @@ Paths are relative to installer.ts, like every path of the definition.
 | `preinstall`, `postinstall` | scripts run before and after the files are installed. The file must be executable (mode 755) |
 | `installLocations` | replaces the path of a [macOS folder](#folders): `{ MacVST3Folder: "/Library/Audio/Plug-Ins/VST3" }`. Keys are MacFolder ids, values absolute paths |
 | `previousFeatures` | the features that only earlier releases had, and what became of them: `{ Presets: ["Sounds"], Legacy: [] }` ([Renamed and removed features](#renamed-and-removed-features)) |
-| `uninstaller` | the [uninstaller](#uninstalling) that `--target pkg` writes next to the package: `false` for none, or `{ script }`, an executable file that runs before the files are deleted |
+| `uninstaller` | the [uninstaller](#uninstalling) that the build writes next to the package or the disk image: `false` for none, or `{ script }`, an executable file that runs before the files are deleted |
 
 ### macos.dmg
 
@@ -355,11 +355,11 @@ into the home folder); `preinstall` before any file is installed, `postinstall` 
 
 macOS does not uninstall a `.pkg` ([uninstall.md](uninstall.md) compares the formats of Windows, macOS and
 Linux). It only keeps a receipt per component package, with its version and the paths it installed. So
-`kompou build --target pkg` writes an uninstaller next to the package:
+`kompou build --target pkg` writes an uninstaller next to the package, and `--target dmg` one next to the disk image:
 
 ```text
 Example Synth.pkg
-Uninstall Example Synth.pkg     "Uninstall " and the name of the package
+Uninstall Example Synth.pkg     "Uninstall " and the name of the package or the disk image
 ```
 
 The uninstaller is a package without files, whose script removes the product. Ship it with the product
@@ -367,6 +367,10 @@ or offer it as a download: the user opens it like any other package, or runs
 `sudo installer -pkg "Uninstall Example Synth.pkg" -target /`
 (`-target CurrentUserHomeDirectory` without `sudo` for `product.scope: "perUser"`). Installer calls what it
 does an installation; the title and the pages of the package say that it uninstalls.
+
+With `product.scope: "perUserOrMachine"` the user chooses the destination, as for the product, and the uninstaller removes
+the product from there. A package cannot choose the destination itself, so the uninstaller says first when the product is in the
+home folder of the user, only or too. When the product is not at the destination but at the other one, it stops with an error.
 
 It reads the receipts on the Mac, not the list of files of the build, so it also removes another release of
 the product (with the same package ids, also one that another tool built), or an installation with some of the
@@ -405,9 +409,6 @@ uninstaller: {
   `~/Library` are the user's: keep them.
 - It also removes the [features of earlier releases](#renamed-and-removed-features) in `macos.pkg.previousFeatures`.
 - `uninstaller: false` writes no uninstaller.
-
-Not supported yet: an uninstaller in the disk image of `--target dmg` (build the `.pkg` too, and ship its
-uninstaller next to the `.dmg`), and one for `product.scope: "perUserOrMachine"`.
 
 An upgrade needs no uninstaller: install the new `.pkg` over the old one, with the same `identifier`. It selects
 [the features that are installed](#features-components-and-files).
@@ -513,7 +514,7 @@ plug-in in three formats, a package for one user, two releases of five products,
   kept. The same for a bundle with a framework, whose links, files and folders must be those of the release.
 - The uninstallers ([tests/macos/ci/uninstall-check.sh](../tests/macos/ci/uninstall-check.sh)), on macOS: what goes
   and what stays (files of the user and of other products, the folders of macOS), daemons and agents, the home
-  folder, symbolic links, the receipts, a script or a deletion that fails, a release that `pkgbuild` built, and a
+  folder, a product for either destination, symbolic links, the receipts, a script or a deletion that fails, a release that `pkgbuild` built, and a
   damaged receipt of another package. `macos.uninstall-script`, a test of the builds for macOS and Linux, runs the
   script of an uninstaller with a stand-in for `pkgutil`
   ([tests/macos/UninstallScript.cmake](../tests/macos/UninstallScript.cmake)).

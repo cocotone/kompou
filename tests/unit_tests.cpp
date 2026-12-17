@@ -960,17 +960,13 @@ TEST(mac_uninstaller_settings) {
     CHECK(with(R"("uninstaller": { "script": "hello.txt" })").ok);
     CHECK(hasCode(with(R"("uninstaller": { "scripts": "x" })").diags, "KOMPOU0102"));
     CHECK(hasCode(with(R"("uninstaller": { "script": "no-such-file" })").diags, "KOMPOU1709"));
-    // Not for a package that can be installed for either yet: an error only when the definition asks for it.
-    const std::string dual = R"(, "scope": "perUserOrMachine")";
-    CHECK(hasCode(with(R"("uninstaller": {})", dual).diags, "KOMPOU1706"));
-    CHECK(with(R"("uninstaller": false)", dual).ok);
-    CHECK(with(R"("version": "1")", dual).ok);
+    CHECK(with(R"("uninstaller": { "script": "hello.txt" })", R"(, "scope": "perUserOrMachine")").ok);
     // postinstall without a script that undoes it: a warning, unless there is no uninstaller.
     CHECK(hasCode(with(R"("postinstall": "hello.txt")").diags, "KOMPOU1713"));
     CHECK(with(R"("postinstall": "hello.txt")").ok);
     CHECK(!hasCode(with(R"("postinstall": "hello.txt", "uninstaller": { "script": "hello.txt" })").diags, "KOMPOU1713"));
     CHECK(!hasCode(with(R"("postinstall": "hello.txt", "uninstaller": false)").diags, "KOMPOU1713"));
-    CHECK(!hasCode(with(R"("postinstall": "hello.txt")", {}, "dmg").diags, "KOMPOU1713"));
+    CHECK(hasCode(with(R"("postinstall": "hello.txt")", {}, "dmg").diags, "KOMPOU1713"));  // it is next to the .dmg
     // The package <identifier>.uninstaller is the uninstaller's.
     auto clash = [](const std::string& uninstaller) {
         return hasCode(macCheck(R"({ "product": { "name": "Unit", "manufacturer": "Kompou tests", "version": "1.0.0",
@@ -1285,6 +1281,20 @@ TEST(pkg_uninstaller) {
     CHECK(!has("Users/Shared/It's/VST3/Unit.vst3"));
     CHECK(!has(""));
     CHECK(pkg::uninstallScript({"com.example.a"}, shared, true).find("\nhook=yes\n") != std::string::npos);
+    CHECK(pkg::distribution(u).find("isFound") == std::string::npos && script.find("\neither=\n") != std::string::npos);
+    {
+        // For the computer or the home folder: it says where the product is.
+        auto either = p;
+        either.product.scope = ir::InstallScope::PerUserOrMachine;
+        auto u2 = pkg::uninstaller(either, pkg::lower(either, layout, d));
+        CHECK(u2.localSystem && u2.currentUserHome);
+        CHECK(u2.packages[0].postinstallData.find("\neither=yes\n") != std::string::npos);
+        auto xml = pkg::distribution(u2);
+        CHECK(xml.find("<installation-check script=\"isFound()\"/>") != std::string::npos);
+        CHECK(xml.find("var ids = [\"com.example.unit.vst3\", \"com.example.unit.presets\"];") != std::string::npos);
+        CHECK(xml.find("Unit & Co is installed in your home folder only.") != std::string::npos);
+        CHECK(xml.find("isNotOlder") == std::string::npos);  // it removes every release
+    }
     // Nothing installed, nothing to uninstall.
     product.packages.clear();
     CHECK(pkg::uninstaller(p, product).packages.empty());

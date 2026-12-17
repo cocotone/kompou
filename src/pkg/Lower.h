@@ -93,6 +93,10 @@ struct Product {
     std::string hostArchitectures;     // "arm64,x86_64"
     std::string minimumSystemVersion;  // "" = any
     std::string newerMessage;          // what the installer says when a newer release is installed, which it then keeps; "" = no check
+    // An uninstaller for either domain: the packages that it removes, and what the installer says before the user chooses the
+    // destination when they are in the home folder only, or for the computer too.
+    std::vector<std::string> removes;
+    std::string inHomeMessage, inBothMessage;
     std::vector<Resource> resources;
     std::vector<ComponentPackage> packages;  // in the order they install
     std::vector<Choice> choices;             // the outline

@@ -32,8 +32,10 @@ namespace kompou::pkg {
 Product uninstaller(const ir::Package& pkg, const Product& product);
 
 /// The shell script that removes the packages `identifiers`. `sharedFolders` (relative to the target, "Library/Fonts")
-/// are never deleted; `hook`: run the script "uninstall" next to it first.
-std::string uninstallScript(const std::vector<std::string>& identifiers, const std::vector<std::string>& sharedFolders, bool hook);
+/// are never deleted; `hook`: run the script "uninstall" next to it first; `either`: fail when they are not at the destination but
+/// in the other domain (for the computer, or in the home folder).
+std::string uninstallScript(const std::vector<std::string>& identifiers, const std::vector<std::string>& sharedFolders, bool hook,
+                            bool either = false);
 
 /// The postinstall of `product` that removes `previous`, the package of a feature of an earlier release. It keeps what the
 /// packages of `product` have, so the payloads must be the final ones: signing adds files to a bundle.

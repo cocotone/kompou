@@ -15,7 +15,7 @@ Each entry says how it is known:
 ## Order
 
 1. Check 5, 6 and 9 in a VM, and Intel (5) on a runner of GitHub.
-2. 17 and 19.
+2. 19.
 3. Check 8, from `main`.
 
 The targets can be called stable after 1 and 3. 18 stays a limitation.
@@ -28,7 +28,6 @@ The targets can be called stable after 1 and 3. 18 stays a limitation.
 | [6](#6-installerapp-with-the-home-folder) | Installer.app with the home folder | unverified | not checked |
 | [8](#8-developer-id-and-notarization-of-a-bundle-with-links) | Developer ID and notarization of a bundle with links | unverified | not checked |
 | [9](#9-deployment-as-root-mdm) | Deployment as root (MDM) | unverified | not checked |
-| [17](#17-uninstallers-for-the-dmg-and-for-peruserormachine) | Uninstallers for the `.dmg` and for `perUserOrMachine` | missing | documented |
 | [18](#18-a-framework-outside-a-bundle-is-not-signed-as-a-whole) | A framework outside a bundle is not signed as a whole | missing | documented |
 | [19](#19-files-of-4-gib-or-more) | Files of 4 GiB or more | missing | documented |
 
@@ -104,11 +103,6 @@ MDM, a script), that may be root's home folder, or empty, so that features in th
 and the defaults are selected. `perMachine` packages do not use it (**read**).
 
 ## Missing
-
-### 17. Uninstallers for the `.dmg` and for `perUserOrMachine`
-
-`--target dmg` writes no uninstaller, and `perUserOrMachine` is refused (`KOMPOU1706`, `uninstaller()` in `Check.cpp`). For
-the second, the uninstaller has to know whether the product is in the home folder, on the computer, or both.
 
 ### 18. A framework outside a bundle is not signed as a whole
 

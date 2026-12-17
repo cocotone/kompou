@@ -202,9 +202,7 @@ private:
 
     void uninstaller() {
         auto& u = pkg_.macos.pkg.uninstaller;
-        if (u.given && u.enabled && pkg_.product.scope == ir::InstallScope::PerUserOrMachine)
-            notYet(u.where, "uninstaller", "an uninstaller of a package for one user or the whole computer");
-        if (!pkg_.macos.pkg.postinstall.empty() && u.script.empty() && makesUninstaller(pkg_, target_))
+        if (!pkg_.macos.pkg.postinstall.empty() && u.script.empty() && u.enabled)
             d_.warning("KOMPOU1713", pkg_.macos.pkg.where + ".postinstall", "the uninstaller does not undo what postinstall does",
                        "Give macos.pkg.uninstaller: { script: \"...\" }, a script that undoes it (one that only exits with 0 when\n"
                        "there is nothing to undo), or uninstaller: false for no uninstaller (docs/macos.md#uninstalling).");
@@ -315,7 +313,7 @@ private:
         std::map<std::string, std::string> packageOf;  // lowercase suffix -> what has it
         if (!pkg_.macos.pkg.preinstall.empty()) packageOf["preinstall"] = "macos.pkg.preinstall";
         if (!pkg_.macos.pkg.postinstall.empty()) packageOf["postinstall"] = "macos.pkg.postinstall";
-        if (makesUninstaller(pkg_, target_)) packageOf["uninstaller"] = "the uninstaller";
+        if (pkg_.macos.pkg.uninstaller.enabled) packageOf["uninstaller"] = "the uninstaller";
         for (auto& f : pkg_.features) {
             std::string suffix = lowercase(f.id);
             auto [it, fresh] = packageOf.emplace(suffix, "feature '" + f.id + "'");
@@ -436,10 +434,6 @@ bool isReverseDnsIdentifier(const std::string& id) {
         start = dot + 1;
     }
     return parts >= 2;
-}
-
-bool makesUninstaller(const ir::Package& pkg, const std::string& target) {
-    return target == "pkg" && pkg.macos.pkg.uninstaller.enabled && pkg.product.scope != ir::InstallScope::PerUserOrMachine;
 }
 
 bool check(const ir::Package& pkg, const std::string& target, Layout& out, Diagnostics& d) {

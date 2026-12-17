@@ -503,8 +503,8 @@ signing job:  kompou sign --stage pkg out/plugin.pkg --signing signing.json
 signing job:  kompou sign --stage pkg "out/Uninstall plugin.pkg" --signing signing.json
 ```
 
-The [uninstaller](macos.md#uninstalling) next to the package is a package of its own: `kompou build --signing`
-signs and notarizes it too, as a second submission, and in separate steps it is signed like the first.
+The [uninstaller](macos.md#uninstalling) next to the package or the disk image is a package of its own: `kompou build
+--signing` signs and notarizes it too, as a second submission, and in separate steps it is signed like the first.
 
 The staging folder has the symbolic links of the bundles. Pass it on as a `.tar`: an artifact of a CI service may have
 the files that they point to instead, and the signature would not hold (`KOMPOU0418`).

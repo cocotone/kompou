@@ -274,7 +274,7 @@ void buildMacos(Evaluated& ev, BuildResult& result, Diagnostics& d, const Log& l
     const std::string packageName = dmg::fileNameFor(ev.pkg.product.name) + ".pkg";
     const std::string pkgOut = diskImage ? (work / "image" / fs::u8path(packageName)).u8string() : out;
     const std::string uninstallerOut =
-        (fs::u8path(out).parent_path() / fs::u8path("Uninstall " + fs::u8path(out).filename().u8string())).u8string();
+        (fs::u8path(out).parent_path() / fs::u8path("Uninstall " + fs::u8path(out).stem().u8string() + ".pkg")).u8string();
     sign::Config config;
     sign::Secrets secrets;
     std::unique_ptr<sign::Signer> signer;
@@ -313,7 +313,7 @@ void buildMacos(Evaluated& ev, BuildResult& result, Diagnostics& d, const Log& l
         if (req.dryRun) {
             log("  " + sign::macPackageStep(req.signingConfig.empty() ? nullptr : &config, diskImage ? packageName : out,
                                             diskImage ? out : std::string()));
-            if (pkg::makesUninstaller(ev.pkg, targetName(req.target)) && !pkg::uninstaller(ev.pkg, product).packages.empty())
+            if (ev.pkg.macos.pkg.uninstaller.enabled && !pkg::uninstaller(ev.pkg, product).packages.empty())
                 log("  " + sign::macPackageStep(req.signingConfig.empty() ? nullptr : &config, uninstallerOut));
             return;
         }
@@ -335,29 +335,27 @@ void buildMacos(Evaluated& ev, BuildResult& result, Diagnostics& d, const Log& l
     if (diskImage) fs::create_directories(fs::u8path(pkgOut).parent_path(), ec);
     if (!pkg::build(product, pkgOut, *time, d)) return;
     std::string built = "(" + std::to_string(product.packages.size()) + " packages, " + std::to_string(layout.files) + " files)";
+    auto finish = [&](const std::string& path) {
+        if (signer) return sign::signMacPackage(path, *signer, config, secrets, d, log);
+        if (staged) log("next: kompou sign --stage pkg \"" + path + "\" --signing <signing.json>");
+        return true;
+    };
+    // The uninstaller next to the package or the disk image (pkg/Uninstaller.h).
+    auto buildUninstaller = [&] {
+        if (!ev.pkg.macos.pkg.uninstaller.enabled) return;
+        auto uninstaller = pkg::uninstaller(ev.pkg, product);
+        if (uninstaller.packages.empty()) return;  // nothing to uninstall
+        if (!pkg::build(uninstaller, uninstallerOut, *time, d)) return;
+        log("built " + uninstallerOut + " (the uninstaller)");
+        finish(uninstallerOut);
+    };
     if (!diskImage) {
         result.built = true;
         result.outputPath = out;
         result.components = layout.components;
         result.files = layout.files;
         log("built " + out + " " + built);
-        auto finish = [&](const std::string& path) {
-            if (signer) return sign::signMacPackage(path, *signer, config, secrets, d, log);
-            if (staged) log("next: kompou sign --stage pkg \"" + path + "\" --signing <signing.json>");
-            return true;
-        };
-        if (!finish(out) || d.hasErrors()) return;
-        // The uninstaller next to it (pkg/Uninstaller.h).
-        if (!pkg::makesUninstaller(ev.pkg, targetName(req.target))) {
-            if (ev.pkg.macos.pkg.uninstaller.enabled)
-                log("no uninstaller: not supported yet for a package that can be installed for one user or the whole computer");
-            return;
-        }
-        auto uninstaller = pkg::uninstaller(ev.pkg, product);
-        if (uninstaller.packages.empty()) return;  // nothing to uninstall
-        if (!pkg::build(uninstaller, uninstallerOut, *time, d)) return;
-        log("built " + uninstallerOut + " (the uninstaller)");
-        finish(uninstallerOut);
+        if (finish(out) && !d.hasErrors()) buildUninstaller();
         return;
     }
 
@@ -380,8 +378,9 @@ void buildMacos(Evaluated& ev, BuildResult& result, Diagnostics& d, const Log& l
     result.components = layout.components;
     result.files = layout.files;
     log("built " + out + " (the volume \"" + image.volumeName + "\" with " + packageName + ")");
-    if (signer) sign::signDiskImage(out, *signer, config, secrets, d, log);
-    else if (staged) log("the package in " + out + " is not signed: build with --signing <signing.json> to sign it and the disk image");
+    if (signer && !sign::signDiskImage(out, *signer, config, secrets, d, log)) return;
+    if (!signer && staged) log("the package in " + out + " is not signed: build with --signing <signing.json> to sign it and the disk image");
+    if (!d.hasErrors()) buildUninstaller();
 }
 #endif
 

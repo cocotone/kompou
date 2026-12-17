@@ -25,7 +25,7 @@
 #   uninstall-a.pkg, uninstall-b.pkg
 #                 tests/macos/uninstall.ts: two products with a file in common, one with an app, a daemon and two agents
 #   Uninstall <name>.pkg
-#                 the uninstaller that kompou writes next to each .pkg
+#                 the uninstaller that kompou writes next to each .pkg and .dmg
 #   keys.dmg      keys.pkg in a disk image, with a picture in the Finder window
 #   plugin.dmg    plugin.pkg in a disk image, no picture
 set -eu

@@ -151,6 +151,30 @@ std::string versionScript(const Product& p, const std::set<std::string>& receipt
            "}\n";
 }
 
+/// The script of the check before an uninstaller for either domain, isFound(): it says where the product is, when that is not
+/// only for the computer, the destination that Installer offers first. A script cannot choose the destination.
+std::string foundScript(const Product& p) {
+    std::string ids;
+    for (auto& id : p.removes) ids += (ids.empty() ? "\"" : ", \"") + id + "\"";
+    return "function isFound() {\n"
+           "    var ids = [" + ids + "];\n"
+           "    var computer = false, home = false;\n"
+           "    try {\n"
+           "        for (var i = 0; i < ids.length; i++) {\n"
+           "            computer = computer || system.files.fileExistsAtPath(\"/private/var/db/receipts/\" + ids[i] + \".bom\");\n"
+           "            home = home || system.files.fileExistsAtPath(system.env.HOME + \"/Library/Receipts/\" + ids[i] + \".bom\");\n"
+           "        }\n"
+           "    } catch (e) {\n"
+           "        system.log(\"isFound: \" + e);\n"
+           "    }\n"
+           "    if (!home) return true;\n"
+           "    my.result.type = \"Warn\";\n"
+           "    my.result.title = " + jsString(p.title) + ";\n"
+           "    my.result.message = computer ? " + jsString(p.inBothMessage) + " : " + jsString(p.inHomeMessage) + ";\n"
+           "    return false;\n"
+           "}\n";
+}
+
 } // namespace
 
 std::string packageInfo(const Product& p, const ComponentPackage& c) {
@@ -211,6 +235,7 @@ std::string distribution(const Product& p) {
          "\" enable_localSystem=\"" + boolText(p.localSystem) + "\"/>\n";
     const bool checksVersion = !p.newerMessage.empty() && !receipts.empty();
     if (checksVersion) x += "    <installation-check script=\"isNotOlder()\"/>\n";
+    if (!p.removes.empty()) x += "    <installation-check script=\"isFound()\"/>\n";
     if (!p.minimumSystemVersion.empty())
         x += "    <volume-check>\n        <allowed-os-versions>\n            <os-version min=\"" + esc(p.minimumSystemVersion) +
              "\"/>\n        </allowed-os-versions>\n    </volume-check>\n";
@@ -220,8 +245,9 @@ std::string distribution(const Product& p) {
         x += "/>\n";
     }
 
-    if (script || checksVersion)
+    if (script || checksVersion || !p.removes.empty())
         x += "    <script><![CDATA[\n" + (checksVersion ? versionScript(p, receipts) : std::string()) +
+             (p.removes.empty() ? std::string() : foundScript(p)) +
              (script ? choicesScript(installable, p.localSystem, p.currentUserHome, leftOut) : std::string()) + "]]></script>\n";
     x += "    <choices-outline>\n";
     std::function<void(const Choice&, int)> line = [&](const Choice& c, int depth) {

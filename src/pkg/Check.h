@@ -31,10 +31,6 @@ struct Layout {
 /// are errors.
 bool check(const ir::Package& pkg, const std::string& target, Layout& out, Diagnostics& d);
 
-/// True when the build writes an uninstaller next to the package (macos.pkg.uninstaller, on by default): `--target pkg`
-/// for the whole computer or for one user. Not yet in a disk image, nor for a package that can be installed for either.
-bool makesUninstaller(const ir::Package& pkg, const std::string& target);
-
 /// True for "com.example.app": two or more parts of letters, digits and "-", separated by ".".
 bool isReverseDnsIdentifier(const std::string& id);
 

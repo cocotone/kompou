@@ -73,7 +73,7 @@ std::string shellLines(const std::vector<std::string>& lines) {
     return out + "'";
 }
 
-// After the header, which sets `name`, `failed`, `ids`, `shared`, `kept` and `hook`.
+// After the header, which sets `name`, `failed`, `ids`, `shared`, `kept`, `hook` and `either`.
 const char* const kScript = R"SH(
 target=${2%/}
 volume=${2:-/}
@@ -141,6 +141,13 @@ while IFS= read -r id; do
   cat "$work/receipt" >> "$work/paths"
 done < "$work/ids"
 if [ ! -s "$work/installed" ]; then
+  if [ -n "$either" ]; then
+    # The other destination: the user may have chosen the wrong one.
+    if [ -n "$target" ]; then other=/; else other=${HOME:-/}; fi
+    while IFS= read -r id; do
+      if pkgutil --volume "$other" --pkg-info "$id" > /dev/null 2>&1; then fail "not installed in $volume, but in $other: choose that destination"; fi
+    done < "$work/ids"
+  fi
   log "not installed: nothing to remove"
   exit 0
 fi
@@ -230,9 +237,10 @@ done < "$work/installed"
 exit 0
 )SH";
 
-/// `failed`: the exit code when a step fails. `kept`: paths, relative to the target, that stay.
+/// `failed`: the exit code when a step fails. `kept`: paths, relative to the target, that stay. `either`: the packages can be
+/// for the computer or in the home folder, and it is an error when they are only where the script does not run.
 std::string script(const char* what, const char* name, int failed, const std::vector<std::string>& identifiers,
-                   const std::vector<std::string>& shared, const std::vector<std::string>& kept, bool hook) {
+                   const std::vector<std::string>& shared, const std::vector<std::string>& kept, bool hook, bool either = false) {
     std::string s = std::string("#!/bin/sh\n") + what +
                     "# $2 is the folder that the packages were installed into: / or the home folder of the user.\n"
                     "export LC_ALL=C PATH=/usr/bin:/bin:/usr/sbin:/sbin\n"
@@ -243,7 +251,8 @@ std::string script(const char* what, const char* name, int failed, const std::ve
                     "shared=" + shellLines(shared) + "\n"
                     "# What this release has installed already, which stays.\n"
                     "kept=" + shellLines(kept) + "\n"
-                    "hook=" + (hook ? "yes" : "") + "\n" + kScript;
+                    "hook=" + (hook ? "yes" : "") + "\n"
+                    "either=" + (either ? "yes" : "") + "\n" + kScript;
     s.erase(std::remove(s.begin(), s.end(), '\r'), s.end());
     return s;
 }
@@ -284,9 +293,9 @@ std::vector<std::string> sharedFolders(const std::vector<std::pair<std::string, 
     return {out.begin(), out.end()};
 }
 
-std::string uninstallScript(const std::vector<std::string>& identifiers, const std::vector<std::string>& shared, bool hook) {
+std::string uninstallScript(const std::vector<std::string>& identifiers, const std::vector<std::string>& shared, bool hook, bool either) {
     return script("# Removes what the packages below installed. Written by Kompou (docs/macos.md#uninstalling).\n", "uninstall", 1,
-                  identifiers, shared, {}, hook);
+                  identifiers, shared, {}, hook, either);
 }
 
 std::string previousScript(const Product& product, const std::string& previous) {
@@ -334,11 +343,21 @@ Product uninstaller(const ir::Package& pkg, const Product& product) {
     conclusion.name = "conclusion.html";
     conclusion.data = ja ? page("ja", name + " をアンインストールしました。") : page("en", name + " was uninstalled.");
     u.resources = {welcome, conclusion};
+    if (u.localSystem && u.currentUserHome) {
+        u.removes = identifiers;
+        u.inHomeMessage = ja ? product.title + " は、あなたのホームフォルダにだけインストールされています。インストール先でホームフォルダを選んでください。"
+                             : product.title + " is installed in your home folder only. Choose your home folder as the destination.";
+        u.inBothMessage = ja ? product.title + " は、このコンピュータのすべてのユーザ用と、あなたのホームフォルダの両方にインストールされています。"
+                                               "選んだインストール先から削除します。もう一方を削除するには、もう一度実行してください。"
+                             : product.title + " is installed for all users of this computer and in your home folder. It is removed from the "
+                                               "destination that you choose. Run this again to remove the other one.";
+    }
 
     ComponentPackage c;
     c.identifier = u.identifier;
     c.fileName = "uninstaller.pkg";
-    c.postinstallData = uninstallScript(identifiers, sharedFolders(mac.installLocations), !mac.uninstaller.script.empty());
+    c.postinstallData = uninstallScript(identifiers, sharedFolders(mac.installLocations), !mac.uninstaller.script.empty(),
+                                        u.localSystem && u.currentUserHome);
     c.uninstallHook = mac.uninstaller.script;
     Choice choice;
     choice.id = c.identifier;

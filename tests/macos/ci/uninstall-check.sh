@@ -198,4 +198,29 @@ expect_gone "$home_folder"
 expect_there "$HOME/Library/Application Support"
 expect_no_receipts peruser --volume "$HOME"
 
+# For the computer or the home folder: the uninstaller says where the product is, and removes it from the destination only.
+echo "== features: a package for the computer or the home folder"
+features="$support/Kompou Features"
+home_features="$HOME$features"
+install_home() { installer -pkg "$pkgs/$1.pkg" -target CurrentUserHomeDirectory || fail "$1.pkg does not install into the home folder"; }
+install_home features-1.1 > /dev/null
+expect_there "$home_features/Host.txt"
+if out=$(sudo installer -pkg "$pkgs/Uninstall features-1.1.pkg" -target / 2>&1); then fail "nothing was removed for the computer, without an error"; fi
+echo "$out"
+echo "$out" | grep -q 'is installed in your home folder only' || fail "the uninstaller does not say where the product is"
+expect_there "$home_features/Host.txt"
+install features-1.1
+out=$(install_home "Uninstall features-1.1" 2>&1)
+echo "$out"
+echo "$out" | grep -q 'for all users of this computer and in your home folder' || fail "the uninstaller does not say that the product is in both"
+expect_gone "$home_features"
+expect_no_receipts features --volume "$HOME"
+expect_there "$features/Host.txt"
+out=$(sudo installer -pkg "$pkgs/Uninstall features-1.1.pkg" -target / 2>&1)
+echo "$out"
+if echo "$out" | grep -q 'Warning'; then fail "a warning about a product that is for the computer only"; fi
+expect_gone "$features"
+expect_no_receipts features
+uninstall features-1.1
+
 echo "the uninstallers in $pkgs work as expected"

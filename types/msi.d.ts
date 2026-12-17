@@ -1061,7 +1061,7 @@ declare module "kompou" {
      */
     previousFeatures?: { [id: string]: F[] };
     /**
-     * The uninstaller that `--target pkg` writes next to the package, "Uninstall <package>.pkg": a package that
+     * The uninstaller that the build writes next to the package or the disk image, "Uninstall <name>.pkg": a package that
      * removes what this one installed (docs/macos.md#uninstalling). Default: written. `false`: not written.
      */
     uninstaller?: false | MacUninstallerSpec;

@@ -45,6 +45,11 @@ if(NOT _koly STREQUAL "6b6f6c79")
   message(FATAL_ERROR "the disk image does not end with the koly trailer (${_koly})")
 endif()
 run("kompou build --target pkg" "${KOMPOU}" build "${ENTRY}" --target pkg -o "${WORK}/alone.pkg")
+# The uninstaller next to the disk image is the one next to the package.
+execute_process(COMMAND "${CMAKE_COMMAND}" -E compare_files "${WORK}/Uninstall 1.pkg" "${WORK}/Uninstall alone.pkg" RESULT_VARIABLE _same)
+if(NOT _same EQUAL 0)
+  message(FATAL_ERROR "the uninstaller next to the disk image is missing, or not the one next to the package")
+endif()
 
 if(NOT SEVENZIP)
   message(STATUS "no 7-Zip: the disk image was not read back")
