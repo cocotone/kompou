@@ -90,10 +90,10 @@ endif()
 
 if(CHECKS STREQUAL "keys")
   expect("${_uninstaller}" "-rwxr-xr-x +[^\n]* \\./uninstall\n" "the Scripts of the uninstaller")
-  expect("${_script}" "\nids='com.example.kompou.keys.main\ncom.example.kompou.keys.extras'\n" "the script of the uninstaller")
+  expect("${_script}" "\nids='com.example.kompou.keys.main\ncom.example.kompou.keys.extras\ncom.example.kompou.keys.docs'\n" "the script of the uninstaller")
   expect("${_script}" "\nhook=yes\n" "the script of the uninstaller")
   foreach(_entry Distribution Resources/welcome.txt Resources/license.txt Main.pkg/Bom Main.pkg/Payload Main.pkg/PackageInfo
-                 preinstall.pkg/Scripts postinstall.pkg/Scripts)
+                 preinstall.pkg/Scripts Extras-previous.pkg/Scripts Docs-previous.pkg/Scripts postinstall.pkg/Scripts)
     expect("${_toc}" " ${_entry}\n" "the product archive")
   endforeach()
   expect("${_distribution}" "<pkg-ref id=\"com.example.kompou.keys.main\" version=\"1.2.3\"[^>]*>#Main.pkg</pkg-ref>" "Distribution")
@@ -104,6 +104,13 @@ if(CHECKS STREQUAL "keys")
   expect("${_payload}" "-rw-r--r-- +[^\n]* \\./Library/Application Support/Keys macOS/hello.txt\n" "the Payload")
   list_archive("${WORK}/x/preinstall.pkg/Scripts" _scripts)
   expect("${_scripts}" "-rwxr-xr-x +[^\n]* \\./preinstall\n" "the Scripts")
+  # The features of earlier releases: a package with a script and no files for each, which leaves no receipt.
+  list_archive("${WORK}/x/Docs-previous.pkg/Scripts" _scripts)
+  expect("${_scripts}" "-rwxr-xr-x +[^\n]* \\./postinstall\n" "the Scripts of Docs-previous.pkg")
+  if(EXISTS "${WORK}/x/Docs-previous.pkg/Payload")
+    message(FATAL_ERROR "Docs-previous.pkg has a Payload: macOS would keep a receipt of it")
+  endif()
+  expect("${_distribution}" " selected=\"allSelected\\(\\[&apos;com.example.kompou.keys.main&apos;\\]\\)\"" "Distribution")
 elseif(CHECKS STREQUAL "plugin")
   # A package and a choice per format; CLAP is not selected (level 2) unless it is installed. The uninstaller removes any
   # of them.

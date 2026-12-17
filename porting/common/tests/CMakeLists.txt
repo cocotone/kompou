@@ -144,7 +144,7 @@ if(_esbuild)
             COMMAND kompou build "${KOMPOU_ROOT}/tests/integration/keys-macos.ts" --target pkg --esbuild "${_esbuild}"
                     -o "${CMAKE_CURRENT_BINARY_DIR}/keys-macos.pkg")
         set_tests_properties(macos.keys-pkg PROPERTIES
-            PASS_REGULAR_EXPRESSION "built [^\n]*keys-macos\\.pkg \\(3 packages, 1 files\\)"
+            PASS_REGULAR_EXPRESSION "built [^\n]*keys-macos\\.pkg \\(5 packages, 1 files\\)"
             FAIL_REGULAR_EXPRESSION "(error|warning) KOMPOU")
         add_test(NAME macos.keys-dmg
             COMMAND kompou build "${KOMPOU_ROOT}/tests/integration/keys-macos.ts" --target=dmg --esbuild "${_esbuild}"

@@ -81,17 +81,19 @@ fn run(pkg_path: &str, out: &Path) -> Result<(), Box<dyn Error>> {
         _ => (xml, String::new()),
     };
     // It also wants true or false for start_selected and selected, which are JavaScript expressions:
-    // startSelected(<by default>) and selectedWith([<ids>]), functions in the <script> of the Distribution. The first is
-    // read here as what it is by default, the second is left out.
+    // startSelected(<by default>), selectedWith([<ids>]) and allSelected([<ids>]), functions in the <script> of the
+    // Distribution. The first is read here as what it is by default, the others are left out.
     let mut plain = xml.replace("\"startSelected(true)\"", "\"true\"").replace("\"startSelected(false)\"", "\"false\"");
-    for function in ["startSelected", "selectedWith"] {
+    for function in ["startSelected", "selectedWith", "allSelected"] {
         if xml.contains(&format!("=\"{function}(")) && !xml.contains(&format!("function {function}(")) {
             return Err(format!("a choice calls {function}, which the Distribution does not have").into());
         }
     }
-    while let Some(start) = plain.find(" selected=\"selectedWith([") {
-        let end = plain[start..].find("])\"").ok_or("a selectedWith without an end")?;
-        plain.replace_range(start..start + end + 3, "");
+    for function in ["selectedWith", "allSelected"] {
+        while let Some(start) = plain.find(&format!(" selected=\"{function}([")) {
+            let end = plain[start..].find("])\"").ok_or_else(|| format!("{function} without an end"))?;
+            plain.replace_range(start..start + end + 3, "");
+        }
     }
     let dist = Distribution::from_xml(&plain)?;
     fs::write(out.join("Distribution.txt"), format!("{dist:#?}\n{volume_check}\n"))?;
