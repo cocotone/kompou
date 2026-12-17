@@ -1,5 +1,6 @@
 #include "pipeline/BuildPipeline.h"
 
+#include "core/Json.h"
 #include "core/Process.h"
 #include "core/Text.h"
 #include "frontend/Frontend.h"
@@ -213,7 +214,7 @@ bool evaluate(const BuildRequest& request, Diagnostics& d, const Log& log, Build
     if (!req.dumpIrPath.empty()) {
         std::string text = defJson;
         try {
-            text = choc::json::toString(choc::json::parse(defJson), true) + "\n";
+            text = json::toString(json::parse(defJson), true) + "\n";
         } catch (...) {
         }
         if (!writeText(req.dumpIrPath, text)) {

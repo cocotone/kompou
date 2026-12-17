@@ -44,7 +44,7 @@ ir::Package ──▶ pkg::check (macOS folders, features → packages) ──�
 
 | Directory | Contents |
 | --------- | -------- |
-| `src/core` | UTF-8/UTF-16 text, UUID v5/v4 (BCrypt SHA-1), diagnostics, process spawning |
+| `src/core` | UTF-8/UTF-16 text, the JSON tree of a definition, UUID v5/v4 (BCrypt SHA-1), diagnostics, process spawning |
 | `src/frontend` | esbuild invocation, QuickJS evaluation, `runtime.js` (the `"kompou"` module) |
 | `src/ir` | the product model (`Model.h`) and JSON → model conversion with key checking |
 | `src/lint` | custom action lint rules |
@@ -274,8 +274,11 @@ so they can be reviewed.
       `src/frontend`, `__s_*` in `cahost`), argument conversion and JavaScript exceptions.
       `src/js/QuickJS.cpp` replaces the call of a host function: a C++ exception from one becomes a
       JavaScript `Error`, because it must not unwind through the interpreter (its values would leak);
-    - `choc::value` and `choc::json`: reading the definition JSON (`src/ir/FromJson.cpp`), the
-      CustomActionData envelope in the host DLL, and the `--dump-ir` output;
+    - `choc::value` and `choc::json`: the CustomActionData envelope in the host DLL, strings files,
+      `signing.json` and other small documents. The definition has a tree of its own
+      (`src/core/Json.h`), which reads and writes the same JSON with the same errors: a
+      `choc::value` object finds each member by going through those before it, which took minutes
+      for a definition with 300,000 components;
     - `choc::ui::WebView`, `DesktopWindow` and `choc::messageloop`: the window of `kompou-gui.exe`
       (see below).
 

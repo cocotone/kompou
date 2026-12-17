@@ -1,5 +1,6 @@
 #include "ir/FromJson.h"
 
+#include "core/Json.h"
 #include "core/Text.h"
 #include "core/Uuid.h"
 
@@ -10,7 +11,7 @@
 #include <set>
 
 namespace fs = std::filesystem;
-using choc::value::ValueView;
+using ValueView = kompou::json::View;
 
 namespace kompou::ir {
 
@@ -1290,10 +1291,10 @@ private:
 
 } // namespace
 
-bool packageFromJson(const std::string& json, const std::string& baseDir, Package& out, Diagnostics& diags) {
-    choc::value::Value root;
+bool packageFromJson(const std::string& definitionJson, const std::string& baseDir, Package& out, Diagnostics& diags) {
+    json::Value root;
     try {
-        root = choc::json::parse(json);
+        root = json::parse(definitionJson);
     } catch (const choc::json::ParseError& e) {
         diags.error("KOMPOU0100", "definition", std::string("invalid JSON: ") + e.what(),
                     "The definition must evaluate to a plain object (defineProduct({...})).");
@@ -1305,7 +1306,7 @@ bool packageFromJson(const std::string& json, const std::string& baseDir, Packag
     }
     out.baseDir = baseDir;
     Parser p(baseDir, out, diags);
-    p.parse(root.getView());
+    p.parse(root);
     return !diags.hasErrors();
 }
 

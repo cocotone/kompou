@@ -1,0 +1,147 @@
+diff --git a/src/internal/stringpool.rs b/src/internal/stringpool.rs
+index ce318f2..9075340 100644
+--- a/src/internal/stringpool.rs
++++ b/src/internal/stringpool.rs
+@@ -1,5 +1,6 @@
+ use crate::internal::codepage::CodePage;
+ use byteorder::{LittleEndian, ReadBytesExt, WriteBytesExt};
++use std::collections::{BTreeSet, HashMap};
+ use std::io::{self, Read, Write};
+ 
+ // ========================================================================= //
+@@ -126,6 +127,7 @@ impl StringPoolBuilder {
+         }
+         Ok(StringPool {
+             codepage: self.codepage,
++            index: Index::new(&strings),
+             strings,
+             long_string_refs: self.long_string_refs,
+             is_modified: false,
+@@ -135,10 +137,36 @@ impl StringPoolBuilder {
+ 
+ // ========================================================================= //
+ 
++/// Where each string of the pool is, so that adding one does not go through
++/// all of them.
++#[derive(Default)]
++struct Index {
++    /// The entries of a string; more than one when the refcount of the first
++    /// one is at its maximum.
++    used: HashMap<String, BTreeSet<usize>>,
++    /// The entries with a refcount of zero.
++    free: BTreeSet<usize>,
++}
++
++impl Index {
++    fn new(strings: &[(String, u16)]) -> Self {
++        let mut index = Self::default();
++        for (i, (string, refcount)) in strings.iter().enumerate() {
++            if *refcount == 0 {
++                index.free.insert(i);
++            } else {
++                index.used.entry(string.clone()).or_default().insert(i);
++            }
++        }
++        index
++    }
++}
++
+ /// The string pool for an MSI package.
+ pub struct StringPool {
+     codepage: CodePage,
+     strings: Vec<(String, u16)>,
++    index: Index,
+     long_string_refs: bool,
+     is_modified: bool,
+ }
+@@ -149,6 +177,7 @@ impl StringPool {
+         Self {
+             codepage,
+             strings: Vec::new(),
++            index: Index::default(),
+             long_string_refs: false,
+             is_modified: true,
+         }
+@@ -207,28 +236,20 @@ impl StringPool {
+     /// already in the pool, and returns the index of the string in the pool.
+     pub fn incref(&mut self, string: String) -> StringRef {
+         self.is_modified = true;
+-        // TODO: change the internal representation of StringPool to make this
+-        // more efficient.
+         // Look for the string itself before reusing a free slot: a free slot
+         // in front of the existing entry would otherwise put the same string
+         // in the pool twice, and Windows Installer compares strings by index.
+-        let mut free = None;
+-        for (index, &mut (ref mut st, ref mut refcount)) in
+-            self.strings.iter_mut().enumerate()
+-        {
+-            if *refcount == 0 {
+-                debug_assert_eq!(st, "");
+-                if free.is_none() {
+-                    free = Some(index);
++        if let Some(entries) = self.index.used.get(&string) {
++            for &index in entries {
++                let refcount = &mut self.strings[index].1;
++                if *refcount < MAX_REFCOUNT {
++                    *refcount += 1;
++                    return StringRef((index + 1) as i32);
+                 }
+-                continue;
+-            }
+-            if *st == string && *refcount < MAX_REFCOUNT {
+-                *refcount += 1;
+-                return StringRef((index + 1) as i32);
+             }
+         }
+-        if let Some(index) = free {
++        if let Some(index) = self.index.free.pop_first() {
++            self.index.used.entry(string.clone()).or_default().insert(index);
+             self.strings[index] = (string, 1);
+             return StringRef((index + 1) as i32);
+         }
+@@ -243,6 +264,8 @@ impl StringPool {
+         if self.strings.len() >= MAX_STRING_REF as usize {
+             panic!("Too many distinct strings in string pool");
+         }
++        let index = self.strings.len();
++        self.index.used.entry(string.clone()).or_default().insert(index);
+         self.strings.push((string, 1));
+         StringRef(self.strings.len() as i32)
+     }
+@@ -264,6 +287,13 @@ impl StringPool {
+         self.is_modified = true;
+         *refcount -= 1;
+         if *refcount == 0 {
++            if let Some(entries) = self.index.used.get_mut(string.as_str()) {
++                entries.remove(&index);
++                if entries.is_empty() {
++                    self.index.used.remove(string.as_str());
++                }
++            }
++            self.index.free.insert(index);
+             string.clear();
+         }
+     }
+@@ -373,6 +403,22 @@ mod tests {
+         assert_eq!(string_pool.refcount(StringRef(2)), 1);
+     }
+ 
++    #[test]
++    fn free_entries_are_reused_in_order() {
++        let mut string_pool = StringPool::new(CodePage::default());
++        for string in ["A", "B", "C", "D"] {
++            string_pool.incref(string.to_string());
++        }
++        string_pool.decref(StringRef(3));
++        string_pool.decref(StringRef(1));
++        // A string that is in the pool keeps its entry.
++        assert_eq!(string_pool.incref("D".to_string()), StringRef(4));
++        assert_eq!(string_pool.incref("E".to_string()), StringRef(1));
++        assert_eq!(string_pool.incref("A".to_string()), StringRef(3));
++        assert_eq!(string_pool.incref("C".to_string()), StringRef(5));
++        assert_eq!(string_pool.get(StringRef(1)), "E");
++    }
++
+     #[test]
+     fn build_string_pool() {
+         let pool: &[u8] = b"\xe9\xfd\x00\x00\x03\x00\x02\x00\x04\x00\x07\x00";

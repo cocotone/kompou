@@ -6,6 +6,7 @@
 // ShortNameScope per directory.
 #pragma once
 
+#include <map>
 #include <set>
 #include <string>
 #include <string_view>
@@ -35,6 +36,8 @@ private:
     std::string candidate(std::string_view longName, int n) const;
     std::string generate(std::string_view longName);
     std::set<std::string> used_;  // uppercase
+    // The first N of generate() that can be free, by the candidate with N = 1: those before it are taken.
+    std::map<std::string, int> next_;
 };
 
 } // namespace kompou::msi

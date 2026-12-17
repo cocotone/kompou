@@ -3,6 +3,8 @@
 #include "core/Text.h"
 
 #include <set>
+#include <string_view>
+#include <unordered_set>
 
 namespace kompou::msi {
 
@@ -137,6 +139,13 @@ bool Database::validate(Diagnostics& diags) const {
 
     // Foreign keys from _Validation (KeyTable / KeyColumn). Only checks single-table refs
     // whose target table is present; the ICE validation covers the rest.
+    std::map<const Table*, std::unordered_set<std::string_view>> keysOf;  // the first column, as in findByKey()
+    for (auto& [name, t] : tables)
+        for (auto& col : t.def.columns)
+            if (auto target = tables.find(col.vKeyTable); target != tables.end()) keysOf[&target->second];
+    for (auto& [t, keys] : keysOf)
+        for (auto& row : t->rows)
+            if (auto s = std::get_if<std::string>(&row[0])) keys.insert(*s);
     for (auto& [name, t] : tables) {
         for (size_t ci = 0; ci < t.def.columns.size(); ++ci) {
             auto& col = t.def.columns[ci];
@@ -148,7 +157,7 @@ bool Database::validate(Diagnostics& diags) const {
                 if (!s || s->empty()) continue;
                 if (col.vKeyTable == name && col.name.find("Parent") != std::string::npos && *s == cellToString(t.rows[ri][0]))
                     continue;  // self-reference (e.g. TARGETDIR)
-                bool found = target != tables.end() && target->second.findByKey(*s) != nullptr;
+                bool found = target != tables.end() && keysOf[&target->second].count(*s) != 0;
                 if (!found) {
                     std::string where = t.rowOrigins[ri].empty() ? "table " + name : t.rowOrigins[ri];
                     diags.error("KOMPOU2007", where,

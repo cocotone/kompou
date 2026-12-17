@@ -1,6 +1,7 @@
 // Unit tests for the middle layer: GUIDs, short names, sequences, definition
 // parsing and lowering. A tiny self-contained harness keeps the dependency list
 // at choc + QuickJS.
+#include "core/Json.h"
 #include "core/Process.h"
 #include "core/Text.h"
 #include "core/Uuid.h"
@@ -29,6 +30,8 @@
 #include "pkg/Uninstaller.h"
 #include "pkg/Xar.h"
 #endif
+
+#include <choc/text/choc_JSON.h>
 
 #include <cstdio>
 #include <cstdlib>
@@ -232,6 +235,36 @@ TEST(utf8_roundtrip) {
 }
 
 // ---------------------------------------------------------------------------
+// JSON (src/core/Json.h)
+
+// The definition is read by kompou::json: what it reads, writes and reports is what choc::json does.
+TEST(json_agrees_with_choc) {
+    auto describe = [](auto&& parseAndWrite) {
+        try {
+            return parseAndWrite();
+        } catch (const choc::json::ParseError& e) {
+            return std::to_string(e.lineAndColumn.line) + ":" + std::to_string(e.lineAndColumn.column) + " " + e.what();
+        } catch (const std::exception& e) {
+            return std::string("error: ") + e.what();
+        }
+    };
+    std::string large = "{";  // enough names for the index of names
+    for (int i = 0; i < 40; ++i) large += (i ? ",\"k" : "\"k") + std::to_string(i) + "\": " + std::to_string(i);
+    const std::string texts[] = {
+        "", " ", "5", "{}", "[]", "[[], {}, [[]]]", "{} ignored", "{ \"a\": [1, -2, 0.1, 1e5, 1e-7, -0, -0.0, null, true, false] }",
+        "[9223372036854775807, 9223372036854775808, 1e400]", R"(["\u00e9\ud83d\ude00 \" \\ \/ \n\t\b\f\r\a \x"])", "[\"\xE6\x97\xA5\x01\"]",
+        "{\n  \"a\": { \"b\": [] },\n  \"c\": \"\"\n}", large + "}",
+        // Errors
+        "{", "[", "[1", "[1,]", "[1 2]", "{ \"a\" 1 }", "{ a: 1 }", "{ \"\": 1 }", "{\n \"a\": nul }", "[1.5.2]", "[1e+5]", "[-]", "[\"a", "[\"\\",
+        "[\"\\u12g4\"]", "[\"\\ud800\"]", "[\"\\ud800\\u0041\"]", "[\"\\u0000\"]", "[\"\xFF\"]", "{ \"a\": 1, \"a\": 2 }",
+        "{ \"a\": 1, \"a\": }", large + ", \"k7\": 1}", large + ", \"k40\": 1, \"k40\": 1}"};
+    for (auto& text : texts)
+        for (bool lines : {false, true})
+            CHECK_EQ(describe([&] { return json::toString(json::parse(text), lines); }),
+                     describe([&] { return choc::json::toString(choc::json::parse(text), lines); }));
+}
+
+// ---------------------------------------------------------------------------
 // Short names
 
 TEST(short_names_valid) {
@@ -262,6 +295,23 @@ TEST(short_names_unique_per_scope) {
     // A long name that is already 8.3 but taken gets a generated short name.
     auto again = scope.makeFilename("APP.EXE");
     CHECK(again.find('|') != std::string::npos);
+}
+
+TEST(short_names_take_the_first_free_number) {
+    msi::ShortNameScope scope;
+    auto shortOf = [&](const std::string& name) {
+        auto s = scope.makeFilename(name);
+        return s.substr(0, s.find('|'));
+    };
+    CHECK_EQ(shortOf("picture 1.jpeg"), std::string("PICTUR~1.JPE"));
+    scope.makeFilename("cover.jpeg", "pictur~3.jpe");  // given in the definition
+    CHECK_EQ(shortOf("picture 2.jpeg"), std::string("PICTUR~2.JPE"));
+    CHECK_EQ(shortOf("picture 3.jpeg"), std::string("PICTUR~4.JPE"));
+    CHECK_EQ(shortOf("picture 3.text"), std::string("PICTUR~1.TEX"));
+    for (int i = 5; i < 10; ++i) shortOf("picture.jpeg");
+    // Two digits leave one character less for the name, which other names can share.
+    CHECK_EQ(shortOf("pictu.jpeg"), std::string("PICTU~1.JPE"));
+    CHECK_EQ(shortOf("picture.jpeg"), std::string("PICTU~10.JPE"));
 }
 
 TEST(short_names_preview_does_not_reserve) {
@@ -473,6 +523,33 @@ TEST(derived_guids_are_frozen) {
     CHECK(x86.ok);
     CHECK_EQ(property(x86.result.db, "ProductCode"), std::string("{2E87F0C7-3F18-5CC0-BF1F-CCBC31E5AFC8}"));
     CHECK_EQ(cell(x86.result.db, "Component", "Reg", "ComponentId"), std::string("{D26EE3E9-4E4D-5BF5-AE32-5CADA1C068CC}"));
+}
+
+// Each folder in the user's profile is removed by a component: the first one in it, else the first one with a shortcut
+// in it, else the first one below it.
+TEST(profile_folders_are_removed_by_the_first_component) {
+    auto component = [](const std::string& id, const std::string& directory, const std::string& extra = {}) {
+        return "\"" + id + "\": { \"directory\": \"" + directory + R"(", "feature": "Main", "registry": [{ "root": "HKCU", "key": "Software\\Unit", "name": ")" +
+               id + R"(", "value": "1", "keyPath": true }])" + extra + " }";
+    };
+    const std::string link = R"(, "shortcuts": [{ "directory": "MENU", "name": "Unit", "target": "[TOP]x.exe" }])";
+    auto r = lowerJson(R"({
+      "product": { "name": "Unit", "manufacturer": "Kompou tests", "version": "1.0.0", "scope": "perUser",
+                   "upgradeCode": "{6B1E2B7C-3C0B-4E55-9D3A-0C8F2E6A1B11}" },
+      "directories": {
+        "TOP": { "parent": "LocalAppDataFolder", "name": "Unit" }, "MID": { "parent": "TOP", "name": "mid" },
+        "LOW": { "parent": "MID", "name": "low" }, "EMPTY": { "parent": "TOP", "name": "empty" },
+        "MENU": { "parent": "ProgramMenuFolder", "name": "Unit" }
+      },
+      "features": { "Main": { "title": "Main" } },
+      "components": { )" + component("A", "LOW", link) + ", " + component("B", "LOW") + ", " + component("C", "MENU") + ", " +
+                       component("D", "TOP") + ", " + component("E", "TOP") + " } }");
+    CHECK(r.ok);
+    CHECK_EQ(cell(r.result.db, "RemoveFile", "rmdir.LOW", "Component_"), std::string("A"));
+    CHECK_EQ(cell(r.result.db, "RemoveFile", "rmdir.MID", "Component_"), std::string("A"));
+    CHECK_EQ(cell(r.result.db, "RemoveFile", "rmdir.TOP", "Component_"), std::string("D"));
+    CHECK_EQ(cell(r.result.db, "RemoveFile", "rmdir.MENU", "Component_"), std::string("C"));
+    CHECK_EQ(cell(r.result.db, "RemoveFile", "rmdir.EMPTY", "Component_"), std::string("<no row>"));
 }
 
 TEST(unknown_key_suggests_fix) {
