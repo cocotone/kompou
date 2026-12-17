@@ -80,17 +80,24 @@ fn run(pkg_path: &str, out: &Path) -> Result<(), Box<dyn Error>> {
         }
         _ => (xml, String::new()),
     };
+    // The script of <installation-check> is a JavaScript expression as well, where it wants true or false: isNotOlder(), a
+    // function in the <script>, refuses an older package. The element is left out here.
+    let installation_check = "<installation-check script=\"isNotOlder()\"/>";
+    if xml.contains(installation_check) && !xml.contains("function isNotOlder(") {
+        return Err("<installation-check> calls isNotOlder, which the Distribution does not have".into());
+    }
+    let xml = xml.replace(installation_check, "");
     // It also wants true or false for start_selected and selected, which are JavaScript expressions:
-    // startSelected(<by default>), selectedWith([<ids>]) and allSelected([<ids>]), functions in the <script> of the
-    // Distribution. The first is read here as what it is by default, the others are left out.
+    // startSelected(<by default>), selectedWith([<ids>]), allSelected([<ids>]) and leftOut(<id>, [<ids>]), functions in the
+    // <script> of the Distribution. The first is read here as what it is by default, the others are left out.
     let mut plain = xml.replace("\"startSelected(true)\"", "\"true\"").replace("\"startSelected(false)\"", "\"false\"");
-    for function in ["startSelected", "selectedWith", "allSelected"] {
+    for function in ["startSelected", "selectedWith", "allSelected", "leftOut"] {
         if xml.contains(&format!("=\"{function}(")) && !xml.contains(&format!("function {function}(")) {
             return Err(format!("a choice calls {function}, which the Distribution does not have").into());
         }
     }
-    for function in ["selectedWith", "allSelected"] {
-        while let Some(start) = plain.find(&format!(" selected=\"{function}([")) {
+    for function in ["selectedWith(", "allSelected(", "leftOut("] {
+        while let Some(start) = plain.find(&format!(" selected=\"{function}")) {
             let end = plain[start..].find("])\"").ok_or_else(|| format!("{function} without an end"))?;
             plain.replace_range(start..start + end + 3, "");
         }

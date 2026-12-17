@@ -501,10 +501,11 @@ if(KOMPOU_EXPERIMENTAL_MACOS)
            COMMAND ${CMAKE_COMMAND} -DKOMPOU=$<TARGET_FILE:kompou> "-DENTRY=${CMAKE_CURRENT_SOURCE_DIR}/macos/per-user.ts"
                    -DCHECKS=peruser "-DWORK=${_out}/per-user" "-DBSDTAR=${KOMPOU_BSDTAR}"
                    -P "${CMAKE_CURRENT_SOURCE_DIR}/macos/PkgArchive.cmake")
-  # examples/audio-plugin for macOS: the package (a package per format) and the disk image (build.audio-plugin is the .msi).
+  # examples/audio-plugin for macOS: the package (per format, one with the files and one that removes them when the user
+  # clears the format) and the disk image (build.audio-plugin is the .msi).
   add_test(NAME macos.example-pkg
            COMMAND kompou build "${PROJECT_SOURCE_DIR}/examples/audio-plugin/installer.ts" --target pkg -o "${_out}/example-audio-plugin.pkg")
-  set_tests_properties(macos.example-pkg PROPERTIES PASS_REGULAR_EXPRESSION "built [^\n]*example-audio-plugin\\.pkg \\(3 packages, 8 files\\)")
+  set_tests_properties(macos.example-pkg PROPERTIES PASS_REGULAR_EXPRESSION "built [^\n]*example-audio-plugin\\.pkg \\(6 packages, 8 files\\)")
   add_test(NAME macos.example-dmg
            COMMAND kompou build "${PROJECT_SOURCE_DIR}/examples/audio-plugin/installer.ts" --target dmg -o "${_out}/example-audio-plugin.dmg")
   set_tests_properties(macos.example-dmg PROPERTIES PASS_REGULAR_EXPRESSION "the volume \"Example Synth\" with Example Synth\\.pkg")
