@@ -568,4 +568,4 @@ xcrun stapler validate out/plugin.dmg
   `kompou build --signing` records external cabinets as on Windows, but `kompou sign --stage msi`
   would have to change a finished package, which the MSI layer of the port cannot do yet
   (`KOMPOU0420`): run that step on Windows, or set `verifyExternalCabinets: false`.
-- **Diagnostics** of signing are `KOMPOU0400`–`0499`: see [diagnostics.md](diagnostics.md#code-signing-kompou0400kompou0499).
+- **Diagnostics** of signing are `KOMPOU0400`–`0499`: see [diagnostics.md](diagnostics.md#code-signing-kompou04000499).

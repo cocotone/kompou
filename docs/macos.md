@@ -270,6 +270,8 @@ Files of 8 GiB or more (`KOMPOU4101`) cannot be packaged: the archive format of 
 
 ### Renamed and removed features
 
+[Upgrades of a .pkg](macos-upgrades.md) explains with pictures how this works, and compares it with `.msi` and `.deb`.
+
 A feature is a package of its own for macOS. When a new release does not have it any more, macOS knows nothing about the
 package: an upgrade would leave its files, and a feature with a new id would not be selected. Say in
 `previousFeatures` what became of each feature that an earlier release had:
@@ -352,6 +354,8 @@ into `macos.pkg.preinstall` and `postinstall`.
 (`KOMPOU1712`). A Git checkout on Windows turns LF into CR LF unless `.gitattributes` says otherwise,
 for example `macos/scripts/* text eol=lf`. They run as root (as the user for a package installed
 into the home folder); `preinstall` before any file is installed, `postinstall` after all of them.
+When `preinstall` fails, nothing is changed; when `postinstall` fails, the new files stay
+([When something fails](macos-upgrades.md#when-something-fails)).
 
 ## Deployment with a management tool
 
@@ -424,7 +428,8 @@ uninstaller: {
 - `uninstaller: false` writes no uninstaller.
 
 An upgrade needs no uninstaller: install the new `.pkg` over the old one, with the same `identifier`. It selects
-[the features that are installed](#features-components-and-files).
+[the features that are installed](#features-components-and-files), and removes those that the release or the user dropped
+([macos-upgrades.md](macos-upgrades.md)).
 
 To look at the receipts (`--volume "$HOME"` for those of the home folder):
 

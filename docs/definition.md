@@ -66,7 +66,8 @@ On by default. `false` disables it. Options:
 Detected products go into `KOMPOU_UPGRADE_DETECTED` / `KOMPOU_DOWNGRADE_DETECTED`.
 
 For `--target pkg` and `dmg`, `downgradeErrorMessage` and `allowDowngrades` say what an older package does to a newer
-release ([macos.md](macos.md#an-older-package-over-a-newer-one)); the other options have no effect there.
+release ([macos.md](macos.md#an-older-package-over-a-newer-one)); the other options have no effect there. [macos-upgrades.md](macos-upgrades.md) compares the
+upgrades of both formats.
 
 ![Identity and upgrades](images/upgrades.svg)
 

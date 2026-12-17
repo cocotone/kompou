@@ -82,7 +82,8 @@ ICE validation: 0 error(s), 0 warning(s)
   `--culture` ([localization](docs/localization.md)). `kompou preview` draws the dialogs as SVG without installing anything.
 - **macOS packages from the same definition.** `kompou build --target pkg` writes a macOS installer
   package (a package and a choice per feature) with its uninstaller, which macOS does not have, and
-  `--target dmg` a disk image with the package; `target()` picks what differs. Kompou writes them itself, so
+  `--target dmg` a disk image with the package. An upgrade keeps the features that are installed and removes
+  those that were dropped ([upgrades](docs/macos-upgrades.md)); `target()` picks what differs. Kompou writes them itself, so
   they build the same bytes on Windows, macOS and Linux, and `--signing` signs and notarizes them ([macOS packages](docs/macos.md)). Experimental: only in a kompou
   built with `-DKOMPOU_EXPERIMENTAL_MACOS=ON`; the releases are built without it.
 - **Desktop app.** `kompou-gui.exe` has an Editor (edit, build, jump to diagnostics) and a
@@ -168,6 +169,7 @@ few other things differ: see [docs/platforms.md](docs/platforms.md).
 - [docs/cli.md](docs/cli.md): command-line reference
 - [docs/signing.md](docs/signing.md): code signing (what is signed, signing.json, CI)
 - [docs/macos.md](docs/macos.md): macOS installer packages and disk images from the same definition (`--target pkg`, `--target dmg`)
+- [docs/macos-upgrades.md](docs/macos-upgrades.md): how a `.pkg` upgrades a product, with pictures, compared with `.msi` and `.deb`
 - [docs/uninstall.md](docs/uninstall.md): which package formats Windows, macOS and Linux can uninstall, and what stays
 - [docs/releasing.md](docs/releasing.md): how Kompou itself is released and signed (the release workflows and their secrets)
 - [docs/gui.md](docs/gui.md): the desktop app (Editor and Previewer)

@@ -6,6 +6,7 @@ and `.pkg` and `.dmg` ([macos.md](macos.md), experimental); the other formats ar
 Windows Installer, MSIX and the package managers of Linux remove what they installed. macOS has no such
 step for a `.pkg` or a `.dmg`: a product that needs an uninstaller ships its own. Kompou writes one with every
 `.pkg` and `.dmg` ([macos.md](macos.md#uninstalling)).
+An upgrade of a `.pkg` removes with the same script what the new release does not have ([macos-upgrades.md](macos-upgrades.md)).
 
 ## By format
 

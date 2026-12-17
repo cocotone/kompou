@@ -1,0 +1,102 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 690" width="1000" height="690" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="13">
+  <title>The script that removes packages: what it deletes, and where it stops</title>
+  <style>
+    text { white-space: pre; }
+    .t { font-size: 18px; font-weight: 700; fill: #1d2733; }
+    .h { font-size: 15px; font-weight: 700; fill: #1d2733; }
+    .n { font-size: 13.5px; font-weight: 700; fill: #1d2733; }
+    .b { font-size: 12px; fill: #1d2733; }
+    .s { font-size: 11.5px; fill: #5b6775; }
+    .k { font-size: 11px; font-weight: 700; fill: #5b6775; letter-spacing: 0.06em; }
+    .c { font-size: 11.5px; fill: #1f3b5c; font-family: Consolas, 'Cascadia Mono', Menlo, monospace; }
+    .w { font-size: 12px; font-weight: 700; fill: #ffffff; }
+    .go { font-size: 11.5px; font-weight: 600; fill: #2e8b6e; }
+    .no { font-size: 11.5px; font-weight: 600; fill: #c0392b; }
+    .l { fill: none; stroke: #6b7785; stroke-width: 1.6; }
+  </style>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#6b7785"/></marker>
+  </defs>
+  <rect width="1000" height="690" rx="14" fill="#ffffff"/>
+  <text class="t" x="30" y="38">How the script decides what to delete</text>
+  <text class="s" x="30" y="58">It starts from the receipts on the Mac and takes out everything that has another owner. Until the list is complete, nothing is changed.</text>
+  <text class="k" x="30" y="92">THE LIST</text>
+  <text class="k" x="640" y="92">THE REASON</text>
+  <rect x="30" y="102" width="560" height="44" rx="10" fill="#f3f8fd" stroke="#2f6fb3" stroke-width="1.3"/>
+  <text class="n" x="44" y="129">The paths in the receipts of the packages to remove</text>
+  <text class="c" x="576" y="129" text-anchor="end">pkgutil --files</text>
+  <text class="b" x="640" y="129">what is on this Mac, also from another release</text>
+  <path class="l" d="M310 146 V158" marker-end="url(#a)"/>
+  <rect x="50" y="160" width="520" height="44" rx="10" fill="#f7f9fb" stroke="#b4bdc8" stroke-width="1.3"/>
+  <text class="n" x="64" y="187">without the folders of macOS</text>
+  <text class="c" x="556" y="187" text-anchor="end">shared</text>
+  <text class="b" x="640" y="187">/Library/Audio/Plug-Ins/VST3 is there for every product</text>
+  <path class="l" d="M310 204 V216" marker-end="url(#a)"/>
+  <rect x="70" y="218" width="480" height="44" rx="10" fill="#f7f9fb" stroke="#b4bdc8" stroke-width="1.3"/>
+  <text class="n" x="84" y="245">without what this release has installed</text>
+  <text class="c" x="536" y="245" text-anchor="end">kept, by inode</text>
+  <text class="b" x="640" y="245">only in &lt;Old&gt;-previous.pkg: files that moved, renamed files</text>
+  <path class="l" d="M310 262 V274" marker-end="url(#a)"/>
+  <rect x="90" y="276" width="440" height="44" rx="10" fill="#f7f9fb" stroke="#b4bdc8" stroke-width="1.3"/>
+  <text class="n" x="104" y="303">without what other receipts have</text>
+  <text class="c" x="516" y="303" text-anchor="end">pkgutil --pkgs</text>
+  <text class="b" x="640" y="303">a file that another product or feature has too stays</text>
+  <path class="l" d="M310 320 V332" marker-end="url(#a)"/>
+  <rect x="110" y="334" width="400" height="44" rx="10" fill="#fdecea" stroke="#c0392b" stroke-width="1.3"/>
+  <text class="n" x="124" y="361">The files and folders to delete</text>
+  <text class="b" x="640" y="361">files of the user are in no receipt, so they are not here</text>
+  <text class="k" x="30" y="424">THE STEPS</text>
+  <rect x="30" y="436" width="172" height="112" rx="10" fill="#f3f8fd" stroke="#2f6fb3" stroke-width="1.3"/>
+  <text class="s" x="44" y="482">of launchd whose .plist</text>
+  <text class="s" x="44" y="502">is in the list: system,</text>
+  <text class="s" x="44" y="522">gui/&lt;uid&gt;, user/&lt;uid&gt;</text>
+  <text class="n" x="68" y="462">Stop the jobs</text>
+  <circle cx="50" cy="458" r="12" fill="#2f6fb3"/>
+  <text class="w" x="50" y="462" text-anchor="middle">1</text>
+  <path class="l" d="M202 492 H220" marker-end="url(#a)"/>
+  <rect x="222" y="436" width="172" height="112" rx="10" fill="#f3f8fd" stroke="#2f6fb3" stroke-width="1.3"/>
+  <text class="s" x="236" y="482">macos.pkg.uninstaller</text>
+  <text class="s" x="236" y="502">  .script; only in the</text>
+  <text class="s" x="236" y="522">uninstaller</text>
+  <text class="n" x="260" y="462">Run your script</text>
+  <circle cx="242" cy="458" r="12" fill="#2f6fb3"/>
+  <text class="w" x="242" y="462" text-anchor="middle">2</text>
+  <path class="l" d="M394 492 H412" marker-end="url(#a)"/>
+  <rect x="414" y="436" width="172" height="112" rx="10" fill="#f3f8fd" stroke="#2f6fb3" stroke-width="1.3"/>
+  <text class="s" x="428" y="482">rm, then look whether</text>
+  <text class="s" x="428" y="502">all of them are gone</text>
+  <text class="n" x="452" y="462">Delete the files</text>
+  <circle cx="434" cy="458" r="12" fill="#2f6fb3"/>
+  <text class="w" x="434" y="462" text-anchor="middle">3</text>
+  <path class="l" d="M586 492 H604" marker-end="url(#a)"/>
+  <rect x="606" y="436" width="172" height="112" rx="10" fill="#f3f8fd" stroke="#2f6fb3" stroke-width="1.3"/>
+  <text class="s" x="620" y="482">from the bottom up, and</text>
+  <text class="s" x="620" y="502">only those that are</text>
+  <text class="s" x="620" y="522">empty</text>
+  <text class="n" x="644" y="462">Delete the folders</text>
+  <circle cx="626" cy="458" r="12" fill="#2f6fb3"/>
+  <text class="w" x="626" y="462" text-anchor="middle">4</text>
+  <path class="l" d="M778 492 H796" marker-end="url(#a)"/>
+  <rect x="798" y="436" width="172" height="112" rx="10" fill="#f3f8fd" stroke="#2f6fb3" stroke-width="1.3"/>
+  <text class="s" x="812" y="482">pkgutil --forget:</text>
+  <text class="s" x="812" y="502">last, so that they say</text>
+  <text class="s" x="812" y="522">what is still there</text>
+  <text class="n" x="836" y="462">Forget the receipts</text>
+  <circle cx="818" cy="458" r="12" fill="#2f6fb3"/>
+  <text class="w" x="818" y="462" text-anchor="middle">5</text>
+  <text class="k" x="30" y="582">WHERE IT STOPS, WITH THE RECEIPTS STILL THERE</text>
+  <rect x="30" y="594" width="300" height="72" rx="10" fill="#fdecea" stroke="#c0392b" stroke-width="1.3"/>
+  <text class="n" x="44" y="616">Before step 1</text>
+  <text class="s" x="44" y="633">a receipt of any package cannot be read:</text>
+  <text class="s" x="44" y="650">nothing was changed</text>
+  <rect x="350" y="594" width="300" height="72" rx="10" fill="#fdecea" stroke="#c0392b" stroke-width="1.3"/>
+  <text class="n" x="364" y="616">In steps 1 to 3</text>
+  <text class="s" x="364" y="633">a job does not stop within 30 seconds, your</text>
+  <text class="s" x="364" y="650">script fails, a file cannot be deleted</text>
+  <rect x="670" y="594" width="300" height="72" rx="10" fill="#e3f4ee" stroke="#2e8b6e" stroke-width="1.3"/>
+  <text class="n" x="684" y="616">The next run</text>
+  <text class="s" x="684" y="633">finds the same receipts and goes on</text>
+  <text class="s" x="684" y="650">with what is left</text>
+  <path class="l" d="M330 630 H348"/>
+  <path class="l" d="M650 630 H668" marker-end="url(#a)"/>
+</svg>

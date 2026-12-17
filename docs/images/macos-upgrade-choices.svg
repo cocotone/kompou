@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 600" width="1000" height="600" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="13">
+  <title>How a .pkg selects the features in an upgrade, and which packages are installed then</title>
+  <style>
+    text { white-space: pre; }
+    .t { font-size: 18px; font-weight: 700; fill: #1d2733; }
+    .h { font-size: 15px; font-weight: 700; fill: #1d2733; }
+    .n { font-size: 13.5px; font-weight: 700; fill: #1d2733; }
+    .b { font-size: 12px; fill: #1d2733; }
+    .s { font-size: 11.5px; fill: #5b6775; }
+    .k { font-size: 11px; font-weight: 700; fill: #5b6775; letter-spacing: 0.06em; }
+    .c { font-size: 11.5px; fill: #1f3b5c; font-family: Consolas, 'Cascadia Mono', Menlo, monospace; }
+    .w { font-size: 12px; font-weight: 700; fill: #ffffff; }
+    .go { font-size: 11.5px; font-weight: 600; fill: #2e8b6e; }
+    .no { font-size: 11.5px; font-weight: 600; fill: #c0392b; }
+    .l { fill: none; stroke: #6b7785; stroke-width: 1.6; }
+  </style>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#6b7785"/></marker>
+  </defs>
+  <rect width="1000" height="600" rx="14" fill="#ffffff"/>
+  <text class="t" x="30" y="38">Which features an upgrade selects</text>
+  <text class="s" x="30" y="58">JavaScript in the Distribution reads the receipts before the user sees the check boxes. Nobody has to choose anything to keep the features that are there.</text>
+  <rect x="30" y="86" width="290" height="66" rx="10" fill="#fff8e6" stroke="#c99a1e" stroke-width="1.3"/>
+  <text class="n" x="44" y="113">Is any feature of the product installed?</text>
+  <text class="s" x="44" y="133">a receipt of this or an earlier release</text>
+  <rect x="400" y="86" width="290" height="66" rx="10" fill="#fff8e6" stroke="#c99a1e" stroke-width="1.3"/>
+  <text class="n" x="414" y="113">Is this feature installed?</text>
+  <text class="s" x="414" y="133">its receipt, or that of a feature it was before</text>
+  <path class="l" d="M320 119 H398" marker-end="url(#a)"/>
+  <text class="go" x="358" y="112" text-anchor="middle">yes</text>
+  <rect x="30" y="196" width="290" height="66" rx="10" fill="#f3f8fd" stroke="#2f6fb3" stroke-width="1.3"/>
+  <text class="n" x="44" y="223">As the definition says</text>
+  <text class="s" x="44" y="243">level 1 selected, a higher level not</text>
+  <path class="l" d="M175 152 V194" marker-end="url(#a)"/>
+  <text class="s" x="186" y="177">no: a first installation</text>
+  <rect x="770" y="86" width="200" height="66" rx="10" fill="#e3f4ee" stroke="#2e8b6e" stroke-width="1.3"/>
+  <text class="n" x="784" y="113">selected</text>
+  <text class="s" x="784" y="133">it is upgraded</text>
+  <path class="l" d="M690 119 H768" marker-end="url(#a)"/>
+  <text class="go" x="728" y="112" text-anchor="middle">yes</text>
+  <rect x="400" y="196" width="290" height="66" rx="10" fill="#f7f9fb" stroke="#b4bdc8" stroke-width="1.3"/>
+  <text class="n" x="414" y="223">not selected</text>
+  <text class="s" x="414" y="243">left out before, or new in this release</text>
+  <path class="l" d="M545 152 V194" marker-end="url(#a)"/>
+  <text class="no" x="556" y="177">no</text>
+  <rect x="798" y="196" width="172" height="66" rx="10" fill="#f3f8fd" stroke="#2f6fb3" stroke-width="1.3"/>
+  <text class="n" x="812" y="223">always selected</text>
+  <text class="s" x="812" y="243">allowAbsent: false, ...</text>
+  <path class="l" d="M784 152 V288" marker-end="url(#a)"/>
+  <rect x="30" y="290" width="940" height="36" rx="10" fill="#ffffff" stroke="#b4bdc8" stroke-width="1.3"/>
+  <text class="b" x="44" y="313">Then the user can change the check boxes, or installer -applyChoiceChangesXML does. The hidden choices below follow at once.</text>
+  <path class="l" d="M175 262 V288" marker-end="url(#a)"/>
+  <path class="l" d="M545 262 V288" marker-end="url(#a)"/>
+  <path class="l" d="M884 262 V288" marker-end="url(#a)"/>
+  <text class="h" x="30" y="360">Which packages are installed then</text>
+  <rect x="30" y="376" width="302" height="200" rx="10" fill="#e3f4ee" stroke="#2e8b6e" stroke-width="1.3"/>
+  <text class="n" x="44" y="400">Install or upgrade</text>
+  <text class="k" x="44" y="426">WHEN</text>
+  <text class="b" x="44" y="444">the feature is selected</text>
+  <text class="k" x="44" y="494">FUNCTION</text>
+  <text class="c" x="44" y="510">startSelected(), selectedWith()</text>
+  <text class="k" x="44" y="534">PACKAGE</text>
+  <text class="c" x="44" y="550">&lt;Feature&gt;.pkg</text>
+  <text class="s" x="44" y="567">its files</text>
+  <rect x="349" y="376" width="302" height="200" rx="10" fill="#fdecea" stroke="#c0392b" stroke-width="1.3"/>
+  <text class="n" x="363" y="400">Remove what the user cleared</text>
+  <text class="k" x="363" y="426">WHEN</text>
+  <text class="b" x="363" y="444">it was installed when Installer opened,</text>
+  <text class="b" x="363" y="460">and is not selected now</text>
+  <text class="k" x="363" y="494">FUNCTION</text>
+  <text class="c" x="363" y="510">leftOut()</text>
+  <text class="k" x="363" y="534">PACKAGE</text>
+  <text class="c" x="363" y="550">&lt;Feature&gt;-leftout.pkg</text>
+  <text class="s" x="363" y="567">a script that runs before the files</text>
+  <rect x="668" y="376" width="302" height="200" rx="10" fill="#fdecea" stroke="#c0392b" stroke-width="1.3"/>
+  <text class="n" x="682" y="400">Remove what became something else</text>
+  <text class="k" x="682" y="426">WHEN</text>
+  <text class="b" x="682" y="444">all features that it became are selected;</text>
+  <text class="b" x="682" y="460">with [], always</text>
+  <text class="k" x="682" y="494">FUNCTION</text>
+  <text class="c" x="682" y="510">allSelected()</text>
+  <text class="k" x="682" y="534">PACKAGE</text>
+  <text class="c" x="682" y="550">&lt;Old&gt;-previous.pkg</text>
+  <text class="s" x="682" y="567">a script that runs after the files</text>
+</svg>

@@ -1,0 +1,92 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 650" width="1000" height="650" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="13">
+  <title>The steps of an upgrade with a .pkg, in order, and who carries out each one</title>
+  <style>
+    text { white-space: pre; }
+    .t { font-size: 18px; font-weight: 700; fill: #1d2733; }
+    .h { font-size: 15px; font-weight: 700; fill: #1d2733; }
+    .n { font-size: 13.5px; font-weight: 700; fill: #1d2733; }
+    .b { font-size: 12px; fill: #1d2733; }
+    .s { font-size: 11.5px; fill: #5b6775; }
+    .k { font-size: 11px; font-weight: 700; fill: #5b6775; letter-spacing: 0.06em; }
+    .c { font-size: 11.5px; fill: #1f3b5c; font-family: Consolas, 'Cascadia Mono', Menlo, monospace; }
+    .w { font-size: 12px; font-weight: 700; fill: #ffffff; }
+    .go { font-size: 11.5px; font-weight: 600; fill: #2e8b6e; }
+    .no { font-size: 11.5px; font-weight: 600; fill: #c0392b; }
+    .l { fill: none; stroke: #6b7785; stroke-width: 1.6; }
+  </style>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#6b7785"/></marker>
+  </defs>
+  <rect width="1000" height="650" rx="14" fill="#ffffff"/>
+  <text class="t" x="30" y="38">The steps of an upgrade, in order</text>
+  <text class="s" x="30" y="58">Steps 1 and 2 change nothing on the disk. The others are packages inside the .pkg, and at the end the receipts.</text>
+  <rect x="600" y="74" width="14" height="14" rx="3" fill="#f3f8fd" stroke="#2f6fb3" stroke-width="1.3"/>
+  <text class="s" x="620" y="85">Kompou writes it</text>
+  <rect x="730" y="74" width="14" height="14" rx="3" fill="#f7f9fb" stroke="#b4bdc8" stroke-width="1.3"/>
+  <text class="s" x="750" y="85">macOS does it</text>
+  <rect x="850" y="74" width="14" height="14" rx="3" fill="#f3eefb" stroke="#7a56b3" stroke-width="1.3"/>
+  <text class="s" x="870" y="85">your script</text>
+  <rect x="62" y="100" width="250" height="48" rx="10" fill="#f3f8fd" stroke="#2f6fb3" stroke-width="1.3"/>
+  <text class="n" x="76" y="120">installation-check</text>
+  <text class="c" x="76" y="138">isNotOlder() in the Distribution</text>
+  <circle cx="38" cy="124" r="12" fill="#2f6fb3"/>
+  <text class="w" x="38" y="128" text-anchor="middle">1</text>
+  <text class="b" x="330" y="128">A newer release is installed: Installer shows the message and ends.</text>
+  <path class="l" d="M187 148 V157"/>
+  <rect x="62" y="157" width="250" height="48" rx="10" fill="#f3f8fd" stroke="#2f6fb3" stroke-width="1.3"/>
+  <text class="n" x="76" y="177">the choices</text>
+  <text class="c" x="76" y="195">startSelected(), leftOut(), ...</text>
+  <circle cx="38" cy="181" r="12" fill="#2f6fb3"/>
+  <text class="w" x="38" y="185" text-anchor="middle">2</text>
+  <text class="b" x="330" y="185">The features that are installed are selected. The user can change them.</text>
+  <path class="l" d="M187 205 V214"/>
+  <rect x="62" y="214" width="250" height="48" rx="10" fill="#f3eefb" stroke="#7a56b3" stroke-width="1.3"/>
+  <text class="n" x="76" y="234">preinstall.pkg</text>
+  <text class="c" x="76" y="252">preinstall</text>
+  <circle cx="38" cy="238" r="12" fill="#7a56b3"/>
+  <text class="w" x="38" y="242" text-anchor="middle">3</text>
+  <text class="b" x="330" y="242">macos.pkg.preinstall.</text>
+  <path class="l" d="M187 262 V271"/>
+  <rect x="62" y="271" width="250" height="48" rx="10" fill="#f3f8fd" stroke="#2f6fb3" stroke-width="1.3"/>
+  <text class="n" x="76" y="291">&lt;Feature&gt;-leftout.pkg</text>
+  <text class="c" x="76" y="309">preinstall, no files</text>
+  <circle cx="38" cy="295" r="12" fill="#2f6fb3"/>
+  <text class="w" x="38" y="299" text-anchor="middle">4</text>
+  <text class="b" x="330" y="299">Removes a feature that is installed and that the user cleared.</text>
+  <path class="l" d="M187 319 V328"/>
+  <rect x="62" y="328" width="250" height="48" rx="10" fill="#f7f9fb" stroke="#b4bdc8" stroke-width="1.3"/>
+  <text class="n" x="76" y="348">&lt;Feature&gt;.pkg</text>
+  <text class="c" x="76" y="366">files</text>
+  <circle cx="38" cy="352" r="12" fill="#6b7785"/>
+  <text class="w" x="38" y="356" text-anchor="middle">5</text>
+  <text class="b" x="330" y="356">Replaces the files, and deletes those that this package had in the earlier release only.</text>
+  <path class="l" d="M187 376 V385"/>
+  <rect x="62" y="385" width="250" height="48" rx="10" fill="#f3f8fd" stroke="#2f6fb3" stroke-width="1.3"/>
+  <text class="n" x="76" y="405">&lt;Old&gt;-previous.pkg</text>
+  <text class="c" x="76" y="423">postinstall, no files</text>
+  <circle cx="38" cy="409" r="12" fill="#2f6fb3"/>
+  <text class="w" x="38" y="413" text-anchor="middle">6</text>
+  <text class="b" x="330" y="413">Removes a feature that only earlier releases had (previousFeatures).</text>
+  <path class="l" d="M187 433 V442"/>
+  <rect x="62" y="442" width="250" height="48" rx="10" fill="#f3eefb" stroke="#7a56b3" stroke-width="1.3"/>
+  <text class="n" x="76" y="462">postinstall.pkg</text>
+  <text class="c" x="76" y="480">postinstall</text>
+  <circle cx="38" cy="466" r="12" fill="#7a56b3"/>
+  <text class="w" x="38" y="470" text-anchor="middle">7</text>
+  <text class="b" x="330" y="470">macos.pkg.postinstall: restarts the jobs of launchd that both releases have.</text>
+  <path class="l" d="M187 490 V499"/>
+  <rect x="62" y="499" width="250" height="48" rx="10" fill="#f7f9fb" stroke="#b4bdc8" stroke-width="1.3"/>
+  <text class="n" x="76" y="519">the receipts</text>
+  <text class="c" x="76" y="537">/private/var/db/receipts</text>
+  <circle cx="38" cy="523" r="12" fill="#6b7785"/>
+  <text class="w" x="38" y="527" text-anchor="middle">8</text>
+  <text class="b" x="330" y="527">One for each package with files. The scripts above still see those of the earlier release.</text>
+  <rect x="30" y="566" width="460" height="66" rx="10" fill="#fff8e6" stroke="#c99a1e" stroke-width="1.3"/>
+  <text class="n" x="44" y="586">Why step 4 is before the files</text>
+  <text class="s" x="44" y="602">A file that the cleared feature shares with a selected one</text>
+  <text class="s" x="44" y="618">is installed again in step 5.</text>
+  <rect x="510" y="566" width="460" height="66" rx="10" fill="#fff8e6" stroke="#c99a1e" stroke-width="1.3"/>
+  <text class="n" x="524" y="586">Why step 6 is after the files</text>
+  <text class="s" x="524" y="602">A file that moved to another feature is the new one already.</text>
+  <text class="s" x="524" y="618">The script can see that and keeps it.</text>
+</svg>

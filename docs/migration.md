@@ -4,6 +4,9 @@ This guide is for a product that already ships as an `.msi` built with another t
 Advanced Installer, a script around `msidb.exe`, …). It explains how to turn the last released package
 into a Kompou definition without breaking upgrades for the people who have it installed.
 
+Upgrades from one release of a Kompou product to the next are a different subject: [majorUpgrade](definition.md#majorupgrade--upgrade-table) for `.msi`,
+[macos-upgrades.md](macos-upgrades.md) for `.pkg`.
+
 In short:
 
 1. `kompou import` the released package. You get `installer.ts` plus the files it installs.
@@ -25,7 +28,7 @@ upgrades the installed one only if these match:
 | UpgradeCode | `product.upgradeCode` | Identifies the product line. The new package finds the installed version through it (Upgrade table, FindRelatedProducts) and removes it. A different UpgradeCode installs a second product next to the first. |
 | Scope | `product.scope` | A per-machine package does not see a per-user installation, and the other way round. Keep the scope of the released package (ALLUSERS / MSIINSTALLPERUSER). |
 | Component GUIDs | `components.X.guid` | Windows Installer counts installed components by GUID. Each GUID must keep describing the same resource (folder + file name, or registry value) for as long as any version that uses it is installed (the component rules). |
-| ProductCode | `product.productCode` | Identifies one installed version. A major upgrade needs a new one; see [The next release](#the-next-release). |
+| ProductCode | `product.productCode` | Identifies one installed version. A major upgrade needs a new one; see [The next release](#3-the-next-release). |
 
 `kompou import` writes all of them into the definition as they were: `upgradeCode`, `productCode`, the
 `scope`, and an explicit `guid` on every component. It also keeps every table key (component, file,
