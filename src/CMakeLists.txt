@@ -54,6 +54,7 @@ set(KOMPOU_MACOS_SOURCES
     pkg/Cpio.cpp
     pkg/Distribution.cpp
     pkg/Lower.cpp
+    pkg/Names.cpp
     pkg/Uninstaller.cpp
     pkg/Xar.cpp
     dmg/Build.cpp

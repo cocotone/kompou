@@ -197,7 +197,7 @@ cmake --build build/macos-rust --target kompou_third_party
 - configure のときに common/cmake/ThirdParty.cmake が build/<プリセット>/third-party/manifest.json（何が入っているか、
   版・ハッシュ・ライセンス文をどこから取るか）を書き、common/tools/third-party.mjs がそれを読む。
 - 入るもの: kompou（ルートの LICENSE）、choc と QuickJS、KOMPOU_EXPERIMENTAL_MACOS のビルドでは miniz（ルートの third_party/licenses と cmake/Dependencies.cmake の
-  固定）と src/dmg の Unicode のデータ（third_party/licenses/Unicode.txt）。kompou-gui を `--binary` に渡したときは、そのコードエディターの CodeMirror の npm パッケージ（ルートの
+  固定）と src/dmg、src/pkg の Unicode のデータ（third_party/licenses/Unicode.txt）。kompou-gui を `--binary` に渡したときは、そのコードエディターの CodeMirror の npm パッケージ（ルートの
   tools/codemirror-packages.mjs が src/gui/web/codemirror.js の一覧と package-lock.json から挙げる。ライセンス文は
   third_party/licenses/CodeMirror.txt）。rust の入口では、ターゲットごとの `cargo metadata --filter-platform` からリンクされる crate（normal の依存
   だけ）を、各 crate のライセンスのファイルと Cargo.lock のチェックサムとともに入れる。msi crate は固定したコミットと

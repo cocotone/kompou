@@ -1,7 +1,9 @@
 #include "pkg/Lower.h"
 
+#include "core/Text.h"
 #include "pkg/Bom.h"
 #include "pkg/Cpio.h"
+#include "pkg/Names.h"
 #include "pkg/Uninstaller.h"
 
 #include <algorithm>
@@ -35,6 +37,27 @@ std::string parentOf(const std::string& absolute) {
     return slash == 0 || slash == std::string::npos ? "/" : absolute.substr(0, slash);
 }
 
+/// "./Library/Fonts" -> "/Library/Fonts": a payload path in a message.
+std::string installPath(const std::string& payload) { return payload == "." ? "/" : payload.substr(1); }
+
+/// "./Library/Fonts" -> "./Library"; "./Library" -> ".".
+std::string folderOf(const std::string& payload) { return payload == "." ? std::string() : payload.substr(0, payload.rfind('/')); }
+
+bool sameContent(const std::string& a, const std::string& b) {
+    std::ifstream fa(fs::u8path(a), std::ios::binary), fb(fs::u8path(b), std::ios::binary);
+    std::string ba(size_t(1) << 16, '\0'), bb = ba;
+    while (fa && fb) {
+        fa.read(ba.data(), std::streamsize(ba.size()));
+        fb.read(bb.data(), std::streamsize(bb.size()));
+        if (fa.gcount() != fb.gcount() || ba.compare(0, size_t(fa.gcount()), bb, 0, size_t(fb.gcount())) != 0) return false;
+    }
+    return !fa && !fb;
+}
+
+const char* const kEqualNames = "which are the same to a Mac";
+const char* const kOneSpelling = "The disk of a Mac does not tell upper and lower case apart by default, nor a letter with an accent from the\n"
+                                 "letter and the accent. ";
+
 std::string extensionOf(const std::string& path) { return lower(fs::u8path(path).extension().u8string()); }
 
 std::string firstBytes(const std::string& path, size_t n) {
@@ -50,10 +73,14 @@ class PayloadBuilder {
 public:
     PayloadBuilder(const std::set<std::string>& ownDirs, Diagnostics& d) : ownDirs_(ownDirs), d_(d) {}
 
-    void directory(const std::string& absolute) {
+    void directory(const std::string& absolute, const std::string& where) {
         for (std::string abs = absolute;; abs = parentOf(abs)) {
             std::string p = payloadPath(abs);
-            if (items_.count(p)) return;
+            if (auto it = items_.find(p); it != items_.end()) {
+                if (!it->second.directory && filesAsFolders_.insert(p).second) twice(abs, where);
+                return;
+            }
+            checkSpelling(p, where);
             PayloadItem item;
             item.path = p;
             item.directory = true;
@@ -63,7 +90,7 @@ public:
                 item.mode = kDir | 0775;
                 item.gid = kAdmin;
             }
-            items_.emplace(p, item);
+            add(item, where);
             if (abs == "/") return;
         }
     }
@@ -80,12 +107,11 @@ public:
             return;
         }
         if (auto it = items_.find(p); it != items_.end()) {
-            if (it->second.directory || it->second.source != source)
-                d_.error("KOMPOU4102", where, "two entries install to " + absolute,
-                         "Install each file and folder once per package: change the directory or the name of one.");
+            if (it->second.directory || it->second.source != source) twice(absolute, where);
             return;
         }
-        directory(parentOf(absolute));
+        directory(parentOf(absolute), where);
+        checkSpelling(p, where);
         PayloadItem item;
         item.path = p;
         item.source = source;
@@ -93,18 +119,27 @@ public:
         item.gid = kWheel;
         item.mode = link.empty() ? kReg | filePermissions(firstBytes(source, 8)) : kLinkMode;
         item.link = link;
-        items_.emplace(p, item);
-        if (!link.empty()) links_.emplace_back(p, where);
+        add(item, where);
+        if (!link.empty()) links_.push_back(p);
     }
+
+    /// Where the entry `path` is declared.
+    const std::string& where(const std::string& path) const { return where_.at(path); }
 
     /// Reports the symbolic links that do not lead to something in the package (KOMPOU1711).
     void checkLinks() const {
-        for (auto& [p, where] : links_) {
+        for (auto& p : links_) {
             auto& item = items_.at(p);
-            std::string why;
+            auto& where = where_.at(p);
+            std::string why, inOtherCase;
             if (fs::u8path(item.link).has_root_path() || item.link[0] == '/') {
                 why = ", an absolute path, which may not exist on another Mac";
-            } else if (std::string target = resolve(p); target.empty()) {
+            } else if (std::string target = resolve(folderOf(p), item.link, &inOtherCase); target.empty() && !inOtherCase.empty()) {
+                d_.error("KOMPOU1711", where, "the symbolic link " + item.source + " points to " + item.link + ", but the package has " +
+                                                  installPath(inOtherCase) + ", in other upper and lower case",
+                         "The link is broken on a disk that is case-sensitive. Make the link again with the name that is in the package.");
+                continue;
+            } else if (target.empty()) {
                 why = ", which is not in the package of its feature";
             } else if (target == "." || p.compare(0, target.size() + 1, target + "/") == 0) {
                 why = ", a folder that the link itself is in";
@@ -116,6 +151,30 @@ public:
         }
     }
 
+    /// Warns about files in the place of symbolic links (KOMPOU1715): the text files that Git writes instead of links, and
+    /// the copies that other tools make.
+    void checkLostLinks() const {
+        for (auto& [p, item] : items_) {
+            if (item.directory) {
+                if (endsWith(p, ".framework/Versions/Current"))
+                    d_.warning("KOMPOU1715", where_.at(p), installPath(p) + " is a folder, not the symbolic link that a framework has there",
+                               "A tool copied the framework without its links: every file is in the package twice, and the signature of the\n"
+                               "framework does not hold. Copy it again with its links (`cp -R`, `ditto`, `tar`; `zip -y`).");
+                continue;
+            }
+            if (!item.link.empty() || item.size == 0 || item.size > 1023) continue;
+            auto extension = extensionOf(p);
+            if (extension != ".dylib" && extension != ".so" && p.find(".framework/") == std::string::npos) continue;
+            auto text = firstBytes(item.source, size_t(item.size));
+            if (text[0] == '/' || std::any_of(text.begin(), text.end(), [](char c) { return uint8_t(c) < 0x20; })) continue;
+            auto target = resolve(folderOf(p), text, nullptr);
+            if (target.empty() || target == p) continue;
+            d_.warning("KOMPOU1715", where_.at(p), item.source + " is a text file that names " + installPath(target) + ": a symbolic link that Git wrote as text",
+                       "Git does so when core.symlinks is off, the default on Windows without the developer mode. Turn both on and\n"
+                       "check the files out again, or build the package on macOS or Linux.");
+        }
+    }
+
     std::vector<PayloadItem> items() const {
         std::vector<PayloadItem> out;
         for (auto& [p, item] : items_) out.push_back(item);
@@ -124,8 +183,29 @@ public:
     }
 
 private:
-    /// The entry that the link `path` leads to, through other links; "" when there is none.
-    std::string resolve(const std::string& path) const {
+    void add(const PayloadItem& item, const std::string& where) {
+        items_.emplace(item.path, item);
+        where_.emplace(item.path, where);
+        bySpelling_.emplace(spellingKey(item.path), item.path);
+        byCase_.emplace(caseKey(item.path), item.path);
+    }
+
+    void twice(const std::string& absolute, const std::string& where) {
+        d_.error("KOMPOU4102", where, "two entries install to " + absolute,
+                 "Install each file and folder once per package: change the directory or the name of one.");
+    }
+
+    /// Reports a path that is the same to a Mac as one that is there already, with another spelling.
+    void checkSpelling(const std::string& path, const std::string& where) {
+        auto it = byCase_.find(caseKey(path));
+        if (it == byCase_.end() || it->second == path || folderOf(it->second) != folderOf(path)) return;  // else: the folder was reported
+        d_.error("KOMPOU4102", where, "two entries install to " + installPath(it->second) + " and " + installPath(path) + ", " + kEqualNames,
+                 std::string(kOneSpelling) + "Write the name in one way, or change the name of one.");
+    }
+
+    /// The entry that `relative`, a path from the folder `from`, leads to, through links; "" when there is none. `inOtherCase`
+    /// gets the entry that there is when upper and lower case do not count.
+    std::string resolve(const std::string& from, const std::string& relative, std::string* inOtherCase) const {
         std::vector<std::string> todo;  // the names still to follow, the next one last
         auto push = [&](const std::string& relative) {
             std::vector<std::string> names;
@@ -136,8 +216,8 @@ private:
             }
             todo.insert(todo.end(), names.rbegin(), names.rend());
         };
-        push(path);
-        std::string at = ".";
+        push(relative);
+        std::string at = from;
         for (int links = 0; !todo.empty();) {
             std::string name = todo.back();
             todo.pop_back();
@@ -147,8 +227,17 @@ private:
                 at = at.substr(0, at.rfind('/'));
                 continue;
             }
-            auto it = items_.find(at + "/" + name);
-            if (it == items_.end()) return {};
+            const std::string next = at + "/" + name;
+            auto it = items_.find(next);
+            if (it == items_.end()) {
+                if (auto same = bySpelling_.find(spellingKey(next)); same != bySpelling_.end()) {
+                    it = items_.find(same->second);
+                } else {
+                    auto other = byCase_.find(caseKey(next));
+                    if (inOtherCase && other != byCase_.end()) *inOtherCase = other->second;
+                    return {};
+                }
+            }
             if (it->second.link.empty()) {
                 if (!it->second.directory && !todo.empty()) return {};
                 at = it->first;
@@ -163,7 +252,10 @@ private:
     const std::set<std::string>& ownDirs_;
     Diagnostics& d_;
     std::map<std::string, PayloadItem> items_;
-    std::vector<std::pair<std::string, std::string>> links_;  // path, where it is declared
+    std::map<std::string, std::string> where_;                   // path -> where it is declared
+    std::map<std::u32string, std::string> bySpelling_, byCase_;  // the keys of pkg/Names.h -> path
+    std::vector<std::string> links_;
+    std::set<std::string> filesAsFolders_;  // reported
 };
 
 } // namespace
@@ -235,6 +327,7 @@ Product lower(const ir::Package& pkg, const Layout& layout, Diagnostics& d) {
 
     // A choice per feature, nested as the features are; a package per feature with components.
     std::map<std::string, std::vector<const ir::Feature*>> childrenOf;
+    std::map<std::u32string, std::pair<PayloadItem, const ir::Feature*>> installed;  // by the key of pkg/Names.h, the first one
     for (auto& f : pkg.features) childrenOf[f.parent].push_back(&f);
     std::function<Choice(const ir::Feature&)> choiceOf = [&](const ir::Feature& f) {
         Choice c;
@@ -252,21 +345,41 @@ Product lower(const ir::Package& pkg, const Layout& layout, Diagnostics& d) {
             auto dir = layout.paths.find(comp.directory);
             if (dir == layout.paths.end()) continue;  // reported by pkg::check
             any = true;
-            payload.directory(dir->second);
+            payload.directory(dir->second, comp.where + ".directory");
             for (auto& file : comp.files) {
                 std::string name = file.name.empty() ? fs::u8path(file.source).filename().u8string() : file.name;
                 payload.file(dir->second == "/" ? "/" + name : dir->second + "/" + name, file.source, file.where);
             }
             for (auto& cf : comp.createFolders)
-                if (auto it = layout.paths.find(cf.directory); it != layout.paths.end()) payload.directory(it->second);
+                if (auto it = layout.paths.find(cf.directory); it != layout.paths.end()) payload.directory(it->second, cf.where);
         }
         if (any) {
             payload.checkLinks();
+            payload.checkLostLinks();
             ComponentPackage cp;
             cp.identifier = c.id;
             cp.fileName = f.id + ".pkg";
             cp.payload = payload.items();
-            for (auto& item : cp.payload) cp.installKBytes += (item.size + 4095) / 4096 * 4;
+            for (auto& item : cp.payload) {
+                cp.installKBytes += (item.size + 4095) / 4096 * 4;
+                auto [it, first] = installed.try_emplace(caseKey(item.path), item, &f);
+                auto& [other, feature] = it->second;
+                if (first || feature == &f) continue;  // in one package: reported above
+                const std::string both = "features '" + feature->id + "' and '" + f.id + "' install ";
+                std::string what;
+                if (other.path != item.path) {
+                    if (folderOf(other.path) == folderOf(item.path))
+                        what = both + installPath(other.path) + " and " + installPath(item.path) + ", " + kEqualNames;
+                } else if (other.directory != item.directory) {
+                    what = both + "a file and a folder to " + installPath(item.path);
+                } else if (!item.directory && other.source != item.source && (other.link != item.link || !sameContent(other.source, item.source))) {
+                    what = both + "different files to " + installPath(item.path);
+                }
+                if (!what.empty())
+                    d.warning("KOMPOU4107", payload.where(item.path), what,
+                              (other.path != item.path ? std::string(kOneSpelling) : std::string()) +
+                                  "With both features, the one that is installed last stays. Put it into one feature, or change the name of one.");
+            }
             c.packages.push_back(cp.identifier);
             p.packages.push_back(std::move(cp));
         }

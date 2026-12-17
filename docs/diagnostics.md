@@ -434,10 +434,11 @@ keep their codes there: `KOMPOU1011` (a macOS folder is redefined), `KOMPOU1013`
 | `KOMPOU1708` | error | a folder of the whole computer (`MacLaunchDaemonsFolder`, `MacUsrLocalBinFolder`) in a per-user package |
 | `KOMPOU1709` | error | a file of `macos.pkg` or `macos.dmg` (a page, a picture, a script) was not found |
 | `KOMPOU1710` | error | two features (or a feature and a script of `macos.pkg`) would have the same package identifier: ids that differ only in case, or `preinstall` / `postinstall` / `uninstaller`. Also two features whose ids differ only in `.` and `_`, which the installer of macOS takes for one choice |
-| `KOMPOU1711` | error | a symbolic link points to something that the package of its feature does not install, has an absolute path, or points to a folder that it is in; or a framework has a file in the place of its link `Versions/Current` ([macos.md](macos.md#features-components-and-files)) |
+| `KOMPOU1711` | error | a symbolic link points to something that the package of its feature does not install or that has another name there in upper and lower case, has an absolute path, or points to a folder that it is in; or a framework has a file in the place of its link `Versions/Current` ([macos.md](macos.md#features-components-and-files)) |
 | `KOMPOU1712` | error | `macos.pkg.preinstall`, `postinstall` or `uninstaller.script` has Windows line endings (CR LF) |
 | `KOMPOU1713` | warning | there is a `macos.pkg.postinstall`, but no `uninstaller.script` that undoes what it does |
 | `KOMPOU1714` | error | an entry of `macos.pkg.previousFeatures` is not a feature id, is a feature of this definition or is listed twice, or it names a feature that does not exist or has no components |
+| `KOMPOU1715` | warning | a file is in the place of a symbolic link: a text file that Git wrote instead of the link (a `.dylib`, or in a framework), or a folder `Versions/Current` of a framework, which a tool copied without its links ([macos.md](macos.md#features-components-and-files)) |
 
 ### Table rows (`KOMPOU2000`–`2099`)
 
@@ -483,11 +484,12 @@ keep their codes there: `KOMPOU1011` (a macOS folder is redefined), `KOMPOU1013`
 | Code | Severity | Meaning |
 | ---- | -------- | ------- |
 | `KOMPOU4101` | error | a file of 4 GiB or more, which a `.pkg` cannot carry |
-| `KOMPOU4102` | error | two files, or a file and a folder, install to the same path in one package |
+| `KOMPOU4102` | error | two files, or a file and a folder, install to the same path in one package, or to paths that are the same to a Mac: they differ only in upper and lower case or in how a letter with an accent is written |
 | `KOMPOU4103` | error | the `.pkg` could not be written (a source file cannot be read, the output folder is missing or not writable) |
 | `KOMPOU4104` | error | `SOURCE_DATE_EPOCH` is not a number of seconds since 1970 |
 | `KOMPOU4105` | error | the `.dmg` could not be written (a file for the volume cannot be read, the output folder is missing or not writable) |
 | `KOMPOU4106` | error | a name on the disk image is empty or longer than 255 UTF-16 code units (`macos.dmg.volumeName`, `product.name`, the picture of `macos.dmg.background`) |
+| `KOMPOU4107` | warning | two features install different files, or a file and a folder, to the same path, or to paths that are the same to a Mac |
 
 ### ICE validation setup (`KOMPOU5000`–`5099`)
 

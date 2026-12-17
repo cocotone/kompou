@@ -84,7 +84,7 @@ in this order:
 - The macOS targets (`--target pkg`, `dmg`) are experimental and built only with the CMake option
   `-DKOMPOU_EXPERIMENTAL_MACOS=ON` ([macos.md](macos.md#enabling-the-macos-targets)). The `*-all-hosts`
   presets set it `OFF` (the test `release.no-experimental-macos` checks this), so the release zips never
-  contain those targets, miniz or the Unicode data of `src/dmg`, even in a tree once configured with it.
+  contain those targets, miniz or the Unicode data of `src/dmg` and `src/pkg`, even in a tree once configured with it.
   [tools/package-release.ps1](../tools/package-release.ps1)
   reads the option from each tree's `CMakeCache.txt`: with it on, the zip gets `licenses\miniz.txt` and
   `licenses\Unicode.txt`, and both in `sbom.spdx.json`.

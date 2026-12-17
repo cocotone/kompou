@@ -251,10 +251,12 @@ void test_pe_detection() {
     CHECK(inspectPe(write(g_work / "pe" / "driver.sys", makePe({true, true}))).kernelMode);
     CHECK(inspectPe(write(g_work / "pe" / "sfx.exe", makePe({false, false, true}))).appendedData);
     CHECK(inspectPe(write(g_work / "pe" / "sfx-signed.exe", makePe({true, false, true}))).appendedData);
+#ifdef _WIN32
     // A real PE file: this test executable.
     auto real = inspectPe(g_self);
     CHECK(real.isPe);
     CHECK(!real.kernelMode);
+#endif
 }
 
 void test_pkcs7() {
@@ -1405,6 +1407,20 @@ void test_rcodesign_arguments() {
         CHECK(s->sign({"bin/tool"}, ctx, d));
         CHECK(rec.calls[0].args == (std::vector<std::string>{"sign", "--code-signature-flags", "runtime", "bin/tool"}));
         CHECK_EQ(rec.calls[0].exe, std::string("rcodesign"));
+        // rcodesign sets the hardened runtime on the bundle and on what is named in it: the code and the framework inside.
+        auto b = g_work / "rcodesign" / "Synth.vst3";
+        write(b / "Contents/Info.plist", "<plist/>");
+        write(b / "Contents/Helpers/tool", makeMachO(AppleSignature::None));
+        write(b / "Contents/Frameworks/Fx.framework/Versions/A/Resources/Info.plist", "<plist/>");
+        write(b / "Contents/Frameworks/Fx.framework/Versions/A/Fx", makeMachO(AppleSignature::None));
+        ctx.kind = Kind::Bundle;
+        CHECK(s->sign({b.u8string()}, ctx, d));
+        auto& nested = rec.calls[1].args;
+        for (auto flags : {"runtime", "Contents/Helpers/tool:runtime", "Contents/Frameworks/Fx.framework/Versions/A:runtime"}) {
+            auto at = std::find(nested.begin(), nested.end(), std::string(flags));
+            CHECK(at != nested.end() && at != nested.begin() && *(at - 1) == "--code-signature-flags");
+        }
+        CHECK_EQ(nested.size(), size_t(8));
         ctx.kind = Kind::Pkg;
         Diagnostics dp;
         CHECK(!s->sign({"out/plugin.pkg"}, ctx, dp));
@@ -1465,6 +1481,7 @@ void test_quill_and_apple_arguments() {
         auto b = g_work / "apple-sign" / "Synth.vst3";
         write(b / "Contents/Info.plist", plist("Synth"));
         write(b / "Contents/MacOS/Synth", makeMachO(AppleSignature::None));
+        write(b / "Contents/MacOS/helper", makeMachO(AppleSignature::None));
         write(b / "Contents/Frameworks/Core.framework/Contents/Info.plist", plist("Core"));
         write(b / "Contents/Frameworks/Core.framework/Contents/MacOS/Core", makeMachO(AppleSignature::None));
         write(b / "Contents/Resources/readme.txt", "not code");
@@ -1486,18 +1503,20 @@ void test_quill_and_apple_arguments() {
         ctx.kind = Kind::Bundle;
         CHECK(s->sign({b.u8string()}, ctx, d));
         dump(d);
-        CHECK_EQ(rec.calls.size(), size_t(4));  // Core, then Core.framework and Synth, then the bundle
+        // Core.framework and the helper, then the bundle: the main executables are signed with their bundles.
+        CHECK_EQ(rec.calls.size(), size_t(3));
         auto position = [&](const std::string& name) {
             for (size_t i = 0; i < rec.calls.size(); ++i)
                 if (fs::u8path(rec.calls[i].args.back()).filename().u8string() == name) return i;
             return size_t(99);
         };
-        CHECK(position("Core") < position("Core.framework"));
-        CHECK(position("Core.framework") < position("Synth.vst3") && position("Synth") < position("Synth.vst3"));
-        CHECK_EQ(position("Synth.vst3"), size_t(3));
+        CHECK(position("Core.framework") < position("Synth.vst3") && position("helper") < position("Synth.vst3"));
+        CHECK_EQ(position("Synth.vst3"), size_t(2));
+        CHECK_EQ(position("Core"), size_t(99));
+        CHECK_EQ(position("Synth"), size_t(99));
         CHECK_EQ(position("readme.txt"), size_t(99));
-        auto& c = rec.calls[3].args;
-        CHECK_EQ(rec.calls[3].exe, std::string("codesign"));
+        auto& c = rec.calls[2].args;
+        CHECK_EQ(rec.calls[2].exe, std::string("codesign"));
         CHECK(contains(c, "--force") && after(c, "--sign") == "Developer ID Application: T (TEAM)" && after(c, "--options") == "runtime");
         CHECK(endsWith(after(c, "--keychain"), "build.keychain"));
         CHECK(contains(c, "--timestamp"));

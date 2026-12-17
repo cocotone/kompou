@@ -48,6 +48,12 @@ if(KOMPOU_EXPERIMENTAL_MACOS)
     else()
         message(STATUS "porting: no bsdtar: no test macos.uninstall-script")
     endif()
+    # The signer "apple" on a bundle with a framework, ad hoc. Here only: it needs a Mac.
+    if(APPLE)
+        add_test(NAME sign.pkg-apple
+            COMMAND ${CMAKE_COMMAND} -DKOMPOU=$<TARGET_FILE:kompou> "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/sign-pkg-apple"
+                    -P "${KOMPOU_ROOT}/tests/macos/SignApple.cmake")
+    endif()
 endif()
 
 # The Win32 compatibility layer against the behavior of the Windows API.
@@ -152,6 +158,10 @@ if(_esbuild)
         set_tests_properties(macos.keys-dmg PROPERTIES
             PASS_REGULAR_EXPRESSION "built [^\n]*keys-macos\\.dmg \\(the volume \"Keys macOS\" with Keys macOS\\.pkg\\)"
             FAIL_REGULAR_EXPRESSION "(error|warning) KOMPOU")
+        # Signing macOS packages, the plan and the staging folder (the root's sign.pkg-* and sign.dmg-*).
+        set(_sign_mac_out "${CMAKE_CURRENT_BINARY_DIR}")
+        set(_sign_mac_env "KOMPOU_ESBUILD=${_esbuild}")
+        include("${KOMPOU_ROOT}/tests/macos/SignTests.cmake")
     else()
         add_test(NAME macos.not-built-pkg
             COMMAND kompou build "${KOMPOU_ROOT}/tests/integration/keys-macos.ts" --target pkg --esbuild "${_esbuild}"
@@ -195,6 +205,11 @@ add_test(NAME unit
             -DEXPECTED=${CMAKE_CURRENT_BINARY_DIR}/unit-expected-failures.txt
             -P "${CMAKE_CURRENT_SOURCE_DIR}/RunUnitTests.cmake")
 set_tests_properties(unit PROPERTIES FIXTURES_REQUIRED versioned_dll)
+
+# Code signing (the root's tests/sign_tests.cpp): detection, plans, signing.json, the arguments of each signing tool.
+add_executable(kompou_sign_tests "${KOMPOU_ROOT}/tests/sign_tests.cpp")
+target_link_libraries(kompou_sign_tests PRIVATE kompou_lib)
+add_test(NAME sign.unit COMMAND kompou_sign_tests "${CMAKE_CURRENT_BINARY_DIR}/sign-unit")
 
 # The CLI: what works without a backend.
 add_test(NAME cli.version COMMAND kompou --version)

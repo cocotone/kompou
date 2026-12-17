@@ -701,42 +701,13 @@ add_test(NAME sign.msi-rcodesign
                  --signing "${CMAKE_CURRENT_SOURCE_DIR}/signing/configs/rcodesign-adhoc.json")
 set_tests_properties(sign.msi-rcodesign PROPERTIES ENVIRONMENT "${_sign_env}" PASS_REGULAR_EXPRESSION "error KOMPOU0421")
 if(KOMPOU_EXPERIMENTAL_MACOS)
-  # macOS packages (sign/MacStage.h): the plan of the plug-in's bundles, signers that do not suit the target, the
-  # staging folder of a .pkg.
-  set(_plugin_def "${CMAKE_CURRENT_SOURCE_DIR}/macos/audio-plugin.ts")
-  add_test(NAME sign.pkg-dry-run
-           COMMAND kompou build "${_plugin_def}" --target pkg -o "${_out}/sign-plugin.pkg" --dry-run
-                   --signing "${CMAKE_CURRENT_SOURCE_DIR}/signing/configs/rcodesign-adhoc.json")
-  set_tests_properties(sign.pkg-dry-run PROPERTIES PASS_REGULAR_EXPRESSION
-    "sign  bundle  plugin/Unit\\.clap.*sign  bundle  plugin/Unit\\.component.*sign  bundle  plugin/Unit\\.vst3.*3 file\\(s\\) to sign.*not signed \\(no developerIdInstaller\\)")
-  # A .dmg: the .pkg on it, then the disk image, neither signed without certificates.
-  add_test(NAME sign.dmg-dry-run
-           COMMAND kompou build "${_plugin_def}" --target dmg -o "${_out}/sign-plugin.dmg" --dry-run
-                   --signing "${CMAKE_CURRENT_SOURCE_DIR}/signing/configs/rcodesign-adhoc.json")
-  set_tests_properties(sign.dmg-dry-run PROPERTIES PASS_REGULAR_EXPRESSION
-    "3 file\\(s\\) to sign.*Kompou Unit Synth\\.pkg, not signed \\(no developerIdInstaller\\); then the disk image [^\n]*sign-plugin\\.dmg, not signed \\(no developerIdApplication\\)")
-  add_test(NAME sign.pkg-jsign
-           COMMAND kompou build "${_plugin_def}" --target pkg -o "${_out}/sign-plugin.pkg" --dry-run
-                   --signing "${CMAKE_CURRENT_SOURCE_DIR}/signing/configs/jsign.json")
-  set_tests_properties(sign.pkg-jsign PROPERTIES PASS_REGULAR_EXPRESSION "error KOMPOU0421")
-  add_test(NAME sign.pkg-stage COMMAND kompou stage "${_plugin_def}" --target pkg -o "${_out}/sign-pkg-staging")
-  set_tests_properties(sign.pkg-stage PROPERTIES PASS_REGULAR_EXPRESSION "next: kompou sign --stage payload")
-  add_test(NAME sign.pkg-unsigned-payload
-           COMMAND kompou build "${_plugin_def}" --target pkg -o "${_out}/sign-plugin.pkg" --payload "${_out}/sign-pkg-staging")
-  set_tests_properties(sign.pkg-unsigned-payload PROPERTIES DEPENDS sign.pkg-stage PASS_REGULAR_EXPRESSION "error KOMPOU0419")
+  # macOS packages (sign/MacStage.h): shared with the ports, whose tests do not have the .msi definition of this one.
+  set(_sign_mac_out "${_out}")
+  include("${CMAKE_CURRENT_SOURCE_DIR}/macos/SignTests.cmake")
   add_test(NAME sign.pkg-msi-staging
            COMMAND kompou build "${_sign_def}" -o "${_out}/sign-unsigned.msi" --payload "${_out}/sign-pkg-staging")
   set_tests_properties(sign.pkg-msi-staging PROPERTIES DEPENDS sign.pkg-stage ENVIRONMENT "${_sign_env}"
                        PASS_REGULAR_EXPRESSION "error KOMPOU0418[^\n]*made for a \\.pkg")
-  # With rcodesign (apple-codesign 0.29.0; CI downloads it into %LOCALAPPDATA%\kompou-test-tools\rcodesign, or give
-  # -DKOMPOU_RCODESIGN=<path>) and throwaway certificates: the plug-in package signed, read back by rcodesign.
-  find_program(KOMPOU_RCODESIGN rcodesign HINTS "$ENV{LOCALAPPDATA}/kompou-test-tools/rcodesign")
-  if(KOMPOU_RCODESIGN)
-    add_test(NAME sign.pkg-e2e
-             COMMAND ${CMAKE_COMMAND} -DKOMPOU=$<TARGET_FILE:kompou> "-DRCODESIGN=${KOMPOU_RCODESIGN}" "-DENTRY=${_plugin_def}"
-                     "-DWORK=${_out}/sign-pkg-e2e" "-DBSDTAR=${KOMPOU_BSDTAR}" -P "${CMAKE_CURRENT_SOURCE_DIR}/macos/SignPkg.cmake")
-    set_tests_properties(sign.pkg-e2e PROPERTIES TIMEOUT 300)
-  endif()
 endif()
 
 # With real tools and a throwaway certificate (tests/signing/sign-e2e.mjs): jsign, osslsigncode and

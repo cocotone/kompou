@@ -24,6 +24,7 @@
 #include "pkg/Cpio.h"
 #include "pkg/Distribution.h"
 #include "pkg/Lower.h"
+#include "pkg/Names.h"
 #include "pkg/Uninstaller.h"
 #include "pkg/Xar.h"
 #endif
@@ -1596,6 +1597,90 @@ TEST(pkg_build_product_archive) {
             auto text = lowered({name});
             CHECK(text.find("KOMPOU1711") == 0 && text.find(why) != std::string::npos);
         }
+    }
+}
+
+TEST(pkg_equal_names) {
+    using pkg::caseKey;
+    using pkg::spellingKey;
+    const std::string composed = "Caf\xC3\xA9", apart = "Cafe\xCC\x81";  // é as one character, and as e with an accent
+    CHECK(spellingKey(composed) == spellingKey(apart));
+    CHECK(spellingKey("\xE3\x83\x97") == spellingKey("\xE3\x83\x95\xE3\x82\x9A"));  // プ
+    CHECK(spellingKey("\xED\x95\x9C") == spellingKey("\xE1\x84\x92\xE1\x85\xA1\xE1\x86\xAB"));  // 한
+    CHECK(spellingKey("a\xCC\xA3\xCC\x87") == spellingKey("a\xCC\x87\xCC\xA3"));  // two marks, in either order
+    CHECK(spellingKey("a") != spellingKey("A"));
+    CHECK(caseKey("CAF\xC3\x89/a.TXT") == caseKey("cafe\xCC\x81/A.txt"));
+    CHECK(caseKey("stra\xC3\x9F" "e") == caseKey("STRASSE"));
+    CHECK(caseKey("\xFF") != caseKey("\xC3\xBF") && caseKey("a\xFF" "b") == caseKey("A\xFF" "B"));  // not UTF-8
+    CHECK(caseKey("a") != caseKey("\xC3\xA1"));
+
+    auto dir = scratch("names");
+    writeBytes(dir / "one.txt", "1");
+    writeBytes(dir / "two.txt", "2");
+    writeBytes(dir / "same.txt", "1");
+    // "<code> <message>" of each diagnostic for components { name: [directory, feature, source, name of the file] }.
+    auto lowered = [&](const std::vector<std::vector<std::string>>& files, const std::string& more = "") {
+        std::string components;
+        for (size_t i = 0; i < files.size(); ++i)
+            components += std::string(i ? ", " : "") + "\"C" + std::to_string(i) + "\": { \"directory\": \"" + files[i][0] + "\", \"feature\": \"" +
+                          files[i][1] + "\", \"files\": [{ \"source\": \"" + (dir / std::filesystem::u8path(files[i][2])).generic_u8string() +
+                          "\", \"name\": \"" + files[i][3] + "\" }] }";
+        auto m = macCheck(R"({
+      "product": { "name": "Unit", "manufacturer": "Kompou tests", "version": "1.0.0", "upgradeCode": "{2FA96AF0-60F3-47A9-9B86-62996CE2215B}" },
+      "directories": { "TOP": { "parent": "MacLibraryFolder", "name": "Unit" }, "SUB": { "parent": "TOP", "name": "Sub" },
+                       "SUB2": { "parent": "TOP", "name": "sub" })" + more + R"( },
+      "features": { "Main": {}, "Extra": {} },
+      "components": { )" + components + R"( },
+      "macos": { "pkg": { "identifier": "com.example.unit" } } })");
+        CHECK(m.ok);
+        Diagnostics d;
+        pkg::lower(m.pkg, m.layout, d);
+        std::string text;
+        for (auto& i : d.items) text += i.code + " " + i.message + "\n";
+        return text;
+    };
+    CHECK_EQ(lowered({{"TOP", "Main", "one.txt", "A.txt"}, {"SUB", "Main", "two.txt", "a.txt"}}), std::string());
+    CHECK_EQ(lowered({{"TOP", "Main", "one.txt", "A.txt"}, {"TOP", "Main", "two.txt", "a.txt"}}),
+             std::string("KOMPOU4102 two entries install to /Library/Unit/A.txt and /Library/Unit/a.txt, which are the same to a Mac\n"));
+    CHECK_EQ(lowered({{"TOP", "Main", "one.txt", composed}, {"TOP", "Main", "two.txt", apart}}),
+             "KOMPOU4102 two entries install to /Library/Unit/" + composed + " and /Library/Unit/" + apart + ", which are the same to a Mac\n");
+    // Two spellings of a folder: once, not again for the files in it.
+    CHECK_EQ(lowered({{"SUB", "Main", "one.txt", "a.txt"}, {"SUB2", "Main", "two.txt", "A.txt"}}),
+             std::string("KOMPOU4102 two entries install to /Library/Unit/Sub and /Library/Unit/sub, which are the same to a Mac\n"));
+    // A file where another component has a folder.
+    CHECK_EQ(lowered({{"TOP", "Main", "one.txt", "Sub"}, {"SUB", "Main", "two.txt", "a.txt"}}),
+             std::string("KOMPOU4102 two entries install to /Library/Unit/Sub\n"));
+    // Two features (KOMPOU4107): the same file is no problem, whatever it is called on the build machine.
+    CHECK_EQ(lowered({{"TOP", "Main", "one.txt", "A.txt"}, {"TOP", "Extra", "same.txt", "A.txt"}}), std::string());
+    CHECK_EQ(lowered({{"TOP", "Main", "one.txt", "A.txt"}, {"TOP", "Extra", "two.txt", "A.txt"}}),
+             std::string("KOMPOU4107 features 'Main' and 'Extra' install different files to /Library/Unit/A.txt\n"));
+    CHECK_EQ(lowered({{"TOP", "Main", "one.txt", "A.txt"}, {"TOP", "Extra", "one.txt", "a.txt"}}),
+             std::string("KOMPOU4107 features 'Main' and 'Extra' install /Library/Unit/A.txt and /Library/Unit/a.txt, which are the same to a Mac\n"));
+    CHECK_EQ(lowered({{"TOP", "Main", "one.txt", "Sub"}, {"SUB", "Extra", "two.txt", "a.txt"}}),
+             std::string("KOMPOU4107 features 'Main' and 'Extra' install a file and a folder to /Library/Unit/Sub\n"));
+
+    // What was a symbolic link (KOMPOU1715): a text file that names something next to it, and a copy of a framework.
+    writeBytes(dir / "link.txt", "libfoo.1.dylib");
+    writeBytes(dir / "other.txt", "libbar.dylib");
+    CHECK(lowered({{"TOP", "Main", "one.txt", "libfoo.1.dylib"}, {"TOP", "Main", "link.txt", "libfoo.dylib"}})
+              .find("link.txt is a text file that names /Library/Unit/libfoo.1.dylib: a symbolic link that Git wrote as text") != std::string::npos);
+    CHECK_EQ(lowered({{"TOP", "Main", "one.txt", "libfoo.1.dylib"}, {"TOP", "Main", "other.txt", "libfoo.dylib"},
+                      {"TOP", "Main", "link.txt", "readme.txt"}}), std::string());
+    const std::string framework = R"(, "FW": { "parent": "TOP", "name": "Fx.framework" }, "VERSIONS": { "parent": "FW", "name": "Versions" },
+                       "CURRENT": { "parent": "VERSIONS", "name": "Current" }, "A": { "parent": "VERSIONS", "name": "A" })";
+    CHECK_EQ(lowered({{"A", "Main", "one.txt", "Fx"}}, framework), std::string());
+    CHECK_EQ(lowered({{"A", "Main", "one.txt", "Fx"}, {"CURRENT", "Main", "one.txt", "Fx"}}, framework),
+             std::string("KOMPOU1715 /Library/Unit/Fx.framework/Versions/Current is a folder, not the symbolic link that a framework has there\n"));
+
+    // Links to a name with another spelling lead there on every Mac, in another case only on some (KOMPOU1711).
+    std::error_code ec;
+    std::filesystem::create_symlink(std::filesystem::u8path(apart), dir / "spelling", ec);
+    if (!ec) {
+        std::filesystem::create_symlink(std::filesystem::u8path("sub/Name.txt"), dir / "case");
+        CHECK_EQ(lowered({{"TOP", "Main", "one.txt", composed}, {"TOP", "Main", "spelling", "link"}}), std::string());
+        auto text = lowered({{"SUB", "Main", "one.txt", "Name.txt"}, {"TOP", "Main", "case", "link"}});
+        CHECK(text.find("KOMPOU1711") == 0 &&
+              text.find("points to sub/Name.txt, but the package has /Library/Unit/Sub, in other upper and lower case") != std::string::npos);
     }
 }
 

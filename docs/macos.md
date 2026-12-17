@@ -32,7 +32,7 @@ installer package (`.pkg`) and the disk image that carries it (`.dmg`) of a prod
 The writers of `.pkg` and `.dmg` files, and the signing of them, are compiled only with
 `-DKOMPOU_EXPERIMENTAL_MACOS=ON`. Without it (the default, and the release presets
 `*-all-hosts`), kompou contains none of that code, does not link miniz and has no table from the Unicode
-Character Database (src/dmg/HfsUnicodeTable.inc), so its license texts and SBOM are those of a kompou
+Character Database (src/dmg/HfsUnicodeTable.inc, src/pkg/NameTable.inc), so its license texts and SBOM are those of a kompou
 without macOS targets. `kompou build --target pkg|dmg`, `kompou stage
 --target pkg` and `kompou sign --stage pkg` then stop with `KOMPOU0005`. `--target` still knows the
 names, `kompou targets` lists them as `not in this build`, `target()` in a definition works, and
@@ -237,14 +237,25 @@ such as `Versions/Current` of a framework in `Contents/Frameworks`, and a file w
 and `include` apply to them as to files, and a link to a folder is one entry. These are errors (`KOMPOU1711`):
 
 - a link to something that the package of its feature does not install, such as a file that `exclude` leaves out, or
-  that does not exist;
+  that does not exist, or whose name differs from the target in upper and lower case;
 - a link with an absolute path, and one to a folder that it is in itself;
 - a file in the place of the link `Versions/Current` of a framework. Git checks links out as text files when
-  `core.symlinks` is off, the default on Windows without the developer mode; Kompou notices it in frameworks only. Build
-  a package with links on macOS or Linux, or turn on the developer mode and `core.symlinks` before the checkout.
+  `core.symlinks` is off, the default on Windows without the developer mode. Build a package with links on macOS or Linux,
+  or turn on the developer mode and `core.symlinks` before the checkout.
 
-A copy of a framework without its links (some programs that copy or unpack files write what a link points to instead)
-has its files twice, and its signature does not hold.
+Other files in the place of links are a warning (`KOMPOU1715`): a `.dylib`, or a file in a framework, that is a text with the
+name of another file, as Git writes it; and a folder `Versions/Current` in a framework. Some programs that copy or unpack
+files write what a link points to instead of the link: such a framework has its files twice, and its signature does not hold.
+
+The disk of a Mac does not tell upper and lower case apart by default, nor `é` as one character from `e` with an accent. Two
+entries of a package with names that are the same in this way are an error (`KOMPOU4102`). Two features that install different
+files to one path, or to two such names, are a warning (`KOMPOU4107`): with both, the one that is installed last stays.
+
+`importDirectory()` takes the files and links of a folder, and nothing else:
+
+- folders without files are left out, as for an `.msi`: name one that a bundle needs in `createFolders`;
+- with `include`, a link to a folder is left out when no pattern matches the link itself;
+- the mode of a file on the disk does not count (755 or 644 comes from its content, see above), nor do extended attributes.
 
 Files of 4 GiB or more (`KOMPOU4101`) cannot be packaged yet.
 
@@ -372,6 +383,9 @@ It also stops, before it changes anything, when it cannot read the receipt of an
 package may have some of the same files. The log names the package. Install that package again, or delete its
 damaged receipt with `sudo pkgutil --forget <package id>`, and run the uninstaller again.
 
+`pkgutil` does not list a package whose receipt has lost its `.bom` file (in `/private/var/db/receipts`), so the uninstaller
+does not know that package: it deletes a file that both have. Installing that package again brings the file back.
+
 ```ts
 uninstaller: {
   script: "macos/scripts/uninstall",   // undoes what postinstall and the product did
@@ -488,9 +502,11 @@ plug-in in three formats, a package for one user, two releases of five products,
 
 Signing is checked the same way. `ctest -R sign.pkg` signs the plug-in package with
 [rcodesign](signing.md#macos-packages) and throwaway certificates, in one build and step by step, and reads the
-signatures back (when rcodesign is installed: CI downloads it). In the workflow, Linux builds the plug-in package
-signed ([tests/macos/ci/sign-pkgs.sh](../tests/macos/ci/sign-pkgs.sh)) with self-signed certificates, and ad hoc,
-and the signed disk image with it. Started from main, the workflow then waits for an approval and signs them again
+signatures back (when rcodesign is installed: CI downloads it). On macOS, `sign.pkg-apple` signs a bundle with a framework,
+helpers and an app inside ad hoc with Apple's `codesign`, which then verifies what is in the package
+([tests/macos/SignApple.cmake](../tests/macos/SignApple.cmake)). In the workflow, Linux builds the plug-in package and
+a bundle with a framework signed ([tests/macos/ci/sign-pkgs.sh](../tests/macos/ci/sign-pkgs.sh)) with self-signed
+certificates, and ad hoc, and a signed disk image of the plug-in package. Started from main, the workflow then waits for an approval and signs them again
 with the Developer ID certificates of the environment `signing-macos`, notarized when the notary key is there too.
 On macOS, `pkgutil --check-signature` and `spctl` check the `.pkg` (Gatekeeper accepts only a notarized one), and
 `codesign` checks the bundles that `installer` installs: the hardened runtime, and the certificate or the ad hoc
