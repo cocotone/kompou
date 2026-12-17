@@ -188,9 +188,13 @@ while IFS= read -r f; do
   case $f in
     Library/LaunchDaemons/*) stop_job system "$label" ;;
     *)
-      # An agent runs in the session of each user who is logged in.
+      # An agent runs in the session of each user who is logged in (gui). One with the LimitLoadToSessionType Background
+      # runs in the domain of each user with a process (user), those of macOS too.
       if [ -n "$target" ]; then uids=$(id -u); else uids=$(ps -axo uid= | sort -un); fi
-      for uid in $uids; do stop_job "gui/$uid" "$label"; done
+      for uid in $uids; do
+        stop_job "gui/$uid" "$label"
+        stop_job "user/$uid" "$label"
+      done
       ;;
   esac
 done < "$work/jobs"

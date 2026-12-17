@@ -1,7 +1,7 @@
 #!/bin/sh
 # Installs the .pkg files of build-pkgs.sh with Apple's installer, on macOS (the macOS job of
 # .github/workflows/macos-pkg.yml), and checks where the files went, their modes and owners, the choices
-# and the scripts, the features an upgrade selects and removes, symbolic links, then an upgrade and the older package over the newer one; then
+# and the scripts, the features an upgrade selects and removes, the jobs of launchd it stops, symbolic links, then an upgrade and the older package over the newer one; then
 # removes what it installed. Uses sudo for the packages of the whole computer.
 #
 #   tests/macos/ci/install-check.sh <folder of build-pkgs.sh>
@@ -40,7 +40,7 @@ forget() {
 }
 
 echo "== unsigned"
-for p in keys plugin plugin-1.1 per-user upgrade-1.0 upgrade-1.1 features-1.0 features-1.1 previous-1.0 previous-1.1 framework-1.0 framework-1.1; do
+for p in keys plugin plugin-1.1 per-user upgrade-1.0 upgrade-1.1 features-1.0 features-1.1 previous-1.0 previous-1.1 jobs-1.0 jobs-1.1 framework-1.0 framework-1.1; do
   # pkgutil fails on a package without a signature; the text says which it is.
   out=$(pkgutil --check-signature "$pkgs/$p.pkg" 2>&1 || true)
   echo "$out"
@@ -323,6 +323,67 @@ for root in "" "$HOME"; do
     "main.txt 1.1" "moved.txt 1.1" "sound.txt 1.1" "a.txt 1.1" "b.txt 1.1"
   remove_previous "$root"
 done
+
+# Features of 1.0 with jobs of launchd: Legacy removed, Sync renamed to Share with another .plist for the same job, Helper
+# renamed to Assistant with the same .plist. The agents are for the user of the screen.
+jobs_id=com.example.kompou.jobs
+jobs_note=/private/tmp/kompou-jobs.txt
+screen=$(stat -f %u /dev/console)
+[ "$screen" != 0 ] || echo "nobody is logged in: the agents of jobs.pkg are not checked"
+# "<domain>/<label>" of the jobs that are loaded. An agent in the background can be in the domain of any user: launchd
+# loads it there too when a process of that user starts.
+loaded_jobs() {
+  for label in legacy-daemon-job helper-job; do echo "system/$jobs_id.$label"; done > "$work/jobs.txt"
+  for uid in $(ps -axo uid= | sort -un); do
+    for label in legacy-agent-job sync-job; do echo "gui/$uid/$jobs_id.$label"; done
+    echo "user/$uid/$jobs_id.legacy-background-job"
+  done >> "$work/jobs.txt"
+  while IFS= read -r job; do
+    if sudo launchctl print "$job" > /dev/null 2>&1 < /dev/null; then echo "$job"; fi
+  done < "$work/jobs.txt"
+}
+remove_jobs() {
+  loaded_jobs | while IFS= read -r job; do sudo launchctl bootout "$job" < /dev/null || true; done
+  sudo rm -rf "/Library/Application Support/Kompou Jobs" "$jobs_note"
+  sudo find /Library/LaunchDaemons /Library/LaunchAgents -name "$jobs_id.*.plist" -delete
+  for f in main legacy sync helper share assistant; do forget "$jobs_id.$f"; done
+}
+# <release> <label>...: the jobs that are loaded, and no others; those that have a job in both releases run the one of <release>.
+expect_jobs() {
+  case $1 in 1.0) seconds=100000 ;; *) seconds=110000 ;; esac
+  shift
+  loaded_jobs > "$work/loaded.txt"
+  while IFS= read -r job; do
+    sudo launchctl print "$job" < /dev/null | grep -qx "[[:space:]]*$seconds" || fail "$job is not the one of this release"
+  done < "$work/loaded.txt"
+  for label in "$@"; do echo "$label"; done | LC_ALL=C sort > "$work/expected.txt"
+  sed 's/.*\.//' "$work/loaded.txt" | LC_ALL=C sort -u | diff -u "$work/expected.txt" - || fail "not the jobs that were expected (- expected, + loaded)"
+  echo "ok: jobs: $*"
+}
+# The names of the .plist files and the receipts.
+expect_job_files() {
+  for f in "$@"; do echo "$f"; done | LC_ALL=C sort > "$work/expected.txt"
+  {
+    find /Library/LaunchDaemons /Library/LaunchAgents -name "$jobs_id.*.plist" | sed "s|.*/$jobs_id\\.||"
+    pkgutil --pkgs | sed -n "s/^$jobs_id\\.//p"
+  } | LC_ALL=C sort | diff -u "$work/expected.txt" - || fail "not the files and receipts that were expected (- expected, + installed)"
+  echo "ok: files and receipts: $*"
+}
+remove_jobs
+echo "== jobs-1.0.pkg: a daemon, agents, and an agent in the background"
+sudo installer -pkg "$pkgs/jobs-1.0.pkg" -target /
+expect_job_files legacy-daemon.plist legacy-agent.plist legacy-background.plist sync.plist helper.plist main legacy sync helper
+if [ "$screen" = 0 ]; then
+  expect_jobs 1.0 legacy-daemon-job helper-job
+else
+  expect_jobs 1.0 legacy-daemon-job legacy-agent-job legacy-background-job sync-job helper-job
+fi
+echo "== jobs-1.1.pkg over it: the jobs of the features of 1.0 stop, the one whose .plist 1.1 has goes on until postinstall"
+sudo installer -pkg "$pkgs/jobs-1.1.pkg" -target /
+expect_job_files share.plist helper.plist main share assistant
+echo helper-job | diff -u - "$jobs_note" || fail "postinstall found other jobs (- expected, + found)"
+if [ "$screen" = 0 ]; then expect_jobs 1.1 helper-job; else expect_jobs 1.1 sync-job helper-job; fi
+remove_jobs
 
 echo "== upgrade-1.1.pkg over upgrade-1.0.pkg"
 upgrade="/Library/Application Support/Kompou Upgrade"

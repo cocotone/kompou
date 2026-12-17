@@ -17,7 +17,8 @@ module.exports = defineProduct({
   directories: { INSTALLFOLDER: { parent: \"MacApplicationSupportFolder\", name: \"Receipts\" } },
   features: { Main: {} },
   components: { Main: { directory: \"INSTALLFOLDER\", feature: \"Main\", files: [
-    { source: \"file.txt\", name: \"own.txt\", keyPath: true }, { source: \"file.txt\", name: \"moved.txt\" }, { source: \"file.txt\", name: \"Banks.txt\" }] } },
+    { source: \"file.txt\", name: \"own.txt\", keyPath: true }, { source: \"file.txt\", name: \"moved.txt\" }, { source: \"file.txt\", name: \"Banks.txt\" }] },
+    Agent: { directory: \"MacLaunchAgentsFolder\", feature: \"Main\", files: [{ source: \"file.txt\", name: \"kept.plist\", keyPath: true }] } },
   macos: { pkg: { identifier: \"com.example.kompou.receipts\", previousFeatures: { Old: [] } } },
 });
 ")
@@ -59,7 +60,14 @@ case $1 in
   *) exit 2 ;;
 esac
 ]=])
-file(WRITE "${WORK}/bin/launchctl" "#!/bin/sh\nexit 1\n")
+# A job that is loaded is a file $JOBS/<domain>/<label>.
+file(WRITE "${WORK}/bin/launchctl" [=[#!/bin/sh
+case $1 in
+  print) [ -e "$JOBS/$2" ] ;;
+  bootout) rm "$JOBS/$2" ;;
+  *) exit 2 ;;
+esac
+]=])
 file(CHMOD "${WORK}/bin/pkgutil" "${WORK}/bin/launchctl" PERMISSIONS OWNER_READ OWNER_WRITE OWNER_EXECUTE)
 
 set(id com.example.kompou.receipts.main)
@@ -90,7 +98,7 @@ endfunction()
 
 # <script> <exit code> <regex of the output>
 function(run script code regex)
-  execute_process(COMMAND "${CMAKE_COMMAND}" -E env "DISK=${disk}" "RECEIPTS=${receipts}"
+  execute_process(COMMAND "${CMAKE_COMMAND}" -E env "DISK=${disk}" "RECEIPTS=${receipts}" "JOBS=${WORK}/${case}/jobs"
                           sh "${WORK}/${script}.sh" "${WORK}/r.pkg" "${disk}" "${disk}"
                   RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _out)
   if(NOT _rc EQUAL code OR NOT _out MATCHES "${regex}")
@@ -252,3 +260,40 @@ file(REMOVE "${receipts}/com.example.other/files")
 run(upgrade 0 "upgrade: error: cannot read the receipt of another package, com\\.example\\.other,[^\n]*nothing was removed\n")
 expect_there("${folder}/old.txt")
 expect_receipts(${old} com.example.other)
+
+# The agents of launchd, in the session of the user and in the background: those of the files that go are stopped, one
+# whose .plist is in this release too is not. The scripts read a .plist with a program that only macOS has.
+if(EXISTS /usr/libexec/PlistBuddy)
+  execute_process(COMMAND id -u OUTPUT_VARIABLE uid OUTPUT_STRIP_TRAILING_WHITESPACE COMMAND_ERROR_IS_FATAL ANY)
+  set(agents "Library/LaunchAgents")
+  macro(start_agents)
+    foreach(_agent old:gui background:user kept:gui)
+      string(REGEX REPLACE ":.*" "" _name "${_agent}")
+      string(REGEX REPLACE ".*:" "" _domain "${_agent}")
+      file(WRITE "${disk}/${agents}/${_name}.plist" "<plist version=\"1.0\"><dict><key>Label</key><string>com.example.${_name}-job</string></dict></plist>\n")
+      file(WRITE "${WORK}/${case}/jobs/${_domain}/${uid}/com.example.${_name}-job" "")
+    endforeach()
+  endmacro()
+  # <domain>/<label>...: the jobs that still run.
+  function(expect_jobs)
+    file(GLOB_RECURSE _left RELATIVE "${WORK}/${case}/jobs" "${WORK}/${case}/jobs/*")
+    if(NOT "${_left}" STREQUAL "${ARGN}")
+      message(FATAL_ERROR "${case}: expected the jobs '${ARGN}', got '${_left}'")
+    endif()
+  endfunction()
+
+  start(agents)
+  install(${id} "" "${agents}/old.plist" "${agents}/background.plist" "${agents}/kept.plist")
+  start_agents()
+  uninstall(0 "uninstall: stopping user/${uid}/com\\.example\\.background-job\n")
+  expect_gone("${agents}/old.plist" "${agents}/background.plist" "${agents}/kept.plist")
+  expect_jobs()
+
+  start(previous-agents)
+  install(${old} "" "${agents}/old.plist" "${agents}/background.plist" "${agents}/kept.plist")
+  start_agents()
+  run(upgrade 0 "upgrade: stopping user/${uid}/com\\.example\\.background-job\n")
+  expect_gone("${agents}/old.plist" "${agents}/background.plist")
+  expect_there("${agents}/kept.plist")
+  expect_jobs("gui/${uid}/com.example.kept-job")
+endif()

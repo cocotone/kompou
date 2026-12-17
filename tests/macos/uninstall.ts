@@ -1,5 +1,5 @@
 // Two products for the uninstaller that `--target pkg` writes (tests/macos/ci/uninstall-check.sh), chosen with
-// KOMPOU_TEST_PRODUCT: "a" has an app, a daemon and an agent, a file with a name that is not ASCII, and scripts;
+// KOMPOU_TEST_PRODUCT: "a" has an app, a daemon and two agents, a file with a name that is not ASCII, and scripts;
 // "b" has one file of its own. Both install shared.txt into the same folder.
 import { defineProduct, env } from "kompou";
 
@@ -38,6 +38,11 @@ export default defineProduct({
           directory: "MacLaunchAgentsFolder",
           feature: "Main",
           files: [{ source: "uninstall/agent.plist", name: "com.example.kompou.uninstall.agent.plist", keyPath: true }],
+        },
+        Background: {
+          directory: "MacLaunchAgentsFolder",
+          feature: "Main",
+          files: [{ source: "uninstall/background.plist", name: "com.example.kompou.uninstall.background.plist", keyPath: true }],
         },
       }
     : {

@@ -16,10 +16,12 @@
 #                 tests/macos/features.ts: two releases, with a feature below another one and, in 1.1, new ones
 #   previous-1.0.pkg, previous-1.1.pkg
 #                 tests/macos/previous.ts: two releases, 1.1 with features of 1.0 removed, renamed and split
+#   jobs-1.0.pkg, jobs-1.1.pkg
+#                 tests/macos/jobs.ts: two releases, 1.1 with features of 1.0 removed and renamed that have jobs of launchd
 #   framework-1.0.pkg, framework-1.1.pkg
 #                 tests/macos/framework.ts: two releases of a bundle with a framework and symbolic links
 #   uninstall-a.pkg, uninstall-b.pkg
-#                 tests/macos/uninstall.ts: two products with a file in common, one with an app, a daemon and an agent
+#                 tests/macos/uninstall.ts: two products with a file in common, one with an app, a daemon and two agents
 #   Uninstall <name>.pkg
 #                 the uninstaller that kompou writes next to each .pkg
 #   keys.dmg      keys.pkg in a disk image, with a picture in the Finder window
@@ -38,6 +40,7 @@ for release in 1.0 1.1; do
   KOMPOU_TEST_RELEASE=$release "$kompou" build "$tests/macos/upgrade.ts" --target pkg -o "$out/upgrade-$release.pkg"
   KOMPOU_TEST_RELEASE=$release "$kompou" build "$tests/macos/features.ts" --target pkg -o "$out/features-$release.pkg"
   KOMPOU_TEST_RELEASE=$release "$kompou" build "$tests/macos/previous.ts" --target pkg -o "$out/previous-$release.pkg"
+  KOMPOU_TEST_RELEASE=$release "$kompou" build "$tests/macos/jobs.ts" --target pkg -o "$out/jobs-$release.pkg"
 done
 bundles=$(mktemp -d)
 trap 'rm -rf "$bundles"' EXIT

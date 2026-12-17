@@ -102,19 +102,19 @@ expect_there "$support/Kompou Kept/user.txt"
 expect_no_receipts framework
 sudo rm -rf "$support/Kompou Kept"
 
-echo "== uninstall-a: an app, a daemon, an agent, and a file that uninstall-b has too"
+echo "== uninstall-a: an app, a daemon, two agents, and a file that uninstall-b has too"
 folder="$support/Kompou Uninstall"
 daemon=system/com.example.kompou.uninstall.daemon-job
-agent=gui/$(stat -f %u /dev/console)/com.example.kompou.uninstall.agent-job
+uid=$(stat -f %u /dev/console)
+agents="gui/$uid/com.example.kompou.uninstall.agent-job user/$uid/com.example.kompou.uninstall.background-job"
 install uninstall-a
 install uninstall-b
 sudo launchctl print "$daemon" > /dev/null || fail "the daemon does not run"
-if [ "$agent" = "gui/0/com.example.kompou.uninstall.agent-job" ]; then
-  echo "nobody is logged in: the agent is not checked"
-  agent=""
-else
-  sudo launchctl print "$agent" > /dev/null || fail "the agent does not run"
+if [ "$uid" = 0 ]; then
+  echo "nobody is logged in: the agents are not checked"
+  agents=""
 fi
+for job in $agents; do sudo launchctl print "$job" > /dev/null || fail "$job does not run"; done
 expect_there "$folder/a.txt" "$folder/プリセット é 'a'.txt" "$folder/cache.txt" "/Applications/Kompou Uninstall.app/Contents/MacOS/Unit"
 
 # The script of the product fails: nothing is deleted.
@@ -132,8 +132,9 @@ pkgutil --pkg-info com.example.kompou.uninstall-a.main > /dev/null || fail "the 
 sudo chflags noschg "$folder/a.txt"
 uninstall uninstall-a
 expect_gone "$folder/a.txt" "$folder/プリセット é 'a'.txt" "$folder/cache.txt" "/Applications/Kompou Uninstall.app" \
-  /Library/LaunchDaemons/com.example.kompou.uninstall.daemon.plist /Library/LaunchAgents/com.example.kompou.uninstall.agent.plist
-for job in "$daemon" $agent; do
+  /Library/LaunchDaemons/com.example.kompou.uninstall.daemon.plist /Library/LaunchAgents/com.example.kompou.uninstall.agent.plist \
+  /Library/LaunchAgents/com.example.kompou.uninstall.background.plist
+for job in "$daemon" $agents; do
   if sudo launchctl print "$job" > /dev/null 2>&1; then fail "$job still runs"; fi
   echo "ok: stopped: $job"
 done

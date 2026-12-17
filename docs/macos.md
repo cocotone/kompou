@@ -271,8 +271,8 @@ An upgrade then
 
 - selects the new features when the old one is installed, and does not when the user left it out;
 - deletes the files of the old feature that this release does not have, the folders that are empty then, and the receipt.
-  Files of the user and of other products stay. Jobs of the feature in the folders of launchd are stopped first. This is
-  after the new files are installed and before `postinstall` runs.
+  Files of the user and of other products stay. The [jobs of launchd](#jobs-of-launchd) whose `.plist` is deleted are
+  stopped first. This is after the new files are installed and before `postinstall` runs.
 
 A renamed or split feature is removed only when all features that it became are selected. When the user clears one of
 them, the old feature stays as it is, and the next upgrade selects them again.
@@ -284,8 +284,29 @@ them, the old feature stays as it is, and the next upgrade selects them again.
 - A feature without components has no package, and cannot be on the right side. Name the features below it
   (`KOMPOU1714`).
 - A user who had only features that were removed gets those of a first installation.
-- When the old files cannot be removed, the installation goes on, and the next upgrade tries again. What happened is in
-  `/var/log/install.log`, in lines with `upgrade:`.
+- When the old files cannot be removed, or a job does not stop within 30 seconds, the installation goes on, and the next
+  upgrade tries again. What happened is in `/var/log/install.log`, in lines with `upgrade:`.
+
+### Jobs of launchd
+
+A `.plist` in `MacLaunchDaemonsFolder` or `MacLaunchAgentsFolder` is installed like any other file: macOS starts the job at
+the next restart or login. `postinstall` can start it at once.
+
+An upgrade does not stop a job whose `.plist` the new release has too, also when its feature has a new id in
+`previousFeatures`. The program of the old release then goes on running, so `postinstall` stops it first:
+
+```sh
+#!/bin/sh
+job=com.example.synth.helper                  # the Label in the .plist
+plist=/Library/LaunchDaemons/com.example.synth.helper.plist
+[ -e "$plist" ] || exit 0                     # its feature is not installed
+launchctl bootout "system/$job" 2> /dev/null
+while launchctl print "system/$job" > /dev/null 2>&1; do sleep 0.5; done
+launchctl bootstrap system "$plist"
+```
+
+An agent runs in `gui/<uid>` instead of `system`, with the uid of a user who is logged in, and in `user/<uid>` when its
+`.plist` has the `LimitLoadToSessionType` `Background`. The uninstaller and `previousFeatures` stop the jobs in all of these.
 
 ## What a macOS package cannot install
 
@@ -333,7 +354,8 @@ It reads the receipts on the Mac, not the list of files of the build, so it also
 the product (with the same package ids, also one that another tool built), or an installation with some of the
 features. In this order, it
 
-1. stops the jobs of the product in `MacLaunchDaemonsFolder` and `MacLaunchAgentsFolder`;
+1. stops the [jobs of the product](#jobs-of-launchd) in `MacLaunchDaemonsFolder` and `MacLaunchAgentsFolder`, those of
+   agents for every user;
 2. runs `macos.pkg.uninstaller.script`;
 3. deletes the files in the receipts of the product, except those that the receipt of another product has
    too;
@@ -342,9 +364,9 @@ features. In this order, it
    of the user stays;
 5. deletes the receipts.
 
-When the script of the product fails or a file cannot be deleted, the uninstaller stops with an error and
-the receipts stay, so that it can run again. What it did is in `/var/log/install.log`, in lines with
-`uninstall:`. The uninstaller itself leaves nothing behind.
+When a job does not stop within 30 seconds, the script of the product fails or a file cannot be deleted, the
+uninstaller stops with an error and the receipts stay, so that it can run again. What it did is in
+`/var/log/install.log`, in lines with `uninstall:`. The uninstaller itself leaves nothing behind.
 
 It also stops, before it changes anything, when it cannot read the receipt of another package on the Mac: that
 package may have some of the same files. The log names the package. Install that package again, or delete its
@@ -435,7 +457,7 @@ installed (the image's checksums, its volume, and the `.pkg` on it, which must b
 `--target pkg`). The workflow
 [.github/workflows/macos-pkg.yml](../.github/workflows/macos-pkg.yml), started by hand, goes
 further with the packages of [tests/macos/ci/build-pkgs.sh](../tests/macos/ci/build-pkgs.sh) (the key test, an audio
-plug-in in three formats, a package for one user, two releases of four products, one with a framework):
+plug-in in three formats, a package for one user, two releases of five products, one with a framework):
 
 - Windows and Linux build them, and the disk images of two of them, and they must be the same bytes.
 - On Linux, [tests/macos/pkg-reader](../tests/macos/pkg-reader/src/main.rs) reads the Distribution,
@@ -448,7 +470,7 @@ plug-in in three formats, a package for one user, two releases of four products,
   modes and owners, the choices selected by default and changed, the scripts before and after the
   files, and the receipts. An upgrade must install the features that were installed, with files of a feature above
   another one, for the whole computer and in the home folder, and must remove, rename and split the features of
-  `previousFeatures`. It also installs a release over an older one, and the
+  `previousFeatures` and stop their jobs of launchd. It also installs a release over an older one, and the
   older one over it: the files of the other release must be gone, in folders and in bundles, and a file of the user's
   kept. The same for a bundle with a framework, whose links, files and folders must be those of the release.
 - The uninstallers ([tests/macos/ci/uninstall-check.sh](../tests/macos/ci/uninstall-check.sh)), on macOS: what goes
