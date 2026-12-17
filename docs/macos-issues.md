@@ -14,11 +14,10 @@ Each entry says how it is known:
 
 ## Order
 
-1. Run the CI workflows (7). The last two commits have not been built on Windows or in CI.
-2. Fix 1 and 2 together, then 4 and 21 together. 1 and 2 come first: they hit every product that changes its features
+1. Fix 1 and 2 together, then 4 and 21 together. 1 and 2 come first: they hit every product that changes its features
    after a release, and packages that are already on users' Macs cannot be changed.
-3. Check an older macOS, and Intel if a machine is available (5), before calling the targets stable.
-4. The rest, in any order.
+2. Check an older macOS, and Intel if a machine is available (5), before calling the targets stable.
+3. The rest, in any order.
 
 Decisions for the maintainer, before any code:
 
@@ -39,7 +38,6 @@ Decisions for the maintainer, before any code:
 | [21](#21-two-files-whose-names-differ-only-in-case-are-not-reported) | Two files whose names differ only in case are not reported | fault | measured (build only) |
 | [5](#5-older-macos-and-intel) | Older macOS and Intel | unverified | not checked |
 | [6](#6-installerapp-with-the-home-folder) | Installer.app with the home folder | unverified | not checked |
-| [7](#7-ci-of-the-last-two-commits) | CI of the last two commits | unverified | not checked |
 | [8](#8-developer-id-and-notarization-of-a-bundle-with-links) | Developer ID and notarization of a bundle with links | unverified | not checked |
 | [9](#9-deployment-as-root-mdm) | Deployment as root (MDM) | unverified | not checked |
 | [10](#10-no-automated-test-of-the-apple-signer-with-a-framework) | No automated test of the `apple` signer with a framework | test gap | read |
@@ -239,17 +237,6 @@ The command line installs into the home folder as it should. In Installer.app, o
 the whole computer was looked at. Check `perUser` and `perUserOrMachine`: the page for the destination, and whether an
 upgrade shows the right check boxes after the user picks the home folder (the script runs before or after that choice,
 which is not known).
-
-### 7. CI of the last two commits
-
-`84e3af7` and `542fae3` were not built on Windows, nor by any workflow. In the CI run before them, the Mac jobs
-(`macos` of macos-pkg.yml, `macos / gnome` of porting.yml) were cancelled because no runner was free. The
-maintainer starts macos-pkg.yml and porting.yml by hand on `build/experimental-macos`. Look at:
-
-- Windows: the build and the unit tests; `ln -s` in `tests/macos/ci/framework-bundle.sh`, which needs
-  `MSYS=winsymlinks:nativestrict` to work on the runner; `framework-*.pkg` with the same bytes as on Linux.
-- porting.yml on Linux: `macos.uninstall-script` and `init.practice-macos` run, now that bsdtar is installed (`7be6cbf`).
-- The Mac jobs finish.
 
 ### 8. Developer ID and notarization of a bundle with links
 
