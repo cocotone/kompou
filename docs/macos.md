@@ -26,6 +26,7 @@ installer package (`.pkg`) and the disk image that carries it (`.dmg`) of a prod
 - [Uninstalling](#uninstalling)
 - [Inside a .pkg](#inside-a-pkg)
 - [Inside a .dmg](#inside-a-dmg)
+- [Working on the macOS targets](#working-on-the-macos-targets)
 - [Diagnostics](#diagnostics)
 
 ## Enabling the macOS targets
@@ -193,6 +194,9 @@ user cannot use them (`KOMPOU1708`).
 
 `directories`, `components[].directory` and `createFolders` take these folders; a folder of Windows
 there is an error (`KOMPOU1704`). A directory named `"."` is its parent folder itself.
+
+A framework in `MacFrameworksFolder`, outside a bundle, is not signed as a whole with `--signing`, only its Mach-O files. Sign it
+before the build ([signing.md](signing.md#macos-packages)). A framework inside a bundle is signed with the bundle.
 
 ## Features, components and files
 
@@ -550,7 +554,9 @@ helpers and an app inside ad hoc with Apple's `codesign`, which then verifies wh
 ([tests/macos/SignApple.cmake](../tests/macos/SignApple.cmake)). In the workflow, Linux builds the plug-in package and
 a bundle with a framework signed ([tests/macos/ci/sign-pkgs.sh](../tests/macos/ci/sign-pkgs.sh)) with self-signed
 certificates, and ad hoc, and a signed disk image of the plug-in package. Started from main, the workflow then waits for an approval and signs them again
-with the Developer ID certificates of the environment `signing-macos`, notarized when the notary key is there too.
+with the Developer ID certificates of the environment `signing-macos`, notarized when the App Store Connect API key is there too
+(`KOMPOU_NOTARY_KEY`, `KOMPOU_NOTARY_KEY_ID` and `KOMPOU_NOTARY_ISSUER`; rcodesign does not take an Apple ID). Without the key the
+job passes with a warning, and nothing is notarized.
 On macOS, `pkgutil --check-signature` and `spctl` check the `.pkg` (Gatekeeper accepts only a notarized one), and
 `codesign` checks the bundles that `installer` installs: the hardened runtime, and the certificate or the ad hoc
 signature, and the framework inside a bundle. The uninstaller is checked like the `.pkg`, and has to remove those
@@ -564,12 +570,46 @@ were installed there as well. The workflow runs the checks on the newest macOS o
 all three on 2026-12-17. macOS 11 and 12 were not checked: GitHub has no runners for them, and Tart cannot read its images of macOS 12
 any more. `minimumSystemVersion: "11.0"` in the examples is not a version that was checked.
 
+The packages signed with Developer ID certificates and notarized by Apple passed on 2026-12-17, on the newest macOS of GitHub only:
+the plug-in package, its uninstaller, its disk image, and the bundle with a framework and symbolic links. Gatekeeper accepted them
+with the ticket stapled, and `codesign --verify --deep --strict` accepted the bundle with the framework after the installation.
+
 The linux and macos jobs also run without GitHub Actions, on a Mac with Apple silicon:
 [tests/macos/local/run.sh](../tests/macos/local/run.sh) runs the steps of the linux job in Docker
 (`linux.sh`), then those of the macos job in a fresh macOS VM of [Tart](https://tart.run) (`macos.sh`,
 which deletes the VM at the end), and writes the logs and `install.log` to `build/macos-local`. Docker
 and Tart may be on two machines: `linux.sh` on one, `macos.sh` on the Mac with what it wrote. The windows
 job has no local counterpart.
+
+## Working on the macOS targets
+
+`install-check.sh`, `uninstall-check.sh`, `dmg-check.sh` and `signature-check.sh` of `tests/macos/ci` install into `/Library` with
+`sudo`, and the last one makes the computer trust a certificate. Do not run them on a Mac that is in use: run them in a VM that is
+deleted afterwards, as `tests/macos/local/run.sh` does. Builds and `ctest` install nothing.
+
+| What | Where |
+| ---- | ----- |
+| reading the `macos` section; its types | `src/ir/FromJson.cpp`, `src/ir/Model.h`; `types/msi.d.ts` |
+| errors and warnings about the definition | `src/pkg/Check.cpp` |
+| from the definition to packages, choices and payloads | `src/pkg/Lower.cpp` |
+| the Distribution and its JavaScript | `src/pkg/Distribution.cpp` |
+| the uninstaller, the removal of features, and their shell script | `src/pkg/Uninstaller.cpp` |
+| signing | `src/sign/Signer.cpp`, `src/sign/MacStage.cpp` |
+| the packages for the checks; the checks | `tests/macos/ci/build-pkgs.sh`; `tests/macos/ci/*-check.sh` |
+
+What is easy to get wrong:
+
+- The same definition must give the same bytes on Windows, macOS and Linux.
+- The installer makes JavaScript names of choice ids. `.`, `-` and `_` are the same there, and most other characters (`:` for one)
+  break the script; `$` works.
+- `packageUpgradeAction` knows the receipts of the computer only. For the home folder the script looks for the `.bom`.
+- A package without a payload leaves no receipt, and the installer writes the receipts after all scripts: a `postinstall` sees
+  those of the release before.
+- `pkgutil --files` ends with 0 when it cannot read a receipt, and `--only-files` leaves out some names that are not ASCII.
+- When a file is replaced by one whose name differs only in case, the disk keeps the old name. Compare files on a Mac by inode,
+  not by name.
+- `src/frontend/Frontend.cpp` has a counterpart in `porting/common/src/frontend/`. After a change of a root file that `porting/`
+  replaces, change its counterpart and the hash in `porting/common/cmake/RootSources.cmake`, or `porting.check-root` fails.
 
 ## Diagnostics
 
