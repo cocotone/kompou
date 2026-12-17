@@ -183,6 +183,8 @@ macos-universal、macos-gnome）は、push の前に Mac でビルドしてテ�
 | cli.package | .json の定義（esbuild が要らない）から `build`、その .msi の `dump`・`diff`・`import`、`validate`（KOMPOU5003）、LZX（KOMPOU4004）、コードページの補正（KOMPOU3001）、2 つのプロファイルでの `inspect`（`--target`。未知の名前は終了コード 2）（CliPackage.cmake） |
 | porting.install | `cmake --install` で一時的なフォルダーに入れ、入れた kompou で cli.package を回す（Install.cmake）。gnome では、入れた kompou がライブラリを <dir>/lib から読み、ビルドの prefix から何も読まないことも確かめる。kompou-gui があれば、macOS では kompou-gui.app の中身・署名・ライブラリの参照を、Linux では kompou-gui のライブラリが全部見つかり WebKitGTK 4.1 を読むこと、デスクトップファイル（`desktop-file-validate` があればそれも）、6 つの大きさのアイコンが PNG であることを確かめる（ウィンドウは開かない） |
 | cli.typescript | TypeScript の定義の `build`（CliTypeScript.cmake）。定義のフォルダーの node_modules から esbuild を見つけて起動し、`importRegFile` で UTF-16LE・UTF-8 の .reg を読む。Shift_JIS の .reg は KOMPOU0202、TypeScript の誤りは esbuild の出力つきの KOMPOU0201。ルートで `npm ci` をしてあるときだけ足す |
+| macos.*・init.practice-macos | `.pkg` と `.dmg` の `build`。KOMPOU_EXPERIMENTAL_MACOS のビルドだけ。ルートと同じテスト（tests/macos/PkgTests.cmake をルートの tests/CMakeLists.txt とここの両方が読む）と、ここだけの macos.uninstall-script（アンインストーラーのスクリプトを、pkgutil の代わりを置いて実行する。bsdtar があるときだけ）。`.dmg` を 7-Zip で読み戻すのはルートの方だけ。多くは `npm ci` をしてあるときだけ足す |
+| sign.* | 署名。sign.unit（ルートの tests/sign_tests.cpp）と、KOMPOU_EXPERIMENTAL_MACOS のビルドでは macOS のパッケージの署名（ルートと同じ tests/macos/SignTests.cmake）。sign.pkg-apple は `codesign` を使うので Mac だけ |
 
 ## ライセンス文と SBOM
 

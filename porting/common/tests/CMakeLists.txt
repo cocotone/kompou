@@ -28,18 +28,10 @@ endif()
 add_test(NAME init.practice
     COMMAND ${CMAKE_COMMAND} -DKOMPOU=$<TARGET_FILE:kompou> "-DPRACTICE=${KOMPOU_ROOT}/practices/audio-plugin.json"
             "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/init-practice" ${_practice_tsc} -P "${KOMPOU_ROOT}/tests/CliPractice.cmake")
-# The same for the practice for macOS (tests/macos/PracticeMacos.cmake): built as a .pkg, read back by bsdtar. Only
-# with the experimental macOS targets (KOMPOU_EXPERIMENTAL_MACOS), as the root's tests.
+# The macOS packages, only with the experimental macOS targets (KOMPOU_EXPERIMENTAL_MACOS), as the root's tests. The tests
+# that the root has too are below, after esbuild.
 if(KOMPOU_EXPERIMENTAL_MACOS)
     find_program(KOMPOU_BSDTAR NAMES bsdtar)
-    add_test(NAME init.practice-macos
-        COMMAND ${CMAKE_COMMAND} -DKOMPOU=$<TARGET_FILE:kompou> "-DPRACTICE=${KOMPOU_ROOT}/practices/audio-plugin-macos.json"
-                "-DPLUGIN=${KOMPOU_ROOT}/tests/macos/plugin" "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/init-practice-macos" ${_practice_tsc}
-                "-DBSDTAR=${KOMPOU_BSDTAR}" -P "${KOMPOU_ROOT}/tests/macos/PracticeMacos.cmake")
-    # Symbolic links below a folder of importDirectory (the root's macos.import-symlink).
-    add_test(NAME macos.import-symlink
-        COMMAND ${CMAKE_COMMAND} -DKOMPOU=$<TARGET_FILE:kompou> "-DPLUGIN=${KOMPOU_ROOT}/tests/macos/plugin"
-                "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/import-symlink" "-DBSDTAR=${KOMPOU_BSDTAR}" -P "${KOMPOU_ROOT}/tests/macos/ImportSymlink.cmake")
     # The script of an uninstaller, run on a folder with a stand-in for pkgutil. Here only: the root's tests run on Windows.
     if(KOMPOU_BSDTAR)
         add_test(NAME macos.uninstall-script
@@ -142,34 +134,29 @@ if(_esbuild)
         COMMAND ${CMAKE_COMMAND} -DKOMPOU=$<TARGET_FILE:kompou> -DESBUILD=${_esbuild}
                 -DREG=${CMAKE_CURRENT_SOURCE_DIR}/fixtures -DWORK=${CMAKE_CURRENT_BINARY_DIR}/cli-typescript
                 -P "${CMAKE_CURRENT_SOURCE_DIR}/CliTypeScript.cmake")
-    # The macOS packages (the root's macos.keys-pkg and macos.keys-dmg): --target pkg and --target=dmg go to the
-    # root's `kompou build`, not to the target environment profiles (common/src/cli/PosixMain.cpp). Without
-    # KOMPOU_EXPERIMENTAL_MACOS, `kompou build` refuses them (KOMPOU0005).
-    if(KOMPOU_EXPERIMENTAL_MACOS)
-        add_test(NAME macos.keys-pkg
-            COMMAND kompou build "${KOMPOU_ROOT}/tests/integration/keys-macos.ts" --target pkg --esbuild "${_esbuild}"
-                    -o "${CMAKE_CURRENT_BINARY_DIR}/keys-macos.pkg")
-        set_tests_properties(macos.keys-pkg PROPERTIES
-            PASS_REGULAR_EXPRESSION "built [^\n]*keys-macos\\.pkg \\(5 packages, 1 files\\)"
-            FAIL_REGULAR_EXPRESSION "(error|warning) KOMPOU")
-        add_test(NAME macos.keys-dmg
-            COMMAND kompou build "${KOMPOU_ROOT}/tests/integration/keys-macos.ts" --target=dmg --esbuild "${_esbuild}"
-                    -o "${CMAKE_CURRENT_BINARY_DIR}/keys-macos.dmg")
-        set_tests_properties(macos.keys-dmg PROPERTIES
-            PASS_REGULAR_EXPRESSION "built [^\n]*keys-macos\\.dmg \\(the volume \"Keys macOS\" with Keys macOS\\.pkg\\)"
-            FAIL_REGULAR_EXPRESSION "(error|warning) KOMPOU")
-        # Signing macOS packages, the plan and the staging folder (the root's sign.pkg-* and sign.dmg-*).
-        set(_sign_mac_out "${CMAKE_CURRENT_BINARY_DIR}")
-        set(_sign_mac_env "KOMPOU_ESBUILD=${_esbuild}")
-        include("${KOMPOU_ROOT}/tests/macos/SignTests.cmake")
-    else()
+    # Without KOMPOU_EXPERIMENTAL_MACOS, `kompou build` refuses the macOS targets (KOMPOU0005).
+    if(NOT KOMPOU_EXPERIMENTAL_MACOS)
         add_test(NAME macos.not-built-pkg
             COMMAND kompou build "${KOMPOU_ROOT}/tests/integration/keys-macos.ts" --target pkg --esbuild "${_esbuild}"
                     -o "${CMAKE_CURRENT_BINARY_DIR}/keys-macos.pkg")
         set_tests_properties(macos.not-built-pkg PROPERTIES PASS_REGULAR_EXPRESSION "error KOMPOU0005")
     endif()
 else()
-    message(STATUS "porting: no esbuild in ${KOMPOU_ROOT}/node_modules (npm ci): no tests cli.typescript, macos.keys-pkg and macos.keys-dmg")
+    message(STATUS "porting: no esbuild in ${KOMPOU_ROOT}/node_modules (npm ci): no test cli.typescript, and few of macos.* and sign.*")
+endif()
+# Building and signing macOS packages: the root's tests (tests/macos/PkgTests.cmake, SignTests.cmake). 7-Zip does not read the
+# disk images back here: the root's tests on Windows and tests/macos/ci/check-dmgs.sh do.
+if(KOMPOU_EXPERIMENTAL_MACOS)
+    set(_mac_out "${CMAKE_CURRENT_BINARY_DIR}")
+    set(_mac_typescript FALSE)
+    if(_esbuild)
+        set(_mac_typescript TRUE)
+        set(_mac_env "KOMPOU_ESBUILD=${_esbuild}")
+    endif()
+    include("${KOMPOU_ROOT}/tests/macos/PkgTests.cmake")
+    if(_esbuild)
+        include("${KOMPOU_ROOT}/tests/macos/SignTests.cmake")
+    endif()
 endif()
 if(KOMPOU_PORTING_BACKEND STREQUAL "rust")
     # The wrapper crate's own tests (kompou-native, cargo test).
