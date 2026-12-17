@@ -102,8 +102,8 @@ public:
         std::string link = linkTarget(source);
         uint64_t size = link.empty() ? uint64_t(fs::file_size(fs::u8path(source), ec)) : link.size();
         if (ec) return;  // reported by pkg::check
-        if (size > kBomMaxFileSize) {
-            d_.error("KOMPOU4101", where, source + " is 4 GiB or larger, which a .pkg cannot carry",
+        if (size > CpioWriter::kMaxFileSize) {
+            d_.error("KOMPOU4101", where, source + " is 8 GiB or larger, which a .pkg cannot carry",
                      "Split the file, or ship it another way (a download on first start).");
             return;
         }

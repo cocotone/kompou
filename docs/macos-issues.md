@@ -15,10 +15,9 @@ Each entry says how it is known:
 ## Order
 
 1. Check 5, 6 and 9 in a VM, and Intel (5) on a runner of GitHub.
-2. 19.
-3. Check 8, from `main`.
+2. Check 8, from `main`.
 
-The targets can be called stable after 1 and 3. 18 stays a limitation.
+The targets can be called stable after 1 and 2. 18 stays a limitation.
 
 ## Summary
 
@@ -29,7 +28,6 @@ The targets can be called stable after 1 and 3. 18 stays a limitation.
 | [8](#8-developer-id-and-notarization-of-a-bundle-with-links) | Developer ID and notarization of a bundle with links | unverified | not checked |
 | [9](#9-deployment-as-root-mdm) | Deployment as root (MDM) | unverified | not checked |
 | [18](#18-a-framework-outside-a-bundle-is-not-signed-as-a-whole) | A framework outside a bundle is not signed as a whole | missing | documented |
-| [19](#19-files-of-4-gib-or-more) | Files of 4 GiB or more | missing | documented |
 
 ## Working on these
 
@@ -109,8 +107,3 @@ and the defaults are selected. `perMachine` packages do not use it (**read**).
 `MacFrameworksFolder` (`/Library/Frameworks`) is offered, but only the Mach-O files of a framework there are signed. The way
 around it is in [signing.md](signing.md#macos-packages): sign it before the build and use `alreadySigned: "skip"`.
 `MacStage.cpp` looks for folders with `Contents/Info.plist`; a framework has `Versions/<version>/Resources/Info.plist`.
-
-### 19. Files of 4 GiB or more
-
-`KOMPOU4101` in `Lower.cpp`. Sample libraries are the likely case. The sizes in the Bom and in the cpio archive both have to
-be looked at.

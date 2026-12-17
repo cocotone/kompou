@@ -264,7 +264,8 @@ files to one path, or to two such names, are a warning (`KOMPOU4107`): with both
 - with `include`, a link to a folder is left out when no pattern matches the link itself;
 - the mode of a file on the disk does not count (755 or 644 comes from its content, see above), nor do extended attributes.
 
-Files of 4 GiB or more (`KOMPOU4101`) cannot be packaged yet.
+Files of 8 GiB or more (`KOMPOU4101`) cannot be packaged: the archive format of a `.pkg` has no room for their size. (Apple's
+`pkgbuild` has another format for them, `--large-payload`, which only macOS 12 and later install.)
 
 ### Renamed and removed features
 

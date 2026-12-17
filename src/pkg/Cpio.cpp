@@ -39,10 +39,10 @@ void CpioWriter::header(const std::string& path, uint32_t mode, uint32_t uid, ui
                         uint64_t size) {
     if (pending_) throw std::logic_error("cpio: the data of the previous file is incomplete");
     if (size > kMaxFileSize) throw std::length_error("cpio: " + path + " is larger than 8 GiB");
-    uint32_t inode = path == "TRAILER!!!" ? 0 : nextInode_++;
+    uint32_t number = path == "TRAILER!!!" ? 0 : next_++;
     std::string h = "070707";
-    h += octal(0, 6);                    // c_dev
-    h += octal(inode, 6);                // c_ino
+    h += octal(number >> 16, 6);         // c_dev
+    h += octal(number & 0xFFFF, 6);      // c_ino
     h += octal(mode, 6);                 // c_mode
     h += octal(uid, 6);                  // c_uid
     h += octal(gid, 6);                  // c_gid

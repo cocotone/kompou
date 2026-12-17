@@ -1089,6 +1089,21 @@ TEST(pkg_cpio_odc) {
                           std::string("TRAILER!!!\0", 11);
     CHECK(out == dir + file + link + trailer);
     CHECK_EQ(cpio.size(), uint64_t(out.size()));
+    // More entries than an inode number has 16 bits for: the rest is in the device number, as pkgbuild writes it.
+    std::string last;
+    pkg::CpioWriter numbers([&](const char* p, size_t n) { last.assign(p, n); });
+    for (int i = 1; i < 0x50001; ++i) numbers.directory("d", 040755, 0, 0, 0);
+    CHECK_EQ(last.substr(6, 12), std::string("000005" "000000"));
+    // A file of 8 GiB - 1 has a header, a larger one not.
+    numbers.fileHeader("f", 0100644, 0, 0, 0, pkg::CpioWriter::kMaxFileSize);
+    CHECK_EQ(last.substr(65, 11), std::string("77777777777"));
+    bool tooLarge = false;
+    try {
+        pkg::CpioWriter([](const char*, size_t) {}).fileHeader("f", 0100644, 0, 0, 0, pkg::CpioWriter::kMaxFileSize + 1);
+    } catch (const std::length_error&) {
+        tooLarge = true;
+    }
+    CHECK(tooLarge);
 }
 
 uint32_t be32At(const std::string& s, size_t at) {
@@ -1101,7 +1116,10 @@ struct BomRead {
     std::vector<std::string> vars;
     std::vector<std::pair<uint32_t, std::string>> paths;
     std::vector<uint32_t> modes, sizes, cksums;
+    std::map<std::string, uint64_t> sizes64;  // name -> the size in Size64
     size_t leaves = 0;
+    size_t depth = 0;                         // the nodes above the leaves
+    std::set<uint32_t> below;                 // the leaves that the nodes above them list
 };
 
 BomRead readBom(const std::string& b) {
@@ -1112,18 +1130,35 @@ BomRead readBom(const std::string& b) {
         uint32_t at = indexOffset + 4 + 8 * i;
         return b.substr(be32At(b, at), be32At(b, at + 4));
     };
-    uint32_t paths = 0;
+    uint32_t paths = 0, size64 = 0;
     size_t at = varsOffset + 4;
     for (uint32_t v = 0, n = be32At(b, varsOffset); v < n; ++v) {
         uint32_t index = be32At(b, at);
         size_t len = uint8_t(b[at + 4]);
         r.vars.push_back(b.substr(at + 5, len));
         if (r.vars.back() == "Paths") paths = index;
+        if (r.vars.back() == "Size64") size64 = index;
         at += 5 + len;
     }
     std::string tree = block(paths);
     std::string node = block(be32At(tree, 8));
-    while (be32At(node, 0) >> 16 == 0) node = block(be32At(node, 12));  // a root node: its first child
+    // The nodes above the leaves: the node and the last key below it, and at the end a node alone.
+    std::function<void(uint32_t)> walk = [&](uint32_t i) {
+        auto n = block(i);
+        if (be32At(n, 0) >> 16) {
+            r.below.insert(i);
+            return;
+        }
+        for (uint32_t k = 0; k <= (be32At(n, 0) & 0xFFFF); ++k) walk(be32At(n, 12 + 8 * k));
+    };
+    walk(be32At(tree, 8));
+    for (; be32At(node, 0) >> 16 == 0; ++r.depth) node = block(be32At(node, 12));
+    std::map<uint32_t, uint64_t> largeRecords;
+    std::string large = block(be32At(block(size64), 8));
+    for (uint32_t k = 0; k < (be32At(large, 0) & 0xFFFF); ++k) {
+        auto size = block(be32At(large, 12 + 8 * k));
+        largeRecords[be32At(block(be32At(large, 16 + 8 * k)), 0)] = uint64_t(be32At(size, 0)) << 32 | be32At(size, 4);
+    }
     for (;;) {
         ++r.leaves;
         uint32_t count = be32At(node, 0) & 0xFFFF;
@@ -1135,6 +1170,7 @@ BomRead readBom(const std::string& b) {
             r.modes.push_back(uint32_t(uint8_t(rec[4])) << 8 | uint8_t(rec[5]));
             r.sizes.push_back(be32At(rec, 18));
             r.cksums.push_back(be32At(rec, 23));
+            if (auto it = largeRecords.find(be32At(info, 4)); it != largeRecords.end()) r.sizes64[r.paths.back().second] = it->second;
         }
         uint32_t forward = be32At(node, 4);
         if (!forward) break;
@@ -1175,7 +1211,22 @@ TEST(pkg_bom) {
     auto big = readBom(pkg::writeBom(many));
     CHECK_EQ(big.paths.size(), size_t(1201));
     CHECK_EQ(big.leaves, size_t(3));
+    CHECK_EQ(big.below.size(), size_t(3));
+    CHECK_EQ(big.depth, size_t(1));
     CHECK(big.paths.back().second == "f2199");
+    // ... and more leaves than a node holds: two nodes under the root.
+    many.resize(1);
+    for (int i = 0; i < 510 * 510; ++i) many.push_back({"./f" + std::to_string(1000000 + i), false, 0100644, 0, 0, 0, 1, 1});
+    big = readBom(pkg::writeBom(many));
+    CHECK_EQ(big.paths.size(), size_t(510 * 510 + 1));
+    CHECK_EQ(big.leaves, size_t(511));
+    CHECK_EQ(big.below.size(), size_t(511));
+    CHECK_EQ(big.depth, size_t(2));
+    // Files of 4 GiB or more: the lower 32 bits in the record, all of it in Size64.
+    auto large = readBom(pkg::writeBom({{".", true, 040755}, {"./a", false, 0100644, 0, 0, 0, 0xFFFFFFFFull, 1},
+                                        {"./b", false, 0100644, 0, 0, 0, 0x140000005ull, 1}, {"./c", false, 0100644, 0, 0, 0, 0x100000000ull, 1}}));
+    CHECK((large.sizes == std::vector<uint32_t>{0, 0xFFFFFFFFu, 0x40000005u, 0}));
+    CHECK((large.sizes64 == std::map<std::string, uint64_t>{{"b", 0x140000005ull}, {"c", 0x100000000ull}}));
     // "." and every parent are required.
     bool threw = false;
     try {
