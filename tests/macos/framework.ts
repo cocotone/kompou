@@ -15,5 +15,6 @@ export default defineProduct({
   directories: { BUNDLE: { parent: "MacVST3Folder", name: "Framework.vst3" }, ...bundle.directories },
   features: { Main: { title: "Kompou Framework" } },
   components: bundle.components,
+  majorUpgrade: { allowDowngrades: true },
   macos: { pkg: { identifier: "com.example.kompou.framework", minimumSystemVersion: "11.0" } },
 });

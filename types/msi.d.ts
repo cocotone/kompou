@@ -182,6 +182,7 @@ declare module "kompou" {
 
   /** Major upgrade (Upgrade table + FindRelatedProducts/RemoveExistingProducts). Enabled by default. */
   export interface MajorUpgrade {
+    /** An older package replaces a newer version instead of refusing to install. Also for macOS packages. */
     allowDowngrades?: boolean;
     allowSameVersionUpgrades?: boolean;
     migrateFeatures?: boolean;
@@ -189,6 +190,7 @@ declare module "kompou" {
      * LaunchCondition message shown when a newer version is installed. Default "A newer version of
      * [ProductName] is already installed."; "" leaves the check out (the older version is then
      * installed next to the newer one). Not used with `allowDowngrades`, which removes the newer one.
+     * A macOS package shows it too, with [ProductName], [ProductVersion] and [Manufacturer] filled in.
      */
     downgradeErrorMessage?: string;
     /** Where RemoveExistingProducts runs. Default "afterInstallValidate". */

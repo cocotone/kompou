@@ -11,6 +11,7 @@
 #include <filesystem>
 #include <fstream>
 #include <functional>
+#include <iterator>
 #include <map>
 #include <set>
 
@@ -258,7 +259,24 @@ private:
     std::set<std::string> filesAsFolders_;  // reported
 };
 
+void forEach(std::vector<Choice>& choices, const std::function<void(Choice&)>& f) {
+    for (auto& c : choices) {
+        f(c);
+        forEach(c.children, f);
+    }
+}
+
 } // namespace
+
+void followInstalled(std::vector<Choice>& features) {
+    size_t visible = 0;
+    forEach(features, [&](Choice& c) { visible += c.visible; });
+    // The choices that can be another way than by default: those that the user can change, and the hidden ones that are not
+    // selected (the command line can). A required or hidden feature that is new in this release is installed.
+    forEach(features, [&](Choice& c) {
+        c.followsInstalled = c.enabled && !c.packages.empty() && (c.visible || c.ofFeature ? visible > 1 : !c.selected);
+    });
+}
 
 std::string linkTarget(const std::string& source) {
     std::error_code ec;
@@ -297,6 +315,15 @@ Product lower(const ir::Package& pkg, const Layout& layout, Diagnostics& d) {
     for (auto& a : mac.hostArchitectures) p.hostArchitectures += (p.hostArchitectures.empty() ? "" : ",") + a;
     p.minimumSystemVersion = mac.minimumSystemVersion;
     p.generator = std::string("Kompou ") + KOMPOU_VERSION;
+
+    if (auto& upgrade = pkg.majorUpgrade; upgrade.enabled && !upgrade.allowDowngrades) {
+        p.newerMessage = upgrade.downgradeErrorMessage;
+        // The properties of an .msi that the message may have.
+        for (auto& [property, value] : {std::pair<std::string, std::string>{"[ProductName]", pkg.product.name},
+                                        {"[ProductVersion]", pkg.product.version}, {"[Manufacturer]", pkg.product.manufacturer}})
+            for (size_t at = 0; (at = p.newerMessage.find(property, at)) != std::string::npos; at += value.size())
+                p.newerMessage.replace(at, property.size(), value);
+    }
 
     const std::pair<const char*, std::string> pages[] = {{"welcome", mac.welcome},
                                                          {"readme", mac.readme},
@@ -413,7 +440,32 @@ Product lower(const ir::Package& pkg, const Layout& layout, Diagnostics& d) {
         }
         return static_cast<Choice*>(nullptr);
     };
-    if (!mac.previousFeatures.empty()) p.sharedFolders = sharedFolders(mac.installLocations);
+    p.sharedFolders = sharedFolders(mac.installLocations);
+    followInstalled(p.choices);
+    // What removes a package that is installed when the user clears one of the features `of`.
+    std::vector<ComponentPackage> leftOutPackages;
+    std::vector<Choice> leftOutChoices;
+    auto leftOut = [&](const std::string& package, const std::string& feature, const std::vector<std::string>& of) {
+        ComponentPackage c;
+        c.identifier = package + "-leftout";
+        c.fileName = feature + "-leftout.pkg";  // no feature has a "-" in its id
+        c.preinstallData = leftOutScript(p, package);
+        Choice choice;
+        choice.id = p.identifier + ".leftout$" + std::to_string(leftOutChoices.size() + 1);
+        choice.visible = false;
+        choice.enabled = false;
+        choice.selected = false;
+        choice.packages.push_back(c.identifier);
+        choice.leftOut = package;
+        choice.leftOutOf = of;
+        leftOutPackages.push_back(std::move(c));
+        leftOutChoices.push_back(std::move(choice));
+    };
+    forEach(p.choices, [&](Choice& c) {
+        if (!c.followsInstalled) return;
+        for (auto& cp : p.packages)
+            if (cp.identifier == c.packages[0]) leftOut(cp.identifier, cp.fileName.substr(0, cp.fileName.size() - 4), {c.id});
+    });
     size_t number = 0;
     for (auto& previous : mac.previousFeatures) {
         ComponentPackage c;
@@ -427,15 +479,23 @@ Product lower(const ir::Package& pkg, const Layout& layout, Diagnostics& d) {
         choice.enabled = false;
         choice.selected = previous.features.empty();
         choice.packages.push_back(c.identifier);
+        bool clearable = false, selected = true;  // by the user; in an upgrade without any choice
         for (auto& id : previous.features) {
             auto* now = choiceWith(p.choices, p.identifier + "." + lower(id));
             if (!now) continue;  // reported by pkg::check
             now->previous.push_back(c.previous);
             choice.selectedWithAll.push_back(now->id);
+            clearable = clearable || now->followsInstalled;
+            selected = selected && (now->followsInstalled || now->selected);
         }
+        if (clearable && selected) leftOut(c.previous, previous.id, choice.selectedWithAll);
         p.packages.push_back(std::move(c));
         p.choices.push_back(std::move(choice));
     }
+    // Before the files: the features that stay put back those that they have too.
+    const auto first = mac.preinstall.empty() ? 0 : 1;
+    p.packages.insert(p.packages.begin() + first, std::make_move_iterator(leftOutPackages.begin()), std::make_move_iterator(leftOutPackages.end()));
+    p.choices.insert(p.choices.begin() + first, std::make_move_iterator(leftOutChoices.begin()), std::make_move_iterator(leftOutChoices.end()));
 
     if (!mac.postinstall.empty()) scriptsPackage("postinstall", mac.postinstall, false);
     return p;

@@ -12,6 +12,8 @@
 #   per-user.pkg  tests/macos/per-user.ts: the home folder only
 #   upgrade-1.0.pkg, upgrade-1.1.pkg
 #                 tests/macos/upgrade.ts: two releases of one product, each with a file the other does not have
+#   upgrade-1.0-downgrades.pkg
+#                 upgrade-1.0.pkg with majorUpgrade.allowDowngrades: it installs over 1.1
 #   features-1.0.pkg, features-1.1.pkg
 #                 tests/macos/features.ts: two releases, with a feature below another one and, in 1.1, new ones
 #   previous-1.0.pkg, previous-1.1.pkg
@@ -42,6 +44,7 @@ for release in 1.0 1.1; do
   KOMPOU_TEST_RELEASE=$release "$kompou" build "$tests/macos/previous.ts" --target pkg -o "$out/previous-$release.pkg"
   KOMPOU_TEST_RELEASE=$release "$kompou" build "$tests/macos/jobs.ts" --target pkg -o "$out/jobs-$release.pkg"
 done
+KOMPOU_TEST_DOWNGRADES=1 "$kompou" build "$tests/macos/upgrade.ts" --target pkg -o "$out/upgrade-1.0-downgrades.pkg"
 bundles=$(mktemp -d)
 trap 'rm -rf "$bundles"' EXIT
 if command -v cygpath > /dev/null 2>&1; then bundles=$(cygpath -m "$bundles"); fi

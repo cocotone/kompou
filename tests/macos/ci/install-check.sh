@@ -1,7 +1,7 @@
 #!/bin/sh
 # Installs the .pkg files of build-pkgs.sh with Apple's installer, on macOS (the macOS job of
 # .github/workflows/macos-pkg.yml), and checks where the files went, their modes and owners, the choices
-# and the scripts, the features an upgrade selects and removes, the jobs of launchd it stops, symbolic links, then an upgrade and the older package over the newer one; then
+# and the scripts, the features an upgrade selects and removes, those that are cleared, the jobs of launchd it stops, symbolic links, then an upgrade and the older package over the newer one, refused and allowed; then
 # removes what it installed. Uses sudo for the packages of the whole computer.
 #
 #   tests/macos/ci/install-check.sh <folder of build-pkgs.sh>
@@ -39,8 +39,31 @@ forget() {
   done
 }
 
+# <name of the product without "Kompou "> <command>...: an installation that stops, since a newer release is there.
+expect_refused() {
+  newer="A newer version of Kompou $1 is already installed."
+  shift
+  if out=$("$@" 2>&1); then fail "the older package was installed: $out"; fi
+  echo "$out"
+  echo "$out" | grep -qF "$newer" || fail "installer does not say: $newer"
+}
+
+# <.plist> <choice>=<0 | 1>...: the choices to select and to clear, for installer -applyChoiceChangesXML.
+write_choices() {
+  plist=$1
+  shift
+  {
+    echo '<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><array>'
+    for choice in "$@"; do
+      echo "<dict><key>choiceIdentifier</key><string>${choice%=*}</string><key>choiceAttribute</key><string>selected</string>"
+      echo "<key>attributeSetting</key><integer>${choice##*=}</integer></dict>"
+    done
+    echo '</array></plist>'
+  } > "$plist"
+}
+
 echo "== unsigned"
-for p in keys plugin plugin-1.1 per-user upgrade-1.0 upgrade-1.1 features-1.0 features-1.1 previous-1.0 previous-1.1 jobs-1.0 jobs-1.1 framework-1.0 framework-1.1; do
+for p in keys plugin plugin-1.1 per-user upgrade-1.0 upgrade-1.0-downgrades upgrade-1.1 features-1.0 features-1.1 previous-1.0 previous-1.1 jobs-1.0 jobs-1.1 framework-1.0 framework-1.1; do
   # pkgutil fails on a package without a signature; the text says which it is.
   out=$(pkgutil --check-signature "$pkgs/$p.pkg" 2>&1 || true)
   echo "$out"
@@ -94,24 +117,7 @@ expect_absent "$plugins/CLAP/Unit.clap"
 remove_plugins
 
 echo "== plugin.pkg: CLAP chosen, VST3 not"
-cat > "$work/changes.plist" << 'PLIST'
-<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0">
-<array>
-  <dict>
-    <key>attributeSetting</key><integer>1</integer>
-    <key>choiceAttribute</key><string>selected</string>
-    <key>choiceIdentifier</key><string>com.example.kompou.unitsynth.clap</string>
-  </dict>
-  <dict>
-    <key>attributeSetting</key><integer>0</integer>
-    <key>choiceAttribute</key><string>selected</string>
-    <key>choiceIdentifier</key><string>com.example.kompou.unitsynth.vst3</string>
-  </dict>
-</array>
-</plist>
-PLIST
+write_choices "$work/changes.plist" com.example.kompou.unitsynth.clap=1 com.example.kompou.unitsynth.vst3=0
 sudo installer -pkg "$pkgs/plugin.pkg" -target / -applyChoiceChangesXML "$work/changes.plist"
 expect_bundle "$plugins/CLAP/Unit.clap" Unit.clap
 expect_bundle "$plugins/Components/Unit.component" Unit.component
@@ -140,6 +146,11 @@ sudo installer -pkg "$pkgs/plugin.pkg" -target /
 expect_plugins 1.0.0 none 1.0.0
 sudo installer -pkg "$pkgs/plugin-1.1.pkg" -target /
 expect_plugins 1.1.0 none 1.1.0
+
+echo "== plugin-1.1.pkg again, with VST3 cleared: it is removed"
+write_choices "$work/changes.plist" com.example.kompou.unitsynth.vst3=0
+sudo installer -pkg "$pkgs/plugin-1.1.pkg" -target / -applyChoiceChangesXML "$work/changes.plist"
+expect_plugins 1.1.0 none none
 remove_plugins
 
 echo "== per-user.pkg: the home folder, without root"
@@ -187,45 +198,65 @@ expect_features() { # <"" | $HOME> <the version of each of $features, or "none">
     shift
   done
 }
-cat > "$work/features.plist" << 'PLIST'
-<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0">
-<array>
-  <dict>
-    <key>attributeSetting</key><integer>0</integer>
-    <key>choiceAttribute</key><string>selected</string>
-    <key>choiceIdentifier</key><string>com.example.kompou.features.host</string>
-  </dict>
-  <dict>
-    <key>attributeSetting</key><integer>1</integer>
-    <key>choiceAttribute</key><string>selected</string>
-    <key>choiceIdentifier</key><string>com.example.kompou.features.extras</string>
-  </dict>
-  <dict>
-    <key>attributeSetting</key><integer>0</integer>
-    <key>choiceAttribute</key><string>selected</string>
-    <key>choiceIdentifier</key><string>com.example.kompou.features.skin</string>
-  </dict>
-</array>
-</plist>
-PLIST
-for root in "" "$HOME"; do
+# <"" | $HOME> <release> [<feature>=<0 | 1>...]
+install_features() {
+  root=$1
+  package="$pkgs/features-$2.pkg"
+  shift 2
   if [ -n "$root" ]; then target=CurrentUserHomeDirectory; else target=/; fi
+  for choice in "$@"; do
+    shift
+    set -- "$@" "$feature_id.$choice"
+  done
+  write_choices "$work/features.plist" "$@"
+  in_domain "$root" installer -pkg "$package" -target "$target" -applyChoiceChangesXML "$work/features.plist"
+}
+# The file that Host and Skin have.
+expect_common() { # <"" | $HOME> <yes | no>
+  common="$1/Library/Application Support/Kompou Features/hello.txt"
+  if [ "$2" = yes ]; then expect_same "$common" "$tests/fixtures/hello.txt"; else expect_absent "$common"; fi
+}
+for root in "" "$HOME"; do
   remove_features "$root"
-  echo "== features-1.0.pkg, $target: Host without Extras below it"
-  in_domain "$root" installer -pkg "$pkgs/features-1.0.pkg" -target "$target"
+  echo "== features-1.0.pkg, ${root:-/}: Host without Extras below it"
+  install_features "$root" 1.0
   expect_features "$root" 1.0.0 none 1.0.0 none none
   echo "== features-1.1.pkg over it: not New, which the user did not choose"
-  in_domain "$root" installer -pkg "$pkgs/features-1.1.pkg" -target "$target"
+  install_features "$root" 1.1
+  expect_features "$root" 1.1.0 none 1.1.0 none 1.1.0
+  echo "== features-1.0.pkg over it: refused"
+  expect_refused Features install_features "$root" 1.0
   expect_features "$root" 1.1.0 none 1.1.0 none 1.1.0
   remove_features "$root"
-  echo "== features-1.0.pkg, $target: Extras chosen, which takes Host with it, and Skin not"
-  in_domain "$root" installer -pkg "$pkgs/features-1.0.pkg" -target "$target" -applyChoiceChangesXML "$work/features.plist"
+  echo "== features-1.0.pkg, ${root:-/}: Extras chosen, which takes Host with it, and Skin not"
+  install_features "$root" 1.0 host=0 extras=1 skin=0
   expect_features "$root" 1.0.0 1.0.0 none none none
   echo "== features-1.1.pkg over it"
-  in_domain "$root" installer -pkg "$pkgs/features-1.1.pkg" -target "$target"
+  install_features "$root" 1.1
   expect_features "$root" 1.1.0 1.1.0 none none 1.1.0
+  remove_features "$root"
+
+  # A feature that is installed and cleared is removed.
+  echo "== features-1.1.pkg over features-1.0.pkg, ${root:-/}: Skin and Extras cleared, New chosen"
+  install_features "$root" 1.0 extras=1
+  expect_features "$root" 1.0.0 1.0.0 1.0.0 none none
+  install_features "$root" 1.1 skin=0 extras=0 new=1
+  expect_features "$root" 1.1.0 none none 1.1.0 1.1.0
+  expect_common "$root" yes  # Host has it
+  echo "== features-1.1.pkg again, ${root:-/}: Host cleared, Skin chosen"
+  install_features "$root" 1.1 host=0 skin=1
+  expect_features "$root" none none 1.1.0 1.1.0 1.1.0
+  expect_common "$root" yes  # Host took it away, and Skin brought it back
+  echo "== features-1.1.pkg again, ${root:-/}: every feature cleared that can be"
+  install_features "$root" 1.1 skin=0 new=0
+  expect_features "$root" none none none none 1.1.0
+  expect_common "$root" no
+  remove_features "$root"
+  echo "== features-1.1.pkg over features-1.0.pkg, ${root:-/}: Host and Extras cleared"
+  install_features "$root" 1.0 extras=1
+  install_features "$root" 1.1 host=0 extras=0
+  expect_features "$root" none none 1.1.0 none 1.1.0
+  expect_common "$root" yes
   remove_features "$root"
 done
 
@@ -245,14 +276,11 @@ install_previous() { # <"" | $HOME> <release> [<choice to deselect>...]
   release=$2
   shift 2
   if [ -n "$root" ]; then target=CurrentUserHomeDirectory; else target=/; fi
-  {
-    echo '<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><array>'
-    for f in "$@"; do
-      echo "<dict><key>choiceIdentifier</key><string>$previous_id.$f</string><key>choiceAttribute</key><string>selected</string>"
-      echo "<key>attributeSetting</key><integer>0</integer></dict>"
-    done
-    echo '</array></plist>'
-  } > "$work/previous.plist"
+  for choice in "$@"; do
+    shift
+    set -- "$@" "$previous_id.$choice=0"
+  done
+  write_choices "$work/previous.plist" "$@"
   sudo rm -f "$previous_note"
   in_domain "$root" installer -pkg "$pkgs/previous-$release.pkg" -target "$target" -applyChoiceChangesXML "$work/previous.plist"
 }
@@ -308,13 +336,13 @@ for root in "" "$HOME"; do
   expect_previous "$root" "main 1.1" -- "main.txt 1.1" "moved.txt 1.1"
   remove_previous "$root"
 
-  echo "== previous-1.1.pkg over previous-1.0.pkg, ${root:-/}: FormatB left out, so Formats stays"
-  install_previous "$root" 1.0 legacy presets
-  install_previous "$root" 1.1 formatb
-  expect_previous "$root" "main 1.1" "formats 1.0" "formata 1.1" -- "main.txt 1.1" "moved.txt 1.1" "a.txt 1.1" "b.txt 1.0"
-  echo "== and once more, with FormatB, which counts as installed"
+  echo "== previous-1.1.pkg over previous-1.0.pkg, ${root:-/}: FormatB and Sounds cleared, so nothing of Formats and Presets stays but FormatA"
+  install_previous "$root" 1.0 legacy
+  install_previous "$root" 1.1 formatb sounds
+  expect_previous "$root" "main 1.1" "formata 1.1" -- "main.txt 1.1" "moved.txt 1.1" "a.txt 1.1"
+  echo "== and once more: what was cleared is not selected"
   install_previous "$root" 1.1
-  expect_previous "$root" "main 1.1" "formata 1.1" "formatb 1.1" -- "main.txt 1.1" "moved.txt 1.1" "a.txt 1.1" "b.txt 1.1"
+  expect_previous "$root" "main 1.1" "formata 1.1" -- "main.txt 1.1" "moved.txt 1.1" "a.txt 1.1"
   remove_previous "$root"
 
   echo "== previous-1.1.pkg, ${root:-/}: a first installation"
@@ -432,20 +460,12 @@ sudo installer -pkg "$pkgs/upgrade-1.1.pkg" -target /
 expect_release 1.1
 expect_user_file
 
-# Whether installer takes an older package is up to macOS. Either way the files are those of one release, the one in
-# the receipt.
-echo "== upgrade-1.0.pkg over upgrade-1.1.pkg"
-if sudo installer -pkg "$pkgs/upgrade-1.0.pkg" -target /; then
-  echo "installer: exit code 0 for the older package"
-else
-  echo "installer: exit code $? for the older package"
-fi
-version=$(receipt_version)
-echo "the receipt is now version $version"
-case $version in
-  1.0.0 | 1.1.0) expect_release "${version%.0}" ;;
-  *) fail "the receipt of $upgrade_id is version '$version', expected 1.0.0 or 1.1.0" ;;
-esac
+echo "== upgrade-1.0.pkg over upgrade-1.1.pkg: refused"
+expect_refused Upgrade sudo installer -pkg "$pkgs/upgrade-1.0.pkg" -target /
+expect_release 1.1
+echo "== upgrade-1.0-downgrades.pkg over upgrade-1.1.pkg"
+sudo installer -pkg "$pkgs/upgrade-1.0-downgrades.pkg" -target /
+expect_release 1.0
 expect_user_file
 remove_upgrade
 

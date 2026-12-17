@@ -19,7 +19,10 @@
 //     postinstall in "<identifier>.postinstall" after all others: hidden choices, always selected.
 //   - A feature of macos.pkg.previousFeatures is removed by a package of its own without files, "<identifier>.<feature
 //     id in lowercase>-previous", after the features and before postinstall: a hidden choice that is selected when all
-//     features that it became are, so that a feature that the user leaves out takes nothing away.
+//     features that it became are.
+//   - A feature that is installed and that the user clears is removed by a package of its own without files too,
+//     "<identifier>.<feature id in lowercase>-leftout", before the features. So is one of macos.pkg.previousFeatures when one
+//     of the features that it became is cleared.
 #pragma once
 
 #include "core/Diagnostics.h"
@@ -51,7 +54,7 @@ struct ComponentPackage {
     std::string fileName;    // "Main.pkg": its folder in the product archive
     std::vector<PayloadItem> payload;  // in payload order ("." first); empty: scripts only
     std::string preinstall, postinstall;  // script files on the build machine
-    std::string postinstallData;          // the text of a postinstall that Kompou writes (pkg/Uninstaller.h), instead of a file
+    std::string preinstallData, postinstallData;  // the text of a script that Kompou writes (pkg/Uninstaller.h), instead of a file
     std::string uninstallHook;            // a script file next to it, packed as "uninstall", which it runs
     std::string previous;  // the package of an earlier release that its postinstall removes (pkg/Uninstaller.h)
     uint64_t installKBytes = 0;
@@ -67,7 +70,11 @@ struct Choice {
     bool ofFeature = false;
     std::vector<std::string> neededBy;
     std::vector<std::string> previous;  // packages of earlier releases that count as this one: it is installed when one is
+    bool followsInstalled = false;  // an upgrade selects it when its package is installed, instead of `selected`
     std::vector<std::string> selectedWithAll;  // selected when all of these choices are, and only then
+    // Selected when the package `leftOut` is installed and not all of the choices `leftOutOf`, which follow it, are selected.
+    std::string leftOut;
+    std::vector<std::string> leftOutOf;
     std::vector<Choice> children;
 };
 
@@ -85,6 +92,7 @@ struct Product {
     bool localSystem = true, currentUserHome = false;
     std::string hostArchitectures;     // "arm64,x86_64"
     std::string minimumSystemVersion;  // "" = any
+    std::string newerMessage;          // what the installer says when a newer release is installed, which it then keeps; "" = no check
     std::vector<Resource> resources;
     std::vector<ComponentPackage> packages;  // in the order they install
     std::vector<Choice> choices;             // the outline
@@ -95,6 +103,9 @@ struct Product {
 /// The product of a definition that pkg::check accepted (`layout` is its result). Reports files
 /// that a .pkg cannot carry (KOMPOU4101).
 Product lower(const ir::Package& pkg, const Layout& layout, Diagnostics& d);
+
+/// Sets followsInstalled of the choices of features.
+void followInstalled(std::vector<Choice>& features);
 
 /// The permissions a file gets from its first bytes: 0755 for Mach-O files and "#!" scripts, else 0644.
 uint32_t filePermissions(const std::string& firstBytes);

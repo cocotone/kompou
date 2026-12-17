@@ -90,6 +90,7 @@ std::string scriptsArchive(const Product& p, const ComponentPackage& c, uint32_t
     if (!c.postinstallData.empty()) cpio.file("./postinstall", kReg | 0755, 0, 0, mtime, c.postinstallData);
     if (!c.previous.empty()) cpio.file("./postinstall", kReg | 0755, 0, 0, mtime, previousScript(p, c.previous));
     if (!c.preinstall.empty()) cpio.file("./preinstall", kReg | 0755, 0, 0, mtime, readAll(c.preinstall));
+    if (!c.preinstallData.empty()) cpio.file("./preinstall", kReg | 0755, 0, 0, mtime, c.preinstallData);
     if (!c.uninstallHook.empty()) cpio.file("./uninstall", kReg | 0755, 0, 0, mtime, readAll(c.uninstallHook));
     cpio.finish();
     return gzipCompress(bytes);
@@ -149,7 +150,7 @@ bool build(const Product& p, const std::string& outPath, int64_t time, Diagnosti
                 pf.compress = false;
                 files.push_back(pf);
             }
-            if (!c.preinstall.empty() || !c.postinstall.empty() || !c.postinstallData.empty() || !c.previous.empty()) {
+            if (!c.preinstall.empty() || !c.preinstallData.empty() || !c.postinstall.empty() || !c.postinstallData.empty() || !c.previous.empty()) {
                 XarFile sf;
                 sf.path = c.fileName + "/Scripts";
                 sf.data = scriptsArchive(p, c, mtime);

@@ -1,7 +1,8 @@
 // Two releases of one product with features below a feature that has files of its own, as .pkg files
 // (tests/macos/ci/build-pkgs.sh): KOMPOU_TEST_RELEASE says which, "1.0" or "1.1". 1.1 adds New, selected by default, and
-// Needed, which the user cannot leave out. For the whole computer or the home folder: tests/macos/ci/install-check.sh
-// installs both releases into each, and checks which features an upgrade selects.
+// Needed, which the user cannot leave out. Host and Skin have a file in common. For the whole computer or the home folder:
+// tests/macos/ci/install-check.sh installs both releases into each, and checks which features an upgrade selects, and that it
+// removes those that are cleared.
 import { defineProduct, env } from "kompou";
 
 const release = env("KOMPOU_TEST_RELEASE", "1.0") === "1.1" ? "1.1" : "1.0";
@@ -22,11 +23,14 @@ export default defineProduct({
   },
   directories: { INSTALLFOLDER: { parent: "MacApplicationSupportFolder", name: "Kompou Features" } },
   features,
-  components: Object.fromEntries(
-    Object.keys(features).map((feature) => [
-      feature,
-      { directory: "INSTALLFOLDER", feature, files: [{ source: "../fixtures/hello.txt", name: `${feature}.txt`, keyPath: true }] },
-    ]),
-  ),
+  components: {
+    ...Object.fromEntries(
+      Object.keys(features).map((feature) => [
+        feature,
+        { directory: "INSTALLFOLDER", feature, files: [{ source: "../fixtures/hello.txt", name: `${feature}.txt`, keyPath: true }] },
+      ]),
+    ),
+    Common: { directory: "INSTALLFOLDER", features: ["Host", "Skin"], file: "../fixtures/hello.txt" },
+  },
   macos: { pkg: { identifier: "com.example.kompou.features", minimumSystemVersion: "11.0" } },
 });

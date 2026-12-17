@@ -23,5 +23,7 @@ export default defineProduct({
   },
   features: { Main: { title: "Kompou Upgrade" } },
   components: { ...folder.components, ...bundle.components },
+  // install-check.sh installs an older package over a newer one with and without this.
+  majorUpgrade: { allowDowngrades: env("KOMPOU_TEST_DOWNGRADES", "") === "1" },
   macos: { pkg: { identifier: "com.example.kompou.upgrade", minimumSystemVersion: "11.0" } },
 });

@@ -102,8 +102,8 @@ export default defineProduct({
 ```
 
 A Windows Installer build reads the `macos` section and ignores it, and a macOS build ignores the
-settings that only `.msi` files have (`media`, `arp`, `majorUpgrade`, the dialog sets of `ui`, the
-GUIDs and codes of the product).
+settings that only `.msi` files have (`media`, `arp`, the dialog sets of `ui`, the GUIDs and codes of the
+product). Of `majorUpgrade` it uses what says whether [an older package may replace a newer one](#an-older-package-over-a-newer-one).
 
 When the platforms have different folders or features, not only different values, give
 `directories` and `features` as maps typed `{ [id: string]: DirectorySpec<string> }` and
@@ -222,6 +222,13 @@ new release:
 - With `product.scope: "perUserOrMachine"`, a feature counts as installed when it is installed for the computer or
   in the home folder of the user: with both, an upgrade of the home folder selects the features of both.
 
+A feature that is installed is removed when the user clears its check box, in an upgrade or with the package of the same
+release: its files that no other package has, the folders that are empty then, and the receipt, as the
+[uninstaller](#uninstalling) does it. The [jobs of launchd](#jobs-of-launchd) whose `.plist` is deleted are stopped. This is
+before the new files are installed, so a file that another selected feature has too is there afterwards.
+`installer -applyChoiceChangesXML` with `selected` 0 does the same. With `perUserOrMachine`, only the feature at the destination is
+removed, not one for the computer when the user installs into the home folder. The log has it in lines with `upgrade:`.
+
 A feature id is letters, digits, `_` and `.` (`KOMPOU1020`), and two ids must differ in more than case, `.` and `_`
 (`KOMPOU1710`): the installer names JavaScript functions after the choices.
 
@@ -285,8 +292,8 @@ An upgrade then
   Files of the user and of other products stay. The [jobs of launchd](#jobs-of-launchd) whose `.plist` is deleted are
   stopped first. This is after the new files are installed and before `postinstall` runs.
 
-A renamed or split feature is removed only when all features that it became are selected. When the user clears one of
-them, the old feature stays as it is, and the next upgrade selects them again.
+When the user clears a feature that an old one became, the old one goes too, with the files that the features still selected
+do not have. It is then removed before the new files are installed.
 
 - Keep an entry as long as someone may upgrade from a release with that feature. A Mac with files that an earlier
   release left is cleaned up too.
@@ -402,9 +409,8 @@ uninstaller: {
 Not supported yet: an uninstaller in the disk image of `--target dmg` (build the `.pkg` too, and ship its
 uninstaller next to the `.dmg`), and one for `product.scope: "perUserOrMachine"`.
 
-An upgrade needs no uninstaller: install the new `.pkg` over the old one, with the same `identifier`. It selects [the features that are installed](#features-components-and-files). An older `.pkg` installs over a
-newer one in the same way: `installer` puts the older release back without a warning (seen on macOS 26), and Kompou
-cannot block it yet (`majorUpgrade`, which blocks it for an `.msi`, has no effect on macOS).
+An upgrade needs no uninstaller: install the new `.pkg` over the old one, with the same `identifier`. It selects
+[the features that are installed](#features-components-and-files).
 
 To look at the receipts (`--volume "$HOME"` for those of the home folder):
 
@@ -415,6 +421,22 @@ pkgutil --files com.example.synth.main            # the files and folders of one
 
 `pkgutil --only-files` leaves out some files whose names are not ASCII (seen on macOS 26.6 with `é` and
 `プ`), also for packages of Apple's `pkgbuild`: do not delete files by that list.
+
+### An older package over a newer one
+
+macOS itself installs an older `.pkg` over a newer one without a warning. A package of Kompou refuses that, as its `.msi`
+does: when a feature of the package is installed in a newer version, Installer shows `majorUpgrade.downgradeErrorMessage`
+(with `[ProductName]`, `[ProductVersion]` and `[Manufacturer]` filled in) and ends, and the command `installer` fails with
+it. The same version installs again.
+
+- `majorUpgrade: { allowDowngrades: true }` lets an older package replace a newer one, and the files that only the newer
+  release has are deleted then. So do `majorUpgrade: false` and an empty `downgradeErrorMessage`.
+- The version is that of the packages (`macos.pkg.version`, else `product.version`), compared number by number. When an
+  earlier installer of the product, made with another tool, has the same package ids and higher numbers, allow downgrades
+  in the release that replaces it.
+- With `product.scope: "perUserOrMachine"`, a newer version for the computer or in the home folder of the user stops the
+  installation into either: the check comes before the user chooses.
+- A newer release whose features all have other ids is not found.
 
 ## Inside a .pkg
 
@@ -427,6 +449,8 @@ Resources/                  welcome, readme, license, conclusion and background,
 <Feature>.pkg/Bom           the files of the package, with modes, sizes and checksums
 <Feature>.pkg/Payload       the files (cpio, gzip)
 preinstall.pkg/Scripts      macos.pkg.preinstall, in a package of its own that installs first
+<Feature>-leftout.pkg/Scripts
+                            the script that removes a feature that the user cleared, before the files are installed
 <Old>-previous.pkg/Scripts  the script that removes a feature of macos.pkg.previousFeatures, after the files are installed
 postinstall.pkg/Scripts     macos.pkg.postinstall, in a package that installs last
 ```
@@ -483,9 +507,9 @@ plug-in in three formats, a package for one user, two releases of five products,
   ([tests/macos/ci/install-check.sh](../tests/macos/ci/install-check.sh)): where the files go, their
   modes and owners, the choices selected by default and changed, the scripts before and after the
   files, and the receipts. An upgrade must install the features that were installed, with files of a feature above
-  another one, for the whole computer and in the home folder, and must remove, rename and split the features of
-  `previousFeatures` and stop their jobs of launchd. It also installs a release over an older one, and the
-  older one over it: the files of the other release must be gone, in folders and in bundles, and a file of the user's
+  another one, for the whole computer and in the home folder, must remove those that are cleared, and must remove, rename and
+  split the features of `previousFeatures` and stop their jobs of launchd. It also installs a release over an older one, and the
+  older one over it, which is refused unless the definition allows it: the files of the other release must be gone, in folders and in bundles, and a file of the user's
   kept. The same for a bundle with a framework, whose links, files and folders must be those of the release.
 - The uninstallers ([tests/macos/ci/uninstall-check.sh](../tests/macos/ci/uninstall-check.sh)), on macOS: what goes
   and what stays (files of the user and of other products, the folders of macOS), daemons and agents, the home

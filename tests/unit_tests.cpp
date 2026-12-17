@@ -1309,14 +1309,15 @@ TEST(pkg_previous_features) {
     pkg::Layout layout;
     CHECK(pkg::check(p, "pkg", layout, d));
     auto product = pkg::lower(p, layout, d);
-    CHECK_EQ(product.packages.size(), size_t(10));  // 5 features, 4 earlier ones, postinstall
-    if (product.packages.size() != 10) return;
-    auto& legacy = product.packages[5];  // after the features, before postinstall
+    // What removes 5 features and 3 earlier ones when they are cleared, 5 features, 4 earlier ones, postinstall.
+    CHECK_EQ(product.packages.size(), size_t(18));
+    if (product.packages.size() != 18) return;
+    auto& legacy = product.packages[13];  // after the features, before postinstall
     CHECK_EQ(legacy.identifier, std::string("com.example.unit.legacy-previous"));
     CHECK_EQ(legacy.fileName, std::string("Legacy-previous.pkg"));
     CHECK_EQ(legacy.previous, std::string("com.example.unit.legacy"));
     CHECK(legacy.payload.empty());  // no receipt
-    CHECK_EQ(product.packages[9].identifier, std::string("com.example.unit.postinstall"));
+    CHECK_EQ(product.packages[17].identifier, std::string("com.example.unit.postinstall"));
     CHECK(pkg::packageInfo(product, legacy).find("<postinstall file=\"./postinstall\"/>") != std::string::npos);
 
     auto dist = pkg::distribution(product);
@@ -1324,19 +1325,22 @@ TEST(pkg_previous_features) {
     // Sounds has a feature below it: its package is in a choice of its own.
     CHECK(has("var previousPackages = {\"com.example.unit.sounds$files\": [\"com.example.unit.presets\", \"com.example.unit.tunes\"], "
               "\"com.example.unit.a\": [\"com.example.unit.formats\"], \"com.example.unit.b\": [\"com.example.unit.formats\"]};"));
-    CHECK(has("fileExistsAtPath(\"/private/var/db/receipts/\" + previous[i] + \".bom\")"));
-    CHECK(has("fileExistsAtPath(system.env.HOME + \"/Library/Receipts/\" + previous[i] + \".bom\")"));
+    CHECK(has("fileExistsAtPath(\"/private/var/db/receipts/\" + id + \".bom\")"));
+    CHECK(has("fileExistsAtPath(system.env.HOME + \"/Library/Receipts/\" + id + \".bom\")"));
     // A removed feature always goes, another one only with all features that it became.
     CHECK(has("<choice id=\"com.example.unit.previous$1\" start_visible=\"false\" start_enabled=\"false\" start_selected=\"true\">"));
     CHECK(has("<choice id=\"com.example.unit.previous$2\" start_visible=\"false\" start_enabled=\"false\" start_selected=\"false\" "
               "selected=\"allSelected([&apos;com.example.unit.sounds$files&apos;])\">"));
     CHECK(has("selected=\"allSelected([&apos;com.example.unit.a&apos;, &apos;com.example.unit.b&apos;])\">"));
+    // ... and before the files when the user clears one of these.
+    CHECK(has("selected=\"leftOut(&apos;com.example.unit.formats&apos;, [&apos;com.example.unit.a&apos;, &apos;com.example.unit.b&apos;])\">"));
+    CHECK(!has("leftOut(&apos;com.example.unit.legacy&apos;"));
     product.currentUserHome = false;
     dist = pkg::distribution(product);
     CHECK(has("/private/var/db/receipts/") && !has("/Library/Receipts/"));
 
     // The script keeps what the packages have when they are written, with the files that signing adds.
-    product.packages[0].payload.push_back({"./Library/Application Support/Unit's/_CodeSignature", false, 0100644, 0, 0, {}, 1, {}});
+    product.packages[8].payload.push_back({"./Library/Application Support/Unit's/_CodeSignature", false, 0100644, 0, 0, {}, 1, {}});
     auto script = pkg::previousScript(product, legacy.previous);
     CHECK(script.find("\nname=upgrade\nfailed=0\nids='com.example.unit.legacy'\n") != std::string::npos);
     CHECK(script.find("\nLibrary/Application Support/Unit'\\''s/_CodeSignature\n") != std::string::npos);
@@ -1349,9 +1353,9 @@ TEST(pkg_previous_features) {
     // Without earlier features nothing of this is in the package.
     p.macos.pkg.previousFeatures.clear();
     product = pkg::lower(p, layout, d);
-    CHECK_EQ(product.packages.size(), size_t(6));
+    CHECK_EQ(product.packages.size(), size_t(11));
     dist = pkg::distribution(product);
-    CHECK(!has("previous") && !has("allSelected"));
+    CHECK(!has("previous"));
 }
 
 TEST(pkg_lower_and_xml) {
@@ -1389,9 +1393,24 @@ TEST(pkg_lower_and_xml) {
                         fixtures(), p, d);
     auto product = pkg::lower(p, m.layout, d);
     CHECK(!d.hasErrors());
-    CHECK_EQ(product.packages.size(), size_t(2));
-    if (product.packages.size() != 2) return;
-    auto& main = product.packages[0];
+    CHECK_EQ(product.packages.size(), size_t(3));
+    if (product.packages.size() != 3) return;
+    // AU can be cleared in an upgrade: a package without files removes it first.
+    auto& leftOut = product.packages[0];
+    CHECK_EQ(leftOut.identifier, std::string("com.example.unit.au-leftout"));
+    CHECK_EQ(leftOut.fileName, std::string("AU-leftout.pkg"));
+    CHECK(leftOut.payload.empty());
+    CHECK(leftOut.preinstallData.find("\nname=upgrade\nfailed=0\nids='com.example.unit.au'\n") != std::string::npos);
+    CHECK(leftOut.preinstallData.find("\nkept=''\n") != std::string::npos);
+    CHECK(pkg::packageInfo(product, leftOut).find("<preinstall file=\"./preinstall\"/>") != std::string::npos);
+    CHECK_EQ(product.choices.size(), size_t(3));
+    if (product.choices.size() != 3) return;
+    CHECK(product.choices[0].leftOut == "com.example.unit.au" && !product.choices[0].visible && !product.choices[0].enabled);
+    CHECK(pkg::distribution(product).find("<choice id=\"com.example.unit.leftout$1\" start_visible=\"false\" start_enabled=\"false\" "
+                                          "start_selected=\"false\" selected=\"leftOut(&apos;com.example.unit.au&apos;, [&apos;com.example.unit.au&apos;])\">") !=
+          std::string::npos);
+    product.choices.erase(product.choices.begin());  // the rest is about the features
+    auto& main = product.packages[1];
     CHECK_EQ(main.identifier, std::string("com.example.unit.main"));
     CHECK_EQ(main.fileName, std::string("Main.pkg"));
     std::vector<std::string> paths;
@@ -1401,7 +1420,7 @@ TEST(pkg_lower_and_xml) {
     CHECK_EQ(main.payload[1].gid, 80u);
     CHECK_EQ(main.payload[2].mode, 040755u);
     CHECK_EQ(main.payload[3].mode, 0100644u);
-    CHECK_EQ(product.packages[1].payload.back().path, std::string("./Library/Audio/Plug-Ins/Components/Unit.component/Info.plist"));
+    CHECK_EQ(product.packages[2].payload.back().path, std::string("./Library/Audio/Plug-Ins/Components/Unit.component/Info.plist"));
     // Choices: Main (required) holds AU (not selected: level 2) and, in a hidden choice, its own package; Hidden is
     // invisible and has no package.
     CHECK_EQ(product.choices.size(), size_t(2));
@@ -1441,12 +1460,14 @@ TEST(pkg_lower_and_xml) {
         auto changeable = product;
         changeable.choices[0].enabled = changeable.choices[0].children[0].enabled = true;
         changeable.currentUserHome = true;
+        pkg::followInstalled(changeable.choices);
         auto xml = pkg::distribution(changeable);
         CHECK_EQ(startOf(xml, "com.example.unit.main$files"), std::string("startSelected(true)"));
         CHECK(xml.find(" selected=\"selectedWith([&apos;com.example.unit.au&apos;])\"") != std::string::npos);
         CHECK(xml.find("/Library/Receipts/") != std::string::npos);
         // One that the user cannot change and that is not selected: only the feature below it brings it.
         changeable.choices[0].children[0].enabled = changeable.choices[0].children[0].selected = false;
+        pkg::followInstalled(changeable.choices);
         xml = pkg::distribution(changeable);
         CHECK_EQ(startOf(xml, "com.example.unit.main$files"), std::string("false"));
         CHECK(xml.find(" selected=\"selectedWith([") != std::string::npos);
@@ -1455,14 +1476,44 @@ TEST(pkg_lower_and_xml) {
         // A hidden choice: selected by default, it always installs; else it stays as it is installed.
         auto hidden = product;
         hidden.choices[0].children[1].visible = false;
+        pkg::followInstalled(hidden.choices);
         CHECK_EQ(startOf(pkg::distribution(hidden), "com.example.unit.au"), std::string("startSelected(false)"));
         hidden.choices[0].children[1].selected = true;
+        pkg::followInstalled(hidden.choices);
         auto all = pkg::distribution(hidden);
         CHECK_EQ(startOf(all, "com.example.unit.au"), std::string("true"));
-        CHECK(all.find("<script>") == std::string::npos);
+        CHECK(all.find("startSelected") == std::string::npos && all.find("leftOut") == std::string::npos);
+        hidden.newerMessage.clear();
+        CHECK(pkg::distribution(hidden).find("<script>") == std::string::npos);
         // One visible choice: there is nothing to customize.
         hidden.choices[0].enabled = hidden.choices[0].children[0].enabled = true;
+        pkg::followInstalled(hidden.choices);
         CHECK_EQ(startOf(pkg::distribution(hidden), "com.example.unit.main$files"), std::string("true"));
+    }
+    // A newer release that is installed stays, unless majorUpgrade says otherwise.
+    CHECK(dist.find("<installation-check script=\"isNotOlder()\"/>") != std::string::npos);
+    CHECK(dist.find("var ids = [\"com.example.unit.au\", \"com.example.unit.main\"];\n    var folders = [\"/private/var/db/receipts/\"];") != std::string::npos);
+    CHECK(dist.find("system.compareVersions(receipt.PackageVersion, \"1.2.3\") <= 0") != std::string::npos);
+    CHECK(dist.find("my.result.message = \"A newer version of Unit & Co is already installed.\";") != std::string::npos);
+    {
+        auto with = p;
+        with.product.scope = ir::InstallScope::PerUserOrMachine;
+        with.majorUpgrade.downgradeErrorMessage = "\"[ProductName]\" \\ [ProductVersion]\n]]>";
+        auto xml = pkg::distribution(pkg::lower(with, m.layout, d));
+        CHECK(xml.find("my.result.message = \"\\\"Unit & Co\\\" \\\\ 1.2.3\\n]]\\x3E\";") != std::string::npos);
+        CHECK(xml.find("[\"/private/var/db/receipts/\", system.env.HOME + \"/Library/Receipts/\"]") != std::string::npos);
+        auto expectNoCheck = [&] {
+            CHECK(pkg::lower(with, m.layout, d).newerMessage.empty());
+            CHECK(pkg::distribution(pkg::lower(with, m.layout, d)).find("isNotOlder") == std::string::npos);
+        };
+        with.majorUpgrade.downgradeErrorMessage.clear();
+        expectNoCheck();
+        with.majorUpgrade = {};
+        with.majorUpgrade.allowDowngrades = true;
+        expectNoCheck();
+        with.majorUpgrade = {};
+        with.majorUpgrade.enabled = false;
+        expectNoCheck();
     }
     auto info = pkg::packageInfo(product, main);
     for (auto part : {"identifier=\"com.example.unit.main\"", "install-location=\"/\"", "auth=\"root\"",
@@ -1508,7 +1559,7 @@ TEST(pkg_build_product_archive) {
     CHECK(readBytes(out) == first);  // the same bytes every time
     // ... and on every system: the port runs this test on macOS and Linux. A change of the format
     // changes the digest; check the package on macOS (installer, pkgutil) before updating it.
-    CHECK_EQ(sha1Hex(first), std::string("cb56a1cb3b1da122e312fc366c7e5d0182cb0b46"));
+    CHECK_EQ(sha1Hex(first), std::string("e098b986404a0ec30176b830ec887edbb7f58247"));
     CHECK(!std::filesystem::exists(out + ".partial"));
     auto tocLength = size_t(be32At(first, 12));
     auto toc = zlibDecompress(first.substr(28, tocLength));

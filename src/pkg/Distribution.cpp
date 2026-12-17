@@ -42,7 +42,9 @@ struct Installable {
 /// the files of the others.
 /// selectedWith: a choice that is needed by others is selected with them.
 /// allSelected: what removes a feature of an earlier release is selected with all features that it became.
-std::string choicesScript(const std::vector<Installable>& packages, bool computer, bool home) {
+/// leftOut: what removes a feature that the user cleared, or one of an earlier release when one of the features that it
+/// became is cleared. Not when startSelected may have selected the ones of the definition: then nobody cleared them.
+std::string choicesScript(const std::vector<Installable>& packages, bool computer, bool home, bool leftOut) {
     std::string list, previous;
     for (auto& p : packages) {
         list += (list.empty() ? "\"" : ", \"") + p.choice + "\": \"" + p.package + "\"";
@@ -51,20 +53,23 @@ std::string choicesScript(const std::vector<Installable>& packages, bool compute
         if (!ids.empty()) previous += (previous.empty() ? "\"" : ", \"") + p.choice + "\": [" + ids + "]";
     }
     std::string paths;
-    if (computer) paths = "system.files.fileExistsAtPath(\"/private/var/db/receipts/\" + previous[i] + \".bom\")";
+    if (computer) paths = "system.files.fileExistsAtPath(\"/private/var/db/receipts/\" + id + \".bom\")";
     if (home)
-        paths += std::string(paths.empty() ? "" : " ||\n            ") +
-                 "system.files.fileExistsAtPath(system.env.HOME + \"/Library/Receipts/\" + previous[i] + \".bom\")";
-    return "    <script><![CDATA[\n"
-           "var packages = {" + list + "};\n" +
+        paths += std::string(paths.empty() ? "" : " ||\n        ") +
+                 "system.files.fileExistsAtPath(system.env.HOME + \"/Library/Receipts/\" + id + \".bom\")";
+    return "var packages = {" + list + "};\n" +
            (previous.empty() ? "" : "var previousPackages = {" + previous + "};\n") +
+           (previous.empty() && !leftOut ? ""
+                                         : "function hasReceipt(id) {\n"
+                                           "    return " + paths + ";\n"
+                                           "}\n") +
            "function isInstalled(id) {\n"
            "    var action = choices[id].packageUpgradeAction;\n"
            "    if (action == \"installed\" || action == \"upgrade\" || action == \"downgrade\" || action == \"mixed\") return true;\n" +
            (previous.empty() ? ""
                              : "    var previous = previousPackages[id] || [];\n"
                                "    for (var i = 0; i < previous.length; i++)\n"
-                               "        if (" + paths + ") return true;\n") +
+                               "        if (hasReceipt(previous[i])) return true;\n") +
            (home ? "    return system.files.fileExistsAtPath(system.env.HOME + \"/Library/Receipts/\" + packages[id] + \".bom\");\n"
                  : "    return false;\n") +
            "}\n"
@@ -82,13 +87,68 @@ std::string choicesScript(const std::vector<Installable>& packages, bool compute
            "        if (choices[ids[i]].selected) return true;\n"
            "    return my.choice.selected;\n"
            "}\n" +
-           (previous.empty() ? ""
-                             : "function allSelected(ids) {\n"
-                               "    for (var i = 0; i < ids.length; i++)\n"
-                               "        if (!choices[ids[i]].selected) return false;\n"
-                               "    return true;\n"
-                               "}\n") +
-           "]]></script>\n";
+           (previous.empty() && !leftOut ? ""
+                                         : "function allSelected(ids) {\n"
+                                           "    for (var i = 0; i < ids.length; i++)\n"
+                                           "        if (!choices[ids[i]].selected) return false;\n"
+                                           "    return true;\n"
+                                           "}\n") +
+           (!leftOut ? ""
+                     : "function leftOut(id, ids) {\n"
+                       "    try {\n"
+                       "        for (var other in packages) isInstalled(other);\n"
+                       "        for (var i = 0; i < ids.length; i++)\n"
+                       "            if (!isInstalled(ids[i])) return false;\n"
+                       "        return hasReceipt(id) && !allSelected(ids);\n"
+                       "    } catch (e) {\n"
+                       "        return false;\n"
+                       "    }\n"
+                       "}\n");
+}
+
+/// `s` as a string of JavaScript in a CDATA section.
+std::string jsString(const std::string& s) {
+    std::string out = "\"";
+    for (char c : s) {
+        switch (c) {
+        case '"': out += "\\\""; break;
+        case '\\': out += "\\\\"; break;
+        case '\n': out += "\\n"; break;
+        case '\r': break;
+        case '>': out += "\\x3E"; break;  // not "]]>"
+        default: out += c;
+        }
+    }
+    return out + "\"";
+}
+
+/// The script of the check before the installation, isNotOlder(): whether no package of `p` is on the Mac in a newer version.
+/// No script knows yet whether the user will install for the computer or into the home folder, so it looks into both.
+std::string versionScript(const Product& p, const std::set<std::string>& receipts) {
+    std::string ids, folders;
+    for (auto& id : receipts) ids += (ids.empty() ? "\"" : ", \"") + id + "\"";
+    if (p.localSystem) folders = "\"/private/var/db/receipts/\"";
+    if (p.currentUserHome) folders += std::string(folders.empty() ? "" : ", ") + "system.env.HOME + \"/Library/Receipts/\"";
+    return "function isNotOlder() {\n"
+           "    var ids = [" + ids + "];\n"
+           "    var folders = [" + folders + "];\n"
+           "    try {\n"
+           "        for (var f = 0; f < folders.length; f++)\n"
+           "            for (var i = 0; i < ids.length; i++) {\n"
+           "                if (!system.files.fileExistsAtPath(folders[f] + ids[i] + \".bom\")) continue;\n"
+           "                var receipt = system.files.plistAtPath(folders[f] + ids[i] + \".plist\");\n"
+           "                if (!receipt || system.compareVersions(receipt.PackageVersion, " + jsString(p.version) + ") <= 0) continue;\n"
+           "                system.log(ids[i] + \" is installed in version \" + receipt.PackageVersion);\n"
+           "                my.result.type = \"Fatal\";\n"
+           "                my.result.title = " + jsString(p.title) + " + \" \" + receipt.PackageVersion;\n"
+           "                my.result.message = " + jsString(p.newerMessage) + ";\n"
+           "                return false;\n"
+           "            }\n"
+           "    } catch (e) {\n"
+           "        system.log(\"isNotOlder: \" + e);\n"
+           "    }\n"
+           "    return true;\n"
+           "}\n";
 }
 
 } // namespace
@@ -103,10 +163,11 @@ std::string packageInfo(const Product& p, const ComponentPackage& c) {
     if (!c.payload.empty())
         x += "    <payload numberOfFiles=\"" + std::to_string(c.payload.size()) + "\" installKBytes=\"" +
              std::to_string(c.installKBytes) + "\"/>\n";
+    const bool preinstall = !c.preinstall.empty() || !c.preinstallData.empty();
     const bool postinstall = !c.postinstall.empty() || !c.postinstallData.empty() || !c.previous.empty();
-    if (!c.preinstall.empty() || postinstall) {
+    if (preinstall || postinstall) {
         x += "    <scripts>\n";
-        if (!c.preinstall.empty()) x += "        <preinstall file=\"./preinstall\"/>\n";
+        if (preinstall) x += "        <preinstall file=\"./preinstall\"/>\n";
         if (postinstall) x += "        <postinstall file=\"./postinstall\"/>\n";
         x += "    </scripts>\n";
     }
@@ -133,17 +194,13 @@ std::string distribution(const Product& p) {
         }
     };
     count(p.choices);
-    // The choices that can be another way than by default: those that the user can change, and the hidden ones that are not
-    // selected (the command line can). A required or hidden feature that is new in this release is installed.
-    auto followsInstalled = [&](const Choice& c) {
-        return c.enabled && leavesReceipt(c) && (c.visible || c.ofFeature ? visible > 1 : !c.selected);
-    };
     // One that is always selected needs no expression.
     auto followsOthers = [](const Choice& c) { return !c.neededBy.empty() && (c.enabled || !c.selected); };
-    bool script = false;
+    bool script = false, leftOut = false;
     std::function<void(const std::vector<Choice>&)> needScript = [&](const std::vector<Choice>& cs) {
         for (auto& c : cs) {
-            script = script || followsInstalled(c) || followsOthers(c) || !c.selectedWithAll.empty();
+            leftOut = leftOut || !c.leftOut.empty();
+            script = script || leftOut || c.followsInstalled || followsOthers(c) || !c.selectedWithAll.empty();
             needScript(c.children);
         }
     };
@@ -152,6 +209,8 @@ std::string distribution(const Product& p) {
          "\" require-scripts=\"false\" hostArchitectures=\"" + esc(p.hostArchitectures) + "\"/>\n";
     x += std::string("    <domains enable_anywhere=\"false\" enable_currentUserHome=\"") + boolText(p.currentUserHome) +
          "\" enable_localSystem=\"" + boolText(p.localSystem) + "\"/>\n";
+    const bool checksVersion = !p.newerMessage.empty() && !receipts.empty();
+    if (checksVersion) x += "    <installation-check script=\"isNotOlder()\"/>\n";
     if (!p.minimumSystemVersion.empty())
         x += "    <volume-check>\n        <allowed-os-versions>\n            <os-version min=\"" + esc(p.minimumSystemVersion) +
              "\"/>\n        </allowed-os-versions>\n    </volume-check>\n";
@@ -161,7 +220,9 @@ std::string distribution(const Product& p) {
         x += "/>\n";
     }
 
-    if (script) x += choicesScript(installable, p.localSystem, p.currentUserHome);
+    if (script || checksVersion)
+        x += "    <script><![CDATA[\n" + (checksVersion ? versionScript(p, receipts) : std::string()) +
+             (script ? choicesScript(installable, p.localSystem, p.currentUserHome, leftOut) : std::string()) + "]]></script>\n";
     x += "    <choices-outline>\n";
     std::function<void(const Choice&, int)> line = [&](const Choice& c, int depth) {
         std::string indent(size_t(depth) * 4, ' ');
@@ -182,14 +243,15 @@ std::string distribution(const Product& p) {
         if (!c.description.empty()) x += " description=\"" + esc(c.description) + "\"";
         x += std::string(" start_visible=\"") + boolText(c.visible) + "\" start_enabled=\"" + boolText(c.enabled) +
              "\" start_selected=\"" +
-             (followsInstalled(c) ? std::string("startSelected(") + boolText(c.selected) + ")" : boolText(c.selected)) + "\"";
-        auto selected = [&](const char* function, const std::vector<std::string>& others) {
+             (c.followsInstalled ? std::string("startSelected(") + boolText(c.selected) + ")" : boolText(c.selected)) + "\"";
+        auto selected = [&](const std::string& function, const std::vector<std::string>& others) {
             std::string ids;
             for (auto& id : others) ids += (ids.empty() ? "'" : ", '") + id + "'";
-            x += std::string(" selected=\"") + function + "([" + esc(ids) + "])\"";
+            x += " selected=\"" + esc(function + "[" + ids + "])") + "\"";
         };
-        if (followsOthers(c)) selected("selectedWith", c.neededBy);
-        if (!c.selectedWithAll.empty()) selected("allSelected", c.selectedWithAll);
+        if (followsOthers(c)) selected("selectedWith(", c.neededBy);
+        if (!c.selectedWithAll.empty()) selected("allSelected(", c.selectedWithAll);
+        if (!c.leftOut.empty()) selected("leftOut('" + c.leftOut + "', ", c.leftOutOf);
         if (c.packages.empty()) {
             x += "/>\n";
         } else {

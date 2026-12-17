@@ -15,29 +15,19 @@ Each entry says how it is known:
 ## Order
 
 1. Check 5, 6 and 9 in a VM, and Intel (5) on a runner of GitHub.
-2. Fix 3, then 16.
-3. 17 and 19.
-4. Check 8, from `main`.
+2. 17 and 19.
+3. Check 8, from `main`.
 
-The targets can be called stable after 2 and 4. 18 stays a limitation.
-
-Decided:
-
-| Issue | Decision |
-| ----- | -------- |
-| 3 | An upgrade removes a feature that the user deselects |
-| 16 | A downgrade is blocked by default |
+The targets can be called stable after 1 and 3. 18 stays a limitation.
 
 ## Summary
 
 | # | Issue | Kind | Known |
 | - | ----- | ---- | ----- |
-| [3](#3-a-feature-deselected-in-an-upgrade-stays) | A feature deselected in an upgrade stays | fault | measured |
 | [5](#5-older-macos-and-intel) | Older macOS and Intel | unverified | not checked |
 | [6](#6-installerapp-with-the-home-folder) | Installer.app with the home folder | unverified | not checked |
 | [8](#8-developer-id-and-notarization-of-a-bundle-with-links) | Developer ID and notarization of a bundle with links | unverified | not checked |
 | [9](#9-deployment-as-root-mdm) | Deployment as root (MDM) | unverified | not checked |
-| [16](#16-downgrades-are-not-blocked) | Downgrades are not blocked | missing | measured, documented |
 | [17](#17-uninstallers-for-the-dmg-and-for-peruserormachine) | Uninstallers for the `.dmg` and for `perUserOrMachine` | missing | documented |
 | [18](#18-a-framework-outside-a-bundle-is-not-signed-as-a-whole) | A framework outside a bundle is not signed as a whole | missing | documented |
 | [19](#19-files-of-4-gib-or-more) | Files of 4 GiB or more | missing | documented |
@@ -82,21 +72,6 @@ ctest --test-dir build/macos-rust --output-on-failure
   inode, not by name (`drop_kept` in `Uninstaller.cpp`).
 - The same definition must give the same bytes on Windows, macOS and Linux (`SOURCE_DATE_EPOCH`).
 
-## Faults
-
-### 3. A feature deselected in an upgrade stays
-
-**Measured.** The user clears the check box of an installed feature in an upgrade. Its files and receipt stay at the old
-release, next to the other features at the new one.
-
-**Cause.** A choice of the installer says what to install, not what to remove.
-
-**Idea.** Document it in macos.md at least. The scripts of a package are not told the choices, but the Distribution knows them:
-a hidden choice that is selected when a feature is installed and not selected could remove it with the script of
-`macos.pkg.previousFeatures` (`previousScript` in `Uninstaller.cpp`, `selectedWithAll` in `Lower.h`).
-
-**Done when** such a feature is removed, for the computer and in the home folder, and macos.md says so.
-
 ## Not verified yet
 
 ### 5. Older macOS and Intel
@@ -129,12 +104,6 @@ MDM, a script), that may be root's home folder, or empty, so that features in th
 and the defaults are selected. `perMachine` packages do not use it (**read**).
 
 ## Missing
-
-### 16. Downgrades are not blocked
-
-**Measured** with the `installer` command: an older package replaces a newer one without a warning. Installer.app was not
-looked at. `majorUpgrade` has no effect on macOS. The Distribution can refuse an installation in an `installation-check`
-script. An upgrade from a release that Kompou did not build, and features at different releases, need an answer first.
 
 ### 17. Uninstallers for the `.dmg` and for `perUserOrMachine`
 

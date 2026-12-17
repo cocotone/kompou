@@ -241,7 +241,7 @@ std::string script(const char* what, const char* name, int failed, const std::ve
                     "ids=" + shellLines(identifiers) + "\n"
                     "# Folders of macOS, which stay.\n"
                     "shared=" + shellLines(shared) + "\n"
-                    "# What this release installed, which stays.\n"
+                    "# What this release has installed already, which stays.\n"
                     "kept=" + shellLines(kept) + "\n"
                     "hook=" + (hook ? "yes" : "") + "\n" + kScript;
     s.erase(std::remove(s.begin(), s.end(), '\r'), s.end());
@@ -296,6 +296,11 @@ std::string previousScript(const Product& product, const std::string& previous) 
             if (item.path.size() > 2) kept.insert(item.path.substr(2));  // without "./"
     return script("# Removes a feature that only earlier releases had. Written by Kompou (docs/macos.md#renamed-and-removed-features).\n",
                   "upgrade", 0, {previous}, product.sharedFolders, {kept.begin(), kept.end()}, false);
+}
+
+std::string leftOutScript(const Product& product, const std::string& package) {
+    return script("# Removes a feature that was cleared in an upgrade. Written by Kompou (docs/macos.md#features-components-and-files).\n",
+                  "upgrade", 0, {package}, product.sharedFolders, {}, false);
 }
 
 Product uninstaller(const ir::Package& pkg, const Product& product) {
