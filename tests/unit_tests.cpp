@@ -6,6 +6,7 @@
 #include "core/Uuid.h"
 #include "ir/FromJson.h"
 #include "ir/Localization.h"
+#include "js/QuickJS.h"
 #include "msi/Lower.h"
 #include "msi/Sequences.h"
 #include "msi/ShortNames.h"
@@ -93,6 +94,47 @@ TEST(uuid_v5_matches_rfc_vector) {
     auto dns = parseGuid("6ba7b810-9dad-11d1-80b4-00c04fd430c8");
     CHECK(dns.has_value());
     CHECK_EQ(formatGuid(uuidV5(*dns, "python.org")), std::string("{886313E1-3B8A-5372-9B90-0C9AEE199E5D}"));
+}
+
+// ---------------------------------------------------------------------------
+// The QuickJS context (src/js/QuickJS.cpp)
+
+// An exception from a host function is a JavaScript Error. In a build with asserts, the destruction of the context
+// also checks that no JavaScript object is left (JS_FreeRuntime).
+TEST(js_host_function_exceptions) {
+    const std::string message = "not found: " + std::string(300, 'x') + " \xE6\x97\xA5\xE6\x9C\xAC";
+    auto run = [&](const std::string& code, std::string& error) {
+        auto ctx = js::createContext();
+        ctx.registerFunction("fail", [&](choc::javascript::ArgumentList) -> choc::value::Value {
+            throw choc::javascript::Error(message);
+        });
+        ctx.registerFunction("echo", [](choc::javascript::ArgumentList args) -> choc::value::Value {
+            return choc::value::createString(args.get<std::string>(0));
+        });
+        try {
+            auto result = ctx.evaluateExpression(code);
+            return result.isString() ? std::string(result.getString()) : std::string();
+        } catch (const choc::javascript::Error& e) {
+            error = e.what();
+            return std::string();
+        }
+    };
+    std::string error;
+    // Not caught by the script: evaluateExpression() throws it, with the stack after the message.
+    CHECK_EQ(run("(function outer() { const held = { a: [1, 2] }; fail(held, 'text'); return 'no'; })()", error), std::string());
+    CHECK_EQ(error.substr(0, message.size() + 1), message + "\n");
+    CHECK(error.find("outer") != std::string::npos);
+    // Caught by the script.
+    error.clear();
+    CHECK_EQ(run("(function () { try { fail({}); } catch (e) { return String(e instanceof Error) + e.message; } })()", error),
+             "true" + message);
+    CHECK_EQ(error, std::string());
+    // Thrown while an argument is converted.
+    CHECK_EQ(run("(function () { const o = { get a() { throw new Error('getter'); } };"
+                 " try { echo(o); } catch (e) { return e.message.split('\\n')[0]; } })()", error),
+             std::string("getter"));
+    CHECK_EQ(error, std::string());
+    CHECK_EQ(run("echo('text')", error), std::string("text"));
 }
 
 #if KOMPOU_EXPERIMENTAL_MACOS
