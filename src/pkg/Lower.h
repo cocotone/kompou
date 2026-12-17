@@ -17,6 +17,9 @@
 //     (KOMPOU1711): what it names on the build machine may not be on another Mac.
 //   - macos.pkg.preinstall runs in a package "<identifier>.preinstall" installed before all others,
 //     postinstall in "<identifier>.postinstall" after all others: hidden choices, always selected.
+//   - A feature of macos.pkg.previousFeatures is removed by a package of its own without files, "<identifier>.<feature
+//     id in lowercase>-previous", after the features and before postinstall: a hidden choice that is selected when all
+//     features that it became are, so that a feature that the user leaves out takes nothing away.
 #pragma once
 
 #include "core/Diagnostics.h"
@@ -50,6 +53,7 @@ struct ComponentPackage {
     std::string preinstall, postinstall;  // script files on the build machine
     std::string postinstallData;          // the text of a postinstall that Kompou writes (pkg/Uninstaller.h), instead of a file
     std::string uninstallHook;            // a script file next to it, packed as "uninstall", which it runs
+    std::string previous;  // the package of an earlier release that its postinstall removes (pkg/Uninstaller.h)
     uint64_t installKBytes = 0;
 };
 
@@ -62,6 +66,8 @@ struct Choice {
     // that is visible), and it is selected with any of `neededBy`, the choices with packages of the features below.
     bool ofFeature = false;
     std::vector<std::string> neededBy;
+    std::vector<std::string> previous;  // packages of earlier releases that count as this one: it is installed when one is
+    std::vector<std::string> selectedWithAll;  // selected when all of these choices are, and only then
     std::vector<Choice> children;
 };
 
@@ -82,6 +88,7 @@ struct Product {
     std::vector<Resource> resources;
     std::vector<ComponentPackage> packages;  // in the order they install
     std::vector<Choice> choices;             // the outline
+    std::vector<std::string> sharedFolders;  // folders that no script deletes (pkg/Uninstaller.h)
     std::string generator;                   // generator-version of PackageInfo: "Kompou <version>"
 };
 

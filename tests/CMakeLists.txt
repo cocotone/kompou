@@ -460,7 +460,7 @@ if(KOMPOU_EXPERIMENTAL_MACOS)
   # macOS packages (--target pkg / dmg, docs/macos.md). keys-macos builds as a .pkg and as a .dmg with no error.
   add_test(NAME macos.keys-pkg
            COMMAND kompou build "${CMAKE_CURRENT_SOURCE_DIR}/integration/keys-macos.ts" --target pkg -o "${_out}/keys-macos.pkg")
-  set_tests_properties(macos.keys-pkg PROPERTIES PASS_REGULAR_EXPRESSION "built [^\n]*keys-macos\\.pkg \\(3 packages, 1 files\\)"
+  set_tests_properties(macos.keys-pkg PROPERTIES PASS_REGULAR_EXPRESSION "built [^\n]*keys-macos\\.pkg \\(5 packages, 1 files\\)"
                                                  FAIL_REGULAR_EXPRESSION "(error|warning) KOMPOU")
   add_test(NAME macos.keys-dmg
            COMMAND kompou build "${CMAKE_CURRENT_SOURCE_DIR}/integration/keys-macos.ts" --target dmg -o "${_out}/keys-macos.dmg")

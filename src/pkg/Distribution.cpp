@@ -27,21 +27,44 @@ const char* boolText(bool b) { return b ? "true" : "false"; }
 
 const char* kHeader = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n";
 
-/// The script of the choices. `packages`: the choices whose packages leave a receipt, with the package of each.
+/// What the installer script has to know of a choice whose package leaves a receipt.
+struct Installable {
+    std::string choice, package;
+    std::vector<std::string> previous;  // packages of earlier releases that count as this one
+};
+
+/// The script of the choices.
 ///
 /// startSelected: when one of them is installed, those that are installed are selected, so that an upgrade changes every
 /// feature that is there and adds none that the user left out; else the ones of the definition. Without it, a feature
 /// that is not selected by default would stay at the old release. packageUpgradeAction knows only the receipts of the
-/// computer, not those of the home folder (`home`).
+/// computer, not those of the home folder (`home`), and only those of the packages of this release: the script looks for
+/// the files of the others.
 /// selectedWith: a choice that is needed by others is selected with them.
-std::string choicesScript(const std::vector<std::pair<std::string, std::string>>& packages, bool home) {
-    std::string list;
-    for (auto& [choice, package] : packages) list += (list.empty() ? "\"" : ", \"") + choice + "\": \"" + package + "\"";
+/// allSelected: what removes a feature of an earlier release is selected with all features that it became.
+std::string choicesScript(const std::vector<Installable>& packages, bool computer, bool home) {
+    std::string list, previous;
+    for (auto& p : packages) {
+        list += (list.empty() ? "\"" : ", \"") + p.choice + "\": \"" + p.package + "\"";
+        std::string ids;
+        for (auto& id : p.previous) ids += (ids.empty() ? "\"" : ", \"") + id + "\"";
+        if (!ids.empty()) previous += (previous.empty() ? "\"" : ", \"") + p.choice + "\": [" + ids + "]";
+    }
+    std::string paths;
+    if (computer) paths = "system.files.fileExistsAtPath(\"/private/var/db/receipts/\" + previous[i] + \".bom\")";
+    if (home)
+        paths += std::string(paths.empty() ? "" : " ||\n            ") +
+                 "system.files.fileExistsAtPath(system.env.HOME + \"/Library/Receipts/\" + previous[i] + \".bom\")";
     return "    <script><![CDATA[\n"
-           "var packages = {" + list + "};\n"
+           "var packages = {" + list + "};\n" +
+           (previous.empty() ? "" : "var previousPackages = {" + previous + "};\n") +
            "function isInstalled(id) {\n"
            "    var action = choices[id].packageUpgradeAction;\n"
            "    if (action == \"installed\" || action == \"upgrade\" || action == \"downgrade\" || action == \"mixed\") return true;\n" +
+           (previous.empty() ? ""
+                             : "    var previous = previousPackages[id] || [];\n"
+                               "    for (var i = 0; i < previous.length; i++)\n"
+                               "        if (" + paths + ") return true;\n") +
            (home ? "    return system.files.fileExistsAtPath(system.env.HOME + \"/Library/Receipts/\" + packages[id] + \".bom\");\n"
                  : "    return false;\n") +
            "}\n"
@@ -58,7 +81,13 @@ std::string choicesScript(const std::vector<std::pair<std::string, std::string>>
            "    for (var i = 0; i < ids.length; i++)\n"
            "        if (choices[ids[i]].selected) return true;\n"
            "    return my.choice.selected;\n"
-           "}\n"
+           "}\n" +
+           (previous.empty() ? ""
+                             : "function allSelected(ids) {\n"
+                               "    for (var i = 0; i < ids.length; i++)\n"
+                               "        if (!choices[ids[i]].selected) return false;\n"
+                               "    return true;\n"
+                               "}\n") +
            "]]></script>\n";
 }
 
@@ -74,7 +103,7 @@ std::string packageInfo(const Product& p, const ComponentPackage& c) {
     if (!c.payload.empty())
         x += "    <payload numberOfFiles=\"" + std::to_string(c.payload.size()) + "\" installKBytes=\"" +
              std::to_string(c.installKBytes) + "\"/>\n";
-    const bool postinstall = !c.postinstall.empty() || !c.postinstallData.empty();
+    const bool postinstall = !c.postinstall.empty() || !c.postinstallData.empty() || !c.previous.empty();
     if (!c.preinstall.empty() || postinstall) {
         x += "    <scripts>\n";
         if (!c.preinstall.empty()) x += "        <preinstall file=\"./preinstall\"/>\n";
@@ -95,11 +124,11 @@ std::string distribution(const Product& p) {
         if (!c.payload.empty()) receipts.insert(c.identifier);
     auto leavesReceipt = [&](const Choice& c) { return !c.packages.empty() && receipts.count(c.packages[0]) != 0; };
     size_t visible = 0;
-    std::vector<std::pair<std::string, std::string>> installable;
+    std::vector<Installable> installable;
     std::function<void(const std::vector<Choice>&)> count = [&](const std::vector<Choice>& cs) {
         for (auto& c : cs) {
             if (c.visible) ++visible;
-            if (leavesReceipt(c)) installable.emplace_back(c.id, c.packages[0]);
+            if (leavesReceipt(c)) installable.push_back({c.id, c.packages[0], c.previous});
             count(c.children);
         }
     };
@@ -114,7 +143,7 @@ std::string distribution(const Product& p) {
     bool script = false;
     std::function<void(const std::vector<Choice>&)> needScript = [&](const std::vector<Choice>& cs) {
         for (auto& c : cs) {
-            script = script || followsInstalled(c) || followsOthers(c);
+            script = script || followsInstalled(c) || followsOthers(c) || !c.selectedWithAll.empty();
             needScript(c.children);
         }
     };
@@ -132,7 +161,7 @@ std::string distribution(const Product& p) {
         x += "/>\n";
     }
 
-    if (script) x += choicesScript(installable, p.currentUserHome);
+    if (script) x += choicesScript(installable, p.localSystem, p.currentUserHome);
     x += "    <choices-outline>\n";
     std::function<void(const Choice&, int)> line = [&](const Choice& c, int depth) {
         std::string indent(size_t(depth) * 4, ' ');
@@ -154,11 +183,13 @@ std::string distribution(const Product& p) {
         x += std::string(" start_visible=\"") + boolText(c.visible) + "\" start_enabled=\"" + boolText(c.enabled) +
              "\" start_selected=\"" +
              (followsInstalled(c) ? std::string("startSelected(") + boolText(c.selected) + ")" : boolText(c.selected)) + "\"";
-        if (followsOthers(c)) {
+        auto selected = [&](const char* function, const std::vector<std::string>& others) {
             std::string ids;
-            for (auto& id : c.neededBy) ids += (ids.empty() ? "'" : ", '") + id + "'";
-            x += " selected=\"selectedWith([" + esc(ids) + "])\"";
-        }
+            for (auto& id : others) ids += (ids.empty() ? "'" : ", '") + id + "'";
+            x += std::string(" selected=\"") + function + "([" + esc(ids) + "])\"";
+        };
+        if (followsOthers(c)) selected("selectedWith", c.neededBy);
+        if (!c.selectedWithAll.empty()) selected("allSelected", c.selectedWithAll);
         if (c.packages.empty()) {
             x += "/>\n";
         } else {

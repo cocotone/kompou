@@ -119,7 +119,7 @@ formats document ([practices.md](practices.md#audio-plug-ins-for-macos)).
 macos: {
   pkg: { identifier, version, hostArchitectures, minimumSystemVersion,
          welcome, readme, license, conclusion, background, preinstall, postinstall, installLocations,
-         uninstaller: { script, previousFeatures } },
+         previousFeatures, uninstaller: { script } },
   dmg: { volumeName, background, window: { width, height }, iconSize },
 }
 ```
@@ -139,7 +139,8 @@ Paths are relative to installer.ts, like every path of the definition.
 | `background` | a picture shown behind the pages of the installer |
 | `preinstall`, `postinstall` | scripts run before and after the files are installed. The file must be executable (mode 755) |
 | `installLocations` | replaces the path of a [macOS folder](#folders): `{ MacVST3Folder: "/Library/Audio/Plug-Ins/VST3" }`. Keys are MacFolder ids, values absolute paths |
-| `uninstaller` | the [uninstaller](#uninstalling) that `--target pkg` writes next to the package: `false` for none, or `{ script, previousFeatures }`. `script` runs before the files are deleted (an executable file); `previousFeatures` are ids of features that only earlier releases had |
+| `previousFeatures` | the features that only earlier releases had, and what became of them: `{ Presets: ["Sounds"], Legacy: [] }` ([Renamed and removed features](#renamed-and-removed-features)) |
+| `uninstaller` | the [uninstaller](#uninstalling) that `--target pkg` writes next to the package: `false` for none, or `{ script }`, an executable file that runs before the files are deleted |
 
 ### macos.dmg
 
@@ -213,9 +214,9 @@ that an upgrade without any choice neither leaves an optional feature at the old
 left out. It reads the receipts of the Mac to find them, and the user can still change the choices. This means for a
 new release:
 
-- A new feature is not selected in an upgrade, whatever its `level`: the user selects it under Customize. A feature
-  with a new id, or one that was split off from another, is new too. Give it `allowAbsent: false` when the product
-  does not work without it.
+- A new feature is not selected in an upgrade, whatever its `level`: the user selects it under Customize. Give it
+  `allowAbsent: false` when the product does not work without it. A feature with a new id is new too, unless
+  [`previousFeatures`](#renamed-and-removed-features) says what it was.
 - Features the user cannot change or see (`level: 0`, `allowAbsent: false`, `display: "hidden"`) are selected as in a
   first installation.
 - With `product.scope: "perUserOrMachine"`, a feature counts as installed when it is installed for the computer or
@@ -246,6 +247,45 @@ A copy of a framework without its links (some programs that copy or unpack files
 has its files twice, and its signature does not hold.
 
 Files of 4 GiB or more (`KOMPOU4101`) cannot be packaged yet.
+
+### Renamed and removed features
+
+A feature is a package of its own for macOS. When a new release does not have it any more, macOS knows nothing about the
+package: an upgrade would leave its files, and a feature with a new id would not be selected. Say in
+`previousFeatures` what became of each feature that an earlier release had:
+
+```ts
+macos: {
+  pkg: {
+    identifier: "com.example.synth",
+    previousFeatures: {
+      Presets: ["Sounds"],      // renamed
+      Formats: ["VST3", "AU"],  // split into two
+      Legacy: [],               // removed
+    },
+  },
+},
+```
+
+An upgrade then
+
+- selects the new features when the old one is installed, and does not when the user left it out;
+- deletes the files of the old feature that this release does not have, the folders that are empty then, and the receipt.
+  Files of the user and of other products stay. Jobs of the feature in the folders of launchd are stopped first. This is
+  after the new files are installed and before `postinstall` runs.
+
+A renamed or split feature is removed only when all features that it became are selected. When the user clears one of
+them, the old feature stays as it is, and the next upgrade selects them again.
+
+- Keep an entry as long as someone may upgrade from a release with that feature. A Mac with files that an earlier
+  release left is cleaned up too.
+- When a file of a removed feature is in another feature now, name that feature: `Legacy: ["Extras"]`. With `[]`, the file
+  stays at the old release if the user does not have `Extras`.
+- A feature without components has no package, and cannot be on the right side. Name the features below it
+  (`KOMPOU1714`).
+- A user who had only features that were removed gets those of a first installation.
+- When the old files cannot be removed, the installation goes on, and the next upgrade tries again. What happened is in
+  `/var/log/install.log`, in lines with `upgrade:`.
 
 ## What a macOS package cannot install
 
@@ -313,7 +353,6 @@ damaged receipt with `sudo pkgutil --forget <package id>`, and run the uninstall
 ```ts
 uninstaller: {
   script: "macos/scripts/uninstall",   // undoes what postinstall and the product did
-  previousFeatures: ["Presets"],       // features of earlier releases
 },
 ```
 
@@ -321,15 +360,13 @@ uninstaller: {
   user for a package in the home folder), with the arguments of `postinstall`, before any file is deleted. A
   build with a `postinstall` and no `script` warns (`KOMPOU1713`). Settings and presets in the user's
   `~/Library` are the user's: keep them.
-- A renamed or removed feature is a package that this definition does not know. List its old id in
-  `previousFeatures`.
+- It also removes the [features of earlier releases](#renamed-and-removed-features) in `macos.pkg.previousFeatures`.
 - `uninstaller: false` writes no uninstaller.
 
 Not supported yet: an uninstaller in the disk image of `--target dmg` (build the `.pkg` too, and ship its
 uninstaller next to the `.dmg`), and one for `product.scope: "perUserOrMachine"`.
 
-An upgrade needs no uninstaller: install the new `.pkg` over the old one, with the same `identifier` and feature
-ids. It selects [the features that are installed](#features-components-and-files). An older `.pkg` installs over a
+An upgrade needs no uninstaller: install the new `.pkg` over the old one, with the same `identifier`. It selects [the features that are installed](#features-components-and-files). An older `.pkg` installs over a
 newer one in the same way: `installer` puts the older release back without a warning (seen on macOS 26), and Kompou
 cannot block it yet (`majorUpgrade`, which blocks it for an `.msi`, has no effect on macOS).
 
@@ -354,6 +391,7 @@ Resources/                  welcome, readme, license, conclusion and background,
 <Feature>.pkg/Bom           the files of the package, with modes, sizes and checksums
 <Feature>.pkg/Payload       the files (cpio, gzip)
 preinstall.pkg/Scripts      macos.pkg.preinstall, in a package of its own that installs first
+<Old>-previous.pkg/Scripts  the script that removes a feature of macos.pkg.previousFeatures, after the files are installed
 postinstall.pkg/Scripts     macos.pkg.postinstall, in a package that installs last
 ```
 
@@ -397,7 +435,7 @@ installed (the image's checksums, its volume, and the `.pkg` on it, which must b
 `--target pkg`). The workflow
 [.github/workflows/macos-pkg.yml](../.github/workflows/macos-pkg.yml), started by hand, goes
 further with the packages of [tests/macos/ci/build-pkgs.sh](../tests/macos/ci/build-pkgs.sh) (the key test, an audio
-plug-in in three formats, a package for one user, two releases of three products, one with a framework):
+plug-in in three formats, a package for one user, two releases of four products, one with a framework):
 
 - Windows and Linux build them, and the disk images of two of them, and they must be the same bytes.
 - On Linux, [tests/macos/pkg-reader](../tests/macos/pkg-reader/src/main.rs) reads the Distribution,
@@ -409,7 +447,8 @@ plug-in in three formats, a package for one user, two releases of three products
   ([tests/macos/ci/install-check.sh](../tests/macos/ci/install-check.sh)): where the files go, their
   modes and owners, the choices selected by default and changed, the scripts before and after the
   files, and the receipts. An upgrade must install the features that were installed, with files of a feature above
-  another one, for the whole computer and in the home folder. It also installs a release over an older one, and the
+  another one, for the whole computer and in the home folder, and must remove, rename and split the features of
+  `previousFeatures`. It also installs a release over an older one, and the
   older one over it: the files of the other release must be gone, in folders and in bundles, and a file of the user's
   kept. The same for a bundle with a framework, whose links, files and folders must be those of the release.
 - The uninstallers ([tests/macos/ci/uninstall-check.sh](../tests/macos/ci/uninstall-check.sh)), on macOS: what goes

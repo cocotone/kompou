@@ -1,7 +1,7 @@
 #!/bin/sh
 # Installs the .pkg files of build-pkgs.sh with Apple's installer, on macOS (the macOS job of
 # .github/workflows/macos-pkg.yml), and checks where the files went, their modes and owners, the choices
-# and the scripts, the features an upgrade selects, symbolic links, then an upgrade and the older package over the newer one; then
+# and the scripts, the features an upgrade selects and removes, symbolic links, then an upgrade and the older package over the newer one; then
 # removes what it installed. Uses sudo for the packages of the whole computer.
 #
 #   tests/macos/ci/install-check.sh <folder of build-pkgs.sh>
@@ -40,7 +40,7 @@ forget() {
 }
 
 echo "== unsigned"
-for p in keys plugin plugin-1.1 per-user upgrade-1.0 upgrade-1.1 features-1.0 features-1.1 framework-1.0 framework-1.1; do
+for p in keys plugin plugin-1.1 per-user upgrade-1.0 upgrade-1.1 features-1.0 features-1.1 previous-1.0 previous-1.1 framework-1.0 framework-1.1; do
   # pkgutil fails on a package without a signature; the text says which it is.
   out=$(pkgutil --check-signature "$pkgs/$p.pkg" 2>&1 || true)
   echo "$out"
@@ -227,6 +227,101 @@ for root in "" "$HOME"; do
   in_domain "$root" installer -pkg "$pkgs/features-1.1.pkg" -target "$target"
   expect_features "$root" 1.1.0 1.1.0 none none 1.1.0
   remove_features "$root"
+done
+
+# Features of 1.0 that 1.1 does not have (macos.pkg.previousFeatures): Legacy removed, Presets renamed to Sounds, Formats
+# split into FormatA and FormatB.
+previous_id=com.example.kompou.previous
+previous_note=/private/tmp/kompou-previous-files.txt
+remove_previous() { # <"" | $HOME>
+  in_domain "$1" rm -rf "$1/Library/Application Support/Kompou Previous"
+  for f in main legacy presets formats sounds more formata formatb; do
+    in_domain "$1" pkgutil --volume "${1:-/}" --forget "$previous_id.$f" > /dev/null 2>&1 || true
+  done
+  sudo rm -f "$previous_note"
+}
+install_previous() { # <"" | $HOME> <release> [<choice to deselect>...]
+  root=$1
+  release=$2
+  shift 2
+  if [ -n "$root" ]; then target=CurrentUserHomeDirectory; else target=/; fi
+  {
+    echo '<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><array>'
+    for f in "$@"; do
+      echo "<dict><key>choiceIdentifier</key><string>$previous_id.$f</string><key>choiceAttribute</key><string>selected</string>"
+      echo "<key>attributeSetting</key><integer>0</integer></dict>"
+    done
+    echo '</array></plist>'
+  } > "$work/previous.plist"
+  sudo rm -f "$previous_note"
+  in_domain "$root" installer -pkg "$pkgs/previous-$release.pkg" -target "$target" -applyChoiceChangesXML "$work/previous.plist"
+}
+# <"" | $HOME> <"<feature> <version>"...> -- <"<file> <release>"...>: the receipts and the files, and no others.
+expect_previous() {
+  root=$1
+  shift
+  folder="$root/Library/Application Support/Kompou Previous"
+  : > "$work/expected.txt"
+  while [ "$1" != -- ]; do
+    echo "receipt $1.0" >> "$work/expected.txt"
+    shift
+  done
+  shift
+  for f in "$@"; do echo "file $f" >> "$work/expected.txt"; done
+  {
+    pkgutil --volume "${root:-/}" --pkgs | sed -n "s/^$previous_id\\.//p" | while IFS= read -r f; do
+      echo "receipt $f $(pkgutil --volume "${root:-/}" --pkg-info "$previous_id.$f" | sed -n 's/^version: //p')"
+    done
+    (cd "$folder" && find . ! -name . | sed 's|^\./||') | while IFS= read -r f; do
+      if [ -d "$folder/$f" ]; then
+        echo "file $f/"
+      elif cmp -s "$folder/$f" "$tests/macos/upgrade/1.0/folder/changed.txt"; then
+        echo "file $f 1.0"
+      elif cmp -s "$folder/$f" "$tests/macos/upgrade/1.1/folder/changed.txt"; then
+        echo "file $f 1.1"
+      else
+        echo "file $f $(cat "$folder/$f")"
+      fi
+    done
+  } > "$work/installed.txt"
+  LC_ALL=C sort -o "$work/expected.txt" "$work/expected.txt"
+  # In lower case: macOS writes sound.txt of 1.1 into Sound.txt of 1.0, the same file to it, which keeps its name.
+  tr '[:upper:]' '[:lower:]' < "$work/installed.txt" | LC_ALL=C sort -o "$work/installed.txt"
+  diff -u "$work/expected.txt" "$work/installed.txt" || fail "not what was expected in $folder (- expected, + installed)"
+  # postinstall ran after the features of 1.0 were removed.
+  (cd "$folder" && find . -type f | LC_ALL=C sort) | diff -u - "$previous_note" || fail "postinstall found other files (- now, + then)"
+  echo "ok: the files and receipts in ${root:-/}"
+}
+for root in "" "$HOME"; do
+  remove_previous "$root"
+  echo "== previous-1.1.pkg over previous-1.0.pkg, ${root:-/}: every feature"
+  install_previous "$root" 1.0
+  echo "the user's" | in_domain "$root" tee "$root/Library/Application Support/Kompou Previous/user.txt" > /dev/null
+  install_previous "$root" 1.1
+  expect_previous "$root" "main 1.1" "sounds 1.1" "formata 1.1" "formatb 1.1" -- \
+    "main.txt 1.1" "moved.txt 1.1" "sound.txt 1.1" "a.txt 1.1" "b.txt 1.1" "user.txt the user's"
+  remove_previous "$root"
+
+  echo "== previous-1.1.pkg over previous-1.0.pkg, ${root:-/}: without Presets and Formats, so without what they became"
+  install_previous "$root" 1.0 presets formats
+  install_previous "$root" 1.1
+  expect_previous "$root" "main 1.1" -- "main.txt 1.1" "moved.txt 1.1"
+  remove_previous "$root"
+
+  echo "== previous-1.1.pkg over previous-1.0.pkg, ${root:-/}: FormatB left out, so Formats stays"
+  install_previous "$root" 1.0 legacy presets
+  install_previous "$root" 1.1 formatb
+  expect_previous "$root" "main 1.1" "formats 1.0" "formata 1.1" -- "main.txt 1.1" "moved.txt 1.1" "a.txt 1.1" "b.txt 1.0"
+  echo "== and once more, with FormatB, which counts as installed"
+  install_previous "$root" 1.1
+  expect_previous "$root" "main 1.1" "formata 1.1" "formatb 1.1" -- "main.txt 1.1" "moved.txt 1.1" "a.txt 1.1" "b.txt 1.1"
+  remove_previous "$root"
+
+  echo "== previous-1.1.pkg, ${root:-/}: a first installation"
+  install_previous "$root" 1.1
+  expect_previous "$root" "main 1.1" "sounds 1.1" "formata 1.1" "formatb 1.1" -- \
+    "main.txt 1.1" "moved.txt 1.1" "sound.txt 1.1" "a.txt 1.1" "b.txt 1.1"
+  remove_previous "$root"
 done
 
 echo "== upgrade-1.1.pkg over upgrade-1.0.pkg"

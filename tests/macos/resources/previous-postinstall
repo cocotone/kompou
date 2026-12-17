@@ -1,0 +1,5 @@
+#!/bin/sh
+# The postinstall of tests/macos/previous.ts: notes the files that it finds, for tests/macos/ci/install-check.sh. A feature
+# that only the earlier release had must be gone by then.
+(cd "${2%/}/Library/Application Support/Kompou Previous" && find . -type f | LC_ALL=C sort) > /private/tmp/kompou-previous-files.txt
+exit 0

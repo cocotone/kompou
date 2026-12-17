@@ -14,6 +14,8 @@
 #                 tests/macos/upgrade.ts: two releases of one product, each with a file the other does not have
 #   features-1.0.pkg, features-1.1.pkg
 #                 tests/macos/features.ts: two releases, with a feature below another one and, in 1.1, new ones
+#   previous-1.0.pkg, previous-1.1.pkg
+#                 tests/macos/previous.ts: two releases, 1.1 with features of 1.0 removed, renamed and split
 #   framework-1.0.pkg, framework-1.1.pkg
 #                 tests/macos/framework.ts: two releases of a bundle with a framework and symbolic links
 #   uninstall-a.pkg, uninstall-b.pkg
@@ -35,6 +37,7 @@ KOMPOU_TEST_RELEASE=1.1 "$kompou" build "$tests/macos/audio-plugin.ts" --target 
 for release in 1.0 1.1; do
   KOMPOU_TEST_RELEASE=$release "$kompou" build "$tests/macos/upgrade.ts" --target pkg -o "$out/upgrade-$release.pkg"
   KOMPOU_TEST_RELEASE=$release "$kompou" build "$tests/macos/features.ts" --target pkg -o "$out/features-$release.pkg"
+  KOMPOU_TEST_RELEASE=$release "$kompou" build "$tests/macos/previous.ts" --target pkg -o "$out/previous-$release.pkg"
 done
 bundles=$(mktemp -d)
 trap 'rm -rf "$bundles"' EXIT

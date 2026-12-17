@@ -930,16 +930,35 @@ TEST(mac_install_locations) {
     CHECK(hasCode(m.diags, "KOMPOU1703"));
 }
 
+TEST(mac_previous_features) {
+    auto with = [](const std::string& previous) {
+        return macCheck(macDefinition(R"(, "components": { "Bin": { "directory": "CONTENTS", "feature": "VST3", "file": "hello.txt" } })",
+                                      R"("pkg": { "identifier": "com.example.unit", "previousFeatures": )" + previous + " }"));
+    };
+    CHECK(with("{}").ok);
+    CHECK(with(R"({ "Old_1": [], "Plug-in": ["VST3"], "Synth": ["VST3"] })").ok);
+    CHECK(hasCode(with(R"({ "a b": [] })").diags, "KOMPOU1714"));
+    CHECK(hasCode(with(R"({ "vst3": [] })").diags, "KOMPOU1714"));             // a feature of today
+    CHECK(hasCode(with(R"({ "Old": [], "old": [] })").diags, "KOMPOU1714"));   // one package
+    CHECK(hasCode(with(R"({ "Old": ["Vst3"] })").diags, "KOMPOU1714"));        // no such feature
+    CHECK(hasCode(with(R"({ "Old": "VST3" })").diags, "KOMPOU0104"));
+    CHECK(hasCode(with(R"({ "Old": [1] })").diags, "KOMPOU0104"));
+    CHECK(hasCode(with(R"(["Old"])").diags, "KOMPOU0101"));
+    // A feature without files has no receipt: it cannot stand for another.
+    auto heading = macCheck(R"({ "product": { "name": "Unit", "manufacturer": "Kompou tests", "version": "1.0.0",
+        "upgradeCode": "{2FA96AF0-60F3-47A9-9B86-62996CE2215B}" }, "features": { "Group": {} },
+        "macos": { "pkg": { "identifier": "com.example.unit", "previousFeatures": { "Old": ["Group"] } } } })");
+    CHECK(hasCode(heading.diags, "KOMPOU1714"));
+}
+
 TEST(mac_uninstaller_settings) {
     auto with = [](const std::string& pkg, const std::string& product = {}, const std::string& target = "pkg") {
         return macCheck(macDefinition(macComponents(""), R"("pkg": { "identifier": "com.example.unit", )" + pkg + " }", product), target);
     };
     CHECK(with(R"("uninstaller": false)").ok);
-    CHECK(with(R"("uninstaller": { "script": "hello.txt", "previousFeatures": ["Old_1"] })").ok);
+    CHECK(with(R"("uninstaller": { "script": "hello.txt" })").ok);
     CHECK(hasCode(with(R"("uninstaller": { "scripts": "x" })").diags, "KOMPOU0102"));
     CHECK(hasCode(with(R"("uninstaller": { "script": "no-such-file" })").diags, "KOMPOU1709"));
-    CHECK(hasCode(with(R"("uninstaller": { "previousFeatures": ["a b"] })").diags, "KOMPOU1714"));
-    CHECK(hasCode(with(R"("uninstaller": { "previousFeatures": ["vst3"] })").diags, "KOMPOU1714"));  // a feature of today
     // Not for a package that can be installed for either yet: an error only when the definition asks for it.
     const std::string dual = R"(, "scope": "perUserOrMachine")";
     CHECK(hasCode(with(R"("uninstaller": {})", dual).diags, "KOMPOU1706"));
@@ -1231,7 +1250,7 @@ TEST(pkg_uninstaller) {
     ir::Package p;
     Diagnostics d;
     auto json = macDefinition(macComponents(""), R"("pkg": { "identifier": "com.example.unit",
-        "installLocations": { "MacVST3Folder": "/Users/Shared/It's/VST3" }, "uninstaller": { "previousFeatures": ["Presets"] } })");
+        "installLocations": { "MacVST3Folder": "/Users/Shared/It's/VST3" }, "previousFeatures": { "Presets": [] } })");
     CHECK(ir::packageFromJson(json, fixtures(), p, d));
     p.product.name = "Unit & Co";
     pkg::Layout layout;
@@ -1266,9 +1285,72 @@ TEST(pkg_uninstaller) {
     CHECK(!has(""));
     CHECK(pkg::uninstallScript({"com.example.a"}, shared, true).find("\nhook=yes\n") != std::string::npos);
     // Nothing installed, nothing to uninstall.
-    p.macos.pkg.uninstaller.previousFeatures.clear();
     product.packages.clear();
     CHECK(pkg::uninstaller(p, product).packages.empty());
+}
+
+TEST(pkg_previous_features) {
+    ir::Package p;
+    Diagnostics d;
+    CHECK(ir::packageFromJson(R"({
+      "product": { "name": "Unit", "manufacturer": "Kompou tests", "version": "2.0.0", "scope": "perUserOrMachine",
+                   "upgradeCode": "{2FA96AF0-60F3-47A9-9B86-62996CE2215B}" },
+      "directories": { "D": { "parent": "MacApplicationSupportFolder", "name": "Unit's" } },
+      "features": { "Main": {}, "Sounds": {}, "More": { "parent": "Sounds", "level": 2 }, "A": {}, "B": {} },
+      "components": { "Main": { "directory": "D", "feature": "Main", "file": "hello.txt" },
+                      "Sounds": { "directory": "D", "feature": "Sounds", "files": [{ "source": "hello.txt", "name": "s.txt" }] },
+                      "More": { "directory": "D", "feature": "More", "files": [{ "source": "hello.txt", "name": "m.txt" }] },
+                      "A": { "directory": "D", "feature": "A", "files": [{ "source": "hello.txt", "name": "a.txt" }] },
+                      "B": { "directory": "D", "feature": "B", "files": [{ "source": "hello.txt", "name": "b.txt" }] } },
+      "macos": { "pkg": { "identifier": "com.example.unit", "postinstall": "hello.txt", "uninstaller": false,
+        "previousFeatures": { "Legacy": [], "Presets": ["Sounds"], "Formats": ["A", "B"], "Tunes": ["Sounds"] } } } })",
+                              fixtures(), p, d));
+    pkg::Layout layout;
+    CHECK(pkg::check(p, "pkg", layout, d));
+    auto product = pkg::lower(p, layout, d);
+    CHECK_EQ(product.packages.size(), size_t(10));  // 5 features, 4 earlier ones, postinstall
+    if (product.packages.size() != 10) return;
+    auto& legacy = product.packages[5];  // after the features, before postinstall
+    CHECK_EQ(legacy.identifier, std::string("com.example.unit.legacy-previous"));
+    CHECK_EQ(legacy.fileName, std::string("Legacy-previous.pkg"));
+    CHECK_EQ(legacy.previous, std::string("com.example.unit.legacy"));
+    CHECK(legacy.payload.empty());  // no receipt
+    CHECK_EQ(product.packages[9].identifier, std::string("com.example.unit.postinstall"));
+    CHECK(pkg::packageInfo(product, legacy).find("<postinstall file=\"./postinstall\"/>") != std::string::npos);
+
+    auto dist = pkg::distribution(product);
+    auto has = [&](const std::string& part) { return dist.find(part) != std::string::npos; };
+    // Sounds has a feature below it: its package is in a choice of its own.
+    CHECK(has("var previousPackages = {\"com.example.unit.sounds$files\": [\"com.example.unit.presets\", \"com.example.unit.tunes\"], "
+              "\"com.example.unit.a\": [\"com.example.unit.formats\"], \"com.example.unit.b\": [\"com.example.unit.formats\"]};"));
+    CHECK(has("fileExistsAtPath(\"/private/var/db/receipts/\" + previous[i] + \".bom\")"));
+    CHECK(has("fileExistsAtPath(system.env.HOME + \"/Library/Receipts/\" + previous[i] + \".bom\")"));
+    // A removed feature always goes, another one only with all features that it became.
+    CHECK(has("<choice id=\"com.example.unit.previous$1\" start_visible=\"false\" start_enabled=\"false\" start_selected=\"true\">"));
+    CHECK(has("<choice id=\"com.example.unit.previous$2\" start_visible=\"false\" start_enabled=\"false\" start_selected=\"false\" "
+              "selected=\"allSelected([&apos;com.example.unit.sounds$files&apos;])\">"));
+    CHECK(has("selected=\"allSelected([&apos;com.example.unit.a&apos;, &apos;com.example.unit.b&apos;])\">"));
+    product.currentUserHome = false;
+    dist = pkg::distribution(product);
+    CHECK(has("/private/var/db/receipts/") && !has("/Library/Receipts/"));
+
+    // The script keeps what the packages have when they are written, with the files that signing adds.
+    product.packages[0].payload.push_back({"./Library/Application Support/Unit's/_CodeSignature", false, 0100644, 0, 0, {}, 1, {}});
+    auto script = pkg::previousScript(product, legacy.previous);
+    CHECK(script.find("\nname=upgrade\nfailed=0\nids='com.example.unit.legacy'\n") != std::string::npos);
+    CHECK(script.find("\nLibrary/Application Support/Unit'\\''s/_CodeSignature\n") != std::string::npos);
+    CHECK(script.find("\nLibrary/Application Support/Unit'\\''s/a.txt\n") != std::string::npos);
+    CHECK(script.find("\nLibrary/Fonts\n") != std::string::npos);  // folders of macOS
+    // The uninstaller removes them too, with the features of this release.
+    CHECK(pkg::uninstaller(p, product).packages[0].postinstallData.find("com.example.unit.b\ncom.example.unit.legacy\n") != std::string::npos);
+    CHECK(pkg::uninstallScript({"a"}, {}, false).find("\nname=uninstall\nfailed=1\n") != std::string::npos);
+
+    // Without earlier features nothing of this is in the package.
+    p.macos.pkg.previousFeatures.clear();
+    product = pkg::lower(p, layout, d);
+    CHECK_EQ(product.packages.size(), size_t(6));
+    dist = pkg::distribution(product);
+    CHECK(!has("previous") && !has("allSelected"));
 }
 
 TEST(pkg_lower_and_xml) {

@@ -14,8 +14,7 @@ Each entry says how it is known:
 
 ## Order
 
-1. Fix 1 and 2 together, then 4 and 21 together. 1 and 2 come first: they hit every product that changes its features
-   after a release, and packages that are already on users' Macs cannot be changed.
+1. Fix 4 and 21 together.
 2. Check an older macOS, and Intel if a machine is available (5), before calling the targets stable.
 3. The rest, in any order.
 
@@ -23,7 +22,6 @@ Decisions for the maintainer, before any code:
 
 | Issue | Question |
 | ----- | -------- |
-| 1, 2 | Where a definition names the features of earlier releases, and how it says that one was renamed |
 | 3 | Remove a feature that the user deselects in an upgrade, or only document that it stays |
 | 16 | Block a downgrade, warn, or leave it as it is |
 
@@ -31,8 +29,6 @@ Decisions for the maintainer, before any code:
 
 | # | Issue | Kind | Known |
 | - | ----- | ---- | ----- |
-| [1](#1-an-upgrade-leaves-the-files-of-a-removed-feature) | An upgrade leaves the files of a removed feature | fault | measured |
-| [2](#2-a-renamed-feature-stays-at-the-old-release) | A renamed feature stays at the old release | fault | measured |
 | [3](#3-a-feature-deselected-in-an-upgrade-stays) | A feature deselected in an upgrade stays | fault | measured |
 | [4](#4-false-kompou1711-for-names-that-macos-takes-as-equal) | False `KOMPOU1711` for names that macOS takes as equal | fault | measured |
 | [21](#21-two-files-whose-names-differ-only-in-case-are-not-reported) | Two files whose names differ only in case are not reported | fault | measured (build only) |
@@ -73,7 +69,7 @@ ctest --test-dir build/macos-rust --output-on-failure        # 31 of 31 passed a
 | definition to packages, choices and payloads | `src/pkg/Lower.cpp` |
 | Distribution and its JavaScript | `src/pkg/Distribution.cpp` |
 | errors and warnings before that | `src/pkg/Check.cpp` |
-| the uninstaller and its shell script | `src/pkg/Uninstaller.cpp` |
+| the uninstaller, the removal of features of earlier releases, and their shell script | `src/pkg/Uninstaller.cpp` |
 | reading the `macos` section; its types | `src/ir/FromJson.cpp`, `src/ir/Model.h`; `types/msi.d.ts` |
 | signing | `src/sign/Signer.cpp`, `src/sign/MacStage.cpp` |
 | packages for the checks; the checks | `tests/macos/ci/build-pkgs.sh`; `tests/macos/ci/*-check.sh` |
@@ -87,93 +83,12 @@ ctest --test-dir build/macos-rust --output-on-failure        # 31 of 31 passed a
 - `packageUpgradeAction` knows the receipts of the computer only. For the home folder the script looks for the `.bom`.
 - `pkgutil --files` ends with 0 when it cannot read a receipt, and `--only-files` leaves out some names that are not ASCII.
 - A package without a payload leaves no receipt.
+- The installer writes the receipts after all scripts: a `postinstall` sees those of the release before.
+- When a file is replaced by one whose name differs only in case, the disk keeps the old name. Compare files on a Mac by
+  inode, not by name (`drop_kept` in `Uninstaller.cpp`).
 - The same definition must give the same bytes on Windows, macOS and Linux (`SOURCE_DATE_EPOCH`).
 
 ## Faults
-
-### 1. An upgrade leaves the files of a removed feature
-
-**Measured.** Release 1 has the features `Main` and `Old`, release 2 only `Main`. After 2 over 1, `old.txt` has its content
-of release 1, and the receipt of `<identifier>.old` is still there at 1.0.0. There is no message, and macos.md does not
-say it: it only tells authors to list the old id in `uninstaller.previousFeatures`, which the uninstaller reads and an
-upgrade does not.
-
-**Cause.** A feature is a component package of its own. macOS removes files that are gone from a new version of the same
-package; it knows nothing about a package that is no longer in the product.
-
-**Idea.** When the definition names features of earlier releases, delete their files and forget their receipts in a script
-after the installation. `kScript` in `Uninstaller.cpp` has most of it: reading receipts, files shared with other
-packages, the folders of macOS, launchd jobs. To watch:
-
-- A file can move from the removed feature to one of this release. Deleting after the files are installed, and keeping
-  every path in a current receipt of the product, covers it. (A file that moves between two features that are both
-  installed is right today: measured.)
-- `previousFeatures` is below `uninstaller`. It is needed with `uninstaller: false` and for a `.dmg` too.
-- In the home folder the script runs as the user and needs `pkgutil --volume`.
-- The script of the product (`postinstall`) must see the final state: decide which runs first.
-
-**Done when** install-check.sh installs two releases, the second without a feature, for the whole computer and the home
-folder; the files and the receipt are gone; files of the user, of other products and moved files stay; the fault shows
-with the packages of `542fae3`; and macos.md describes it.
-
-<details>
-<summary>A definition that reproduces 1, 2 and 3</summary>
-
-Build it with `V=1` and `V=2` for each `K`, install 1 and then 2 in a VM, and look at the folder and at
-`pkgutil --pkgs | grep com.example.mv`. For 3, use `K=plain` and deselect `com.example.mvplain.old` with
-`-applyChoiceChangesXML` in the second installation (install-check.sh has examples of that file).
-
-```js
-// p.js, with one.txt ("one") and two.txt ("two") next to it:
-//   V=1 K=removed kompou build p.js --target pkg -o removed-1.pkg
-const { defineProduct, env } = require("kompou");
-const v = env("V"), k = env("K"), two = v === "2";
-const F = (feature, names) => ({
-  directory: "D", feature,
-  files: names.map((name, i) => ({ source: two ? "two.txt" : "one.txt", name, keyPath: i === 0 })),
-});
-let features = { Main: { title: "Main" }, Old: { title: "Old" } };
-let components = { Main: F("Main", ["main.txt"]), Old: F("Old", ["old.txt"]) };
-if (k === "moved") components.Old = F("Old", ["old.txt", "moved.txt"]);
-if (two && k === "removed") { delete features.Old; delete components.Old; }
-if (two && (k === "renamed" || k === "renamedreq")) {
-  features = { Main: features.Main, New: { title: "New", ...(k === "renamedreq" ? { allowAbsent: false } : {}) } };
-  components = { Main: components.Main, New: F("New", ["old.txt"]) };
-}
-if (two && k === "moved") { components.Main = F("Main", ["main.txt", "moved.txt"]); components.Old = F("Old", ["old.txt"]); }
-module.exports = defineProduct({
-  product: { name: "Mv" + k, manufacturer: "Kompou tests", version: v + ".0.0", upgradeCode: "{0E0C4B6B-92C5-4F8B-8D0D-6A40E5C8B7AA}" },
-  directories: { D: { parent: "MacApplicationSupportFolder", name: "Kompou Mv " + k } },
-  features, components,
-  macos: { pkg: { identifier: "com.example.mv" + k } },
-});
-```
-
-| `K` | After 2 over 1 |
-| --- | -------------- |
-| `removed` | `old.txt` of 1, receipt `old` 1.0.0 |
-| `renamed` | `old.txt` of 1, receipt `old` 1.0.0, `New` not installed |
-| `renamedreq` | `old.txt` of 2, receipts `new` 2.0.0 and `old` 1.0.0 |
-| `moved` | right: every file of 2 |
-| `plain`, `Old` deselected | `old.txt` of 1, receipt `old` 1.0.0 |
-
-</details>
-
-### 2. A renamed feature stays at the old release
-
-**Measured.** `Old` is called `New` in release 2, with the same file. An upgrade does not select `New`, because new features
-are not selected in an upgrade (since `84e3af7`, documented). The user keeps the file of release 1, next to a `Main` of
-release 2. With `allowAbsent: false` the file is updated, but the receipt of `old` stays at 1.0.0 and lists the same file.
-
-**Cause.** `startSelected` in `Distribution.cpp` looks only for the receipts of the packages of this release.
-
-**Idea.** Let a feature name its former ids, and count it as installed when one of their receipts is there. The receipt is
-then removed as in 1. `previousFeatures` is a flat list of strings and does not say what replaced what, so it is not enough.
-**Do not fix 1 without this case**: removing the files of `old` while `New` is not selected would take the feature away from
-the user. A feature that was split into several needs the same.
-
-**Done when** the upgrade selects the renamed feature if the old one was installed, and does not if it was not; only the new
-receipt is left; both domains are in install-check.sh.
 
 ### 3. A feature deselected in an upgrade stays
 
@@ -182,8 +97,9 @@ release, next to the other features at the new one.
 
 **Cause.** A choice of the installer says what to install, not what to remove.
 
-**Idea.** Document it in macos.md at least. Removing it needs a script that knows which features were deselected, and the
-scripts of a package are not told the choices.
+**Idea.** Document it in macos.md at least. The scripts of a package are not told the choices, but the Distribution knows them:
+a hidden choice that is selected when a feature is installed and not selected could remove it with the script of
+`macos.pkg.previousFeatures` (`previousScript` in `Uninstaller.cpp`, `selectedWithAll` in `Lower.h`).
 
 **Done when** the decision is made, and macos.md says what happens.
 
@@ -203,7 +119,7 @@ It stops the build; it never makes a wrong package. Japanese names with dakuten 
 (`HfsUnicodeTable.inc`) that may serve, and they work on every system. For case, an error with a better text is the
 safer answer: such a link is broken on a case-sensitive volume. Keep the target in the package as it is written.
 
-**Done when** the unit tests next to `tests/unit_tests.cpp:1465` have both cases, and the build gives the same result on
+**Done when** the unit tests next to `tests/unit_tests.cpp:1547` have both cases, and the build gives the same result on
 Windows and Linux.
 
 ### 21. Two files whose names differ only in case are not reported

@@ -2,6 +2,7 @@
 
 #include "pkg/Bom.h"
 #include "pkg/Cpio.h"
+#include "pkg/Uninstaller.h"
 
 #include <algorithm>
 #include <cctype>
@@ -289,6 +290,39 @@ Product lower(const ir::Package& pkg, const Layout& layout, Diagnostics& d) {
         return c;
     };
     for (auto* top : childrenOf[""]) p.choices.push_back(choiceOf(*top));
+
+    // The features of earlier releases: the choices of what they became know their packages, and a hidden choice for each
+    // removes it.
+    std::function<Choice*(std::vector<Choice>&, const std::string&)> choiceWith = [&](std::vector<Choice>& choices, const std::string& package) {
+        for (auto& c : choices) {
+            if (!c.packages.empty() && c.packages[0] == package) return &c;
+            if (auto* below = choiceWith(c.children, package)) return below;
+        }
+        return static_cast<Choice*>(nullptr);
+    };
+    if (!mac.previousFeatures.empty()) p.sharedFolders = sharedFolders(mac.installLocations);
+    size_t number = 0;
+    for (auto& previous : mac.previousFeatures) {
+        ComponentPackage c;
+        c.previous = p.identifier + "." + lower(previous.id);
+        c.identifier = c.previous + "-previous";
+        c.fileName = previous.id + "-previous.pkg";  // no feature has a "-" in its id
+        Choice choice;
+        // Not named after the feature: JavaScript cannot tell "a.b" from "a-b", and an old id cannot be changed any more.
+        choice.id = p.identifier + ".previous$" + std::to_string(++number);
+        choice.visible = false;
+        choice.enabled = false;
+        choice.selected = previous.features.empty();
+        choice.packages.push_back(c.identifier);
+        for (auto& id : previous.features) {
+            auto* now = choiceWith(p.choices, p.identifier + "." + lower(id));
+            if (!now) continue;  // reported by pkg::check
+            now->previous.push_back(c.previous);
+            choice.selectedWithAll.push_back(now->id);
+        }
+        p.packages.push_back(std::move(c));
+        p.choices.push_back(std::move(choice));
+    }
 
     if (!mac.postinstall.empty()) scriptsPackage("postinstall", mac.postinstall, false);
     return p;

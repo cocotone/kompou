@@ -1,6 +1,8 @@
 # Runs the script of an uninstaller that kompou wrote, in a folder that stands for the disk, with a pkgutil that reads its
 # receipts from another folder (nothing is installed, no root): what it deletes, what it keeps, and the receipts.
-# tests/macos/ci/uninstall-check.sh runs the uninstallers with Apple's installer and pkgutil, on a Mac that may be changed.
+# The same for the script with which an upgrade removes a feature of an earlier release (macos.pkg.previousFeatures).
+# tests/macos/ci/uninstall-check.sh and install-check.sh run them with Apple's installer and pkgutil, on a Mac that may be
+# changed.
 #   cmake -DKOMPOU=<kompou> -DBSDTAR=<bsdtar> -DWORK=<folder> -P UninstallScript.cmake
 # The definition is CommonJS, which kompou reads without esbuild too. For macOS and Linux: it needs sh.
 cmake_minimum_required(VERSION 3.25)
@@ -14,8 +16,9 @@ module.exports = defineProduct({
   product: { name: \"Receipts\", manufacturer: \"Kompou tests\", version: \"1.0.0\", upgradeCode: \"{6A1E9D52-3C84-4B07-A5F1-92D7C08E4B63}\" },
   directories: { INSTALLFOLDER: { parent: \"MacApplicationSupportFolder\", name: \"Receipts\" } },
   features: { Main: {} },
-  components: { Main: { directory: \"INSTALLFOLDER\", feature: \"Main\", files: [{ source: \"file.txt\", keyPath: true }] } },
-  macos: { pkg: { identifier: \"com.example.kompou.receipts\" } },
+  components: { Main: { directory: \"INSTALLFOLDER\", feature: \"Main\", files: [
+    { source: \"file.txt\", name: \"own.txt\", keyPath: true }, { source: \"file.txt\", name: \"moved.txt\" }, { source: \"file.txt\", name: \"Banks.txt\" }] } },
+  macos: { pkg: { identifier: \"com.example.kompou.receipts\", previousFeatures: { Old: [] } } },
 });
 ")
 execute_process(COMMAND "${KOMPOU}" build "${WORK}/installer.js" --target pkg -o "${WORK}/r.pkg"
@@ -26,13 +29,21 @@ endif()
 execute_process(COMMAND "${BSDTAR}" -xf "${WORK}/Uninstall r.pkg" -C "${WORK}/x" COMMAND_ERROR_IS_FATAL ANY)
 execute_process(COMMAND "${BSDTAR}" -xf "${WORK}/x/uninstaller.pkg/Scripts" -C "${WORK}/scripts" COMMAND_ERROR_IS_FATAL ANY)
 
-# The script sets PATH itself: put the programs below before those of the system.
-file(READ "${WORK}/scripts/postinstall" _script)
-string(REPLACE " PATH=/usr/bin:" " PATH='${WORK}/bin':/usr/bin:" _patched "${_script}")
-if(_patched STREQUAL _script)
-  message(FATAL_ERROR "the script does not set PATH as expected:\n${_script}")
-endif()
-file(WRITE "${WORK}/uninstall.sh" "${_patched}")
+file(MAKE_DIRECTORY "${WORK}/p" "${WORK}/previous")
+execute_process(COMMAND "${BSDTAR}" -xf "${WORK}/r.pkg" -C "${WORK}/p" COMMAND_ERROR_IS_FATAL ANY)
+execute_process(COMMAND "${BSDTAR}" -xf "${WORK}/p/Old-previous.pkg/Scripts" -C "${WORK}/previous" COMMAND_ERROR_IS_FATAL ANY)
+
+# The scripts set PATH themselves: put the programs below before those of the system.
+function(patch from to)
+  file(READ "${from}" _script)
+  string(REPLACE " PATH=/usr/bin:" " PATH='${WORK}/bin':/usr/bin:" _patched "${_script}")
+  if(_patched STREQUAL _script)
+    message(FATAL_ERROR "the script does not set PATH as expected:\n${_script}")
+  endif()
+  file(WRITE "${to}" "${_patched}")
+endfunction()
+patch("${WORK}/scripts/postinstall" "${WORK}/uninstall.sh")
+patch("${WORK}/previous/postinstall" "${WORK}/upgrade.sh")
 
 # A receipt is a folder receipts/<id> with the files "location" and "files". Without "files" it is damaged: like Apple's,
 # this pkgutil then writes a message and no paths, and ends with 0 (seen on macOS 26 with an empty or cut off .bom).
@@ -77,14 +88,17 @@ function(install id location)
   file(WRITE "${receipts}/${id}/files" "${_list}")
 endfunction()
 
-# <exit code> <regex of the output>
-function(uninstall code regex)
+# <script> <exit code> <regex of the output>
+function(run script code regex)
   execute_process(COMMAND "${CMAKE_COMMAND}" -E env "DISK=${disk}" "RECEIPTS=${receipts}"
-                          sh "${WORK}/uninstall.sh" "${WORK}/Uninstall r.pkg" "${disk}" "${disk}"
+                          sh "${WORK}/${script}.sh" "${WORK}/r.pkg" "${disk}" "${disk}"
                   RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _out)
   if(NOT _rc EQUAL code OR NOT _out MATCHES "${regex}")
     message(FATAL_ERROR "${case}: expected exit code ${code} and ${regex}, got ${_rc} and\n${_out}")
   endif()
+endfunction()
+function(uninstall code regex)
+  run(uninstall ${code} "${regex}")
 endfunction()
 
 function(expect_there)
@@ -193,3 +207,48 @@ uninstall(0 "removed ${id}")
 expect_gone("Library/Audio/Plug-Ins/VST3/R.vst3")
 expect_there("Library/Audio/Plug-Ins/VST3")
 expect_receipts()
+
+# An upgrade, whose script removes the feature Old of the release before. The receipt of Main is still the one of that
+# release (the installer writes the new ones after the scripts), and the files are those of the new one.
+set(old com.example.kompou.receipts.old)
+set(folder "${support}/Receipts")
+
+# moved.txt is in Main now. The files and folders that only Old had go, a file of the user and one of another product stay.
+start(previous)
+install(${old} "" ${own} "${folder}/moved.txt" "${folder}/old.txt" "${folder}/Old/" "${folder}/Old/a.txt" "${folder}/Full/" "${folder}/Full/a.txt")
+install(${id} "" "${support}/" "${folder}/" "${folder}/own.txt")
+install(com.example.other "" "${folder}/shared.txt")
+file(WRITE "${disk}/${folder}/Full/user.txt" "the user's\n")
+run(upgrade 0 "upgrade: removed ${old}\n")
+expect_gone("${folder}/old.txt" "${folder}/Old" "${folder}/Full/a.txt")
+expect_there("${folder}/own.txt" "${folder}/moved.txt" "${folder}/shared.txt" "${folder}/Full/user.txt")
+expect_receipts(${id} com.example.other)
+
+# A path of Old that leads to a file of this release: through a folder that is a link now, and, on a disk where they are
+# the same, with a name in another case.
+start(previous-same-file)
+install(${old} "" "${folder}/" "${folder}/Link/" "${folder}/Link/own.txt" "${folder}/old.txt")
+install(${id} "" "${folder}/own.txt" "${folder}/Banks.txt")
+file(REMOVE_RECURSE "${disk}/${folder}/Link")
+file(CREATE_LINK . "${disk}/${folder}/Link" SYMBOLIC)
+file(APPEND "${receipts}/${old}/files" "${folder}/BANKS.TXT\n")
+file(WRITE "${receipts}/${id}/files" "${folder}/own.txt\n")
+run(upgrade 0 "upgrade: removed ${old}\n")
+expect_gone("${folder}/old.txt")
+expect_there("${folder}/own.txt" "${folder}/Banks.txt")
+
+# Old was not installed.
+start(previous-none)
+install(${id} "" "${folder}/" "${folder}/own.txt")
+run(upgrade 0 "upgrade: not installed: nothing to remove\n")
+expect_there("${folder}/own.txt")
+expect_receipts(${id})
+
+# A step fails: the installation does not, and the receipt stays for the next upgrade.
+start(previous-damaged)
+install(${old} "" "${folder}/" "${folder}/old.txt")
+install(com.example.other "" "${folder}/shared.txt")
+file(REMOVE "${receipts}/com.example.other/files")
+run(upgrade 0 "upgrade: error: cannot read the receipt of another package, com\\.example\\.other,[^\n]*nothing was removed\n")
+expect_there("${folder}/old.txt")
+expect_receipts(${old} com.example.other)

@@ -474,7 +474,7 @@ private:
         if (f.has("pkg")) {
             Fields pf(f.get("pkg"), f.at("pkg"), diags,
                       {"identifier", "version", "hostArchitectures", "minimumSystemVersion", "welcome", "readme", "license",
-                       "conclusion", "background", "preinstall", "postinstall", "installLocations", "uninstaller"});
+                       "conclusion", "background", "preinstall", "postinstall", "installLocations", "previousFeatures", "uninstaller"});
             if (pf.ok()) {
                 auto& p = pkg.macos.pkg;
                 p.where = pf.path();
@@ -496,6 +496,17 @@ private:
                     if (!lv.isString()) diags.error("KOMPOU0104", path, "expected a string", "Give the absolute path, e.g. \"/Library/Audio/Plug-Ins/VST3\".");
                     else p.installLocations.emplace_back(id, std::string(lv.getString()));
                 });
+                forEachMember(pf, "previousFeatures", [&](const std::string& id, const ValueView& fv, const std::string& path) {
+                    ir::MacPreviousFeature previous{id, {}, path};
+                    bool ok = fv.isArray();
+                    for (uint32_t i = 0; ok && i < fv.size(); ++i) {
+                        ok = fv[i].isString();
+                        if (ok) previous.features.emplace_back(fv[i].getString());
+                    }
+                    if (ok) p.previousFeatures.push_back(std::move(previous));
+                    else diags.error("KOMPOU0104", path, "expected an array of feature ids",
+                                     "List the features of this release that it became, e.g. [\"Sounds\"], or [] when it was removed.");
+                });
                 if (pf.has("uninstaller")) {
                     auto& u = p.uninstaller;
                     u.where = pf.at("uninstaller");
@@ -503,9 +514,8 @@ private:
                     if (pf.get("uninstaller").isBool()) {
                         u.enabled = pf.get("uninstaller").getBool();
                     } else {
-                        Fields uf(pf.get("uninstaller"), u.where, diags, {"script", "previousFeatures"});
+                        Fields uf(pf.get("uninstaller"), u.where, diags, {"script"});
                         if (uf.has("script")) u.script = resolve(uf.str("script"));
-                        u.previousFeatures = uf.strings("previousFeatures");
                     }
                 }
             }

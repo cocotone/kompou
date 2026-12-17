@@ -32,7 +32,7 @@ sums() {
 }
 
 boms() {
-  for p in keys plugin per-user features-1.1 framework-1.0; do
+  for p in keys plugin per-user features-1.1 previous-1.1 framework-1.0; do
     sh "$ci/check-boms.sh" /usr/bin/lsbom "$artifacts/pkgs/$p.pkg" "$artifacts/listings/$p" || return 1
   done
 }

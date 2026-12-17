@@ -12,6 +12,9 @@
 //
 // When a step fails, the script stops with an error and the receipts stay, so that it can run again.
 // A package without a payload leaves no receipt, so nothing of the uninstaller itself stays.
+//
+// The package itself has the same script for each feature that only earlier releases had (macos.pkg.previousFeatures): an
+// upgrade removes it. There the files of this release stay, and a step that fails does not make the installation fail.
 #pragma once
 
 #include "ir/Model.h"
@@ -29,6 +32,10 @@ Product uninstaller(const ir::Package& pkg, const Product& product);
 /// The shell script that removes the packages `identifiers`. `sharedFolders` (relative to the target, "Library/Fonts")
 /// are never deleted; `hook`: run the script "uninstall" next to it first.
 std::string uninstallScript(const std::vector<std::string>& identifiers, const std::vector<std::string>& sharedFolders, bool hook);
+
+/// The postinstall of `product` that removes `previous`, the package of a feature of an earlier release. It keeps what the
+/// packages of `product` have, so the payloads must be the final ones: signing adds files to a bundle.
+std::string previousScript(const Product& product, const std::string& previous);
 
 /// The folders that an uninstaller never deletes, relative to the target: those of macOS that products share, the ones
 /// of `installLocations`, and the folders above them.

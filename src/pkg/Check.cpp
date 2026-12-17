@@ -164,26 +164,46 @@ private:
                 d_.error("KOMPOU1712", p.where + "." + key, *path + " has Windows line endings (CRLF), which the shell of macOS cannot run",
                          "Save the script with LF line endings. In a Git checkout on Windows, keep them with a line\n"
                          "such as `macos/scripts/* text eol=lf` in .gitattributes.");
+        previousFeatures();
         uninstaller();
         if (target_ == "dmg") needFile(pkg_.macos.dmg.background, pkg_.macos.dmg.where + ".background");
+    }
+
+    void previousFeatures() {
+        std::set<std::string> current, ids, withFiles, seen;
+        for (auto& f : pkg_.features) {
+            ids.insert(f.id);
+            current.insert(lowercase(f.id));
+        }
+        for (auto& c : pkg_.components) withFiles.insert(c.features.begin(), c.features.end());
+        for (auto& previous : pkg_.macos.pkg.previousFeatures) {
+            auto& id = previous.id;
+            if (!isFeatureId(id))
+                d_.error("KOMPOU1714", previous.where, "'" + id + "' is not the id of a feature",
+                         "Give the id that the feature had in `features` of the earlier release, e.g. \"Presets\".");
+            else if (current.count(lowercase(id)))
+                d_.error("KOMPOU1714", previous.where, "'" + id + "' is a feature of this definition",
+                         "List only features that earlier releases had and this one does not. Ids that differ only in case are the\n"
+                         "same package.");
+            else if (!seen.insert(lowercase(id)).second)
+                d_.error("KOMPOU1714", previous.where, "'" + id + "' is listed twice", "Ids that differ only in case are the same package: list one.");
+            for (size_t i = 0; i < previous.features.size(); ++i) {
+                auto& now = previous.features[i];
+                auto where = previous.where + "[" + std::to_string(i) + "]";
+                if (!ids.count(now))
+                    d_.error("KOMPOU1714", where, "feature '" + now + "' does not exist",
+                             "List features of this definition that '" + id + "' became, or give [] when it was removed.");
+                else if (!withFiles.count(now))
+                    d_.error("KOMPOU1714", where, "feature '" + now + "' has no components, so macOS does not know whether it is installed",
+                             "List the features below it that have the files of '" + id + "'.");
+            }
+        }
     }
 
     void uninstaller() {
         auto& u = pkg_.macos.pkg.uninstaller;
         if (u.given && u.enabled && pkg_.product.scope == ir::InstallScope::PerUserOrMachine)
             notYet(u.where, "uninstaller", "an uninstaller of a package for one user or the whole computer");
-        std::set<std::string> current;
-        for (auto& f : pkg_.features) current.insert(lowercase(f.id));
-        for (size_t i = 0; i < u.previousFeatures.size(); ++i) {
-            auto& id = u.previousFeatures[i];
-            auto where = u.where + ".previousFeatures[" + std::to_string(i) + "]";
-            if (!isFeatureId(id))
-                d_.error("KOMPOU1714", where, "'" + id + "' is not the id of a feature",
-                         "Give the id that the feature had in `features` of the earlier release, e.g. \"Presets\".");
-            else if (current.count(lowercase(id)))
-                d_.error("KOMPOU1714", where, "'" + id + "' is a feature of this definition, which the uninstaller removes anyway",
-                         "List only features that earlier releases had and this one does not.");
-        }
         if (!pkg_.macos.pkg.postinstall.empty() && u.script.empty() && makesUninstaller(pkg_, target_))
             d_.warning("KOMPOU1713", pkg_.macos.pkg.where + ".postinstall", "the uninstaller does not undo what postinstall does",
                        "Give macos.pkg.uninstaller: { script: \"...\" }, a script that undoes it (one that only exits with 0 when\n"

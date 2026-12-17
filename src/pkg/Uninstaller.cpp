@@ -4,7 +4,6 @@
 #include "pkg/Folders.h"
 
 #include <algorithm>
-#include <cctype>
 #include <set>
 
 namespace kompou::pkg {
@@ -74,16 +73,16 @@ std::string shellLines(const std::vector<std::string>& lines) {
     return out + "'";
 }
 
-// After the header, which sets `ids`, `shared` and `hook`.
+// After the header, which sets `name`, `failed`, `ids`, `shared`, `kept` and `hook`.
 const char* const kScript = R"SH(
 target=${2%/}
 volume=${2:-/}
 here=$(cd "$(dirname "$0")" && pwd)
 
-log() { echo "uninstall: $*"; }
+log() { echo "$name: $*"; }
 fail() {
   log "error: $*"
-  exit 1
+  exit "$failed"
 }
 
 work=$(mktemp -d) || fail "no temporary folder"
@@ -110,6 +109,25 @@ read_receipt() {
     NR == 1 { for (f = location; f != ""; ) { print f; if (!sub("/[^/]*$", "", f)) f = "" } }
     { print prefix $0 }' "$work/list" > "$work/receipt"
 }
+
+# What this release installed. Its receipts do not say it yet: the installer writes them after the scripts. By the inodes of
+# the files and not by their names, since a path of the earlier release can lead to a file of this one: macOS takes names
+# as equal that differ in case or in how é is written, and a folder can be a symbolic link now.
+# "<inode> ./<path>" of the paths in the file $1 that exist.
+inodes() {
+  [ -s "$1" ] || return 0
+  sed 's|^|./|' "$1" | tr '\n' '\0' | xargs -0 ls -di 2> /dev/null
+}
+# Takes the paths that this release has out of the file $1, and those that do not exist.
+drop_kept() {
+  [ -n "$kept" ] || return 0
+  inodes "$1" | KEPT=$work/kept.inodes awk '
+    BEGIN { while ((getline line < ENVIRON["KEPT"]) > 0) { split(line, field, " "); kept[field[1]] = 1 } }
+    !($1 in kept) { sub(/^ *[0-9]+ \.\//, ""); print }' | sort > "$1.left"
+  mv "$1.left" "$1"
+}
+printf '%s\n' "$kept" > "$work/kept"
+inodes "$work/kept" > "$work/kept.inodes"
 
 # The packages that are installed, and the paths in their receipts. Without a receipt there is nothing to remove.
 printf '%s\n' "$ids" > "$work/ids"
@@ -146,6 +164,7 @@ awk '{ path[NR] = $0; if (sub("/[^/]*$", "")) parent[$0] = 1 }
   while IFS= read -r f; do
     if [ -L "$f" ] || { [ -e "$f" ] && [ ! -d "$f" ]; }; then printf '%s\n' "$f"; fi
   done > "$work/files"
+drop_kept "$work/files"
 comm -23 "$work/files" "$work/others.sorted" > "$work/remove"
 comm -12 "$work/files" "$work/others.sorted" | while IFS= read -r f; do
   log "kept, another package has it: $target/$f"
@@ -191,7 +210,9 @@ if [ -s "$work/left" ]; then
 fi
 
 # The folders, from the bottom up: the empty ones that are not folders of macOS and that no other package has.
-comm -23 "$work/own" "$work/others.sorted" | sort -r > "$work/folders"
+comm -23 "$work/own" "$work/others.sorted" > "$work/empty"
+drop_kept "$work/empty"
+sort -r "$work/empty" > "$work/folders"
 while IFS= read -r f; do
   if [ ! -d "$f" ] || [ -L "$f" ]; then continue; fi
   if [ "$(ls -A "$f")" = .DS_Store ]; then rm -f "$f/.DS_Store"; fi
@@ -204,6 +225,24 @@ while IFS= read -r id; do
 done < "$work/installed"
 exit 0
 )SH";
+
+/// `failed`: the exit code when a step fails. `kept`: paths, relative to the target, that stay.
+std::string script(const char* what, const char* name, int failed, const std::vector<std::string>& identifiers,
+                   const std::vector<std::string>& shared, const std::vector<std::string>& kept, bool hook) {
+    std::string s = std::string("#!/bin/sh\n") + what +
+                    "# $2 is the folder that the packages were installed into: / or the home folder of the user.\n"
+                    "export LC_ALL=C PATH=/usr/bin:/bin:/usr/sbin:/sbin\n"
+                    "name=" + name + "\n"
+                    "failed=" + std::to_string(failed) + "\n"
+                    "ids=" + shellLines(identifiers) + "\n"
+                    "# Folders of macOS, which stay.\n"
+                    "shared=" + shellLines(shared) + "\n"
+                    "# What this release installed, which stays.\n"
+                    "kept=" + shellLines(kept) + "\n"
+                    "hook=" + (hook ? "yes" : "") + "\n" + kScript;
+    s.erase(std::remove(s.begin(), s.end(), '\r'), s.end());
+    return s;
+}
 
 std::string escapeHtml(const std::string& s) {
     std::string out;
@@ -242,16 +281,17 @@ std::vector<std::string> sharedFolders(const std::vector<std::pair<std::string, 
 }
 
 std::string uninstallScript(const std::vector<std::string>& identifiers, const std::vector<std::string>& shared, bool hook) {
-    std::string s = "#!/bin/sh\n"
-                    "# Removes what the packages below installed. Written by Kompou (docs/macos.md#uninstalling).\n"
-                    "# $2 is the folder that the packages were installed into: / or the home folder of the user.\n"
-                    "export LC_ALL=C PATH=/usr/bin:/bin:/usr/sbin:/sbin\n"
-                    "ids=" + shellLines(identifiers) + "\n"
-                    "# Folders of macOS, which stay.\n"
-                    "shared=" + shellLines(shared) + "\n"
-                    "hook=" + (hook ? "yes" : "") + "\n" + kScript;
-    s.erase(std::remove(s.begin(), s.end(), '\r'), s.end());
-    return s;
+    return script("# Removes what the packages below installed. Written by Kompou (docs/macos.md#uninstalling).\n", "uninstall", 1,
+                  identifiers, shared, {}, hook);
+}
+
+std::string previousScript(const Product& product, const std::string& previous) {
+    std::set<std::string> kept;
+    for (auto& c : product.packages)
+        for (auto& item : c.payload)
+            if (item.path.size() > 2) kept.insert(item.path.substr(2));  // without "./"
+    return script("# Removes a feature that only earlier releases had. Written by Kompou (docs/macos.md#renamed-and-removed-features).\n",
+                  "upgrade", 0, {previous}, product.sharedFolders, {kept.begin(), kept.end()}, false);
 }
 
 Product uninstaller(const ir::Package& pkg, const Product& product) {
@@ -259,10 +299,8 @@ Product uninstaller(const ir::Package& pkg, const Product& product) {
     std::vector<std::string> identifiers;
     for (auto& c : product.packages)
         if (!c.payload.empty()) identifiers.push_back(c.identifier);
-    for (auto id : mac.uninstaller.previousFeatures) {
-        for (auto& c : id) c = char(std::tolower(static_cast<unsigned char>(c)));
-        identifiers.push_back(product.identifier + "." + id);
-    }
+    for (auto& c : product.packages)
+        if (!c.previous.empty()) identifiers.push_back(c.previous);
 
     const bool ja = ir::builtinTextLanguage(pkg.product.culture) == "ja";
     const std::string name = escapeHtml(product.title);

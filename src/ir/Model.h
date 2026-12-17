@@ -477,8 +477,14 @@ struct MacUninstaller {
     bool enabled = true;
     bool given = false;  // the definition has the key
     std::string script;  // run before the files are deleted (absolute path)
-    std::vector<std::string> previousFeatures;  // ids of features of earlier releases, whose packages are removed too
     std::string where = "macos.pkg.uninstaller";
+};
+
+/// A feature that only earlier releases had: an entry of `macos.pkg.previousFeatures`.
+struct MacPreviousFeature {
+    std::string id;
+    std::vector<std::string> features;  // what it is in this release (renamed, split, merged); empty: removed
+    std::string where;
 };
 
 /// macOS installer package (`--target pkg`, and the package inside a `--target dmg` disk image): the
@@ -496,6 +502,7 @@ struct MacPkg {
     std::string preinstall, postinstall;
     /// macOS folder id -> absolute path, replacing the folder's standard location.
     std::vector<std::pair<std::string, std::string>> installLocations;
+    std::vector<MacPreviousFeature> previousFeatures;
     MacUninstaller uninstaller;
     std::string where = "macos.pkg";
 };

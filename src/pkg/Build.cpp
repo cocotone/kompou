@@ -4,6 +4,7 @@
 #include "pkg/Bom.h"
 #include "pkg/Cpio.h"
 #include "pkg/Distribution.h"
+#include "pkg/Uninstaller.h"
 #include "pkg/Xar.h"
 
 #include <algorithm>
@@ -80,13 +81,14 @@ std::vector<BomEntry> writePayload(const ComponentPackage& c, const std::string&
     return bom;
 }
 
-/// The gzip-compressed cpio of the scripts of `c` ("./preinstall", "./postinstall").
-std::string scriptsArchive(const ComponentPackage& c, uint32_t mtime) {
+/// The gzip-compressed cpio of the scripts of `c`, a package of `p` ("./preinstall", "./postinstall").
+std::string scriptsArchive(const Product& p, const ComponentPackage& c, uint32_t mtime) {
     std::string bytes;
     CpioWriter cpio([&](const char* p, size_t n) { bytes.append(p, n); });
     cpio.directory(".", kDir | 0755, 0, 0, mtime);
     if (!c.postinstall.empty()) cpio.file("./postinstall", kReg | 0755, 0, 0, mtime, readAll(c.postinstall));
     if (!c.postinstallData.empty()) cpio.file("./postinstall", kReg | 0755, 0, 0, mtime, c.postinstallData);
+    if (!c.previous.empty()) cpio.file("./postinstall", kReg | 0755, 0, 0, mtime, previousScript(p, c.previous));
     if (!c.preinstall.empty()) cpio.file("./preinstall", kReg | 0755, 0, 0, mtime, readAll(c.preinstall));
     if (!c.uninstallHook.empty()) cpio.file("./uninstall", kReg | 0755, 0, 0, mtime, readAll(c.uninstallHook));
     cpio.finish();
@@ -147,10 +149,10 @@ bool build(const Product& p, const std::string& outPath, int64_t time, Diagnosti
                 pf.compress = false;
                 files.push_back(pf);
             }
-            if (!c.preinstall.empty() || !c.postinstall.empty() || !c.postinstallData.empty()) {
+            if (!c.preinstall.empty() || !c.postinstall.empty() || !c.postinstallData.empty() || !c.previous.empty()) {
                 XarFile sf;
                 sf.path = c.fileName + "/Scripts";
-                sf.data = scriptsArchive(c, mtime);
+                sf.data = scriptsArchive(p, c, mtime);
                 sf.compress = false;
                 files.push_back(sf);
             }

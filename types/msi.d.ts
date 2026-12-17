@@ -1007,7 +1007,7 @@ declare module "kompou" {
      * @experimental May change in a minor version (docs/compatibility.md#experimental). Released
      * versions of kompou read it but do not build these targets.
      */
-    macos?: MacosSpec;
+    macos?: MacosSpec<NoInfer<F>>;
   }
 
   /**
@@ -1015,8 +1015,8 @@ declare module "kompou" {
    * `--target dmg` (a disk image with the package). A Windows Installer build ignores it.
    * @experimental May change in a minor version (docs/compatibility.md#experimental).
    */
-  export interface MacosSpec {
-    pkg?: MacPkgSpec;
+  export interface MacosSpec<F extends string = string> {
+    pkg?: MacPkgSpec<F>;
     dmg?: MacDmgSpec;
   }
 
@@ -1026,7 +1026,7 @@ declare module "kompou" {
    * user's home folder, or either).
    * @experimental May change in a minor version (docs/compatibility.md#experimental).
    */
-  export interface MacPkgSpec {
+  export interface MacPkgSpec<F extends string = string> {
     /**
      * The reverse-DNS prefix of the package identifiers, e.g. "com.example.synth"; a feature's package
      * is "<identifier>.<feature id in lowercase>". Required for the macOS targets; never change it
@@ -1053,6 +1053,12 @@ declare module "kompou" {
     /** Replaces the location of a macOS folder: folder id -> absolute path. */
     installLocations?: { [K in MacFolder]?: string };
     /**
+     * The features that only earlier releases had: the id of each -> the features of this release that it became, or
+     * `[]` when it was removed. An upgrade selects those when the old feature is installed, and removes the old one
+     * (docs/macos.md#renamed-and-removed-features).
+     */
+    previousFeatures?: { [id: string]: F[] };
+    /**
      * The uninstaller that `--target pkg` writes next to the package, "Uninstall <package>.pkg": a package that
      * removes what this one installed (docs/macos.md#uninstalling). Default: written. `false`: not written.
      */
@@ -1069,8 +1075,6 @@ declare module "kompou" {
      * `postinstall` and the product did. It gets the arguments of `postinstall`; when it fails, nothing is deleted.
      */
     script?: string;
-    /** Ids of features that earlier releases had and this definition does not: their packages are removed too. */
-    previousFeatures?: string[];
   }
 
   /**
