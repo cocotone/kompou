@@ -555,7 +555,9 @@ bundles. `codesign`, `spctl` and `stapler` check the `.dmg`
 The checks on macOS passed on macOS 26.6 and 13.7 on arm64, with the command `installer` in a VM. On macOS 26.6, the pages of
 Installer were looked at too: the destination (the computer or the home folder), the check boxes of an upgrade in the home folder,
 a feature that is cleared, and an older package that is refused. Packages with files of more than 4 GiB, and one with 300,000 files,
-were installed there as well. The workflow runs the checks on the newest macOS of GitHub, and on macOS 15 on arm64 and on Intel.
+were installed there as well. The workflow runs the checks on the newest macOS of GitHub, and on macOS 15 on arm64 and on Intel; they passed on
+all three on 2026-12-17. macOS 11 and 12 were not checked: GitHub has no runners for them, and Tart cannot read its images of macOS 12
+any more. `minimumSystemVersion: "11.0"` in the examples is not a version that was checked.
 
 The linux and macos jobs also run without GitHub Actions, on a Mac with Apple silicon:
 [tests/macos/local/run.sh](../tests/macos/local/run.sh) runs the steps of the linux job in Docker

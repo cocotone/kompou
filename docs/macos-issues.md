@@ -14,16 +14,12 @@ Each entry says how it is known:
 
 ## Order
 
-1. Run macos-pkg.yml (5).
-2. Check 8, from `main`.
-
-The targets can be called stable after 1 and 2. 18 stays a limitation.
+Check 8, from `main`. The targets can be called stable after that. 18 stays a limitation.
 
 ## Summary
 
 | # | Issue | Kind | Known |
 | - | ----- | ---- | ----- |
-| [5](#5-macos-15-and-intel) | macOS 15 and Intel | unverified | not checked |
 | [8](#8-developer-id-and-notarization-of-a-bundle-with-links) | Developer ID and notarization of a bundle with links | unverified | not checked |
 | [18](#18-a-framework-outside-a-bundle-is-not-signed-as-a-whole) | A framework outside a bundle is not signed as a whole | missing | documented |
 
@@ -68,15 +64,6 @@ ctest --test-dir build/macos-rust --output-on-failure
 - The same definition must give the same bytes on Windows, macOS and Linux (`SOURCE_DATE_EPOCH`).
 
 ## Not verified yet
-
-### 5. macOS 15 and Intel
-
-The checks passed in VMs with macOS 26.6 and 13.7 on arm64. The job `macos` of macos-pkg.yml runs them on `macos-15` and on
-`macos-15-intel` too, which has not happened yet. GitHub has runners with Intel processors until the fall of 2027.
-
-macOS 11 and 12 cannot be checked this way: there are no runners, and Tart cannot read the images of macOS 12 any more ("disk
-chunks must start with a disk.v2 base"). `minimumSystemVersion: "11.0"` in the docs and tests is an example, not a version that was
-checked.
 
 ### 8. Developer ID and notarization of a bundle with links
 
