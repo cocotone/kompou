@@ -55,7 +55,7 @@ The option adds the tests of the macOS targets (`macos.*`, `sign.pkg-*`, `sign.d
 
 ```console
 kompou build installer.ts --target pkg      # installer.pkg and "Uninstall installer.pkg" next to installer.ts
-kompou build installer.ts --target dmg      # installer.dmg, with the .pkg inside, and "Uninstall installer.pkg"
+kompou build installer.ts --target dmg      # installer.dmg, with the .pkg and its uninstaller inside
 ```
 
 `--target` is `msi` (the default), `pkg` or `dmg`. Without `-o` the output is named after the entry
@@ -68,7 +68,7 @@ options `--signing`, `--staging`, `--payload` and `--dry-run` work with both
 
 ```console
 kompou build installer.ts --target pkg --signing signing.json   # signed, notarized when signing.json says so
-kompou build installer.ts --target dmg --signing signing.json   # the signed .pkg in a signed, notarized .dmg
+kompou build installer.ts --target dmg --signing signing.json   # the signed packages in a signed, notarized .dmg
 kompou build installer.ts --target pkg --signing signing.json --dry-run   # what would be signed
 ```
 
@@ -142,7 +142,7 @@ Paths are relative to installer.ts, like every path of the definition.
 | `preinstall`, `postinstall` | scripts run before and after the files are installed. The file must be executable (mode 755) |
 | `installLocations` | replaces the path of a [macOS folder](#folders): `{ MacVST3Folder: "/Library/Audio/Plug-Ins/VST3" }`. Keys are MacFolder ids, values absolute paths |
 | `previousFeatures` | the features that only earlier releases had, and what became of them: `{ Presets: ["Sounds"], Legacy: [] }` ([Renamed and removed features](#renamed-and-removed-features)) |
-| `uninstaller` | the [uninstaller](#uninstalling) that the build writes next to the package or the disk image: `false` for none, or `{ script }`, an executable file that runs before the files are deleted |
+| `uninstaller` | the [uninstaller](#uninstalling) that the build writes next to the package, or into the disk image: `false` for none, or `{ script }`, an executable file that runs before the files are deleted |
 
 ### macos.dmg
 
@@ -153,8 +153,10 @@ Paths are relative to installer.ts, like every path of the definition.
 | `window` | `{ width, height }`: the size of the Finder window in points. Default: the size of a PNG `background` in pixels, else 640 × 400 |
 | `iconSize` | the size of the icons in the Finder window in points. Default: 128 |
 
-The disk image holds the installer package, `<product.name>.pkg`, with its icon in the middle of
-the window ([Inside a .dmg](#inside-a-dmg)). Its files are checked only for `--target dmg`. Names on
+The disk image holds the installer package, `<product.name>.pkg`, and the [uninstaller](#uninstalling),
+`Uninstall <product.name>.pkg` ([Inside a .dmg](#inside-a-dmg)). The icon of the package is in the middle of the left half of the
+window, and that of the uninstaller in the middle of the right half: leave room for both in a `background`. With
+`uninstaller: false` the package is alone, in the middle of the window. Its files are checked only for `--target dmg`. Names on
 the volume have at most 255 UTF-16 code units (`KOMPOU4106`).
 
 ## Folders
@@ -376,15 +378,15 @@ An MDM, or another tool that runs as root, installs a package with `installer -p
 
 macOS does not uninstall a `.pkg` ([uninstall.md](uninstall.md) compares the formats of Windows, macOS and
 Linux). It only keeps a receipt per component package, with its version and the paths it installed. So
-`kompou build --target pkg` writes an uninstaller next to the package, and `--target dmg` one next to the disk image:
+`kompou build --target pkg` writes an uninstaller next to the package, and `--target dmg` writes one into the disk image:
 
 ```text
 Example Synth.pkg
-Uninstall Example Synth.pkg     "Uninstall " and the name of the package or the disk image
+Uninstall Example Synth.pkg     "Uninstall " and the name of the package
 ```
 
-The uninstaller is a package without files, whose script removes the product. Ship it with the product
-or offer it as a download: the user opens it like any other package, or runs
+The uninstaller is a package without files, whose script removes the product. A disk image brings it along. Ship the one of
+a `.pkg` with the product, or offer it as a download: the user opens it like any other package, or runs
 `sudo installer -pkg "Uninstall Example Synth.pkg" -target /`
 (`-target CurrentUserHomeDirectory` without `sudo` for `product.scope: "perUser"`). Installer calls what it
 does an installation; the title and the pages of the package say that it uninstalls.
@@ -495,9 +497,11 @@ Extended volume:
 ```text
 <volumeName>/
   <product.name>.pkg         the installer package, as --target pkg writes it (signed with --signing)
+  Uninstall <product.name>.pkg
+                             the uninstaller, the same way, unless macos.pkg.uninstaller is false
   .background/<picture>      macos.dmg.background (hidden)
   .DS_Store                  the Finder window: its size, the icon view and size, the picture, the
-                             place of the package's icon (hidden)
+                             places of the icons of the packages (hidden)
 ```
 
 When the disk image is opened, the Finder shows the window of the volume. The volume is "Mac OS
@@ -543,8 +547,8 @@ plug-in in three formats, a package for one user, two releases of five products,
 - The disk images: on Linux, 7-Zip tests them and unpacks their volumes, and `fsck.hfsplus` of
   hfsprogs checks the volumes ([tests/macos/ci/check-dmgs.sh](../tests/macos/ci/check-dmgs.sh)).
   On macOS, `hdiutil` verifies and mounts them, the Python packages `ds_store` and `mac_alias` read
-  the `.DS_Store` (the window, the icon, the picture), and `installer` installs the package from the
-  mounted volume ([tests/macos/ci/dmg-check.sh](../tests/macos/ci/dmg-check.sh)). 7-Zip, hfsprogs
+  the `.DS_Store` (the window, the icons, the picture), and `installer` installs the package from the
+  mounted volume and removes it with the uninstaller there ([tests/macos/ci/dmg-check.sh](../tests/macos/ci/dmg-check.sh)). 7-Zip, hfsprogs
   and the Python packages are run by the workflow only.
 
 Signing is checked the same way. `ctest -R sign.pkg` signs the plug-in package with

@@ -3,7 +3,7 @@
 # .github/workflows/macos-pkg.yml): pkgutil and spctl on the .pkg, stapler when it is notarized, and
 # codesign on the bundles it installs (the hardened runtime, the certificate or the ad hoc signature);
 # the same on the uninstaller next to it, which then removes what the package installed;
-# codesign, spctl and stapler on the .dmg, and pkgutil on the .pkg inside it. A self-signed .pkg installs with its certificate trusted by the computer, which stays
+# codesign, spctl and stapler on the .dmg, and pkgutil on the packages inside it. A self-signed .pkg installs with its certificate trusted by the computer, which stays
 # trusted: run this on a machine that is thrown away after (the runner, the Tart VM of
 # tests/macos/local). Uses sudo to install for the whole computer and to trust the certificate.
 #
@@ -161,8 +161,11 @@ mnt=$(mktemp -d)
 hdiutil attach -readonly -nobrowse -mountpoint "$mnt" "$dmg"
 out=$(pkgutil --check-signature "$mnt/Kompou Unit Synth.pkg" 2>&1 || true)
 echo "$out"
+uninstaller=$(pkgutil --check-signature "$mnt/Uninstall Kompou Unit Synth.pkg" 2>&1 || true)
+echo "$uninstaller"
 hdiutil detach "$mnt"
 echo "$out" | grep -q 'Status: signed' || fail "the .pkg in plugin.dmg is not signed"
+echo "$uninstaller" | grep -q 'Status: signed' || fail "the uninstaller in plugin.dmg is not signed"
 
 echo "== adhoc/plugin.pkg"
 pkg="$dir/adhoc/plugin.pkg"

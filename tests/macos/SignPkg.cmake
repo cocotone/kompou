@@ -85,15 +85,13 @@ run("kompou build --signing (ad hoc)" "${KOMPOU}" build "${ENTRY}" --target pkg 
 expect("${_out}" "warning KOMPOU0423[^\n]*signed ad hoc" "kompou build --signing (ad hoc)")
 expect("${_out}" "warning KOMPOU0423[^\n]*not signed" "kompou build --signing (ad hoc)")
 
-# The disk image: the package inside signed (and not notarized on its own), the .dmg signed with the application
+# The disk image: the package and the uninstaller inside signed (and not notarized on their own), the .dmg signed with the application
 # certificate.
 run("kompou build --target dmg --signing" "${KOMPOU}" build "${ENTRY}" --target dmg -o "${WORK}/signed.dmg" --signing "${WORK}/signing.json")
-expect("${_out}" "signing [^\n]*\\.pkg with rcodesign.*signing signed\\.dmg with rcodesign" "kompou build --target dmg --signing")
+expect("${_out}" "signing Kompou Unit Synth\\.pkg with rcodesign.*signing Uninstall Kompou Unit Synth\\.pkg with rcodesign.*signing signed\\.dmg with rcodesign" "kompou build --target dmg --signing")
 expect("${_out}" "warning KOMPOU0423[^\n]*signed\\.dmg is signed but not notarized" "kompou build --target dmg --signing")
-expect("${_out}" "signing Uninstall signed\\.pkg with rcodesign" "kompou build --target dmg --signing")
-expect("${_out}" "warning KOMPOU0423[^\n]*Uninstall signed\\.pkg is signed but not notarized" "kompou build --target dmg --signing")
 if(_out MATCHES "Kompou Unit Synth\\.pkg is signed but not notarized")
-  message(FATAL_ERROR "the package inside the disk image is notarized on its own:\n${_out}")
+  message(FATAL_ERROR "a package inside the disk image is notarized on its own:\n${_out}")
 endif()
 run("rcodesign print-signature-info" "${RCODESIGN}" print-signature-info "${WORK}/signed.dmg")
 expect("${_out}" "Developer ID Application: Kompou Test \\(KOMPOUTEST\\)" "the signature of the .dmg")

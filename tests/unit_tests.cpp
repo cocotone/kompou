@@ -1085,7 +1085,7 @@ TEST(mac_uninstaller_settings) {
     CHECK(with(R"("postinstall": "hello.txt")").ok);
     CHECK(!hasCode(with(R"("postinstall": "hello.txt", "uninstaller": { "script": "hello.txt" })").diags, "KOMPOU1713"));
     CHECK(!hasCode(with(R"("postinstall": "hello.txt", "uninstaller": false)").diags, "KOMPOU1713"));
-    CHECK(hasCode(with(R"("postinstall": "hello.txt")", {}, "dmg").diags, "KOMPOU1713"));  // it is next to the .dmg
+    CHECK(hasCode(with(R"("postinstall": "hello.txt")", {}, "dmg").diags, "KOMPOU1713"));  // it is in the .dmg
     // The package <identifier>.uninstaller is the uninstaller's.
     auto clash = [](const std::string& uninstaller) {
         return hasCode(macCheck(R"({ "product": { "name": "Unit", "manufacturer": "Kompou tests", "version": "1.0.0",

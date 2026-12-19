@@ -1061,7 +1061,7 @@ declare module "kompou" {
      */
     previousFeatures?: { [id: string]: F[] };
     /**
-     * The uninstaller that the build writes next to the package or the disk image, "Uninstall <name>.pkg": a package that
+     * The uninstaller that the build writes next to the package, or into the disk image, "Uninstall <name>.pkg": a package that
      * removes what this one installed (docs/macos.md#uninstalling). Default: written. `false`: not written.
      */
     uninstaller?: false | MacUninstallerSpec;
@@ -1080,7 +1080,7 @@ declare module "kompou" {
   }
 
   /**
-   * The disk image (UDZO) that carries the installer package.
+   * The disk image (UDZO) that carries the installer package and its uninstaller (`macos.pkg.uninstaller`).
    * @experimental May change in a minor version (docs/compatibility.md#experimental).
    */
   export interface MacDmgSpec {

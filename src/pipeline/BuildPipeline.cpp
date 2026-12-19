@@ -260,8 +260,8 @@ void buildMacos(Evaluated& ev, BuildResult& result, Diagnostics& d, const Log& l
     if (d.hasErrors()) return;
 
     // Code signing (sign/MacStage.h): the bundles and Mach-O files, then the .pkg is built from the signed
-    // copies, then it is signed and notarized. A .dmg: the .pkg is built in the work folder and signed, then the
-    // disk image with it is written, signed and notarized.
+    // copies, then it is signed and notarized. A .dmg: the .pkg and its uninstaller are built in the work folder and
+    // signed, then the disk image with them is written, signed and notarized.
     static std::atomic<unsigned> counter{0};
     auto work = fs::temp_directory_path() / ("kompou-pkg-" + std::to_string(GetCurrentProcessId()) + "-" + std::to_string(++counter));
     struct Cleanup {
@@ -274,8 +274,9 @@ void buildMacos(Evaluated& ev, BuildResult& result, Diagnostics& d, const Log& l
     const bool diskImage = req.target == Target::Dmg;
     const std::string packageName = dmg::fileNameFor(ev.pkg.product.name) + ".pkg";
     const std::string pkgOut = diskImage ? (work / "image" / fs::u8path(packageName)).u8string() : out;
-    const std::string uninstallerOut =
-        (fs::u8path(out).parent_path() / fs::u8path("Uninstall " + fs::u8path(out).stem().u8string() + ".pkg")).u8string();
+    // The uninstaller (pkg/Uninstaller.h), next to the package: in the output folder, or on the volume of the disk image.
+    const std::string uninstallerName = "Uninstall " + fs::u8path(pkgOut).stem().u8string() + ".pkg";
+    const std::string uninstallerOut = (fs::u8path(pkgOut).parent_path() / fs::u8path(uninstallerName)).u8string();
     sign::Config config;
     sign::Secrets secrets;
     std::unique_ptr<sign::Signer> signer;
@@ -312,10 +313,14 @@ void buildMacos(Evaluated& ev, BuildResult& result, Diagnostics& d, const Log& l
         if (!sign::prepareMacStage(ev.pkg, product, dir, req.dryRun, stage, d)) return;
         sign::logPlan(stage, log);
         if (req.dryRun) {
-            log("  " + sign::macPackageStep(req.signingConfig.empty() ? nullptr : &config, diskImage ? packageName : out,
-                                            diskImage ? out : std::string()));
-            if (ev.pkg.macos.pkg.uninstaller.enabled && !pkg::uninstaller(ev.pkg, product).packages.empty())
-                log("  " + sign::macPackageStep(req.signingConfig.empty() ? nullptr : &config, uninstallerOut));
+            const sign::Config* c = req.signingConfig.empty() ? nullptr : &config;
+            bool uninstaller = ev.pkg.macos.pkg.uninstaller.enabled && !pkg::uninstaller(ev.pkg, product).packages.empty();
+            if (diskImage) {
+                log("  " + sign::macPackageStep(c, packageName, out, uninstaller ? uninstallerName : std::string()));
+            } else {
+                log("  " + sign::macPackageStep(c, out));
+                if (uninstaller) log("  " + sign::macPackageStep(c, uninstallerOut));
+            }
             return;
         }
         if (req.stageOnly) {
@@ -336,38 +341,45 @@ void buildMacos(Evaluated& ev, BuildResult& result, Diagnostics& d, const Log& l
     if (diskImage) fs::create_directories(fs::u8path(pkgOut).parent_path(), ec);
     if (!pkg::build(product, pkgOut, *time, d)) return;
     std::string built = "(" + std::to_string(product.packages.size()) + " packages, " + std::to_string(layout.files) + " files)";
+    // Signs a package. One inside a disk image is not notarized on its own: the notarization of the .dmg covers it.
     auto finish = [&](const std::string& path) {
-        if (signer) return sign::signMacPackage(path, *signer, config, secrets, d, log);
-        if (staged) log("next: kompou sign --stage pkg \"" + path + "\" --signing <signing.json>");
+        if (signer) return sign::signMacPackage(path, *signer, config, secrets, d, log, !diskImage) && !d.hasErrors();
+        if (staged && !diskImage) log("next: kompou sign --stage pkg \"" + path + "\" --signing <signing.json>");
         return true;
     };
-    // The uninstaller next to the package or the disk image (pkg/Uninstaller.h).
-    auto buildUninstaller = [&] {
-        if (!ev.pkg.macos.pkg.uninstaller.enabled) return;
+    // Writes and signs the uninstaller. False after an error; `written` stays false when there is none.
+    auto buildUninstaller = [&](bool& written) {
+        if (!ev.pkg.macos.pkg.uninstaller.enabled) return true;
         auto uninstaller = pkg::uninstaller(ev.pkg, product);
-        if (uninstaller.packages.empty()) return;  // nothing to uninstall
-        if (!pkg::build(uninstaller, uninstallerOut, *time, d)) return;
-        log("built " + uninstallerOut + " (the uninstaller)");
-        finish(uninstallerOut);
+        if (uninstaller.packages.empty()) return true;  // nothing to uninstall
+        if (!pkg::build(uninstaller, uninstallerOut, *time, d)) return false;
+        written = true;
+        log("built " + (diskImage ? uninstallerName : uninstallerOut) + " (the uninstaller)");
+        return finish(uninstallerOut);
     };
+    bool hasUninstaller = false;
     if (!diskImage) {
         result.built = true;
         result.outputPath = out;
         result.components = layout.components;
         result.files = layout.files;
         log("built " + out + " " + built);
-        if (finish(out) && !d.hasErrors()) buildUninstaller();
+        if (finish(out)) buildUninstaller(hasUninstaller);
         return;
     }
 
-    // The disk image: the .pkg (signed; the notarization of the .dmg covers it), then the .dmg itself.
+    // The disk image: the .pkg and the uninstaller (signed), then the .dmg itself.
     log("built " + packageName + " " + built);
-    if (signer && (!sign::signMacPackage(pkgOut, *signer, config, secrets, d, log, false) || d.hasErrors())) return;
+    if (!finish(pkgOut) || !buildUninstaller(hasUninstaller)) return;
     const auto& m = ev.pkg.macos.dmg;
     dmg::DiskImage image;
     image.volumeName = m.volumeName.empty() ? ev.pkg.product.name : m.volumeName;
     image.packagePath = pkgOut;
     image.packageName = packageName;
+    if (hasUninstaller) {
+        image.uninstallerPath = uninstallerOut;
+        image.uninstallerName = uninstallerName;
+    }
     image.background = m.background;
     image.windowWidth = m.windowWidth;
     image.windowHeight = m.windowHeight;
@@ -378,10 +390,10 @@ void buildMacos(Evaluated& ev, BuildResult& result, Diagnostics& d, const Log& l
     result.outputPath = out;
     result.components = layout.components;
     result.files = layout.files;
-    log("built " + out + " (the volume \"" + image.volumeName + "\" with " + packageName + ")");
+    log("built " + out + " (the volume \"" + image.volumeName + "\" with " + packageName +
+        (hasUninstaller ? " and " + uninstallerName : std::string()) + ")");
     if (signer && !sign::signDiskImage(out, *signer, config, secrets, d, log)) return;
-    if (!signer && staged) log("the package in " + out + " is not signed: build with --signing <signing.json> to sign it and the disk image");
-    if (!d.hasErrors()) buildUninstaller();
+    if (!signer && staged) log("nothing in " + out + " but the code is signed: build with --signing <signing.json> to sign the packages and the disk image");
 }
 #endif
 

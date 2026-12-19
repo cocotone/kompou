@@ -503,8 +503,9 @@ signing job:  kompou sign --stage pkg out/plugin.pkg --signing signing.json
 signing job:  kompou sign --stage pkg "out/Uninstall plugin.pkg" --signing signing.json
 ```
 
-The [uninstaller](macos.md#uninstalling) next to the package or the disk image is a package of its own: `kompou build
---signing` signs and notarizes it too, as a second submission, and in separate steps it is signed like the first.
+The [uninstaller](macos.md#uninstalling) next to the package is a package of its own: `kompou build --signing`
+signs and notarizes it too, as a second submission, and in separate steps it is signed like the first. The one in a
+[disk image](#disk-images) is signed in the build and notarized with the image.
 
 The staging folder has the symbolic links of the bundles. Pass it on as a `.tar`: an artifact of a CI service may have
 the files that they point to instead, and the signature would not hold (`KOMPOU0418`).
@@ -528,16 +529,17 @@ xcrun stapler validate out/plugin.pkg
 
 ### Disk images
 
-`kompou build --target dmg --signing signing.json` signs the code and the `.pkg` as above, puts the
-signed `.pkg` on the volume of the disk image, and then signs the `.dmg`:
+`kompou build --target dmg --signing signing.json` signs the code and the `.pkg` as above, and the
+[uninstaller](macos.md#uninstalling) like the `.pkg`, puts both on the volume of the disk image, and then signs the `.dmg`:
 
 1. **Code**, as for a `.pkg`.
-2. **The package**, signed with the Developer ID Installer certificate. It is not notarized on its
-   own: the notarization of the disk image covers it.
+2. **The package and the uninstaller**, signed with the Developer ID Installer certificate. They are not
+   notarized on their own: the notarization of the disk image covers them. The ticket is stapled to the image only, so a Mac that
+   opens a copy of one of them outside the image asks Apple for the ticket over the network.
 3. **The disk image**, signed with the Developer ID Application certificate and a timestamp (a code
    signature in the image, which `codesign` and `spctl` read).
 4. **Notarization.** With `notarization`, the `.dmg` goes to Apple's notary service, which checks the
-   `.pkg` and the code inside it too, and the ticket is stapled to the `.dmg`.
+   packages and the code inside it too, and the ticket is stapled to the `.dmg`.
 
 Without `developerIdApplication` the `.dmg` stays unsigned (`KOMPOU0423`): an ad hoc signature of a
 disk image is of no use to Gatekeeper. `--staging`, `--payload` and `--dry-run` work as for a

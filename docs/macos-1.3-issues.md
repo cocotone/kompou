@@ -69,7 +69,7 @@ Go through these once as a whole, before they are fixed:
 - `--target pkg`, `--target dmg`, `kompou stage --target pkg` and `kompou sign --stage pkg`;
 - the macOS keys of signing.json ([types/signing.schema.json](../types/signing.schema.json));
 - what others can depend on in the packages: the ids of the packages (`<identifier>.<feature id in lowercase>`), the ids of the
-  choices (for `installer -applyChoiceChangesXML`), and the file name `Uninstall <name>.pkg`.
+  choices (for `installer -applyChoiceChangesXML`), and the file name `Uninstall <name>.pkg`, next to a `.pkg` and in a `.dmg`.
 
 Questions that came up already:
 

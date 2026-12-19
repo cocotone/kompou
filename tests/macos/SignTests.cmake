@@ -10,12 +10,12 @@ add_test(NAME sign.pkg-dry-run
                  --signing "${_sign_configs}/rcodesign-adhoc.json")
 set_tests_properties(sign.pkg-dry-run PROPERTIES PASS_REGULAR_EXPRESSION
   "sign  bundle  plugin/Unit\\.clap.*sign  bundle  plugin/Unit\\.component.*sign  bundle  plugin/Unit\\.vst3.*3 file\\(s\\) to sign.*not signed \\(no developerIdInstaller\\)")
-# A .dmg: the .pkg on it, then the disk image, neither signed without certificates.
+# A .dmg: the .pkg and the uninstaller on it, then the disk image, neither signed without certificates.
 add_test(NAME sign.dmg-dry-run
          COMMAND kompou build "${_plugin_def}" --target dmg -o "${_mac_out}/sign-plugin.dmg" --dry-run
                  --signing "${_sign_configs}/rcodesign-adhoc.json")
 set_tests_properties(sign.dmg-dry-run PROPERTIES PASS_REGULAR_EXPRESSION
-  "3 file\\(s\\) to sign.*Kompou Unit Synth\\.pkg, not signed \\(no developerIdInstaller\\); then the disk image [^\n]*sign-plugin\\.dmg, not signed \\(no developerIdApplication\\)")
+  "3 file\\(s\\) to sign.*the packages Kompou Unit Synth\\.pkg and Uninstall Kompou Unit Synth\\.pkg, not signed \\(no developerIdInstaller\\); then the disk image [^\n]*sign-plugin\\.dmg, not signed \\(no developerIdApplication\\)")
 add_test(NAME sign.pkg-jsign
          COMMAND kompou build "${_plugin_def}" --target pkg -o "${_mac_out}/sign-plugin.pkg" --dry-run
                  --signing "${_sign_configs}/jsign.json")

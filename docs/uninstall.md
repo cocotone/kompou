@@ -51,7 +51,7 @@ Windows Installer uninstalls an `.msi`; for a `.pkg`, Kompou writes the uninstal
 - `.pkg`: ship the uninstaller that `kompou build --target pkg` writes next to it. It removes what the package
   installed; `macos.pkg.uninstaller.script` undoes the rest ([macos.md](macos.md#uninstalling)). It is not in Settings,
   and there is no rollback.
-- `.dmg`: the same; `kompou build --target dmg` writes the uninstaller next to the disk image.
+- `.dmg`: the same; `kompou build --target dmg` writes the uninstaller into the disk image, next to the package.
 
 ## Sources
 

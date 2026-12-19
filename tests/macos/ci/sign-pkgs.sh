@@ -8,8 +8,8 @@
 #                      runtime, the .pkg with a Developer ID Installer certificate: Apple's certificates when
 #                      the secrets below are set (and notarized when the notary secrets are set too), else
 #                      throwaway self-signed certificates that rcodesign makes (no timestamp)
-#   signed/plugin.dmg  the same .pkg (signed, not notarized on its own) in a disk image signed with the Developer
-#                      ID Application certificate, and notarized with the .pkg inside when the notary secrets
+#   signed/plugin.dmg  the same .pkg and its uninstaller (signed, not notarized on their own) in a disk image signed with the Developer
+#                      ID Application certificate, and notarized with the packages inside when the notary secrets
 #                      are set
 #   signed/framework.pkg
 #                      a bundle with a framework and symbolic links (tests/macos/framework.ts), signed and notarized as

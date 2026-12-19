@@ -472,7 +472,7 @@ struct Signing {
     std::string where = "definition.signing";
 };
 
-/// The uninstaller that the build writes next to the package or the disk image: `macos.pkg.uninstaller` (false, or its settings).
+/// The uninstaller that the build writes next to the package, or into the disk image: `macos.pkg.uninstaller` (false, or its settings).
 struct MacUninstaller {
     bool enabled = true;
     bool given = false;  // the definition has the key
