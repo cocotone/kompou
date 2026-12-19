@@ -591,7 +591,7 @@ helpers and an app inside ad hoc with Apple's `codesign`, which then verifies wh
 ([tests/macos/SignApple.cmake](../tests/macos/SignApple.cmake)). In the workflow, Linux builds the plug-in package and
 a bundle with a framework signed ([tests/macos/ci/sign-pkgs.sh](../tests/macos/ci/sign-pkgs.sh)) with self-signed
 certificates, and ad hoc, and a signed disk image of the plug-in package. Started from main, the workflow then waits for an approval and signs them again
-with the Developer ID certificates of the environment `signing-macos`: on Linux with rcodesign, and on macOS with Apple's tools
+with the Developer ID certificates of the environment `signing-macos`: on Linux and Windows with rcodesign, and on macOS with Apple's tools
 (`"signer": "apple"`). rcodesign notarizes when the App Store Connect API key is there too (`KOMPOU_NOTARY_KEY`,
 `KOMPOU_NOTARY_KEY_ID` and `KOMPOU_NOTARY_ISSUER`); it does not take an Apple ID. Apple's tools take the key or the Apple ID
 (`KOMPOU_NOTARY_APPLE_ID`, `KOMPOU_NOTARY_TEAM_ID` and `KOMPOU_NOTARY_PASSWORD`). Without them the job passes with a warning, and

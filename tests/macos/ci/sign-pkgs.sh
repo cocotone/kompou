@@ -44,6 +44,12 @@ umask 077
 keys=$(mktemp -d)
 trap 'rm -rf "$keys"' EXIT
 export SOURCE_DATE_EPOCH=1700000000
+# Git for Windows: the paths in signing.json as kompou.exe reads them, and passwords that are not taken for paths.
+if command -v cygpath > /dev/null 2>&1; then
+  keys=$(cygpath -m "$keys")
+  rcodesign=$(cygpath -m "$rcodesign")
+  export MSYS2_ENV_CONV_EXCL="KOMPOU_CI_APPLICATION_PASSWORD;KOMPOU_CI_INSTALLER_PASSWORD"
+fi
 
 # <variable>...: whether all of them are set.
 all_set() {

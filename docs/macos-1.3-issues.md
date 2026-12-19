@@ -125,7 +125,7 @@ checks). It has not run yet. With throwaway certificates, `codesign` and `produc
 ### 16. Notarized packages on older macOS and on Intel
 
 The packages with self-signed certificates were checked on macOS 15 (arm64 and Intel) too, the notarized ones were not. The job
-`macos-signed` of macos-pkg.yml now has the same matrix as the job `macos`, for the packages of both signers. It has not run yet. The
+`macos-signed` of macos-pkg.yml now has the same matrix as the job `macos`, for the packages of `sign`, `sign-windows` and `sign-apple`. It has not run yet. The
 artifact `pkgs-developer-id` of a run can also be checked in a Tart VM with macOS 13.
 
 ## Texts

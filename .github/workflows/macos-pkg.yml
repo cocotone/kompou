@@ -31,16 +31,17 @@ name: macOS packages
 #   --check-signature, spctl (Gatekeeper accepts only the notarized one), stapler, and codesign on the bundles
 #   they install, on the signed uninstaller, which removes them, and on the signed disk image
 #   (tests/macos/ci/signature-check.sh).
-# - sign, sign-apple: only when started from main, after the jobs above, or with the input only-signing, and after an
+# - sign, sign-windows, sign-apple: only when started from main, after the jobs above, or with the input only-signing, and after an
 #   approval: the same signed packages with the Developer ID certificates, notarized when the notary secrets are set.
-#   sign does it on Linux with rcodesign, sign-apple on macOS with codesign, productsign, notarytool and stapler. They
-#   build no program: kompou, esbuild and rcodesign come from the jobs linux and macos-universal.
-# - macos-signed: signature-check.sh again, on the packages of both, on every macOS of the job macos.
+#   sign does it on Linux with rcodesign, sign-windows on Windows with rcodesign, sign-apple on macOS with codesign,
+#   productsign, notarytool and stapler. They build no program: kompou, esbuild and rcodesign come from the jobs linux,
+#   windows and macos-universal.
+# - macos-signed: signature-check.sh again, on the packages of all three, on every macOS of the job macos.
 #
-# The input only-signing leaves out the jobs that sign does not need, and lets a branch sign. The environment still
+# The input only-signing leaves out the jobs and steps that signing does not need, and lets a branch sign. The environment still
 # decides: its deployment branches must have that branch (docs/releasing.md).
 #
-# Secrets of the environment signing-macos, which the two sign jobs name (docs/releasing.md):
+# Secrets of the environment signing-macos, which the three sign jobs name (docs/releasing.md):
 # KOMPOU_MACOS_CERTIFICATE, KOMPOU_MACOS_CERTIFICATE_PASSWORD (Developer ID Application, .p12 in base64),
 # KOMPOU_MACOS_INSTALLER_CERTIFICATE, KOMPOU_MACOS_INSTALLER_CERTIFICATE_PASSWORD (Developer ID Installer),
 # KOMPOU_NOTARY_KEY (App Store Connect API key, .p8 in base64), KOMPOU_NOTARY_KEY_ID, KOMPOU_NOTARY_ISSUER
@@ -64,7 +65,6 @@ permissions:
 jobs:
   windows:
     name: windows / build the packages
-    if: ${{ !inputs.only-signing }}
     runs-on: windows-latest
     steps:
       # The files of the packages are LF in every checkout (.gitattributes), so that Windows writes the bytes
@@ -96,22 +96,46 @@ jobs:
         run: cmake --preset x64
 
       - name: Build kompou and the unit tests
-        run: cmake --build build/x64 --config Release --target kompou kompou_unit_tests kompou_sign_tests -- -m
+        run: cmake --build build/x64 --config Release --target kompou ${{ !inputs.only-signing && 'kompou_unit_tests kompou_sign_tests' || '' }} -- -m
 
       - name: Test (unit, macos.*, signing of macOS packages)
+        if: ${{ !inputs.only-signing }}
         run: ctest --test-dir build/x64 -C Release -R "^(unit|macos\.|sign\.unit$|sign\.pkg-(dry-run|jsign|stage|unsigned-payload|e2e)$|sign\.dmg-dry-run$)" --output-on-failure
 
       - name: Build the packages
+        if: ${{ !inputs.only-signing }}
         shell: bash
         run: sh tests/macos/ci/build-pkgs.sh build/x64/src/Release/kompou.exe build/pkgs
 
       - uses: actions/upload-artifact@v7
+        if: ${{ !inputs.only-signing }}
         with:
           name: pkgs-windows
           path: build/pkgs/
 
+      # No secrets: the script of the job sign-windows, before it gets the Developer ID.
+      - name: Build the signed packages (throwaway certificates)
+        shell: bash
+        run: >
+          sh tests/macos/ci/sign-pkgs.sh build/x64/src/Release/kompou.exe
+          "$LOCALAPPDATA/kompou-test-tools/rcodesign/rcodesign.exe" build/signed
+
+      # For the job sign-windows. kompou takes the esbuild next to it.
+      - name: The programs of the job sign-windows
+        shell: bash
+        run: |
+          mkdir -p build/sign-tools
+          cp build/x64/src/Release/kompou.exe node_modules/@esbuild/win32-x64/esbuild.exe \
+            "$LOCALAPPDATA/kompou-test-tools/rcodesign/rcodesign.exe" build/sign-tools/
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: sign-tools-windows
+          path: build/sign-tools/
+
       # The other two kompou.exe of the releases. The x86 one runs here.
       - name: Build kompou (x86, ARM64)
+        if: ${{ !inputs.only-signing }}
         run: |
           cmake --preset x86 -DKOMPOU_BUILD_GUI=OFF
           if ($LASTEXITCODE -ne 0) { exit 1 }
@@ -124,19 +148,23 @@ jobs:
         shell: pwsh
 
       - name: Build the packages (x86)
+        if: ${{ !inputs.only-signing }}
         shell: bash
         run: sh tests/macos/ci/build-pkgs.sh build/x86/src/Release/kompou.exe build/pkgs-x86
 
       - uses: actions/upload-artifact@v7
+        if: ${{ !inputs.only-signing }}
         with:
           name: pkgs-windows-x86
           path: build/pkgs-x86/
 
       - name: Large packages (x86 against x64)
+        if: ${{ !inputs.only-signing }}
         shell: bash
         run: sh tests/macos/ci/large-pkgs.sh build/x86/src/Release/kompou.exe build/x64/src/Release/kompou.exe
 
       - uses: actions/upload-artifact@v7
+        if: ${{ !inputs.only-signing }}
         with:
           name: kompou-arm64
           path: build/arm64/src/Release/kompou.exe
@@ -145,6 +173,7 @@ jobs:
   # The job windows builds the program: this one only runs it.
   windows-arm64:
     name: windows / build the packages (ARM64)
+    if: ${{ !inputs.only-signing }}
     needs: windows
     runs-on: windows-11-arm
     steps:
@@ -421,6 +450,7 @@ jobs:
 
   macos:
     name: ${{ matrix.os }} / read and install the packages
+    if: ${{ !inputs.only-signing }}
     needs: [windows, linux]
     # The newest macOS of GitHub, and an older one on arm64 and on Intel.
     strategy:
@@ -512,14 +542,15 @@ jobs:
           if-no-files-found: ignore
 
   # The Developer ID and notarization. Only when started by hand from main, or with only-signing, and after an approval
-  # (the environment signing-macos, which holds the secrets). The jobs above do not wait for it. Both sign jobs need the
-  # same jobs, so that they wait for one approval.
+  # (the environment signing-macos, which holds the secrets). The jobs above do not wait for it. The three sign jobs need
+  # the same jobs, so that they wait for one approval.
   sign:
     name: sign / Developer ID
-    needs: [linux, macos-universal, macos, same-bytes]
+    needs: [windows, linux, macos-universal, macos, same-bytes]
     if: >-
-      ${{ !cancelled() && needs.linux.result == 'success' && needs.macos-universal.result == 'success' && (inputs.only-signing
-      || (github.ref == 'refs/heads/main' && needs.macos.result == 'success' && needs.same-bytes.result == 'success')) }}
+      ${{ !cancelled() && needs.windows.result == 'success' && needs.linux.result == 'success'
+      && needs.macos-universal.result == 'success' && (inputs.only-signing || (github.ref == 'refs/heads/main' && needs.macos.result == 'success'
+      && needs.same-bytes.result == 'success')) }}
     runs-on: ubuntu-24.04
     environment: signing-macos
     steps:
@@ -558,14 +589,61 @@ jobs:
           name: pkgs-developer-id
           path: build/signed/
 
+  # The same on Windows, with rcodesign.
+  sign-windows:
+    name: sign / Developer ID, on Windows
+    needs: [windows, linux, macos-universal, macos, same-bytes]
+    if: >-
+      ${{ !cancelled() && needs.windows.result == 'success' && needs.linux.result == 'success'
+      && needs.macos-universal.result == 'success' && (inputs.only-signing || (github.ref == 'refs/heads/main' && needs.macos.result == 'success'
+      && needs.same-bytes.result == 'success')) }}
+    runs-on: windows-latest
+    environment: signing-macos
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v7
+        with:
+          name: sign-tools-windows
+          path: build/sign-tools
+
+      # The only step of this job with the signing secrets.
+      - name: Build the signed packages (Developer ID, Windows)
+        shell: bash
+        env:
+          KOMPOU_MACOS_CERTIFICATE: ${{ secrets.KOMPOU_MACOS_CERTIFICATE }}
+          KOMPOU_MACOS_CERTIFICATE_PASSWORD: ${{ secrets.KOMPOU_MACOS_CERTIFICATE_PASSWORD }}
+          KOMPOU_MACOS_INSTALLER_CERTIFICATE: ${{ secrets.KOMPOU_MACOS_INSTALLER_CERTIFICATE }}
+          KOMPOU_MACOS_INSTALLER_CERTIFICATE_PASSWORD: ${{ secrets.KOMPOU_MACOS_INSTALLER_CERTIFICATE_PASSWORD }}
+          KOMPOU_NOTARY_KEY: ${{ secrets.KOMPOU_NOTARY_KEY }}
+          KOMPOU_NOTARY_KEY_ID: ${{ secrets.KOMPOU_NOTARY_KEY_ID }}
+          KOMPOU_NOTARY_ISSUER: ${{ secrets.KOMPOU_NOTARY_ISSUER }}
+        run: sh tests/macos/ci/sign-pkgs.sh build/sign-tools/kompou.exe "$PWD/build/sign-tools/rcodesign.exe" build/signed
+
+      # As in the job sign.
+      - name: Signed with the Developer ID
+        shell: bash
+        run: |
+          kind=$(cat build/signed/kind)
+          echo "$kind"
+          [ "$kind" != self-signed ] || { echo "::error::the environment signing-macos lacks KOMPOU_MACOS_CERTIFICATE or KOMPOU_MACOS_INSTALLER_CERTIFICATE"; exit 1; }
+          [ "$kind" = notarized ] || echo "::warning::not notarized: KOMPOU_NOTARY_KEY, KOMPOU_NOTARY_KEY_ID or KOMPOU_NOTARY_ISSUER is not set"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: pkgs-developer-id-windows
+          path: build/signed/
+
   # The same with Apple's tools: "signer": "apple". The runner is thrown away, with the keychains that sign-pkgs.sh
   # leaves. An Apple ID is enough to notarize here.
   sign-apple:
     name: sign / Developer ID, with Apple's tools
-    needs: [linux, macos-universal, macos, same-bytes]
+    needs: [windows, linux, macos-universal, macos, same-bytes]
     if: >-
-      ${{ !cancelled() && needs.linux.result == 'success' && needs.macos-universal.result == 'success' && (inputs.only-signing
-      || (github.ref == 'refs/heads/main' && needs.macos.result == 'success' && needs.same-bytes.result == 'success')) }}
+      ${{ !cancelled() && needs.windows.result == 'success' && needs.linux.result == 'success'
+      && needs.macos-universal.result == 'success' && (inputs.only-signing || (github.ref == 'refs/heads/main' && needs.macos.result == 'success'
+      && needs.same-bytes.result == 'success')) }}
     runs-on: macos-latest
     environment: signing-macos
     timeout-minutes: 120
@@ -607,15 +685,15 @@ jobs:
           path: build/signed/
 
   macos-signed:
-    name: ${{ matrix.os }} / the Developer ID signatures (${{ matrix.signer }})
-    needs: [sign, sign-apple]
-    # One of the two is enough to check its packages; without the status, the jobs that only-signing skips would skip this one.
-    if: ${{ !cancelled() && (needs.sign.result == 'success' || needs.sign-apple.result == 'success') }}
+    name: ${{ matrix.os }} / the Developer ID signatures (${{ matrix.packages }})
+    needs: [sign, sign-windows, sign-apple]
+    # One of the three is enough to check its packages; without the status, the jobs that only-signing skips would skip this one.
+    if: ${{ !cancelled() && (needs.sign.result == 'success' || needs.sign-windows.result == 'success' || needs.sign-apple.result == 'success') }}
     strategy:
       fail-fast: false
       matrix:
         os: [macos-latest, macos-15, macos-15-intel]
-        signer: [rcodesign, apple]
+        packages: [pkgs-developer-id, pkgs-developer-id-windows, pkgs-developer-id-apple]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
@@ -623,7 +701,7 @@ jobs:
 
       - uses: actions/download-artifact@v7
         with:
-          name: ${{ matrix.signer == 'apple' && 'pkgs-developer-id-apple' || 'pkgs-developer-id' }}
+          name: ${{ matrix.packages }}
           path: pkgs/signed
 
       - name: The signatures
@@ -639,6 +717,6 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: failure() || cancelled()
         with:
-          name: macos-signed-install-log-${{ matrix.os }}-${{ matrix.signer }}
+          name: macos-signed-install-log-${{ matrix.os }}-${{ matrix.packages }}
           path: logs/
           if-no-files-found: ignore

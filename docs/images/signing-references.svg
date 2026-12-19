@@ -134,7 +134,7 @@
   <text class="s" x="694" y="546">  reads KOMPOU_NOTARY_PASSWORD</text>
   <text class="s" x="694" y="574">notarizes with the API key (_KEY*, _ISSUER) or the Apple ID</text>
   <rect class="ma" x="680" y="660" width="390" height="100" rx="10"/>
-  <text class="n" x="694" y="684">macos-pkg.yml<tspan class="s" dx="10" font-weight="400">jobs sign, sign-apple</tspan></text>
+  <text class="n" x="694" y="684">macos-pkg.yml<tspan class="s" dx="10" font-weight="400">jobs sign, sign-windows, sign-apple</tspan></text>
   <text class="b" x="694" y="708">Build the signed packages (Developer ID)</text>
   <text class="s" x="694" y="724">  reads the five of both and its own two names</text>
   <text class="s" x="694" y="742">  sign-apple also reads the Apple ID (three names)</text>
