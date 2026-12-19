@@ -30,7 +30,7 @@ which checks must not run on a Mac that is in use.
 | [9](#9-licenses-and-the-sbom) | Licenses and the SBOM | build | read |
 | [10](#10-the-promises) | The promises | texts | read |
 | [13](#13-texts-of-the-programs-that-say-experimental) | Texts of the programs that say experimental | texts | read |
-| [14](#14-a-real-product) | A real product | check | not checked |
+| [14](#14-a-real-product) | A real product | check | measured, not signed |
 | [15](#15-the-signer-apple-with-a-developer-id) | The signer `apple` with a Developer ID | check | not checked |
 | [16](#16-notarized-packages-on-older-macos-and-on-intel) | Notarized packages on older macOS and on Intel | check | not checked |
 | [18](#18-kompou-gui) | kompou-gui | texts | read |
@@ -97,12 +97,21 @@ change with the others that say experimental, after [14](#14-a-real-product):
 
 ### 14. A real product
 
-Only the products of the tests were packaged so far. Take one real product through its life: package it, sign and notarize it, install
-it on a Mac with an earlier release (also one whose `.pkg` was made with another tool), upgrade, clear a feature, and uninstall.
-Download the `.dmg` with a browser, so that Gatekeeper checks it as for a customer. Write down what was unclear in the definition or in the
-documentation: that is the last chance to change names.
+The product is an audio plug-in of the owner. It is confidential: do not name or describe it here, in commits or in issues. An earlier release was
+packaged by a build of Kompou 1.1.0 with the targets, and none was distributed with a `.pkg` of another tool. On 2026-12-19, in a VM with macOS 26.6.2, with ad hoc signatures:
 
-This needs a product from its owner. Use a VM or a Mac kept for tests.
+- its definition builds unchanged, without a warning;
+- a newer release, packaged by the present Kompou with files added and removed for the test, upgrades it: the files are exactly those of the new one, the
+  signatures of the bundles hold, and `auval` validates the Audio Unit before and after;
+- the Audio Unit is removed when it is cleared, and an upgrade does not bring it back;
+- the uninstaller of the `.dmg` removes the product, also the release that Kompou 1.1.0 packaged, and keeps the user's presets and the plug-in of another product.
+
+A package of Kompou 1.1.0 installs over a newer release: the refusal of older packages came later, and cannot be added to a package that exists.
+
+`auval` finds an Audio Unit only in the session of the screen, not over SSH: `sudo launchctl asuser <uid> sudo -u <user> auval ...`.
+
+Left: sign and notarize it, download the `.dmg` with a browser, so that Gatekeeper checks it as for a customer, and look at the Finder window and the
+pages of Installer. Write down what was unclear: that is the last chance to change names.
 
 ### 15. The signer `apple` with a Developer ID
 
