@@ -18,16 +18,15 @@ which checks must not run on a Mac that is in use.
 
 ## Order
 
-1. Run macos-pkg.yml again for 7.
-2. Check 14 to 16. 14 can still change a name or a default, and v1.3.0 waits for it, so start it early.
+1. Run macos-pkg.yml with `only-signing` for 15 and 16.
+2. Check 14. 14 can still change a name or a default, and v1.3.0 waits for it, so start it early.
 3. Do 10, 13 and 18 to 20 last, together: the texts that say experimental.
 
 ## Summary
 
 | # | Issue | Kind | Known |
 | - | ----- | ---- | ----- |
-| [7](#7-release-builds-that-never-had-the-targets) | Release builds that never had the targets | build | measured |
-| [9](#9-licenses-and-the-sbom) | Licenses and the SBOM | build | read |
+| [9](#9-licenses-and-the-sbom) | Licenses and the SBOM | build | Linux and macOS checked, Windows not |
 | [10](#10-the-promises) | The promises | texts | read |
 | [13](#13-texts-of-the-programs-that-say-experimental) | Texts of the programs that say experimental | texts | read |
 | [14](#14-a-real-product) | A real product | check | measured, not signed |
@@ -36,6 +35,12 @@ which checks must not run on a Mac that is in use.
 | [18](#18-kompou-gui) | kompou-gui | texts | read |
 | [19](#19-the-documentation) | The documentation | docs | read |
 | [20](#20-delete-this-file) | Delete this file | docs | |
+
+## Checked
+
+On 2026-12-19, macos-pkg.yml passed on `bad0e24`. The `kompou` of every release build (Windows x64, x86 and ARM64, Linux x64 and arm64 with
+glibc and with musl, both halves of the universal one for macOS) wrote the same bytes. So did the x86 and the x64 `kompou.exe` for a `.pkg` and a
+`.dmg` with a file of more than 4 GiB and a `.pkg` with 100,000 files. porting.yml passed on `e1a4c34`, with `macos`.
 
 ## Decided
 
@@ -58,19 +63,10 @@ On 2026-12-19:
 
 ## Builds and releases
 
-### 7. Release builds that never had the targets
-
-Done: on 2026-12-19, macos-pkg.yml passed on `e1a4c34` with the `kompou` of every release build: Windows x64, x86 and ARM64, Linux x64 and arm64
-with glibc and with musl, and both halves of the universal one for macOS wrote the same bytes (34 files). porting.yml passed too, with `macos`.
-
-Left: the x86 `kompou.exe` is a 32-bit process, and these packages are small. `tests/macos/ci/large-pkgs.sh` builds one with a file of more than 4 GiB and
-one with 100,000 files, with the x86 and the x64 `kompou.exe`. It passed on macOS (arm64 against x86_64). On Windows it runs in macos-pkg.yml and has not
-run yet.
-
 ### 9. Licenses and the SBOM
 
 The packages for macOS and Linux have the licenses of miniz and of the Unicode data, and both in the SBOM: looked at for macOS, and checked by
-`check-static.sh` for Linux (in the next run of macos-pkg.yml). Look into one zip for Windows: `licenses\miniz.txt`, `licenses\Unicode.txt`, and `miniz` and
+`check-static.sh` for Linux (macos-pkg.yml on `bad0e24`, x64 and arm64). Look into one zip for Windows: `licenses\miniz.txt`, `licenses\Unicode.txt`, and `miniz` and
 `Unicode Character Database` in `sbom.spdx.json`. `tools/package-release.ps1` has not run with the targets.
 
 ## Promises
