@@ -18,24 +18,21 @@ which checks must not run on a Mac that is in use.
 
 ## Order
 
-1. Run the workflows ([17](#17-the-workflows-on-the-code-of-v120)), which also answers 7 and 9. Do 10 to 13.
-2. Check 14 to 16 with those builds. 14 can still change a name or a default, and v1.3.0 waits for it, so start it early.
-3. Do 18 to 20 last.
+1. Run macos-pkg.yml again for 7.
+2. Check 14 to 16. 14 can still change a name or a default, and v1.3.0 waits for it, so start it early.
+3. Do 10, 13 and 18 to 20 last, together: the texts that say experimental.
 
 ## Summary
 
 | # | Issue | Kind | Known |
 | - | ----- | ---- | ----- |
-| [7](#7-release-builds-that-never-had-the-targets) | Release builds that never had the targets | build | not checked |
+| [7](#7-release-builds-that-never-had-the-targets) | Release builds that never had the targets | build | measured |
 | [9](#9-licenses-and-the-sbom) | Licenses and the SBOM | build | read |
-| [10](#10-the-promises-and-tests-that-hold-them) | The promises, and tests that hold them | promise | read |
-| [11](#11-upgrades-between-packages-of-different-kompou-versions) | Upgrades between packages of different Kompou versions | tests | not checked |
-| [12](#12-the-diagnostics) | The diagnostics | promise | read |
+| [10](#10-the-promises) | The promises | texts | read |
 | [13](#13-texts-of-the-programs-that-say-experimental) | Texts of the programs that say experimental | texts | read |
 | [14](#14-a-real-product) | A real product | check | not checked |
 | [15](#15-the-signer-apple-with-a-developer-id) | The signer `apple` with a Developer ID | check | not checked |
 | [16](#16-notarized-packages-on-older-macos-and-on-intel) | Notarized packages on older macOS and on Intel | check | not checked |
-| [17](#17-the-workflows-on-the-code-of-v120) | The workflows on the code of v1.2.0 | check | not checked |
 | [18](#18-kompou-gui) | kompou-gui | texts | read |
 | [19](#19-the-documentation) | The documentation | docs | read |
 | [20](#20-delete-this-file) | Delete this file | docs | |
@@ -54,6 +51,8 @@ On 2026-12-19:
   a `window` or `iconSize` out of range, and a version that is not numbers (`KOMPOU1716`).
 - What an upgrade does by default stays too: an older package is refused, and a feature that the user clears is removed. The uninstaller
   is written unless `uninstaller: false`.
+- Upgrades between versions of Kompou: v1.2.0, built with the option, and `e1a4c34` write the same `.pkg` files and uninstallers (32 files), so the
+  checks of upgrades and uninstallers hold for both. [macos.md](macos.md#working-on-the-macos-targets) says how to check it after a change.
 - The targets stay an option of the build: `KOMPOU_MACOS_TARGETS`, `ON` by default and in the releases
   ([macos.md](macos.md#a-kompou-without-the-macos-targets)).
 
@@ -61,44 +60,31 @@ On 2026-12-19:
 
 ### 7. Release builds that never had the targets
 
-Windows x86 and ARM64, and the static Linux builds with musl, were never built with the targets. macos-pkg.yml now makes the test packages with
-the `kompou` of every release build and compares them (the job `same-bytes`). Not run yet, see [17](#17-the-workflows-on-the-code-of-v120).
+Done: on 2026-12-19, macos-pkg.yml passed on `e1a4c34` with the `kompou` of every release build: Windows x64, x86 and ARM64, Linux x64 and arm64
+with glibc and with musl, and both halves of the universal one for macOS wrote the same bytes (34 files). porting.yml passed too, with `macos`.
 
-The test packages are small. The x86 `kompou.exe` is a 32-bit process: build a package with a file of more than 4 GiB and one with very many files
-with it too, as was done with the 64-bit builds. No workflow does that.
-
-The macOS half is done: on 2026-12-19 both halves of the universal program wrote the same bytes (34 files) on a Mac with Apple silicon.
+Left: the x86 `kompou.exe` is a 32-bit process, and these packages are small. `tests/macos/ci/large-pkgs.sh` builds one with a file of more than 4 GiB and
+one with 100,000 files, with the x86 and the x64 `kompou.exe`. It passed on macOS (arm64 against x86_64). On Windows it runs in macos-pkg.yml and has not
+run yet.
 
 ### 9. Licenses and the SBOM
 
-The macOS package is checked: it has the licenses of miniz and of the Unicode data, and both in the SBOM. Look into one package of Windows
-and one of Linux: `licenses/miniz.txt`, `licenses/Unicode.txt`, and `miniz` and `Unicode Character Database` in `sbom.spdx.json`. The packages of
-Linux are made by the same script as those of macOS, the zips for Windows by `tools/package-release.ps1`, which has not run with the targets.
+The packages for macOS and Linux have the licenses of miniz and of the Unicode data, and both in the SBOM: looked at for macOS, and checked by
+`check-static.sh` for Linux (in the next run of macos-pkg.yml). Look into one zip for Windows: `licenses\miniz.txt`, `licenses\Unicode.txt`, and `miniz` and
+`Unicode Character Database` in `sbom.spdx.json`. `tools/package-release.ps1` has not run with the targets.
 
 ## Promises
 
-### 10. The promises, and tests that hold them
+### 10. The promises
 
-- [compatibility.md](compatibility.md): move what was [decided](#decided) from "Experimental" to the table of promises. Add the package ids there, as derived GUIDs are
-  for `.msi`: an upgrade finds the old release only by them.
-- A unit test that fixes the ids of the packages, as `derived_guids_are_frozen` does for GUIDs. Today some tests compare single ids.
-- Remove `@experimental` in `types/msi.d.ts`. `api.surface` covers the
-  declarations already: it ignores comments, so it did not treat them as experimental.
+The tests are there: `mac_package_ids_are_frozen` for the ids, `api.surface` for the declarations, `diagnostics.coverage` for the codes. The texts
+change with the others that say experimental, after [14](#14-a-real-product):
 
-### 11. Upgrades between packages of different Kompou versions
-
-The upgrade tests build both releases of a product with the same kompou. The promise is about two versions of Kompou: a package of 1.3.x has to
-upgrade one of an earlier 1.x, and the uninstaller of one has to remove what the other installed.
-
-Proposal: keep the package that v1.3.0 makes of `tests/macos/previous.ts` as a test file after the release, and have
-`install-check.sh` upgrade it. Before the release, do it once by hand with a package of v1.2.0 built with the option (`KOMPOU_EXPERIMENTAL_MACOS` there).
-
-### 12. The diagnostics
-
-[diagnostics.md](diagnostics.md#stability): `KOMPOU1700`–`1799`, `KOMPOU4100`–`4199`, `KOMPOU0422` and `KOMPOU0423` become stable. A warning cannot
-become an error in 1.x afterwards, so look at the warnings first: `KOMPOU0423`, `KOMPOU1713`, `KOMPOU1715` and `KOMPOU4107`.
-
-The row of `KOMPOU1706` still names `macos.pkg.uninstaller` with the scope `perUserOrMachine`, which works now.
+- [compatibility.md](compatibility.md): move what was [decided](#decided) from "Experimental" to the table of promises. Add the ids of the packages and of the
+  features' choices there, as derived GUIDs are for `.msi`.
+- [diagnostics.md](diagnostics.md#stability): the codes of macOS packages become stable. The warnings stay warnings (`KOMPOU0423`, `KOMPOU1713`, `KOMPOU1715`,
+  `KOMPOU4107`): each is about something that can be intended, an unsigned test package for one.
+- Remove `@experimental` in `types/msi.d.ts`.
 
 ### 13. Texts of the programs that say experimental
 
@@ -132,16 +118,6 @@ The job `macos-signed` of macos-pkg.yml runs on `macos-latest` only. The package
 (arm64 and Intel) too, the notarized ones were not.
 
 Proposal: the same matrix as the job `macos`. The artifact `pkgs-developer-id` of a run can also be checked in a Tart VM with macOS 13.
-
-### 17. The workflows on the code of v1.2.0
-
-macos-pkg.yml last passed on `ab6feb0`. Since then two changes reached the code that reads definitions: exceptions of host functions
-(`c87cd5a`) and definitions with very many components (`00b3b80`). The release workflows of v1.2.0 do not build the macOS targets.
-
-Run macos-pkg.yml, and porting.yml with `macos`. macos-pkg.yml has new jobs since 2026-12-19, for the builds of
-[7](#7-release-builds-that-never-had-the-targets), and the release workflows and `build-all.ps1` changed too: `bsdtar` is there for the tests of Linux
-(a strict build of `porting/` stops without it), and `build-all.ps1` and `check-static.sh` build a `.pkg` and a `.dmg`. Only the parts for macOS
-were run so far.
 
 ## Texts
 

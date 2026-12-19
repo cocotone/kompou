@@ -3,7 +3,8 @@
 # linux-musl and release-linux.yml's linux jobs run it on the runner's Ubuntu, outside Docker): its kompou is stripped
 # (package.mjs) and asks for no program interpreter and no shared library, prints its version, and builds
 # examples/hello with the esbuild next to it, in a folder with no node_modules above it, then dumps the package. It also
-# builds the .pkg and the .dmg of examples/audio-plugin, the folder next to examples/hello.
+# builds the .pkg and the .dmg of examples/audio-plugin, the folder next to examples/hello, and the package must have the
+# licenses of what the macOS targets add, and name it in its SBOM.
 #
 #   sh porting/linux/common/check-static.sh <the package's bin/> <the package's examples/hello/>
 set -eu
@@ -54,6 +55,15 @@ cabinet = tables["Media"]["rows"][0]["Cabinet"]
 if len(files) != 1 or not cabinet.startswith("#"):
     sys.exit("check-static: unexpected tables (File rows %d, Media.Cabinet %r)" % (len(files), cabinet))
 print("hello.msi: %d file, cabinet %s" % (len(files), cabinet))
+EOF
+
+python3 -I - "$bin/.." <<'EOF'
+import json, os, sys
+names = [p["name"] for p in json.load(open(os.path.join(sys.argv[1], "sbom.spdx.json"), encoding="utf-8"))["packages"]]
+for license, name in (("miniz.txt", "miniz"), ("Unicode.txt", "Unicode Character Database")):
+    if name not in names or not os.path.getsize(os.path.join(sys.argv[1], "licenses", license)):
+        sys.exit("check-static: %s is not in the SBOM, or has no license text" % name)
+print("SBOM: %d packages, with miniz and the Unicode data" % len(names))
 EOF
 
 # The macOS targets. What is in the packages is compared with the other builds by macos-pkg.yml.

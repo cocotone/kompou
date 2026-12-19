@@ -8,7 +8,8 @@ name: macOS packages
 # - windows: kompou.exe (x64) builds the packages of tests/macos/ci/build-pkgs.sh and runs the unit, macos.*
 #   and sign.* tests of macOS packages (bsdtar of Windows reads the packages back; sign.pkg-e2e signs one with
 #   rcodesign and throwaway certificates). It also builds the x86 kompou.exe, which builds the packages here (a 32-bit
-#   process), and the ARM64 one.
+#   process), and the ARM64 one. The x86 and x64 ones also build packages with a file of more than 4 GiB and with
+#   100,000 files, which must be the same (tests/macos/ci/large-pkgs.sh).
 # - windows-arm64, linux-arm64, linux-musl, macos-universal: the packages again with the kompou of the other release
 #   builds: Windows ARM64, Linux arm64, the static programs of the Linux packages (musl, x64 and arm64) and both
 #   halves of the universal one for macOS.
@@ -119,6 +120,10 @@ jobs:
         with:
           name: pkgs-windows-x86
           path: build/pkgs-x86/
+
+      - name: Large packages (x86 against x64)
+        shell: bash
+        run: sh tests/macos/ci/large-pkgs.sh build/x86/src/Release/kompou.exe build/x64/src/Release/kompou.exe
 
       - uses: actions/upload-artifact@v7
         with:

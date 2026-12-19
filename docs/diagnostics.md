@@ -429,7 +429,7 @@ keep their codes there: `KOMPOU1011` (a macOS folder is redefined), `KOMPOU1013`
 | `KOMPOU1703` | error | a path of `macos.pkg.installLocations` is not an absolute macOS path |
 | `KOMPOU1704` | error | a folder of Windows (`ProgramFiles64Folder`, …) is used where a macOS folder is needed |
 | `KOMPOU1705` | error | a Windows-only declaration (registry values, services, custom actions, conditions, …) |
-| `KOMPOU1706` | error | a declaration that the macOS targets do not support yet (`duplicateFiles`, `configurableDirectory`, `macos.pkg.uninstaller` with the scope `perUserOrMachine`) |
+| `KOMPOU1706` | error | a declaration that the macOS targets do not support yet (`duplicateFiles`, `configurableDirectory`) |
 | `KOMPOU1707` | error | `macos.pkg.minimumSystemVersion` is not a macOS version |
 | `KOMPOU1708` | error | a folder of the whole computer (`MacLaunchDaemonsFolder`, `MacUsrLocalBinFolder`) in a per-user package |
 | `KOMPOU1709` | error | a file of `macos.pkg` or `macos.dmg` (a page, a picture, a script) was not found |

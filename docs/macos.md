@@ -555,7 +555,9 @@ plug-in in three formats, a package for one user, two releases of five products,
 
 - The `kompou` of every release build makes them, and the disk images of two of them: Windows x64, x86 and ARM64, Linux x64 and
   arm64, each with glibc and with musl, and macOS arm64 and x86_64. All must be the same bytes
-  ([tests/macos/ci/compare-pkgs.sh](../tests/macos/ci/compare-pkgs.sh)).
+  ([tests/macos/ci/compare-pkgs.sh](../tests/macos/ci/compare-pkgs.sh)). The x86 and the x64 `kompou.exe` also build
+  packages with a file of more than 4 GiB and with 100,000 files
+  ([tests/macos/ci/large-pkgs.sh](../tests/macos/ci/large-pkgs.sh)).
 - On Linux, [tests/macos/pkg-reader](../tests/macos/pkg-reader/src/main.rs) reads the Distribution,
   each PackageInfo and Payload with the Rust crate `apple-flat-package`, and the `lsbom` of
   stuckliste lists each Bom, which must name what its Payload holds. stuckliste is GPL-3.0: the
@@ -602,7 +604,7 @@ The checks on macOS passed on macOS 26.6 and 13.7 on arm64, with the command `in
 Installer were looked at too: the destination (the computer or the home folder), the check boxes of an upgrade in the home folder,
 a feature that is cleared, and an older package that is refused. Packages with files of more than 4 GiB, and one with 300,000 files,
 were installed there as well. The workflow runs the checks on the newest macOS of GitHub, and on macOS 15 on arm64 and on Intel; they passed on
-all three on 2026-12-17. macOS 14 was not checked, nor anything older than 13.
+all three on 2026-12-19. macOS 14 was not checked, nor anything older than 13.
 
 The packages signed with Developer ID certificates and notarized by Apple passed on 2026-12-17, on the newest macOS of GitHub only:
 the plug-in package, its uninstaller, its disk image, and the bundle with a framework and symbolic links. Gatekeeper accepted them
@@ -634,6 +636,10 @@ deleted afterwards, as `tests/macos/local/run.sh` does. Builds and `ctest` insta
 What is easy to get wrong:
 
 - The same definition must give the same bytes on Windows, macOS and Linux.
+- A package has to upgrade one that an earlier 1.x of Kompou built, and the uninstaller of one has to remove what the other
+  installed. Both find it by the ids of the packages (unit test `mac_package_ids_are_frozen`). The checks build both releases with
+  one `kompou`. After a change of `Lower.cpp`, `Distribution.cpp` or `Uninstaller.cpp`, run `build-pkgs.sh` with the last release
+  too, and `install-check.sh` and `uninstall-check.sh` on a folder with its `*-1.0.pkg` and the new `*-1.1.pkg`.
 - The installer makes JavaScript names of choice ids. `.`, `-` and `_` are the same there, and most other characters (`:` for one)
   break the script; `$` works.
 - `packageUpgradeAction` knows the receipts of the computer only. For the home folder the script looks for the `.bom`.

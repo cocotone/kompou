@@ -1494,6 +1494,45 @@ TEST(pkg_uninstaller) {
     CHECK(pkg::uninstaller(p, product).packages.empty());
 }
 
+// An upgrade and the uninstaller find what is installed by these ids, and others use the choices of the features with
+// `installer -applyChoiceChangesXML`: they stay in 1.x (docs/macos.md#the-ids-of-the-choices).
+TEST(mac_package_ids_are_frozen) {
+    ir::Package p;
+    Diagnostics d;
+    CHECK(ir::packageFromJson(R"({
+      "product": { "name": "Unit", "manufacturer": "Kompou tests", "version": "2.0.0", "upgradeCode": "{2FA96AF0-60F3-47A9-9B86-62996CE2215B}" },
+      "directories": { "D": { "parent": "MacApplicationSupportFolder", "name": "Unit" } },
+      "features": { "Main": {}, "Sub_Part.One": { "parent": "Main" }, "VST3": {} },
+      "components": { "M": { "directory": "D", "feature": "Main", "file": "hello.txt" },
+                      "S": { "directory": "D", "feature": "Sub_Part.One", "files": [{ "source": "hello.txt", "name": "s.txt" }] },
+                      "V": { "directory": "D", "feature": "VST3", "files": [{ "source": "hello.txt", "name": "v.txt" }] } },
+      "macos": { "pkg": { "identifier": "com.Example.unit-x", "preinstall": "hello.txt", "postinstall": "hello.txt",
+                          "previousFeatures": { "Old": ["VST3"] } } } })",
+                              fixtures(), p, d));
+    pkg::Layout layout;
+    CHECK(pkg::check(p, "pkg", layout, d));
+    auto product = pkg::lower(p, layout, d);
+    CHECK_EQ(product.identifier, std::string("com.Example.unit-x"));
+    std::vector<std::string> receipts, scripts, choices;  // a package without files leaves no receipt
+    for (auto& c : product.packages) (c.payload.empty() ? scripts : receipts).push_back(c.identifier);
+    CHECK((receipts == std::vector<std::string>{"com.Example.unit-x.main", "com.Example.unit-x.sub_part.one", "com.Example.unit-x.vst3"}));
+    for (auto id : {"com.Example.unit-x.preinstall", "com.Example.unit-x.postinstall"}) CHECK(std::count(scripts.begin(), scripts.end(), id) == 1);
+    std::function<void(const std::vector<pkg::Choice>&)> collect = [&](const std::vector<pkg::Choice>& level) {
+        for (auto& c : level) {
+            if (c.id.find('$') == std::string::npos) choices.push_back(c.id);  // those with a "$" may change
+            collect(c.children);
+        }
+    };
+    collect(product.choices);
+    for (auto& id : receipts) CHECK(std::count(choices.begin(), choices.end(), id) == 1);
+    auto u = pkg::uninstaller(p, product);
+    CHECK_EQ(u.packages.size(), size_t(1));
+    if (u.packages.empty()) return;
+    CHECK_EQ(u.packages[0].identifier, std::string("com.Example.unit-x.uninstaller"));
+    CHECK(u.packages[0].postinstallData.find("\nids='com.Example.unit-x.main\ncom.Example.unit-x.sub_part.one\ncom.Example.unit-x.vst3\n"
+                                             "com.Example.unit-x.old'\n") != std::string::npos);
+}
+
 TEST(pkg_previous_features) {
     ir::Package p;
     Diagnostics d;
