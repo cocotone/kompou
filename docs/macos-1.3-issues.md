@@ -118,15 +118,15 @@ pages of Installer. Write down what was unclear: that is the last chance to chan
 `"signer": "apple"` was never run with certificates: `productsign`, `notarytool` with an API key and with a `keychainProfile`, and
 `stapler`. It needs a Mac whose keychain has the Developer ID certificates. Check the result with `tests/macos/ci/signature-check.sh`, in a VM.
 
-Either once by hand, or as a job of macos-pkg.yml in the environment `signing-macos`. The result goes into the table of
+The job `sign-apple` of macos-pkg.yml does it, in the environment `signing-macos` (with the input `only-signing`, without the other
+checks). It has not run yet. With throwaway certificates, `codesign` and `productsign` were checked in a VM. The result goes into the table of
 [signing-agents.md](signing-agents.md), which lists how each tool is tested.
 
 ### 16. Notarized packages on older macOS and on Intel
 
-The job `macos-signed` of macos-pkg.yml runs on `macos-latest` only. The packages with self-signed certificates were checked on macOS 15
-(arm64 and Intel) too, the notarized ones were not.
-
-Proposal: the same matrix as the job `macos`. The artifact `pkgs-developer-id` of a run can also be checked in a Tart VM with macOS 13.
+The packages with self-signed certificates were checked on macOS 15 (arm64 and Intel) too, the notarized ones were not. The job
+`macos-signed` of macos-pkg.yml now has the same matrix as the job `macos`, for the packages of both signers. It has not run yet. The
+artifact `pkgs-developer-id` of a run can also be checked in a Tart VM with macOS 13.
 
 ## Texts
 

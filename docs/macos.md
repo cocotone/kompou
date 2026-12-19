@@ -591,9 +591,12 @@ helpers and an app inside ad hoc with Apple's `codesign`, which then verifies wh
 ([tests/macos/SignApple.cmake](../tests/macos/SignApple.cmake)). In the workflow, Linux builds the plug-in package and
 a bundle with a framework signed ([tests/macos/ci/sign-pkgs.sh](../tests/macos/ci/sign-pkgs.sh)) with self-signed
 certificates, and ad hoc, and a signed disk image of the plug-in package. Started from main, the workflow then waits for an approval and signs them again
-with the Developer ID certificates of the environment `signing-macos`, notarized when the App Store Connect API key is there too
-(`KOMPOU_NOTARY_KEY`, `KOMPOU_NOTARY_KEY_ID` and `KOMPOU_NOTARY_ISSUER`; rcodesign does not take an Apple ID). Without the key the
-job passes with a warning, and nothing is notarized.
+with the Developer ID certificates of the environment `signing-macos`: on Linux with rcodesign, and on macOS with Apple's tools
+(`"signer": "apple"`). rcodesign notarizes when the App Store Connect API key is there too (`KOMPOU_NOTARY_KEY`,
+`KOMPOU_NOTARY_KEY_ID` and `KOMPOU_NOTARY_ISSUER`); it does not take an Apple ID. Apple's tools take the key or the Apple ID
+(`KOMPOU_NOTARY_APPLE_ID`, `KOMPOU_NOTARY_TEAM_ID` and `KOMPOU_NOTARY_PASSWORD`). Without them the job passes with a warning, and
+its packages are not notarized. With the input `only-signing` the workflow does only this part, on any branch that the environment
+allows ([releasing.md](releasing.md#the-signing-environments)).
 On macOS, `pkgutil --check-signature` and `spctl` check the `.pkg` (Gatekeeper accepts only a notarized one), and
 `codesign` checks the bundles that `installer` installs: the hardened runtime, and the certificate or the ad hoc
 signature, and the framework inside a bundle. The uninstaller is checked like the `.pkg`, and has to remove those

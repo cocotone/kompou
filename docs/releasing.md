@@ -139,7 +139,7 @@ names the missing secret or variable. Both Windows sets at once is an error too.
 | ----------- | ----------------- | ----- |
 | `signing-windows` | `build` of release-windows.yml (waits before the build) | `KOMPOU_AZURE_*` secrets and variables, or `KOMPOU_WINDOWS_*` |
 | `signing-macos` | `macos` of release-macos.yml (waits before the build, after `cahosts`) | `KOMPOU_MACOS_*`, `KOMPOU_NOTARY_*` |
-| | `sign` of macos-pkg.yml, a test of the macOS packages (waits after the checks; only when started from main) | also `KOMPOU_MACOS_INSTALLER_CERTIFICATE` and its `_PASSWORD`, the "Developer ID Installer" certificate |
+| | `sign` and `sign-apple` of macos-pkg.yml, a test of the macOS packages (wait after the checks when started from main, or after the builds with the input `only-signing`) | also `KOMPOU_MACOS_INSTALLER_CERTIFICATE` and its `_PASSWORD`, the "Developer ID Installer" certificate |
 | `signing-linux` | `sign` of release-linux.yml (waits after the tests) | `KOMPOU_GPG_*` |
 
 ![Which job reads which secret and variable: the three signing environments, the repository variable, and the jobs and steps that read them](images/signing-references.svg)
@@ -150,7 +150,8 @@ environment that a workflow names and that does not exist, without any protectio
 - **Required reviewers:** who may approve. One approval is enough. On the Free, Pro and Team plans,
   required reviewers are available for public repositories only.
 - **Deployment branches:** *Selected branches and tags*, with the branch `main` only. The workflows
-  start from main, also for a tag.
+  start from main, also for a tag. To sign the test packages of another branch (macos-pkg.yml with `only-signing`), add
+  that branch for the run and remove it afterwards: the run executes the code of the branch next to the secrets.
 - **Allow administrators to bypass configured protection rules:** off.
 
 Keep the signing secrets in the environments only. A repository secret of the same name is given to a
