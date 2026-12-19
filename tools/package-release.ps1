@@ -3,7 +3,7 @@
 #   <Out>\kompou-<version>-win-<arch>.zip  one per -Arch (x64, x86, arm64): kompou.exe, kompou-gui.exe,
 #                                         esbuild.exe, msi.d.ts, LICENSE, README.md, docs\, examples\,
 #                                         practices\, extras\, licenses\, sbom.spdx.json (tools\make-sbom.mjs)
-#   <Out>\SHA256SUMS.txt                  every zip
+#   <Out>\SHA256SUMS.txt                  every zip (LF line ends, for shasum -c and sha256sum -c)
 #
 #   powershell -File tools\package-release.ps1 [-Version x.y.z] [-Arch x64,x86,arm64] [-BuildDir build] [-Out dist]
 #                                              [-SignedDir <dir>]
@@ -153,12 +153,14 @@ foreach ($a in $Arch) {
   $zipNames += $zipName
 }
 
-# Checksums
+# Checksums. Set-Content would end the lines in CR LF: shasum -c on macOS takes the CR as part of the
+# file name and finds no zip.
 Push-Location $Out
 try {
-  $zipNames | ForEach-Object {
-    "$((Get-FileHash $_ -Algorithm SHA256).Hash.ToLower())  $_"
-  } | Set-Content -Encoding ascii SHA256SUMS.txt
+  $lines = $zipNames | ForEach-Object { "$((Get-FileHash $_ -Algorithm SHA256).Hash.ToLower())  $_" }
+  # The full path: .NET does not follow Push-Location.
+  [System.IO.File]::WriteAllText((Join-Path (Get-Location).ProviderPath "SHA256SUMS.txt"),
+    ($lines -join "`n") + "`n", [System.Text.Encoding]::ASCII)
   Get-Content SHA256SUMS.txt
 } finally {
   Pop-Location

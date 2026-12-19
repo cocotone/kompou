@@ -265,11 +265,14 @@ try {
   if (failed) fail(`${failed} problem(s) with the signatures`);
 }
 
-// SHA256SUMS.txt lists the files and their hashes are right.
+// SHA256SUMS.txt lists the files, their hashes are right, and its lines end in LF (shasum -c on macOS takes a CR as part
+// of the file name).
 function checkSums(ctx, dir) {
   const sums = join(dir, "SHA256SUMS.txt");
   if (!exists(sums)) fail(`${relative(ctx.repo, sums)} not found: run the package step`);
-  for (const line of readFileSync(sums, "utf8").split(/\r?\n/).filter(Boolean)) {
+  const text = readFileSync(sums, "utf8");
+  if (text.includes("\r") || !text.endsWith("\n")) fail("SHA256SUMS.txt: the lines must end in LF: run the package step again");
+  for (const line of text.split("\n").filter(Boolean)) {
     const [hash, name] = line.split(/\s+\*?/);
     if (!exists(join(dir, name)) || sha256(join(dir, name)) !== hash) fail(`SHA256SUMS.txt: ${name} does not match`);
   }

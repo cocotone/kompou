@@ -110,6 +110,15 @@ jobs:
         shell: pwsh
         run: ./tools/package-release.ps1 -Arch x64,x86,arm64 -Out dist
 
+      # shasum -c on macOS takes a CR as part of the file name. Read as bytes: Get-Content hides the line ends.
+      - name: SHA256SUMS.txt is ASCII with LF line ends and lists the three zips
+        shell: pwsh
+        run: |
+          $text = [Text.Encoding]::Latin1.GetString([IO.File]::ReadAllBytes("$PWD/dist/SHA256SUMS.txt"))
+          if ($text -cnotmatch '\A([0-9a-f]{64}  kompou-[0-9.]+-win-(x64|x86|arm64)\.zip\n){3}\z') {
+            throw "unexpected SHA256SUMS.txt: $($text | ConvertTo-Json)"
+          }
+
       - name: Upload the release zips
         uses: actions/upload-artifact@v7
         with:
