@@ -1416,11 +1416,28 @@ void test_rcodesign_arguments() {
         ctx.kind = Kind::Bundle;
         CHECK(s->sign({b.u8string()}, ctx, d));
         auto& nested = rec.calls[1].args;
-        for (auto flags : {"runtime", "Contents/Helpers/tool:runtime", "Contents/Frameworks/Fx.framework/Versions/A:runtime"}) {
-            auto at = std::find(nested.begin(), nested.end(), std::string(flags));
+        // With the separator of the system, as rcodesign compares them.
+        for (auto path : {"", "Contents/Helpers/tool", "Contents/Frameworks/Fx.framework/Versions/A"}) {
+            std::string flags = *path ? fs::path(path).make_preferred().u8string() + ":runtime" : "runtime";
+            auto at = std::find(nested.begin(), nested.end(), flags);
             CHECK(at != nested.end() && at != nested.begin() && *(at - 1) == "--code-signature-flags");
         }
         CHECK_EQ(nested.size(), size_t(8));
+        // On Windows rcodesign writes '\\', but '/' after a nested bundle. The Resources of the framework is a link in a real one.
+        write(b / "Contents/Frameworks/Fx.framework/Resources/Info.plist", "<plist/>");
+        write(b / "Contents/Helpers/In.app/Contents/Info.plist", "<plist/>");
+        auto paths = [&](const char* inner, char separator) { return rcodesignPaths(b.u8string(), (b / inner).u8string(), separator); };
+        using Paths = std::vector<std::string>;
+        CHECK(paths("Contents/Helpers/tool", '\\') == (Paths{R"(Contents\Helpers\tool)"}));
+        CHECK(paths("Contents/Helpers/In.app", '\\') == (Paths{R"(Contents\Helpers\In.app)"}));
+        CHECK(paths("Contents/Helpers/In.app/Contents/Helpers/tool", '\\') ==
+              (Paths{R"(Contents\Helpers\In.app\Contents\Helpers\tool)", R"(Contents\Helpers\In.app/Contents\Helpers\tool)"}));
+        CHECK(paths("Contents/Frameworks/Fx.framework/Versions/A", '\\') ==
+              (Paths{R"(Contents\Frameworks\Fx.framework\Versions\A)", R"(Contents\Frameworks\Fx.framework/Versions\A)"}));
+        CHECK(paths("Contents/Frameworks/Fx.framework/Versions/A/Helpers/tool", '\\') ==
+              (Paths{R"(Contents\Frameworks\Fx.framework\Versions\A\Helpers\tool)", R"(Contents\Frameworks\Fx.framework/Versions\A/Helpers\tool)"}));
+        CHECK(paths("Contents/Frameworks/Fx.framework/Versions/A/Helpers/tool", '/') ==
+              (Paths{"Contents/Frameworks/Fx.framework/Versions/A/Helpers/tool"}));
         ctx.kind = Kind::Pkg;
         Diagnostics dp;
         CHECK(!s->sign({"out/plugin.pkg"}, ctx, dp));

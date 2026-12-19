@@ -100,7 +100,7 @@ jobs:
 
       - name: Test (unit, macos.*, signing of macOS packages)
         if: ${{ !inputs.only-signing }}
-        run: ctest --test-dir build/x64 -C Release -R "^(unit|macos\.|sign\.unit$|sign\.pkg-(dry-run|jsign|stage|unsigned-payload|e2e)$|sign\.dmg-dry-run$)" --output-on-failure
+        run: ctest --test-dir build/x64 -C Release -R "^(unit|macos\.|sign\.unit$|sign\.pkg-(dry-run|jsign|stage|unsigned-payload|e2e|nested)$|sign\.dmg-dry-run$)" --output-on-failure
 
       - name: Build the packages
         if: ${{ !inputs.only-signing }}

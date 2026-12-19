@@ -586,7 +586,9 @@ plug-in in three formats, a package for one user, two releases of five products,
 
 Signing is checked the same way. `ctest -R sign.pkg` signs the plug-in package with
 [rcodesign](signing.md#macos-packages) and throwaway certificates, in one build and step by step, and reads the
-signatures back (when rcodesign is installed: CI downloads it). On macOS, `sign.pkg-apple` signs a bundle with a framework,
+signatures back (when rcodesign is installed: CI downloads it). `sign.pkg-nested` signs a bundle with a framework, helpers and an app
+inside with rcodesign, and looks for the hardened runtime in each ([tests/macos/SignNested.cmake](../tests/macos/SignNested.cmake)).
+On macOS, `sign.pkg-apple` signs a bundle with a framework,
 helpers and an app inside ad hoc with Apple's `codesign`, which then verifies what is in the package
 ([tests/macos/SignApple.cmake](../tests/macos/SignApple.cmake)). In the workflow, Linux builds the plug-in package and
 a bundle with a framework signed ([tests/macos/ci/sign-pkgs.sh](../tests/macos/ci/sign-pkgs.sh)) with self-signed

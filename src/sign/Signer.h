@@ -45,6 +45,7 @@
 #include "sign/Detect.h"
 #include "sign/Secrets.h"
 
+#include <filesystem>
 #include <functional>
 #include <memory>
 #include <string>
@@ -106,6 +107,12 @@ std::string findExecutable(const std::string& nameOrPath, const std::string& bas
 
 /// True for .bat and .cmd files, which Windows runs through cmd.exe.
 bool isBatchFile(const std::string& path);
+
+/// The paths that name `inner`, code in `bundle`, in the scoped arguments of rcodesign (--code-signature-flags <path>:runtime),
+/// which ignores a path that it does not know. It compares text: the separator of the system, but '/' after a nested bundle.
+/// Two when they differ, since it does not sign every folder with an Info.plist as a bundle. `separator` is for tests.
+std::vector<std::string> rcodesignPaths(const std::string& bundle, const std::string& inner,
+                                        char separator = char(std::filesystem::path::preferred_separator));
 
 /// Splits files into batches whose command lines stay well below the Windows limit (32767 characters).
 std::vector<std::vector<std::string>> batches(const std::vector<std::string>& files, size_t fixedLength);

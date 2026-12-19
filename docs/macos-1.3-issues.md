@@ -18,7 +18,7 @@ which checks must not run on a Mac that is in use.
 
 ## Order
 
-1. Run macos-pkg.yml with `only-signing` for 15 and 16.
+1. Run macos-pkg.yml again for 21.
 2. Check 14. 14 can still change a name or a default, and v1.3.0 waits for it, so start it early.
 3. Do 10, 13 and 18 to 20 last, together: the texts that say experimental.
 
@@ -30,11 +30,10 @@ which checks must not run on a Mac that is in use.
 | [10](#10-the-promises) | The promises | texts | read |
 | [13](#13-texts-of-the-programs-that-say-experimental) | Texts of the programs that say experimental | texts | read |
 | [14](#14-a-real-product) | A real product | check | measured, not signed |
-| [15](#15-the-signer-apple-with-a-developer-id) | The signer `apple` with a Developer ID | check | not checked |
-| [16](#16-notarized-packages-on-older-macos-and-on-intel) | Notarized packages on older macOS and on Intel | check | not checked |
 | [18](#18-kompou-gui) | kompou-gui | texts | read |
 | [19](#19-the-documentation) | The documentation | docs | read |
 | [20](#20-delete-this-file) | Delete this file | docs | |
+| [21](#21-the-hardened-runtime-of-nested-code-signed-on-windows) | The hardened runtime of nested code signed on Windows | bug | fixed, not run on Windows |
 
 ## Checked
 
@@ -42,12 +41,17 @@ On 2026-12-19, macos-pkg.yml passed on `bad0e24`. The `kompou` of every release 
 glibc and with musl, both halves of the universal one for macOS) wrote the same bytes. So did the x86 and the x64 `kompou.exe` for a `.pkg` and a
 `.dmg` with a file of more than 4 GiB and a `.pkg` with 100,000 files. porting.yml passed on `e1a4c34`, with `macos`.
 
+On the same day, macos-pkg.yml with `only-signing` ran on `2a3f6b7`. Apple notarized the test packages signed with the Developer ID on Linux and on
+Windows (rcodesign) and on macOS (`"signer": "apple"`, with a `keychainProfile` and with an API key). Gatekeeper accepts them on the newest macOS
+and on macOS 15, on arm64 and on Intel. The packages of Linux and macOS passed every check. Those of Windows failed the check of the code signed ad hoc
+([21](#21-the-hardened-runtime-of-nested-code-signed-on-windows)).
+
 ## Decided
 
 On 2026-12-19:
 
 - v1.3.0 has the targets, stable, when [14](#14-a-real-product) went well. Until then the texts say experimental.
-- The signers `rcodesign` and `apple` become stable, `apple` when [15](#15-the-signer-apple-with-a-developer-id) passed. `quill` stays
+- The signers `rcodesign` and `apple` become stable: `apple` passed with a Developer ID. `quill` stays
   experimental: it signs neither bundles nor packages, and nobody has run it.
 - Packages are promised to work on macOS 13 and later ([macos.md](macos.md#supported-versions-of-macos)). macOS 14 was not checked.
 - The names and defaults stay as they are: the keys of `macos`, `MacFolder`, the targets and stages of the command line, the macOS keys
@@ -109,20 +113,14 @@ A package of Kompou 1.1.0 installs over a newer release: the refusal of older pa
 Left: sign and notarize it, download the `.dmg` with a browser, so that Gatekeeper checks it as for a customer, and look at the Finder window and the
 pages of Installer. Write down what was unclear: that is the last chance to change names.
 
-### 15. The signer `apple` with a Developer ID
+### 21. The hardened runtime of nested code signed on Windows
 
-`"signer": "apple"` was never run with certificates: `productsign`, `notarytool` with an API key and with a `keychainProfile`, and
-`stapler`. It needs a Mac whose keychain has the Developer ID certificates. Check the result with `tests/macos/ci/signature-check.sh`, in a VM.
+With rcodesign on Windows, and no `notarization` in signing.json, the code inside a bundle (frameworks, helpers, apps) was signed without the hardened
+runtime. Kompou named that code with `/`, rcodesign compares its paths with `\`, and ignores a path that it does not know. The bundles themselves were
+right, and so is everything signed with `notarization`, where rcodesign sets the hardened runtime itself.
 
-The job `sign-apple` of macos-pkg.yml does it, in the environment `signing-macos` (with the input `only-signing`, without the other
-checks). It has not run yet. With throwaway certificates, `codesign` and `productsign` were checked in a VM. The result goes into the table of
-[signing-agents.md](signing-agents.md), which lists how each tool is tested.
-
-### 16. Notarized packages on older macOS and on Intel
-
-The packages with self-signed certificates were checked on macOS 15 (arm64 and Intel) too, the notarized ones were not. The job
-`macos-signed` of macos-pkg.yml now has the same matrix as the job `macos`, for the packages of `sign`, `sign-windows` and `sign-apple`. It has not run yet. The
-artifact `pkgs-developer-id` of a run can also be checked in a Tart VM with macOS 13.
+Fixed: `rcodesignPaths` in `src/sign/Signer.cpp`. Left: `sign.pkg-nested` on Windows, which macos-pkg.yml runs without
+`only-signing`. It fails when the paths do not match (checked in a VM). The run on main before the release checks the packages of Windows on macOS again.
 
 ## Texts
 

@@ -82,10 +82,11 @@ user's decision.
 | Tool | Version | How Kompou tests it |
 | ---- | ------- | ------------------- |
 | jsign | 7.6 | runs it with a throwaway certificate (ctest `sign.e2e`, [ci.yml](../.github/workflows/ci.yml)) |
-| rcodesign (apple-codesign) | 0.29.0 | runs it with throwaway certificates (ctest `sign.pkg-e2e`, [macos-pkg.yml](../.github/workflows/macos-pkg.yml) on Windows and Linux) |
+| rcodesign (apple-codesign) | 0.29.0 | runs it with throwaway certificates (ctest `sign.pkg-e2e` and `sign.pkg-nested`, [macos-pkg.yml](../.github/workflows/macos-pkg.yml) on Windows and Linux), and with a Developer ID and notarization (macos-pkg.yml, after an approval) |
 | osslsigncode | 2.16 | checks the signatures of `sign.e2e`; usable as `verify` |
 | signtool | the Windows SDK's | runs it in `sign.e2e` when the SDK has it; no version is pinned |
-| quill, `codesign`, `productsign`, `notarytool`, `stapler` | none | checks the command lines that Kompou gives them, without running them |
+| `codesign`, `productsign`, `notarytool`, `stapler` | none | runs them with a Developer ID and notarization, with an API key and with a `keychainProfile` (macos-pkg.yml, after an approval) |
+| quill | none | checks the command lines that Kompou gives it, without running it |
 
 jsign 7.6, the version that ci.yml downloads:
 

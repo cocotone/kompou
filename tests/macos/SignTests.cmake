@@ -33,8 +33,11 @@ if(KOMPOU_RCODESIGN)
   add_test(NAME sign.pkg-e2e
            COMMAND ${CMAKE_COMMAND} -DKOMPOU=$<TARGET_FILE:kompou> "-DRCODESIGN=${KOMPOU_RCODESIGN}" "-DENTRY=${_plugin_def}"
                    "-DWORK=${_mac_out}/sign-pkg-e2e" "-DBSDTAR=${KOMPOU_BSDTAR}" -P "${CMAKE_CURRENT_LIST_DIR}/SignPkg.cmake")
-  set_tests_properties(sign.pkg-e2e PROPERTIES TIMEOUT 300)
-  list(APPEND _sign_mac_tests sign.pkg-e2e)
+  add_test(NAME sign.pkg-nested
+           COMMAND ${CMAKE_COMMAND} -DKOMPOU=$<TARGET_FILE:kompou> "-DRCODESIGN=${KOMPOU_RCODESIGN}" "-DWORK=${_mac_out}/sign-pkg-nested"
+                   -P "${CMAKE_CURRENT_LIST_DIR}/SignNested.cmake")
+  set_tests_properties(sign.pkg-e2e sign.pkg-nested PROPERTIES TIMEOUT 300)
+  list(APPEND _sign_mac_tests sign.pkg-e2e sign.pkg-nested)
 endif()
 if(_mac_env)
   set_tests_properties(${_sign_mac_tests} PROPERTIES ENVIRONMENT "${_mac_env}")
