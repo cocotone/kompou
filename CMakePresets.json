@@ -25,10 +25,10 @@
     {
       "name": "x64-all-hosts",
       "displayName": "x64 with the x86 and ARM64 CA hosts embedded",
-      "description": "Build the x86-release and arm64-release presets first. The release presets (*-all-hosts) build kompou without the experimental macOS targets.",
+      "description": "Build the x86-release and arm64-release presets first. The release presets (*-all-hosts) build kompou with the macOS targets.",
       "inherits": "x64",
       "cacheVariables": {
-        "KOMPOU_EXPERIMENTAL_MACOS": "OFF",
+        "KOMPOU_MACOS_TARGETS": "ON",
         "KOMPOU_CAHOST_X86": "${sourceDir}/build/x86/cahost/Release/kompou-cahost-x86.dll",
         "KOMPOU_CAHOST_ARM64": "${sourceDir}/build/arm64/cahost/Release/kompou-cahost-arm64.dll"
       }
@@ -40,7 +40,7 @@
       "inherits": "x86",
       "cacheVariables": {
         "KOMPOU_BUILD_TESTS": "ON",
-        "KOMPOU_EXPERIMENTAL_MACOS": "OFF",
+        "KOMPOU_MACOS_TARGETS": "ON",
         "KOMPOU_CAHOST_X64": "${sourceDir}/build/x64/cahost/Release/kompou-cahost-x64.dll",
         "KOMPOU_CAHOST_ARM64": "${sourceDir}/build/arm64/cahost/Release/kompou-cahost-arm64.dll"
       }
@@ -52,7 +52,7 @@
       "inherits": "arm64",
       "cacheVariables": {
         "KOMPOU_BUILD_TESTS": "ON",
-        "KOMPOU_EXPERIMENTAL_MACOS": "OFF",
+        "KOMPOU_MACOS_TARGETS": "ON",
         "KOMPOU_CAHOST_X64": "${sourceDir}/build/x64/cahost/Release/kompou-cahost-x64.dll",
         "KOMPOU_CAHOST_X86": "${sourceDir}/build/x86/cahost/Release/kompou-cahost-x86.dll"
       }

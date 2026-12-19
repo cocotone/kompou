@@ -15,7 +15,7 @@
 #include "pkg/Folders.h"
 #include "practice/Generate.h"
 #include "practice/Practices.h"
-#if KOMPOU_EXPERIMENTAL_MACOS
+#if KOMPOU_MACOS_TARGETS
 #include "core/Compress.h"
 #include "core/Sha1.h"
 #include "dmg/DsStore.h"
@@ -140,9 +140,9 @@ TEST(js_host_function_exceptions) {
     CHECK_EQ(run("echo('text')", error), std::string("text"));
 }
 
-#if KOMPOU_EXPERIMENTAL_MACOS
+#if KOMPOU_MACOS_TARGETS
 // ---------------------------------------------------------------------------
-// SHA-1 (core/Sha1, the checksums of the macOS package formats). With the experimental macOS targets only, as
+// SHA-1 (core/Sha1, the checksums of the macOS package formats). With the macOS targets only, as
 // the writers below.
 
 TEST(sha1_matches_fips_vectors) {
@@ -1165,10 +1165,10 @@ TEST(mac_scope_files_and_features) {
         "file": "hello.txt" } })")).diags, "KOMPOU1035"));
 }
 
-#if KOMPOU_EXPERIMENTAL_MACOS
+#if KOMPOU_MACOS_TARGETS
 // ---------------------------------------------------------------------------
 // Writing .pkg files (src/pkg): the formats, then the whole product archive. Down to the end of the file, the
-// writers of the experimental macOS targets (KOMPOU_EXPERIMENTAL_MACOS).
+// writers of the macOS targets (KOMPOU_MACOS_TARGETS).
 
 TEST(pkg_gzip_writer_and_cksum) {
     std::string text;

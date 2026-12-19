@@ -398,8 +398,8 @@ cabinets: build it with `--signing` to record them again.
 
 ## macOS packages
 
-The macOS targets are experimental: what this section describes needs a kompou built with
-`KOMPOU_EXPERIMENTAL_MACOS` ([macos.md](macos.md#enabling-the-macos-targets)). Every build reads
+The macOS targets are experimental ([compatibility.md](compatibility.md#experimental)), and a kompou can be built
+without them ([macos.md](macos.md#a-kompou-without-the-macos-targets)). Every build reads
 the macOS signers and keys of signing.json; with a `.msi` they are refused, as jsign and signtool are
 for macOS code (`KOMPOU0421`).
 

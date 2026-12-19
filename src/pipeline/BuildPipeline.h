@@ -5,8 +5,8 @@
 //                                                                   \--> macOS back end --> .pkg / .dmg
 //
 // The target (`--target`) chooses the back end. The definition sees it through `target()`, so that
-// one installer.ts can say per target what to install. The macOS back end is experimental: it is
-// built only with the CMake option KOMPOU_EXPERIMENTAL_MACOS (kMacosTargets).
+// one installer.ts can say per target what to install. The macOS back end is experimental, and
+// can be left out of kompou with the CMake option KOMPOU_MACOS_TARGETS (kMacosTargets).
 //
 // Progress messages ("built ...", "signed ...") go to the log callback; problems go to the
 // diagnostics. Nothing is printed directly.
@@ -18,8 +18,8 @@
 #include <optional>
 #include <string>
 
-#ifndef KOMPOU_EXPERIMENTAL_MACOS
-#define KOMPOU_EXPERIMENTAL_MACOS 0
+#ifndef KOMPOU_MACOS_TARGETS
+#define KOMPOU_MACOS_TARGETS 0
 #endif
 
 namespace kompou::pipeline {
@@ -35,9 +35,9 @@ const char* targetName(Target t);
 /// them can say why it refuses them.
 std::optional<Target> parseTarget(const std::string& name);
 
-/// Whether this kompou writes the macOS targets (pkg, dmg). They are experimental, built only with the
-/// CMake option KOMPOU_EXPERIMENTAL_MACOS (docs/macos.md); releases are built without it.
-constexpr bool kMacosTargets = KOMPOU_EXPERIMENTAL_MACOS != 0;
+/// Whether this kompou writes the macOS targets (pkg, dmg). The CMake option KOMPOU_MACOS_TARGETS,
+/// ON by default and in the releases, leaves them out when it is OFF (docs/macos.md).
+constexpr bool kMacosTargets = KOMPOU_MACOS_TARGETS != 0;
 
 /// KOMPOU0005: `what` ("--target pkg", "--stage pkg") needs the macOS targets, which this kompou was
 /// built without.

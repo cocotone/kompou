@@ -1006,8 +1006,7 @@ declare module "kompou" {
     signing?: SigningPolicy;
     /**
      * The macOS installer package and disk image (`--target pkg`, `--target dmg`; docs/macos.md).
-     * @experimental May change in a minor version (docs/compatibility.md#experimental). Released
-     * versions of kompou read it but do not build these targets.
+     * @experimental May change in a minor version (docs/compatibility.md#experimental).
      */
     macos?: MacosSpec<NoInfer<F>>;
   }

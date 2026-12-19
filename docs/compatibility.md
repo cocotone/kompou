@@ -37,7 +37,7 @@ Kompou version never depends on another version at install time.
 
 ## Experimental
 
-The macOS targets ([macos.md](macos.md)) are experimental, and the releases are built without them. The
+The macOS targets ([macos.md](macos.md)) are experimental. The releases have them from v1.3.0. The
 promises above do not cover these parts yet, and a minor version may change, rename or remove them:
 
 - in a definition: the `macos` section (`MacosSpec`, `MacPkgSpec`, `MacUninstallerSpec`, `MacDmgSpec`), the folders of

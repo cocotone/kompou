@@ -23,7 +23,7 @@
 #include "sign/Package.h"
 #include "sign/Signer.h"
 #include "sign/Stage.h"
-#if KOMPOU_EXPERIMENTAL_MACOS
+#if KOMPOU_MACOS_TARGETS
 #include "sign/MacStage.h"
 #endif
 
@@ -125,7 +125,7 @@ int cmdSign(const ParsedArgs& a) {
             return finishDiagnostics(d, json);
         }
 
-#if KOMPOU_EXPERIMENTAL_MACOS
+#if KOMPOU_MACOS_TARGETS
         if (stage == "pkg") {
             std::error_code ec;
             std::string pkgPath = fs::absolute(fs::u8path(a.positional[0]), ec).u8string();

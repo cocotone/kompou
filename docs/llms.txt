@@ -118,7 +118,7 @@ Key facts for writing definitions:
   AAX/LV2 audio plug-ins; Audio Unit is macOS-only). Missing answers: exit 2 and a list of the parameters.
   `--practice audio-plugin-macos --set identifier=com.example.plugin [--set formats=vst3,au,clap,aax,lv2]` writes one for
   `kompou build --target pkg|dmg` (MacVST3Folder, MacComponentsFolder, ...; aaxFolder as a macOS path).
-- `kompou targets --json` lists the targets; `available` is false for pkg and dmg in a release (experimental).
+- `kompou targets --json` lists the targets; pkg and dmg are experimental; `available` is false for them in a kompou built without them (and in releases before v1.3.0).
 - Test: `msiexec /i app.msi /l*v install.log` and `msiexec /x app.msi`. In a clean, disposable Windows
   (Windows 11 Pro/Enterprise/Education with Windows Sandbox): `extras\sandbox-e2e\try-sandbox-e2e.bat app.msi`
   from the release zip installs it, checks what inspect says it installs, uninstalls it and lists leftovers;
@@ -143,7 +143,7 @@ Key facts for writing definitions:
 - [Custom actions](custom-actions.md): script actions, the session API, execution modes and generated rows
 - [CLI](cli.md): build (signing, baseline), stage, sign, strings, validate, dump, diff, preview, inspect, import, init (also from a practice), practices and guid
 - [Code signing](signing.md): what is signed and in which order, signing.json (jsign, signtool, commands; PFX, Azure Artifact Signing, SSL.com eSigner), secrets, timestamps, CI
-- [Code signing with a coding agent](signing-agents.md): secrets stay in environment variables and CI secrets; pinned tool versions and hashes; `--dry-run` and the user's approval before real certificates or notarization; checking with Kompou's diagnostics (KOMPOU0412, 0413, 0422, 0423) and pkgutil/spctl/signtool; the tools' licenses; macOS targets only with KOMPOU_EXPERIMENTAL_MACOS
+- [Code signing with a coding agent](signing-agents.md): secrets stay in environment variables and CI secrets; pinned tool versions and hashes; `--dry-run` and the user's approval before real certificates or notarization; checking with Kompou's diagnostics (KOMPOU0412, 0413, 0422, 0423) and pkgutil/spctl/signtool; the tools' licenses; macOS targets only with KOMPOU_MACOS_TARGETS
 - [Migration](migration.md): move a product built with another tool to Kompou without breaking upgrades
 - [Desktop app](gui.md): kompou-gui Editor and Previewer, the Examples menu, the Practices dialog, and the Help menu (check for updates only on request, About)
 - [Practices](practices.md): how a kind of product is installed, with sources; installer.ts from a practice (`kompou init --practice`); audio plug-ins; your own practices

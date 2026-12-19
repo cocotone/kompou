@@ -1,5 +1,5 @@
 // kompou targets: lists what `kompou build --target` takes, and whether this kompou can build it (the macOS targets
-// are compiled in only with KOMPOU_EXPERIMENTAL_MACOS, pipeline/BuildPipeline.h).
+// are compiled in only with KOMPOU_MACOS_TARGETS, pipeline/BuildPipeline.h).
 #include "cli/Commands.h"
 
 #include "core/JsonWriter.h"

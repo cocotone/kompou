@@ -35,10 +35,9 @@ the staging folder and the checks after signing.
 
 ## macOS packages are experimental
 
-`--target pkg` and `--target dmg`, `kompou stage --target pkg` and `kompou sign --stage pkg` exist only
-in a kompou built with the CMake option `-DKOMPOU_EXPERIMENTAL_MACOS=ON`
-([macos.md](macos.md#enabling-the-macos-targets)). The released kompou is built without it, and stops
-with `KOMPOU0005`. When that happens, the agent tells the user. It does not sign or notarize the
+`--target pkg` and `--target dmg`, `kompou stage --target pkg` and `kompou sign --stage pkg` may change in a
+minor version ([compatibility.md](compatibility.md#experimental)). A release before v1.3.0, and a kompou built without the macOS
+targets ([macos.md](macos.md#a-kompou-without-the-macos-targets)), stops with `KOMPOU0005`. When that happens, the agent tells the user. It does not sign or notarize the
 package with rcodesign or Xcode's tools directly to get around it.
 
 The signers `rcodesign`, `apple` and `quill` sign only macOS code and packages. jsign and signtool
@@ -83,7 +82,7 @@ user's decision.
 | Tool | Version | How Kompou tests it |
 | ---- | ------- | ------------------- |
 | jsign | 7.6 | runs it with a throwaway certificate (ctest `sign.e2e`, [ci.yml](../.github/workflows/ci.yml)) |
-| rcodesign (apple-codesign) | 0.29.0 | runs it with throwaway certificates (ctest `sign.pkg-e2e`, [macos-pkg.yml](../.github/workflows/macos-pkg.yml) on Windows and Linux); experimental builds only |
+| rcodesign (apple-codesign) | 0.29.0 | runs it with throwaway certificates (ctest `sign.pkg-e2e`, [macos-pkg.yml](../.github/workflows/macos-pkg.yml) on Windows and Linux) |
 | osslsigncode | 2.16 | checks the signatures of `sign.e2e`; usable as `verify` |
 | signtool | the Windows SDK's | runs it in `sign.e2e` when the SDK has it; no version is pinned |
 | quill, `codesign`, `productsign`, `notarytool`, `stapler` | none | checks the command lines that Kompou gives them, without running them |
@@ -158,7 +157,7 @@ agent a configuration for its test builds that holds no keys:
 { "signer": "rcodesign" }
 ```
 
-With `--target pkg` (an experimental build), that signs the code ad hoc and leaves the `.pkg`
+With `--target pkg`, that signs the code ad hoc and leaves the `.pkg`
 unsigned (`KOMPOU0423` warnings). For `.msi`
 builds, a throwaway certificate with `"timestamp": "none"` is reported on every build (`KOMPOU0405`).
 Neither is a release.

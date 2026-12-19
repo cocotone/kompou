@@ -17,7 +17,7 @@
 #include "sign/Package.h"
 #include "sign/Signer.h"
 #include "sign/Stage.h"
-#if KOMPOU_EXPERIMENTAL_MACOS
+#if KOMPOU_MACOS_TARGETS
 #include "dmg/Build.h"
 #include "pkg/Build.h"
 #include "pkg/Check.h"
@@ -239,7 +239,7 @@ std::string defaultOutput(const fs::path& entryPath, Target target) {
     return (entryPath.parent_path() / (entryPath.stem().u8string() + "." + targetName(target))).u8string();
 }
 
-#if KOMPOU_EXPERIMENTAL_MACOS
+#if KOMPOU_MACOS_TARGETS
 /// The macOS installer package (.pkg) or disk image (.dmg).
 void buildMacos(Evaluated& ev, BuildResult& result, Diagnostics& d, const Log& log) {
     std::error_code ec;
@@ -596,9 +596,9 @@ std::optional<Target> parseTarget(const std::string& name) {
 }
 
 void refuseMacosTargets(const std::string& what, Diagnostics& d) {
-    d.error("KOMPOU0005", what, what + " needs the macOS targets, which are experimental: this kompou is built without them",
-            "Build kompou with the CMake option -DKOMPOU_EXPERIMENTAL_MACOS=ON for .pkg and .dmg files (docs/macos.md).\n"
-            "Releases are built without it.");
+    d.error("KOMPOU0005", what, what + " needs the macOS targets: this kompou is built without them",
+            "Use a kompou built with the CMake option KOMPOU_MACOS_TARGETS, which is ON by default and in the releases\n"
+            "(docs/macos.md#a-kompou-without-the-macos-targets).");
 }
 
 BuildResult runBuild(const BuildRequest& request, Diagnostics& d, const Log& log) {
@@ -610,7 +610,7 @@ BuildResult runBuild(const BuildRequest& request, Diagnostics& d, const Log& log
     Evaluated ev;
     if (!evaluate(request, d, log, result, ev)) return result;
     if (request.target == Target::Msi) buildWindowsInstaller(ev, result, d, log);
-#if KOMPOU_EXPERIMENTAL_MACOS
+#if KOMPOU_MACOS_TARGETS
     else buildMacos(ev, result, d, log);
 #endif
     return result;

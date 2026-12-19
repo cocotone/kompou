@@ -1,7 +1,7 @@
 # Making the macOS targets stable in v1.3.0
 
-A work list for `--target pkg` and `--target dmg`, as of 2026-12-17 (branch `feature/target-macos-pkg-dmg`, from v1.2.0). Until
-v1.2.0 they are [experimental](compatibility.md#experimental), and no release contains them. v1.3.0 is to contain them, and to
+A work list for `--target pkg` and `--target dmg`, as of 2026-12-17 (branch `feature/target-macos-pkg-dmg`, from v1.2.0). They
+are [experimental](compatibility.md#experimental), and no release up to v1.2.0 contains them. v1.3.0 is to contain them, and to
 make the promises of [compatibility.md](compatibility.md) for them.
 
 Each session takes one or more entries. Delete an entry when it is done and move what stays useful to the page it belongs to.
@@ -18,21 +18,17 @@ which checks must not run on a Mac that is in use.
 
 ## Order
 
-1. Decide 1 to 5. The other entries depend on them, and after the release the answers hold until 2.0.
-2. Do 6 to 9, so that every build has the targets, then 10 to 13.
-3. Check 14 to 17 with those builds. 14 can change the answers to 1 and 2, so start it early.
+1. Do 2 and 4. After the release the names and defaults hold until 2.0.
+2. Do 7 to 9, so that every build with the targets is checked, then 10 to 13.
+3. Check 14 to 17 with those builds. 14 can change the answer to 2, and v1.3.0 waits for it, so start it early.
 4. Do 18 to 20 last.
 
 ## Summary
 
 | # | Issue | Kind | Known |
 | - | ----- | ---- | ----- |
-| [1](#1-stable-at-once-or-first-in-a-release-as-experimental) | Stable at once, or first in a release as experimental | decision | |
 | [2](#2-the-names-and-defaults-that-become-fixed) | The names and defaults that become fixed | decision | read |
-| [3](#3-which-signers-are-stable) | Which signers are stable | decision | read |
 | [4](#4-which-versions-of-macos-are-supported) | Which versions of macOS are supported | decision | measured |
-| [5](#5-the-cmake-option) | The CMake option | decision | read |
-| [6](#6-build-the-targets-everywhere) | Build the targets everywhere | build | read |
 | [7](#7-release-builds-that-never-had-the-targets) | Release builds that never had the targets | build | not checked |
 | [8](#8-the-release-workflows-do-not-test-the-targets) | The release workflows do not test the targets | tests | read |
 | [9](#9-licenses-and-the-sbom) | Licenses and the SBOM | build | read |
@@ -48,18 +44,18 @@ which checks must not run on a Mac that is in use.
 | [19](#19-the-documentation) | The documentation | docs | read |
 | [20](#20-delete-this-file) | Delete this file | docs | |
 
+## Decided
+
+On 2026-12-19:
+
+- v1.3.0 has the targets, stable, when [14](#14-a-real-product) went well. Until then the texts say experimental.
+- The signers `rcodesign` and `apple` become stable, `apple` when [15](#15-the-signer-apple-with-a-developer-id) passed. `quill` stays
+  experimental: it signs neither bundles nor packages, and nobody has run it.
+- Packages are promised to work on macOS 13 and later ([4](#4-which-versions-of-macos-are-supported)).
+- The targets stay an option of the build: `KOMPOU_MACOS_TARGETS`, `ON` by default and in the releases
+  ([macos.md](macos.md#a-kompou-without-the-macos-targets)).
+
 ## Decisions
-
-### 1. Stable at once, or first in a release as experimental
-
-"In the releases" and "stable" are two steps. No release has had the targets, so only people who build Kompou from source can have
-tried them, and a name that is stable cannot change before 2.0. The release workflows take only tags `v<major>.<minor>.<patch>`, so
-there is no beta release.
-
-- A: v1.3.0 has the targets, stable.
-- B: v1.3.0 has them as experimental, and a later minor version makes them stable.
-
-Proposal: A when [14](#14-a-real-product) went well, else B. With B, 6 to 9 and most of 19 stay the same, and 10 and 12 wait.
 
 ### 2. The names and defaults that become fixed
 
@@ -80,47 +76,16 @@ Questions that came up already:
 - The defaults that an upgrade follows: an older package is refused, a feature that the user clears is removed, and the uninstaller is
   written. Changing one later changes what a package does.
 
-### 3. Which signers are stable
-
-| Signer | What was run |
-| ------ | ------------ |
-| `rcodesign` | signing with Developer ID certificates and notarization, checked on a Mac (macos-pkg.yml, 2026-12-17) |
-| `apple` | `codesign` ad hoc on a Mac (`sign.pkg-apple`). For `productsign`, `notarytool` and `stapler` only the command lines are tested |
-| `quill` | nothing: only the command lines are tested |
-
-Proposal: `rcodesign` is stable. `apple` is stable after [15](#15-the-signer-apple-with-a-developer-id). `quill` stays experimental, because
-it signs neither bundles nor packages and nobody has run it.
-
 ### 4. Which versions of macOS are supported
 
 The checks passed on macOS 26.6 and 13.7 (arm64, in VMs), and on macOS 15 (arm64 and Intel) and the newest macOS of GitHub. The
 pages of Installer were looked at on 26.6 only. macOS 11, 12 and 14 were not checked.
 
-Proposal: say that packages are checked on macOS 13 and later, and do not promise older ones. Then change
-`minimumSystemVersion: "11.0"` in [examples/audio-plugin](../examples/audio-plugin/installer.ts), macos.md and definition.md. Kompou does
+Decided: packages are checked on macOS 13 and later, and older ones are not promised. Left to do: say so, and change
+`minimumSystemVersion: "11.0"` in [examples/audio-plugin](../examples/audio-plugin/installer.ts), macos.md and definition.md to `"13.0"`. Kompou does
 not refuse a lower version: the product may support it. Check 14 in a Tart VM, or leave it out of the statement.
 
-### 5. The CMake option
-
-`KOMPOU_EXPERIMENTAL_MACOS` is `OFF` by default, and its name is wrong once the targets are stable.
-
-Proposal: `KOMPOU_MACOS_TARGETS`, `ON` by default. Keep a build without the targets possible: it has no miniz and no Unicode data, and
-`KOMPOU0005` and `macos.not-built-*` stay for it. Then one CI build has to have it `OFF`, as today's `ci.yml`. Stop with an error when the old
-name is set, so that a script which turns the targets off is not ignored. The alternative is to remove the option, with `KOMPOU0005`
-listed as retired.
-
 ## Builds and releases
-
-### 6. Build the targets everywhere
-
-- the option: `CMakeLists.txt`, `porting/common/cmake/Porting.cmake`; the names in `src/CMakeLists.txt`, `cmake/Dependencies.cmake`,
-  `porting/common/cmake/` (`RootSources.cmake` and `CheckRoot.cmake` have a class `EXPERIMENTAL`), `#if` in `src/` and `tests/`;
-- the presets `*-all-hosts` in `CMakePresets.json`, which set it `OFF`;
-- `release.no-experimental-macos` (`tests/ReleasePresets.cmake`, in both test lists) checks that it is off in releases: turn it around, so
-  that no release goes out without the targets;
-- `-DKOMPOU_EXPERIMENTAL_MACOS=ON` in macos-pkg.yml, porting.yml and `tests/macos/local/linux-steps.sh`; the comments in ci.yml.
-
-Find the rest with `git grep -i "experimental.macos"`.
 
 ### 7. Release builds that never had the targets
 
@@ -134,7 +99,7 @@ Each has to write the same bytes as the others. `tests/macos/ci/build-pkgs.sh` t
 
 ### 8. The release workflows do not test the targets
 
-With the option on, the release workflows run the `macos.*` and `sign.pkg-*` tests. Tests that need a program are left out or check less
+The release workflows run the `macos.*` and `sign.pkg-*` tests. Tests that need a program are left out or check less
 when it is missing, without a failure:
 
 - `bsdtar`: not installed by release-linux.yml or by `build-static.sh` in Alpine. Windows and macOS have it.
@@ -150,7 +115,6 @@ installation to macos-pkg.yml. Say in [releasing.md](releasing.md#making-a-relea
 The packages then need the licenses of miniz and of the Unicode data, and both in the SBOM. `tools/package-release.ps1` and
 `porting/common/tools/third-party.mjs` do that when the option is on, but no release has used it. Look into one package of each system.
 
-- `release.sbom` in `tests/CMakeLists.txt` does not pass `--experimental-macos`: it always tests the SBOM without them.
 - [security.md](security.md#third-party-code-and-the-sbom) says that miniz is in `kompou` and in the SBOM of each release. That is not so in
   v1.2.0, and will be in v1.3.0. The Unicode data is missing there.
 
@@ -159,10 +123,10 @@ The packages then need the licenses of miniz and of the Unicode data, and both i
 ### 10. The promises, and tests that hold them
 
 - [compatibility.md](compatibility.md): move what [2](#2-the-names-and-defaults-that-become-fixed) and
-  [3](#3-which-signers-are-stable) decide from "Experimental" to the table of promises. Add the package ids there, as derived GUIDs are
+  [the decision on the signers](#decided) say from "Experimental" to the table of promises. Add the package ids there, as derived GUIDs are
   for `.msi`: an upgrade finds the old release only by them.
 - A unit test that fixes the ids of the packages, as `derived_guids_are_frozen` does for GUIDs. Today some tests compare single ids.
-- Remove `@experimental` in `types/msi.d.ts`, also the sentence that released versions do not build the targets. `api.surface` covers the
+- Remove `@experimental` in `types/msi.d.ts`. `api.surface` covers the
   declarations already: it ignores comments, so it did not treat them as experimental.
 
 ### 11. Upgrades between packages of different Kompou versions
@@ -171,7 +135,7 @@ The upgrade tests build both releases of a product with the same kompou. The pro
 upgrade one of an earlier 1.x, and the uninstaller of one has to remove what the other installed.
 
 Proposal: keep the package that v1.3.0 makes of `tests/macos/previous.ts` as a test file after the release, and have
-`install-check.sh` upgrade it. Before the release, do it once by hand with a package of v1.2.0 built with the option.
+`install-check.sh` upgrade it. Before the release, do it once by hand with a package of v1.2.0 built with the option (`KOMPOU_EXPERIMENTAL_MACOS` there).
 
 ### 12. The diagnostics
 
@@ -234,7 +198,7 @@ Proposal: that stays a limitation in v1.3.0, and only the text changes. Building
 
 - README.md, README.ja.md and README.zh-CN.md; [examples/README.md](../examples/README.md) and the comment in
   `examples/audio-plugin/installer.ts`.
-- [macos.md](macos.md): the status at the top and "Enabling the macOS targets"; what is supported ([4](#4-which-versions-of-macos-are-supported)).
+- [macos.md](macos.md): the status at the top; what is supported ([4](#4-which-versions-of-macos-are-supported)).
 - [macos-upgrades.md](macos-upgrades.md), [uninstall.md](uninstall.md), [cli.md](cli.md#targets), [build.md](build.md),
   [signing.md](signing.md#macos-packages), [signing-agents.md](signing-agents.md#macos-packages-are-experimental), [llms.txt](llms.txt),
   [porting/README.md](../porting/README.md).

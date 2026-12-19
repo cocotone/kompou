@@ -21,8 +21,8 @@
 #include "sign/Signer.h"
 #include "sign/Stage.h"
 
-// The .pkg writer and its staging: only in a kompou built with KOMPOU_EXPERIMENTAL_MACOS.
-#if KOMPOU_EXPERIMENTAL_MACOS
+// The .pkg writer and its staging: only in a kompou built with KOMPOU_MACOS_TARGETS.
+#if KOMPOU_MACOS_TARGETS
 #include "core/Compress.h"
 #include "pkg/Bom.h"
 #include "pkg/Lower.h"
@@ -1043,7 +1043,7 @@ std::string makeFat(const std::vector<std::string>& slices) {
     return b;
 }
 
-#if KOMPOU_EXPERIMENTAL_MACOS
+#if KOMPOU_MACOS_TARGETS
 /// A xar archive with this table of contents and no heap.
 std::string makeXar(const std::string& toc) {
     std::string z = zlibCompress(toc);
@@ -1123,7 +1123,7 @@ void test_apple_detection() {
     write(r / "Contents/_CodeSignature/CodeResources", "<plist/>");
     CHECK(bundleSignature(r.u8string()) == AS::AdHoc);
 
-#if KOMPOU_EXPERIMENTAL_MACOS
+#if KOMPOU_MACOS_TARGETS
     // .pkg: a <signature> in the table of contents (the archive is compressed with the macOS targets' zlib).
     auto unsignedPkg = write(dir / "unsigned.pkg", makeXar("<xar><toc><checksum style=\"sha1\"/></toc></xar>"));
     auto signedPkg = write(dir / "signed.pkg", makeXar(kSignedToc));
@@ -1614,7 +1614,7 @@ void test_quill_and_apple_arguments() {
     }
 }
 
-#if KOMPOU_EXPERIMENTAL_MACOS
+#if KOMPOU_MACOS_TARGETS
 /// Signs as far as the headers show what rcodesign with a certificate does: Mach-O files get a CMS signature,
 /// bundles CodeResources and signed executables, a .pkg a <signature> in its table of contents.
 struct FakeAppleSigner : Signer {
@@ -1984,7 +1984,7 @@ int main(int argc, char** argv) {
         {"apple_config", test_apple_config},
         {"rcodesign_arguments", test_rcodesign_arguments},
         {"quill_and_apple_arguments", test_quill_and_apple_arguments},
-#if KOMPOU_EXPERIMENTAL_MACOS
+#if KOMPOU_MACOS_TARGETS
         {"mac_stage", test_mac_stage},
 #endif
     };

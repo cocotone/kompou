@@ -1,7 +1,7 @@
 // Apple's code signatures, read from the files (sign/Detect.h): Mach-O files, bundles and .pkg archives.
 #include "sign/Detect.h"
 
-#if KOMPOU_EXPERIMENTAL_MACOS
+#if KOMPOU_MACOS_TARGETS
 #include "core/Compress.h"
 #endif
 #include "core/Text.h"
@@ -170,9 +170,9 @@ AppleSignature bundleSignature(const std::string& dir) {
 }
 
 bool pkgHasSignature(const std::string& path) {
-#if !KOMPOU_EXPERIMENTAL_MACOS
-    // The table of contents is zlib-compressed, and miniz is built only for the experimental macOS targets
-    // (KOMPOU_EXPERIMENTAL_MACOS). Without them kompou neither writes nor signs a .pkg (sign/MacStage), and a staging
+#if !KOMPOU_MACOS_TARGETS
+    // The table of contents is zlib-compressed, and miniz is built only for the macOS targets
+    // (KOMPOU_MACOS_TARGETS). Without them kompou neither writes nor signs a .pkg (sign/MacStage), and a staging
     // folder made for a .pkg is refused (kompou build --target pkg, KOMPOU0005), so nothing asks this.
     (void)path;
     return false;
