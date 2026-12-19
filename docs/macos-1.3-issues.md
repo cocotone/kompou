@@ -34,6 +34,7 @@ which checks must not run on a Mac that is in use.
 | [19](#19-the-documentation) | The documentation | docs | read |
 | [20](#20-delete-this-file) | Delete this file | docs | |
 | [21](#21-the-hardened-runtime-of-nested-code-signed-on-windows) | The hardened runtime of nested code signed on Windows | bug | fixed, not run on Windows |
+| [22](#22-entitlements) | Entitlements | signing | measured |
 
 ## Checked
 
@@ -121,6 +122,18 @@ right, and so is everything signed with `notarization`, where rcodesign sets the
 
 Fixed: `rcodesignPaths` in `src/sign/Signer.cpp`. Left: `sign.pkg-nested` on Windows, which macos-pkg.yml runs without
 `only-signing`. It fails when the paths do not match (checked in a VM). The run on main before the release checks the packages of Windows on macOS again.
+
+### 22. Entitlements
+
+Kompou signs code without entitlements, and signing.json and the definition have no key for them. An `.app` that was signed ad hoc with entitlements
+loses them without a message (seen with `"signer": "apple"`; the arguments of rcodesign have none either). With the hardened runtime, an app needs one to use
+the microphone, for example. Plug-ins are not affected: they run with the entitlements of their host.
+
+What works now: sign the app before the build, with the Developer ID, the hardened runtime, a timestamp and its entitlements. Kompou keeps a signature
+made with a certificate (`alreadySigned: "skip"`, the default). No page says so.
+
+Proposal: for v1.3.0, say it in [signing.md](signing.md#macos-packages), and warn when the code to sign has entitlements. A key for them can come later
+without breaking a definition.
 
 ## Texts
 
