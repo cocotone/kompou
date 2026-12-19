@@ -37,6 +37,9 @@ if(KOMPOU_MACOS_TARGETS)
         add_test(NAME macos.uninstall-script
             COMMAND ${CMAKE_COMMAND} -DKOMPOU=$<TARGET_FILE:kompou> "-DBSDTAR=${KOMPOU_BSDTAR}"
                     "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/uninstall-script" -P "${KOMPOU_ROOT}/tests/macos/UninstallScript.cmake")
+    elseif(KOMPOU_PORTING_STRICT)
+        # CI and the releases: the tests of the macOS packages do not read them back without it.
+        message(FATAL_ERROR "porting: no bsdtar (Debian, Ubuntu, Alpine: the package libarchive-tools)")
     else()
         message(STATUS "porting: no bsdtar: no test macos.uninstall-script")
     endif()

@@ -553,7 +553,9 @@ installed (the image's checksums, its volume, and the `.pkg` on it, which must b
 further with the packages of [tests/macos/ci/build-pkgs.sh](../tests/macos/ci/build-pkgs.sh) (the key test, an audio
 plug-in in three formats, a package for one user, two releases of five products, one with a framework):
 
-- Windows and Linux build them, and the disk images of two of them, and they must be the same bytes.
+- The `kompou` of every release build makes them, and the disk images of two of them: Windows x64, x86 and ARM64, Linux x64 and
+  arm64, each with glibc and with musl, and macOS arm64 and x86_64. All must be the same bytes
+  ([tests/macos/ci/compare-pkgs.sh](../tests/macos/ci/compare-pkgs.sh)).
 - On Linux, [tests/macos/pkg-reader](../tests/macos/pkg-reader/src/main.rs) reads the Distribution,
   each PackageInfo and Payload with the Rust crate `apple-flat-package`, and the `lsbom` of
   stuckliste lists each Bom, which must name what its Payload holds. stuckliste is GPL-3.0: the

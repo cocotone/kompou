@@ -120,7 +120,7 @@ ci.yml と同じく手動で起動します（`gh workflow run porting.yml --ref
 `-f macos=true`）。CI が回すのは、4 つの組み合わせ（macOS の rust はユニバーサル、Linux の rust は x64 と arm64）と、
 Linux の配布物になる musl での静的リンク（x64 と arm64。Alpine の中でビルド・テストし、CA ホストなしの配布物
 （`--incomplete`）を作るのは linux/common/build-static.sh、それを Alpine の外のランナーの Ubuntu で展開して動かすのは
-linux/common/check-static.sh）です。
+linux/common/check-static.sh。.msi のほか、macOS の .pkg と .dmg もビルドする）です。
 windows のジョブは、互換層が Windows から取る表（common/data/）を Windows で作り、コミットした表と比べ
 （違えば失敗。カルチャーの lcid.tsv、ターゲット環境のプロファイルの既知のフォルダーの known-folders.tsv、
 `preview` のフォントの文字幅の fonts/*.txt。文字幅の表は GDI で 7000 万回測るので数十分かかり、手で起動して

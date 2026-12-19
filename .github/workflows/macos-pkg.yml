@@ -7,7 +7,12 @@ name: macOS packages
 #
 # - windows: kompou.exe (x64) builds the packages of tests/macos/ci/build-pkgs.sh and runs the unit, macos.*
 #   and sign.* tests of macOS packages (bsdtar of Windows reads the packages back; sign.pkg-e2e signs one with
-#   rcodesign and throwaway certificates).
+#   rcodesign and throwaway certificates). It also builds the x86 kompou.exe, which builds the packages here (a 32-bit
+#   process), and the ARM64 one.
+# - windows-arm64, linux-arm64, linux-musl, macos-universal: the packages again with the kompou of the other release
+#   builds: Windows ARM64, Linux arm64, the static programs of the Linux packages (musl, x64 and arm64) and both
+#   halves of the universal one for macOS.
+# - same-bytes: what all of them wrote must be the same bytes (tests/macos/ci/compare-pkgs.sh; a fixed SOURCE_DATE_EPOCH).
 # - linux: kompou of porting/ (linux-rust) builds the same packages; tests/macos/pkg-reader (apple-flat-package,
 #   MPL-2.0) reads the Distribution, the PackageInfo files and the Payloads, and the lsbom of stuckliste
 #   (stuckliste-cli, GPL-3.0, installed with cargo and run here only, its code neither copied nor linked nor
@@ -16,8 +21,7 @@ name: macOS packages
 #   the volumes (tests/macos/ci/check-dmgs.sh); both from Ubuntu, run here only. With
 #   rcodesign (apple-codesign 0.29.0, MPL-2.0, pinned by SHA-256) it builds the plug-in package signed
 #   (tests/macos/ci/sign-pkgs.sh) with throwaway self-signed certificates, and ad hoc. No secrets.
-# - macos (the newest macOS, and macOS 15 on arm64 and on Intel): takes the packages of both jobs, which must be
-#   the same bytes (a fixed SOURCE_DATE_EPOCH); Apple's
+# - macos (the newest macOS, and macOS 15 on arm64 and on Intel): takes the packages of the jobs windows and linux; Apple's
 #   lsbom and pkgutil read them (check-boms.sh again) and installer installs them, for the whole computer and
 #   for the user (tests/macos/ci/install-check.sh): where the files go, their modes and owners, the choices,
 #   the scripts, an upgrade and a downgrade. /var/log/install.log is uploaded when it fails. hdiutil verifies and
@@ -93,6 +97,193 @@ jobs:
         with:
           name: pkgs-windows
           path: build/pkgs/
+
+      # The other two kompou.exe of the releases. The x86 one runs here.
+      - name: Build kompou (x86, ARM64)
+        run: |
+          cmake --preset x86 -DKOMPOU_BUILD_GUI=OFF
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          cmake --build build/x86 --config Release --target kompou -- -m
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          cmake --preset arm64 -DKOMPOU_BUILD_GUI=OFF
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          cmake --build build/arm64 --config Release --target kompou -- -m
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+        shell: pwsh
+
+      - name: Build the packages (x86)
+        shell: bash
+        run: sh tests/macos/ci/build-pkgs.sh build/x86/src/Release/kompou.exe build/pkgs-x86
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: pkgs-windows-x86
+          path: build/pkgs-x86/
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: kompou-arm64
+          path: build/arm64/src/Release/kompou.exe
+          if-no-files-found: error
+
+  # The job windows builds the program: this one only runs it.
+  windows-arm64:
+    name: windows / build the packages (ARM64)
+    needs: windows
+    runs-on: windows-11-arm
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install esbuild
+        run: npm ci
+
+      - uses: actions/download-artifact@v7
+        with:
+          name: kompou-arm64
+          path: build/arm64
+
+      - name: Build the packages
+        shell: bash
+        run: sh tests/macos/ci/build-pkgs.sh build/arm64/kompou.exe build/pkgs
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: pkgs-windows-arm64
+          path: build/pkgs/
+
+  linux-arm64:
+    name: linux / build the packages (arm64)
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Rust toolchain
+        working-directory: porting/common/rust
+        run: rustup toolchain install "$(sed -n 's/^channel *= *"\(.*\)"/\1/p' rust-toolchain.toml)" --profile minimal
+
+      - name: bsdtar (the strict configuration asks for it)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends libarchive-tools
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install esbuild
+        run: npm ci
+
+      - name: Build kompou
+        run: |
+          cmake --preset linux-rust -S porting/linux/rust -DKOMPOU_PORTING_STRICT=ON -DKOMPOU_BUILD_GUI=OFF
+          cmake --build build/linux-rust --parallel --target kompou
+
+      - name: Build the packages
+        run: sh tests/macos/ci/build-pkgs.sh build/linux-rust/kompou build/pkgs
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: pkgs-linux-arm64
+          path: build/pkgs/
+
+  # The static program of the Linux packages, built, tested and packaged as release-linux.yml does, and then used from the
+  # package, outside Alpine.
+  linux-musl:
+    name: linux / build the packages (musl, ${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: x64, runner: ubuntu-24.04, rust_target: x86_64-unknown-linux-musl }
+          - { arch: arm64, runner: ubuntu-24.04-arm, rust_target: aarch64-unknown-linux-musl }
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Build, test and package in Alpine
+        run: >
+          docker run --rm -v "$PWD:/w" -w /w alpine:3.22
+          sh porting/linux/common/build-static.sh ${{ matrix.rust_target }} "$(id -u):$(id -g)" --incomplete
+
+      - name: Build the packages
+        run: |
+          mkdir -p "$RUNNER_TEMP/package"
+          tar -xzf dist/kompou-*-linux-*.tar.gz -C "$RUNNER_TEMP/package" --strip-components=1
+          sh porting/linux/common/check-static.sh "$RUNNER_TEMP/package/bin" "$RUNNER_TEMP/package/examples/hello"
+          sh tests/macos/ci/build-pkgs.sh "$RUNNER_TEMP/package/bin/kompou" build/pkgs
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: pkgs-linux-musl-${{ matrix.arch }}
+          path: build/pkgs/
+
+  # The universal program of the macOS package: each half builds the packages (x86_64 with Rosetta).
+  macos-universal:
+    name: macos / build the packages (arm64, x86_64)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Rust toolchain
+        working-directory: porting/common/rust
+        run: rustup toolchain install "$(sed -n 's/^channel *= *"\(.*\)"/\1/p' rust-toolchain.toml)" --profile minimal
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install esbuild
+        run: npm ci
+
+      - name: Build kompou
+        run: |
+          cmake --preset macos-universal -S porting/macos/rust -DKOMPOU_PORTING_STRICT=ON
+          cmake --build build/macos-universal --parallel --target kompou
+
+      - name: Build the packages
+        env:
+          KOMPOU_ESBUILD: ${{ github.workspace }}/node_modules/@esbuild/darwin-arm64/bin/esbuild
+        run: |
+          for arch in arm64 x86_64; do
+            lipo build/macos-universal/kompou -thin $arch -output build/kompou-$arch
+            sh tests/macos/ci/build-pkgs.sh build/kompou-$arch build/pkgs-$arch
+          done
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: pkgs-macos-arm64
+          path: build/pkgs-arm64/
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: pkgs-macos-x86_64
+          path: build/pkgs-x86_64/
+
+  same-bytes:
+    name: the same packages from every build
+    needs: [windows, windows-arm64, linux, linux-arm64, linux-musl, macos-universal]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: pkgs-*
+          path: pkgs
+
+      # Named one by one, so that a missing one is an error.
+      - name: Compare
+        run: >
+          sh tests/macos/ci/compare-pkgs.sh pkgs/pkgs-linux pkgs/pkgs-windows pkgs/pkgs-windows-x86
+          pkgs/pkgs-windows-arm64 pkgs/pkgs-linux-arm64 pkgs/pkgs-linux-musl-x64 pkgs/pkgs-linux-musl-arm64
+          pkgs/pkgs-macos-arm64 pkgs/pkgs-macos-x86_64
 
   linux:
     name: linux / build and read the packages
@@ -237,7 +428,7 @@ jobs:
         run: sw_vers
 
       # Windows and Linux wrote the same bytes, and they arrived whole.
-      - name: The same packages from Windows and Linux
+      - name: The same packages from Windows and Linux (same-bytes has the other builds)
         run: |
           (cd pkgs/windows && shasum -a 256 -c SHA256SUMS)
           (cd pkgs/linux && shasum -a 256 -c SHA256SUMS)
@@ -294,7 +485,7 @@ jobs:
   # environment signing-macos, which holds the secrets). The jobs above do not wait for it.
   sign:
     name: sign / Developer ID
-    needs: macos
+    needs: [macos, same-bytes]
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     environment: signing-macos

@@ -2,7 +2,8 @@
 # A Linux package, unpacked on the system it is used on rather than in the Alpine it was built in (porting.yml's
 # linux-musl and release-linux.yml's linux jobs run it on the runner's Ubuntu, outside Docker): its kompou is stripped
 # (package.mjs) and asks for no program interpreter and no shared library, prints its version, and builds
-# examples/hello with the esbuild next to it, in a folder with no node_modules above it, then dumps the package.
+# examples/hello with the esbuild next to it, in a folder with no node_modules above it, then dumps the package. It also
+# builds the .pkg and the .dmg of examples/audio-plugin, the folder next to examples/hello.
 #
 #   sh porting/linux/common/check-static.sh <the package's bin/> <the package's examples/hello/>
 set -eu
@@ -12,6 +13,7 @@ if [ $# -ne 2 ]; then
 fi
 bin=$(cd "$1" && pwd)
 hello=$(cd "$2" && pwd)
+plugin=$(cd "$2/../audio-plugin" && pwd)
 kompou="$bin/kompou"
 if [ ! -x "$kompou" ] || [ ! -x "$bin/esbuild" ]; then
     echo "check-static: $bin must have kompou and esbuild" >&2
@@ -52,4 +54,20 @@ cabinet = tables["Media"]["rows"][0]["Cabinet"]
 if len(files) != 1 or not cabinet.startswith("#"):
     sys.exit("check-static: unexpected tables (File rows %d, Media.Cabinet %r)" % (len(files), cabinet))
 print("hello.msi: %d file, cabinet %s" % (len(files), cabinet))
+EOF
+
+# The macOS targets. What is in the packages is compared with the other builds by macos-pkg.yml.
+cp -R "$plugin" "$work/audio-plugin"
+cd "$work/audio-plugin"
+"$kompou" build installer.ts --target pkg -o plugin.pkg
+"$kompou" build installer.ts --target dmg -o plugin.dmg
+python3 -I - <<'EOF'
+import sys
+for name in ("plugin.pkg", "Uninstall plugin.pkg"):
+    if open(name, "rb").read(4) != b"xar!":
+        sys.exit("check-static: %s is not a .pkg" % name)
+image = open("plugin.dmg", "rb").read()
+if image[-512:-508] != b"koly":
+    sys.exit("check-static: plugin.dmg is not a disk image")
+print("plugin.pkg, its uninstaller and plugin.dmg (%d bytes)" % len(image))
 EOF

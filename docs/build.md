@@ -71,8 +71,8 @@ in this order:
   and the sample programs (`sample-service.exe`, `sample-app.exe`, `sample-com-server.dll`), and the
   `arm64` job runs
   [tests/smoke/build-all.ps1](../tests/smoke/build-all.ps1) with them. That script builds the same
-  definitions as the ctest `build.*` and `platform.*` tests, without a CMake tree. It then installs
-  and uninstalls `platform-arm64.msi` with [tests/smoke/roundtrip.ps1](../tests/smoke/roundtrip.ps1)
+  definitions as the ctest `build.*` and `platform.*` tests, and two of them as `.pkg` and
+  `.dmg`, without a CMake tree. The job then installs and uninstalls `platform-arm64.msi` with [tests/smoke/roundtrip.ps1](../tests/smoke/roundtrip.ps1)
   and runs [tests/security/tamper.ps1](../tests/security/tamper.ps1) on it.
 - `tamper.ps1` installs packages with a forged CustomActionData, so it is not a ctest test. CI and
   the release workflow run it for the x64, x86 and ARM64 hosts; `scripts/build-release.bat --install-tests`
@@ -293,8 +293,8 @@ integrity of `package-lock.json` as for the zips.
 [.github/workflows/porting.yml](../.github/workflows/porting.yml) builds and tests the macOS and Linux entries, and
 [.github/workflows/porting-cross.yml](../.github/workflows/porting-cross.yml) compares their packages with those of
 `kompou.exe`. The jobs of the release workflows are in [releasing.md](releasing.md#the-jobs).
-[.github/workflows/macos-pkg.yml](../.github/workflows/macos-pkg.yml) checks the `.pkg` files of `--target pkg`: built on
-Windows and Linux, read by other readers, installed with macOS Installer
+[.github/workflows/macos-pkg.yml](../.github/workflows/macos-pkg.yml) checks the `.pkg` and `.dmg` files of the macOS targets: built
+by the `kompou` of every system and CPU that has a release, compared, read by other readers, and installed with macOS Installer
 ([macos.md](macos.md#how-the-packages-are-checked)).
 
 ![The jobs of porting.yml and porting-cross.yml](images/porting-workflows.svg)

@@ -1,7 +1,8 @@
 # Builds every definition that the ctest build.* and platform.* tests build (docs/samples,
 # tests/integration, docs/cookbook, the examples, and tests/platforms/custom-actions.ts for x64, x86
-# and arm64 as platform-<arch>.msi) with a given kompou.exe, without a CMake build tree. CI uses it
-# on an Arm64 runner for the ARM64 kompou.exe, which cannot run on the x64 runner that builds it.
+# and arm64 as platform-<arch>.msi), and two of them as macOS packages (.pkg, .dmg), with a given
+# kompou.exe, without a CMake build tree. CI uses it on an Arm64 runner for the ARM64 kompou.exe,
+# which cannot run on the x64 runner that builds it.
 #
 #   pwsh tests/smoke/build-all.ps1 -Kompou <dir>\kompou.exe -Out out [-SampleBinDir <dir>] [-Validate]
 #
@@ -37,19 +38,23 @@ foreach ($e in "hello", "full", "start-menu", "multi-folder", "localized", "audi
 # script custom actions with each embedded CA host.
 $jobs = @($entries | ForEach-Object {
     $stem = if ($_.BaseName -eq "installer") { $_.Directory.Name } else { $_.BaseName }
-    [pscustomobject]@{ Stem = $stem; Path = $_.FullName; Platform = "" }
+    [pscustomobject]@{ Stem = $stem; Path = $_.FullName; Platform = ""; Target = "msi" }
 })
 foreach ($p in "x64", "x86", "arm64") {
-    $jobs += [pscustomobject]@{ Stem = "platform-$p"; Path = (Join-Path $root "tests\platforms\custom-actions.ts"); Platform = $p }
+    $jobs += [pscustomobject]@{ Stem = "platform-$p"; Path = (Join-Path $root "tests\platforms\custom-actions.ts"); Platform = $p; Target = "msi" }
+}
+# The macOS packages: macos-pkg.yml compares their bytes between the builds, here they only have to build.
+foreach ($t in "pkg", "dmg") {
+    $jobs += [pscustomobject]@{ Stem = "keys-macos"; Path = (Join-Path $root "tests\integration\keys-macos.ts"); Platform = ""; Target = $t }
+    $jobs += [pscustomobject]@{ Stem = "audio-plugin"; Path = (Join-Path $root "examples\audio-plugin\installer.ts"); Platform = ""; Target = $t }
 }
 
 $failed = @()
 foreach ($job in $jobs) {
-    $stem = $job.Stem
+    $stem = "$($job.Stem).$($job.Target)"
     $env:KOMPOU_TEST_PLATFORM = $job.Platform
-    $msi = Join-Path $Out "$stem.msi"
-    $arguments = @("build", $job.Path, "-o", $msi)
-    if ($Validate) { $arguments += "--validate" }
+    $arguments = @("build", $job.Path, "--target", $job.Target, "-o", (Join-Path $Out $stem))
+    if ($Validate -and $job.Target -eq "msi") { $arguments += "--validate" }
     # kompou writes progress to stderr; Windows PowerShell 5.1 turns that into errors under "Stop".
     $ErrorActionPreference = "Continue"
     $output = & $kompouFull @arguments 2>&1 | ForEach-Object { "$_" } | Out-String

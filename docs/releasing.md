@@ -20,7 +20,7 @@ to the workflows. To make the same packages on your own machine, see
 ## The workflows
 
 Every release workflow runs only when started by hand (Actions tab → the workflow → Run workflow).
-The test workflows (ci.yml, porting.yml, porting-cross.yml) never publish anything; the release
+The test workflows (ci.yml, porting.yml, porting-cross.yml, macos-pkg.yml) never publish anything; the release
 workflows write to the GitHub release of a tag, and the install scripts read from it.
 
 ![The GitHub Actions workflows: tests, releases, the GitHub release and the install scripts](images/workflows-map.svg)
@@ -60,6 +60,10 @@ The three `release-<os>` workflows:
 ## Making a release
 
 ![Making a release: the steps, the files on the release after each one, and what the install scripts get](images/release-sequence.svg)
+
+Before the release, run **macOS packages** (macos-pkg.yml) on main. It has to pass: the release workflows build `.pkg` and `.dmg`
+files, but only macos-pkg.yml compares those of all the builds, installs them and checks signed ones
+([macos.md](macos.md#how-the-packages-are-checked)).
 
 1. Set the version with `scripts/bump-version.bat` (macOS, Linux: `scripts/bump-version.sh`) ([build.md](build.md#who-runs-what)) and merge it to main.
 2. Run **Release** (release.yml) on main with that version. It builds, tests, creates the tag
