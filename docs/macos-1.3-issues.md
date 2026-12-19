@@ -42,8 +42,10 @@ On the same day, macos-pkg.yml with `only-signing` passed on `af11fd8`. Apple no
 Windows (rcodesign) and on macOS (`"signer": "apple"`, with a `keychainProfile` and with an API key). They passed every check on the newest macOS and on
 macOS 15, on arm64 and on Intel, and so did the packages signed ad hoc. An earlier run had found that rcodesign on Windows left the hardened runtime out
 of a framework in a bundle; `af11fd8` fixed it. A full run on `af11fd8` passed
-too, with `sign.pkg-nested` on Windows, which also looks at helpers and at an app in a bundle. The entitlements (`KOMPOU0426` and the signer `apple`)
-came after these runs: they were checked on one Mac and in a VM, ad hoc only.
+too, with `sign.pkg-nested` on Windows, which also looks at helpers and at an app in a bundle. The entitlements came after these
+runs. With them, `only-signing` passed on `e947bd2`: codesign gets `--preserve-metadata=entitlements` with the Developer ID too, and Apple notarized the packages.
+No test package has an app with entitlements: that they stay was seen ad hoc only, on a Mac and in a VM. Their unit tests have not run on Windows and
+Linux yet: the next run without `only-signing`, or ci.yml, does it.
 
 The release packages have the licenses of miniz and of the Unicode data, and both in the SBOM, when they are built with the targets: looked at for macOS,
 checked by `check-static.sh` for Linux (`bad0e24`), and looked at in the zips for Windows that ci.yml made from `63f4929` (x86 and ARM64 with the targets; x64
