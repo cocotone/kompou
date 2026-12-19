@@ -19,14 +19,12 @@ which checks must not run on a Mac that is in use.
 ## Order
 
 1. Check 14. It can still change a name or a default, and v1.3.0 waits for it, so start it early.
-2. Do 9, which waits for nothing.
-3. Do 10, 13 and 18 to 20 last, together: the texts that say experimental.
+2. Do 10, 13 and 18 to 20 last, together: the texts that say experimental.
 
 ## Summary
 
 | # | Issue | Kind | Known |
 | - | ----- | ---- | ----- |
-| [9](#9-licenses-and-the-sbom) | Licenses and the SBOM | build | Linux and macOS checked, Windows not |
 | [10](#10-the-promises) | The promises | texts | read |
 | [13](#13-texts-of-the-programs-that-say-experimental) | Texts of the programs that say experimental | texts | read |
 | [14](#14-a-real-product) | A real product | check | measured, not signed |
@@ -46,6 +44,10 @@ macOS 15, on arm64 and on Intel, and so did the packages signed ad hoc. An earli
 of a framework in a bundle; `af11fd8` fixed it. A full run on `af11fd8` passed
 too, with `sign.pkg-nested` on Windows, which also looks at helpers and at an app in a bundle. The entitlements (`KOMPOU0426` and the signer `apple`)
 came after these runs: they were checked on one Mac and in a VM, ad hoc only.
+
+The release packages have the licenses of miniz and of the Unicode data, and both in the SBOM, when they are built with the targets: looked at for macOS,
+checked by `check-static.sh` for Linux (`bad0e24`), and looked at in the zips for Windows that ci.yml made from `63f4929` (x86 and ARM64 with the targets; x64
+without them, and with neither).
 
 ## Decided
 
@@ -67,14 +69,6 @@ On 2026-12-19:
   (`KOMPOU0426`; [signing.md](signing.md#entitlements)). A key can come later without breaking a definition.
 - The targets stay an option of the build: `KOMPOU_MACOS_TARGETS`, `ON` by default and in the releases
   ([macos.md](macos.md#a-kompou-without-the-macos-targets)).
-
-## Builds and releases
-
-### 9. Licenses and the SBOM
-
-The packages for macOS and Linux have the licenses of miniz and of the Unicode data, and both in the SBOM: looked at for macOS, and checked by
-`check-static.sh` for Linux (macos-pkg.yml on `bad0e24`, x64 and arm64). Look into one zip for Windows: `licenses\miniz.txt`, `licenses\Unicode.txt`, and `miniz` and
-`Unicode Character Database` in `sbom.spdx.json`. `tools/package-release.ps1` has not run with the targets.
 
 ## Promises
 
