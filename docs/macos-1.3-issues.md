@@ -43,8 +43,9 @@ glibc and with musl, both halves of the universal one for macOS) wrote the same 
 On the same day, macos-pkg.yml with `only-signing` passed on `af11fd8`. Apple notarized the test packages signed with the Developer ID on Linux and on
 Windows (rcodesign) and on macOS (`"signer": "apple"`, with a `keychainProfile` and with an API key). They passed every check on the newest macOS and on
 macOS 15, on arm64 and on Intel, and so did the packages signed ad hoc. An earlier run had found that rcodesign on Windows left the hardened runtime out
-of a framework in a bundle; `af11fd8` fixed it. `sign.pkg-nested`, which also looks at helpers and at an app in a bundle, has not run on Windows yet: the next
-run without `only-signing` does it.
+of a framework in a bundle; `af11fd8` fixed it. A full run on `af11fd8` passed
+too, with `sign.pkg-nested` on Windows, which also looks at helpers and at an app in a bundle. The entitlements (`KOMPOU0426` and the signer `apple`)
+came after these runs: they were checked on one Mac and in a VM, ad hoc only.
 
 ## Decided
 
