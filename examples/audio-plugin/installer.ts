@@ -81,7 +81,7 @@ export default defineProduct({
   },
   // Read by the macOS targets only.
   macos: {
-    pkg: { identifier: "com.example.kompou.examplesynth", minimumSystemVersion: "11.0" },
+    pkg: { identifier: "com.example.kompou.examplesynth", minimumSystemVersion: "13.0" },
     dmg: { volumeName: NAME },
   },
 });

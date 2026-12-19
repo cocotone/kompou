@@ -18,17 +18,14 @@ which checks must not run on a Mac that is in use.
 
 ## Order
 
-1. Do 2 and 4. After the release the names and defaults hold until 2.0.
-2. Do 7 to 9, so that every build with the targets is checked, then 10 to 13.
-3. Check 14 to 17 with those builds. 14 can change the answer to 2, and v1.3.0 waits for it, so start it early.
-4. Do 18 to 20 last.
+1. Do 7 to 9, so that every build with the targets is checked, then 10 to 13.
+2. Check 14 to 17 with those builds. 14 can still change a name or a default, and v1.3.0 waits for it, so start it early.
+3. Do 18 to 20 last.
 
 ## Summary
 
 | # | Issue | Kind | Known |
 | - | ----- | ---- | ----- |
-| [2](#2-the-names-and-defaults-that-become-fixed) | The names and defaults that become fixed | decision | read |
-| [4](#4-which-versions-of-macos-are-supported) | Which versions of macOS are supported | decision | measured |
 | [7](#7-release-builds-that-never-had-the-targets) | Release builds that never had the targets | build | not checked |
 | [8](#8-the-release-workflows-do-not-test-the-targets) | The release workflows do not test the targets | tests | read |
 | [9](#9-licenses-and-the-sbom) | Licenses and the SBOM | build | read |
@@ -51,39 +48,15 @@ On 2026-12-19:
 - v1.3.0 has the targets, stable, when [14](#14-a-real-product) went well. Until then the texts say experimental.
 - The signers `rcodesign` and `apple` become stable, `apple` when [15](#15-the-signer-apple-with-a-developer-id) passed. `quill` stays
   experimental: it signs neither bundles nor packages, and nobody has run it.
-- Packages are promised to work on macOS 13 and later ([4](#4-which-versions-of-macos-are-supported)).
+- Packages are promised to work on macOS 13 and later ([macos.md](macos.md#supported-versions-of-macos)). macOS 14 was not checked.
+- The names and defaults stay as they are: the keys of `macos`, `MacFolder`, the targets and stages of the command line, the macOS keys
+  of signing.json, the file name `Uninstall <name>.pkg`, and the ids of the packages and of the features' choices
+  ([macos.md](macos.md#the-ids-of-the-choices)). The ids with a `$` may change. Values that mean nothing became errors: `uninstaller: true`,
+  a `window` or `iconSize` out of range, and a version that is not numbers (`KOMPOU1716`).
+- What an upgrade does by default stays too: an older package is refused, and a feature that the user clears is removed. The uninstaller
+  is written unless `uninstaller: false`.
 - The targets stay an option of the build: `KOMPOU_MACOS_TARGETS`, `ON` by default and in the releases
   ([macos.md](macos.md#a-kompou-without-the-macos-targets)).
-
-## Decisions
-
-### 2. The names and defaults that become fixed
-
-Go through these once as a whole, before they are fixed:
-
-- `macos.pkg`, `macos.dmg`, `MacFolder` and the values of `target()` in [types/msi.d.ts](../types/msi.d.ts);
-- `--target pkg`, `--target dmg`, `kompou stage --target pkg` and `kompou sign --stage pkg`;
-- the macOS keys of signing.json ([types/signing.schema.json](../types/signing.schema.json));
-- what others can depend on in the packages: the ids of the packages (`<identifier>.<feature id in lowercase>`), the ids of the
-  choices (for `installer -applyChoiceChangesXML`), and the file name `Uninstall <name>.pkg`, next to a `.pkg` and in a `.dmg`.
-
-Questions that came up already:
-
-- `uninstaller: true` is accepted in a `.json` definition (`src/ir/FromJson.cpp`), but the type is `false | MacUninstallerSpec`. Allow
-  it in the type or refuse it in the reader.
-- The choice of a feature with files and features below it is `<package id>$files`, and the generated choices are `leftout$1`,
-  `previous$2` and so on. Proposal: document the ids of the features' choices, and say that the generated ones may change.
-- The defaults that an upgrade follows: an older package is refused, a feature that the user clears is removed, and the uninstaller is
-  written. Changing one later changes what a package does.
-
-### 4. Which versions of macOS are supported
-
-The checks passed on macOS 26.6 and 13.7 (arm64, in VMs), and on macOS 15 (arm64 and Intel) and the newest macOS of GitHub. The
-pages of Installer were looked at on 26.6 only. macOS 11, 12 and 14 were not checked.
-
-Decided: packages are checked on macOS 13 and later, and older ones are not promised. Left to do: say so, and change
-`minimumSystemVersion: "11.0"` in [examples/audio-plugin](../examples/audio-plugin/installer.ts), macos.md and definition.md to `"13.0"`. Kompou does
-not refuse a lower version: the product may support it. Check 14 in a Tart VM, or leave it out of the statement.
 
 ## Builds and releases
 
@@ -122,8 +95,7 @@ The packages then need the licenses of miniz and of the Unicode data, and both i
 
 ### 10. The promises, and tests that hold them
 
-- [compatibility.md](compatibility.md): move what [2](#2-the-names-and-defaults-that-become-fixed) and
-  [the decision on the signers](#decided) say from "Experimental" to the table of promises. Add the package ids there, as derived GUIDs are
+- [compatibility.md](compatibility.md): move what was [decided](#decided) from "Experimental" to the table of promises. Add the package ids there, as derived GUIDs are
   for `.msi`: an upgrade finds the old release only by them.
 - A unit test that fixes the ids of the packages, as `derived_guids_are_frozen` does for GUIDs. Today some tests compare single ids.
 - Remove `@experimental` in `types/msi.d.ts`. `api.surface` covers the
@@ -198,7 +170,7 @@ Proposal: that stays a limitation in v1.3.0, and only the text changes. Building
 
 - README.md, README.ja.md and README.zh-CN.md; [examples/README.md](../examples/README.md) and the comment in
   `examples/audio-plugin/installer.ts`.
-- [macos.md](macos.md): the status at the top; what is supported ([4](#4-which-versions-of-macos-are-supported)).
+- [macos.md](macos.md): the status at the top; what is supported.
 - [macos-upgrades.md](macos-upgrades.md), [uninstall.md](uninstall.md), [cli.md](cli.md#targets), [build.md](build.md),
   [signing.md](signing.md#macos-packages), [signing-agents.md](signing-agents.md#macos-packages-are-experimental), [llms.txt](llms.txt),
   [porting/README.md](../porting/README.md).

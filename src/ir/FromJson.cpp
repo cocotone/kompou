@@ -469,6 +469,19 @@ private:
         s.where = "signing";
     }
 
+    /// A required size in points, from `least` to `most`.
+    int points(Fields& f, const char* key, int least, int most) {
+        if (!f.has(key)) {
+            diags.error("KOMPOU0103", f.at(key), "'" + std::string(key) + "' is required", "Add " + std::string(key) + ": a size in points.");
+            return 0;
+        }
+        int n = f.integer(key, least);
+        if (n < least || n > most)
+            diags.error("KOMPOU0105", f.at(key), "invalid value " + std::to_string(n),
+                        "Use a size in points from " + std::to_string(least) + " to " + std::to_string(most) + ".");
+        return n;
+    }
+
     void macos(const ValueView& v) {
         Fields f(v, "macos", diags, {"pkg", "dmg"});
         if (!f.ok()) return;
@@ -514,6 +527,9 @@ private:
                     u.given = true;
                     if (pf.get("uninstaller").isBool()) {
                         u.enabled = pf.get("uninstaller").getBool();
+                        if (u.enabled)
+                            diags.error("KOMPOU0104", u.where, "expected false or an object, got true",
+                                        "Leave it out: the uninstaller is written by default. false writes none.");
                     } else {
                         Fields uf(pf.get("uninstaller"), u.where, diags, {"script"});
                         if (uf.has("script")) u.script = resolve(uf.str("script"));
@@ -531,11 +547,11 @@ private:
                 if (df.has("window")) {
                     Fields wf(df.get("window"), df.at("window"), diags, {"width", "height"});
                     if (wf.ok()) {
-                        m.windowWidth = wf.integer("width", 0);
-                        m.windowHeight = wf.integer("height", 0);
+                        m.windowWidth = points(wf, "width", 100, 10000);
+                        m.windowHeight = points(wf, "height", 100, 10000);
                     }
                 }
-                m.iconSize = df.integer("iconSize", 0);
+                if (df.has("iconSize")) m.iconSize = points(df, "iconSize", 16, 512);  // what the Finder offers
             }
         }
     }

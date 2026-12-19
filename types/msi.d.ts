@@ -1034,11 +1034,11 @@ declare module "kompou" {
      * afterwards (the receipts of the installed packages are kept under it).
      */
     identifier?: string;
-    /** The version of the packages. Default: product.version. */
+    /** The version of the packages: one to four numbers separated by ".". Default: product.version. */
     version?: string;
     /** The processors the product runs on. Default: both. */
     hostArchitectures?: ("arm64" | "x86_64")[];
-    /** The oldest macOS the product installs on, e.g. "11.0". */
+    /** The oldest macOS the product installs on, e.g. "13.0". */
     minimumSystemVersion?: string;
     /** Pages of the installer: .txt, .rtf or .html files (relative to installer.ts). */
     welcome?: string;
@@ -1087,9 +1087,9 @@ declare module "kompou" {
     volumeName?: string;
     /** The picture of the Finder window (relative to installer.ts), on the volume in a hidden .background folder. */
     background?: string;
-    /** The size of the Finder window in points. Default: the size of a PNG background in pixels, else 640 x 400. */
+    /** The size of the Finder window in points (100 to 10000). Default: the size of a PNG background in pixels, else 640 x 400. */
     window?: { width: number; height: number };
-    /** The size of the icons in the Finder window in points. Default: 128. */
+    /** The size of the icons in the Finder window in points (16 to 512). Default: 128. */
     iconSize?: number;
   }
 

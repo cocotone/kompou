@@ -1035,6 +1035,15 @@ TEST(mac_identifier_and_versions) {
         "minimumSystemVersion": "eleven" })")).diags, "KOMPOU1707"));
     CHECK(macCheck(macDefinition(macComponents(""), R"("pkg": { "identifier": "com.example.unit",
         "minimumSystemVersion": "10.15.7" })")).ok);
+    // The version of the packages: macos.pkg.version, else product.version.
+    auto version = [](const std::string& v) {
+        return macCheck(macDefinition(macComponents(""), R"("pkg": { "identifier": "com.example.unit", "version": ")" + v + "\" }"));
+    };
+    for (auto good : {"1", "1.2", "1.2.3", "1.2.3.4", "2026.12.19"}) CHECK(version(good).ok);
+    for (auto bad : {"abc", "1.0-beta", "1..2", "1.", ".1", "1.2.3.4.5", " 1.0"}) CHECK(hasCode(version(bad).diags, "KOMPOU1716"));
+    auto ofProduct = macCheck(R"({ "product": { "name": "Unit", "manufacturer": "Kompou tests", "version": "1.0.0-beta",
+        "upgradeCode": "{2FA96AF0-60F3-47A9-9B86-62996CE2215B}" }, "macos": { "pkg": { "identifier": "com.example.unit" } } })");
+    CHECK(hasCode(ofProduct.diags, "KOMPOU1716"));
     CHECK(pkg::isReverseDnsIdentifier("com.example.synth-plugin"));
     CHECK(!pkg::isReverseDnsIdentifier("com..example"));
     CHECK(!pkg::isReverseDnsIdentifier("com.example_synth"));
@@ -1076,6 +1085,7 @@ TEST(mac_uninstaller_settings) {
         return macCheck(macDefinition(macComponents(""), R"("pkg": { "identifier": "com.example.unit", )" + pkg + " }", product), target);
     };
     CHECK(with(R"("uninstaller": false)").ok);
+    CHECK(hasCode(with(R"("uninstaller": true)").diags, "KOMPOU0104"));  // the default: only false, or the settings
     CHECK(with(R"("uninstaller": { "script": "hello.txt" })").ok);
     CHECK(hasCode(with(R"("uninstaller": { "scripts": "x" })").diags, "KOMPOU0102"));
     CHECK(hasCode(with(R"("uninstaller": { "script": "no-such-file" })").diags, "KOMPOU1709"));
@@ -1094,6 +1104,20 @@ TEST(mac_uninstaller_settings) {
     };
     CHECK(clash(""));
     CHECK(!clash(R"(, "uninstaller": false)"));
+}
+
+TEST(mac_dmg_settings) {
+    auto with = [](const std::string& dmg) {
+        return macCheck(macDefinition(macComponents(""), R"("pkg": { "identifier": "com.example.unit" }, "dmg": { )" + dmg + " }"), "dmg");
+    };
+    CHECK(with(R"("window": { "width": 640, "height": 400 }, "iconSize": 96)").ok);
+    CHECK(with(R"("window": { "width": 100, "height": 10000 }, "iconSize": 16)").ok);
+    CHECK(with(R"("iconSize": 512)").ok);
+    CHECK(hasCode(with(R"("window": { "width": 640 })").diags, "KOMPOU0103"));
+    CHECK(hasCode(with(R"("window": {})").diags, "KOMPOU0103"));
+    for (auto size : {"-640", "0", "99", "10001"})
+        CHECK(hasCode(with(R"("window": { "height": 400, "width": )" + std::string(size) + " }").diags, "KOMPOU0105"));
+    for (auto size : {"-1", "0", "15", "513"}) CHECK(hasCode(with(R"("iconSize": )" + std::string(size)).diags, "KOMPOU0105"));
 }
 
 TEST(mac_windows_folders_and_directories) {

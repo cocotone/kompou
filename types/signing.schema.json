@@ -66,14 +66,14 @@
     },
     "developerIdApplication": {
       "$ref": "#/$defs/appleIdentity",
-      "description": "The Developer ID Application certificate: signs Mach-O files and bundles (hardened runtime, timestamp). Without it they are signed ad hoc (KOMPOU0423)."
+      "description": "The Developer ID Application certificate: signs Mach-O files and bundles (hardened runtime, timestamp), and the .dmg. Without it the files and bundles are signed ad hoc (KOMPOU0423)."
     },
     "developerIdInstaller": {
       "$ref": "#/$defs/appleIdentity",
       "description": "The Developer ID Installer certificate: signs the .pkg (rcodesign, apple). Without it the .pkg stays unsigned (KOMPOU0423)."
     },
     "notarization": {
-      "description": "Submit the signed .pkg to Apple's notary service, wait for the result and staple the ticket (rcodesign, apple). Needs both certificates and timestamps.",
+      "description": "Submit the signed .pkg, its uninstaller or the .dmg to Apple's notary service, wait for the result and staple the ticket (rcodesign, apple). Needs both certificates and timestamps.",
       "oneOf": [
         {
           "type": "object",

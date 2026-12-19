@@ -99,7 +99,7 @@ export default defineProduct({
         : [{ root: "HKMU", key: "Software\\Example\\Synth", name: "Presets", value: "[INSTALLFOLDER]" }],
     },
   },
-  macos: { pkg: { identifier: "com.example.synth", minimumSystemVersion: "11.0" } },
+  macos: { pkg: { identifier: "com.example.synth", minimumSystemVersion: "13.0" } },
 });
 ```
 
@@ -133,16 +133,16 @@ Paths are relative to installer.ts, like every path of the definition.
 | Key | |
 | --- | - |
 | `identifier` | **required for `pkg` and `dmg`.** The reverse-DNS prefix of the package identifiers, e.g. `"com.example.synth"` (two or more parts of letters, digits and `-`). The package of a feature is `<identifier>.<feature id in lowercase>`. Never change it after a release: macOS keeps the receipts of installed packages under it. |
-| `version` | the version of the packages. Default: `product.version` |
+| `version` | the version of the packages: one to four numbers separated by `.` (`KOMPOU1716`), which an upgrade compares to refuse [an older package](#an-older-package-over-a-newer-one). Default: `product.version` |
 | `hostArchitectures` | `["arm64", "x86_64"]` or one of them: the processors the product runs on. Default: both |
-| `minimumSystemVersion` | the oldest macOS the product installs on, `major[.minor[.patch]]`, e.g. `"11.0"` |
+| `minimumSystemVersion` | the oldest macOS the product installs on, `major[.minor[.patch]]`, e.g. `"13.0"`. Default: not checked. The packages are made for [macOS 13 and later](#supported-versions-of-macos) |
 | `welcome`, `readme`, `conclusion` | pages of the installer: `.txt`, `.rtf` or `.html` files |
 | `license` | the license the user accepts. Default: `ui.license` |
 | `background` | a picture shown behind the pages of the installer |
 | `preinstall`, `postinstall` | scripts run before and after the files are installed. The file must be executable (mode 755) |
 | `installLocations` | replaces the path of a [macOS folder](#folders): `{ MacVST3Folder: "/Library/Audio/Plug-Ins/VST3" }`. Keys are MacFolder ids, values absolute paths |
 | `previousFeatures` | the features that only earlier releases had, and what became of them: `{ Presets: ["Sounds"], Legacy: [] }` ([Renamed and removed features](#renamed-and-removed-features)) |
-| `uninstaller` | the [uninstaller](#uninstalling) that the build writes next to the package, or into the disk image: `false` for none, or `{ script }`, an executable file that runs before the files are deleted |
+| `uninstaller` | the [uninstaller](#uninstalling) that the build writes next to the package, or into the disk image: written by default; `false` for none, or `{ script }`, an executable file that runs before the files are deleted |
 
 ### macos.dmg
 
@@ -150,14 +150,20 @@ Paths are relative to installer.ts, like every path of the definition.
 | --- | - |
 | `volumeName` | the name of the volume. Default: `product.name` |
 | `background` | the picture of the Finder window (PNG, or any picture the Finder shows) |
-| `window` | `{ width, height }`: the size of the Finder window in points. Default: the size of a PNG `background` in pixels, else 640 × 400 |
-| `iconSize` | the size of the icons in the Finder window in points. Default: 128 |
+| `window` | `{ width, height }`: the size of the Finder window in points, both from 100 to 10000. Default: the size of a PNG `background` in pixels, else 640 × 400 |
+| `iconSize` | the size of the icons in the Finder window in points, from 16 to 512. Default: 128 |
 
 The disk image holds the installer package, `<product.name>.pkg`, and the [uninstaller](#uninstalling),
 `Uninstall <product.name>.pkg` ([Inside a .dmg](#inside-a-dmg)). The icon of the package is in the middle of the left half of the
 window, and that of the uninstaller in the middle of the right half: leave room for both in a `background`. With
 `uninstaller: false` the package is alone, in the middle of the window. Its files are checked only for `--target dmg`. Names on
 the volume have at most 255 UTF-16 code units (`KOMPOU4106`).
+
+### Supported versions of macOS
+
+The packages, their upgrades and the uninstaller work on macOS 13 and later. They may work on older versions, but nobody checks
+that, so Kompou accepts a lower `minimumSystemVersion` without promising anything for it. This is about the Macs that the product is
+installed on; [platforms.md](platforms.md) says where `kompou` itself runs.
 
 ## Folders
 
@@ -368,11 +374,34 @@ When `preinstall` fails, nothing is changed; when `postinstall` fails, the new f
 An MDM, or another tool that runs as root, installs a package with `installer -pkg <package> -target /`, or the same way:
 
 - Use `product.scope: "perMachine"`. A first installation gets the features that are selected by default, an upgrade those that are
-  installed. `installer -applyChoiceChangesXML` changes the choices.
+  installed. `installer -applyChoiceChangesXML` changes [the choices](#the-ids-of-the-choices).
 - `perUserOrMachine` is installed for the computer. Features in the home folder of a user are another installation of the product
   and stay as they are: root does not see their receipts, so they do not count in the choices either.
 - Do not use `perUser`. `installer -target /` does not refuse such a package: it installs the files into `/Library`, with
   receipts for the computer, and root has no session to install into a home folder from (seen on macOS 26).
+
+### The ids of the choices
+
+The choice of a feature has the id of its package, `<identifier>.<feature id in lowercase>`. This file selects the feature
+`Presets` of `com.example.synth`; 0 clears it:
+
+```xml
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<array>
+  <dict>
+    <key>choiceIdentifier</key><string>com.example.synth.presets</string>
+    <key>choiceAttribute</key><string>selected</string>
+    <key>attributeSetting</key><integer>1</integer>
+  </dict>
+</array>
+</plist>
+```
+
+`installer -showChoicesXML -pkg <package> -target /` lists the choices without installing anything. It also shows choices that Kompou
+makes for itself, with a `$` in the id (`...$files`, `...leftout$1`, `...previous$1`). Do not set those: their ids can change in
+any version.
 
 ## Uninstalling
 
@@ -571,8 +600,7 @@ The checks on macOS passed on macOS 26.6 and 13.7 on arm64, with the command `in
 Installer were looked at too: the destination (the computer or the home folder), the check boxes of an upgrade in the home folder,
 a feature that is cleared, and an older package that is refused. Packages with files of more than 4 GiB, and one with 300,000 files,
 were installed there as well. The workflow runs the checks on the newest macOS of GitHub, and on macOS 15 on arm64 and on Intel; they passed on
-all three on 2026-12-17. macOS 11 and 12 were not checked: GitHub has no runners for them, and Tart cannot read its images of macOS 12
-any more. `minimumSystemVersion: "11.0"` in the examples is not a version that was checked.
+all three on 2026-12-17. macOS 14 was not checked, nor anything older than 13.
 
 The packages signed with Developer ID certificates and notarized by Apple passed on 2026-12-17, on the newest macOS of GitHub only:
 the plug-in package, its uninstaller, its disk image, and the bundle with a framework and symbolic links. Gatekeeper accepted them
