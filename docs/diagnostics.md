@@ -235,6 +235,7 @@ See [signing.md](signing.md).
 | `KOMPOU0423` | warning | a macOS package that is not ready for release: its code is signed ad hoc, the `.pkg` is not signed (no `developerIdInstaller`), or it is signed but not notarized |
 | `KOMPOU0424` | warning | a `signing.include` or `signing.exclude` pattern matches no file |
 | `KOMPOU0425` | warning | signtool gets the PFX password on its command line |
+| `KOMPOU0426` | warning | macOS code had entitlements and lost them when it was signed ([signing.md](signing.md#entitlements)) |
 
 ### Product, directories, features and components (`KOMPOU1000`–`1099`)
 

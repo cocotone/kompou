@@ -10,6 +10,7 @@
 #include <filesystem>
 #include <fstream>
 #include <map>
+#include <set>
 #include <sstream>
 
 namespace fs = std::filesystem;
@@ -30,6 +31,24 @@ Kind kindFromName(const std::string& s) {
     if (s == "pkg") return Kind::Pkg;
     if (s == "dmg") return Kind::Dmg;
     return Kind::None;
+}
+
+/// Warns about code that had entitlements before it was signed and has them no more (KOMPOU0426).
+void warnLostEntitlements(const PlanEntry& e, const std::map<std::string, std::set<std::string>>& before, const std::string& path,
+                          Diagnostics& d) {
+    if (before.empty()) return;
+    auto after = entitlementsOf(path, e.kind);
+    for (auto& [file, keys] : before) {
+        std::string lost;
+        for (auto& k : keys)
+            // Xcode gives it to builds for the debugger, and notarization refuses it.
+            if (k != "com.apple.security.get-task-allow" && !after[file].count(k)) lost += (lost.empty() ? "" : ", ") + k;
+        if (lost.empty()) continue;
+        d.warning("KOMPOU0426", e.item.id, e.item.display + (file.empty() ? "" : "/" + file) + " lost its entitlements when it was signed: " + lost,
+                  "What they allow (the microphone, for example) does not work in the package. Sign the whole bundle or file\n"
+                  "yourself before the build, with its entitlements, and let Kompou keep that signature: alreadySigned: \"skip\"\n"
+                  "(the default). See docs/signing.md, \"Entitlements\".");
+    }
 }
 
 } // namespace
@@ -293,7 +312,11 @@ bool signPayload(Stage& stage, Signer& signer, const Config& config, const Secre
         if (it == groups.end()) groups.push_back({e.kind, e.replace, e.append, {i}});
         else it->entries.push_back(i);
     }
+    std::map<size_t, std::map<std::string, std::set<std::string>>> entitlements;  // of the entries, before they are signed
     for (auto& g : groups) {
+        if (isAppleKind(g.kind))
+            for (size_t i : g.entries)
+                entitlements[i] = entitlementsOf((root / fs::u8path(stage.entries[i].staged)).make_preferred().u8string(), g.kind);
         std::vector<std::string> files;
         for (size_t i : g.entries) files.push_back((root / fs::u8path(stage.entries[i].staged)).make_preferred().u8string());
         SignContext ctx{g.kind, stage.policy.description, stage.policy.url, g.replace, g.append};
@@ -306,7 +329,8 @@ bool signPayload(Stage& stage, Signer& signer, const Config& config, const Secre
     // Verify the signed files, then give the duplicates a copy.
     std::map<std::string, size_t> byId;
     for (size_t i = 0; i < stage.entries.size(); ++i) byId[stage.entries[i].item.id] = i;
-    for (auto& e : stage.entries) {
+    for (size_t i = 0; i < stage.entries.size(); ++i) {
+        auto& e = stage.entries[i];
         if (e.action != Action::Sign) continue;
         auto path = (root / fs::u8path(e.staged)).make_preferred().u8string();
         if (!hasSignature(path, e.kind, signer.adHoc())) {
@@ -315,6 +339,7 @@ bool signPayload(Stage& stage, Signer& signer, const Config& config, const Secre
                     "command signer: that it signs the files in place) and its output above.");
             continue;
         }
+        warnLostEntitlements(e, entitlements[i], path, d);
         runVerifyCommand(config, path, secrets, d, log);
         e.signedSha256 = e.kind == Kind::Bundle ? treeSha256(path) : sha256File(path);
     }

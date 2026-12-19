@@ -47,7 +47,8 @@ bool writeStage(const Stage& stage, Diagnostics& d);
 bool readStage(const std::string& dir, Stage& out, Diagnostics& d);
 
 /// Signs the staged copies (grouped by kind, so that a tool signs many files per run), copies the
-/// signed file to the files with the same content, then verifies every one (KOMPOU0412, KOMPOU0413)
+/// signed file to the files with the same content, then verifies every one (KOMPOU0412, KOMPOU0413;
+/// KOMPOU0426 for macOS code that lost its entitlements)
 /// and records the result in the stage.
 bool signPayload(Stage& stage, Signer& signer, const Config& config, const Secrets& secrets, Diagnostics& d, const Log& log);
 

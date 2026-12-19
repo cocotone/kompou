@@ -27,6 +27,8 @@
 #pragma once
 
 #include <cstdint>
+#include <map>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -77,10 +79,15 @@ struct MachOInfo {
     bool isMachO = false;
     size_t slices = 0;                                   // 1 for a thin file
     AppleSignature signature = AppleSignature::None;     // the weakest of the slices
+    std::set<std::string> entitlements;                  // the keys in the signatures of all slices
 };
 
 /// Reads the headers of a Mach-O file, thin or universal. A file that is not one gives isMachO == false.
 MachOInfo inspectMachO(const std::string& path);
+
+/// The keys of the entitlements of the code at `path`, a Mach-O file or a bundle folder with everything in it: the path
+/// relative to the bundle ("" for a Mach-O file) -> the keys. Code without entitlements is left out.
+std::map<std::string, std::set<std::string>> entitlementsOf(const std::string& path, Kind kind);
 
 /// The signature of a bundle folder (Contents/Info.plist): None without Contents/_CodeSignature/CodeResources,
 /// else that of its main executable (CFBundleExecutable of an XML Info.plist, or the only file of

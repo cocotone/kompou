@@ -967,25 +967,38 @@ void putBe32(std::string& b, size_t o, uint32_t v) {
     for (size_t i = 0; i < 4; ++i) b[o + i] = char((v >> (24 - 8 * i)) & 0xFF);
 }
 
-/// A code signature: a SuperBlob with a CodeDirectory and a CMS wrapper (empty for ad hoc).
-std::string superBlob(AppleSignature sig) {
+/// A code signature: a SuperBlob with a CodeDirectory, the entitlements (an XML property list) unless empty, and a CMS
+/// wrapper (empty for ad hoc).
+std::string superBlob(AppleSignature sig, const std::string& entitlements = {}) {
     const std::string cms =
         sig == AppleSignature::Certificate ? pkcs7({certificate(7, "Apple", "Developer ID Application: Test")}, "Apple", 7) : "";
-    const uint32_t size = 48 + uint32_t(cms.size());
-    std::string b(size, '\0');
+    struct Blob {
+        uint32_t slot, magic;
+        std::string data;
+    };
+    std::vector<Blob> blobs = {{0, 0xFADE0C02, std::string(4, '\0')}};  // the CodeDirectory
+    if (!entitlements.empty()) blobs.push_back({5, 0xFADE7171, entitlements});
+    blobs.push_back({0x10000, 0xFADE0B01, cms});  // the CMS signature
+    std::string b(12 + 8 * blobs.size(), '\0');
+    for (size_t i = 0; i < blobs.size(); ++i) {
+        putBe32(b, 12 + 8 * i, blobs[i].slot);
+        putBe32(b, 16 + 8 * i, uint32_t(b.size()));
+        std::string header(8, '\0');
+        putBe32(header, 0, blobs[i].magic);
+        putBe32(header, 4, 8 + uint32_t(blobs[i].data.size()));
+        b += header + blobs[i].data;
+    }
     putBe32(b, 0, 0xFADE0CC0);  // SuperBlob
-    putBe32(b, 4, size);
-    putBe32(b, 8, 2);
-    putBe32(b, 12, 0);  // slot 0: the CodeDirectory
-    putBe32(b, 16, 28);
-    putBe32(b, 20, 0x10000);  // the CMS signature
-    putBe32(b, 24, 40);
-    putBe32(b, 28, 0xFADE0C02);
-    putBe32(b, 32, 12);
-    putBe32(b, 40, 0xFADE0B01);
-    putBe32(b, 44, 8 + uint32_t(cms.size()));
-    b.replace(48, cms.size(), cms);
+    putBe32(b, 4, uint32_t(b.size()));
+    putBe32(b, 8, uint32_t(blobs.size()));
     return b;
+}
+
+/// The property list of entitlements with these keys.
+std::string entitlements(const std::vector<std::string>& keys) {
+    std::string out = "<?xml version=\"1.0\" encoding=\"UTF-8\"?><plist version=\"1.0\"><dict>";
+    for (auto& k : keys) out += "<key>" + k + "</key><true/>";
+    return out + "</dict></plist>";
 }
 
 /// A disk image: data, the code signature unless `sig` is None, and the koly trailer that points to it
@@ -1004,8 +1017,8 @@ std::string makeDmg(AppleSignature sig) {
 }
 
 /// A thin 64-bit Mach-O (little-endian, MH_BUNDLE) of 0x1000 bytes with an LC_UUID and, unless `sig` is
-/// None, an LC_CODE_SIGNATURE with superBlob(sig).
-std::string makeMachO(AppleSignature sig, char fill = 0) {
+/// None, an LC_CODE_SIGNATURE with superBlob(sig, entitlements).
+std::string makeMachO(AppleSignature sig, char fill = 0, const std::string& entitlements = {}) {
     std::string b(0x1000, fill);
     b.replace(0, 0x100, std::string(0x100, '\0'));
     const bool signedCode = sig != AppleSignature::None;
@@ -1018,7 +1031,7 @@ std::string makeMachO(AppleSignature sig, char fill = 0) {
     put32(b, 36, 24);
     if (!signedCode) return b;
     const uint32_t off = 0x800;
-    const std::string blob = superBlob(sig);
+    const std::string blob = superBlob(sig, entitlements);
     put32(b, 56, 0x1D);  // LC_CODE_SIGNATURE
     put32(b, 60, 16);
     put32(b, 64, off);
@@ -1087,6 +1100,23 @@ void test_apple_detection() {
     CHECK_EQ(m.slices, size_t(2));
     CHECK(m.signature == AS::Certificate);
     CHECK(inspectMachO(write(dir / "mixed", makeFat({makeMachO(AS::Certificate), makeMachO(AS::AdHoc)}))).signature == AS::AdHoc);
+    // Entitlements: the keys of every slice; the code of a bundle by its path, without links to it.
+    const std::string audio = "com.apple.security.device.audio-input", jit = "com.apple.security.cs.allow-jit";
+    CHECK(inspectMachO(adhoc).entitlements.empty());
+    auto entitled = write(dir / "entitled", makeFat({makeMachO(AS::AdHoc, 0, entitlements({audio})), makeMachO(AS::Certificate, 0, entitlements({jit}))}));
+    CHECK(inspectMachO(entitled).entitlements == std::set<std::string>({audio, jit}));
+    CHECK_EQ(entitlementsOf(entitled, Kind::MachO).count(""), size_t(1));
+    CHECK(entitlementsOf(adhoc, Kind::MachO).empty());
+    write(dir / "App.app/Contents/MacOS/App", makeMachO(AS::AdHoc));
+    write(dir / "App.app/Contents/Helpers/tool", makeMachO(AS::AdHoc, 0, entitlements({audio})));
+    auto inApp = entitlementsOf((dir / "App.app").u8string(), Kind::Bundle);
+    CHECK(inApp.size() == 1 && inApp.count("Contents/Helpers/tool"));
+    // A length past the end of the signature.
+    std::string broken = makeMachO(AS::AdHoc, 0, entitlements({audio}));
+    auto magic = broken.find("\xFA\xDE\x71\x71");
+    CHECK(magic != std::string::npos);
+    putBe32(broken, magic + 4, 0x7FFFFFFF);
+    CHECK(inspectMachO(write(dir / "broken", broken)).entitlements.empty());
     // Not Mach-O: a Java class (same magic, its version where the number of slices would be), a slice past the
     // end, a truncated header, a PE file, text, a missing file.
     std::string java = std::string("\xCA\xFE\xBA\xBE\x00\x00\x00\x34", 8) + std::string(64, '\0');
@@ -1637,16 +1667,17 @@ void test_quill_and_apple_arguments() {
 struct FakeAppleSigner : Signer {
     const char* name() const override { return "fake-apple"; }
     std::vector<std::string> signedFiles;
+    std::string entitlements;  // of all code it signs
     bool sign(const std::vector<std::string>& files, const SignContext& ctx, Diagnostics&) override {
         for (auto& f : files) {
             signedFiles.push_back(f);
-            if (ctx.kind == Kind::MachO) write(fs::u8path(f), makeMachO(AppleSignature::Certificate, 'x'));
+            if (ctx.kind == Kind::MachO) write(fs::u8path(f), makeMachO(AppleSignature::Certificate, 'x', entitlements));
             if (ctx.kind == Kind::Pkg) write(fs::u8path(f), makeXar(kSignedToc));
             if (ctx.kind == Kind::Dmg) write(fs::u8path(f), makeDmg(AppleSignature::Certificate));
             if (ctx.kind != Kind::Bundle) continue;
             std::error_code ec;
             for (auto& e : fs::directory_iterator(fs::u8path(f) / "Contents" / "MacOS", ec))
-                write(e.path(), makeMachO(AppleSignature::Certificate, 'x'));
+                write(e.path(), makeMachO(AppleSignature::Certificate, 'x', entitlements));
             write(fs::u8path(f) / "Contents" / "_CodeSignature" / "CodeResources", "<plist>signed</plist>");
         }
         return true;
@@ -1657,6 +1688,54 @@ const pkg::PayloadItem* item(const pkg::ComponentPackage& cp, const std::string&
     for (auto& i : cp.payload)
         if (i.path == path) return &i;
     return nullptr;
+}
+
+/// KOMPOU0426: code that had entitlements before Kompou signed it and has them no more.
+void test_lost_entitlements() {
+    using AS = AppleSignature;
+    const std::string audio = "com.apple.security.device.audio-input", jit = "com.apple.security.cs.allow-jit",
+                      debug = "com.apple.security.get-task-allow";
+    Config c;
+    c.signer = SignerType::Command;
+    Secrets secrets;
+    // Signs an app and a tool that have the entitlements `had`, with a signer that gives `kept` to all code.
+    auto sign = [&](const std::string& had, const std::string& kept, Diagnostics& d) {
+        auto dir = g_work / "entitlements";
+        std::error_code ec;
+        fs::remove_all(dir, ec);
+        write(dir / "files/App.app/Contents/Info.plist", plist("App"));
+        write(dir / "files/App.app/Contents/MacOS/App", makeMachO(AS::AdHoc, 0, had));
+        write(dir / "files/App.app/Contents/MacOS/plain", makeMachO(AS::AdHoc));
+        write(dir / "files/tool", makeMachO(AS::AdHoc, 0, had));
+        Stage st;
+        st.dir = dir.u8string();
+        st.target = "pkg";
+        for (auto& [name, kind] : {std::pair{"App.app", Kind::Bundle}, std::pair{"tool", Kind::MachO}}) {
+            PlanEntry e;
+            e.kind = kind;
+            e.action = Action::Sign;
+            e.item.id = e.item.display = name;
+            e.staged = std::string("files/") + name;
+            st.entries.push_back(e);
+        }
+        FakeAppleSigner fake;
+        fake.entitlements = kept;
+        CHECK(signPayload(st, fake, c, secrets, d, [](const std::string&) {}));  // a warning does not stop the build
+    };
+    Diagnostics lost;
+    sign(entitlements({audio, jit, debug}), entitlements({jit}), lost);
+    CHECK_EQ(lost.items.size(), size_t(2));
+    CHECK(hasMessage(lost, "KOMPOU0426", "App.app/Contents/MacOS/App lost its entitlements when it was signed: " + audio));
+    CHECK(hasMessage(lost, "KOMPOU0426", "tool lost its entitlements"));
+    CHECK(!hasMessage(lost, "KOMPOU0426", jit));
+    CHECK(!hasMessage(lost, "KOMPOU0426", debug));
+    Diagnostics kept;
+    sign(entitlements({audio}), entitlements({audio}), kept);
+    CHECK(kept.items.empty());
+    // What Xcode adds for the debugger is not missed.
+    Diagnostics debugOnly;
+    sign(entitlements({debug}), {}, debugOnly);
+    CHECK(debugOnly.items.empty());
 }
 
 void test_mac_stage() {
@@ -2003,6 +2082,7 @@ int main(int argc, char** argv) {
         {"quill_and_apple_arguments", test_quill_and_apple_arguments},
 #if KOMPOU_MACOS_TARGETS
         {"mac_stage", test_mac_stage},
+        {"lost_entitlements", test_lost_entitlements},
 #endif
     };
     for (auto& [name, fn] : tests) {

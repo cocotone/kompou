@@ -527,6 +527,32 @@ spctl --assess --type install -vv out/plugin.pkg     # accepted, source=Notarize
 xcrun stapler validate out/plugin.pkg
 ```
 
+### Entitlements
+
+An `.app` or a command line tool that runs with the hardened runtime needs an entitlement for some things, such as the microphone
+(`com.apple.security.device.audio-input`) or a JIT compiler (`com.apple.security.cs.allow-jit`). Plug-ins need none of
+their own: they run with the entitlements of their host.
+
+signing.json and the definition have no key for entitlements. Sign code that needs them yourself, before `kompou build`, with the
+Developer ID Application certificate, the hardened runtime and a timestamp, which notarization asks for:
+
+```console
+codesign --force --options runtime --timestamp --entitlements Synth.entitlements --sign "Developer ID Application: Example Inc (TEAMID1234)" Synth.app
+```
+
+Sign the code inside the bundle first, if there is any. Kompou keeps a signature made with a certificate, and the bundle as it is, with
+`alreadySigned: "skip"`, the default.
+
+When Kompou signs code that has entitlements already, for example from an ad hoc signature, the signer decides what becomes of them:
+
+- `apple` leaves them out;
+- `rcodesign` keeps them, also `com.apple.security.get-task-allow`, which Xcode gives to builds for the debugger and
+  notarization refuses;
+- for `command`, it depends on the command.
+
+Kompou compares the code before and after signing, and warns about each program that lost entitlements (`KOMPOU0426`), except for
+`com.apple.security.get-task-allow`. The build goes on.
+
 ### Disk images
 
 `kompou build --target dmg --signing signing.json` signs the code and the `.pkg` as above, and the

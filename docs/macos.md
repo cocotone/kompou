@@ -589,8 +589,8 @@ Signing is checked the same way. `ctest -R sign.pkg` signs the plug-in package w
 signatures back (when rcodesign is installed: CI downloads it). `sign.pkg-nested` signs a bundle with a framework, helpers and an app
 inside with rcodesign, and looks for the hardened runtime in each ([tests/macos/SignNested.cmake](../tests/macos/SignNested.cmake)).
 On macOS, `sign.pkg-apple` signs a bundle with a framework,
-helpers and an app inside ad hoc with Apple's `codesign`, which then verifies what is in the package
-([tests/macos/SignApple.cmake](../tests/macos/SignApple.cmake)). In the workflow, Linux builds the plug-in package and
+helpers and an app inside ad hoc with Apple's `codesign`, which then verifies what is in the package, and expects the warning about the
+entitlements that the app loses ([tests/macos/SignApple.cmake](../tests/macos/SignApple.cmake)). In the workflow, Linux builds the plug-in package and
 a bundle with a framework signed ([tests/macos/ci/sign-pkgs.sh](../tests/macos/ci/sign-pkgs.sh)) with self-signed
 certificates, and ad hoc, and a signed disk image of the plug-in package. Started from main, the workflow then waits for an approval and signs them again
 with the Developer ID certificates of the environment `signing-macos`: on Linux and Windows with rcodesign, and on macOS with Apple's tools

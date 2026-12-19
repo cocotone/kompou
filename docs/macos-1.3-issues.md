@@ -19,7 +19,7 @@ which checks must not run on a Mac that is in use.
 ## Order
 
 1. Check 14. It can still change a name or a default, and v1.3.0 waits for it, so start it early.
-2. Do 9 and 22, which wait for nothing.
+2. Do 9, which waits for nothing.
 3. Do 10, 13 and 18 to 20 last, together: the texts that say experimental.
 
 ## Summary
@@ -33,7 +33,6 @@ which checks must not run on a Mac that is in use.
 | [18](#18-kompou-gui) | kompou-gui | texts | read |
 | [19](#19-the-documentation) | The documentation | docs | read |
 | [20](#20-delete-this-file) | Delete this file | docs | |
-| [22](#22-entitlements) | Entitlements | signing | measured |
 
 ## Checked
 
@@ -63,6 +62,8 @@ On 2026-12-19:
   is written unless `uninstaller: false`.
 - Upgrades between versions of Kompou: v1.2.0, built with the option, and `e1a4c34` write the same `.pkg` files and uninstallers (32 files), so the
   checks of upgrades and uninstallers hold for both. [macos.md](macos.md#working-on-the-macos-targets) says how to check it after a change.
+- Entitlements get no key in v1.3.0. Kompou warns when code loses them (`KOMPOU0426`), and [signing.md](signing.md#entitlements) says how to keep
+  them. A key can come later without breaking a definition.
 - The targets stay an option of the build: `KOMPOU_MACOS_TARGETS`, `ON` by default and in the releases
   ([macos.md](macos.md#a-kompou-without-the-macos-targets)).
 
@@ -113,18 +114,6 @@ A package of Kompou 1.1.0 installs over a newer release: the refusal of older pa
 
 Left: sign and notarize it, download the `.dmg` with a browser, so that Gatekeeper checks it as for a customer, and look at the Finder window and the
 pages of Installer. Write down what was unclear: that is the last chance to change names.
-
-### 22. Entitlements
-
-Kompou signs code without entitlements, and signing.json and the definition have no key for them. An `.app` that was signed ad hoc with entitlements
-loses them without a message (seen with `"signer": "apple"`; the arguments of rcodesign have none either). With the hardened runtime, an app needs one to use
-the microphone, for example. Plug-ins are not affected: they run with the entitlements of their host.
-
-What works now: sign the app before the build, with the Developer ID, the hardened runtime, a timestamp and its entitlements. Kompou keeps a signature
-made with a certificate (`alreadySigned: "skip"`, the default). No page says so.
-
-Proposal: for v1.3.0, say it in [signing.md](signing.md#macos-packages), and warn when the code to sign has entitlements. A key for them can come later
-without breaking a definition.
 
 ## Texts
 
