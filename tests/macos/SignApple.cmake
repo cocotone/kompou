@@ -62,12 +62,9 @@ if(NOT EXISTS "${bundle}/Contents/Frameworks/Fx.framework/Versions/A/_CodeSignat
   message(FATAL_ERROR "the framework is not signed as a bundle")
 endif()
 
-# codesign leaves the entitlements out, and Kompou warns (KOMPOU0426). rcodesign keeps them, and there is no warning.
+# Both signers keep the entitlements, so there is no warning about lost ones.
 run("codesign --display --entitlements" codesign --display --entitlements - --xml "${bundle}/Contents/Helpers/In.app")
 string(FIND "${_out}" "${_entitlement}" _kept)
-string(REGEX MATCH "warning KOMPOU0426[^\n]*In\\.app/Contents/MacOS/Unit lost its entitlements[^\n]*${_entitlement}" _warned "${_build}")
-if(RCODESIGN AND (_kept EQUAL -1 OR _build MATCHES "KOMPOU0426"))
-  message(FATAL_ERROR "rcodesign is expected to keep the entitlements of In.app, without a warning:\n${_out}\n${_build}")
-elseif(NOT RCODESIGN AND (NOT _kept EQUAL -1 OR NOT _warned))
-  message(FATAL_ERROR "codesign is expected to leave the entitlements of In.app out, with a warning:\n${_out}\n${_build}")
+if(_kept EQUAL -1 OR _build MATCHES "KOMPOU0426")
+  message(FATAL_ERROR "In.app is expected to keep its entitlements, without a warning:\n${_out}\n${_build}")
 endif()

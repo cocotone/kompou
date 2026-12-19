@@ -62,8 +62,8 @@ On 2026-12-19:
   is written unless `uninstaller: false`.
 - Upgrades between versions of Kompou: v1.2.0, built with the option, and `e1a4c34` write the same `.pkg` files and uninstallers (32 files), so the
   checks of upgrades and uninstallers hold for both. [macos.md](macos.md#working-on-the-macos-targets) says how to check it after a change.
-- Entitlements get no key in v1.3.0. Kompou warns when code loses them (`KOMPOU0426`), and [signing.md](signing.md#entitlements) says how to keep
-  them. A key can come later without breaking a definition.
+- Entitlements get no key in v1.3.0. The signers `rcodesign` and `apple` keep those that the code has, and Kompou warns when a command loses them
+  (`KOMPOU0426`; [signing.md](signing.md#entitlements)). A key can come later without breaking a definition.
 - The targets stay an option of the build: `KOMPOU_MACOS_TARGETS`, `ON` by default and in the releases
   ([macos.md](macos.md#a-kompou-without-the-macos-targets)).
 

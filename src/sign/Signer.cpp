@@ -771,7 +771,8 @@ public:
                 for (auto& inner : insideOut(file)) paths.push_back(inner);
             paths.push_back(file);
         }
-        std::vector<std::string> args = {"--force", "--sign", id.present ? id.identity : "-", "--options", "runtime"};
+        // The entitlements of an earlier signature stay, as with rcodesign; code without any is signed the same way.
+        std::vector<std::string> args = {"--force", "--sign", id.present ? id.identity : "-", "--options", "runtime", "--preserve-metadata=entitlements"};
         if (id.present && !id.keychain.empty()) args.insert(args.end(), {"--keychain", id.keychain});
         for (auto& path : paths)
             if (!withTimestamp(

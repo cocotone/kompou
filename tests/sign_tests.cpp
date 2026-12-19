@@ -1565,6 +1565,7 @@ void test_quill_and_apple_arguments() {
         auto& c = rec.calls[2].args;
         CHECK_EQ(rec.calls[2].exe, std::string("codesign"));
         CHECK(contains(c, "--force") && after(c, "--sign") == "Developer ID Application: T (TEAM)" && after(c, "--options") == "runtime");
+        CHECK(contains(c, "--preserve-metadata=entitlements"));
         CHECK(endsWith(after(c, "--keychain"), "build.keychain"));
         CHECK(contains(c, "--timestamp"));
 
@@ -1617,7 +1618,7 @@ void test_quill_and_apple_arguments() {
         SignContext ctx;
         ctx.kind = Kind::MachO;
         CHECK(s->sign({"bin/tool"}, ctx, d));
-        CHECK(rec.calls.back().args == (std::vector<std::string>{"--force", "--sign", "-", "--options", "runtime", "bin/tool"}));
+        CHECK(rec.calls.back().args == (std::vector<std::string>{"--force", "--sign", "-", "--options", "runtime", "--preserve-metadata=entitlements", "bin/tool"}));
         ctx.kind = Kind::Pkg;
         Diagnostics dp;
         CHECK(!s->sign({"x.pkg"}, ctx, dp));

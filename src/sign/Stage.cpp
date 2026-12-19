@@ -45,9 +45,9 @@ void warnLostEntitlements(const PlanEntry& e, const std::map<std::string, std::s
             if (k != "com.apple.security.get-task-allow" && !after[file].count(k)) lost += (lost.empty() ? "" : ", ") + k;
         if (lost.empty()) continue;
         d.warning("KOMPOU0426", e.item.id, e.item.display + (file.empty() ? "" : "/" + file) + " lost its entitlements when it was signed: " + lost,
-                  "What they allow (the microphone, for example) does not work in the package. Sign the whole bundle or file\n"
-                  "yourself before the build, with its entitlements, and let Kompou keep that signature: alreadySigned: \"skip\"\n"
-                  "(the default). See docs/signing.md, \"Entitlements\".");
+                  "What they allow (the microphone, for example) does not work in the package. The signers \"rcodesign\" and\n"
+                  "\"apple\" keep entitlements; a command has to keep them itself (codesign: --preserve-metadata=entitlements).\n"
+                  "See docs/signing.md, \"Entitlements\".");
     }
 }
 
