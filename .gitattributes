@@ -14,6 +14,7 @@ tests/macos/local/* text eol=lf
 # core.eol decides, and it is CR LF on Windows by default.
 tests/fixtures/hello.txt text eol=lf
 tests/macos/plugin/** -text
+tests/macos/entitled/** -text
 tests/macos/upgrade/** -text
 tests/macos/uninstall/* text eol=lf
 tests/macos/jobs/* text eol=lf

@@ -591,7 +591,7 @@ inside with rcodesign, and looks for the hardened runtime in each ([tests/macos/
 On macOS, `sign.pkg-apple` signs a bundle with a framework,
 helpers and an app inside ad hoc with Apple's `codesign`, which then verifies what is in the package, and expects the app
 to keep its entitlements ([tests/macos/SignApple.cmake](../tests/macos/SignApple.cmake)). In the workflow, Linux builds the plug-in package and
-a bundle with a framework signed ([tests/macos/ci/sign-pkgs.sh](../tests/macos/ci/sign-pkgs.sh)) with self-signed
+a bundle with a framework and an app with an entitlement signed ([tests/macos/ci/sign-pkgs.sh](../tests/macos/ci/sign-pkgs.sh)) with self-signed
 certificates, and ad hoc, and a signed disk image of the plug-in package. Started from main, the workflow then waits for an approval and signs them again
 with the Developer ID certificates of the environment `signing-macos`: on Linux and Windows with rcodesign, and on macOS with Apple's tools
 (`"signer": "apple"`). rcodesign notarizes when the App Store Connect API key is there too (`KOMPOU_NOTARY_KEY`,
@@ -601,7 +601,8 @@ its packages are not notarized. With the input `only-signing` the workflow does 
 allows ([releasing.md](releasing.md#the-signing-environments)).
 On macOS, `pkgutil --check-signature` and `spctl` check the `.pkg` (Gatekeeper accepts only a notarized one), and
 `codesign` checks the bundles that `installer` installs: the hardened runtime, and the certificate or the ad hoc
-signature, and the framework inside a bundle. The uninstaller is checked like the `.pkg`, and has to remove those
+signature, and the framework inside a bundle. The app in that bundle has to keep its entitlement and to run; it is in the repository,
+signed ad hoc ([tests/macos/tools/make-entitled-app.sh](../tests/macos/tools/make-entitled-app.sh) makes it). The uninstaller is checked like the `.pkg`, and has to remove those
 bundles. `codesign`, `spctl` and `stapler` check the `.dmg`
 ([tests/macos/ci/signature-check.sh](../tests/macos/ci/signature-check.sh)).
 

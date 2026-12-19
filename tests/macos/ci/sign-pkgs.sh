@@ -12,8 +12,8 @@
 #                      ID Application certificate, and notarized with the packages inside when the notary secrets
 #                      are set
 #   signed/framework.pkg
-#                      a bundle with a framework and symbolic links (tests/macos/framework.ts), signed and notarized as
-#                      signed/plugin.pkg
+#                      a bundle with a framework and symbolic links (tests/macos/framework.ts) and an app with an entitlement
+#                      (tests/macos/entitled), signed and notarized as signed/plugin.pkg
 #   adhoc/plugin.pkg   the bundles signed ad hoc, the .pkg unsigned
 #   adhoc/framework.pkg
 #                      the same for the bundle with a framework
@@ -160,6 +160,9 @@ echo "== signed/plugin.dmg ($kind)"
 echo "== adhoc/plugin.pkg"
 "$kompou" build "$tests/macos/audio-plugin.ts" --target pkg -o "$out/adhoc/plugin.pkg" --signing "$keys/adhoc.json"
 sh "$tests/macos/ci/framework-bundle.sh" 1.0 "$keys"
+# An app that is signed ad hoc with an entitlement: it has to keep it.
+mkdir "$keys/Framework.vst3/Contents/Helpers"
+cp -R "$tests/macos/entitled/Entitled.app" "$keys/Framework.vst3/Contents/Helpers/"
 for how in signed adhoc; do
   if [ "$how" = signed ]; then signing=framework.json; else signing=adhoc.json; fi
   echo "== $how/framework.pkg"
