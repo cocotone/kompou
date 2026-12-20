@@ -18,8 +18,7 @@ which checks must not run on a Mac that is in use.
 
 ## Order
 
-1. Check 14. It can still change a name or a default, and v1.3.0 waits for it, so start it early.
-2. Do 10, 13 and 18 to 20 last, together: the texts that say experimental.
+Do 10, 13, 18 and 19 together: the texts that say experimental. Then 20.
 
 ## Summary
 
@@ -27,7 +26,6 @@ which checks must not run on a Mac that is in use.
 | - | ----- | ---- | ----- |
 | [10](#10-the-promises) | The promises | texts | read |
 | [13](#13-texts-of-the-programs-that-say-experimental) | Texts of the programs that say experimental | texts | read |
-| [14](#14-a-real-product) | A real product | check | measured, not signed |
 | [18](#18-kompou-gui) | kompou-gui | texts | read |
 | [19](#19-the-documentation) | The documentation | docs | read |
 | [20](#20-delete-this-file) | Delete this file | docs | |
@@ -45,17 +43,21 @@ of a framework in a bundle; `af11fd8` fixed it. A full run on `af11fd8` passed
 too, with `sign.pkg-nested` on Windows, which also looks at helpers and at an app in a bundle. The entitlements came after these
 runs. With them, `only-signing` passed on `e947bd2`: codesign gets `--preserve-metadata=entitlements` with the Developer ID too, and Apple notarized the packages.
 Since then `framework.pkg` has an app with an entitlement, and `signature-check.sh` looks for it: passed in a VM with self-signed certificates, with
-`rcodesign` and `apple`. Left for the run on main before the release: the same with the Developer ID, and the unit tests of the entitlements on Windows and Linux.
+`rcodesign` and `apple`. With the Developer ID and notarized, an app signed by `apple` kept its entitlement (Kompou Tremolo, below). Left for the run on main
+before the release: the same with `rcodesign`, and the unit tests of the entitlements on Windows and Linux.
 
 The release packages have the licenses of miniz and of the Unicode data, and both in the SBOM, when they are built with the targets: looked at for macOS,
 checked by `check-static.sh` for Linux (`bad0e24`), and looked at in the zips for Windows that ci.yml made from `63f4929` (x86 and ARM64 with the targets; x64
 without them, and with neither).
 
+On 2026-12-20, a whole product, Kompou Tremolo, passed ad hoc signed and notarized, also by hand in Finder and Installer, with no remarks on the windows
+([macos.md](macos.md#how-the-packages-are-checked)). The names and defaults stay.
+
 ## Decided
 
 On 2026-12-19:
 
-- v1.3.0 has the targets, stable, when [14](#14-a-real-product) went well. Until then the texts say experimental.
+- v1.3.0 has the targets, stable: the condition, a check with a whole product, is met ([Checked](#checked)). The texts still say experimental.
 - The signers `rcodesign` and `apple` become stable: `apple` passed with a Developer ID. `quill` stays
   experimental: it signs neither bundles nor packages, and nobody has run it.
 - Packages are promised to work on macOS 13 and later ([macos.md](macos.md#supported-versions-of-macos)). macOS 14 was not checked.
@@ -77,7 +79,7 @@ On 2026-12-19:
 ### 10. The promises
 
 The tests are there: `mac_package_ids_are_frozen` for the ids, `api.surface` for the declarations, `diagnostics.coverage` for the codes. The texts
-change with the others that say experimental, after [14](#14-a-real-product):
+change with the others that say experimental:
 
 - [compatibility.md](compatibility.md): move what was [decided](#decided) from "Experimental" to the table of promises. Add the ids of the packages and of the
   features' choices there, as derived GUIDs are for `.msi`.
@@ -91,26 +93,6 @@ change with the others that say experimental, after [14](#14-a-real-product):
 - The usage text (`src/cli/Commands.cpp`), what `kompou init` says after a practice for macOS (`src/cli/InitCommand.cpp`), and the text of
   `KOMPOU0005` (`src/pipeline/BuildPipeline.cpp`).
 - kompou-gui: [18](#18-kompou-gui).
-
-## Checks
-
-### 14. A real product
-
-The product is an audio plug-in of the owner. It is confidential: do not name or describe it here, in commits or in issues. An earlier release was
-packaged by a build of Kompou 1.1.0 with the targets, and none was distributed with a `.pkg` of another tool. On 2026-12-19, in a VM with macOS 26.6.2, with ad hoc signatures:
-
-- its definition builds unchanged, without a warning;
-- a newer release, packaged by the present Kompou with files added and removed for the test, upgrades it: the files are exactly those of the new one, the
-  signatures of the bundles hold, and `auval` validates the Audio Unit before and after;
-- the Audio Unit is removed when it is cleared, and an upgrade does not bring it back;
-- the uninstaller of the `.dmg` removes the product, also the release that Kompou 1.1.0 packaged, and keeps the user's presets and the plug-in of another product.
-
-A package of Kompou 1.1.0 installs over a newer release: the refusal of older packages came later, and cannot be added to a package that exists.
-
-`auval` finds an Audio Unit only in the session of the screen, not over SSH: `sudo launchctl asuser <uid> sudo -u <user> auval ...`.
-
-Left: sign and notarize it, download the `.dmg` with a browser, so that Gatekeeper checks it as for a customer, and look at the Finder window and the
-pages of Installer. Write down what was unclear: that is the last chance to change names.
 
 ## Texts
 

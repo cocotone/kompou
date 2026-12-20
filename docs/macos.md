@@ -136,8 +136,8 @@ Paths are relative to installer.ts, like every path of the definition.
 | `version` | the version of the packages: one to four numbers separated by `.` (`KOMPOU1716`), which an upgrade compares to refuse [an older package](#an-older-package-over-a-newer-one). Default: `product.version` |
 | `hostArchitectures` | `["arm64", "x86_64"]` or one of them: the processors the product runs on. Default: both |
 | `minimumSystemVersion` | the oldest macOS the product installs on, `major[.minor[.patch]]`, e.g. `"13.0"`. Default: not checked. The packages are made for [macOS 13 and later](#supported-versions-of-macos) |
-| `welcome`, `readme`, `conclusion` | pages of the installer: `.txt`, `.rtf` or `.html` files |
-| `license` | the license the user accepts. Default: `ui.license` |
+| `welcome`, `readme`, `conclusion` | pages of the installer: `.txt` (UTF-8), `.rtf` or `.html` files, one for all languages |
+| `license` | the license the user accepts, a file of the same types. Default: `ui.license`; Installer shows a `.md` file as plain text |
 | `background` | a picture shown behind the pages of the installer |
 | `preinstall`, `postinstall` | scripts run before and after the files are installed. The file must be executable (mode 755) |
 | `installLocations` | replaces the path of a [macOS folder](#folders): `{ MacVST3Folder: "/Library/Audio/Plug-Ins/VST3" }`. Keys are MacFolder ids, values absolute paths |
@@ -615,6 +615,18 @@ all three on 2026-12-19. macOS 14 was not checked, nor anything older than 13.
 The packages signed with Developer ID certificates and notarized by Apple passed on 2026-12-17, on the newest macOS of GitHub only:
 the plug-in package, its uninstaller, its disk image, and the bundle with a framework and symbolic links. Gatekeeper accepted them
 with the ticket stapled, and `codesign --verify --deep --strict` accepted the bundle with the framework after the installation.
+
+A whole product passed on 2026-12-20, in VMs with macOS 26.6.2: Kompou Tremolo, an audio effect made up for this with JUCE (VST3, Audio Unit, a standalone app that
+uses the microphone, and presets, each a feature; not in the repository). Signed ad hoc, it was installed, upgraded, refused when older, and uninstalled. Signed
+with the Developer ID by `"signer": "apple"` and notarized, its `.dmg` was downloaded with Safari and used by hand: Gatekeeper accepted the image and the app, the
+app kept its entitlement on arm64 and x86_64, `auval` validated the Audio Unit, and the uninstaller kept the user's presets and settings.
+
+In such a VM:
+
+- `auval` finds an Audio Unit only in the session of the screen, not over SSH: `sudo launchctl asuser <uid> sudo -u <user> auval ...`.
+- The image has Gatekeeper off, and `spctl --global-enable` turns it on for the App Store only (`spctl --status --verbose`: "developer id disabled"): it then
+  rejects notarized software too. Choose "App Store & Known Developers" in System Settings, Privacy & Security, the default of a Mac. `macos.sh` below uses the
+  command only, which is enough for its self-signed packages.
 
 The linux and macos jobs also run without GitHub Actions, on a Mac with Apple silicon:
 [tests/macos/local/run.sh](../tests/macos/local/run.sh) runs the steps of the linux job in Docker
