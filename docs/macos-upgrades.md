@@ -1,8 +1,7 @@
 # Upgrades of a .pkg
 
 What happens when a `.pkg` of Kompou is installed over another release of the product, how it is implemented, and how it compares
-with an `.msi` and a `.deb`. The keys of the definition are in [macos.md](macos.md#renamed-and-removed-features). The macOS
-targets are [experimental](macos.md).
+with an `.msi` and a `.deb`. The keys of the definition are in [macos.md](macos.md#renamed-and-removed-features).
 
 macOS has no upgrade of a product, only of a package: a newer package replaces the files of the package with the same id. A
 product of several features is several packages. When a release drops, renames or splits a feature, or the user does not want

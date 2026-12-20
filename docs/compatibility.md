@@ -2,8 +2,8 @@
 
 From v1.0.0 on, Kompou follows semantic versioning. A minor or patch release (1.x) does not break a
 definition that builds with an earlier 1.x, and the packages that two 1.x versions build from the
-same definition upgrade each other. Breaking changes come only with a major version (2.0). The
-[experimental](#experimental) parts are the exception.
+same definition upgrade each other. Breaking changes come only with a major version (2.0). What is
+[experimental](#experimental) is the exception.
 
 ## What stays compatible in 1.x
 
@@ -13,6 +13,8 @@ same definition upgrade each other. Breaking changes come only with a major vers
 | `.json` definitions | The same keys as the TypeScript API, with the same meaning, plus `customActions.<id>.code` ([definition.md](definition.md#customactions--customaction-binary-sequence-tables)). Shorthands that the reader also takes (a single string where the types want an array) keep working. | ctest `definition.keys` |
 | Meaning of a definition | A key keeps its effect on the package and its default. A fix may change a package only where it did not do what the documentation says. | the test packages, ICE validation and install round trips in CI |
 | Derived GUIDs | Without `productCode` and `guid`, the ProductCode and the component GUIDs come from the same inputs (upgrade code, version, platform; the key path's location) and are the same with every 1.x. Packages built by different 1.x versions follow the component rules across upgrades. | unit test `derived_guids_are_frozen` |
+| macOS packages, from v1.3.0 ([macos.md](macos.md)) | The ids of the packages (`<identifier>.<feature id in lowercase>`), which are also those of [the features' choices](macos.md#the-ids-of-the-choices), the paths of the `MacFolder` ids and the file name `Uninstall <name>.pkg` stay. Packages built by different 1.x versions upgrade each other, and an uninstaller removes what any of them installed. The packages work on [macOS 13 and later](macos.md#supported-versions-of-macos). | unit test `mac_package_ids_are_frozen`; macos-pkg.yml installs, upgrades and uninstalls |
+| signing.json ([signing.md](signing.md#who-signs-signingjson)) | The keys, their values and defaults keep their meaning. New ones may be added. | ctest `sign.unit` |
 | Diagnostic codes | A code keeps its meaning and severity; see [diagnostics.md](diagnostics.md#stability). | ctest `diagnostics.coverage` |
 | Command line | The commands and options in [cli.md](cli.md) keep their meaning; the exit codes stay (`0` success, `1` errors; warnings never fail a command). | the `cli.*` tests |
 | Machine-readable output | `kompou inspect` (`"format": "kompou-inspect/1"`), `--json-diagnostics`, `kompou dump`, `--dump-tables` and `kompou targets --json` keep their fields; new fields may be added. | |
@@ -25,6 +27,8 @@ Not covered, and free to improve in a minor version:
   dialogs.
 - Details of the tables that do not change what the package installs: generated ids and short
   names, row order, sequence numbers between standard actions, the custom action host's version.
+- The bytes of a `.pkg` or `.dmg` beyond what it installs and the ids above: compression, the layout of the Finder
+  window, the texts of the uninstaller, the scripts that Kompou adds, and the ids of choices with a `$`.
 - `tables` and `product.table()` write raw rows; what they mean is Windows Installer's business.
 - `extras\` of the release zip (the Windows Sandbox E2E test and the Visual C++ runtime tools): their
   scripts, options and output. Their files carry their own version in `format`
@@ -37,22 +41,9 @@ Kompou version never depends on another version at install time.
 
 ## Experimental
 
-The macOS targets ([macos.md](macos.md)) are experimental, and the releases are built without them. The
-promises above do not cover these parts yet, and a minor version may change, rename or remove them:
-
-- in a definition: the `macos` section (`MacosSpec`, `MacPkgSpec`, `MacUninstallerSpec`, `MacDmgSpec`), the folders of
-  `MacFolder`, and the values `"pkg"` and `"dmg"` of `target()`
-- on the command line: `--target pkg`, `--target dmg` and `kompou sign --stage pkg`, with their options and
-  output
-- in `signing.json`: the signers `rcodesign`, `quill` and `apple`, and the keys for Developer ID
-  certificates and notarization ([signing.md](signing.md#macos-packages))
-- the `.pkg` and `.dmg` files that a definition builds
-- the diagnostics of macOS packages: `KOMPOU1700`–`1799`, `KOMPOU4100`–`4199`, `KOMPOU0422` and
-  `KOMPOU0423`. Their meaning and severity may change; a retired code is still not reused.
-
-Every build reads the `macos` section, so a change to its keys can also stop the `.msi` build of a
-definition that has one. A definition that uses none of these parts is not affected. `target()` itself and
-its value `"msi"` are covered by the promises above.
+The promises above do not cover the signer `quill` of signing.json ([signing.md](signing.md#macos-packages)): a minor version may
+change or remove it. It signs neither bundles nor packages, and was not checked with the tool itself. The other
+signers of macOS code and packages, `rcodesign` and `apple`, are covered.
 
 ## Deprecated
 
@@ -72,7 +63,7 @@ For contributors:
 1. Only add: a new optional key, a new value of a union, a new function. Removing or renaming
    something, making a key required or a type narrower, or changing a default waits for 2.0;
    until then, add the new name and deprecate the old one (it keeps working, with a warning, and
-   is listed above). The [experimental](#experimental) parts may change in a minor version.
+   is listed above).
 2. Describe the key in [definition.md](definition.md) and use it in a definition that the tests
    build (ctest `definition.keys`).
 3. Update the frozen declarations: `node tools/api-surface.mjs --write` (`npm run api` checks them).

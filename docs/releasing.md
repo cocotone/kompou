@@ -20,7 +20,7 @@ to the workflows. To make the same packages on your own machine, see
 ## The workflows
 
 Every release workflow runs only when started by hand (Actions tab → the workflow → Run workflow).
-The test workflows (ci.yml, porting.yml, porting-cross.yml) never publish anything; the release
+The test workflows (ci.yml, porting.yml, porting-cross.yml, macos-pkg.yml) never publish anything; the release
 workflows write to the GitHub release of a tag, and the install scripts read from it.
 
 ![The GitHub Actions workflows: tests, releases, the GitHub release and the install scripts](images/workflows-map.svg)
@@ -60,6 +60,10 @@ The three `release-<os>` workflows:
 ## Making a release
 
 ![Making a release: the steps, the files on the release after each one, and what the install scripts get](images/release-sequence.svg)
+
+Before the release, run **macOS packages** (macos-pkg.yml) on main. It has to pass: the release workflows build `.pkg` and `.dmg`
+files, but only macos-pkg.yml compares those of all the builds, installs them and checks signed ones
+([macos.md](macos.md#how-the-packages-are-checked)).
 
 1. Set the version with `scripts/bump-version.bat` (macOS, Linux: `scripts/bump-version.sh`) ([build.md](build.md#who-runs-what)) and merge it to main.
 2. Run **Release** (release.yml) on main with that version. It builds, tests, creates the tag
@@ -135,7 +139,7 @@ names the missing secret or variable. Both Windows sets at once is an error too.
 | ----------- | ----------------- | ----- |
 | `signing-windows` | `build` of release-windows.yml (waits before the build) | `KOMPOU_AZURE_*` secrets and variables, or `KOMPOU_WINDOWS_*` |
 | `signing-macos` | `macos` of release-macos.yml (waits before the build, after `cahosts`) | `KOMPOU_MACOS_*`, `KOMPOU_NOTARY_*` |
-| | `sign` of macos-pkg.yml, a test of the macOS packages (waits after the checks; only when started from main) | also `KOMPOU_MACOS_INSTALLER_CERTIFICATE` and its `_PASSWORD`, the "Developer ID Installer" certificate |
+| | `sign`, `sign-windows` and `sign-apple` of macos-pkg.yml, a test of the macOS packages (wait after the checks when started from main, or after the builds with the input `only-signing`) | also `KOMPOU_MACOS_INSTALLER_CERTIFICATE` and its `_PASSWORD`, the "Developer ID Installer" certificate |
 | `signing-linux` | `sign` of release-linux.yml (waits after the tests) | `KOMPOU_GPG_*` |
 
 ![Which job reads which secret and variable: the three signing environments, the repository variable, and the jobs and steps that read them](images/signing-references.svg)
@@ -146,7 +150,8 @@ environment that a workflow names and that does not exist, without any protectio
 - **Required reviewers:** who may approve. One approval is enough. On the Free, Pro and Team plans,
   required reviewers are available for public repositories only.
 - **Deployment branches:** *Selected branches and tags*, with the branch `main` only. The workflows
-  start from main, also for a tag.
+  start from main, also for a tag. To sign the test packages of another branch (macos-pkg.yml with `only-signing`), add
+  that branch for the run and remove it afterwards: the run executes the code of the branch next to the secrets.
 - **Allow administrators to bypass configured protection rules:** off.
 
 Keep the signing secrets in the environments only. A repository secret of the same name is given to a
@@ -301,7 +306,8 @@ Notarization needs one of two sets.
   Passwords. It is given to `notarytool` as an argument on the runner. Revoke it there when it is no
   longer used.
 
-When both sets are there, the API key is used.
+When both sets are there, the API key is used. macos-pkg.yml needs the API key to notarize what it signs on Linux and Windows: rcodesign
+takes no Apple ID.
 
 The job imports the certificate into a keychain of its own and writes the notary key and
 `.secrets/workflow.json`. It then runs `scripts/workflow-macos.sh --skip build`, which works through

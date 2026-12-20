@@ -55,10 +55,11 @@ jobs:
           Expand-Archive $zip -DestinationPath (Join-Path $tools "osslsigncode") -Force
           java -version
 
-      # The release presets: without the experimental macOS targets (KOMPOU_EXPERIMENTAL_MACOS), so the
-      # tests check that kompou refuses them (macos.not-built-*). macos-pkg.yml tests the targets.
+      # The one build without the macOS targets (KOMPOU_MACOS_TARGETS, ON by default and in the release presets), so that
+      # kompou still builds without them and the tests check that it refuses them (macos.not-built-*). The x86 build below
+      # has them; macos-pkg.yml installs what they build.
       - name: Configure
-        run: cmake --preset x64-all-hosts
+        run: cmake --preset x64-all-hosts -DKOMPOU_MACOS_TARGETS=OFF
 
       - name: Build
         run: cmake --build --preset x64-all-hosts-release
@@ -108,6 +109,15 @@ jobs:
       - name: Package the release zips (x64, x86, ARM64)
         shell: pwsh
         run: ./tools/package-release.ps1 -Arch x64,x86,arm64 -Out dist
+
+      # shasum -c on macOS takes a CR as part of the file name. Read as bytes: Get-Content hides the line ends.
+      - name: SHA256SUMS.txt is ASCII with LF line ends and lists the three zips
+        shell: pwsh
+        run: |
+          $text = [Text.Encoding]::Latin1.GetString([IO.File]::ReadAllBytes("$PWD/dist/SHA256SUMS.txt"))
+          if ($text -cnotmatch '\A([0-9a-f]{64}  kompou-[0-9.]+-win-(x64|x86|arm64)\.zip\n){3}\z') {
+            throw "unexpected SHA256SUMS.txt: $($text | ConvertTo-Json)"
+          }
 
       - name: Upload the release zips
         uses: actions/upload-artifact@v7

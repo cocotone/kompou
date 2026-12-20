@@ -4,18 +4,17 @@ Kompou builds Windows Installer packages (`.msi`). The same definition can also 
 installer package (`.pkg`) and the disk image that carries it (`.dmg`) of a product: `kompou build
 --target pkg` and `--target dmg`.
 
-> **Status: experimental.** The macOS targets are built only into a kompou configured with the CMake
-> option `KOMPOU_EXPERIMENTAL_MACOS` ([Enabling the macOS targets](#enabling-the-macos-targets)). The
-> released kompou is built without it, and refuses `--target pkg` and `--target dmg` (`KOMPOU0005`).
->
-> `--target pkg` writes an installer package, and `--target dmg` a disk image with the
-> package; with `--signing` both are signed and notarized ([signing.md](signing.md#macos-packages)).
-> They are read back in Kompou's tests (libarchive, and 7-Zip where it is installed), and the workflow
-> [macos-pkg.yml](../.github/workflows/macos-pkg.yml) reads them with other readers, checks their
-> signatures, mounts the disk images and installs the packages with macOS Installer
-> ([How the packages are checked](#how-the-packages-are-checked)).
+The releases have the macOS targets from v1.3.0, and [compatibility.md](compatibility.md) says what stays the same in 1.x. A kompou
+built without them ([how](#a-kompou-without-the-macos-targets)) refuses `--target pkg` and `--target dmg` (`KOMPOU0005`).
 
-- [Enabling the macOS targets](#enabling-the-macos-targets)
+`--target pkg` writes an installer package with its uninstaller, and `--target dmg` a disk image with both; with `--signing` they are
+signed and notarized ([signing.md](signing.md#macos-packages)). The packages work on [macOS 13 and later](#supported-versions-of-macos).
+They are read back in Kompou's tests (libarchive, and 7-Zip where it is installed), and the workflow
+[macos-pkg.yml](../.github/workflows/macos-pkg.yml) reads them with other readers, checks their
+signatures, mounts the disk images and installs the packages with macOS Installer
+([How the packages are checked](#how-the-packages-are-checked)).
+
+- [A kompou without the macOS targets](#a-kompou-without-the-macos-targets)
 - [Building for macOS](#building-for-macos)
 - [One definition, three targets](#one-definition-three-targets)
 - [The macos section](#the-macos-section)
@@ -29,33 +28,33 @@ installer package (`.pkg`) and the disk image that carries it (`.dmg`) of a prod
 - [Working on the macOS targets](#working-on-the-macos-targets)
 - [Diagnostics](#diagnostics)
 
-## Enabling the macOS targets
+## A kompou without the macOS targets
 
-The writers of `.pkg` and `.dmg` files, and the signing of them, are compiled only with
-`-DKOMPOU_EXPERIMENTAL_MACOS=ON`. Without it (the default, and the release presets
-`*-all-hosts`), kompou contains none of that code, does not link miniz and has no table from the Unicode
-Character Database (src/dmg/HfsUnicodeTable.inc, src/pkg/NameTable.inc), so its license texts and SBOM are those of a kompou
-without macOS targets. `kompou build --target pkg|dmg`, `kompou stage
---target pkg` and `kompou sign --stage pkg` then stop with `KOMPOU0005`. `--target` still knows the
-names, `kompou targets` lists them as `not in this build`, `target()` in a definition works, and
-`kompou init --practice audio-plugin-macos` writes its definition.
+kompou has the macOS targets by default. The CMake option `KOMPOU_MACOS_TARGETS` leaves them out:
 
 ```console
-cmake --preset x64 -DKOMPOU_EXPERIMENTAL_MACOS=ON                                     # Windows
-cmake --preset macos-rust -S porting/macos/rust -DKOMPOU_EXPERIMENTAL_MACOS=ON        # macOS
-cmake --preset linux-rust -S porting/linux/rust -DKOMPOU_EXPERIMENTAL_MACOS=ON        # Linux
+cmake --preset x64 -DKOMPOU_MACOS_TARGETS=OFF                                     # Windows
+cmake --preset macos-rust -S porting/macos/rust -DKOMPOU_MACOS_TARGETS=OFF        # macOS
+cmake --preset linux-rust -S porting/linux/rust -DKOMPOU_MACOS_TARGETS=OFF        # Linux
 ```
 
-The option adds the tests of the macOS targets (`macos.*`, `sign.pkg-*`, `sign.dmg-dry-run`,
-`init.practice-macos`); without it, `macos.not-built-*` check the refusal. The workflow
-[macos-pkg.yml](../.github/workflows/macos-pkg.yml) and the matrix of
-[porting.yml](../.github/workflows/porting.yml) build with it.
+With `OFF`, kompou contains neither the writers of `.pkg` and `.dmg` files nor the signing of them, does not link miniz and
+has no table from the Unicode Character Database (src/dmg/HfsUnicodeTable.inc, src/pkg/NameTable.inc); its license texts and
+SBOM do not list those two. `kompou build --target pkg|dmg`, `kompou stage --target pkg` and `kompou sign --stage pkg` stop with
+`KOMPOU0005`. `--target` still knows the names, `kompou targets` lists them as `not in this build`, `target()` in a definition
+works, and `kompou init --practice audio-plugin-macos` writes its definition. Windows Installer packages are the same either way.
+
+A build with the targets has their tests (`macos.*`, `sign.pkg-*`, `sign.dmg-dry-run`, `init.practice-macos`); one without them
+has `macos.not-built-*`, which check the refusal. [ci.yml](../.github/workflows/ci.yml) builds and tests the x64 kompou without
+them, so that the option keeps working. The releases have the targets (the test `release.macos-targets`).
+
+Until v1.2.0 the option was `KOMPOU_EXPERIMENTAL_MACOS`, `OFF` by default. The old name stops the configure step.
 
 ## Building for macOS
 
 ```console
 kompou build installer.ts --target pkg      # installer.pkg and "Uninstall installer.pkg" next to installer.ts
-kompou build installer.ts --target dmg      # installer.dmg, with the .pkg inside, and "Uninstall installer.pkg"
+kompou build installer.ts --target dmg      # installer.dmg, with the .pkg and its uninstaller inside
 ```
 
 `--target` is `msi` (the default), `pkg` or `dmg`. Without `-o` the output is named after the entry
@@ -68,7 +67,7 @@ options `--signing`, `--staging`, `--payload` and `--dry-run` work with both
 
 ```console
 kompou build installer.ts --target pkg --signing signing.json   # signed, notarized when signing.json says so
-kompou build installer.ts --target dmg --signing signing.json   # the signed .pkg in a signed, notarized .dmg
+kompou build installer.ts --target dmg --signing signing.json   # the signed packages in a signed, notarized .dmg
 kompou build installer.ts --target pkg --signing signing.json --dry-run   # what would be signed
 ```
 
@@ -99,7 +98,7 @@ export default defineProduct({
         : [{ root: "HKMU", key: "Software\\Example\\Synth", name: "Presets", value: "[INSTALLFOLDER]" }],
     },
   },
-  macos: { pkg: { identifier: "com.example.synth", minimumSystemVersion: "11.0" } },
+  macos: { pkg: { identifier: "com.example.synth", minimumSystemVersion: "13.0" } },
 });
 ```
 
@@ -133,16 +132,16 @@ Paths are relative to installer.ts, like every path of the definition.
 | Key | |
 | --- | - |
 | `identifier` | **required for `pkg` and `dmg`.** The reverse-DNS prefix of the package identifiers, e.g. `"com.example.synth"` (two or more parts of letters, digits and `-`). The package of a feature is `<identifier>.<feature id in lowercase>`. Never change it after a release: macOS keeps the receipts of installed packages under it. |
-| `version` | the version of the packages. Default: `product.version` |
+| `version` | the version of the packages: one to four numbers separated by `.` (`KOMPOU1716`), which an upgrade compares to refuse [an older package](#an-older-package-over-a-newer-one). Default: `product.version` |
 | `hostArchitectures` | `["arm64", "x86_64"]` or one of them: the processors the product runs on. Default: both |
-| `minimumSystemVersion` | the oldest macOS the product installs on, `major[.minor[.patch]]`, e.g. `"11.0"` |
-| `welcome`, `readme`, `conclusion` | pages of the installer: `.txt`, `.rtf` or `.html` files |
-| `license` | the license the user accepts. Default: `ui.license` |
+| `minimumSystemVersion` | the oldest macOS the product installs on, `major[.minor[.patch]]`, e.g. `"13.0"`. Default: not checked. The packages are made for [macOS 13 and later](#supported-versions-of-macos) |
+| `welcome`, `readme`, `conclusion` | pages of the installer: `.txt` (UTF-8), `.rtf` or `.html` files, one for all languages |
+| `license` | the license the user accepts, a file of the same types. Default: `ui.license`; Installer shows a `.md` file as plain text |
 | `background` | a picture shown behind the pages of the installer |
 | `preinstall`, `postinstall` | scripts run before and after the files are installed. The file must be executable (mode 755) |
 | `installLocations` | replaces the path of a [macOS folder](#folders): `{ MacVST3Folder: "/Library/Audio/Plug-Ins/VST3" }`. Keys are MacFolder ids, values absolute paths |
 | `previousFeatures` | the features that only earlier releases had, and what became of them: `{ Presets: ["Sounds"], Legacy: [] }` ([Renamed and removed features](#renamed-and-removed-features)) |
-| `uninstaller` | the [uninstaller](#uninstalling) that the build writes next to the package or the disk image: `false` for none, or `{ script }`, an executable file that runs before the files are deleted |
+| `uninstaller` | the [uninstaller](#uninstalling) that the build writes next to the package, or into the disk image: written by default; `false` for none, or `{ script }`, an executable file that runs before the files are deleted |
 
 ### macos.dmg
 
@@ -150,12 +149,20 @@ Paths are relative to installer.ts, like every path of the definition.
 | --- | - |
 | `volumeName` | the name of the volume. Default: `product.name` |
 | `background` | the picture of the Finder window (PNG, or any picture the Finder shows) |
-| `window` | `{ width, height }`: the size of the Finder window in points. Default: the size of a PNG `background` in pixels, else 640 × 400 |
-| `iconSize` | the size of the icons in the Finder window in points. Default: 128 |
+| `window` | `{ width, height }`: the size of the Finder window in points, both from 100 to 10000. Default: the size of a PNG `background` in pixels, else 640 × 400 |
+| `iconSize` | the size of the icons in the Finder window in points, from 16 to 512. Default: 128 |
 
-The disk image holds the installer package, `<product.name>.pkg`, with its icon in the middle of
-the window ([Inside a .dmg](#inside-a-dmg)). Its files are checked only for `--target dmg`. Names on
+The disk image holds the installer package, `<product.name>.pkg`, and the [uninstaller](#uninstalling),
+`Uninstall <product.name>.pkg` ([Inside a .dmg](#inside-a-dmg)). The icon of the package is in the middle of the left half of the
+window, and that of the uninstaller in the middle of the right half: leave room for both in a `background`. With
+`uninstaller: false` the package is alone, in the middle of the window. Its files are checked only for `--target dmg`. Names on
 the volume have at most 255 UTF-16 code units (`KOMPOU4106`).
+
+### Supported versions of macOS
+
+The packages, their upgrades and the uninstaller work on macOS 13 and later. They may work on older versions, but nobody checks
+that, so Kompou accepts a lower `minimumSystemVersion` without promising anything for it. This is about the Macs that the product is
+installed on; [platforms.md](platforms.md) says where `kompou` itself runs.
 
 ## Folders
 
@@ -366,25 +373,48 @@ When `preinstall` fails, nothing is changed; when `postinstall` fails, the new f
 An MDM, or another tool that runs as root, installs a package with `installer -pkg <package> -target /`, or the same way:
 
 - Use `product.scope: "perMachine"`. A first installation gets the features that are selected by default, an upgrade those that are
-  installed. `installer -applyChoiceChangesXML` changes the choices.
+  installed. `installer -applyChoiceChangesXML` changes [the choices](#the-ids-of-the-choices).
 - `perUserOrMachine` is installed for the computer. Features in the home folder of a user are another installation of the product
   and stay as they are: root does not see their receipts, so they do not count in the choices either.
 - Do not use `perUser`. `installer -target /` does not refuse such a package: it installs the files into `/Library`, with
   receipts for the computer, and root has no session to install into a home folder from (seen on macOS 26).
 
+### The ids of the choices
+
+The choice of a feature has the id of its package, `<identifier>.<feature id in lowercase>`. This file selects the feature
+`Presets` of `com.example.synth`; 0 clears it:
+
+```xml
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<array>
+  <dict>
+    <key>choiceIdentifier</key><string>com.example.synth.presets</string>
+    <key>choiceAttribute</key><string>selected</string>
+    <key>attributeSetting</key><integer>1</integer>
+  </dict>
+</array>
+</plist>
+```
+
+`installer -showChoicesXML -pkg <package> -target /` lists the choices without installing anything. It also shows choices that Kompou
+makes for itself, with a `$` in the id (`...$files`, `...leftout$1`, `...previous$1`). Do not set those: their ids can change in
+any version.
+
 ## Uninstalling
 
 macOS does not uninstall a `.pkg` ([uninstall.md](uninstall.md) compares the formats of Windows, macOS and
 Linux). It only keeps a receipt per component package, with its version and the paths it installed. So
-`kompou build --target pkg` writes an uninstaller next to the package, and `--target dmg` one next to the disk image:
+`kompou build --target pkg` writes an uninstaller next to the package, and `--target dmg` writes one into the disk image:
 
 ```text
 Example Synth.pkg
-Uninstall Example Synth.pkg     "Uninstall " and the name of the package or the disk image
+Uninstall Example Synth.pkg     "Uninstall " and the name of the package
 ```
 
-The uninstaller is a package without files, whose script removes the product. Ship it with the product
-or offer it as a download: the user opens it like any other package, or runs
+The uninstaller is a package without files, whose script removes the product. A disk image brings it along. Ship the one of
+a `.pkg` with the product, or offer it as a download: the user opens it like any other package, or runs
 `sudo installer -pkg "Uninstall Example Synth.pkg" -target /`
 (`-target CurrentUserHomeDirectory` without `sudo` for `product.scope: "perUser"`). Installer calls what it
 does an installation; the title and the pages of the package say that it uninstalls.
@@ -495,9 +525,11 @@ Extended volume:
 ```text
 <volumeName>/
   <product.name>.pkg         the installer package, as --target pkg writes it (signed with --signing)
+  Uninstall <product.name>.pkg
+                             the uninstaller, the same way, unless macos.pkg.uninstaller is false
   .background/<picture>      macos.dmg.background (hidden)
   .DS_Store                  the Finder window: its size, the icon view and size, the picture, the
-                             place of the package's icon (hidden)
+                             places of the icons of the packages (hidden)
 ```
 
 When the disk image is opened, the Finder shows the window of the volume. The volume is "Mac OS
@@ -520,7 +552,11 @@ installed (the image's checksums, its volume, and the `.pkg` on it, which must b
 further with the packages of [tests/macos/ci/build-pkgs.sh](../tests/macos/ci/build-pkgs.sh) (the key test, an audio
 plug-in in three formats, a package for one user, two releases of five products, one with a framework):
 
-- Windows and Linux build them, and the disk images of two of them, and they must be the same bytes.
+- The `kompou` of every release build makes them, and the disk images of two of them: Windows x64, x86 and ARM64, Linux x64 and
+  arm64, each with glibc and with musl, and macOS arm64 and x86_64. All must be the same bytes
+  ([tests/macos/ci/compare-pkgs.sh](../tests/macos/ci/compare-pkgs.sh)). The x86 and the x64 `kompou.exe` also build
+  packages with a file of more than 4 GiB and with 100,000 files
+  ([tests/macos/ci/large-pkgs.sh](../tests/macos/ci/large-pkgs.sh)).
 - On Linux, [tests/macos/pkg-reader](../tests/macos/pkg-reader/src/main.rs) reads the Distribution,
   each PackageInfo and Payload with the Rust crate `apple-flat-package`, and the `lsbom` of
   stuckliste lists each Bom, which must name what its Payload holds. stuckliste is GPL-3.0: the
@@ -543,23 +579,29 @@ plug-in in three formats, a package for one user, two releases of five products,
 - The disk images: on Linux, 7-Zip tests them and unpacks their volumes, and `fsck.hfsplus` of
   hfsprogs checks the volumes ([tests/macos/ci/check-dmgs.sh](../tests/macos/ci/check-dmgs.sh)).
   On macOS, `hdiutil` verifies and mounts them, the Python packages `ds_store` and `mac_alias` read
-  the `.DS_Store` (the window, the icon, the picture), and `installer` installs the package from the
-  mounted volume ([tests/macos/ci/dmg-check.sh](../tests/macos/ci/dmg-check.sh)). 7-Zip, hfsprogs
+  the `.DS_Store` (the window, the icons, the picture), and `installer` installs the package from the
+  mounted volume and removes it with the uninstaller there ([tests/macos/ci/dmg-check.sh](../tests/macos/ci/dmg-check.sh)). 7-Zip, hfsprogs
   and the Python packages are run by the workflow only.
 
 Signing is checked the same way. `ctest -R sign.pkg` signs the plug-in package with
 [rcodesign](signing.md#macos-packages) and throwaway certificates, in one build and step by step, and reads the
-signatures back (when rcodesign is installed: CI downloads it). On macOS, `sign.pkg-apple` signs a bundle with a framework,
-helpers and an app inside ad hoc with Apple's `codesign`, which then verifies what is in the package
-([tests/macos/SignApple.cmake](../tests/macos/SignApple.cmake)). In the workflow, Linux builds the plug-in package and
-a bundle with a framework signed ([tests/macos/ci/sign-pkgs.sh](../tests/macos/ci/sign-pkgs.sh)) with self-signed
+signatures back (when rcodesign is installed: CI downloads it). `sign.pkg-nested` signs a bundle with a framework, helpers and an app
+inside with rcodesign, and looks for the hardened runtime in each ([tests/macos/SignNested.cmake](../tests/macos/SignNested.cmake)).
+On macOS, `sign.pkg-apple` signs a bundle with a framework,
+helpers and an app inside ad hoc with Apple's `codesign`, which then verifies what is in the package, and expects the app
+to keep its entitlements ([tests/macos/SignApple.cmake](../tests/macos/SignApple.cmake)). In the workflow, Linux builds the plug-in package and
+a bundle with a framework and an app with an entitlement signed ([tests/macos/ci/sign-pkgs.sh](../tests/macos/ci/sign-pkgs.sh)) with self-signed
 certificates, and ad hoc, and a signed disk image of the plug-in package. Started from main, the workflow then waits for an approval and signs them again
-with the Developer ID certificates of the environment `signing-macos`, notarized when the App Store Connect API key is there too
-(`KOMPOU_NOTARY_KEY`, `KOMPOU_NOTARY_KEY_ID` and `KOMPOU_NOTARY_ISSUER`; rcodesign does not take an Apple ID). Without the key the
-job passes with a warning, and nothing is notarized.
+with the Developer ID certificates of the environment `signing-macos`: on Linux and Windows with rcodesign, and on macOS with Apple's tools
+(`"signer": "apple"`). rcodesign notarizes when the App Store Connect API key is there too (`KOMPOU_NOTARY_KEY`,
+`KOMPOU_NOTARY_KEY_ID` and `KOMPOU_NOTARY_ISSUER`); it does not take an Apple ID. Apple's tools take the key or the Apple ID
+(`KOMPOU_NOTARY_APPLE_ID`, `KOMPOU_NOTARY_TEAM_ID` and `KOMPOU_NOTARY_PASSWORD`). Without them the job passes with a warning, and
+its packages are not notarized. With the input `only-signing` the workflow does only this part, on any branch that the environment
+allows ([releasing.md](releasing.md#the-signing-environments)).
 On macOS, `pkgutil --check-signature` and `spctl` check the `.pkg` (Gatekeeper accepts only a notarized one), and
 `codesign` checks the bundles that `installer` installs: the hardened runtime, and the certificate or the ad hoc
-signature, and the framework inside a bundle. The uninstaller is checked like the `.pkg`, and has to remove those
+signature, and the framework inside a bundle. The app in that bundle has to keep its entitlement and to run; it is in the repository,
+signed ad hoc ([tests/macos/tools/make-entitled-app.sh](../tests/macos/tools/make-entitled-app.sh) makes it). The uninstaller is checked like the `.pkg`, and has to remove those
 bundles. `codesign`, `spctl` and `stapler` check the `.dmg`
 ([tests/macos/ci/signature-check.sh](../tests/macos/ci/signature-check.sh)).
 
@@ -567,12 +609,23 @@ The checks on macOS passed on macOS 26.6 and 13.7 on arm64, with the command `in
 Installer were looked at too: the destination (the computer or the home folder), the check boxes of an upgrade in the home folder,
 a feature that is cleared, and an older package that is refused. Packages with files of more than 4 GiB, and one with 300,000 files,
 were installed there as well. The workflow runs the checks on the newest macOS of GitHub, and on macOS 15 on arm64 and on Intel; they passed on
-all three on 2026-12-17. macOS 11 and 12 were not checked: GitHub has no runners for them, and Tart cannot read its images of macOS 12
-any more. `minimumSystemVersion: "11.0"` in the examples is not a version that was checked.
+all three on 2026-12-19. macOS 14 was not checked, nor anything older than 13.
 
 The packages signed with Developer ID certificates and notarized by Apple passed on 2026-12-17, on the newest macOS of GitHub only:
 the plug-in package, its uninstaller, its disk image, and the bundle with a framework and symbolic links. Gatekeeper accepted them
 with the ticket stapled, and `codesign --verify --deep --strict` accepted the bundle with the framework after the installation.
+
+A whole product passed on 2026-12-20, in VMs with macOS 26.6.2: Kompou Tremolo, an audio effect made up for this with JUCE (VST3, Audio Unit, a standalone app that
+uses the microphone, and presets, each a feature; not in the repository). Signed ad hoc, it was installed, upgraded, refused when older, and uninstalled. Signed
+with the Developer ID by `"signer": "apple"` and notarized, its `.dmg` was downloaded with Safari and used by hand: Gatekeeper accepted the image and the app, the
+app kept its entitlement on arm64 and x86_64, `auval` validated the Audio Unit, and the uninstaller kept the user's presets and settings.
+
+In such a VM:
+
+- `auval` finds an Audio Unit only in the session of the screen, not over SSH: `sudo launchctl asuser <uid> sudo -u <user> auval ...`.
+- The image has Gatekeeper off, and `spctl --global-enable` turns it on for the App Store only (`spctl --status --verbose`: "developer id disabled"): it then
+  rejects notarized software too. Choose "App Store & Known Developers" in System Settings, Privacy & Security, the default of a Mac. `macos.sh` below uses the
+  command only, which is enough for its self-signed packages.
 
 The linux and macos jobs also run without GitHub Actions, on a Mac with Apple silicon:
 [tests/macos/local/run.sh](../tests/macos/local/run.sh) runs the steps of the linux job in Docker
@@ -600,6 +653,10 @@ deleted afterwards, as `tests/macos/local/run.sh` does. Builds and `ctest` insta
 What is easy to get wrong:
 
 - The same definition must give the same bytes on Windows, macOS and Linux.
+- A package has to upgrade one that an earlier 1.x of Kompou built, and the uninstaller of one has to remove what the other
+  installed. Both find it by the ids of the packages (unit test `mac_package_ids_are_frozen`). The checks build both releases with
+  one `kompou`. After a change of `Lower.cpp`, `Distribution.cpp` or `Uninstaller.cpp`, run `build-pkgs.sh` with the last release
+  too, and `install-check.sh` and `uninstall-check.sh` on a folder with its `*-1.0.pkg` and the new `*-1.1.pkg`.
 - The installer makes JavaScript names of choice ids. `.`, `-` and `_` are the same there, and most other characters (`:` for one)
   break the script; `$` works.
 - `packageUpgradeAction` knows the receipts of the computer only. For the home folder the script looks for the `.bom`.

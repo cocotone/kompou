@@ -52,18 +52,19 @@ bool applyMacStage(pkg::Product& product, const std::string& baseDir, const Stag
 /// Signs a built .pkg with the Developer ID Installer certificate, notarizes it and staples the ticket when
 /// signing.json has "notarization", and checks the signature (KOMPOU0412) and runs the verify command.
 /// Without the certificate the .pkg stays unsigned (KOMPOU0423).
-/// With `notarize` false (the .pkg inside a .dmg) it is only signed: the notarization of the .dmg covers it.
+/// With `notarize` false (a .pkg inside a .dmg) it is only signed: the notarization of the .dmg covers it.
 bool signMacPackage(const std::string& pkgPath, Signer& signer, const Config& config, const Secrets& secrets, Diagnostics& d,
                     const Log& log, bool notarize = true);
 
-/// Signs a built .dmg with the Developer ID Application certificate, notarizes it (with the .pkg inside) and
+/// Signs a built .dmg with the Developer ID Application certificate, notarizes it (with the packages inside) and
 /// staples the ticket when signing.json has "notarization", and checks the signature (KOMPOU0412) and runs the
 /// verify command. Without the certificate the .dmg stays unsigned (KOMPOU0423).
 bool signDiskImage(const std::string& dmgPath, Signer& signer, const Config& config, const Secrets& secrets, Diagnostics& d,
                    const Log& log);
 
-/// What `--dry-run` says after the plan: the .pkg and its notarization (`dmgPath`: the .dmg with the .pkg inside,
-/// and the notarization of the .dmg).
-std::string macPackageStep(const Config* config, const std::string& pkgPath, const std::string& dmgPath = {});
+/// What `--dry-run` says after the plan: the .pkg and its notarization (`dmgPath`: the .dmg with the .pkg inside, and the
+/// notarization of the .dmg; `uninstallerPath`: the uninstaller inside it, "" for none).
+std::string macPackageStep(const Config* config, const std::string& pkgPath, const std::string& dmgPath = {},
+                           const std::string& uninstallerPath = {});
 
 } // namespace kompou::sign

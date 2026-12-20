@@ -1,7 +1,7 @@
 # The license texts and the SBOM of what a kompou build contains.
 #
 # At configure time this writes <build>/third-party/manifest.json: what is linked into kompou and where its version,
-# hash and license text come from (kompou itself, choc with QuickJS, miniz and Unicode data with KOMPOU_EXPERIMENTAL_MACOS, the backend, and the C and C++ runtime when they
+# hash and license text come from (kompou itself, choc with QuickJS, miniz and Unicode data with KOMPOU_MACOS_TARGETS, the backend, and the C and C++ runtime when they
 # are linked statically). The gnome backend's libraries are dynamically linked: in the SBOM as DYNAMIC_LINK. porting/common/tools/third-party.mjs (Node.js, as the root's tools/make-sbom.mjs) reads it
 # and writes <out>/licenses/ and <out>/sbom.spdx.json; the target kompou_third_party does that for <build>/third-party.
 #
@@ -39,8 +39,8 @@ function(kompou_porting_third_party)
     _kompou_json_set(j choc sha256 "${KOMPOU_CHOC_SHA256}")
     _kompou_json_set(j choc dir "${KOMPOU_CHOC_DIR}")
 
-    # miniz, pinned by the root's cmake/Dependencies.cmake: only in a build with the experimental macOS targets.
-    if(KOMPOU_EXPERIMENTAL_MACOS)
+    # miniz, pinned by the root's cmake/Dependencies.cmake: only in a build with the macOS targets.
+    if(KOMPOU_MACOS_TARGETS)
         string(JSON j SET "${j}" miniz "{}")
         _kompou_json_set(j miniz version "${KOMPOU_MINIZ_VERSION}")
         _kompou_json_set(j miniz sha256 "${KOMPOU_MINIZ_SHA256}")

@@ -1,9 +1,9 @@
 #!/bin/sh
 # Checks the packages of sign-pkgs.sh with Apple's tools, on macOS (the macOS job of
 # .github/workflows/macos-pkg.yml): pkgutil and spctl on the .pkg, stapler when it is notarized, and
-# codesign on the bundles it installs (the hardened runtime, the certificate or the ad hoc signature);
+# codesign on the bundles it installs (the hardened runtime, the certificate or the ad hoc signature, the entitlement of an app);
 # the same on the uninstaller next to it, which then removes what the package installed;
-# codesign, spctl and stapler on the .dmg, and pkgutil on the .pkg inside it. A self-signed .pkg installs with its certificate trusted by the computer, which stays
+# codesign, spctl and stapler on the .dmg, and pkgutil on the packages inside it. A self-signed .pkg installs with its certificate trusted by the computer, which stays
 # trusted: run this on a machine that is thrown away after (the runner, the Tart VM of
 # tests/macos/local). Uses sudo to install for the whole computer and to trust the certificate.
 #
@@ -161,8 +161,11 @@ mnt=$(mktemp -d)
 hdiutil attach -readonly -nobrowse -mountpoint "$mnt" "$dmg"
 out=$(pkgutil --check-signature "$mnt/Kompou Unit Synth.pkg" 2>&1 || true)
 echo "$out"
+uninstaller=$(pkgutil --check-signature "$mnt/Uninstall Kompou Unit Synth.pkg" 2>&1 || true)
+echo "$uninstaller"
 hdiutil detach "$mnt"
 echo "$out" | grep -q 'Status: signed' || fail "the .pkg in plugin.dmg is not signed"
+echo "$uninstaller" | grep -q 'Status: signed' || fail "the uninstaller in plugin.dmg is not signed"
 
 echo "== adhoc/plugin.pkg"
 pkg="$dir/adhoc/plugin.pkg"
@@ -179,6 +182,16 @@ out=$(pkgutil --check-signature "$pkg" 2>&1 || true)
 echo "$out"
 echo "$out" | grep -q 'no signature' || fail "the ad hoc build has a signed uninstaller"
 uninstall_plugins "$pkg"
+
+# <app>: Entitled.app still has its entitlement, for both CPUs, and runs.
+check_entitlement() {
+  for arch in arm64 x86_64; do
+    entitlements=$(codesign --display --arch "$arch" --entitlements - --xml "$1" 2>/dev/null) || fail "codesign cannot read $1 ($arch)"
+    echo "$entitlements" | grep -q '<key>com.apple.security.device.audio-input</key>' || fail "$1 ($arch) lost its entitlement"
+  done
+  "$1/Contents/MacOS/Entitled" || fail "$1 does not run"
+  echo "ok: $(basename "$1") has its entitlement"
+}
 
 # The links of a framework are part of its signature, and --deep checks the framework too.
 bundle=$plugins/VST3/Framework.vst3
@@ -202,6 +215,8 @@ for how in signed adhoc; do
   fi
   check_bundle "$bundle" "$signature"
   check_bundle "$framework" "$signature"
+  check_bundle "$bundle/Contents/Helpers/Entitled.app" "$signature"
+  check_entitlement "$bundle/Contents/Helpers/Entitled.app"
   [ -e "$framework/Versions/A/_CodeSignature/CodeResources" ] || fail "the framework is not signed"
   [ "$(readlink "$framework/Versions/Current")" = A ] || fail "the framework has no link Versions/Current"
   if verify=$(codesign --verify --deep --strict --verbose=2 "$bundle" 2>&1); then

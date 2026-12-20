@@ -33,7 +33,7 @@ endfunction()
 function(kompou_check_root root porting strict print_hashes result)
     set(ok TRUE)
     set(valid_targets QUICKJS LIB CLI GUI HEADER)
-    set(valid_dispositions AS_IS REPLACED EXPERIMENTAL PENDING EXCLUDED)
+    set(valid_dispositions AS_IS REPLACED MACOS PENDING EXCLUDED)
 
     file(GLOB_RECURSE found RELATIVE "${root}/src" "${root}/src/*.cpp")
     list(SORT found)
@@ -41,7 +41,7 @@ function(kompou_check_root root porting strict print_hashes result)
         if(NOT path IN_LIST KOMPOU_ROOT_SOURCES)
             message(SEND_ERROR
                 "porting: the root has a new source file src/${path} that porting/common/cmake/RootSources.cmake "
-                "does not classify. Add a kompou_root_source() line for it (AS_IS, REPLACED, EXPERIMENTAL, PENDING or EXCLUDED).")
+                "does not classify. Add a kompou_root_source() line for it (AS_IS, REPLACED, MACOS, PENDING or EXCLUDED).")
             set(ok FALSE)
         endif()
     endforeach()

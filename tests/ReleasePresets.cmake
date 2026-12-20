@@ -1,9 +1,6 @@
-# The releases are built without the experimental macOS targets (docs/compatibility.md#experimental): the option
-# KOMPOU_EXPERIMENTAL_MACOS is OFF in the release presets (*-all-hosts), and by default in the root's CMakeLists.txt and in
-# porting/ (the release builds for macOS and Linux). The tests macos.not-built-* cannot tell: a build with the option ON
-# does not have them.
-# To release the macOS targets, change this test together with the docs that say so: README.md, docs/build.md,
-# docs/compatibility.md and docs/macos.md.
+# The releases are built with the macOS targets (docs/macos.md): the option KOMPOU_MACOS_TARGETS is ON in the release
+# presets (*-all-hosts), and by default in the root's CMakeLists.txt and in porting/ (the release builds for macOS and
+# Linux). The tests macos.* cannot tell: a build with the option OFF does not have them.
 #   cmake -DROOT=<the repository> -P ReleasePresets.cmake
 cmake_minimum_required(VERSION 3.25)
 
@@ -16,9 +13,9 @@ foreach(_i RANGE ${_last})
   if(NOT _name MATCHES "-all-hosts$")
     continue()
   endif()
-  string(JSON _value ERROR_VARIABLE _error GET "${_json}" configurePresets ${_i} cacheVariables KOMPOU_EXPERIMENTAL_MACOS)
-  if(NOT _value STREQUAL "OFF")
-    message(SEND_ERROR "CMakePresets.json: the release preset ${_name} must set KOMPOU_EXPERIMENTAL_MACOS to OFF, not ${_value}")
+  string(JSON _value ERROR_VARIABLE _error GET "${_json}" configurePresets ${_i} cacheVariables KOMPOU_MACOS_TARGETS)
+  if(NOT _value STREQUAL "ON")
+    message(SEND_ERROR "CMakePresets.json: the release preset ${_name} must set KOMPOU_MACOS_TARGETS to ON, not ${_value}")
   endif()
   list(APPEND _checked "${_name}")
 endforeach()
@@ -28,7 +25,7 @@ endif()
 
 foreach(_file CMakeLists.txt porting/common/cmake/Porting.cmake)
   file(READ "${ROOT}/${_file}" _text)
-  if(NOT _text MATCHES "\noption\\(KOMPOU_EXPERIMENTAL_MACOS \"[^\"]*\" OFF\\)")
-    message(SEND_ERROR "${_file}: the option KOMPOU_EXPERIMENTAL_MACOS must be OFF by default")
+  if(NOT _text MATCHES "\noption\\(KOMPOU_MACOS_TARGETS \"[^\"]*\" ON\\)")
+    message(SEND_ERROR "${_file}: the option KOMPOU_MACOS_TARGETS must be ON by default")
   endif()
 endforeach()

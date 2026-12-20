@@ -21,8 +21,11 @@ std::string fileNameFor(const std::string& productName) {
 
 bool build(const DiskImage& image, const std::string& outPath, const std::string& workDir, Diagnostics& d) {
     std::string backgroundName = image.background.empty() ? std::string() : fs::u8path(image.background).filename().u8string();
-    const std::pair<std::string, const char*> names[] = {
-        {image.volumeName, "macos.dmg.volumeName"}, {image.packageName, "product.name"}, {backgroundName, "macos.dmg.background"}};
+    const bool uninstaller = !image.uninstallerPath.empty();
+    // The longest name of a package is enough: the uninstaller's is "Uninstall " and the other one.
+    const std::pair<std::string, const char*> names[] = {{image.volumeName, "macos.dmg.volumeName"},
+                                                         {uninstaller ? image.uninstallerName : image.packageName, "product.name"},
+                                                         {backgroundName, "macos.dmg.background"}};
     for (size_t k = 0; k < 3; ++k) {
         auto& [name, where] = names[k];
         if (name.empty() && k < 2) {
@@ -54,6 +57,7 @@ bool build(const DiskImage& image, const std::string& outPath, const std::string
     volume.name = image.volumeName;
     volume.time = image.time;
     volume.items.push_back({image.packageName, false, 0644, image.packagePath, {}, false});
+    if (uninstaller) volume.items.push_back({image.uninstallerName, false, 0644, image.uninstallerPath, {}, false});
     std::string backgroundPath;
     if (!image.background.empty()) {
         volume.items.push_back({".background", true, 0755, {}, {}, true});
@@ -66,7 +70,9 @@ bool build(const DiskImage& image, const std::string& outPath, const std::string
     window.width = width;
     window.height = height;
     if (image.iconSize > 0) window.iconSize = image.iconSize;
-    window.icons.push_back({image.packageName, width / 2, height / 2});
+    // The package in the middle, or the package and the uninstaller each in the middle of its half.
+    window.icons.push_back({image.packageName, uninstaller ? width / 4 : width / 2, height / 2});
+    if (uninstaller) window.icons.push_back({image.uninstallerName, width - width / 4, height / 2});
     try {
         if (!backgroundPath.empty()) {
             auto ids = hfsCatalogIds(volume);

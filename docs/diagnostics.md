@@ -124,8 +124,7 @@ From v1.0.0 the codes are stable:
   below.
 - New checks get new codes in the range of their stage.
 - A warning becomes an error, or an error becomes a warning, only in a new major version.
-- The codes of macOS packages are [experimental](compatibility.md#experimental): their meaning and severity
-  may change in a minor version. They are not reused either.
+- The codes of macOS packages are stable from v1.3.0.
 
 The ctest `diagnostics.coverage` keeps this list, the code and the tests in step: every code that
 Kompou reports is listed here, every code listed here is reported by Kompou, and every code has a
@@ -141,7 +140,7 @@ test (or a reason in `tests/diagnostics-untested.txt`).
 | `KOMPOU0002` | error | a program such as esbuild could not be started |
 | `KOMPOU0003` | error | `--target` is not `msi`, `pkg` or `dmg` |
 | `KOMPOU0004` | error | an option of Windows Installer packages (`--validate`, `--signing`, …) with `--target pkg` or `dmg` |
-| `KOMPOU0005` | error | `--target pkg` or `dmg`, `stage --target pkg` or `sign --stage pkg` in a kompou built without the experimental macOS targets (`KOMPOU_EXPERIMENTAL_MACOS`, [macos.md](macos.md#enabling-the-macos-targets)) |
+| `KOMPOU0005` | error | `--target pkg` or `dmg`, `stage --target pkg` or `sign --stage pkg` in a kompou built without the macOS targets (`KOMPOU_MACOS_TARGETS=OFF`, [macos.md](macos.md#a-kompou-without-the-macos-targets)) |
 
 ### Reading the definition (`KOMPOU0100`–`0199`)
 
@@ -235,6 +234,7 @@ See [signing.md](signing.md).
 | `KOMPOU0423` | warning | a macOS package that is not ready for release: its code is signed ad hoc, the `.pkg` is not signed (no `developerIdInstaller`), or it is signed but not notarized |
 | `KOMPOU0424` | warning | a `signing.include` or `signing.exclude` pattern matches no file |
 | `KOMPOU0425` | warning | signtool gets the PFX password on its command line |
+| `KOMPOU0426` | warning | macOS code had entitlements and lost them when it was signed ([signing.md](signing.md#entitlements)) |
 
 ### Product, directories, features and components (`KOMPOU1000`–`1099`)
 
@@ -429,7 +429,7 @@ keep their codes there: `KOMPOU1011` (a macOS folder is redefined), `KOMPOU1013`
 | `KOMPOU1703` | error | a path of `macos.pkg.installLocations` is not an absolute macOS path |
 | `KOMPOU1704` | error | a folder of Windows (`ProgramFiles64Folder`, …) is used where a macOS folder is needed |
 | `KOMPOU1705` | error | a Windows-only declaration (registry values, services, custom actions, conditions, …) |
-| `KOMPOU1706` | error | a declaration that the macOS targets do not support yet (`duplicateFiles`, `configurableDirectory`, `macos.pkg.uninstaller` with the scope `perUserOrMachine`) |
+| `KOMPOU1706` | error | a declaration that the macOS targets do not support yet (`duplicateFiles`, `configurableDirectory`) |
 | `KOMPOU1707` | error | `macos.pkg.minimumSystemVersion` is not a macOS version |
 | `KOMPOU1708` | error | a folder of the whole computer (`MacLaunchDaemonsFolder`, `MacUsrLocalBinFolder`) in a per-user package |
 | `KOMPOU1709` | error | a file of `macos.pkg` or `macos.dmg` (a page, a picture, a script) was not found |
@@ -439,6 +439,7 @@ keep their codes there: `KOMPOU1011` (a macOS folder is redefined), `KOMPOU1013`
 | `KOMPOU1713` | warning | there is a `macos.pkg.postinstall`, but no `uninstaller.script` that undoes what it does |
 | `KOMPOU1714` | error | an entry of `macos.pkg.previousFeatures` is not a feature id, is a feature of this definition or is listed twice, or it names a feature that does not exist or has no components |
 | `KOMPOU1715` | warning | a file is in the place of a symbolic link: a text file that Git wrote instead of the link (a `.dylib`, or in a framework), or a folder `Versions/Current` of a framework, which a tool copied without its links ([macos.md](macos.md#features-components-and-files)) |
+| `KOMPOU1716` | error | the version of a macOS package (`macos.pkg.version`, else `product.version`) is not one to four numbers separated by `.` |
 
 ### Table rows (`KOMPOU2000`–`2099`)
 

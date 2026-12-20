@@ -472,7 +472,7 @@ struct Signing {
     std::string where = "definition.signing";
 };
 
-/// The uninstaller that the build writes next to the package or the disk image: `macos.pkg.uninstaller` (false, or its settings).
+/// The uninstaller that the build writes next to the package, or into the disk image: `macos.pkg.uninstaller` (false, or its settings).
 struct MacUninstaller {
     bool enabled = true;
     bool given = false;  // the definition has the key
@@ -494,7 +494,7 @@ struct MacPkg {
     std::string identifier;  // reverse-DNS prefix of the package identifiers, e.g. "com.example.synth"
     std::string version;     // default: product.version
     std::vector<std::string> hostArchitectures;  // arm64 | x86_64 (empty: both)
-    std::string minimumSystemVersion;            // e.g. "11.0" ("" = no check)
+    std::string minimumSystemVersion;            // e.g. "13.0" ("" = no check)
     // Pages of the installer (absolute paths of .txt, .rtf or .html files; license default: ui.license).
     std::string welcome, readme, license, conclusion;
     std::string background;  // picture behind the pages

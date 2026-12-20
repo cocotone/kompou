@@ -9,8 +9,8 @@ add_test(NAME porting.check-root-selftest
     COMMAND ${CMAKE_COMMAND} -DPORTING=${KOMPOU_PORTING_DIR} -DWORK=${CMAKE_CURRENT_BINARY_DIR}/check-root-selftest
             -P "${CMAKE_CURRENT_SOURCE_DIR}/CheckRootSelfTest.cmake")
 
-# The release builds leave the experimental macOS targets out (the root's release.no-experimental-macos).
-add_test(NAME release.no-experimental-macos
+# The release builds have the macOS targets (the root's release.macos-targets).
+add_test(NAME release.macos-targets
     COMMAND ${CMAKE_COMMAND} "-DROOT=${KOMPOU_ROOT}" -P "${KOMPOU_ROOT}/tests/ReleasePresets.cmake")
 
 # The root's practices (practices/*.json): data, checked the same way everywhere (the root's practices.check).
@@ -28,15 +28,18 @@ endif()
 add_test(NAME init.practice
     COMMAND ${CMAKE_COMMAND} -DKOMPOU=$<TARGET_FILE:kompou> "-DPRACTICE=${KOMPOU_ROOT}/practices/audio-plugin.json"
             "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/init-practice" ${_practice_tsc} -P "${KOMPOU_ROOT}/tests/CliPractice.cmake")
-# The macOS packages, only with the experimental macOS targets (KOMPOU_EXPERIMENTAL_MACOS), as the root's tests. The tests
+# The macOS packages, only with the macOS targets (KOMPOU_MACOS_TARGETS), as the root's tests. The tests
 # that the root has too are below, after esbuild.
-if(KOMPOU_EXPERIMENTAL_MACOS)
+if(KOMPOU_MACOS_TARGETS)
     find_program(KOMPOU_BSDTAR NAMES bsdtar)
     # The script of an uninstaller, run on a folder with a stand-in for pkgutil. Here only: the root's tests run on Windows.
     if(KOMPOU_BSDTAR)
         add_test(NAME macos.uninstall-script
             COMMAND ${CMAKE_COMMAND} -DKOMPOU=$<TARGET_FILE:kompou> "-DBSDTAR=${KOMPOU_BSDTAR}"
                     "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/uninstall-script" -P "${KOMPOU_ROOT}/tests/macos/UninstallScript.cmake")
+    elseif(KOMPOU_PORTING_STRICT)
+        # CI and the releases: the tests of the macOS packages do not read them back without it.
+        message(FATAL_ERROR "porting: no bsdtar (Debian, Ubuntu, Alpine: the package libarchive-tools)")
     else()
         message(STATUS "porting: no bsdtar: no test macos.uninstall-script")
     endif()
@@ -134,8 +137,8 @@ if(_esbuild)
         COMMAND ${CMAKE_COMMAND} -DKOMPOU=$<TARGET_FILE:kompou> -DESBUILD=${_esbuild}
                 -DREG=${CMAKE_CURRENT_SOURCE_DIR}/fixtures -DWORK=${CMAKE_CURRENT_BINARY_DIR}/cli-typescript
                 -P "${CMAKE_CURRENT_SOURCE_DIR}/CliTypeScript.cmake")
-    # Without KOMPOU_EXPERIMENTAL_MACOS, `kompou build` refuses the macOS targets (KOMPOU0005).
-    if(NOT KOMPOU_EXPERIMENTAL_MACOS)
+    # Without KOMPOU_MACOS_TARGETS, `kompou build` refuses the macOS targets (KOMPOU0005).
+    if(NOT KOMPOU_MACOS_TARGETS)
         add_test(NAME macos.not-built-pkg
             COMMAND kompou build "${KOMPOU_ROOT}/tests/integration/keys-macos.ts" --target pkg --esbuild "${_esbuild}"
                     -o "${CMAKE_CURRENT_BINARY_DIR}/keys-macos.pkg")
@@ -146,7 +149,7 @@ else()
 endif()
 # Building and signing macOS packages: the root's tests (tests/macos/PkgTests.cmake, SignTests.cmake). 7-Zip does not read the
 # disk images back here: the root's tests on Windows and tests/macos/ci/check-dmgs.sh do.
-if(KOMPOU_EXPERIMENTAL_MACOS)
+if(KOMPOU_MACOS_TARGETS)
     set(_mac_out "${CMAKE_CURRENT_BINARY_DIR}")
     set(_mac_typescript FALSE)
     if(_esbuild)
@@ -206,20 +209,20 @@ set_tests_properties(cli.help PROPERTIES PASS_REGULAR_EXPRESSION "usage:")
 add_test(NAME cli.guid COMMAND kompou guid)
 set_tests_properties(cli.guid PROPERTIES
     PASS_REGULAR_EXPRESSION "^[{][0-9A-F]+-[0-9A-F]+-4[0-9A-F]+-[89AB][0-9A-F]+-[0-9A-F]+[}]\n$")
-# kompou targets: every target, and whether this kompou can build it (KOMPOU_EXPERIMENTAL_MACOS).
-if(KOMPOU_EXPERIMENTAL_MACOS)
-    set(_macos_notes "experimental")
+# kompou targets: every target, and whether this kompou can build it (KOMPOU_MACOS_TARGETS).
+if(KOMPOU_MACOS_TARGETS)
+    set(_macos_notes "")
     set(_macos_available "true")
 else()
-    set(_macos_notes "experimental, not in this build")
+    set(_macos_notes "[(]not in this build[)]")
     set(_macos_available "false")
 endif()
 add_test(NAME cli.targets COMMAND kompou targets)
 set_tests_properties(cli.targets PROPERTIES PASS_REGULAR_EXPRESSION
-    "^msi  [^\n]*[(]default[)]\r?\npkg  [^\n]*[(]${_macos_notes}[)]\r?\ndmg  [^\n]*[(]${_macos_notes}[)]\r?\n$")
+    "^msi  [^\n]*[(]default[)]\r?\npkg  [^\n(]*${_macos_notes}\r?\ndmg  [^\n(]*${_macos_notes}\r?\n$")
 add_test(NAME cli.targets-json COMMAND kompou targets --json)
 set_tests_properties(cli.targets-json PROPERTIES PASS_REGULAR_EXPRESSION
-    "\"name\":\"msi\"[^}]*\"default\":true,\"experimental\":false,\"available\":true}.*\"name\":\"pkg\"[^}]*\"default\":false,\"experimental\":true,\"available\":${_macos_available}}.*\"name\":\"dmg\"[^}]*\"default\":false,\"experimental\":true,\"available\":${_macos_available}}")
+    "\"name\":\"msi\"[^}]*\"default\":true,\"experimental\":false,\"available\":true}.*\"name\":\"pkg\"[^}]*\"default\":false,\"experimental\":false,\"available\":${_macos_available}}.*\"name\":\"dmg\"[^}]*\"default\":false,\"experimental\":false,\"available\":${_macos_available}}")
 add_test(NAME cli.targets-unknown-argument COMMAND kompou targets --all)
 set_tests_properties(cli.targets-unknown-argument PROPERTIES PASS_REGULAR_EXPRESSION "unknown argument '--all'")
 set(_init "${CMAKE_CURRENT_BINARY_DIR}/init-test")

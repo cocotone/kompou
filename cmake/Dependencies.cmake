@@ -1,7 +1,14 @@
 # Third-party dependencies. Kompou depends on choc (which bundles QuickJS), plus the x86 WebView2
-# loader for the 32-bit kompou-gui.exe (below); with KOMPOU_EXPERIMENTAL_MACOS, also on miniz (deflate
+# loader for the 32-bit kompou-gui.exe (below); with KOMPOU_MACOS_TARGETS, also on miniz (deflate
 # and CRC-32 for the macOS package formats).
 include(FetchContent)
+
+# The name of KOMPOU_MACOS_TARGETS until v1.2.0. An error, so that a build that turns the targets on or off with it is not
+# ignored (the root and porting/ both include this file).
+if(DEFINED KOMPOU_EXPERIMENTAL_MACOS)
+    message(FATAL_ERROR "KOMPOU_EXPERIMENTAL_MACOS is KOMPOU_MACOS_TARGETS now, and ON by default. Use the new name; in a "
+                        "build tree configured before, also remove the old one: cmake -UKOMPOU_EXPERIMENTAL_MACOS <build tree>")
+endif()
 
 # The commit and the SHA-256 of its archive go together: the build fails when the download differs.
 # After changing the commit, put the new archive's hash here
@@ -22,14 +29,14 @@ set(KOMPOU_CHOC_DIR ${choc_src_SOURCE_DIR} CACHE INTERNAL "")
 
 # miniz: zlib-compatible deflate / inflate and CRC-32, for the macOS package writers (src/pkg,
 # src/dmg: gzip payloads, the zlib-compressed xar table of contents, UDZO chunks), downloaded and
-# built only for the experimental macOS targets (KOMPOU_EXPERIMENTAL_MACOS). The release zip holds
+# built only with the macOS targets (KOMPOU_MACOS_TARGETS). The release zip holds
 # the amalgamated miniz.c / miniz.h. Version and hash go together, as for choc. The archive (ZIP)
 # API, stdio and time are left out; the zlib names (crc32, compress, ...) are left out too, so that
 # miniz cannot clash with a zlib that another library brings (the gnome backend).
 set(KOMPOU_MINIZ_VERSION 3.1.2)
 set(KOMPOU_MINIZ_SHA256 f0446d863f9c19926ad9483c523fdc42e42b8d4a6a431d27e09d49c79a140d9a)
 
-if(KOMPOU_EXPERIMENTAL_MACOS)
+if(KOMPOU_MACOS_TARGETS)
     FetchContent_Declare(miniz_src
         URL https://github.com/richgel999/miniz/releases/download/${KOMPOU_MINIZ_VERSION}/miniz-${KOMPOU_MINIZ_VERSION}.zip
         URL_HASH SHA256=${KOMPOU_MINIZ_SHA256}

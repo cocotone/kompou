@@ -25,8 +25,8 @@ bool isDigits(const std::string& s) {
     return true;
 }
 
-/// "11", "11.0" or "10.15.7".
-bool isSystemVersion(const std::string& v) {
+/// 1 to `most` numbers separated by ".".
+bool isDottedNumbers(const std::string& v, size_t most) {
     size_t parts = 0, start = 0;
     for (;;) {
         auto dot = v.find('.', start);
@@ -35,7 +35,7 @@ bool isSystemVersion(const std::string& v) {
         if (dot == std::string::npos) break;
         start = dot + 1;
     }
-    return parts <= 3;
+    return parts <= most;
 }
 
 /// An absolute macOS path without empty, "." or ".." parts ("/" alone is not a folder to install into).
@@ -132,9 +132,14 @@ private:
         else if (!isReverseDnsIdentifier(p.identifier))
             d_.error("KOMPOU1701", p.where + ".identifier", "'" + p.identifier + "' is not a reverse-DNS identifier",
                      "Use two or more parts of letters, digits and \"-\", separated by \".\", e.g. \"com.example.synth\".");
-        if (!p.minimumSystemVersion.empty() && !isSystemVersion(p.minimumSystemVersion))
+        if (!p.minimumSystemVersion.empty() && !isDottedNumbers(p.minimumSystemVersion, 3))
             d_.error("KOMPOU1707", p.where + ".minimumSystemVersion",
-                     "'" + p.minimumSystemVersion + "' is not a macOS version", "Use major[.minor[.patch]], e.g. \"11.0\".");
+                     "'" + p.minimumSystemVersion + "' is not a macOS version", "Use major[.minor[.patch]], e.g. \"13.0\".");
+        auto& version = p.version.empty() ? pkg_.product.version : p.version;
+        if (!isDottedNumbers(version, 4))
+            d_.error("KOMPOU1716", p.version.empty() ? "product.version" : p.where + ".version",
+                     "'" + version + "' is not a version that macOS can compare",
+                     "Use one to four numbers separated by \".\", e.g. \"1.2.3\". An upgrade compares them to refuse an older package.");
 
         for (auto& f : macFolders()) folderPaths_[f.id] = f.path;
         for (auto& [id, path] : p.installLocations) {

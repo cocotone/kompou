@@ -85,7 +85,7 @@
   <rect class="ma" x="30" y="404" width="410" height="374" rx="10"/>
   <text class="n" x="44" y="428">signing-macos<tspan class="s" dx="10" font-weight="400">read by two workflows</tspan></text>
   <rect class="in" x="44" y="440" width="382" height="106" rx="8"/>
-  <text class="s" x="56" y="458">only release-macos.yml</text>
+  <text class="s" x="56" y="458">release-macos.yml; the Apple ID also sign-apple</text>
   <rect class="bs" x="56" y="466" width="15" height="14" rx="3"/>
   <text class="bt" x="63.5" y="477" text-anchor="middle">S</text>
   <text class="c" x="78" y="477">KOMPOU_MACOS_SIGN_IDENTITY</text>
@@ -134,9 +134,10 @@
   <text class="s" x="694" y="546">  reads KOMPOU_NOTARY_PASSWORD</text>
   <text class="s" x="694" y="574">notarizes with the API key (_KEY*, _ISSUER) or the Apple ID</text>
   <rect class="ma" x="680" y="660" width="390" height="100" rx="10"/>
-  <text class="n" x="694" y="684">macos-pkg.yml<tspan class="s" dx="10" font-weight="400">job sign</tspan></text>
+  <text class="n" x="694" y="684">macos-pkg.yml<tspan class="s" dx="10" font-weight="400">jobs sign, sign-windows, sign-apple</tspan></text>
   <text class="b" x="694" y="708">Build the signed packages (Developer ID)</text>
   <text class="s" x="694" y="724">  reads the five of both and its own two names</text>
+  <text class="s" x="694" y="742">  sign-apple also reads the Apple ID (three names)</text>
 
   <!-- signing-linux -->
   <rect class="li" x="30" y="798" width="410" height="118" rx="10"/>

@@ -21,7 +21,7 @@ if(NOT _mac_typescript)
   return()
 endif()
 
-set(_mac_tests macos.keys-pkg macos.keys-dmg macos.dmg-long-name macos.dmg-image macos.dmg-plugin macos.pkg-archive
+set(_mac_tests macos.keys-pkg macos.keys-dmg macos.dmg-long-name macos.dmg-image macos.dmg-plugin macos.dmg-no-uninstaller macos.pkg-archive
                macos.audio-plugin macos.per-user macos.example-pkg macos.example-dmg macos.source-date-epoch)
 # keys-macos builds as a .pkg and as a .dmg with no error. --target=dmg: the ports pass both spellings on to the root's
 # `kompou build` (porting/common/src/cli/PosixMain.cpp).
@@ -32,14 +32,14 @@ set_tests_properties(macos.keys-pkg PROPERTIES PASS_REGULAR_EXPRESSION "built [^
 add_test(NAME macos.keys-dmg
          COMMAND kompou build "${_mac_root}/tests/integration/keys-macos.ts" --target=dmg -o "${_mac_out}/keys-macos.dmg")
 set_tests_properties(macos.keys-dmg PROPERTIES
-                     PASS_REGULAR_EXPRESSION "built [^\n]*keys-macos\\.dmg \\(the volume \"Keys macOS\" with Keys macOS\\.pkg\\)"
+                     PASS_REGULAR_EXPRESSION "built [^\n]*keys-macos\\.dmg \\(the volume \"Keys macOS\" with Keys macOS\\.pkg and Uninstall Keys macOS\\.pkg\\)"
                      FAIL_REGULAR_EXPRESSION "(error|warning) KOMPOU")
 # A volume name longer than HFS+ names can be (KOMPOU4106).
 add_test(NAME macos.dmg-long-name
          COMMAND kompou build "${CMAKE_CURRENT_LIST_DIR}/dmg-long-name.ts" --target dmg -o "${_mac_out}/dmg-long-name.dmg")
 set_tests_properties(macos.dmg-long-name PROPERTIES PASS_REGULAR_EXPRESSION "error KOMPOU4106 at macos\\.dmg\\.volumeName")
 # The disk images of keys-macos (a picture in the window) and of the audio plug-in (none) built twice, with the
-# .pkg inside; read back by 7-Zip, where KOMPOU_7ZIP is set.
+# .pkg and its uninstaller inside; read back by 7-Zip, where KOMPOU_7ZIP is set, or on macOS by hdiutil.
 add_test(NAME macos.dmg-image
          COMMAND ${CMAKE_COMMAND} -DKOMPOU=$<TARGET_FILE:kompou> "-DENTRY=${_mac_root}/tests/integration/keys-macos.ts"
                  "-DNAME=Keys macOS" -DBACKGROUND=kompou-icon.png "-DWORK=${_mac_out}/dmg-image" "-DSEVENZIP=${KOMPOU_7ZIP}"
@@ -48,6 +48,11 @@ add_test(NAME macos.dmg-plugin
          COMMAND ${CMAKE_COMMAND} -DKOMPOU=$<TARGET_FILE:kompou> "-DENTRY=${CMAKE_CURRENT_LIST_DIR}/audio-plugin.ts"
                  "-DNAME=Kompou Unit Synth" "-DWORK=${_mac_out}/dmg-plugin" "-DSEVENZIP=${KOMPOU_7ZIP}"
                  -P "${CMAKE_CURRENT_LIST_DIR}/DmgImage.cmake")
+# `uninstaller: false`: the package alone.
+add_test(NAME macos.dmg-no-uninstaller
+         COMMAND kompou build "${CMAKE_CURRENT_LIST_DIR}/jobs.ts" --target dmg -o "${_mac_out}/dmg-no-uninstaller.dmg")
+set_tests_properties(macos.dmg-no-uninstaller PROPERTIES PASS_REGULAR_EXPRESSION "\\(the volume \"[^\"\n]*\" with [^\n]*\\.pkg\\)"
+                                                        FAIL_REGULAR_EXPRESSION "Uninstall ")
 # The same .pkg from two builds, read back by bsdtar, where KOMPOU_BSDTAR is set.
 add_test(NAME macos.pkg-archive
          COMMAND ${CMAKE_COMMAND} -DKOMPOU=$<TARGET_FILE:kompou> "-DENTRY=${_mac_root}/tests/integration/keys-macos.ts"
@@ -70,7 +75,7 @@ add_test(NAME macos.example-pkg
 set_tests_properties(macos.example-pkg PROPERTIES PASS_REGULAR_EXPRESSION "built [^\n]*example-audio-plugin\\.pkg \\(6 packages, 8 files\\)")
 add_test(NAME macos.example-dmg
          COMMAND kompou build "${_mac_root}/examples/audio-plugin/installer.ts" --target dmg -o "${_mac_out}/example-audio-plugin.dmg")
-set_tests_properties(macos.example-dmg PROPERTIES PASS_REGULAR_EXPRESSION "the volume \"Example Synth\" with Example Synth\\.pkg")
+set_tests_properties(macos.example-dmg PROPERTIES PASS_REGULAR_EXPRESSION "the volume \"Example Synth\" with Example Synth\\.pkg and Uninstall Example Synth\\.pkg\\)")
 # SOURCE_DATE_EPOCH that is not a number (KOMPOU4104).
 add_test(NAME macos.source-date-epoch
          COMMAND ${CMAKE_COMMAND} -E env SOURCE_DATE_EPOCH=yesterday

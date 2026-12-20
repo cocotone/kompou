@@ -398,8 +398,7 @@ cabinets: build it with `--signing` to record them again.
 
 ## macOS packages
 
-The macOS targets are experimental: what this section describes needs a kompou built with
-`KOMPOU_EXPERIMENTAL_MACOS` ([macos.md](macos.md#enabling-the-macos-targets)). Every build reads
+A kompou can be built without the macOS targets ([macos.md](macos.md#a-kompou-without-the-macos-targets)). Every build reads
 the macOS signers and keys of signing.json; with a `.msi` they are refused, as jsign and signtool are
 for macOS code (`KOMPOU0421`).
 
@@ -434,7 +433,7 @@ for signed macOS code (`KOMPOU0421`). When one definition builds both targets, w
 | -------- | ------- | ----- | --------- |
 | `rcodesign` | Windows, macOS, Linux | Mach-O files, bundles, the `.pkg`, the `.dmg` | yes, with an App Store Connect API key |
 | `apple` | macOS: Xcode's `codesign`, `productsign`, `notarytool` and `stapler` | Mach-O files, bundles, the `.pkg`, the `.dmg` | yes, with an API key or a `keychainProfile` |
-| `quill` | macOS, Linux | Mach-O files only; a bundle, the `.pkg` or the `.dmg` is `KOMPOU0421` | no |
+| `quill` ([experimental](compatibility.md#experimental)) | macOS, Linux | Mach-O files only; a bundle, the `.pkg` or the `.dmg` is `KOMPOU0421` | no |
 | `command` | anywhere | what the command does; `{kind}` is `macho`, `bundle`, `pkg` or `dmg` | no |
 
 [rcodesign](https://github.com/indygreg/apple-platform-rs) (apple-codesign) is the recommended
@@ -503,8 +502,9 @@ signing job:  kompou sign --stage pkg out/plugin.pkg --signing signing.json
 signing job:  kompou sign --stage pkg "out/Uninstall plugin.pkg" --signing signing.json
 ```
 
-The [uninstaller](macos.md#uninstalling) next to the package or the disk image is a package of its own: `kompou build
---signing` signs and notarizes it too, as a second submission, and in separate steps it is signed like the first.
+The [uninstaller](macos.md#uninstalling) next to the package is a package of its own: `kompou build --signing`
+signs and notarizes it too, as a second submission, and in separate steps it is signed like the first. The one in a
+[disk image](#disk-images) is signed in the build and notarized with the image.
 
 The staging folder has the symbolic links of the bundles. Pass it on as a `.tar`: an artifact of a CI service may have
 the files that they point to instead, and the signature would not hold (`KOMPOU0418`).
@@ -526,18 +526,42 @@ spctl --assess --type install -vv out/plugin.pkg     # accepted, source=Notarize
 xcrun stapler validate out/plugin.pkg
 ```
 
+### Entitlements
+
+An `.app` or a command line tool that runs with the hardened runtime needs an entitlement for some things, such as the microphone
+(`com.apple.security.device.audio-input`) or a JIT compiler (`com.apple.security.cs.allow-jit`). Plug-ins need none of
+their own: they run with the entitlements of their host.
+
+signing.json and the definition have no key for entitlements. Give them to the code before `kompou build`; an ad hoc signature is enough:
+
+```console
+codesign --force --sign - --entitlements Synth.entitlements Synth.app
+```
+
+Kompou replaces that signature by one with the certificate of signing.json, the hardened runtime and a timestamp. What becomes of the
+entitlements depends on the signer:
+
+- `rcodesign` and `apple` keep them, also `com.apple.security.get-task-allow`, which Xcode gives to builds for the debugger and
+  notarization refuses: package a release build;
+- for `command`, it depends on the command, and `quill` was not checked. Kompou compares the code before and after signing, and warns about each program that
+  lost entitlements (`KOMPOU0426`). The build goes on.
+
+An app that is already signed with a certificate stays as it is, with its entitlements (`alreadySigned: "skip"`, the default). For
+notarization it needs a Developer ID Application certificate, the hardened runtime and a timestamp.
+
 ### Disk images
 
-`kompou build --target dmg --signing signing.json` signs the code and the `.pkg` as above, puts the
-signed `.pkg` on the volume of the disk image, and then signs the `.dmg`:
+`kompou build --target dmg --signing signing.json` signs the code and the `.pkg` as above, and the
+[uninstaller](macos.md#uninstalling) like the `.pkg`, puts both on the volume of the disk image, and then signs the `.dmg`:
 
 1. **Code**, as for a `.pkg`.
-2. **The package**, signed with the Developer ID Installer certificate. It is not notarized on its
-   own: the notarization of the disk image covers it.
+2. **The package and the uninstaller**, signed with the Developer ID Installer certificate. They are not
+   notarized on their own: the notarization of the disk image covers them. The ticket is stapled to the image only, so a Mac that
+   opens a copy of one of them outside the image asks Apple for the ticket over the network.
 3. **The disk image**, signed with the Developer ID Application certificate and a timestamp (a code
    signature in the image, which `codesign` and `spctl` read).
 4. **Notarization.** With `notarization`, the `.dmg` goes to Apple's notary service, which checks the
-   `.pkg` and the code inside it too, and the ticket is stapled to the `.dmg`.
+   packages and the code inside it too, and the ticket is stapled to the `.dmg`.
 
 Without `developerIdApplication` the `.dmg` stays unsigned (`KOMPOU0423`): an ad hoc signature of a
 disk image is of no use to Gatekeeper. `--staging`, `--payload` and `--dry-run` work as for a

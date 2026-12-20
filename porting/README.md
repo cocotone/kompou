@@ -120,7 +120,7 @@ ci.yml と同じく手動で起動します（`gh workflow run porting.yml --ref
 `-f macos=true`）。CI が回すのは、4 つの組み合わせ（macOS の rust はユニバーサル、Linux の rust は x64 と arm64）と、
 Linux の配布物になる musl での静的リンク（x64 と arm64。Alpine の中でビルド・テストし、CA ホストなしの配布物
 （`--incomplete`）を作るのは linux/common/build-static.sh、それを Alpine の外のランナーの Ubuntu で展開して動かすのは
-linux/common/check-static.sh）です。
+linux/common/check-static.sh。.msi のほか、macOS の .pkg と .dmg もビルドする）です。
 windows のジョブは、互換層が Windows から取る表（common/data/）を Windows で作り、コミットした表と比べ
 （違えば失敗。カルチャーの lcid.tsv、ターゲット環境のプロファイルの既知のフォルダーの known-folders.tsv、
 `preview` のフォントの文字幅の fonts/*.txt。文字幅の表は GDI で 7000 万回測るので数十分かかり、手で起動して
@@ -183,8 +183,8 @@ macos-universal、macos-gnome）は、push の前に Mac でビルドしてテ�
 | cli.package | .json の定義（esbuild が要らない）から `build`、その .msi の `dump`・`diff`・`import`、`validate`（KOMPOU5003）、LZX（KOMPOU4004）、コードページの補正（KOMPOU3001）、2 つのプロファイルでの `inspect`（`--target`。未知の名前は終了コード 2）（CliPackage.cmake） |
 | porting.install | `cmake --install` で一時的なフォルダーに入れ、入れた kompou で cli.package を回す（Install.cmake）。gnome では、入れた kompou がライブラリを <dir>/lib から読み、ビルドの prefix から何も読まないことも確かめる。kompou-gui があれば、macOS では kompou-gui.app の中身・署名・ライブラリの参照を、Linux では kompou-gui のライブラリが全部見つかり WebKitGTK 4.1 を読むこと、デスクトップファイル（`desktop-file-validate` があればそれも）、6 つの大きさのアイコンが PNG であることを確かめる（ウィンドウは開かない） |
 | cli.typescript | TypeScript の定義の `build`（CliTypeScript.cmake）。定義のフォルダーの node_modules から esbuild を見つけて起動し、`importRegFile` で UTF-16LE・UTF-8 の .reg を読む。Shift_JIS の .reg は KOMPOU0202、TypeScript の誤りは esbuild の出力つきの KOMPOU0201。ルートで `npm ci` をしてあるときだけ足す |
-| macos.*・init.practice-macos | `.pkg` と `.dmg` の `build`。KOMPOU_EXPERIMENTAL_MACOS のビルドだけ。ルートと同じテスト（tests/macos/PkgTests.cmake をルートの tests/CMakeLists.txt とここの両方が読む）と、ここだけの macos.uninstall-script（アンインストーラーのスクリプトを、pkgutil の代わりを置いて実行する。bsdtar があるときだけ）。`.dmg` を 7-Zip で読み戻すのはルートの方だけ。多くは `npm ci` をしてあるときだけ足す |
-| sign.* | 署名。sign.unit（ルートの tests/sign_tests.cpp）と、KOMPOU_EXPERIMENTAL_MACOS のビルドでは macOS のパッケージの署名（ルートと同じ tests/macos/SignTests.cmake）。sign.pkg-apple は `codesign` を使うので Mac だけ |
+| macos.*・init.practice-macos | `.pkg` と `.dmg` の `build`。KOMPOU_MACOS_TARGETS のビルドだけ。ルートと同じテスト（tests/macos/PkgTests.cmake をルートの tests/CMakeLists.txt とここの両方が読む）と、ここだけの macos.uninstall-script（アンインストーラーのスクリプトを、pkgutil の代わりを置いて実行する。bsdtar があるときだけ）。`.dmg` を 7-Zip で読み戻すのはルートの方だけ。多くは `npm ci` をしてあるときだけ足す |
+| sign.* | 署名。sign.unit（ルートの tests/sign_tests.cpp）と、KOMPOU_MACOS_TARGETS のビルドでは macOS のパッケージの署名（ルートと同じ tests/macos/SignTests.cmake）。sign.pkg-apple は `codesign` を使うので Mac だけ |
 
 ## ライセンス文と SBOM
 
@@ -198,7 +198,7 @@ cmake --build build/macos-rust --target kompou_third_party
 
 - configure のときに common/cmake/ThirdParty.cmake が build/<プリセット>/third-party/manifest.json（何が入っているか、
   版・ハッシュ・ライセンス文をどこから取るか）を書き、common/tools/third-party.mjs がそれを読む。
-- 入るもの: kompou（ルートの LICENSE）、choc と QuickJS、KOMPOU_EXPERIMENTAL_MACOS のビルドでは miniz（ルートの third_party/licenses と cmake/Dependencies.cmake の
+- 入るもの: kompou（ルートの LICENSE）、choc と QuickJS、KOMPOU_MACOS_TARGETS のビルドでは miniz（ルートの third_party/licenses と cmake/Dependencies.cmake の
   固定）と src/dmg、src/pkg の Unicode のデータ（third_party/licenses/Unicode.txt）。kompou-gui を `--binary` に渡したときは、そのコードエディターの CodeMirror の npm パッケージ（ルートの
   tools/codemirror-packages.mjs が src/gui/web/codemirror.js の一覧と package-lock.json から挙げる。ライセンス文は
   third_party/licenses/CodeMirror.txt）。rust の入口では、ターゲットごとの `cargo metadata --filter-platform` からリンクされる crate（normal の依存

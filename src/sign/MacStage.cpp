@@ -463,15 +463,17 @@ bool signDiskImage(const std::string& dmgPath, Signer& signer, const Config& con
                   "signing.json for a release.");
         return true;
     }
-    log("notarizing " + name + " with the package inside (Apple's answer takes a few minutes)");
+    log("notarizing " + name + " with what is inside (Apple's answer takes a few minutes)");
     if (!signer.notarize(dmgPath, d)) return false;
     log("notarized " + name + " and stapled the ticket");
     return true;
 }
 
-std::string macPackageStep(const Config* config, const std::string& pkgPath, const std::string& dmgPath) {
+std::string macPackageStep(const Config* config, const std::string& pkgPath, const std::string& dmgPath,
+                           const std::string& uninstallerPath) {
     bool signsPkg = !config || config->signer == SignerType::Command || config->developerIdInstaller.present;
-    std::string step = "then: the package " + pkgPath + (signsPkg ? " (pkg)" : ", not signed (no developerIdInstaller)");
+    std::string packages = uninstallerPath.empty() ? "the package " + pkgPath : "the packages " + pkgPath + " and " + uninstallerPath;
+    std::string step = "then: " + packages + (signsPkg ? " (pkg)" : ", not signed (no developerIdInstaller)");
     if (dmgPath.empty()) {
         if (signsPkg && config && config->notarization.present) step += ", then its notarization";
         return step;

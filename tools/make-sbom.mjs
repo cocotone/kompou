@@ -1,17 +1,17 @@
 // Writes the SBOM of a release zip (SPDX 2.3 JSON, sbom.spdx.json): kompou.exe and kompou-gui.exe,
 // what they contain (the custom action host, choc, QuickJS, WebView2Loader, miniz and Unicode data in a build with the
-// experimental macOS targets, and the CodeMirror packages of
+// macOS targets, and the CodeMirror packages of
 // kompou-gui.exe's code editor: tools/codemirror-packages.mjs) and the esbuild.exe that
 // ships next to them, with versions, licenses, download locations and checksums. The versions and
 // hashes come from where the build pins them: cmake/Dependencies.cmake, package-lock.json and the
 // QuickJS header of the choc commit. tools/package-release.ps1 runs it for every zip.
 //
 //   node tools/make-sbom.mjs --version 1.0.0 --arch x64 --stage <folder with kompou.exe>
-//        --choc-dir <build>\<arch>\_deps\choc_src-src [--experimental-macos ON|OFF] [-o sbom.spdx.json]
+//        --choc-dir <build>\<arch>\_deps\choc_src-src --macos-targets ON|OFF [-o sbom.spdx.json]
 //
 // --stage is hashed: kompou.exe (required), kompou-gui.exe and esbuild.exe when present.
-// --experimental-macos: ON when the build has KOMPOU_EXPERIMENTAL_MACOS (CMakeLists.txt), which links miniz and the
-// Unicode data of src/dmg/HfsUnicodeTable.inc and src/pkg/NameTable.inc; default OFF.
+// --macos-targets: ON when the build has KOMPOU_MACOS_TARGETS (CMakeLists.txt), which links miniz and the
+// Unicode data of src/dmg/HfsUnicodeTable.inc and src/pkg/NameTable.inc.
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { dirname, join } from "node:path";
@@ -30,9 +30,9 @@ const arch = args.arch || fail("--arch is required");
 if (!["x64", "x86", "arm64"].includes(arch)) fail(`unknown architecture '${arch}'`);
 const stage = args.stage || fail("--stage is required");
 const out = args.o || args.out || join(stage, "sbom.spdx.json");
-const experimentalMacos = String(args["experimental-macos"] || "OFF").toUpperCase();
-if (!["ON", "OFF"].includes(experimentalMacos)) fail("--experimental-macos is ON or OFF");
-const withMacos = experimentalMacos === "ON";
+const macosTargets = String(args["macos-targets"] || fail("--macos-targets is required")).toUpperCase();
+if (!["ON", "OFF"].includes(macosTargets)) fail("--macos-targets is ON or OFF");
+const withMacos = macosTargets === "ON";
 
 // ---- pinned versions
 const deps = readFileSync(join(root, "cmake", "Dependencies.cmake"), "utf8");
@@ -111,7 +111,7 @@ const packages = [
         downloadLocation: `https://github.com/richgel999/miniz/releases/download/${minizVersion}/miniz-${minizVersion}.zip`,
         checksums: [{ algorithm: "SHA256", checksumValue: minizSha256 }],
         externalRefs: [{ referenceCategory: "PACKAGE-MANAGER", referenceType: "purl", referenceLocator: `pkg:github/richgel999/miniz@${minizVersion}` }],
-        comment: "Deflate and CRC-32 for the experimental macOS package formats (.pkg, .dmg).",
+        comment: "Deflate and CRC-32 for the macOS package formats (.pkg, .dmg).",
       }),
       pkg("unicode-ucd", "Unicode Character Database", "3.2.0", "Unicode-3.0", {
         primaryPackagePurpose: "OTHER",

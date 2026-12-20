@@ -1,7 +1,7 @@
 // Apple's code signatures, read from the files (sign/Detect.h): Mach-O files, bundles and .pkg archives.
 #include "sign/Detect.h"
 
-#if KOMPOU_EXPERIMENTAL_MACOS
+#if KOMPOU_MACOS_TARGETS
 #include "core/Compress.h"
 #endif
 #include "core/Text.h"
@@ -42,6 +42,8 @@ constexpr uint32_t kLcCodeSignature = 0x1D;
 constexpr uint32_t kSuperBlobMagic = 0xFADE0CC0;
 constexpr uint32_t kBlobWrapperMagic = 0xFADE0B01;
 constexpr uint32_t kCmsSlot = 0x10000;
+constexpr uint32_t kEntitlementsMagic = 0xFADE7171;
+constexpr uint32_t kEntitlementsSlot = 5;
 
 /// The kind of an embedded code signature (a SuperBlob): Certificate when its CMS slot holds a signature,
 /// AdHoc when the slot is empty or missing.
@@ -57,8 +59,34 @@ AppleSignature superBlobSignature(const std::string& blob) {
     return AppleSignature::AdHoc;
 }
 
+/// The keys of the entitlements in an embedded code signature, which holds them as an XML property list.
+std::set<std::string> superBlobEntitlements(const std::string& blob) {
+    std::set<std::string> keys;
+    if (blob.size() < 12 || be32(blob, 0) != kSuperBlobMagic) return keys;
+    uint32_t count = be32(blob, 8);
+    for (uint32_t k = 0; k < count && 12 + 8 * (size_t(k) + 1) <= blob.size(); ++k) {
+        size_t offset = be32(blob, 16 + 8 * size_t(k));
+        if (be32(blob, 12 + 8 * size_t(k)) != kEntitlementsSlot || offset + 8 > blob.size()) continue;
+        size_t length = be32(blob, offset + 4);
+        if (be32(blob, offset) != kEntitlementsMagic || length < 8 || length > blob.size() - offset) continue;
+        const std::string plist = blob.substr(offset + 8, length - 8);
+        for (size_t p = plist.find("<key>"); p != std::string::npos; p = plist.find("<key>", p)) {
+            p += 5;
+            size_t end = plist.find("</key>", p);
+            if (end == std::string::npos) break;
+            keys.insert(plist.substr(p, end - p));
+        }
+    }
+    return keys;
+}
+
+struct Slice {
+    AppleSignature signature = AppleSignature::None;
+    std::set<std::string> entitlements;
+};
+
 /// The signature of one thin Mach-O at `base`; nullopt when it is not a Mach-O.
-std::optional<AppleSignature> sliceSignature(std::ifstream& f, uint64_t base, uint64_t size) {
+std::optional<Slice> sliceSignature(std::ifstream& f, uint64_t base, uint64_t size) {
     std::string h = readAt(f, base, 32);
     if (h.size() < 28) return std::nullopt;
     uint32_t magic = be32(h, 0);
@@ -76,13 +104,14 @@ std::optional<AppleSignature> sliceSignature(std::ifstream& f, uint64_t base, ui
         if (cmdsize < 8 || p + cmdsize > cmds.size()) return std::nullopt;
         if (cmd == kLcCodeSignature && cmdsize >= 16) {
             uint32_t dataoff = rd(cmds, p + 8), datasize = rd(cmds, p + 12);
-            if (uint64_t(dataoff) + datasize > size || datasize < 12) return AppleSignature::None;
+            if (uint64_t(dataoff) + datasize > size || datasize < 12) return Slice{};
             // The blobs are big-endian whatever the order of the Mach-O.
-            return superBlobSignature(readAt(f, base + dataoff, datasize));
+            std::string blob = readAt(f, base + dataoff, datasize);
+            return Slice{superBlobSignature(blob), superBlobEntitlements(blob)};
         }
         p += cmdsize;
     }
-    return AppleSignature::None;
+    return Slice{};
 }
 
 std::string readText(const fs::path& p) {
@@ -124,15 +153,33 @@ MachOInfo inspectMachO(const std::string& path) {
         slices.push_back({0, total});
     }
     AppleSignature weakest = AppleSignature::Certificate;
+    std::set<std::string> entitlements;
     for (auto& [offset, size] : slices) {
         auto s = sliceSignature(f, offset, size);
         if (!s) return info;
-        if (int(*s) < int(weakest)) weakest = *s;
+        if (int(s->signature) < int(weakest)) weakest = s->signature;
+        entitlements.merge(s->entitlements);
     }
     info.isMachO = true;
     info.slices = slices.size();
     info.signature = weakest;
+    info.entitlements = std::move(entitlements);
     return info;
+}
+
+std::map<std::string, std::set<std::string>> entitlementsOf(const std::string& path, Kind kind) {
+    std::map<std::string, std::set<std::string>> out;
+    auto add = [&](const fs::path& file, const std::string& rel) {
+        auto keys = inspectMachO(file.u8string()).entitlements;
+        if (!keys.empty()) out[rel] = std::move(keys);
+    };
+    auto root = fs::u8path(path);
+    if (kind == Kind::MachO) add(root, {});
+    if (kind != Kind::Bundle) return out;
+    std::error_code ec;
+    for (auto it = fs::recursive_directory_iterator(root, ec); !ec && it != fs::recursive_directory_iterator(); it.increment(ec))
+        if (!it->is_symlink(ec) && it->is_regular_file(ec)) add(it->path(), it->path().lexically_relative(root).generic_u8string());
+    return out;
 }
 
 std::string bundleExecutable(const std::string& plist, const std::vector<std::string>& files) {
@@ -170,9 +217,9 @@ AppleSignature bundleSignature(const std::string& dir) {
 }
 
 bool pkgHasSignature(const std::string& path) {
-#if !KOMPOU_EXPERIMENTAL_MACOS
-    // The table of contents is zlib-compressed, and miniz is built only for the experimental macOS targets
-    // (KOMPOU_EXPERIMENTAL_MACOS). Without them kompou neither writes nor signs a .pkg (sign/MacStage), and a staging
+#if !KOMPOU_MACOS_TARGETS
+    // The table of contents is zlib-compressed, and miniz is built only for the macOS targets
+    // (KOMPOU_MACOS_TARGETS). Without them kompou neither writes nor signs a .pkg (sign/MacStage), and a staging
     // folder made for a .pkg is refused (kompou build --target pkg, KOMPOU0005), so nothing asks this.
     (void)path;
     return false;

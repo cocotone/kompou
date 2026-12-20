@@ -25,7 +25,8 @@ if [ "${1:-}" = --incomplete ]; then
     shift
 fi
 
-apk add --no-cache bash build-base cmake git linux-headers rustup file nodejs npm tar > /dev/null
+# libarchive-tools: bsdtar, with which the tests read the macOS packages back.
+apk add --no-cache bash build-base cmake git libarchive-tools linux-headers rustup file nodejs npm tar > /dev/null
 git config --global --add safe.directory "$PWD"
 rustup-init -y --default-toolchain none --profile minimal > /dev/null
 . "$HOME/.cargo/env"

@@ -16,7 +16,7 @@
 #                                  (kompou_root_file_hash in CheckRoot.cmake: SHA-256 of the content with CRLF read as
 #                                  LF). When the root file changes, CheckRoot reports it: review the replacements, then
 #                                  put the new hash here (`cmake -DPRINT_HASHES=ON -P porting/common/cmake/CheckRoot.cmake`).
-#   EXPERIMENTAL                   compiled unchanged as AS_IS, but only with KOMPOU_EXPERIMENTAL_MACOS (the macOS
+#   MACOS                          compiled unchanged as AS_IS, but only with KOMPOU_MACOS_TARGETS (the macOS
 #                                  targets, the root's CMakeLists.txt); left out otherwise
 #   PENDING <phase>                not built yet; the phase that adds it
 #   EXCLUDED <reason>              never built on macOS / Linux
@@ -38,8 +38,8 @@ kompou_root_source(js/QuickJS.cpp               QUICKJS AS_IS)
 kompou_root_source(core/Text.cpp                LIB AS_IS)
 kompou_root_source(core/Json.cpp                LIB AS_IS)
 kompou_root_source(core/Uuid.cpp                LIB AS_IS)
-kompou_root_source(core/Sha1.cpp                LIB EXPERIMENTAL)
-kompou_root_source(core/Compress.cpp            LIB EXPERIMENTAL)   # miniz
+kompou_root_source(core/Sha1.cpp                LIB MACOS)
+kompou_root_source(core/Compress.cpp            LIB MACOS)   # miniz
 kompou_root_source(core/Diagnostics.cpp         LIB AS_IS)
 kompou_root_source(core/Process.cpp             LIB REPLACED common/src/core/Process.cpp
     b132a52c9d56c88c11035757d9b6e2a5de76a378073b36fae5c482cba2cee8b6)   # posix_spawn, PATH search, no shell, environment overrides
@@ -67,22 +67,22 @@ kompou_root_source(msi/Build.cpp                LIB AS_IS)
 kompou_root_source(msi/Inspect.cpp              LIB AS_IS)
 kompou_root_source(msi/Import.cpp               LIB AS_IS)
 kompou_root_source(pipeline/BuildPipeline.cpp   LIB AS_IS)
-# The macOS packages (--target pkg / dmg): plain C++, no Windows API. The writers are experimental (as in the root's
+# The macOS packages (--target pkg / dmg): plain C++, no Windows API. The writers can be left out (as in the root's
 # src/CMakeLists.txt); pkg/Check and pkg/Folders are built always (`kompou init`, the macOS practices).
-kompou_root_source(pkg/Bom.cpp                  LIB EXPERIMENTAL)
-kompou_root_source(pkg/Build.cpp                LIB EXPERIMENTAL)
+kompou_root_source(pkg/Bom.cpp                  LIB MACOS)
+kompou_root_source(pkg/Build.cpp                LIB MACOS)
 kompou_root_source(pkg/Check.cpp                LIB AS_IS)
-kompou_root_source(pkg/Cpio.cpp                 LIB EXPERIMENTAL)
-kompou_root_source(pkg/Distribution.cpp         LIB EXPERIMENTAL)
+kompou_root_source(pkg/Cpio.cpp                 LIB MACOS)
+kompou_root_source(pkg/Distribution.cpp         LIB MACOS)
 kompou_root_source(pkg/Folders.cpp              LIB AS_IS)
-kompou_root_source(pkg/Lower.cpp                LIB EXPERIMENTAL)
-kompou_root_source(pkg/Names.cpp                LIB EXPERIMENTAL)
-kompou_root_source(pkg/Uninstaller.cpp          LIB EXPERIMENTAL)
-kompou_root_source(pkg/Xar.cpp                  LIB EXPERIMENTAL)
-kompou_root_source(dmg/Build.cpp                LIB EXPERIMENTAL)
-kompou_root_source(dmg/DsStore.cpp              LIB EXPERIMENTAL)
-kompou_root_source(dmg/Hfs.cpp                  LIB EXPERIMENTAL)
-kompou_root_source(dmg/Udif.cpp                 LIB EXPERIMENTAL)
+kompou_root_source(pkg/Lower.cpp                LIB MACOS)
+kompou_root_source(pkg/Names.cpp                LIB MACOS)
+kompou_root_source(pkg/Uninstaller.cpp          LIB MACOS)
+kompou_root_source(pkg/Xar.cpp                  LIB MACOS)
+kompou_root_source(dmg/Build.cpp                LIB MACOS)
+kompou_root_source(dmg/DsStore.cpp              LIB MACOS)
+kompou_root_source(dmg/Hfs.cpp                  LIB MACOS)
+kompou_root_source(dmg/Udif.cpp                 LIB MACOS)
 # Code signing: portable (SHA-256, PE/CAB/CFB readers, jsign or a command; signtool reports KOMPOU0407).
 # `kompou sign --stage msi` records external cabinets by opening the finished package with MSIDBOPEN_TRANSACT,
 # which the MSI layer of the port does not offer yet: KOMPOU0420 there (`kompou build --signing` records them
@@ -93,7 +93,7 @@ kompou_root_source(sign/Config.cpp              LIB AS_IS)
 kompou_root_source(sign/Detect.cpp              LIB AS_IS)
 kompou_root_source(sign/DetectApple.cpp         LIB AS_IS)
 kompou_root_source(sign/Glob.cpp                LIB AS_IS)
-kompou_root_source(sign/MacStage.cpp            LIB EXPERIMENTAL)
+kompou_root_source(sign/MacStage.cpp            LIB MACOS)
 kompou_root_source(sign/Package.cpp             LIB AS_IS)
 kompou_root_source(sign/Plan.cpp                LIB AS_IS)
 kompou_root_source(sign/Secrets.cpp             LIB AS_IS)

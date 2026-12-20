@@ -216,7 +216,7 @@ int cmdInitFromPractice(const std::vector<std::string>& in) {
     std::string build = !mac ? "kompou build --validate"
                         : pipeline::kMacosTargets
                             ? "kompou build --target pkg"
-                            : "kompou build --target pkg, with a kompou built with -DKOMPOU_EXPERIMENTAL_MACOS=ON (docs/macos.md)";
+                            : "kompou build --target pkg, with a kompou that has the macOS targets (KOMPOU_MACOS_TARGETS, docs/macos.md)";
     return scaffold(dir, g.installerTs, false, force, build);
 }
 

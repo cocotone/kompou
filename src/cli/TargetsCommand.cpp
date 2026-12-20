@@ -1,5 +1,5 @@
 // kompou targets: lists what `kompou build --target` takes, and whether this kompou can build it (the macOS targets
-// are compiled in only with KOMPOU_EXPERIMENTAL_MACOS, pipeline/BuildPipeline.h).
+// are compiled in only with KOMPOU_MACOS_TARGETS, pipeline/BuildPipeline.h).
 #include "cli/Commands.h"
 
 #include "core/JsonWriter.h"
@@ -18,16 +18,15 @@ using pipeline::Target;
 struct TargetInfo {
     Target target;
     const char* description;
-    bool experimental;
     bool available;
 };
 
 constexpr Target kDefaultTarget = Target::Msi;
 
 constexpr TargetInfo kTargets[] = {
-    {Target::Msi, "Windows Installer package", false, true},
-    {Target::Pkg, "macOS installer package", true, pipeline::kMacosTargets},
-    {Target::Dmg, "macOS disk image with the installer package", true, pipeline::kMacosTargets},
+    {Target::Msi, "Windows Installer package", true},
+    {Target::Pkg, "macOS installer package", pipeline::kMacosTargets},
+    {Target::Dmg, "macOS disk image with the installer package", pipeline::kMacosTargets},
 };
 
 std::string targetsJson() {
@@ -39,7 +38,7 @@ std::string targetsJson() {
         w.field("name", pipeline::targetName(t.target));
         w.field("description", t.description);
         w.field("default", t.target == kDefaultTarget);
-        w.field("experimental", t.experimental);
+        w.field("experimental", false);  // no target is now; the field stays for its readers (docs/compatibility.md)
         w.field("available", t.available);
         w.endObject();
     }
@@ -69,7 +68,6 @@ int cmdTargets(const std::vector<std::string>& args) {
         std::string notes;
         auto note = [&](const char* text) { notes += (notes.empty() ? "" : ", ") + std::string(text); };
         if (t.target == kDefaultTarget) note("default");
-        if (t.experimental) note("experimental");
         if (!t.available) note("not in this build");
         printf("%s  %s%s\n", pipeline::targetName(t.target), t.description, notes.empty() ? "" : (" (" + notes + ")").c_str());
     }

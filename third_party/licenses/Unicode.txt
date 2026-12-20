@@ -1,7 +1,7 @@
 Unicode Character Database 3.2.0 - https://www.unicode.org/Public/3.2-Update/
 Unicode Character Database 13.0.0 - https://www.unicode.org/Public/13.0.0/
 
-src/dmg/HfsUnicodeTable.inc (the canonical decompositions of HFS+ names, in the experimental macOS
+src/dmg/HfsUnicodeTable.inc (the canonical decompositions of HFS+ names, in the macOS
 targets) is generated from 3.2.0 by tools/gen-hfs-unicode.py, src/pkg/NameTable.inc (the names that a Mac takes as
 equal, in the same targets) from 13.0.0 by tools/gen-mac-names.py.
 

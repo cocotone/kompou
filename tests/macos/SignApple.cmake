@@ -12,7 +12,9 @@ set(contents "Framework.vst3/Contents")
 set(program "${WORK}/${contents}/MacOS/Unit")
 configure_file("${program}" "${WORK}/${contents}/Helpers/tool" COPYONLY)
 configure_file("${program}" "${WORK}/${contents}/MacOS/helper" COPYONLY)
-configure_file("${program}" "${WORK}/${contents}/Helpers/In.app/Contents/MacOS/Unit" COPYONLY)
+# An app that was signed ad hoc with an entitlement. Its program is a copy of kompou: codesign gives entitlements to programs only,
+# and Unit is a plug-in.
+configure_file("${KOMPOU}" "${WORK}/${contents}/Helpers/In.app/Contents/MacOS/Unit" COPYONLY)
 configure_file("${WORK}/${contents}/Info.plist" "${WORK}/${contents}/Helpers/In.app/Contents/Info.plist" COPYONLY)
 file(WRITE "${WORK}/installer.js" "
 const { defineProduct, importDirectory } = require(\"kompou\");
@@ -39,7 +41,14 @@ function(run what)
   set(_out "${_out}" PARENT_SCOPE)
 endfunction()
 
+set(_entitlement "com.apple.security.device.audio-input")
+file(WRITE "${WORK}/app.entitlements" "<?xml version=\"1.0\" encoding=\"UTF-8\"?>
+<plist version=\"1.0\"><dict><key>${_entitlement}</key><true/></dict></plist>
+")
+run("codesign --entitlements" codesign --force --sign - --entitlements "${WORK}/app.entitlements" "${WORK}/${contents}/Helpers/In.app")
+
 run("kompou build --signing" "${KOMPOU}" build "${WORK}/installer.js" --target pkg -o "${WORK}/signed.pkg" --signing "${WORK}/signing.json")
+set(_build "${_out}")
 run("pkgutil --expand-full" pkgutil --expand-full "${WORK}/signed.pkg" "${WORK}/x")
 set(bundle "${WORK}/x/Main.pkg/Payload/Library/Audio/Plug-Ins/VST3/Framework.vst3")
 run("codesign --verify --deep" codesign --verify --deep --strict --verbose=2 "${bundle}")
@@ -51,4 +60,11 @@ foreach(_code "" "/Contents/Helpers/tool" "/Contents/Helpers/In.app" "/Contents/
 endforeach()
 if(NOT EXISTS "${bundle}/Contents/Frameworks/Fx.framework/Versions/A/_CodeSignature/CodeResources")
   message(FATAL_ERROR "the framework is not signed as a bundle")
+endif()
+
+# Both signers keep the entitlements, so there is no warning about lost ones.
+run("codesign --display --entitlements" codesign --display --entitlements - --xml "${bundle}/Contents/Helpers/In.app")
+string(FIND "${_out}" "${_entitlement}" _kept)
+if(_kept EQUAL -1 OR _build MATCHES "KOMPOU0426")
+  message(FATAL_ERROR "In.app is expected to keep its entitlements, without a warning:\n${_out}\n${_build}")
 endif()

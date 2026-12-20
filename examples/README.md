@@ -30,8 +30,8 @@ From the repository (after `npm ci` at its root, for esbuild) or from the releas
 ```
 
 `--target pkg` and `--target dmg` build the macOS installer package and disk image of a definition
-([macos.md](../docs/macos.md)), on every platform. They are experimental: they need a kompou built with
-`-DKOMPOU_EXPERIMENTAL_MACOS=ON`, and the released kompou refuses them (`KOMPOU0005`).
+([macos.md](../docs/macos.md)), on every platform. The releases have
+them from v1.3.0.
 
 All at once:
 

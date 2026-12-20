@@ -139,6 +139,11 @@ that contains it, as resources of the DLL (`LICENSE_KOMPOU_RUNTIME`, `LICENSE_QU
   [cmake/Dependencies.cmake](../cmake/Dependencies.cmake)): a different download fails the build.
   To move to another version, change both. miniz (deflate and CRC-32 for the macOS packages,
   [macos.md](macos.md)) is linked into `kompou` and `kompou-gui`, not into the custom action host.
+- **Unicode data.** For the names in the macOS packages, `kompou` contains two tables made from the Unicode
+  Character Database, 3.2.0 and 13.0.0. They are committed (`src/dmg/HfsUnicodeTable.inc`, `src/pkg/NameTable.inc`), with
+  the scripts that make them ([tools/gen-hfs-unicode.py](../tools/gen-hfs-unicode.py),
+  [tools/gen-mac-names.py](../tools/gen-mac-names.py)). Like miniz, they are left out of a
+  [build without the macOS targets](macos.md#a-kompou-without-the-macos-targets).
 - **WebView2Loader** (x86 `kompou-gui.exe` only) comes from the NuGet package at a pinned version
   with its SHA-256.
 - **esbuild** is pinned by `package-lock.json`. When a release needs the esbuild.exe of another
@@ -151,7 +156,7 @@ that contains it, as resources of the DLL (`LICENSE_KOMPOU_RUNTIME`, `LICENSE_QU
   `gui.codemirror` fails when the committed bundle is not what the lockfile gives.
 - **The SBOM.** Each release zip contains `sbom.spdx.json` (SPDX 2.3, written by
   [tools/make-sbom.mjs](../tools/make-sbom.mjs)): Kompou, the custom action host, choc, QuickJS,
-  miniz, WebView2Loader, the CodeMirror packages inside `kompou-gui.exe` and esbuild, with versions,
+  miniz, the Unicode data, WebView2Loader, the CodeMirror packages inside `kompou-gui.exe` and esbuild, with versions,
   licenses, download locations and checksums, and the SHA-1 and SHA-256 of `kompou.exe`,
   `kompou-gui.exe` and `esbuild.exe`.
 

@@ -20,7 +20,7 @@ echo "== npm ci"
 npm ci --no-audit --no-fund
 
 echo "== build kompou"
-cmake --preset linux-rust -S porting/linux/rust -DKOMPOU_PORTING_STRICT=ON -DKOMPOU_EXPERIMENTAL_MACOS=ON
+cmake --preset linux-rust -S porting/linux/rust -DKOMPOU_PORTING_STRICT=ON
 cmake --build build/linux-rust --parallel --target kompou
 
 rm -rf "$out/pkgs" "$out/signed" "$out/listings"

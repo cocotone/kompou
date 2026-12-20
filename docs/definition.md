@@ -661,7 +661,7 @@ culture of the build ([localization.md](localization.md)).
 ## macos → the macOS installer package and disk image
 
 ```ts
-macos: { pkg: { identifier: "com.example.synth", minimumSystemVersion: "11.0" }, dmg: { volumeName: "Synth" } }
+macos: { pkg: { identifier: "com.example.synth", minimumSystemVersion: "13.0" }, dmg: { volumeName: "Synth" } }
 ```
 
 Read only by `kompou build --target pkg` and `--target dmg`; a Windows Installer build ignores it.

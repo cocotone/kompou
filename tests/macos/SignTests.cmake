@@ -10,12 +10,12 @@ add_test(NAME sign.pkg-dry-run
                  --signing "${_sign_configs}/rcodesign-adhoc.json")
 set_tests_properties(sign.pkg-dry-run PROPERTIES PASS_REGULAR_EXPRESSION
   "sign  bundle  plugin/Unit\\.clap.*sign  bundle  plugin/Unit\\.component.*sign  bundle  plugin/Unit\\.vst3.*3 file\\(s\\) to sign.*not signed \\(no developerIdInstaller\\)")
-# A .dmg: the .pkg on it, then the disk image, neither signed without certificates.
+# A .dmg: the .pkg and the uninstaller on it, then the disk image, neither signed without certificates.
 add_test(NAME sign.dmg-dry-run
          COMMAND kompou build "${_plugin_def}" --target dmg -o "${_mac_out}/sign-plugin.dmg" --dry-run
                  --signing "${_sign_configs}/rcodesign-adhoc.json")
 set_tests_properties(sign.dmg-dry-run PROPERTIES PASS_REGULAR_EXPRESSION
-  "3 file\\(s\\) to sign.*Kompou Unit Synth\\.pkg, not signed \\(no developerIdInstaller\\); then the disk image [^\n]*sign-plugin\\.dmg, not signed \\(no developerIdApplication\\)")
+  "3 file\\(s\\) to sign.*the packages Kompou Unit Synth\\.pkg and Uninstall Kompou Unit Synth\\.pkg, not signed \\(no developerIdInstaller\\); then the disk image [^\n]*sign-plugin\\.dmg, not signed \\(no developerIdApplication\\)")
 add_test(NAME sign.pkg-jsign
          COMMAND kompou build "${_plugin_def}" --target pkg -o "${_mac_out}/sign-plugin.pkg" --dry-run
                  --signing "${_sign_configs}/jsign.json")
@@ -33,8 +33,11 @@ if(KOMPOU_RCODESIGN)
   add_test(NAME sign.pkg-e2e
            COMMAND ${CMAKE_COMMAND} -DKOMPOU=$<TARGET_FILE:kompou> "-DRCODESIGN=${KOMPOU_RCODESIGN}" "-DENTRY=${_plugin_def}"
                    "-DWORK=${_mac_out}/sign-pkg-e2e" "-DBSDTAR=${KOMPOU_BSDTAR}" -P "${CMAKE_CURRENT_LIST_DIR}/SignPkg.cmake")
-  set_tests_properties(sign.pkg-e2e PROPERTIES TIMEOUT 300)
-  list(APPEND _sign_mac_tests sign.pkg-e2e)
+  add_test(NAME sign.pkg-nested
+           COMMAND ${CMAKE_COMMAND} -DKOMPOU=$<TARGET_FILE:kompou> "-DRCODESIGN=${KOMPOU_RCODESIGN}" "-DWORK=${_mac_out}/sign-pkg-nested"
+                   -P "${CMAKE_CURRENT_LIST_DIR}/SignNested.cmake")
+  set_tests_properties(sign.pkg-e2e sign.pkg-nested PROPERTIES TIMEOUT 300)
+  list(APPEND _sign_mac_tests sign.pkg-e2e sign.pkg-nested)
 endif()
 if(_mac_env)
   set_tests_properties(${_sign_mac_tests} PROPERTIES ENVIRONMENT "${_mac_env}")

@@ -15,7 +15,7 @@
 #include "pkg/Folders.h"
 #include "practice/Generate.h"
 #include "practice/Practices.h"
-#if KOMPOU_EXPERIMENTAL_MACOS
+#if KOMPOU_MACOS_TARGETS
 #include "core/Compress.h"
 #include "core/Sha1.h"
 #include "dmg/DsStore.h"
@@ -140,9 +140,9 @@ TEST(js_host_function_exceptions) {
     CHECK_EQ(run("echo('text')", error), std::string("text"));
 }
 
-#if KOMPOU_EXPERIMENTAL_MACOS
+#if KOMPOU_MACOS_TARGETS
 // ---------------------------------------------------------------------------
-// SHA-1 (core/Sha1, the checksums of the macOS package formats). With the experimental macOS targets only, as
+// SHA-1 (core/Sha1, the checksums of the macOS package formats). With the macOS targets only, as
 // the writers below.
 
 TEST(sha1_matches_fips_vectors) {
@@ -1035,6 +1035,15 @@ TEST(mac_identifier_and_versions) {
         "minimumSystemVersion": "eleven" })")).diags, "KOMPOU1707"));
     CHECK(macCheck(macDefinition(macComponents(""), R"("pkg": { "identifier": "com.example.unit",
         "minimumSystemVersion": "10.15.7" })")).ok);
+    // The version of the packages: macos.pkg.version, else product.version.
+    auto version = [](const std::string& v) {
+        return macCheck(macDefinition(macComponents(""), R"("pkg": { "identifier": "com.example.unit", "version": ")" + v + "\" }"));
+    };
+    for (auto good : {"1", "1.2", "1.2.3", "1.2.3.4", "2026.12.19"}) CHECK(version(good).ok);
+    for (auto bad : {"abc", "1.0-beta", "1..2", "1.", ".1", "1.2.3.4.5", " 1.0"}) CHECK(hasCode(version(bad).diags, "KOMPOU1716"));
+    auto ofProduct = macCheck(R"({ "product": { "name": "Unit", "manufacturer": "Kompou tests", "version": "1.0.0-beta",
+        "upgradeCode": "{2FA96AF0-60F3-47A9-9B86-62996CE2215B}" }, "macos": { "pkg": { "identifier": "com.example.unit" } } })");
+    CHECK(hasCode(ofProduct.diags, "KOMPOU1716"));
     CHECK(pkg::isReverseDnsIdentifier("com.example.synth-plugin"));
     CHECK(!pkg::isReverseDnsIdentifier("com..example"));
     CHECK(!pkg::isReverseDnsIdentifier("com.example_synth"));
@@ -1076,6 +1085,7 @@ TEST(mac_uninstaller_settings) {
         return macCheck(macDefinition(macComponents(""), R"("pkg": { "identifier": "com.example.unit", )" + pkg + " }", product), target);
     };
     CHECK(with(R"("uninstaller": false)").ok);
+    CHECK(hasCode(with(R"("uninstaller": true)").diags, "KOMPOU0104"));  // the default: only false, or the settings
     CHECK(with(R"("uninstaller": { "script": "hello.txt" })").ok);
     CHECK(hasCode(with(R"("uninstaller": { "scripts": "x" })").diags, "KOMPOU0102"));
     CHECK(hasCode(with(R"("uninstaller": { "script": "no-such-file" })").diags, "KOMPOU1709"));
@@ -1085,7 +1095,7 @@ TEST(mac_uninstaller_settings) {
     CHECK(with(R"("postinstall": "hello.txt")").ok);
     CHECK(!hasCode(with(R"("postinstall": "hello.txt", "uninstaller": { "script": "hello.txt" })").diags, "KOMPOU1713"));
     CHECK(!hasCode(with(R"("postinstall": "hello.txt", "uninstaller": false)").diags, "KOMPOU1713"));
-    CHECK(hasCode(with(R"("postinstall": "hello.txt")", {}, "dmg").diags, "KOMPOU1713"));  // it is next to the .dmg
+    CHECK(hasCode(with(R"("postinstall": "hello.txt")", {}, "dmg").diags, "KOMPOU1713"));  // it is in the .dmg
     // The package <identifier>.uninstaller is the uninstaller's.
     auto clash = [](const std::string& uninstaller) {
         return hasCode(macCheck(R"({ "product": { "name": "Unit", "manufacturer": "Kompou tests", "version": "1.0.0",
@@ -1094,6 +1104,20 @@ TEST(mac_uninstaller_settings) {
     };
     CHECK(clash(""));
     CHECK(!clash(R"(, "uninstaller": false)"));
+}
+
+TEST(mac_dmg_settings) {
+    auto with = [](const std::string& dmg) {
+        return macCheck(macDefinition(macComponents(""), R"("pkg": { "identifier": "com.example.unit" }, "dmg": { )" + dmg + " }"), "dmg");
+    };
+    CHECK(with(R"("window": { "width": 640, "height": 400 }, "iconSize": 96)").ok);
+    CHECK(with(R"("window": { "width": 100, "height": 10000 }, "iconSize": 16)").ok);
+    CHECK(with(R"("iconSize": 512)").ok);
+    CHECK(hasCode(with(R"("window": { "width": 640 })").diags, "KOMPOU0103"));
+    CHECK(hasCode(with(R"("window": {})").diags, "KOMPOU0103"));
+    for (auto size : {"-640", "0", "99", "10001"})
+        CHECK(hasCode(with(R"("window": { "height": 400, "width": )" + std::string(size) + " }").diags, "KOMPOU0105"));
+    for (auto size : {"-1", "0", "15", "513"}) CHECK(hasCode(with(R"("iconSize": )" + std::string(size)).diags, "KOMPOU0105"));
 }
 
 TEST(mac_windows_folders_and_directories) {
@@ -1165,10 +1189,10 @@ TEST(mac_scope_files_and_features) {
         "file": "hello.txt" } })")).diags, "KOMPOU1035"));
 }
 
-#if KOMPOU_EXPERIMENTAL_MACOS
+#if KOMPOU_MACOS_TARGETS
 // ---------------------------------------------------------------------------
 // Writing .pkg files (src/pkg): the formats, then the whole product archive. Down to the end of the file, the
-// writers of the experimental macOS targets (KOMPOU_EXPERIMENTAL_MACOS).
+// writers of the macOS targets (KOMPOU_MACOS_TARGETS).
 
 TEST(pkg_gzip_writer_and_cksum) {
     std::string text;
@@ -1468,6 +1492,45 @@ TEST(pkg_uninstaller) {
     // Nothing installed, nothing to uninstall.
     product.packages.clear();
     CHECK(pkg::uninstaller(p, product).packages.empty());
+}
+
+// An upgrade and the uninstaller find what is installed by these ids, and others use the choices of the features with
+// `installer -applyChoiceChangesXML`: they stay in 1.x (docs/macos.md#the-ids-of-the-choices).
+TEST(mac_package_ids_are_frozen) {
+    ir::Package p;
+    Diagnostics d;
+    CHECK(ir::packageFromJson(R"({
+      "product": { "name": "Unit", "manufacturer": "Kompou tests", "version": "2.0.0", "upgradeCode": "{2FA96AF0-60F3-47A9-9B86-62996CE2215B}" },
+      "directories": { "D": { "parent": "MacApplicationSupportFolder", "name": "Unit" } },
+      "features": { "Main": {}, "Sub_Part.One": { "parent": "Main" }, "VST3": {} },
+      "components": { "M": { "directory": "D", "feature": "Main", "file": "hello.txt" },
+                      "S": { "directory": "D", "feature": "Sub_Part.One", "files": [{ "source": "hello.txt", "name": "s.txt" }] },
+                      "V": { "directory": "D", "feature": "VST3", "files": [{ "source": "hello.txt", "name": "v.txt" }] } },
+      "macos": { "pkg": { "identifier": "com.Example.unit-x", "preinstall": "hello.txt", "postinstall": "hello.txt",
+                          "previousFeatures": { "Old": ["VST3"] } } } })",
+                              fixtures(), p, d));
+    pkg::Layout layout;
+    CHECK(pkg::check(p, "pkg", layout, d));
+    auto product = pkg::lower(p, layout, d);
+    CHECK_EQ(product.identifier, std::string("com.Example.unit-x"));
+    std::vector<std::string> receipts, scripts, choices;  // a package without files leaves no receipt
+    for (auto& c : product.packages) (c.payload.empty() ? scripts : receipts).push_back(c.identifier);
+    CHECK((receipts == std::vector<std::string>{"com.Example.unit-x.main", "com.Example.unit-x.sub_part.one", "com.Example.unit-x.vst3"}));
+    for (auto id : {"com.Example.unit-x.preinstall", "com.Example.unit-x.postinstall"}) CHECK(std::count(scripts.begin(), scripts.end(), id) == 1);
+    std::function<void(const std::vector<pkg::Choice>&)> collect = [&](const std::vector<pkg::Choice>& level) {
+        for (auto& c : level) {
+            if (c.id.find('$') == std::string::npos) choices.push_back(c.id);  // those with a "$" may change
+            collect(c.children);
+        }
+    };
+    collect(product.choices);
+    for (auto& id : receipts) CHECK(std::count(choices.begin(), choices.end(), id) == 1);
+    auto u = pkg::uninstaller(p, product);
+    CHECK_EQ(u.packages.size(), size_t(1));
+    if (u.packages.empty()) return;
+    CHECK_EQ(u.packages[0].identifier, std::string("com.Example.unit-x.uninstaller"));
+    CHECK(u.packages[0].postinstallData.find("\nids='com.Example.unit-x.main\ncom.Example.unit-x.sub_part.one\ncom.Example.unit-x.vst3\n"
+                                             "com.Example.unit-x.old'\n") != std::string::npos);
 }
 
 TEST(pkg_previous_features) {
