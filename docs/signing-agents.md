@@ -11,7 +11,7 @@ with an array of arguments and no shell: jsign, signtool, rcodesign, quill, Xcod
 The tool holds the key, and it talks to the timestamp servers and to Apple's notary service.
 
 - [What the agent changes](#what-the-agent-changes)
-- [macOS packages are experimental](#macos-packages-are-experimental)
+- [macOS packages](#macos-packages)
 - [Secrets](#secrets)
 - [Tool versions](#tool-versions)
 - [Ask before signing for real or notarizing](#ask-before-signing-for-real-or-notarizing)
@@ -33,14 +33,14 @@ The agent then runs `kompou build --signing`, or `kompou stage` and `kompou sign
 the signing tool itself on files that Kompou would sign: that skips [the order](signing.md#the-order),
 the staging folder and the checks after signing.
 
-## macOS packages are experimental
+## macOS packages
 
-`--target pkg` and `--target dmg`, `kompou stage --target pkg` and `kompou sign --stage pkg` may change in a
-minor version ([compatibility.md](compatibility.md#experimental)). A release before v1.3.0, and a kompou built without the macOS
-targets ([macos.md](macos.md#a-kompou-without-the-macos-targets)), stops with `KOMPOU0005`. When that happens, the agent tells the user. It does not sign or notarize the
+A release before v1.3.0, and a kompou built without the macOS targets
+([macos.md](macos.md#a-kompou-without-the-macos-targets)), stops with `KOMPOU0005` at `--target pkg`, `--target dmg`,
+`kompou stage --target pkg` and `kompou sign --stage pkg`. When that happens, the agent tells the user. It does not sign or notarize the
 package with rcodesign or Xcode's tools directly to get around it.
 
-The signers `rcodesign`, `apple` and `quill` sign only macOS code and packages. jsign and signtool
+The signers `rcodesign`, `apple` and `quill` ([experimental](compatibility.md#experimental)) sign only macOS code and packages. jsign and signtool
 sign only Windows files. A signer that cannot sign the target is `KOMPOU0421`, which `--dry-run`
 reports too.
 

@@ -306,7 +306,8 @@ Notarization needs one of two sets.
   Passwords. It is given to `notarytool` as an argument on the runner. Revoke it there when it is no
   longer used.
 
-When both sets are there, the API key is used.
+When both sets are there, the API key is used. macos-pkg.yml needs the API key to notarize what it signs on Linux and Windows: rcodesign
+takes no Apple ID.
 
 The job imports the certificate into a keychain of its own and writes the notary key and
 `.secrets/workflow.json`. It then runs `scripts/workflow-macos.sh --skip build`, which works through

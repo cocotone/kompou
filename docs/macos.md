@@ -4,16 +4,15 @@ Kompou builds Windows Installer packages (`.msi`). The same definition can also 
 installer package (`.pkg`) and the disk image that carries it (`.dmg`) of a product: `kompou build
 --target pkg` and `--target dmg`.
 
-> **Status: experimental.** A minor version may change them ([compatibility.md](compatibility.md#experimental)). The releases
-> have the macOS targets from v1.3.0. A kompou built without them
-> ([how](#a-kompou-without-the-macos-targets)) refuses `--target pkg` and `--target dmg` (`KOMPOU0005`).
->
-> `--target pkg` writes an installer package, and `--target dmg` a disk image with the
-> package; with `--signing` both are signed and notarized ([signing.md](signing.md#macos-packages)).
-> They are read back in Kompou's tests (libarchive, and 7-Zip where it is installed), and the workflow
-> [macos-pkg.yml](../.github/workflows/macos-pkg.yml) reads them with other readers, checks their
-> signatures, mounts the disk images and installs the packages with macOS Installer
-> ([How the packages are checked](#how-the-packages-are-checked)).
+The releases have the macOS targets from v1.3.0, and [compatibility.md](compatibility.md) says what stays the same in 1.x. A kompou
+built without them ([how](#a-kompou-without-the-macos-targets)) refuses `--target pkg` and `--target dmg` (`KOMPOU0005`).
+
+`--target pkg` writes an installer package with its uninstaller, and `--target dmg` a disk image with both; with `--signing` they are
+signed and notarized ([signing.md](signing.md#macos-packages)). The packages work on [macOS 13 and later](#supported-versions-of-macos).
+They are read back in Kompou's tests (libarchive, and 7-Zip where it is installed), and the workflow
+[macos-pkg.yml](../.github/workflows/macos-pkg.yml) reads them with other readers, checks their
+signatures, mounts the disk images and installs the packages with macOS Installer
+([How the packages are checked](#how-the-packages-are-checked)).
 
 - [A kompou without the macOS targets](#a-kompou-without-the-macos-targets)
 - [Building for macOS](#building-for-macos)

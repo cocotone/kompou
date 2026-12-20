@@ -1,8 +1,7 @@
 # Making the macOS targets stable in v1.3.0
 
-A work list for `--target pkg` and `--target dmg`, as of 2026-12-17 (branch `feature/target-macos-pkg-dmg`, from v1.2.0). They
-are [experimental](compatibility.md#experimental), and no release up to v1.2.0 contains them. v1.3.0 is to contain them, and to
-make the promises of [compatibility.md](compatibility.md) for them.
+A work list for `--target pkg` and `--target dmg`, as of 2026-12-17 (branch `feature/target-macos-pkg-dmg`, from v1.2.0). No release
+up to v1.2.0 contains them. v1.3.0 is to contain them, with the promises of [compatibility.md](compatibility.md), which are written.
 
 Each session takes one or more entries. Delete an entry when it is done and move what stays useful to the page it belongs to.
 Keep the numbers of the others. Delete this file before the tag ([20](#20-delete-this-file)): `docs/` is in the release packages.
@@ -18,17 +17,8 @@ which checks must not run on a Mac that is in use.
 
 ## Order
 
-Do 10, 13, 18 and 19 together: the texts that say experimental. Then 20.
-
-## Summary
-
-| # | Issue | Kind | Known |
-| - | ----- | ---- | ----- |
-| [10](#10-the-promises) | The promises | texts | read |
-| [13](#13-texts-of-the-programs-that-say-experimental) | Texts of the programs that say experimental | texts | read |
-| [18](#18-kompou-gui) | kompou-gui | texts | read |
-| [19](#19-the-documentation) | The documentation | docs | read |
-| [20](#20-delete-this-file) | Delete this file | docs | |
+1. Run macos-pkg.yml on main, without `only-signing` ([Checked](#checked) says what is left for it).
+2. Then [20](#20-delete-this-file).
 
 ## Checked
 
@@ -57,7 +47,7 @@ On 2026-12-20, a whole product, Kompou Tremolo, passed ad hoc signed and notariz
 
 On 2026-12-19:
 
-- v1.3.0 has the targets, stable: the condition, a check with a whole product, is met ([Checked](#checked)). The texts still say experimental.
+- v1.3.0 has the targets, stable: the condition, a check with a whole product, is met ([Checked](#checked)).
 - The signers `rcodesign` and `apple` become stable: `apple` passed with a Developer ID. `quill` stays
   experimental: it signs neither bundles nor packages, and nobody has run it.
 - Packages are promised to work on macOS 13 and later ([macos.md](macos.md#supported-versions-of-macos)). macOS 14 was not checked.
@@ -74,48 +64,7 @@ On 2026-12-19:
 - The targets stay an option of the build: `KOMPOU_MACOS_TARGETS`, `ON` by default and in the releases
   ([macos.md](macos.md#a-kompou-without-the-macos-targets)).
 
-## Promises
-
-### 10. The promises
-
-The tests are there: `mac_package_ids_are_frozen` for the ids, `api.surface` for the declarations, `diagnostics.coverage` for the codes. The texts
-change with the others that say experimental:
-
-- [compatibility.md](compatibility.md): move what was [decided](#decided) from "Experimental" to the table of promises. Add the ids of the packages and of the
-  features' choices there, as derived GUIDs are for `.msi`.
-- [diagnostics.md](diagnostics.md#stability): the codes of macOS packages become stable. The warnings stay warnings (`KOMPOU0423`, `KOMPOU1713`, `KOMPOU1715`,
-  `KOMPOU4107`): each is about something that can be intended, an unsigned test package for one.
-- Remove `@experimental` in `types/msi.d.ts`.
-
-### 13. Texts of the programs that say experimental
-
-- `kompou targets`: the note, and `experimental` in `--json` (`src/cli/TargetsCommand.cpp`; its tests are in both test lists). The field stays.
-- The usage text (`src/cli/Commands.cpp`), what `kompou init` says after a practice for macOS (`src/cli/InitCommand.cpp`), and the text of
-  `KOMPOU0005` (`src/pipeline/BuildPipeline.cpp`).
-- kompou-gui: [18](#18-kompou-gui).
-
-## Texts
-
-### 18. kompou-gui
-
-kompou-gui builds `.msi` packages only. Its Practices dialog makes a definition for macOS and then says to build it on the command
-line, "experimental" (`src/gui/web/app.js`).
-
-Proposal: that stays a limitation in v1.3.0, and only the text changes. Building a `.pkg` in the Editor is a feature of its own.
-
-### 19. The documentation
-
-- README.md, README.ja.md and README.zh-CN.md; [examples/README.md](../examples/README.md) and the comment in
-  `examples/audio-plugin/installer.ts`.
-- [macos.md](macos.md): the status at the top; what is supported.
-- [macos-upgrades.md](macos-upgrades.md), [uninstall.md](uninstall.md), [cli.md](cli.md#targets), [build.md](build.md),
-  [signing.md](signing.md#macos-packages), [signing-agents.md](signing-agents.md#macos-packages-are-experimental), [llms.txt](llms.txt),
-  [porting/README.md](../porting/README.md).
-- [releasing.md](releasing.md): the secrets that macos-pkg.yml needs for notarization are those of the App Store Connect API key. An Apple ID
-  is enough for release-macos.yml only.
-- The public site (`site/`) does not mention the macOS targets. Change it only when the owner asks for it.
-
-Find the rest with `git grep -i experimental`.
+## Left
 
 ### 20. Delete this file
 
@@ -125,6 +74,7 @@ Before the tag v1.3.0. `docs/` is copied into the release packages.
 
 These are documented limits. They do not stop the release:
 
+- kompou-gui builds `.msi` packages only. Its Practices dialog makes a definition for macOS and says to build it on the command line;
 - a framework outside a bundle is not signed as a whole ([macos.md](macos.md#folders));
 - a `postinstall` that fails is not rolled back ([macos-upgrades.md](macos-upgrades.md#when-something-fails));
 - `duplicateFiles` and `configurableDirectory` (`KOMPOU1706`), and files of 8 GiB or more (`KOMPOU4101`);

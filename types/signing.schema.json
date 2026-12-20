@@ -15,7 +15,7 @@
     "$schema": { "type": "string" },
     "$comment": { "type": "string" },
     "signer": {
-      "description": "The signing tool. Default jsign. jsign and signtool sign Windows files; rcodesign and apple sign macOS code and packages (apple only on a Mac), quill Mach-O files only; command runs any tool.",
+      "description": "The signing tool. Default jsign. jsign and signtool sign Windows files; rcodesign and apple sign macOS code and packages (apple only on a Mac), quill (experimental) Mach-O files only; command runs any tool.",
       "enum": ["jsign", "signtool", "command", "rcodesign", "quill", "apple"],
       "default": "jsign"
     },

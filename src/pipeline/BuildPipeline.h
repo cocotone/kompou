@@ -5,8 +5,8 @@
 //                                                                   \--> macOS back end --> .pkg / .dmg
 //
 // The target (`--target`) chooses the back end. The definition sees it through `target()`, so that
-// one installer.ts can say per target what to install. The macOS back end is experimental, and
-// can be left out of kompou with the CMake option KOMPOU_MACOS_TARGETS (kMacosTargets).
+// one installer.ts can say per target what to install. The macOS back end can be
+// left out of kompou with the CMake option KOMPOU_MACOS_TARGETS (kMacosTargets).
 //
 // Progress messages ("built ...", "signed ...") go to the log callback; problems go to the
 // diagnostics. Nothing is printed directly.

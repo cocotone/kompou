@@ -1,7 +1,7 @@
 # Uninstalling on Windows, macOS and Linux
 
 Which package formats the system itself can uninstall, and what stays afterwards. Kompou builds `.msi`,
-and `.pkg` and `.dmg` ([macos.md](macos.md), experimental); the other formats are here for comparison.
+and `.pkg` and `.dmg` ([macos.md](macos.md)); the other formats are here for comparison.
 
 Windows Installer, MSIX and the package managers of Linux remove what they installed. macOS has no such
 step for a `.pkg` or a `.dmg`: a product that needs an uninstaller ships its own. Kompou writes one with every

@@ -60,7 +60,6 @@ declare module "kompou" {
    * Folders of macOS that a `--target pkg` or `--target dmg` build installs into (docs/macos.md). A
    * per-user package (`product.scope: "perUser"`) installs below the user's home folder instead:
    * MacLibraryFolder is then ~/Library. `macos.pkg.installLocations` replaces a folder's path.
-   * @experimental May change in a minor version (docs/compatibility.md#experimental).
    */
   export type MacFolder =
     | "MacApplicationsFolder" // /Applications
@@ -1006,7 +1005,6 @@ declare module "kompou" {
     signing?: SigningPolicy;
     /**
      * The macOS installer package and disk image (`--target pkg`, `--target dmg`; docs/macos.md).
-     * @experimental May change in a minor version (docs/compatibility.md#experimental).
      */
     macos?: MacosSpec<NoInfer<F>>;
   }
@@ -1014,7 +1012,6 @@ declare module "kompou" {
   /**
    * What only the macOS targets read: `kompou build --target pkg` (an installer package) and
    * `--target dmg` (a disk image with the package). A Windows Installer build ignores it.
-   * @experimental May change in a minor version (docs/compatibility.md#experimental).
    */
   export interface MacosSpec<F extends string = string> {
     pkg?: MacPkgSpec<F>;
@@ -1025,7 +1022,6 @@ declare module "kompou" {
    * The installer package (PackageInfo and Distribution). Each feature becomes a component package and
    * a choice of the installer; `product.scope` says where it can be installed (the whole computer, the
    * user's home folder, or either).
-   * @experimental May change in a minor version (docs/compatibility.md#experimental).
    */
   export interface MacPkgSpec<F extends string = string> {
     /**
@@ -1068,7 +1064,6 @@ declare module "kompou" {
 
   /**
    * What the uninstaller of a macOS package does besides removing the installed files.
-   * @experimental May change in a minor version (docs/compatibility.md#experimental).
    */
   export interface MacUninstallerSpec {
     /**
@@ -1080,7 +1075,6 @@ declare module "kompou" {
 
   /**
    * The disk image (UDZO) that carries the installer package and its uninstaller (`macos.pkg.uninstaller`).
-   * @experimental May change in a minor version (docs/compatibility.md#experimental).
    */
   export interface MacDmgSpec {
     /** The name of the volume. Default: product.name. */
@@ -1230,8 +1224,6 @@ declare module "kompou" {
    * package) or "dmg" (a macOS disk image with the installer package), from `kompou build --target`.
    * One definition says per target what to install (docs/macos.md):
    * `parent: target() === "msi" ? "ProgramFiles64Folder" : "MacApplicationsFolder"`.
-   * "pkg" and "dmg" are experimental: they may change in a minor version
-   * (docs/compatibility.md#experimental).
    */
   export function target(): "msi" | "pkg" | "dmg";
 

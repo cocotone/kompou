@@ -398,8 +398,7 @@ cabinets: build it with `--signing` to record them again.
 
 ## macOS packages
 
-The macOS targets are experimental ([compatibility.md](compatibility.md#experimental)), and a kompou can be built
-without them ([macos.md](macos.md#a-kompou-without-the-macos-targets)). Every build reads
+A kompou can be built without the macOS targets ([macos.md](macos.md#a-kompou-without-the-macos-targets)). Every build reads
 the macOS signers and keys of signing.json; with a `.msi` they are refused, as jsign and signtool are
 for macOS code (`KOMPOU0421`).
 
@@ -434,7 +433,7 @@ for signed macOS code (`KOMPOU0421`). When one definition builds both targets, w
 | -------- | ------- | ----- | --------- |
 | `rcodesign` | Windows, macOS, Linux | Mach-O files, bundles, the `.pkg`, the `.dmg` | yes, with an App Store Connect API key |
 | `apple` | macOS: Xcode's `codesign`, `productsign`, `notarytool` and `stapler` | Mach-O files, bundles, the `.pkg`, the `.dmg` | yes, with an API key or a `keychainProfile` |
-| `quill` | macOS, Linux | Mach-O files only; a bundle, the `.pkg` or the `.dmg` is `KOMPOU0421` | no |
+| `quill` ([experimental](compatibility.md#experimental)) | macOS, Linux | Mach-O files only; a bundle, the `.pkg` or the `.dmg` is `KOMPOU0421` | no |
 | `command` | anywhere | what the command does; `{kind}` is `macho`, `bundle`, `pkg` or `dmg` | no |
 
 [rcodesign](https://github.com/indygreg/apple-platform-rs) (apple-codesign) is the recommended

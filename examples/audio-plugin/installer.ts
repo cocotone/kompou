@@ -7,7 +7,7 @@ import { defineProduct, importDirectory, target, type DirectorySpec, type Featur
 //   kompou build examples/audio-plugin/installer.ts --target pkg    a .pkg: VST3, Audio Unit and CLAP
 //   kompou build examples/audio-plugin/installer.ts --target dmg    the .pkg in a disk image
 //
-// The .pkg and the .dmg are experimental (docs/macos.md).
+// The .pkg and the .dmg are described in docs/macos.md.
 //
 // Each format is a feature: a feature of the .msi, a package and a choice of the macOS installer. The factory
 // presets go with VST3. The folders are those of the practices audio-plugin and audio-plugin-macos

@@ -89,7 +89,7 @@ kompou init my-plugin-mac --practice audio-plugin-macos --set "vendor=My Company
 | ------ | ------- |
 | `installer.ts` | entry file: `.ts`, `.js` (CommonJS or ESM) or `.json`; default `installer.ts` |
 | `-o, --out <file>` | output package; default `<entry name>.msi` (`.pkg`, `.dmg` with `--target`) next to the entry |
-| `--target msi\|pkg\|dmg` | what to build: a Windows Installer package (`msi`, the default), a macOS installer package (`pkg`) or a macOS disk image with it (`dmg`). The definition sees the target through `target()`. With `pkg` the definition is checked for macOS and an installer package is written, with its uninstaller (`Uninstall <output>`, [macos.md](macos.md#uninstalling)) next to it; with `dmg` a disk image with the package and the uninstaller. Both are signed and notarized with `--signing` ([signing.md](signing.md#macos-packages)). `SOURCE_DATE_EPOCH` sets the time written into a `.pkg` and a `.dmg`. The options of Windows Installer packages (`--validate`, `--cub`, `--baseline`, `--dump-tables`, `--cahost`) are refused with them (`KOMPOU0004`). `pkg` and `dmg` are experimental; a kompou built without them ([how](macos.md#a-kompou-without-the-macos-targets)) refuses them (`KOMPOU0005`). See [macos.md](macos.md) |
+| `--target msi\|pkg\|dmg` | what to build: a Windows Installer package (`msi`, the default), a macOS installer package (`pkg`) or a macOS disk image with it (`dmg`). The definition sees the target through `target()`. With `pkg` the definition is checked for macOS and an installer package is written, with its uninstaller (`Uninstall <output>`, [macos.md](macos.md#uninstalling)) next to it; with `dmg` a disk image with the package and the uninstaller. Both are signed and notarized with `--signing` ([signing.md](signing.md#macos-packages)). `SOURCE_DATE_EPOCH` sets the time written into a `.pkg` and a `.dmg`. The options of Windows Installer packages (`--validate`, `--cub`, `--baseline`, `--dump-tables`, `--cahost`) are refused with them (`KOMPOU0004`). A kompou built without `pkg` and `dmg` ([how](macos.md#a-kompou-without-the-macos-targets)) refuses them (`KOMPOU0005`). See [macos.md](macos.md) |
 | `--culture <name>[,...]` | build for this culture (`ja-JP`), or once per culture (`en-US,ja-JP,de-DE`); default: from `product.language`, else `en-US` (see [localization.md](localization.md)) |
 | `--strings <dir>` | folder of the strings files `<culture>.json`; default `strings` next to the entry |
 | `--validate` | run ICE validation afterwards; ICE errors fail the build |
@@ -386,14 +386,14 @@ as a warning, and the exit code is 1. `--json` prints the same list as JSON.
 ## targets
 
 Lists what `kompou build --target` takes, and whether this kompou can build it. A kompou built without
-the macOS targets ([macos.md](macos.md#a-kompou-without-the-macos-targets)) lists them as `experimental, not in this build`
+the macOS targets ([macos.md](macos.md#a-kompou-without-the-macos-targets)) lists them as `not in this build`
 and refuses them with `KOMPOU0005`:
 
 ```
 > kompou targets
 msi  Windows Installer package (default)
-pkg  macOS installer package (experimental)
-dmg  macOS disk image with the installer package (experimental)
+pkg  macOS installer package
+dmg  macOS disk image with the installer package
 ```
 
 `--json` prints `{ "targets": [...] }`, with these fields for each target:
@@ -403,7 +403,7 @@ dmg  macOS disk image with the installer package (experimental)
 | `name` | the value for `--target`, also the extension of the output file |
 | `description` | what it is, in English |
 | `default` | `true` for the target of a build without `--target` |
-| `experimental` | `true` when the target may change in a minor version ([compatibility.md](compatibility.md#experimental)) |
+| `experimental` | `true` when the target may change in a minor version. Since v1.3.0 `false` for every target |
 | `available` | `true` when this kompou can build it |
 
 The exit code is 0 whether or not the macOS targets are available.
