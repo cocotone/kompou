@@ -61,7 +61,7 @@ The three `release-<os>` workflows:
 
 ![Making a release: the steps, the files on the release after each one, and what the install scripts get](images/release-sequence.svg)
 
-Before the release, run **macOS packages** (macos-pkg.yml) on main. It has to pass: the release workflows build `.pkg` and `.dmg`
+Before the release, run **macOS packages** (macos-pkg.yml) on main, without `only-signing`. It has to pass: the release workflows build `.pkg` and `.dmg`
 files, but only macos-pkg.yml compares those of all the builds, installs them and checks signed ones
 ([macos.md](macos.md#how-the-packages-are-checked)).
 

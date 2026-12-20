@@ -609,11 +609,12 @@ The checks on macOS passed on macOS 26.6 and 13.7 on arm64, with the command `in
 Installer were looked at too: the destination (the computer or the home folder), the check boxes of an upgrade in the home folder,
 a feature that is cleared, and an older package that is refused. Packages with files of more than 4 GiB, and one with 300,000 files,
 were installed there as well. The workflow runs the checks on the newest macOS of GitHub, and on macOS 15 on arm64 and on Intel; they passed on
-all three on 2026-12-19. macOS 14 was not checked, nor anything older than 13.
+all three on 2026-12-20. macOS 14 was not checked, nor anything older than 13.
 
-The packages signed with Developer ID certificates and notarized by Apple passed on 2026-12-17, on the newest macOS of GitHub only:
-the plug-in package, its uninstaller, its disk image, and the bundle with a framework and symbolic links. Gatekeeper accepted them
-with the ticket stapled, and `codesign --verify --deep --strict` accepted the bundle with the framework after the installation.
+The packages signed with Developer ID certificates and notarized by Apple passed on 2026-12-20, on macOS 26 on arm64 and on macOS 15 on arm64 and
+on Intel, whether rcodesign signed them on Linux or on Windows, or Apple's tools on macOS: the plug-in package, its uninstaller, its disk image, and
+the bundle with a framework, symbolic links and an app. Gatekeeper accepted them with the ticket stapled, `codesign --verify --deep --strict`
+accepted the bundle after the installation, and the app kept its entitlement and ran.
 
 A whole product passed on 2026-12-20, in VMs with macOS 26.6.2: Kompou Tremolo, an audio effect made up for this with JUCE (VST3, Audio Unit, a standalone app that
 uses the microphone, and presets, each a feature; not in the repository). Signed ad hoc, it was installed, upgraded, refused when older, and uninstalled. Signed
