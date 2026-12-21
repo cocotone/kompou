@@ -2,8 +2,8 @@
 // component package, as productbuild and Kompou write it) or a single component package (PackageInfo, Bom, Payload and
 // Scripts at the top, as pkgbuild writes it).
 //
-// The Payload and Scripts are cpio archives (pkg/Cpio.h), compressed with gzip or not. Apple's own packages compress them
-// with pbzx (LZMA), which is refused here.
+// The Payload and Scripts are cpio archives (pkg/Cpio.h), compressed with gzip or not. Apple's own packages, and those of
+// `pkgbuild --compression latest --min-os-version ...`, compress the Payload with pbzx (LZMA), which is refused here.
 #pragma once
 
 #include "pkg/Cpio.h"

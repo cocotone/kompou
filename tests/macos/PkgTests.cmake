@@ -112,6 +112,11 @@ foreach(_import IN ITEMS "pkg-keys|pkg|${_mac_root}/tests/integration/keys-macos
                          "pkg-features|pkg|${CMAKE_CURRENT_LIST_DIR}/features.ts"
                          "pkg-per-user|pkg|${CMAKE_CURRENT_LIST_DIR}/per-user.ts"
                          "pkg-previous|pkg|${CMAKE_CURRENT_LIST_DIR}/previous.ts"
+                         # The second releases: removed and renamed features (previousFeatures, one of them into a
+                         # feature with features below it), features below others.
+                         "pkg-previous-1.1|pkg|${CMAKE_CURRENT_LIST_DIR}/previous.ts||1.1"
+                         "pkg-features-1.1|pkg|${CMAKE_CURRENT_LIST_DIR}/features.ts||1.1"
+                         "pkg-jobs-1.1|pkg|${CMAKE_CURRENT_LIST_DIR}/jobs.ts|KOMPOU8007|1.1"
                          "pkg-uninstall|pkg|${CMAKE_CURRENT_LIST_DIR}/uninstall.ts"
                          "pkg-upgrade|pkg|${CMAKE_CURRENT_LIST_DIR}/upgrade.ts"
                          "pkg-example|pkg|${_mac_root}/examples/audio-plugin/installer.ts"
@@ -125,12 +130,17 @@ foreach(_import IN ITEMS "pkg-keys|pkg|${_mac_root}/tests/integration/keys-macos
   list(GET _parts 1 _target)
   list(GET _parts 2 _entry)
   set(_expect "")
+  set(_release "")
   list(LENGTH _parts _n)
   if(_n GREATER 3)
     list(GET _parts 3 _expect)
   endif()
+  if(_n GREATER 4)
+    list(GET _parts 4 _release)
+  endif()
   add_test(NAME import.${_name}
            COMMAND ${CMAKE_COMMAND} -DKOMPOU=$<TARGET_FILE:kompou> "-DENTRY=${_entry}" -DKIND=${_target} "-DEXPECT=${_expect}"
+                   "-DRELEASE=${_release}"
                    "-DWORK=${_mac_out}/import-${_name}" -P "${CMAKE_CURRENT_LIST_DIR}/ImportRoundtrip.cmake")
   list(APPEND _mac_tests import.${_name})
 endforeach()

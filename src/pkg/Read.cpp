@@ -48,7 +48,7 @@ private:
         if (starts("\x1f\x8b", 2)) {
             gzip_ = std::make_unique<Inflater>(Inflater::Format::Gzip, [this](const char* p, size_t n) { cpio_.write(p, n); });
         } else if (starts("pbzx", 4)) {
-            throw std::runtime_error("the archive is compressed with pbzx (LZMA), as in Apple's own packages, which Kompou does not read");
+            throw std::runtime_error("the archive is compressed with pbzx (LZMA), as Apple's packages and `pkgbuild --compression latest` write it, which Kompou does not read");
         } else if (starts("BZh", 3)) {
             throw std::runtime_error("the archive is compressed with bzip2, which Kompou does not read");
         } else if (starts("\xfd" "7zXZ", 5)) {

@@ -843,7 +843,9 @@ private:
                 if (!endsWith(file, "-previous.pkg")) continue;
                 Js became = Js::array();
                 if (startsWith(c->selectedScript, "allSelected("))
-                    for (auto& id : quotedIds(c->selectedScript)) {
+                    for (auto id : quotedIds(c->selectedScript)) {
+                        // A feature with features below it is selected by the choice of its files ("<id>$files").
+                        if (endsWith(id, "$files")) id.resize(id.size() - 6);
                         auto it = featureByChoice.find(id);
                         if (it != featureByChoice.end()) became.push(Js::text(it->second));
                     }
