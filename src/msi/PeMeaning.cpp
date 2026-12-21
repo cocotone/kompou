@@ -110,8 +110,8 @@ std::string meaning(std::string_view data) {
         return "{\"section\": " + jsonQuote(s->name) + ", \"offset\": " + std::to_string(rva - s->virtualAddress) + "}";
     };
 
-    uint32_t entry = r.u32(opt + 16);
-    std::string out = "{\"machine\": " + std::to_string(machine) + ", \"entry\": " + (entry ? place(entry) : "null");
+    uint32_t entryPoint = r.u32(opt + 16);
+    std::string out = "{\"machine\": " + std::to_string(machine) + ", \"entry\": " + (entryPoint ? place(entryPoint) : "null");
 
     out += ", \"directories\": [";
     bool first = true;
