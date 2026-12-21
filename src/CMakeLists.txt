@@ -5,6 +5,7 @@ add_library(kompou_lib STATIC
     core/Uuid.cpp
     core/Diagnostics.cpp
     core/Process.cpp
+    core/TsText.cpp
     ir/FromJson.cpp
     ir/Localization.cpp
     frontend/Frontend.cpp
@@ -51,18 +52,23 @@ target_link_libraries(kompou_lib PUBLIC kompou_quickjs choc msi cabinet version 
 set(KOMPOU_MACOS_SOURCES
     core/Sha1.cpp
     core/Compress.cpp
+    core/Xml.cpp
     pkg/Bom.cpp
     pkg/Build.cpp
+    pkg/Compare.cpp
     pkg/Cpio.cpp
     pkg/Distribution.cpp
+    pkg/Import.cpp
     pkg/Languages.cpp
     pkg/Lower.cpp
     pkg/Names.cpp
+    pkg/Read.cpp
     pkg/Uninstaller.cpp
     pkg/Xar.cpp
     dmg/Build.cpp
     dmg/DsStore.cpp
     dmg/Hfs.cpp
+    dmg/Read.cpp
     dmg/Udif.cpp
     sign/MacStage.cpp)
 if(KOMPOU_MACOS_TARGETS)

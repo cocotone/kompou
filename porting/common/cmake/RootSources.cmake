@@ -38,8 +38,10 @@ kompou_root_source(js/QuickJS.cpp               QUICKJS AS_IS)
 kompou_root_source(core/Text.cpp                LIB AS_IS)
 kompou_root_source(core/Json.cpp                LIB AS_IS)
 kompou_root_source(core/Uuid.cpp                LIB AS_IS)
+kompou_root_source(core/TsText.cpp              LIB AS_IS)
 kompou_root_source(core/Sha1.cpp                LIB MACOS)
 kompou_root_source(core/Compress.cpp            LIB MACOS)   # miniz
+kompou_root_source(core/Xml.cpp                 LIB MACOS)   # kompou import / diff of .pkg and .dmg
 kompou_root_source(core/Diagnostics.cpp         LIB AS_IS)
 kompou_root_source(core/Process.cpp             LIB REPLACED common/src/core/Process.cpp
     b132a52c9d56c88c11035757d9b6e2a5de76a378073b36fae5c482cba2cee8b6)   # posix_spawn, PATH search, no shell, environment overrides
@@ -73,17 +75,21 @@ kompou_root_source(pipeline/BuildPipeline.cpp   LIB AS_IS)
 kompou_root_source(pkg/Bom.cpp                  LIB MACOS)
 kompou_root_source(pkg/Build.cpp                LIB MACOS)
 kompou_root_source(pkg/Check.cpp                LIB AS_IS)
+kompou_root_source(pkg/Compare.cpp              LIB MACOS)
 kompou_root_source(pkg/Cpio.cpp                 LIB MACOS)
 kompou_root_source(pkg/Distribution.cpp         LIB MACOS)
 kompou_root_source(pkg/Folders.cpp              LIB AS_IS)
+kompou_root_source(pkg/Import.cpp               LIB MACOS)
 kompou_root_source(pkg/Languages.cpp            LIB MACOS)
 kompou_root_source(pkg/Lower.cpp                LIB MACOS)
 kompou_root_source(pkg/Names.cpp                LIB MACOS)
+kompou_root_source(pkg/Read.cpp                 LIB MACOS)
 kompou_root_source(pkg/Uninstaller.cpp          LIB MACOS)
 kompou_root_source(pkg/Xar.cpp                  LIB MACOS)
 kompou_root_source(dmg/Build.cpp                LIB MACOS)
 kompou_root_source(dmg/DsStore.cpp              LIB MACOS)
 kompou_root_source(dmg/Hfs.cpp                  LIB MACOS)
+kompou_root_source(dmg/Read.cpp                 LIB MACOS)
 kompou_root_source(dmg/Udif.cpp                 LIB MACOS)
 # Code signing: portable (SHA-256, PE/CAB/CFB readers, jsign or a command; signtool reports KOMPOU0407).
 # `kompou sign --stage msi` records external cabinets by opening the finished package with MSIDBOPEN_TRANSACT,

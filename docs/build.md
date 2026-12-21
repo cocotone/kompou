@@ -104,7 +104,7 @@ in this order:
 | Tests | What they check |
 | ----- | --------------- |
 | `build.*`, `ui-showcase.*`, `platform.*` | every sample, cookbook recipe, example and `tests/integration` definition builds with `--validate`: 0 ICE errors and 0 warnings |
-| `import.*` | `kompou import` of every package above, rebuilt, has no differences (`kompou diff`) |
+| `import.*` | `kompou import` of every package above, rebuilt, has no differences (`kompou diff`); `import.pkg-*` and `import.dmg-*`: a `.pkg` and a `.dmg` of test definitions, rebuilt with the time of the original, have the same bytes |
 | `fail.*` | each definition in `tests/fail` is rejected with the code on its first line |
 | `warn.*` | each definition in `tests/warn` builds and reports the code on its first line (an `ICE` code with `--validate`) |
 | `cli.*`, `diff.*` | errors of the command line, of `.json` definitions and of output that cannot be written; the `kompou diff` checks |

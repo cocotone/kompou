@@ -27,6 +27,7 @@ signatures, mounts the disk images and installs the packages with macOS Installe
 - [Uninstalling](#uninstalling)
 - [Inside a .pkg](#inside-a-pkg)
 - [Inside a .dmg](#inside-a-dmg)
+- [Importing a .pkg or a .dmg](#importing-a-pkg-or-a-dmg)
 - [Working on the macOS targets](#working-on-the-macos-targets)
 - [Diagnostics](#diagnostics)
 
@@ -43,7 +44,7 @@ cmake --preset linux-rust -S porting/linux/rust -DKOMPOU_MACOS_TARGETS=OFF      
 With `OFF`, kompou contains neither the writers of `.pkg` and `.dmg` files nor the signing of them, does not link miniz and
 has no table from the Unicode Character Database (src/dmg/HfsUnicodeTable.inc, src/pkg/NameTable.inc); its license texts and
 SBOM do not list those two. `kompou build --target pkg|dmg`, `kompou stage --target pkg` and `kompou sign --stage pkg` stop with
-`KOMPOU0005`. `--target` still knows the names, `kompou targets` lists them as `not in this build`, `target()` in a definition
+`KOMPOU0005`, and so do `kompou import` and `kompou diff` of a `.pkg` or `.dmg`. `--target` still knows the names, `kompou targets` lists them as `not in this build`, `target()` in a definition
 works, and `kompou init --practice audio-plugin-macos` writes its definition. Windows Installer packages are the same either way.
 
 A build with the targets has their tests (`macos.*`, `sign.pkg-*`, `sign.dmg-dry-run`, `init.practice-macos`); one without them
@@ -723,6 +724,60 @@ which deletes the VM at the end), and writes the logs and `install.log` to `buil
 and Tart may be on two machines: `linux.sh` on one, `macos.sh` on the Mac with what it wrote. The windows
 job has no local counterpart.
 
+## Importing a .pkg or a .dmg
+
+`kompou import` turns a `.pkg` or `.dmg` that Kompou built back into a definition, with the files it installs
+([cli.md](cli.md#a-pkg-or-a-dmg)). Built again with the time of the original (`SOURCE_DATE_EPOCH`, which the import
+prints) and the same version of Kompou, the definition gives the same bytes: the package, its uninstaller and the
+disk image. A product whose definition is lost can be built again from its release this way, and a release can be
+checked against its definition.
+
+```console
+> kompou import "Unit Synth.dmg" -o imported/installer.ts
+> SOURCE_DATE_EPOCH=1700000000 kompou build imported/installer.ts --target dmg -o rebuilt.dmg
+> cmp "Unit Synth.dmg" rebuilt.dmg
+```
+
+What the package holds comes back as it was written:
+
+| From | To |
+| ---- | -- |
+| the title of the Distribution, the version and the identifiers of the packages | `product.name`, `product.version` (a `macos.pkg.version` becomes it), `macos.pkg.identifier` |
+| the choices: their ids, titles, descriptions, and whether they are selected and can be cleared | `features` with `title`, `description`, `level` and `allowAbsent`, and their tree |
+| the Payload of each feature's package | its files, below `files/<Feature>/` with their paths on the Mac; `directories` below the [macOS folders](#folders) |
+| the scripts packages | `macos.pkg.preinstall` and `postinstall`, in `macos/` |
+| `Resources/` | `welcome`, `readme`, `license`, `conclusion` and `background` (with `dark`, `alignment` and `scaling`), in `macos/` |
+| the packages of earlier features | `macos.pkg.previousFeatures` |
+| the folders of the uninstaller's script | `macos.pkg.installLocations` and `product.scope` |
+| the checks of the Distribution | `hostArchitectures`, `minimumSystemVersion`, `majorUpgrade` (its message, or `allowDowngrades`) |
+| the uninstaller next to the `.pkg` (`--uninstaller` for another file) | `macos.pkg.uninstaller`: its script in `macos/uninstall`, or `false` when a `.dmg` has none; its language sets `product.language` |
+| the volume of a `.dmg`, its `.background/` and `.DS_Store` | `macos.dmg`: `volumeName`, `background`, `window` and `iconSize` |
+
+What a package does not hold is made up, and listed at the top of `installer.ts`:
+
+- `product.manufacturer` (the second part of the identifier) and `product.upgradeCode` (made from the identifier). Give them
+  the values of the product's `.msi` when it has one.
+- The components: one per folder of a feature, named after the folder. A `.pkg` has no components, and they do not change it.
+- The ids of the directories, and of the macOS folders of `installLocations`: any id gives the same package.
+
+What is not kept:
+
+- The signature. Build with `--signing` to sign the rebuilt package ([signing.md](signing.md#macos-packages)).
+- What a later version of Kompou writes differently. The version that built the package is in its PackageInfo
+  (`generator-version`), and the import names it when it is not the running one.
+
+Packages that are not read:
+
+- Packages of other tools: `pkgbuild`, `productbuild`, Packages and others (`KOMPOU8005`). Write the definition by hand, with the
+  files that the package installs.
+- The uninstaller itself (`KOMPOU8008`): import the installer package next to it.
+- Disk images with an application to drag into a folder instead of a `.pkg` (`KOMPOU8006`), with an APFS volume, compressed
+  with something other than zlib (bzip2, LZFSE, LZMA), or encrypted (`KOMPOU8010`). `hdiutil convert <image> -format UDZO -o
+  <new image>` gives one that is read, if it has a Mac OS Extended volume; or copy the `.pkg` out of the image and import it.
+
+`kompou diff` compares two `.pkg` files ([cli.md](cli.md#diff)). The tests `import.pkg-*` and `import.dmg-*` build test
+definitions, import them, build them again and compare the bytes (tests/macos/ImportRoundtrip.cmake).
+
 ## Working on the macOS targets
 
 `install-check.sh`, `uninstall-check.sh`, `dmg-check.sh` and `signature-check.sh` of `tests/macos/ci` install into `/Library` with
@@ -739,6 +794,9 @@ deleted afterwards, as `tests/macos/local/run.sh` does. Builds and `ctest` insta
 | the uninstaller, the removal of features, and their shell script | `src/pkg/Uninstaller.cpp` |
 | signing | `src/sign/Signer.cpp`, `src/sign/MacStage.cpp` |
 | the packages for the checks; the checks | `tests/macos/ci/build-pkgs.sh`; `tests/macos/ci/*-check.sh` |
+| reading a `.pkg`: xar, cpio, the archive | `src/pkg/Xar.cpp`, `src/pkg/Cpio.cpp`, `src/pkg/Read.cpp` |
+| reading a `.dmg`: UDIF, HFS+, `.DS_Store` | `src/dmg/Read.cpp` |
+| `kompou import` and `kompou diff` of a `.pkg` | `src/pkg/Import.cpp`, `src/pkg/Compare.cpp` |
 
 What is easy to get wrong:
 

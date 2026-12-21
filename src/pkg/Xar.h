@@ -16,6 +16,8 @@
 #pragma once
 
 #include <cstdint>
+#include <functional>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -37,5 +39,45 @@ void writeXar(const std::vector<XarFile>& files, const std::string& outPath, int
 
 /// "2024-05-01T12:00:00" for seconds since 1970 (UTC).
 std::string isoTime(int64_t seconds);
+
+/// Seconds since 1970 of "2024-05-01T12:00:00" (a "Z" or fractions after it are ignored); nullopt when it is none.
+std::optional<int64_t> parseIsoTime(const std::string& text);
+
+// Reading (`kompou import`, `kompou diff`): any xar archive, as Apple's tools and Kompou write it. The data of a file
+// is stored as it is or compressed with zlib; other encodings (bzip2, lzma) are refused when the data is read. The
+// checksums of the table of contents and of the data are checked when they are SHA-1, the only kind Apple's tools write.
+
+struct XarEntry {
+    std::string path;      // "Distribution", "Main.pkg/Payload"
+    std::string type;      // file | directory | symlink | ...
+    uint32_t mode = 0;     // permissions from the TOC
+    bool hasData = false;
+    uint64_t offset = 0, length = 0, size = 0;  // in the heap; stored and extracted size
+    std::string encoding;  // the style of <encoding>: application/octet-stream, application/x-gzip (zlib), ...
+    std::string archivedChecksum, extractedChecksum, checksumStyle;  // hex
+    std::string linkTarget;
+};
+
+struct XarArchive {
+    std::string path;           // the file on disk
+    uint64_t heapStart = 0;     // byte offset of the heap
+    std::string toc;            // the table of contents (XML)
+    std::string creationTime;   // <creation-time>, as written
+    bool signature = false;     // <signature> or <x-signature>: a signed package
+    std::vector<std::string> certificates;  // the DER certificates of the signature, first the signer's
+    std::vector<XarEntry> entries;          // in the order of the TOC, directories before what they hold
+
+    const XarEntry* find(const std::string& path) const;
+};
+
+/// Reads the header and the table of contents of `path`. Throws std::runtime_error when it is not a xar archive or
+/// is damaged.
+XarArchive readXar(const std::string& path);
+
+/// The extracted data of `entry`, which must not be larger than `limit` bytes. Throws std::runtime_error.
+std::string readXarData(const XarArchive& archive, const XarEntry& entry, uint64_t limit = uint64_t(256) << 20);
+
+/// Passes the extracted data of `entry` to `sink` in pieces. Throws std::runtime_error.
+void streamXarData(const XarArchive& archive, const XarEntry& entry, const std::function<void(const char*, size_t)>& sink);
 
 } // namespace kompou::pkg

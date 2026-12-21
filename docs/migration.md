@@ -7,6 +7,9 @@ into a Kompou definition without breaking upgrades for the people who have it in
 Upgrades from one release of a Kompou product to the next are a different subject: [majorUpgrade](definition.md#majorupgrade--upgrade-table) for `.msi`,
 [macos-upgrades.md](macos-upgrades.md) for `.pkg`.
 
+A `.pkg` or `.dmg` is imported only when Kompou built it ([macos.md](macos.md#importing-a-pkg-or-a-dmg)). For a macOS package
+built with another tool, write the `macos` section by hand, with the files that the package installs.
+
 In short:
 
 1. `kompou import` the released package. You get `installer.ts` plus the files it installs.

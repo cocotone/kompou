@@ -11,9 +11,10 @@ kompou strings <culture> [-o strings/<culture>.json]
 kompou validate <package.msi> [--cub darice.cub] [--verbose]
 kompou dump <package.msi> [-o tables.json] [--all]
 kompou diff <old.msi> <new.msi> [--all] [--no-upgrade-check]
+kompou diff <old.pkg> <new.pkg>
 kompou preview <package.msi> [-o dir] [--dialog Name]... [--state State] [--set Property=Value]... [--dpi N]
 kompou inspect <package.msi> [-o report.json] [--scope machine|user] [--set Property=Value]...
-kompou import <package.msi> [-o installer.ts] [--force]
+kompou import <package.msi|package.pkg|image.dmg> [-o installer.ts] [--force] [--uninstaller <file>]
 kompou practices [add|remove <path>] [--path <file|folder>]... [--json]
 kompou targets [--json]
 kompou guid [count]
@@ -270,6 +271,26 @@ it on every release build. `--all` also compares `_Validation` and the fields th
 build; `--no-upgrade-check` only prints the differences. The exit code is 1 when there is an
 error (`KOMPOU6010`).
 
+Two `.pkg` files are compared by what they install and show, section by section: the Distribution and each
+PackageInfo as XML (one element per line, attributes sorted), the pages in `Resources/`, each path of a
+Payload (kind, mode, owner, size, SHA-1 of the content or the target of a link), the scripts line by line,
+whether the package is signed and by whom, and any other file by its bytes. The times and the Bom (the list of
+the Payload) are not compared, so two builds of one definition at different times give `no differences`;
+compare the bytes of the files to know that they are the same. The output for a package and its uninstaller:
+
+```console
+> kompou diff "out/Unit Synth.pkg" "out/Uninstall Unit Synth.pkg"
+Distribution
+  -   <title>Kompou Unit Synth</title>
+  -   <options customize="allow" hostArchitectures="arm64,x86_64" require-scripts="false"/>
+  +   <title>Kompou Unit Synth (Uninstall)</title>
+  +   <options customize="never" hostArchitectures="arm64,x86_64" require-scripts="false"/>
+...
+```
+
+The upgrade checks are for `.msi` files only. A `.msi` and a `.pkg` are not compared (`KOMPOU6021`), nor are two
+`.dmg` files yet (`KOMPOU6020`): mount the images and compare the `.pkg` files on them.
+
 ## preview
 
 Draws the installer dialogs of a package as SVG files, one per dialog, plus an `index.html` that
@@ -336,7 +357,8 @@ kompou inspect: wrote app-report.json
 
 Turns a package into a definition: `installer.ts`, plus the files the package installs and the
 contents of its Binary and Icon tables in folders next to it. It works on any `.msi`, so a product
-built with another tool can move to Kompou ([migration.md](migration.md)).
+built with another tool can move to Kompou ([migration.md](migration.md)). A `.pkg` or `.dmg` that Kompou
+built comes back too: see [A .pkg or a .dmg](#a-pkg-or-a-dmg) below.
 
 | Option | Meaning |
 | ------ | ------- |
@@ -378,10 +400,44 @@ lists the differences that remain and why.
 
 | Code | Severity | Problem |
 | ---- | -------- | ------- |
-| `KOMPOU8001` | error | the file is not a Windows Installer package |
+| `KOMPOU8001` | error | the file is not a package (`.msi`, `.pkg`, `.dmg`), or it is damaged |
 | `KOMPOU8002` | error | the definition already exists (pass `--force`) |
 | `KOMPOU8003` | warning | files could not be extracted (no cabinet next to the package, a cached package from `C:\Windows\Installer`); the definition is written, with each `source` where the file should be |
 | `KOMPOU8004` | error | a file cannot be written |
+
+### A .pkg or a .dmg
+
+`kompou import` reads the `.pkg` and `.dmg` files that `kompou build --target pkg|dmg` writes, and gives a
+definition that builds them again with the same bytes. The file kind is found from its content, not its
+name. What comes back and what does not is in [macos.md](macos.md#importing-a-pkg-or-a-dmg).
+
+| Option | Meaning |
+| ------ | ------- |
+| `--uninstaller <file>` | the uninstaller of the `.pkg`; default: `Uninstall <name>.pkg` next to it. A `.dmg` carries its own |
+
+```console
+> kompou import "out/Unit Synth.pkg" -o imported/installer.ts
+imported out/Unit Synth.pkg -> imported/installer.ts
+  10 directories, 3 features, 7 components, 10 files
+  the uninstaller: out/Uninstall Unit Synth.pkg
+not carried over exactly (also listed at the top of the definition):
+  - product.manufacturer and product.upgradeCode are not in a .pkg: the definition has made-up values
+  - the components are one per folder of a feature: a .pkg has none
+next: build it again with the time of the original and compare:
+  SOURCE_DATE_EPOCH=1700000000 kompou build "imported/installer.ts" --target pkg -o rebuilt.pkg
+  kompou diff "out/Unit Synth.pkg" rebuilt.pkg
+```
+
+| Code | Severity | Problem |
+| ---- | -------- | ------- |
+| `KOMPOU8005` | error | the `.pkg` was not built by Kompou |
+| `KOMPOU8006` | error | the `.dmg` holds no installer package (an application to drag into a folder, for one) |
+| `KOMPOU8007` | warning | the uninstaller was not found next to the `.pkg`, or cannot be read: the definition gets the one Kompou writes by default |
+| `KOMPOU8008` | error | the `.pkg` is an uninstaller: import the installer package next to it |
+| `KOMPOU8009` | warning | a symbolic link of the payload cannot be made in the output folder (Windows without the right to make links) |
+| `KOMPOU8010` | error | the disk image cannot be read: APFS, compressed with something other than zlib (`hdiutil convert -format UDZO`), or encrypted |
+
+A kompou built without the macOS targets refuses a `.pkg` and a `.dmg` (`KOMPOU0005`).
 
 ## practices
 

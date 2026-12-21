@@ -40,9 +40,9 @@ Errors stop the build (exit code 1). Warnings and info messages do not.
 | `KOMPOU4000`–`4099` | cabinets and files next to the package |
 | `KOMPOU4100`–`4199` | writing macOS packages (`--target pkg`, `--target dmg`; [macos.md](macos.md)) |
 | `KOMPOU5000`–`5099` | ICE validation setup |
-| `KOMPOU6000`–`6099` | upgrade checks (`kompou diff`, `--baseline`) |
+| `KOMPOU6000`–`6099` | upgrade checks and comparing packages (`kompou diff`, `--baseline`) |
 | `KOMPOU7000`–`7099` | `kompou preview` |
-| `KOMPOU8000`–`8099` | `kompou import` |
+| `KOMPOU8000`–`8099` | `kompou import` of a `.msi`, `.pkg` or `.dmg` |
 | `KOMPOU9000`–`9099` | internal errors |
 | `ICExx` | ICE validation (`--validate`), see [ICE validation](#ice-validation) |
 | `LINT-CAxxx` | custom action lint, see [Lint rules](#lint-rules-for-custom-actions) |
@@ -140,7 +140,7 @@ test (or a reason in `tests/diagnostics-untested.txt`).
 | `KOMPOU0002` | error | a program such as esbuild could not be started |
 | `KOMPOU0003` | error | `--target` (of `build` or `init`) is not `msi`, `pkg` or `dmg` |
 | `KOMPOU0004` | error | an option of Windows Installer packages (`--validate`, `--signing`, …) with `--target pkg` or `dmg` |
-| `KOMPOU0005` | error | `--target pkg` or `dmg`, `stage --target pkg` or `sign --stage pkg` in a kompou built without the macOS targets (`KOMPOU_MACOS_TARGETS=OFF`, [macos.md](macos.md#a-kompou-without-the-macos-targets)) |
+| `KOMPOU0005` | error | `--target pkg` or `dmg`, `stage --target pkg`, `sign --stage pkg`, or `import` or `diff` of a `.pkg` or `.dmg` in a kompou built without the macOS targets (`KOMPOU_MACOS_TARGETS=OFF`, [macos.md](macos.md#a-kompou-without-the-macos-targets)) |
 
 ### Reading the definition (`KOMPOU0100`–`0199`)
 
@@ -519,6 +519,8 @@ needs Windows Installer ([platforms.md](platforms.md)). It is not in the table b
 | `KOMPOU6010` | error | a component GUID now describes another key path |
 | `KOMPOU6011` | warning | a key path has a new component GUID |
 | `KOMPOU6012` | warning | a file version went down |
+| `KOMPOU6020` | error | a `.pkg` cannot be read or compared; two `.dmg` files are not compared yet |
+| `KOMPOU6021` | error | the two files are not packages of the same kind (a `.msi` and a `.pkg`, a `.pkg` and a `.dmg`) |
 
 ### `kompou preview` (`KOMPOU7000`–`7099`)
 
@@ -538,6 +540,12 @@ See also [cli.md](cli.md#import).
 | `KOMPOU8002` | error | the definition exists (use `--force`) |
 | `KOMPOU8003` | warning | files could not be extracted |
 | `KOMPOU8004` | error | a file or folder of the output cannot be written |
+| `KOMPOU8005` | error | the `.pkg` was not built by Kompou (its PackageInfo has no `generator-version="Kompou …"`) |
+| `KOMPOU8006` | error | the `.dmg` holds no installer package (an application to drag into a folder, for one) |
+| `KOMPOU8007` | warning | the uninstaller next to the `.pkg` was not found or cannot be read: the definition gets the default one |
+| `KOMPOU8008` | error | the `.pkg` is the uninstaller of a product: import its installer package |
+| `KOMPOU8009` | warning | a symbolic link of the payload cannot be made in the output folder |
+| `KOMPOU8010` | error | the disk image cannot be read: APFS, compressed other than with zlib, encrypted, or damaged |
 
 ### Internal errors (`KOMPOU9000`–`9099`)
 

@@ -1,0 +1,32 @@
+# `kompou diff` of .pkg files (src/pkg/Compare.h), for PkgTests.cmake:
+#   - two builds of one definition at different times: no differences (the times are not compared)
+#   - the package and its uninstaller: the Distribution and the component packages differ
+#   - a definition and a package, a package and a disk image: not the same kind (KOMPOU6021)
+#   - two disk images: not compared yet (KOMPOU6020)
+#   cmake -DKOMPOU=<kompou> -DENTRY=<installer.ts> -DWORK=<folder> -P DiffPkg.cmake
+file(REMOVE_RECURSE "${WORK}")
+file(MAKE_DIRECTORY "${WORK}/a" "${WORK}/b")
+function(_build time target out)
+  set(ENV{SOURCE_DATE_EPOCH} ${time})
+  execute_process(COMMAND "${KOMPOU}" build "${ENTRY}" --target ${target} -o "${out}"
+                  RESULT_VARIABLE rc OUTPUT_VARIABLE o ERROR_VARIABLE e)
+  if(NOT rc EQUAL 0)
+    message(FATAL_ERROR "the definition does not build (${rc}):\n${o}${e}")
+  endif()
+endfunction()
+_build(1700000000 pkg "${WORK}/a/x.pkg")
+_build(1800000000 pkg "${WORK}/b/x.pkg")
+_build(1700000000 dmg "${WORK}/x.dmg")
+
+function(_diff a b expect)
+  execute_process(COMMAND "${KOMPOU}" diff "${a}" "${b}" RESULT_VARIABLE rc OUTPUT_VARIABLE o ERROR_VARIABLE e)
+  if(NOT "${o}${e}" MATCHES "${expect}")
+    message(FATAL_ERROR "kompou diff ${a} ${b} (${rc}) does not match '${expect}':\n${o}${e}")
+  endif()
+  message("${o}${e}")
+endfunction()
+_diff("${WORK}/a/x.pkg" "${WORK}/b/x.pkg" "^no differences\n$")
+_diff("${WORK}/a/x.pkg" "${WORK}/a/Uninstall x.pkg" "^Distribution\n.*\n  [-+] ")
+_diff("${ENTRY}" "${WORK}/a/x.pkg" "error KOMPOU6021")
+_diff("${WORK}/a/x.pkg" "${WORK}/x.dmg" "error KOMPOU6021")
+_diff("${WORK}/x.dmg" "${WORK}/x.dmg" "error KOMPOU6020")

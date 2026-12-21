@@ -48,6 +48,49 @@ private:
     uint64_t pending_ = 0;  // data still owed to the last fileHeader
 };
 
+/// An entry of a cpio archive that CpioReader reads.
+struct CpioEntry {
+    std::string path;      // as stored: "./Library/Fonts/a.ttf", "."
+    uint32_t mode = 0;     // full st_mode
+    uint32_t uid = 0, gid = 0, nlink = 0;
+    uint64_t mtime = 0, size = 0;
+    uint64_t dev = 0, ino = 0;
+    bool isDirectory() const { return (mode & 0170000) == 0040000; }
+    bool isLink() const { return (mode & 0170000) == 0120000; }
+    bool isFile() const { return (mode & 0170000) == 0100000; }
+};
+
+/// Reads a cpio archive that arrives in pieces: the "odc" format (070707) that Kompou and pkgbuild write, and the
+/// "newc" format (070701, 070702) of other tools. For each entry, `onEntry` gets its header, `onData` its data (a symbolic
+/// link's data is its target), and `onEnd` is called when the entry is complete. Throws std::runtime_error when the
+/// archive is damaged; finish() throws when it ends before the TRAILER!!! entry.
+class CpioReader {
+public:
+    using OnEntry = std::function<void(const CpioEntry&)>;
+    using OnData = std::function<void(const char* data, size_t size)>;
+    using OnEnd = std::function<void()>;
+    CpioReader(OnEntry onEntry, OnData onData, OnEnd onEnd)
+        : onEntry_(std::move(onEntry)), onData_(std::move(onData)), onEnd_(std::move(onEnd)) {}
+
+    void write(const char* data, size_t size);
+    void finish() const;
+    bool done() const { return state_ == State::Done; }
+
+private:
+    enum class State { Header, Name, NamePadding, Data, DataPadding, Done };
+    void parseHeader();
+    State state_ = State::Header;
+    std::string pending_;       // the header or name while it is incomplete
+    bool newc_ = false;
+    size_t headerSize_ = 76;
+    size_t nameSize_ = 0;
+    uint64_t left_ = 0;         // data or padding still to come
+    CpioEntry entry_;
+    OnEntry onEntry_;
+    OnData onData_;
+    OnEnd onEnd_;
+};
+
 /// The CRC of POSIX `cksum` (polynomial 0x04C11DB7, the length appended, complemented): the checksum
 /// a Bom records for each file. It is not the CRC-32 of zlib and gzip.
 class PosixCksum {

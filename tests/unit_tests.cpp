@@ -19,16 +19,21 @@
 #if KOMPOU_MACOS_TARGETS
 #include "core/Compress.h"
 #include "core/Sha1.h"
+#include "core/Xml.h"
 #include "dmg/DsStore.h"
 #include "dmg/Hfs.h"
+#include "dmg/Read.h"
 #include "dmg/Udif.h"
 #include "pkg/Bom.h"
 #include "pkg/Build.h"
+#include "pkg/Compare.h"
 #include "pkg/Cpio.h"
 #include "pkg/Distribution.h"
+#include "pkg/Import.h"
 #include "pkg/Languages.h"
 #include "pkg/Lower.h"
 #include "pkg/Names.h"
+#include "pkg/Read.h"
 #include "pkg/Uninstaller.h"
 #include "pkg/Xar.h"
 #endif
@@ -2627,6 +2632,378 @@ TEST(dmg_ds_store) {
     std::string png = std::string("\x89PNG\r\n\x1a\n\0\0\0\x0DIHDR", 16) + std::string("\0\0\x02\x80\0\0\x01\x90", 8);
     CHECK(dmg::pngSize(png) == std::make_pair(640, 400));
     CHECK(dmg::pngSize("GIF89a") == std::make_pair(0, 0));
+}
+
+// ---------------------------------------------------------------------------
+// Reading .pkg and .dmg files (`kompou import`, `kompou diff`): each reader against the writer above.
+
+/// Whether `f` throws std::exception.
+bool throws(const std::function<void()>& f) {
+    try {
+        f();
+    } catch (const std::exception&) {
+        return true;
+    }
+    return false;
+}
+
+TEST(xml_reader) {
+    auto root = xml::parse("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
+                           "<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n"
+                           "<!-- a comment --><a k='1' j=\"&lt;2&amp;&quot;\">t<b/>&#x41;&#66;<![CDATA[<raw>]]><!-- x -->"
+                           "<b n=\"x\">in</b><c>&#x30AE;</c></a>");
+    CHECK_EQ(root.name, std::string("a"));
+    CHECK_EQ(root.attributeOr("k"), std::string("1"));
+    CHECK_EQ(root.attributeOr("j"), std::string("<2&\""));
+    CHECK_EQ(root.attributeOr("none", "fallback"), std::string("fallback"));
+    CHECK(root.attribute("none") == nullptr);
+    CHECK_EQ(root.text, std::string("tAB<raw>"));
+    CHECK_EQ(root.children.size(), size_t(3));
+    CHECK_EQ(root.all("b").size(), size_t(2));
+    CHECK(root.child("b") && root.child("b")->children.empty() && root.child("b")->attributes.empty());
+    CHECK_EQ(root.all("b")[1]->text, std::string("in"));
+    CHECK_EQ(root.child("c")->text, std::string("\xE3\x82\xAE"));  // UTF-8 of a character reference
+    CHECK(root.child("d") == nullptr);
+    // An internal subset with '>' in it.
+    CHECK_EQ(xml::parse("<!DOCTYPE x [<!ENTITY e \"a>b\">]><x/>").name, std::string("x"));
+    // Not well-formed.
+    CHECK(throws([] { xml::parse("<a><b></a>"); }));
+    CHECK(throws([] { xml::parse("<a>"); }));
+    CHECK(throws([] { xml::parse("<a x=1/>"); }));
+    CHECK(throws([] { xml::parse("<a>&unknown;</a>"); }));
+    CHECK(throws([] { xml::parse("text"); }));
+    std::string deep;
+    for (int i = 0; i < 300; ++i) deep += "<d>";
+    CHECK(throws([&] { xml::parse(deep); }));
+    CHECK_EQ(xml::escape("<a & \"b\" 'c'>"), std::string("&lt;a &amp; &quot;b&quot; &apos;c&apos;&gt;"));
+}
+
+TEST(compress_inflater) {
+    std::string text;
+    for (int i = 0; i < 50000; ++i) text += "line " + std::to_string(i * 7919 % 5000) + "\n";
+    auto inflate = [](Inflater::Format format, const std::string& in, size_t piece, uint64_t* trailing = nullptr) {
+        std::string out;
+        Inflater z(format, [&](const char* p, size_t n) { out.append(p, n); });
+        for (size_t at = 0; at < in.size(); at += piece) z.write(in.data() + at, std::min(piece, in.size() - at));
+        z.finish();
+        if (trailing) *trailing = z.trailing();
+        return out;
+    };
+    auto gz = gzipCompress(text), zl = zlibCompress(text);
+    // However the data is split: one byte at a time, in odd pieces, at once.
+    for (size_t piece : {size_t(1), size_t(4093), gz.size()}) CHECK(inflate(Inflater::Format::Gzip, gz, piece) == text);
+    for (size_t piece : {size_t(1), size_t(777), zl.size()}) CHECK(inflate(Inflater::Format::Zlib, zl, piece) == text);
+    // Raw deflate: the zlib stream without its 2-byte header and 4-byte Adler-32.
+    CHECK(inflate(Inflater::Format::Raw, zl.substr(2, zl.size() - 6), 1000) == text);
+    CHECK(inflate(Inflater::Format::Gzip, gzipCompress(""), 1).empty());
+    // Bytes after the end are counted, not read.
+    uint64_t trailing = 0;
+    CHECK(inflate(Inflater::Format::Gzip, gz + "junk", 100, &trailing) == text);
+    CHECK_EQ(trailing, uint64_t(4));
+    // Damaged: the CRC of the trailer, the size, the end missing, not gzip at all, a damaged stream.
+    auto crc = gz;
+    crc[crc.size() - 8] ^= 1;
+    CHECK(throws([&] { inflate(Inflater::Format::Gzip, crc, 1000); }));
+    auto size = gz;
+    size[size.size() - 1] ^= 1;
+    CHECK(throws([&] { inflate(Inflater::Format::Gzip, size, 1000); }));
+    CHECK(throws([&] { inflate(Inflater::Format::Gzip, gz.substr(0, gz.size() / 2), 1000); }));
+    CHECK(throws([&] { inflate(Inflater::Format::Gzip, "not gzip at all", 1); }));
+    auto adler = zl;
+    adler[adler.size() - 1] ^= 1;
+    CHECK(throws([&] { inflate(Inflater::Format::Zlib, adler, 1000); }));
+}
+
+TEST(pkg_cpio_reader) {
+    struct Read {
+        std::vector<pkg::CpioEntry> entries;
+        std::vector<std::string> data;
+        size_t ends = 0;
+    };
+    auto read = [](const std::string& archive, size_t piece) {
+        Read r;
+        pkg::CpioReader reader([&](const pkg::CpioEntry& e) { r.entries.push_back(e), r.data.emplace_back(); },
+                               [&](const char* p, size_t n) { r.data.back().append(p, n); }, [&] { ++r.ends; });
+        for (size_t at = 0; at < archive.size(); at += piece) reader.write(archive.data() + at, std::min(piece, archive.size() - at));
+        reader.finish();
+        CHECK(reader.done());
+        return r;
+    };
+    std::string odc;
+    pkg::CpioWriter w([&](const char* p, size_t n) { odc.append(p, n); });
+    w.directory(".", 040755, 0, 0, 1700000000);
+    w.file("./a.txt", 0100644, 0, 80, 1700000000, "hello");
+    w.link("./l", 0120755, 0, 0, 1700000000, "a.txt");
+    w.file("./empty", 0100755, 501, 20, 1700000000, "");
+    std::string big(100000, 'b');
+    w.file("./big.bin", 0100644, 0, 0, 1700000000, big);
+    w.finish();
+    for (size_t piece : {size_t(1), size_t(7), odc.size()}) {
+        auto r = read(odc, piece);
+        CHECK_EQ(r.entries.size(), size_t(5));
+        CHECK_EQ(r.ends, size_t(5));
+        if (r.entries.size() != 5) continue;
+        CHECK(r.entries[0].isDirectory() && r.entries[0].path == ".");
+        CHECK(r.entries[1].isFile() && r.entries[1].path == "./a.txt" && r.data[1] == "hello");
+        CHECK_EQ(r.entries[1].gid, 80u);
+        CHECK_EQ(r.entries[1].mtime, uint64_t(1700000000));
+        CHECK(r.entries[2].isLink() && r.data[2] == "a.txt");
+        CHECK_EQ(r.entries[3].mode, 0100755u);
+        CHECK_EQ(r.entries[3].uid, 501u);
+        CHECK(r.data[3].empty());
+        CHECK(r.data[4] == big);
+    }
+    // newc: 8 hex digits per field, the name and the data padded to 4 bytes.
+    auto newc = [](const std::string& name, uint32_t mode, const std::string& data) {
+        char h[111];
+        std::snprintf(h, sizeof h, "070701%08X%08X%08X%08X%08X%08X%08X%08X%08X%08X%08X%08X%08X", 1u, mode, 0u, 0u, 1u, 1700000000u,
+                      unsigned(data.size()), 0u, 0u, 0u, 0u, unsigned(name.size() + 1), 0u);
+        std::string out = std::string(h, 110) + name + '\0';
+        out.append((4 - out.size() % 4) % 4, '\0');
+        out += data;
+        out.append((4 - out.size() % 4) % 4, '\0');
+        return out;
+    };
+    std::string archive = newc(".", 040755, "") + newc("./x", 0100644, "abc") + newc("./longer-name", 0100600, "12345") +
+                          newc("TRAILER!!!", 0, "");
+    for (size_t piece : {size_t(1), size_t(3), archive.size()}) {
+        auto r = read(archive, piece);
+        CHECK_EQ(r.entries.size(), size_t(3));
+        if (r.entries.size() != 3) continue;
+        CHECK(r.entries[1].path == "./x" && r.data[1] == "abc");
+        CHECK(r.entries[2].path == "./longer-name" && r.data[2] == "12345" && r.entries[2].mode == 0100600u);
+    }
+    // An archive that ends early, and one that is none.
+    CHECK(throws([&] { read(odc.substr(0, odc.size() - 20), 100); }));
+    CHECK(throws([&] { read(std::string(200, 'x'), 100); }));
+}
+
+TEST(pkg_xar_reader) {
+    CHECK(pkg::parseIsoTime("2023-11-14T22:13:20") == std::optional<int64_t>(1700000000));
+    CHECK(pkg::parseIsoTime("2023-11-14T22:13:20Z") == std::optional<int64_t>(1700000000));
+    CHECK(pkg::parseIsoTime("2000-02-29T00:00:00.5Z") == std::optional<int64_t>(951782400));
+    CHECK(pkg::parseIsoTime(pkg::isoTime(0)) == std::optional<int64_t>(0));
+    CHECK(!pkg::parseIsoTime("yesterday").has_value());
+
+    auto dir = scratch("xar-reader");
+    writeBytes(dir / "payload.bin", std::string(3000, 'p'));
+    std::string scripts;
+    {
+        pkg::CpioWriter w([&](const char* p, size_t n) { scripts.append(p, n); });
+        w.directory(".", 040755, 0, 0, 0);
+        w.file("./postinstall", 0100755, 0, 0, 0, "#!/bin/sh\nexit 0\n");
+        w.finish();
+    }
+    std::vector<pkg::XarFile> files(4);
+    files[0].path = "Distribution";
+    files[0].data = "<installer-gui-script minSpecVersion=\"2\"/>";
+    files[1].path = "Resources/en.lproj/welcome.txt";
+    files[1].data = "Welcome";
+    files[2].path = "Main.pkg/PackageInfo";
+    files[2].data = "<pkg-info identifier=\"com.example.unit.main\" generator-version=\"Kompou 9.9.9\"/>";
+    files[3].path = "Main.pkg/Scripts";
+    files[3].data = gzipCompress(scripts);
+    files[3].compress = false;
+    pkg::XarFile payload;
+    payload.path = "Main.pkg/Payload";
+    payload.source = (dir / "payload.bin").u8string();
+    payload.compress = false;
+    files.push_back(payload);
+    auto out = (dir / "out.pkg").u8string();
+    pkg::writeXar(files, out, 1700000000);
+
+    auto x = pkg::readXar(out);
+    CHECK_EQ(x.creationTime, std::string("2023-11-14T22:13:20"));
+    CHECK(!x.signature);
+    CHECK(x.find("Main.pkg") && x.find("Main.pkg")->type == "directory");
+    CHECK(x.find("Nothing") == nullptr);
+    auto* dist = x.find("Distribution");
+    CHECK(dist && dist->encoding == "application/x-gzip");
+    if (dist) CHECK_EQ(pkg::readXarData(x, *dist), files[0].data);
+    auto* pay = x.find("Main.pkg/Payload");
+    CHECK(pay && pay->encoding == "application/octet-stream" && pay->size == 3000);
+    if (!pay) return;
+    CHECK(pkg::readXarData(x, *pay) == std::string(3000, 'p'));
+    CHECK(throws([&] { pkg::readXarData(x, *pay, 100); }));  // larger than the limit
+    std::string streamed;
+    pkg::streamXarData(x, *pay, [&](const char* p, size_t n) { streamed.append(p, n); });
+    CHECK(streamed == std::string(3000, 'p'));
+
+    // The package as `kompou import` reads it.
+    auto p = pkg::readPackage(out);
+    CHECK(p.productArchive);
+    CHECK_EQ(p.distribution, files[0].data);
+    CHECK((p.resources == std::vector<std::pair<std::string, std::string>>{{"en.lproj/welcome.txt", "Welcome"}}));
+    CHECK_EQ(p.components.size(), size_t(1));
+    if (p.components.size() == 1) {
+        auto& c = p.components[0];
+        CHECK_EQ(c.name, std::string("Main.pkg"));
+        CHECK(c.payload && c.scripts && !c.bom);
+        auto s = pkg::readArchivedFiles(p.xar, *c.scripts);
+        CHECK_EQ(s.size(), size_t(2));
+        if (s.size() == 2) CHECK(s[1].entry.path == "./postinstall" && s[1].data == "#!/bin/sh\nexit 0\n");
+        CHECK(throws([&] { pkg::readArchivedFiles(p.xar, *c.payload); }));  // 'p' bytes: no cpio archive
+    }
+
+    // A component package alone, as pkgbuild writes it.
+    std::vector<pkg::XarFile> component(1);
+    component[0].path = "PackageInfo";
+    component[0].data = "<pkg-info identifier=\"com.example.unit\"/>";
+    pkg::writeXar(component, (dir / "component.pkg").u8string(), 0);
+    auto alone = pkg::readPackage((dir / "component.pkg").u8string());
+    CHECK(!alone.productArchive && alone.components.size() == 1 && alone.components[0].name.empty());
+
+    // Damaged: data that does not match its checksum, a table of contents that does not, not a xar archive.
+    auto bytes = readBytes(out);
+    auto damaged = bytes;
+    damaged[damaged.size() - 1] = 'q';  // the Payload is last
+    writeBytes(dir / "damaged.pkg", damaged);
+    auto d = pkg::readXar((dir / "damaged.pkg").u8string());
+    CHECK(throws([&] { pkg::readXarData(d, *d.find("Main.pkg/Payload")); }));
+    damaged = bytes;
+    damaged[28 + 8] ^= 0x55;
+    writeBytes(dir / "toc.pkg", damaged);
+    CHECK(throws([&] { pkg::readXar((dir / "toc.pkg").u8string()); }));
+    writeBytes(dir / "text.pkg", "plain text, no archive");
+    CHECK(throws([&] { pkg::readXar((dir / "text.pkg").u8string()); }));
+    pkg::writeXar({files[1]}, (dir / "neither.pkg").u8string(), 0);
+    CHECK(throws([&] { pkg::readPackage((dir / "neither.pkg").u8string()); }));
+}
+
+TEST(pkg_diff_lines) {
+    size_t n = 0;
+    CHECK(pkg::diffLines("a\nb\nc\n", "a\nb\nc\n", "  ", n).empty());
+    CHECK_EQ(n, size_t(0));
+    CHECK_EQ(pkg::diffLines("a\nb\nc", "a\nx\nc", "  ", n), std::string("  - b\n  + x\n"));
+    CHECK_EQ(n, size_t(2));
+    n = 0;
+    CHECK_EQ(pkg::diffLines("a\nb", "a\nb\nc\nd", "", n), std::string("+ c\n+ d\n"));
+    CHECK_EQ(pkg::diffLines("x\na\nb", "a\nb\ny", "", n), std::string("- x\n+ y\n"));
+    CHECK_EQ(n, size_t(4));
+    // Attributes sorted, text trimmed, one element per line.
+    CHECK_EQ(pkg::canonicalXml("<a z=\"1\" b=\"2\"><c>  t  </c><d/></a>"),
+             std::string("<a b=\"2\" z=\"1\">\n  <c>t</c>\n  <d/>\n</a>\n"));
+    CHECK_EQ(pkg::canonicalXml("not xml <"), std::string("not xml <"));
+}
+
+TEST(dmg_reader) {
+    auto dir = scratch("dmg-reader");
+    dmg::HfsVolume v;
+    v.name = "Unit: \xE3\x82\xAE\xE3\x82\xBF\xE3\x83\xBC";  // ':' is stored as '/'
+    v.time = 1700000000;
+    std::string big;
+    for (int i = 0; i < 200000; ++i) big += char('a' + i % 26);
+    v.items = {{"Unit Synth.pkg", false, 0644, "", big},
+               {".background", true, 0755, "", "", true},
+               {".background/back.png", false, 0644, "", "png"},
+               {"empty", false, 0600, "", ""},
+               {"Folder", true, 0755},
+               {"Folder/inner.txt", false, 0644, "", "inside"}};
+    dmg::FinderWindow w;
+    w.width = 600;
+    w.height = 380;
+    w.iconSize = 96;
+    v.items.push_back({".DS_Store", false, 0644, "", dmg::dsStore(w), true});
+    Diagnostics d;
+    auto raw = (dir / "volume.img").u8string();
+    CHECK(dmg::writeHfs(v, raw, d));
+    CHECK(dmg::writeUdzo(raw, (dir / "x.dmg").u8string(), d));
+
+    dmg::readUdif((dir / "x.dmg").u8string(), (dir / "back.img").u8string());
+    CHECK(readBytes(dir / "back.img") == readBytes(raw));
+    auto vol = dmg::readHfs((dir / "back.img").u8string());
+    CHECK(dmg::hfsName(vol.name) == dmg::hfsName(v.name));  // decomposed, ':' back from '/'
+    CHECK(vol.name.find(':') != std::string::npos);
+    CHECK_EQ(vol.blockSize, 4096u);
+    std::map<std::string, const dmg::VolumeFile*> byPath;
+    for (auto& f : vol.files) byPath[f.path] = &f;
+    CHECK_EQ(byPath.size(), v.items.size());
+    for (auto& item : v.items) {
+        auto it = byPath.find(item.path);
+        CHECK(it != byPath.end());
+        if (it == byPath.end()) continue;
+        CHECK_EQ(it->second->directory, item.directory);
+        CHECK_EQ(it->second->mode & 0777, item.mode);
+        if (item.directory) continue;
+        CHECK_EQ(it->second->size, uint64_t(item.data.size()));
+        auto copy = dir / "copy.bin";
+        dmg::extractFile((dir / "back.img").u8string(), vol, *it->second, copy.u8string());
+        CHECK(readBytes(copy) == item.data);
+    }
+    // Folders before what they hold.
+    auto order = [&](const std::string& p) {
+        for (size_t i = 0; i < vol.files.size(); ++i)
+            if (vol.files[i].path == p) return i;
+        return vol.files.size();
+    };
+    CHECK(order("Folder") < order("Folder/inner.txt"));
+
+    auto finder = dmg::readDsStore(dmg::dsStore(w));
+    CHECK_EQ(finder.width, 600);
+    CHECK_EQ(finder.height, 380);
+    CHECK_EQ(finder.iconSize, 96);
+    CHECK(throws([] { dmg::readDsStore("not a .DS_Store"); }));
+
+    // Not HFS+: zeros, and the superblock of APFS.
+    std::string apfs(64 * 1024, '\0');
+    writeBytes(dir / "zeros.img", apfs);
+    CHECK(throws([&] { dmg::readHfs((dir / "zeros.img").u8string()); }));
+    apfs.replace(32, 4, "NXSB");
+    writeBytes(dir / "apfs.img", apfs);
+    CHECK(throws([&] { dmg::readHfs((dir / "apfs.img").u8string()); }));
+    // Not a disk image.
+    writeBytes(dir / "text.dmg", std::string(1024, 't'));
+    CHECK(throws([&] { dmg::readUdif((dir / "text.dmg").u8string(), (dir / "t.img").u8string()); }));
+}
+
+TEST(pkg_import_refusals) {
+    auto dir = scratch("import-refusals");
+    auto import = [&](const std::filesystem::path& package, const std::string& code, bool force = false) {
+        pkg::ImportOptions opt;
+        opt.packagePath = package.u8string();
+        opt.outPath = (dir / "out" / "installer.ts").u8string();
+        opt.force = force;
+        pkg::ImportReport report;
+        Diagnostics d;
+        bool ok = pkg::importPackage(opt, report, d);
+        if (!hasCode(d, code))
+            for (auto& i : d.items) std::fprintf(stderr, "  %s: %s\n", i.code.c_str(), i.message.c_str());
+        return !ok && hasCode(d, code);
+    };
+    // Not a package at all (KOMPOU8001).
+    writeBytes(dir / "text.pkg", "plain text");
+    CHECK(import(dir / "text.pkg", "KOMPOU8001"));
+    // A package of another tool (KOMPOU8005).
+    std::vector<pkg::XarFile> files(2);
+    files[0].path = "Distribution";
+    files[0].data = "<installer-gui-script minSpecVersion=\"2\"><product id=\"com.example.unit\"/></installer-gui-script>";
+    files[1].path = "Main.pkg/PackageInfo";
+    files[1].data = "<pkg-info identifier=\"com.example.unit.main\" generator-version=\"InstallCmds-1\"/>";
+    pkg::writeXar(files, (dir / "other.pkg").u8string(), 0);
+    CHECK(import(dir / "other.pkg", "KOMPOU8005"));
+    // The uninstaller of a Kompou package (KOMPOU8008).
+    files[0].data = "<installer-gui-script minSpecVersion=\"2\"><product id=\"com.example.unit.uninstaller\"/></installer-gui-script>";
+    files[1].path = "uninstaller.pkg/PackageInfo";
+    files[1].data = "<pkg-info identifier=\"com.example.unit.uninstaller\" generator-version=\"Kompou 9.9.9\"/>";
+    pkg::writeXar(files, (dir / "Uninstall Unit.pkg").u8string(), 0);
+    CHECK(import(dir / "Uninstall Unit.pkg", "KOMPOU8008"));
+    // A disk image with an application to drag, not a package (KOMPOU8006).
+    dmg::HfsVolume v;
+    v.name = "Unit";
+    v.items = {{"Unit.app", true, 0755}, {"Unit.app/Contents", true, 0755}, {"Unit.app/Contents/Info.plist", false, 0644, "", "<plist/>"}};
+    Diagnostics d;
+    CHECK(dmg::writeHfs(v, (dir / "app.img").u8string(), d));
+    CHECK(dmg::writeUdzo((dir / "app.img").u8string(), (dir / "app.dmg").u8string(), d));
+    CHECK(import(dir / "app.dmg", "KOMPOU8006"));
+    // A disk image without a Mac OS Extended volume (KOMPOU8010).
+    writeBytes(dir / "zeros.img", std::string(64 * 1024, '\0'));
+    CHECK(dmg::writeUdzo((dir / "zeros.img").u8string(), (dir / "zeros.dmg").u8string(), d));
+    CHECK(import(dir / "zeros.dmg", "KOMPOU8010"));
+    // A definition that is there already (KOMPOU8002), unless --force.
+    writeBytes(dir / "out" / "installer.ts", "// mine");
+    CHECK(import(dir / "other.pkg", "KOMPOU8002"));
+    CHECK(import(dir / "other.pkg", "KOMPOU8005", true));
+    CHECK(readBytes(dir / "out" / "installer.ts") == "// mine");  // nothing written when the import fails
 }
 #endif
 

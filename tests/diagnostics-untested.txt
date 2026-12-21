@@ -15,6 +15,7 @@ KOMPOU4003  the cabinet library cannot start (out of memory or disk space).
 KOMPOU4004  the cabinet library cannot add a file that every check found readable.
 KOMPOU4005  writing the cabinet fails (disk full).
 KOMPOU5002  darice.cub is not installed; the test machines have the Windows SDK.
+KOMPOU8009  making a symbolic link fails only on Windows without the right to make one (no Developer Mode, not elevated).
 
 # Sizes a test cannot produce
 KOMPOU1045  a file larger than 2 GB.

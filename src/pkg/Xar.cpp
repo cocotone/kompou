@@ -2,7 +2,11 @@
 
 #include "core/Compress.h"
 #include "core/Sha1.h"
+#include "core/Xml.h"
 
+#include <algorithm>
+#include <cctype>
+#include <cstdint>
 #include <cstdio>
 #include <filesystem>
 #include <functional>
@@ -223,6 +227,220 @@ void writeXar(const std::vector<XarFile>& files, const std::string& outPath, int
     }
     out.close();
     if (!out) throw std::runtime_error("cannot write " + outPath);
+}
+
+std::optional<int64_t> parseIsoTime(const std::string& t) {
+    // YYYY-MM-DDTHH:MM:SS
+    if (t.size() < 19 || t[4] != '-' || t[7] != '-' || (t[10] != 'T' && t[10] != ' ') || t[13] != ':' || t[16] != ':')
+        return std::nullopt;
+    auto num = [&](size_t at, size_t n) -> int64_t {
+        int64_t v = 0;
+        for (size_t i = at; i < at + n; ++i) {
+            if (t[i] < '0' || t[i] > '9') return -1;
+            v = v * 10 + (t[i] - '0');
+        }
+        return v;
+    };
+    int64_t y = num(0, 4), m = num(5, 2), d = num(8, 2), hh = num(11, 2), mm = num(14, 2), ss = num(17, 2);
+    if (y < 0 || m < 1 || m > 12 || d < 1 || d > 31 || hh < 0 || hh > 23 || mm < 0 || mm > 59 || ss < 0 || ss > 60)
+        return std::nullopt;
+    // Days from a civil date (Howard Hinnant's algorithm), the inverse of isoTime.
+    y -= m <= 2;
+    int64_t era = (y >= 0 ? y : y - 399) / 400;
+    int64_t yoe = y - era * 400;
+    int64_t doy = (153 * (m + (m > 2 ? -3 : 9)) + 2) / 5 + d - 1;
+    int64_t doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    int64_t days = era * 146097 + doe - 719468;
+    return days * 86400 + hh * 3600 + mm * 60 + ss;
+}
+
+namespace {
+
+uint64_t getBe(const char* p, int bytes) {
+    uint64_t v = 0;
+    for (int i = 0; i < bytes; ++i) v = v << 8 | uint8_t(p[i]);
+    return v;
+}
+
+std::string base64Decode(const std::string& in) {
+    std::string out;
+    uint32_t acc = 0;
+    int bits = 0;
+    for (char c : in) {
+        int v = c >= 'A' && c <= 'Z' ? c - 'A' : c >= 'a' && c <= 'z' ? c - 'a' + 26 : c >= '0' && c <= '9' ? c - '0' + 52
+                : c == '+' ? 62 : c == '/' ? 63 : -1;
+        if (v < 0) continue;  // white space, '='
+        acc = acc << 6 | uint32_t(v);
+        bits += 6;
+        if (bits >= 8) {
+            bits -= 8;
+            out += char((acc >> bits) & 0xFF);
+        }
+    }
+    return out;
+}
+
+uint64_t toNumber(const std::string& text, const char* what) {
+    uint64_t v = 0;
+    size_t i = 0;
+    while (i < text.size() && (text[i] == ' ' || text[i] == '\n' || text[i] == '\t' || text[i] == '\r')) ++i;
+    size_t start = i;
+    for (; i < text.size() && text[i] >= '0' && text[i] <= '9'; ++i) {
+        if (v > (UINT64_MAX - 9) / 10) throw std::runtime_error(std::string("xar: the ") + what + " is too large");
+        v = v * 10 + uint64_t(text[i] - '0');
+    }
+    if (i == start) throw std::runtime_error(std::string("xar: the ") + what + " is not a number");
+    return v;
+}
+
+std::string trimmed(const std::string& s) {
+    size_t b = s.find_first_not_of(" \t\r\n"), e = s.find_last_not_of(" \t\r\n");
+    return b == std::string::npos ? std::string() : s.substr(b, e - b + 1);
+}
+
+void collect(const xml::Node& file, const std::string& parent, std::vector<XarEntry>& out, int depth) {
+    if (depth > 64) throw std::runtime_error("xar: folders nested too deep");
+    XarEntry e;
+    auto* name = file.child("name");
+    if (!name) throw std::runtime_error("xar: a file without a name");
+    std::string n = trimmed(name->text);
+    if (n.empty() || n == "." || n == ".." || n.find('/') != std::string::npos)
+        throw std::runtime_error("xar: a bad file name '" + n + "'");
+    e.path = parent.empty() ? n : parent + "/" + n;
+    if (auto* type = file.child("type")) {
+        e.type = trimmed(type->text);
+        if (e.type == "symlink") e.linkTarget = type->attributeOr("link");
+    }
+    if (auto* link = file.child("link")) e.linkTarget = trimmed(link->text);
+    if (auto* mode = file.child("mode")) {
+        std::string m = trimmed(mode->text);
+        uint32_t v = 0;
+        for (char c : m)
+            if (c >= '0' && c <= '7') v = v * 8 + uint32_t(c - '0');
+        e.mode = v & 07777;
+    }
+    if (auto* data = file.child("data")) {
+        e.hasData = true;
+        if (auto* x = data->child("offset")) e.offset = toNumber(x->text, "offset");
+        if (auto* x = data->child("length")) e.length = toNumber(x->text, "length");
+        if (auto* x = data->child("size")) e.size = toNumber(x->text, "size");
+        if (auto* x = data->child("encoding")) e.encoding = x->attributeOr("style");
+        if (auto* x = data->child("archived-checksum")) {
+            e.archivedChecksum = trimmed(x->text);
+            e.checksumStyle = x->attributeOr("style");
+        }
+        if (auto* x = data->child("extracted-checksum")) e.extractedChecksum = trimmed(x->text);
+    }
+    for (auto& c : e.checksumStyle) c = char(std::tolower(static_cast<unsigned char>(c)));
+    out.push_back(e);
+    for (auto* child : file.all("file")) collect(*child, e.path, out, depth + 1);
+}
+
+/// Reads `length` bytes of the heap at `offset` and passes them on in pieces.
+void readHeap(const XarArchive& a, uint64_t offset, uint64_t length, const std::function<void(const char*, size_t)>& f) {
+    std::ifstream in(fs::u8path(a.path), std::ios::binary);
+    if (!in) throw std::runtime_error("cannot read " + a.path);
+    in.seekg(std::streamoff(a.heapStart + offset));
+    std::string buf(size_t(1) << 20, '\0');
+    while (length > 0) {
+        size_t n = size_t(std::min<uint64_t>(length, buf.size()));
+        in.read(buf.data(), std::streamsize(n));
+        if (size_t(in.gcount()) != n) throw std::runtime_error("xar: the archive ends early (truncated download?)");
+        f(buf.data(), n);
+        length -= n;
+    }
+}
+
+} // namespace
+
+const XarEntry* XarArchive::find(const std::string& p) const {
+    for (auto& e : entries)
+        if (e.path == p) return &e;
+    return nullptr;
+}
+
+XarArchive readXar(const std::string& path) {
+    XarArchive a;
+    a.path = path;
+    std::ifstream in(fs::u8path(path), std::ios::binary);
+    if (!in) throw std::runtime_error("cannot read " + path);
+    char head[28];
+    in.read(head, 28);
+    if (in.gcount() != 28 || std::string(head, 4) != "xar!") throw std::runtime_error("not a xar archive (a flat .pkg)");
+    uint64_t headerSize = getBe(head + 4, 2);
+    uint64_t compressed = getBe(head + 8, 8), uncompressed = getBe(head + 16, 8);
+    uint32_t checksumKind = uint32_t(getBe(head + 24, 4));
+    if (headerSize < 28 || compressed == 0 || compressed > (uint64_t(64) << 20) || uncompressed > (uint64_t(256) << 20))
+        throw std::runtime_error("xar: a bad header");
+    in.seekg(std::streamoff(headerSize));
+    std::string tocCompressed(size_t(compressed), '\0');
+    in.read(tocCompressed.data(), std::streamsize(compressed));
+    if (uint64_t(in.gcount()) != compressed) throw std::runtime_error("xar: the archive ends early (truncated download?)");
+    auto toc = zlibDecompress(tocCompressed);
+    if (!toc || toc->size() != uncompressed) throw std::runtime_error("xar: the table of contents is damaged");
+    a.toc = std::move(*toc);
+    a.heapStart = headerSize + compressed;
+
+    xml::Node root = xml::parse(a.toc);
+    auto* tocNode = root.name == "xar" ? root.child("toc") : nullptr;
+    if (!tocNode) throw std::runtime_error("xar: no <toc> in the table of contents");
+    if (auto* t = tocNode->child("creation-time")) a.creationTime = trimmed(t->text);
+    // The checksum of the TOC, at its place in the heap.
+    if (auto* sum = tocNode->child("checksum"); sum && checksumKind == 1) {
+        uint64_t offset = sum->child("offset") ? toNumber(sum->child("offset")->text, "offset") : 0;
+        uint64_t size = sum->child("size") ? toNumber(sum->child("size")->text, "size") : 0;
+        if (size == 20) {
+            std::string stored;
+            readHeap(a, offset, 20, [&](const char* p, size_t n) { stored.append(p, n); });
+            if (stored != sha1Digest(tocCompressed)) throw std::runtime_error("xar: the checksum of the table of contents does not match");
+        }
+    }
+    for (auto* sig : {tocNode->child("signature"), tocNode->child("x-signature")}) {
+        if (!sig) continue;
+        a.signature = true;
+        if (auto* info = sig->child("KeyInfo"))
+            if (auto* x509 = info->child("X509Data"))
+                for (auto* cert : x509->all("X509Certificate")) a.certificates.push_back(base64Decode(cert->text));
+    }
+    for (auto* file : tocNode->all("file")) collect(*file, "", a.entries, 0);
+    return a;
+}
+
+void streamXarData(const XarArchive& a, const XarEntry& e, const std::function<void(const char*, size_t)>& sink) {
+    if (!e.hasData) return;
+    const bool zlib = e.encoding == "application/x-gzip";
+    if (!zlib && !e.encoding.empty() && e.encoding != "application/octet-stream")
+        throw std::runtime_error("xar: " + e.path + " is compressed as " + e.encoding + ", which Kompou does not read");
+    const bool check = e.checksumStyle == "sha1";
+    Sha1 archived, extracted;
+    uint64_t size = 0;
+    auto out = [&](const char* p, size_t n) {
+        if (check) extracted.update(p, n);
+        size += n;
+        sink(p, n);
+    };
+    Inflater inflater(Inflater::Format::Zlib, out);
+    readHeap(a, e.offset, e.length, [&](const char* p, size_t n) {
+        if (check) archived.update(p, n);
+        if (zlib) inflater.write(p, n);
+        else out(p, n);
+    });
+    if (zlib) inflater.finish();
+    if (check && !e.archivedChecksum.empty() && archived.hex() != e.archivedChecksum)
+        throw std::runtime_error("xar: the checksum of " + e.path + " does not match (a damaged package?)");
+    if (check && zlib && !e.extractedChecksum.empty() && extracted.hex() != e.extractedChecksum)
+        throw std::runtime_error("xar: the checksum of the data of " + e.path + " does not match (a damaged package?)");
+    if (e.size && size != e.size) throw std::runtime_error("xar: " + e.path + " has another size than the table of contents says");
+}
+
+std::string readXarData(const XarArchive& a, const XarEntry& e, uint64_t limit) {
+    if (e.size > limit) throw std::runtime_error("xar: " + e.path + " is larger than expected");
+    std::string out;
+    streamXarData(a, e, [&](const char* p, size_t n) {
+        if (out.size() + n > limit) throw std::runtime_error("xar: " + e.path + " is larger than expected");
+        out.append(p, n);
+    });
+    return out;
 }
 
 } // namespace kompou::pkg

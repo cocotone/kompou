@@ -1,6 +1,7 @@
 #include "msi/Import.h"
 
 #include "core/Text.h"
+#include "core/TsText.h"
 #include "msi/Cabinet.h"
 #include "msi/Dump.h"
 #include "msi/Lower.h"
@@ -25,118 +26,11 @@ namespace kompou::msi {
 
 namespace {
 
-// ---------------------------------------------------------------------------
-// TypeScript text
-
-std::string q(std::string_view s) {
-    std::string o = "\"";
-    for (unsigned char c : s) {
-        switch (c) {
-        case '\\': o += "\\\\"; break;
-        case '"': o += "\\\""; break;
-        case '\n': o += "\\n"; break;
-        case '\r': o += "\\r"; break;
-        case '\t': o += "\\t"; break;
-        default:
-            if (c < 0x20) {
-                char b[8];
-                snprintf(b, sizeof b, "\\x%02x", c);
-                o += b;
-            } else {
-                o += char(c);
-            }
-        }
-    }
-    return o + "\"";
-}
-
-std::string jsKey(std::string_view s) {
-    bool ok = !s.empty() && !(s[0] >= '0' && s[0] <= '9');
-    for (char c : s)
-        ok = ok && ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_' || c == '$');
-    return ok ? std::string(s) : q(s);
-}
-
-/// A JavaScript value to print: raw text, an object or an array.
-struct Js {
-    enum class Kind { Raw, Object, Array } kind = Kind::Raw;
-    std::string raw;
-    std::vector<std::pair<std::string, Js>> members;
-    std::vector<std::string> comments;  // per member: comment lines printed above it
-    std::vector<Js> items;
-    bool multiline = false;
-
-    static Js text(std::string_view s) { Js j; j.raw = q(s); return j; }
-    static Js number(long long v) { Js j; j.raw = std::to_string(v); return j; }
-    static Js boolean(bool b) { Js j; j.raw = b ? "true" : "false"; return j; }
-    static Js null() { Js j; j.raw = "null"; return j; }
-    static Js object(bool multi = false) { Js j; j.kind = Kind::Object; j.multiline = multi; return j; }
-    static Js array(bool multi = false) { Js j; j.kind = Kind::Array; j.multiline = multi; return j; }
-
-    Js& set(const std::string& k, Js v, const std::string& comment = {}) {
-        members.emplace_back(k, std::move(v));
-        comments.push_back(comment);
-        return members.back().second;
-    }
-    Js& push(Js v) {
-        items.push_back(std::move(v));
-        return items.back();
-    }
-    bool has(const std::string& k) const {
-        for (auto& [n, v] : members)
-            if (n == k) return true;
-        return false;
-    }
-    bool empty() const { return kind == Kind::Object ? members.empty() : kind == Kind::Array ? items.empty() : raw.empty(); }
-};
-
-std::string inlineJs(const Js& v) {
-    switch (v.kind) {
-    case Js::Kind::Raw: return v.raw;
-    case Js::Kind::Object: {
-        if (v.members.empty()) return "{}";
-        std::string s = "{ ";
-        for (size_t i = 0; i < v.members.size(); ++i)
-            s += (i ? ", " : "") + jsKey(v.members[i].first) + ": " + inlineJs(v.members[i].second);
-        return s + " }";
-    }
-    case Js::Kind::Array: {
-        std::string s = "[";
-        for (size_t i = 0; i < v.items.size(); ++i) s += (i ? ", " : "") + inlineJs(v.items[i]);
-        return s + "]";
-    }
-    }
-    return {};
-}
-
-bool anyComment(const Js& v) {
-    for (auto& c : v.comments)
-        if (!c.empty()) return true;
-    return false;
-}
-
-/// `column`: where the value starts on its line (to keep lines within about 110 characters).
-std::string renderJs(const Js& v, int indent, size_t column) {
-    if (v.kind == Js::Kind::Raw) return v.raw;
-    if (!v.multiline && !anyComment(v)) {
-        auto s = inlineJs(v);
-        if (column + s.size() <= 110) return s;
-    }
-    if (v.empty()) return v.kind == Js::Kind::Object ? "{}" : "[]";
-    std::string pad(size_t(indent), ' '), pad2(size_t(indent + 2), ' ');
-    std::string s = v.kind == Js::Kind::Object ? "{\n" : "[\n";
-    if (v.kind == Js::Kind::Object) {
-        for (size_t i = 0; i < v.members.size(); ++i) {
-            if (!v.comments[i].empty())
-                for (auto& line : split(v.comments[i], '\n')) s += pad2 + "// " + line + "\n";
-            auto k = jsKey(v.members[i].first);
-            s += pad2 + k + ": " + renderJs(v.members[i].second, indent + 2, size_t(indent) + 4 + k.size()) + ",\n";
-        }
-        return s + pad + "}";
-    }
-    for (auto& item : v.items) s += pad2 + renderJs(item, indent + 2, size_t(indent) + 2) + ",\n";
-    return s + pad + "]";
-}
+// The TypeScript of the definition (core/TsText.h).
+using ts::Js;
+using ts::jsKey;
+using ts::q;
+using ts::renderJs;
 
 // ---------------------------------------------------------------------------
 // Helpers

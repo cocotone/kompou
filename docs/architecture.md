@@ -334,6 +334,16 @@ so they can be reviewed.
     package the tests build, rebuilds it and requires `kompou diff` to report no differences, so a
     change to lowering that the import does not follow fails there.
 
+    A `.pkg` or `.dmg` that Kompou built is read back the same way (`src/pkg/Import.cpp`), as the
+    inverse of `pkg::lower`: the choices become features, the component packages their files, the
+    scripts packages and pages the `macos.pkg` keys. The readers (`src/pkg/Read.cpp` with xar and
+    cpio, `src/dmg/Read.cpp` for UDIF, HFS+ and `.DS_Store`) are separate from the writers and
+    take packages of anyone, so they check sizes and checksums and refuse what they do not know.
+    The check is stricter than for a `.msi`: the rebuild must have the same bytes, so the ctest
+    `import.pkg-*` and `import.dmg-*` compare files, not only `kompou diff`. Packages of other
+    tools are refused for now (`KOMPOU8005`): they need per-feature package ids that the
+    definition does not have.
+
 ## Out of scope
 
 Kompou builds one Windows Installer package (.msi) per product, and for macOS one installer package

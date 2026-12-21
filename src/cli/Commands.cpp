@@ -9,8 +9,14 @@
 #include "msi/Inspect.h"
 #include "msi/Preview.h"
 #include "msi/Validate.h"
+#include "pipeline/BuildPipeline.h"
+#if KOMPOU_MACOS_TARGETS
+#include "pkg/Compare.h"
+#include "pkg/Import.h"
+#endif
 
 #include <cstdio>
+#include <cstring>
 #include <filesystem>
 #include <fstream>
 #include <map>
@@ -71,9 +77,59 @@ int cmdDump(const Args& a) {
     return 0;
 }
 
+enum class FileKind { Unknown, Msi, Pkg, Dmg };
+
+/// What a file is, from its first bytes (a .msi, a xar archive) or its last 512 (the trailer of a disk image).
+FileKind fileKind(const std::string& path) {
+    std::ifstream f(fs::u8path(path), std::ios::binary);
+    if (!f) return FileKind::Unknown;
+    char head[8] = {};
+    f.read(head, 8);
+    if (f.gcount() >= 4 && std::memcmp(head, "xar!", 4) == 0) return FileKind::Pkg;
+    if (f.gcount() == 8 && std::memcmp(head, "\xD0\xCF\x11\xE0\xA1\xB1\x1A\xE1", 8) == 0) return FileKind::Msi;
+    f.clear();
+    f.seekg(0, std::ios::end);
+    auto size = f.tellg();
+    if (size >= 512) {
+        f.seekg(size - std::streamoff(512));
+        char trailer[4] = {};
+        f.read(trailer, 4);
+        if (f.gcount() == 4 && std::memcmp(trailer, "koly", 4) == 0) return FileKind::Dmg;
+    }
+    return FileKind::Unknown;
+}
+
 int cmdDiff(const Args& a) {
     if (a.positional.size() != 2) return usageError("diff", "give the two packages to compare");
     Diagnostics d;
+    auto kindA = fileKind(a.positional[0]), kindB = fileKind(a.positional[1]);
+    if (kindA == FileKind::Pkg || kindB == FileKind::Pkg || kindA == FileKind::Dmg || kindB == FileKind::Dmg) {
+        if (kindA != kindB) {
+            d.error("KOMPOU6021", a.positional[kindA == FileKind::Pkg || kindA == FileKind::Dmg ? 1 : 0],
+                    "the two files are not packages of the same kind", "Compare a .msi with a .msi and a .pkg with a .pkg.");
+            return finish(d, a.has("--json-diagnostics"));
+        }
+        if (!pipeline::kMacosTargets) {
+            pipeline::refuseMacosTargets("kompou diff of a ." + std::string(kindA == FileKind::Pkg ? "pkg" : "dmg"), d);
+            return finish(d, a.has("--json-diagnostics"));
+        }
+#if KOMPOU_MACOS_TARGETS
+        if (kindA == FileKind::Dmg) {
+            d.error("KOMPOU6020", a.positional[0], "kompou diff does not compare disk images yet",
+                    "Compare the .pkg files inside them: mount the images and pass the packages.");
+            return finish(d, a.has("--json-diagnostics"));
+        }
+        try {
+            auto diff = pkg::diffPackages(a.positional[0], a.positional[1]);
+            std::string text = diff.changes ? diff.text : std::string("no differences\n");
+            fwrite(text.data(), 1, text.size(), stdout);
+        } catch (const std::exception& e) {
+            d.error("KOMPOU6020", a.positional[0], std::string("cannot compare the packages: ") + e.what(),
+                    "Check that both files are complete installer packages (.pkg).");
+        }
+#endif
+        return finish(d, a.has("--json-diagnostics"));
+    }
     try {
         msi::DumpOptions opt;
         opt.includeValidation = a.has("--all");
@@ -89,12 +145,52 @@ int cmdDiff(const Args& a) {
     return finish(d, a.has("--json-diagnostics"));
 }
 
+#if KOMPOU_MACOS_TARGETS
+/// `kompou import` of a .pkg or .dmg (pkg/Import.h).
+int importMacos(const Args& a, const std::string& outPath) {
+    pkg::ImportOptions opt;
+    opt.packagePath = a.positional[0];
+    opt.outPath = outPath;
+    opt.force = a.has("--force");
+    if (a.has("--uninstaller")) opt.uninstallerPath = a.get("--uninstaller");
+    Diagnostics d;
+    pkg::ImportReport rep;
+    if (pkg::importPackage(opt, rep, d)) {
+        const char* target = rep.diskImage ? "dmg" : "pkg";
+        printf("imported %s -> %s\n", opt.packagePath.c_str(), opt.outPath.c_str());
+        printf("  %zu directories, %zu features, %zu components, %zu files\n", rep.directories, rep.features, rep.components, rep.files);
+        if (!rep.uninstaller.empty()) printf("  the uninstaller: %s\n", rep.uninstaller.c_str());
+        if (!rep.notes.empty()) {
+            printf("not carried over exactly (also listed at the top of the definition):\n");
+            for (auto& n : rep.notes) printf("  - %s\n", n.c_str());
+        }
+        printf("next: build it again with the time of the original and compare:\n"
+               "  SOURCE_DATE_EPOCH=%lld kompou build \"%s\" --target %s -o rebuilt.%s\n",
+               (long long)rep.time, opt.outPath.c_str(), target, target);
+        if (!rep.diskImage) printf("  kompou diff \"%s\" rebuilt.pkg\n", opt.packagePath.c_str());
+    }
+    return finish(d, a.has("--json-diagnostics"));
+}
+#endif
+
 int cmdImport(const Args& a) {
     bool json = a.has("--json-diagnostics");
     if (a.positional.empty()) return usageError("import", "give the package to import");
+    std::string outPath = a.has("--out") ? a.get("--out") : (fs::u8path(a.positional[0]).stem() / "installer.ts").u8string();
+    auto kind = fileKind(a.positional[0]);
+    if (kind == FileKind::Pkg || kind == FileKind::Dmg) {
+        if (!pipeline::kMacosTargets) {
+            Diagnostics d;
+            pipeline::refuseMacosTargets(std::string("kompou import of a .") + (kind == FileKind::Pkg ? "pkg" : "dmg"), d);
+            return finish(d, json);
+        }
+#if KOMPOU_MACOS_TARGETS
+        return importMacos(a, outPath);
+#endif
+    }
     msi::ImportOptions opt;
     opt.msiPath = a.positional[0];
-    opt.outPath = a.has("--out") ? a.get("--out") : (fs::u8path(a.positional[0]).stem() / "installer.ts").u8string();
+    opt.outPath = outPath;
     opt.force = a.has("--force");
     Diagnostics d;
     msi::ImportReport rep;
@@ -311,9 +407,10 @@ const std::vector<Command>& commands() {
 )"},
         {"diff", cmdDiff, 2, {"--all", "--no-upgrade-check", "--json-diagnostics"}, {}, {},
          R"(  kompou diff <old.msi> <new.msi> [--all]              compare two packages and check the upgrade
+  kompou diff <old.pkg> <new.pkg>                      compare two macOS packages
 )",
-         R"(  --all                     include _Validation and volatile summary fields
-  --no-upgrade-check        only list differences
+         R"(  --all                     (msi) include _Validation and volatile summary fields
+  --no-upgrade-check        (msi) only list differences
   --json-diagnostics        print diagnostics as JSON lines
 )"},
         {"preview", cmdPreview, 1, {}, {"--out", "--dialog", "--state", "--set", "--dpi"}, {},
@@ -340,12 +437,13 @@ const std::vector<Command>& commands() {
 )"
 #endif
         },
-        {"import", cmdImport, 1, {"--force", "--json-diagnostics"}, {"--out"}, {},
-         R"(  kompou import <package.msi> [-o installer.ts]        turn a package into a definition and its files
+        {"import", cmdImport, 1, {"--force", "--json-diagnostics"}, {"--out", "--uninstaller"}, {},
+         R"(  kompou import <package> [-o installer.ts]            turn a package (.msi, .pkg, .dmg) into a definition and its files
 )",
          R"(  -o, --out <file>          definition to write (default: <package name>/installer.ts); the files
                             go into files/, binary/, icons/ and streams/ next to it
   --force                   overwrite an existing definition
+  --uninstaller <file>      (pkg) the uninstaller of the package (default: Uninstall <name>.pkg next to it)
   --json-diagnostics        print diagnostics as JSON lines
 )"},
         {"practices", cmdPractices, kAnyNumber, {"--json"}, {"--path"}, {},
