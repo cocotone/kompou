@@ -1,0 +1,18 @@
+{
+  "comment": [
+    "The installers of the end-to-end test (.github/workflows/e2e-producer-consumer.yml): what an author builds (tests/e2e/author.py) and",
+    "what the third party installs and removes. Paths are in the checkout of the tag of the installed version.",
+    "msi: one definition each, built as <name>.msi with the environment given; the third party on Windows checks them",
+    "with tests/smoke/roundtrip-all.ps1 -Level minimum, which knows them by these names.",
+    "pkgs: the .pkg and .dmg files of the script, checked on macOS by tests/e2e/macos.py."
+  ],
+  "msi": [
+    { "name": "01-minimal", "definition": "docs/samples/01-minimal.ts" },
+    { "name": "02-per-user-shortcut", "definition": "docs/samples/02-per-user-shortcut.ts" },
+    { "name": "03-registry-env", "definition": "docs/samples/03-registry-env.ts" },
+    { "name": "full", "definition": "examples/full/installer.ts" },
+    { "name": "platform-x64", "definition": "tests/platforms/custom-actions.ts", "env": { "KOMPOU_TEST_PLATFORM": "x64" } },
+    { "name": "platform-x86", "definition": "tests/platforms/custom-actions.ts", "env": { "KOMPOU_TEST_PLATFORM": "x86" } }
+  ],
+  "pkgs": { "script": "tests/macos/ci/build-pkgs.sh" }
+}

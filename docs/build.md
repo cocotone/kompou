@@ -203,6 +203,41 @@ each with its reason. Every checkout of the workflow has LF line ends, so that t
 files) are the same bytes on every OS; a producer on a checkout with CR LF line ends warns that its
 packages will differ.
 
+### The end-to-end test
+
+The cross test reads what each kompou writes. The end-to-end test,
+[.github/workflows/e2e-producer-consumer.yml](../.github/workflows/e2e-producer-consumer.yml), checks a published
+release the way its users meet it: a *producer* (an author) installs Kompou as [install.md](install.md) says, builds
+installers with it and gives them to a *consumer* (a third party), who has no Kompou and installs and removes them.
+Nothing is built: kompou is the one of the GitHub release, installed by the install scripts of main. It is started by
+hand (`gh workflow run e2e-producer-consumer.yml`, the latest release; `-f version=x.y.z` for another;
+`-f macos=false` leaves the macOS jobs out).
+
+| Job | What it does |
+| --- | ------------ |
+| author | installs kompou with `curl -fsSL …/install.sh \| sh` or `irm …/install.ps1 \| iex`, then builds the installers of [tests/e2e/packages.json](../tests/e2e/packages.json) with it ([tests/e2e/author.py](../tests/e2e/author.py)): no `npm ci`, so kompou compiles the definitions with the esbuild it came with. Fails when kompou is not signed as a release is: on Windows, `Get-AuthenticodeSignature` of Windows PowerShell gives `Valid` for `kompou.exe`; on macOS, the first `Authority` of `codesign -dv` is a `Developer ID Application`, and `spctl` accepts `kompou-gui.app` as notarized. Authors: `windows-x64`, `macos-arm64`, `linux-x64` |
+| windows | a Windows runner with no kompou and no Node.js installs, checks and removes one author's `.msi` files with msiexec ([tests/e2e/windows.ps1](../tests/e2e/windows.ps1): `roundtrip-all.ps1 -Level minimum`) |
+| macos | a macOS runner with no kompou installs, checks and removes every author's `.pkg` and `.dmg` files with Apple's installer ([tests/e2e/macos.py](../tests/e2e/macos.py): `install-check.sh`, `uninstall-check.sh`, `dmg-check.sh` of [tests/macos/ci](../tests/macos/ci)); authors whose packages are the same bytes are installed once |
+| report | the authors by the third parties ([tests/e2e/report.py](../tests/e2e/report.py)), in the summary of the run and in the artifact `e2e-report` |
+
+The scripts of `tests/e2e` are those of the commit the workflow runs on; the definitions and the checks the third
+parties run are those of the tag `v<version>`, the ones the release was made with.
+
+The report shows the signer that each author's check found: the subject of the Authenticode certificate on Windows,
+the `Developer ID Application` name with the Team ID on macOS. The log of the author job shows it too. Anyone who
+downloads the release can read the same thing in the signature of the program, so it is not kept out of the logs.
+When a check fails, the report gives its error on one line of at most 200 characters: the start of the error of
+Windows PowerShell, which names the error before where it was, and the end of the errors of `codesign` and `spctl`,
+which give the path before the reason.
+
+`author.py` starts Windows PowerShell (`powershell`) without `PSModulePath`. The author job runs under `pwsh`, and
+`PSModulePath` there names the modules of PowerShell 7, which Windows PowerShell cannot load: `Get-AuthenticodeSignature`
+then fails with `CouldNotAutoloadMatchingModule`. With the variable gone, Windows PowerShell builds its own default.
+
+`-f macos=false` is for when no macOS runner is free, and for a change that only Windows or Linux runs: the authors
+are then `windows-x64` and `linux-x64`, the only third party is the Windows runner, and the name of the run ends in
+"without macOS". The macOS author, its signature and the `.pkg` and `.dmg` files are not checked in such a run.
+
 ### Running the tests on your machine
 
 [scripts/test.sh](../scripts/test.sh) (macOS, Linux) and [scripts\test.bat](../scripts/test.bat)
