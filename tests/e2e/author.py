@@ -63,9 +63,13 @@ def os_name():
 def signature(kompou):
     system = os_name()
     if system == "windows":
+        # Under a pwsh step, PSModulePath names PowerShell 7's modules, which Windows PowerShell cannot load:
+        # without it, Windows PowerShell builds its own default.
+        env = {k: v for k, v in os.environ.items() if k.upper() != "PSMODULEPATH"}
         code, out = run(["powershell", "-NoProfile", "-Command",
-                         f"$s = Get-AuthenticodeSignature -LiteralPath '{kompou}'; \"$($s.Status) $($s.SignerCertificate.Subject)\""])
-        text = out.strip() if code == 0 else f"unknown ({out.strip()})"
+                         f"$s = Get-AuthenticodeSignature -LiteralPath '{kompou}'; \"$($s.Status) $($s.SignerCertificate.Subject)\""],
+                        env=env)
+        text = out.strip() if code == 0 else f"unknown ({' '.join(out.split())[:200]})"
         return text, text.startswith("Valid ")
     if system == "macos":
         code, out = run(["codesign", "-dv", "--verbose=2", str(kompou)])
