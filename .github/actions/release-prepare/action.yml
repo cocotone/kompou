@@ -81,7 +81,9 @@ runs:
         fi
         git cat-file -e "$sha^{commit}" 2> /dev/null || git fetch --depth 1 origin "$sha"
 
-        cmake_version=$(git show "$sha:CMakeLists.txt" | sed -n '/project(kompou[[:space:]]\{1,\}VERSION[[:space:]]/{s/.*VERSION[[:space:]]\{1,\}\([0-9.]*\).*/\1/p;q;}')
+        # project(kompou VERSION x.y.z), across lines (CMakeLists.txt puts VERSION on the next line).
+        cmake_version=$(git show "$sha:CMakeLists.txt" | tr '\r\n' '  ' |
+          sed -n 's/.*project(kompou[[:space:]]\{1,\}VERSION[[:space:]]\{1,\}\([0-9][0-9.]*\).*/\1/p')
         [ "$cmake_version" = "$version" ] || { echo "::error::$sha has project(VERSION $cmake_version), not $version"; exit 1; }
         # The jobs run the commit's own scripts and local actions (.github/actions/wait-artifact, tests/smoke/arm64-zip.ps1).
         for f in scripts/workflow/main.mjs .github/actions/wait-artifact/action.yml tests/smoke/arm64-zip.ps1; do
