@@ -1,10 +1,13 @@
-"""The third party of the end-to-end test on macOS (.github/workflows/e2e.yml): installs and removes the .pkg and .dmg
+"""The third party of the end-to-end test on macOS (.github/workflows/e2e-producer-consumer.yml): installs and removes the .pkg and .dmg
 files of every author (tests/e2e/author.py) with Apple's tools, and writes what happened. No kompou and no Node.js:
 the checks are those of tests/macos/ci (installer, pkgutil, hdiutil, launchctl; sudo for the packages of the whole
 computer).
 
-  python3 tests/e2e/macos.py --installers <folder of installers-<author>/> --runner <runner> --results <folder>
-                             --ds-store-python <python with ds_store and mac_alias> [--logs <folder>]
+  python3 tests/e2e/macos.py --installers <folder of installers-<author>/> --content <checkout of v<version>>
+                             --runner <runner> --results <folder> --ds-store-python <python with ds_store and mac_alias>
+                             [--logs <folder>]
+
+The checks are those of tests/macos/ci of --content, the checkout of the tag of the version the authors used.
 
 The authors' packages are the same bytes when their kompou wrote the same (the cross test and macos-pkg.yml check
 that); the packages of each different set are installed once, and the result is every author's of the set.
@@ -25,13 +28,9 @@ import subprocess
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
-CI = ROOT / "tests" / "macos" / "ci"
-
-
-def check(label, argv, logs):
+def check(label, argv, logs, cwd):
     print(f"::group::{label}", flush=True)
-    r = subprocess.run(argv, cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
+    r = subprocess.run(argv, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
     print(r.stdout, flush=True)
     print("::endgroup::", flush=True)
     (logs / f"{label.replace(' ', '-').replace('/', '-')}.log").write_text(r.stdout, encoding="utf-8")
@@ -44,11 +43,14 @@ def check(label, argv, logs):
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--installers", required=True)
+    parser.add_argument("--content", required=True)
     parser.add_argument("--runner", required=True)
     parser.add_argument("--results", required=True)
     parser.add_argument("--ds-store-python", required=True)
     parser.add_argument("--logs", default="e2e-logs")
     args = parser.parse_args()
+    content = Path(args.content).resolve()
+    ci = content / "tests" / "macos" / "ci"
     results = Path(args.results)
     results.mkdir(parents=True, exist_ok=True)
     logs = Path(args.logs).resolve()
@@ -80,12 +82,12 @@ def main():
 
     for digest, members in sets.items():
         first = members[0]
-        pkgs = str(authors[first][1] / "pkgs")
+        pkgs = str((authors[first][1] / "pkgs").resolve())  # the checks run in --content
         print(f"packages {digest[:12]}: {', '.join(members)} (installing {first}'s)", flush=True)
         outcome = {
-            "install": check(f"install {first}", ["sh", str(CI / "install-check.sh"), pkgs], logs),
-            "uninstall": check(f"uninstall {first}", ["sh", str(CI / "uninstall-check.sh"), pkgs], logs),
-            "dmg": check(f"dmg {first}", ["sh", str(CI / "dmg-check.sh"), pkgs, args.ds_store_python], logs),
+            "install": check(f"install {first}", ["sh", str(ci / "install-check.sh"), pkgs], logs, content),
+            "uninstall": check(f"uninstall {first}", ["sh", str(ci / "uninstall-check.sh"), pkgs], logs, content),
+            "dmg": check(f"dmg {first}", ["sh", str(ci / "dmg-check.sh"), pkgs, args.ds_store_python], logs, content),
         }
         for name in members:
             cells[name].update(outcome)

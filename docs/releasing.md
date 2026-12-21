@@ -34,7 +34,7 @@ and the install scripts read from it.
 | [release-windows.yml](../.github/workflows/release-windows.yml) | main, the version and the tests (or release.yml) | the Windows zips and `SHA256SUMS-windows.txt`, signed and checked, to the release of the tag `v<version>` | Authenticode |
 | [release-macos.yml](../.github/workflows/release-macos.yml) | the same | the `.dmg` and `SHA256SUMS-macos.txt` | Developer ID and notarization |
 | [release-linux.yml](../.github/workflows/release-linux.yml) | the same | the `.tar.gz` and `.deb` packages, `SHA256SUMS-linux.txt` | GPG (`.asc`) |
-| [e2e.yml](../.github/workflows/e2e.yml) | (called by test.yml) | the end-to-end test: kompou installed with `install.sh` and `install.ps1` from the run's files builds installers on Windows, macOS and Linux; runners without kompou install and remove them ([build.md](build.md#the-end-to-end-test)) | none |
+| [e2e-producer-consumer.yml](../.github/workflows/e2e-producer-consumer.yml) | the version (default: the latest release) | the end-to-end test of a published release: kompou installed by the install scripts builds installers on Windows, macOS and Linux, which runners without kompou install and remove ([build.md](build.md#the-end-to-end-test)) | checks that kompou is signed |
 | [cahosts.yml](../.github/workflows/cahosts.yml) | (called by test.yml, release.yml, release-macos.yml and release-linux.yml) | builds the three custom action hosts that the macOS and Linux builds embed, and checks the tables of `porting/common/data` against Windows (the font widths, tens of minutes, only with the input `font-tables`) | |
 | [pages.yml](../.github/workflows/pages.yml) | a push to main that changes `site/`, or by hand | publishes `site/` to GitHub Pages | none |
 

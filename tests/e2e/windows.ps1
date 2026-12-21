@@ -1,24 +1,27 @@
 <#
-The third party of the end-to-end test on Windows (.github/workflows/e2e.yml): installs and removes the .msi files of
+The third party of the end-to-end test on Windows (.github/workflows/e2e-producer-consumer.yml): installs and removes the .msi files of
 one author (tests/e2e/author.py) with msiexec, and writes what happened. No kompou and no Node.js: the checks are
-those of tests/smoke/roundtrip-all.ps1 (msiexec, msi.dll, the registry, the file system).
+those of tests/smoke/roundtrip-all.ps1 (msiexec, msi.dll, the registry, the file system) of -Content, the checkout of
+the tag of the version the author used.
 
-  pwsh tests/e2e/windows.ps1 -Installers <installers-<author>> -Runner <runner> -Result <result.json>
-                             [-Checks minimum] [-LogDir <folder>]
+  pwsh tests/e2e/windows.ps1 -Installers <installers-<author>> -Content <checkout of v<version>> -Runner <runner>
+                             -Result <result.json> [-LogDir <folder>]
 
 It installs on this PC (elevated): run it on a CI runner or in a throwaway machine.
   sums       the .msi files are those the author listed in msi/SHA256SUMS
-  roundtrip  roundtrip-all.ps1 -Level <Checks> on msi/: each package installed, checked, removed, checked for leftovers
+  roundtrip  roundtrip-all.ps1 -Level minimum on msi/: each package installed, checked, removed, checked for leftovers
 #>
 param(
     [Parameter(Mandatory)] [string] $Installers,
+    [Parameter(Mandatory)] [string] $Content,
     [Parameter(Mandatory)] [string] $Runner,
     [Parameter(Mandatory)] [string] $Result,
-    [ValidateSet("minimum")] [string] $Checks = "minimum",
     [string] $LogDir = "e2e-logs"
 )
 $ErrorActionPreference = "Stop"
+$Checks = "minimum"
 $Installers = (Resolve-Path $Installers).Path
+$Content = (Resolve-Path $Content).Path
 $LogDir = (New-Item -ItemType Directory -Force -Path $LogDir).FullName
 $meta = Get-Content (Join-Path $Installers "meta.json") -Raw | ConvertFrom-Json
 $cells = [ordered]@{}
@@ -45,7 +48,7 @@ Write-Host "sums: $($cells["sums"])"
 # roundtrip
 if (-not $problems) {
     $shell = if (Get-Command pwsh -ErrorAction SilentlyContinue) { "pwsh" } else { "powershell" }
-    & $shell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot "..\smoke\roundtrip-all.ps1") `
+    & $shell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $Content "tests\smoke\roundtrip-all.ps1") `
         -Level $Checks -Out $msi -LogDir $LogDir
     $cells["roundtrip"] = if ($LASTEXITCODE -eq 0) { "ok" } else { "failed (exit code $LASTEXITCODE; logs in the artifact)" }
 } else {

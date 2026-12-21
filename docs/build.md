@@ -158,8 +158,8 @@ The build scripts take the level: `scripts\build-release.bat --minimum-tests`,
 
 | Level | Jobs |
 | ----- | ---- |
-| `minimum` | Windows x64 with the three custom action hosts, `ctest -L minimum` and the install round trips of [tests/smoke/roundtrip-all.ps1](../tests/smoke/roundtrip-all.ps1) `-Level minimum`; `linux-rust` on x64 and `macos-universal` (with kompou-gui) on Apple silicon with `ctest -L minimum`; the static Linux x64 program built in Alpine; the cross test of the three; the release files of x64 Windows, macOS and x64 Linux, and the [end-to-end test](#the-end-to-end-test) with them |
-| `full` | Windows x64, x86 and ARM64 with every test, every install round trip and the release zips; the ARM64 zip on Arm64 Windows; a build without the macOS targets; the [lifecycle tests](#lifecycle-tests); the installer dialogs clicked through ([tests/smoke/uiwalk-all.ps1](../tests/smoke/uiwalk-all.ps1)) and compared with `kompou preview`; `linux-rust` on x64 and Arm64 with kompou-gui, `linux-gnome`, `macos-universal`, `macos-gnome`, each with the code page corrections against Microsoft's tables; the static Linux programs (x64, Arm64) built in Alpine; the porting layer's PE, SDDL and font code against Windows; [macos-pkg.yml](../.github/workflows/macos-pkg.yml) without its signing jobs (its large package test can be left out: input `large-packages`, then no release accepts the run); the cross test of all of them; the end-to-end test (its level `minimum` for now) |
+| `minimum` | Windows x64 with the three custom action hosts, `ctest -L minimum` and the install round trips of [tests/smoke/roundtrip-all.ps1](../tests/smoke/roundtrip-all.ps1) `-Level minimum`; `linux-rust` on x64 and `macos-rust` on Apple silicon with `ctest -L minimum`; the cross test of the three |
+| `full` | Windows x64, x86 and ARM64 with every test, every install round trip and the release zips; the ARM64 zip on Arm64 Windows; a build without the macOS targets; the [lifecycle tests](#lifecycle-tests); the installer dialogs clicked through ([tests/smoke/uiwalk-all.ps1](../tests/smoke/uiwalk-all.ps1)) and compared with `kompou preview`; `linux-rust` on x64 and Arm64 with kompou-gui, `linux-gnome`, `macos-universal`, `macos-gnome`, each with the code page corrections against Microsoft's tables; the static Linux programs built in Alpine; the porting layer's PE, SDDL and font code against Windows; [macos-pkg.yml](../.github/workflows/macos-pkg.yml) without its signing jobs (its large package test can be left out: input `large-packages`, then no release accepts the run); the cross test of all of them |
 
 The custom action hosts of the macOS and Linux builds come from
 [cahosts.yml](../.github/workflows/cahosts.yml), built at the same time on Windows: those jobs build
@@ -206,24 +206,22 @@ packages will differ.
 ### The end-to-end test
 
 The cross test reads what each kompou writes. The end-to-end test,
-[.github/workflows/e2e.yml](../.github/workflows/e2e.yml), follows a user instead: an *author* installs
-Kompou the way [install.md](install.md) says, builds installers with it and gives them to a *third party*, who has no
-Kompou and installs and removes them.
+[.github/workflows/e2e-producer-consumer.yml](../.github/workflows/e2e-producer-consumer.yml), checks a published
+release the way its users meet it: a *producer* (an author) installs Kompou as [install.md](install.md) says, builds
+installers with it and gives them to a *consumer* (a third party), who has no Kompou and installs and removes them.
+Nothing is built: kompou is the one of the GitHub release, installed by the install scripts of main. It is started by
+hand (`gh workflow run e2e-producer-consumer.yml`, the latest release; `-f version=x.y.z` for another;
+`-f macos=false` leaves the macOS jobs out).
 
 | Job | What it does |
 | --- | ------------ |
-| author | installs kompou with `install.sh` (`curl … \| sh`) or `install.ps1` (`irm … \| iex`), then builds the installers of [tests/e2e/packages.json](../tests/e2e/packages.json) with it ([tests/e2e/author.py](../tests/e2e/author.py)): no build of kompou and no `npm ci`, so kompou compiles the definitions with the esbuild it came with. Authors: `windows-x64`, `macos-arm64`, `linux-x64` |
+| author | installs kompou with `curl -fsSL …/install.sh \| sh` or `irm …/install.ps1 \| iex`, then builds the installers of [tests/e2e/packages.json](../tests/e2e/packages.json) with it ([tests/e2e/author.py](../tests/e2e/author.py)): no `npm ci`, so kompou compiles the definitions with the esbuild it came with. Fails when kompou is not signed as a release is (Windows: Authenticode; macOS: Developer ID and notarized). Authors: `windows-x64`, `macos-arm64`, `linux-x64` |
 | windows | a Windows runner with no kompou and no Node.js installs, checks and removes one author's `.msi` files with msiexec ([tests/e2e/windows.ps1](../tests/e2e/windows.ps1): `roundtrip-all.ps1 -Level minimum`) |
 | macos | a macOS runner with no kompou installs, checks and removes every author's `.pkg` and `.dmg` files with Apple's installer ([tests/e2e/macos.py](../tests/e2e/macos.py): `install-check.sh`, `uninstall-check.sh`, `dmg-check.sh` of [tests/macos/ci](../tests/macos/ci)); authors whose packages are the same bytes are installed once |
 | report | the authors by the third parties ([tests/e2e/report.py](../tests/e2e/report.py)), in the summary of the run and in the artifact `e2e-report` |
 
-test.yml calls it at both of its levels with the source `run`: the install scripts of the checkout take kompou from
-the files test.yml made in the form of a release (the artifacts `windows-release`, `macos-release`,
-`linux-release-x64`: the x64 zip, the universal `.dmg` signed ad hoc, the static Linux x64 package), which
-[tests/e2e/mirror.py](../tests/e2e/mirror.py) serves on the runner in the layout of the GitHub releases
-(`KOMPOU_RELEASES_URL`). The definitions are those of the same commit. A draft release before it is published,
-the published releases with the public install scripts, more authors and third parties, the lifecycle tests without
-kompou and the state of the machine before and after are not part of it yet.
+The scripts of `tests/e2e` are those of the commit the workflow runs on; the definitions and the checks the third
+parties run are those of the tag `v<version>`, the ones the release was made with.
 
 ### Running the tests on your machine
 
@@ -369,7 +367,7 @@ scripts that run on your machine write the same files under `.out/` as the jobs 
 
 | Runner | Steps | Output |
 | ------ | ----- | ------ |
-| [.github/workflows/test.yml](../.github/workflows/test.yml), level `minimum` or `full` ([The test workflow](#the-test-workflow)) | `minimum`: 3, 6 (`ctest -L minimum`) and the install round trips; `full`: 1–7, the ARM64 checks, the install round trips, the [lifecycle tests](#lifecycle-tests) and dialog screenshots; at both levels the macOS and Linux builds and the [cross test](#the-cross-test) | artifacts: the producers of the cross test, the matrix; the release files, not published: the zips with `SHA256SUMS-windows.txt` (`windows-release`: x64 at `minimum`, all three at `full`), the universal `.dmg` signed ad hoc with `SHA256SUMS-macos.txt` (`macos-release`), the static Linux packages with `SHA256SUMS-linux.txt` (`linux-release-<arch>`: x64 at `minimum`); the [end-to-end test](#the-end-to-end-test)'s installers and `e2e-report` |
+| [.github/workflows/test.yml](../.github/workflows/test.yml), level `minimum` or `full` ([The test workflow](#the-test-workflow)) | `minimum`: 3, 6 (`ctest -L minimum`) and the install round trips; `full`: 1–7, the ARM64 checks, the install round trips, the [lifecycle tests](#lifecycle-tests) and dialog screenshots; at both levels the macOS and Linux builds and the [cross test](#the-cross-test) | artifacts: the producers of the cross test, the matrix; at `full` also the three zips with `SHA256SUMS-windows.txt` (`windows-release`, not published) |
 | [scripts/test.sh](../scripts/test.sh), [scripts\test.bat](../scripts/test.bat) | the same jobs on this machine ([Running the tests on your machine](#running-the-tests-on-your-machine)) | `.out/cross/`, `.out/test/` |
 | [scripts/build-release.bat](../scripts/build-release.bat) `[--skip-tests] [--minimum-tests]` | 1–7, as far as the PC allows (see [Build environments](#build-environments)) | `.out\release\` |
 | [scripts/workflow-windows.bat](../scripts/workflow-windows.bat), `workflow-macos.sh`, `workflow-linux.sh` | the same builds, signed with your own certificate ([Local signed releases](#local-signed-releases)) | `.out\release\`, `.out/porting/` |

@@ -1,4 +1,4 @@
-"""The report of the end-to-end test (.github/workflows/e2e.yml): the authors by the third parties, from the
+"""The report of the end-to-end test (.github/workflows/e2e-producer-consumer.yml): the authors by the third parties, from the
 authors' meta.json and the third parties' result files.
 
   python3 tests/e2e/report.py --authors <folder of installers-<author>/> --results <folder of e2e-*.json>
@@ -22,6 +22,7 @@ def main():
     parser.add_argument("--results", required=True)
     parser.add_argument("--expect", required=True)
     parser.add_argument("--out", required=True)
+    parser.add_argument("--title", default="End-to-end test")
     args = parser.parse_args()
     expect = json.loads(args.expect)
 
@@ -35,7 +36,7 @@ def main():
         results[(r["thirdParty"], r["runner"], r["author"])] = r
 
     columns = [("windows", r) for r in expect.get("windows", [])] + [("macos", r) for r in expect.get("macos", [])]
-    lines = ["# End-to-end test", "",
+    lines = [f"# {args.title}", "",
              "Authors (rows) build installers with the kompou that install.sh / install.ps1 installed; third parties "
              "(columns) install and remove them without kompou.", "",
              "| author | kompou | signature | built | " + " | ".join(f"{os} `{r}`" for os, r in columns) + " |",

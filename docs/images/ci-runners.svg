@@ -87,8 +87,8 @@
   <rect class="x" x="24" y="326" width="5" height="76" rx="2" fill="#6b4fa3"/>
   <text class="bb" x="36" y="345">macos-latest</text>
   <text class="s" x="36" y="360">Apple silicon</text>
-  <text class="s" x="220" y="345">porting: macos-universal</text>
-  <text class="s" x="220" y="360">(full: macos-x64 under Rosetta),</text>
+  <text class="s" x="220" y="345">porting: macos-rust; full: macos-universal</text>
+  <text class="s" x="220" y="360">(and macos-x64 under Rosetta),</text>
   <text class="s" x="220" y="375">macos-gnome</text>
   <text class="s" x="220" y="390">check macos-arm64</text>
   <text class="s" x="528" y="345">macos: macos-universal, Developer ID,</text>

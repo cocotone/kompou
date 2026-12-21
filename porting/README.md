@@ -117,10 +117,9 @@ Linux の rust では <dir>/bin/kompou-gui とデスクトップファイル、�
 arm64 と x86_64 のユニバーサルの `macos-universal` も）、ビルドツリーは build/<プリセット>/ です。入口は自分の OS
 でしか configure できません（linux/ を macOS で configure すると止まる）。CI は .github/workflows/test.yml で、
 手動で起動します（`gh workflow run test.yml --ref <branch>`。レベルは `-f level=minimum`（既定）か `full`、macOS の
-ジョブを外すときは `-f macos=false`。docs/build.md の「Tests」）。minimum では linux-rust（x64）と macos-universal
-（kompou-gui つき。e2e.yml の install.sh が取る .dmg を作るため）をビルドして `ctest -L minimum` を回し、Linux の
-配布物になる musl での静的リンクも x64 だけ作ります（tests/minimum-tests.txt）。full で回すのは、4 つの組み合わせ
-（macOS の rust はユニバーサル、Linux の rust は x64 と arm64）の全テストと、musl での静的リンク（x64 と arm64。
+ジョブを外すときは `-f macos=false`。docs/build.md の「Tests」）。minimum では linux-rust（x64）と macos-rust を
+ビルドして `ctest -L minimum` を回します（tests/minimum-tests.txt）。full で回すのは、4 つの組み合わせ（macOS の rust は
+ユニバーサル、Linux の rust は x64 と arm64）の全テストと、Linux の配布物になる musl での静的リンク（x64 と arm64。
 Alpine の中でビルド・テストして配布物を作るのは linux/common/build-static.sh、それを Alpine の外のランナーの Ubuntu
 で展開して動かすのは linux/common/check-static.sh。.msi のほか、macOS の .pkg と .dmg もビルドする）です。
 macOS と Linux のジョブは、CA ホストを待たずにビルドを始め、.github/workflows/cahosts.yml が Windows で作った CA ホストが
