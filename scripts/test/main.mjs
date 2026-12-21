@@ -52,10 +52,12 @@ options:
   --install-tests      Windows: also install and uninstall packages on this PC (build: the round trips of
                        tests/smoke/roundtrip-all.ps1; check: some packages of each producer)
   --strict             a definition skipped for want of the sample programs or the CA hosts is a failure (on in CI)
+  --cahost-dir <dir>   the CA hosts to embed (kompou-cahost-x64.dll, -x86.dll, -arm64.dll). macOS and Linux: default
+                       .secrets/cahost when it has them (\`sh scripts/workflow-macos.sh --fetch-cahosts\` downloads them).
+                       Windows: build links kompou and kompou-gui again with them after the tests (default: the ones it
+                       built), so that its packages embed the same CA hosts as those of macOS and Linux
 macOS and Linux:
   --preset <preset>    the porting preset (default: ${defaultPreset("macos", "minimum")} / ${defaultPreset("linux", "minimum")}; full: ${defaultPreset("macos", "full")} / ${defaultPreset("linux", "full")})
-  --cahost-dir <dir>   the CA hosts to embed (kompou-cahost-x64.dll, -x86.dll, -arm64.dll; default .secrets/cahost when it
-                       has them: \`sh scripts/workflow-macos.sh --fetch-cahosts\` downloads them)
   --no-gui             build kompou without kompou-gui (the default of the minimum level)
   --gui                build kompou-gui too (the default of the full level)
   --no-tests           build: configure and build only, no tests (test.yml builds this way while the CA hosts are
@@ -85,7 +87,7 @@ async function main() {
       case "--install-tests": if (OS !== "windows") fail("--install-tests is for Windows"); opts.installTests = true; break;
       case "--strict": opts.strict = true; break;
       case "--preset": if (OS === "windows") fail("--preset is for macOS and Linux"); opts.preset = value(i++, a); break;
-      case "--cahost-dir": if (OS === "windows") fail("--cahost-dir is for macOS and Linux"); opts.cahostDir = resolve(value(i++, a)); break;
+      case "--cahost-dir": opts.cahostDir = resolve(value(i++, a)); break;
       case "--no-gui": opts.gui = false; break;
       case "--gui": opts.gui = true; break;
       case "--no-tests": if (OS === "windows") fail("--no-tests is for macOS and Linux"); opts.tests = false; break;

@@ -10,7 +10,7 @@ rem   report    the matrix of every check-*.json of .out\cross\, producers by co
 rem   fetch     the producers of a run of test.yml (macOS, Linux) into .out\cross\ (gh)
 rem
 rem   scripts\test.bat [<command>...] [--level minimum|full] [--cross-dir <dir>] [--name <name>] [--kompou <file>]
-rem                    [--sample-bin <dir>] [--install-tests] [--strict] [--run <id>]
+rem                    [--sample-bin <dir>] [--cahost-dir <dir>] [--install-tests] [--strict] [--run <id>]
 rem   scripts\test.bat --help
 rem
 rem Without a command: build, produce, check. --install-tests installs and uninstalls test packages on this PC.

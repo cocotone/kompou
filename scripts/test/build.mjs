@@ -7,6 +7,9 @@
 //   full     scripts\build-release.bat --no-package (x64, x86 and ARM64 with every CA host, all the tests of x64 and
 //            x86), then the zips of tools\package-release.ps1 in .out\test\release and their SHA256SUMS-windows.txt;
 //            --install-tests: tests/smoke/roundtrip-all.ps1 -Level full
+//   --cahost-dir: after the tests, kompou and kompou-gui of each architecture are linked again with those three CA
+//            hosts (before the zips), so that the cross test compares packages that embed the same CA host bytes as
+//            the macOS and Linux producers (two MSVC builds of a CA host are not the same bytes)
 // macOS, Linux
 //   porting/build.sh <preset> (default macos-rust / linux-rust for minimum, macos-universal / linux-rust for full),
 //   with the CA hosts of --cahost-dir or .secrets/cahost, ctest -L minimum (minimum) or every test (full); full also
@@ -59,12 +62,15 @@ function canBuildArm64() {
 async function windows(ctx) {
   const { log, opts } = ctx;
   for (const tool of ["cmake", "ctest", "node"]) if (!which(tool)) fail(`${tool} is not on PATH`);
+  const missing = opts.cahostDir ? CAHOSTS.filter((f) => !exists(join(opts.cahostDir, f))) : [];
+  if (missing.length) fail(`${missing.join(", ")} not in ${opts.cahostDir}`);
   if (!exists(join(ctx.repo, "node_modules", "esbuild", "package.json"))) await cmd(ctx, "npm ci");
 
   if (opts.level === "full") {
     const r = await cmd(ctx, `scripts\\build-release.bat --no-package`);
     const archs = /build-release: built ([a-z0-9,]+)/.exec(r.out)?.[1] ?? fail("build-release.bat did not say what it built");
     log.line(`built: ${archs}`);
+    await embedCahosts(ctx, archs.split(","));
     // The zips as the release makes them (nothing is published): their layout, esbuild.exe of each CPU, the licenses,
     // the SBOM, and SHA256SUMS-windows.txt in ASCII with LF line ends (shasum -c on macOS takes a CR as part of the
     // name).
@@ -90,11 +96,26 @@ async function windows(ctx) {
     await ctx.run("cmake", ["--preset", "x64-all-hosts", ...(arm64 ? [] : ["-DKOMPOU_CAHOST_ARM64="])]);
     await ctx.run("cmake", ["--build", "--preset", "x64-all-hosts-release"]);
     await ctx.run("ctest", ["--preset", "x64-all-hosts-release", "-L", "minimum"]);
+    await embedCahosts(ctx, ["x64"]);
   }
 
   if (opts.installTests) {
     await ps1(ctx, "tests\\smoke\\roundtrip-all.ps1", ["-Level", opts.level, "-Out", "build\\x64\\tests\\out",
       "-LogDir", relative(ctx.repo, join(ctx.work, "install-logs"))]);
+  }
+}
+
+// With --cahost-dir: kompou and kompou-gui of build\<arch> (an *-all-hosts tree) linked again with the CA hosts of
+// that folder, for all three CPUs. Only what embeds them is built again.
+async function embedCahosts(ctx, archs) {
+  const dir = ctx.opts.cahostDir;
+  if (!dir) return;
+  const defines = ["x64", "x86", "arm64"].map((a) => `-DKOMPOU_CAHOST_${a.toUpperCase()}=${join(dir, `kompou-cahost-${a}.dll`)}`);
+  for (const arch of archs) {
+    const tree = join("build", arch);
+    ctx.log.line(`CA hosts of ${relative(ctx.repo, dir) || dir} embedded in ${tree}`);
+    await ctx.run("cmake", ["-S", ".", "-B", tree, ...defines]);
+    await ctx.run("cmake", ["--build", tree, "--config", "Release", "--target", "kompou", "kompou-gui"]);
   }
 }
 

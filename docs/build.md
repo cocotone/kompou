@@ -162,7 +162,9 @@ The build scripts take the level: `scripts\build-release.bat --minimum-tests`,
 
 The custom action hosts of the macOS and Linux builds come from
 [cahosts.yml](../.github/workflows/cahosts.yml), built at the same time on Windows: those jobs build
-without them first, and embed them when they arrive. A release with the tests `smoke` (the default of
+without them first, and embed them when they arrive. The Windows job links kompou and kompou-gui again with them
+after its tests (`--cahost-dir`), because two MSVC builds of a host are not the same bytes: every producer of the
+cross test then embeds the same hosts. A release with the tests `smoke` (the default of
 the release workflows) needs a passed run of test.yml at the level `full` on its commit; the macOS release needs
 it with the macOS jobs ([releasing.md](releasing.md#the-workflows)). At both levels the Windows job also checks
 that the release workflows read the version of `CMakeLists.txt` as CMake does
@@ -222,6 +224,9 @@ $ sh scripts/test.sh --help                           every command and option
   `.secrets/cahost/` (`sh scripts/workflow-macos.sh --fetch-cahosts` downloads them). The definitions that install
   the sample programs need those of a Windows producer in `.out/cross/` (or `--sample-bin`). Without them, those
   definitions are skipped; `--strict` (on in CI) makes a skipped definition a failure.
+- On Windows, `--cahost-dir` links kompou and kompou-gui again with those hosts after the tests (test.yml passes
+  the ones of cahosts.yml): without it, the packages of this PC differ from those of macOS and Linux in the bytes of
+  the hosts (the `Binary` table).
 - `--install-tests` installs and removes packages on this PC: use a throwaway machine (Windows Sandbox,
   [Clean environments](#clean-environments)) or accept the changes.
 - A cross test between your own machines: run `produce` on each, put their `.out/cross/<name>/` folders together,

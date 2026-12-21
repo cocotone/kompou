@@ -6,8 +6,13 @@
 # <kind>: tables (what kompou lowered the definition to), dump (a package read back by `kompou dump --all`).
 # <label>: the comparison (linux-rust, linux-gnome, macos-universal, macos-gnome; <preset>-reads-windows: Windows'
 # packages read there; windows-reads-<preset>: msi.dll on that entry's packages); without it, every comparison.
-# <path>: the JSON path of the difference, e.g. tables\.File\.rows\[0\]\.FileSize; (build) for a definition that
-# builds on Windows and may not build there.
+# <path>: the JSON path of the difference, e.g. tables\.File\.rows\[0\]\.FileSize; \(build\) (a regex too) for a
+# definition that builds on Windows and may not build there.
 #
 # Keep it empty when it can be: a line here is a way porting differs from Windows. compare.mjs notes the lines that
 # no longer match anything.
+
+# tests/integration/keys-product.ts asks for LZX (media.compression), which porting does not write: only MSZIP and
+# none (porting/common/*/src/Cabinet.cpp, KOMPOU4004).
+tables keys-product \(build\)   # LZX is Windows only
+dump keys-product \(build\)     # LZX is Windows only

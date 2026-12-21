@@ -32,7 +32,8 @@ run-name: Test (${{ inputs.level }}${{ !inputs.macos && ', without macOS' || '' 
 # release; release-windows.yml and release-linux.yml also accept "Test (full, without macOS)" (input macos off).
 #
 # The CA hosts the macOS and Linux builds embed come from cahosts.yml, built at the same time on Windows: those jobs
-# build without them first and wait for them only before they embed them (.github/actions/wait-artifact). All checkouts
+# build without them first and wait for them only before they embed them (.github/actions/wait-artifact). The Windows
+# build embeds them too, after its tests, so that every producer's packages have the same CA host bytes. All checkouts
 # use LF line ends, so that the payloads (text files) are the same bytes on every OS.
 
 on:
@@ -140,11 +141,20 @@ jobs:
           if (-not $msi) { throw "MsiVal2*.msi (darice.cub) not found in the Windows SDK; ICE validation tests need it" }
           $msi | ForEach-Object { Write-Host $_.FullName }
 
+      # The CA hosts of cahosts.yml, which the macOS and Linux producers embed: two MSVC builds of them are not the same
+      # bytes, so kompou and kompou-gui are linked again with these after the tests (and before the zips), and every
+      # producer's packages embed the same CA hosts.
+      - uses: ./.github/actions/wait-artifact
+        with:
+          name: cahost
+          path: cahost
+          job: "cahosts / CA hosts and tables"
+
       # minimum: x64 with the three CA hosts, ctest -L minimum; full: build-release.bat (x64, x86, ARM64, all the tests
       # of x64 and x86) and the zips. Then the install round trips (the runner is elevated).
       - name: Build and test
         shell: cmd
-        run: scripts\test.bat build --level ${{ inputs.level }} --install-tests
+        run: scripts\test.bat build --level ${{ inputs.level }} --cahost-dir cahost --install-tests
 
       # The reader of the version that the release workflows use (release-prepare), against the version CMake read
       # when it configured build\x64.
