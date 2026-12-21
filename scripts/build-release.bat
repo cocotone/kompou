@@ -9,7 +9,7 @@ rem
 rem   scripts\build-release.bat [--skip-tests] [--minimum-tests] [--install-tests] [--no-package]
 rem
 rem --minimum-tests runs only the minimum tests (ctest -L minimum; tests\minimum-tests.txt) of each
-rem architecture instead of all of them (the release workflow with tests: minimum).
+rem architecture instead of all of them (release-windows.yml with tests: minimum).
 rem --no-package stops before tools\package-release.ps1 and prints "build-release: built <archs>"
 rem (scripts\workflow-windows.bat signs the programs, then packages them).
 rem Steps: npm ci (when node_modules is missing), type checks, the x86 and ARM64 CA hosts, kompou and
@@ -17,16 +17,16 @@ rem kompou-gui for x64, x86 and ARM64 (each with the three CA hosts embedded), t
 rem this PC can run, then tools\package-release.ps1 -Arch x64,x86,arm64.
 rem --install-tests also runs tests\security\tamper.ps1 after the tests: it installs and uninstalls
 rem the per-user platform test packages with msiexec (x64 and x86, and ARM64 on an Arm64 PC) with a
-rem forged CustomActionData. It is off by default because it installs on this PC; CI and the release
-rem workflow always run it. Its logs go to .out\install-tests\.
+rem forged CustomActionData. It is off by default because it installs on this PC; test.yml always runs it, and
+rem release-windows.yml with tests minimum or full. Its logs go to .out\install-tests\.
 rem Needs Visual Studio 2022 or later (C++ desktop workload), CMake 3.25 or later, Node.js, and for
 rem the tests the Windows SDK (its MsiVal2 package, for ICE validation).
 rem
 rem On an x64 PC, everything ARM64 needs the MSVC ARM64 build tools. When vswhere does not find
 rem them, ARM64 is skipped with a warning: no win-arm64 zip, and the x64 and x86 kompou.exe embed the
-rem x64 and x86 hosts only, unlike the release workflow, so they cannot build ARM64 packages with
+rem x64 and x86 hosts only, unlike release-windows.yml, so they cannot build ARM64 packages with
 rem script custom actions. With the tools, the ARM64 kompou.exe is built but its tests are not run
-rem (they need an Arm64 PC; the release workflow runs them on an Arm64 runner).
+rem (they need an Arm64 PC; release-windows.yml runs them on an Arm64 runner).
 rem On an ARM64 PC, ARM64 is the native target, and x86 and x64 need the MSVC x64/x86 build tools.
 rem The tests of all three run there (x64 and x86 under emulation), and the zips get the x64 and x86
 rem esbuild.exe (npm ci installs only the ARM64 one there; tools\resolve-esbuild.bat downloads them).

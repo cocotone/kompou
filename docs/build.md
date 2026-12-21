@@ -41,8 +41,8 @@ Windows runner (below). The other cells follow from how Windows runs programs fo
 | Arm64 PC, Visual Studio with the MSVC x64/x86 build tools: `scripts/build-release.bat` | built natively, embedded | x64, x86, arm64 | all three (x64 and x86 under emulation) |
 | 32-bit Windows | | not supported: Visual Studio 2022 runs on 64-bit Windows only | |
 
-The release workflow publishes only when both the `windows-latest` job and the `windows-11-arm` job
-pass. GitHub provides Arm64 Windows runners to public repositories; a private repository needs
+release-windows.yml uploads the zips only when both the `windows-latest` job and the `windows-11-arm`
+job pass. GitHub provides Arm64 Windows runners to public repositories; a private repository needs
 Arm64 larger runners for the `windows-arm64` jobs.
 
 ## Build trees and presets
@@ -75,8 +75,9 @@ in this order:
   It then checks the scripts and the demo programs in `extras\` of the zip, installs and uninstalls
   `platform-arm64.msi` with [tests/smoke/roundtrip.ps1](../tests/smoke/roundtrip.ps1), and runs
   [tests/security/tamper.ps1](../tests/security/tamper.ps1) on it.
-- `tamper.ps1` installs packages with a forged CustomActionData, so it is not a ctest test. CI and
-  the release workflow run it for the x64, x86 and ARM64 hosts; `scripts/build-release.bat --install-tests`
+- `tamper.ps1` installs packages with a forged CustomActionData, so it is not a ctest test. test.yml runs it
+  for the x64, x86 and ARM64 hosts, and release-windows.yml for the ARM64 host always and for x64 and x86
+  with the tests `minimum` or `full`; `scripts/build-release.bat --install-tests`
   runs it locally (x64 and x86, and ARM64 on an Arm64 PC).
 - The x86 tests run the 32-bit `kompou.exe` under WOW64. They catch code that behaves differently in
   a 32-bit process. For example, `kompou inspect` reads the 64-bit Program Files and System32

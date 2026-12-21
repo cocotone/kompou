@@ -1,6 +1,6 @@
 # Changes the Kompou version: project(VERSION) in CMakeLists.txt, the one place it is set.
 # Everything else (KOMPOU_VERSION in the code, the CA host's version resource, the release zip names,
-# the version the release workflow checks) is derived from it.
+# the version the release workflows check) is derived from it.
 #
 #   powershell -File tools\bump-version.ps1                         show the current version
 #   powershell -File tools\bump-version.ps1 major|minor|patch|x.y.z [--dry-run]
@@ -9,8 +9,8 @@
 # major, minor and patch raise that part and reset the parts after it (0.1.3 minor -> 0.2.0).
 # x.y.z sets the version directly. The new version must be higher than the current one, each part
 # at most 65535 (a part of a Windows FILEVERSION), and the tag v<version> must not exist locally.
-# --dry-run prints the change without writing it. Nothing is committed or tagged: the release
-# workflow creates the tag v<version> when it publishes.
+# --dry-run prints the change without writing it. Nothing is committed or tagged: the tag
+# v<version> is made when the release workflows publish the release.
 # Runs on Windows PowerShell 5.1 and PowerShell 7.
 $ErrorActionPreference = "Stop"
 Set-Location (Split-Path -Parent $PSScriptRoot)
