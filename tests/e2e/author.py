@@ -59,6 +59,13 @@ def os_name():
     return {"Windows": "windows", "Darwin": "macos", "Linux": "linux"}.get(platform.system(), platform.system().lower())
 
 
+# An error for one cell of the report: one line of at most 200 characters. Windows PowerShell names the error first,
+# then where it was; codesign and spctl name the path first, then the reason: keep_end keeps the end.
+def one_line(text, keep_end=False):
+    text = " ".join(text.split())
+    return text[-200:] if keep_end else text[:200]
+
+
 # (what it is, whether it is the release's)
 def signature(kompou):
     system = os_name()
@@ -69,17 +76,17 @@ def signature(kompou):
         code, out = run(["powershell", "-NoProfile", "-Command",
                          f"$s = Get-AuthenticodeSignature -LiteralPath '{kompou}'; \"$($s.Status) $($s.SignerCertificate.Subject)\""],
                         env=env)
-        text = out.strip() if code == 0 else f"unknown ({' '.join(out.split())[:200]})"
+        text = out.strip() if code == 0 else f"unknown ({one_line(out)})"
         return text, text.startswith("Valid ")
     if system == "macos":
         code, out = run(["codesign", "-dv", "--verbose=2", str(kompou)])
         authority = [l.split("=", 1)[1] for l in out.splitlines() if l.startswith("Authority=")]
-        text = authority[0] if authority else "ad hoc" if "Signature=adhoc" in out else f"unknown ({out.strip()[-200:]})"
+        text = authority[0] if authority else "ad hoc" if "Signature=adhoc" in out else f"unknown ({one_line(out, keep_end=True)})"
         ok = text.startswith("Developer ID Application:")
         app = kompou.parent.parent / "kompou-gui.app"
         code, out = run(["spctl", "--assess", "--type", "execute", "--verbose=2", str(app)])
         notarized = code == 0 and "Notarized Developer ID" in out
-        text += "; kompou-gui.app " + ("notarized" if notarized else f"not accepted as notarized ({out.strip()[-200:]})")
+        text += "; kompou-gui.app " + ("notarized" if notarized else f"not accepted as notarized ({one_line(out, keep_end=True)})")
         return text, ok and notarized
     return "none (the Linux packages are signed with GPG, not the program)", True
 

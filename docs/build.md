@@ -226,7 +226,9 @@ parties run are those of the tag `v<version>`, the ones the release was made wit
 The report shows the signer that each author's check found: the subject of the Authenticode certificate on Windows,
 the `Developer ID Application` name with the Team ID on macOS. The log of the author job shows it too. Anyone who
 downloads the release can read the same thing in the signature of the program, so it is not kept out of the logs.
-When the Windows check fails, the report gives its error, joined into one line and cut at 200 characters.
+When a check fails, the report gives its error on one line of at most 200 characters: the start of the error of
+Windows PowerShell, which names the error before where it was, and the end of the errors of `codesign` and `spctl`,
+which give the path before the reason.
 
 `author.py` starts Windows PowerShell (`powershell`) without `PSModulePath`. The author job runs under `pwsh`, and
 `PSModulePath` there names the modules of PowerShell 7, which Windows PowerShell cannot load: `Get-AuthenticodeSignature`
