@@ -756,25 +756,25 @@ struct Generator {
                 std::string bundleId = dirs.add(folderId, name, base + "Bundle");
                 // Files of the bundle with attributes of their own each come from an importDirectory of their own.
                 std::vector<std::pair<std::string, std::vector<std::string>>> attributed;
-                for (const auto& [file, attrs] : members(member(artifact, "attributes")))
-                    attributed.emplace_back(file, strings(attrs));
+                for (const auto& [bundleFile, attrs] : members(member(artifact, "attributes")))
+                    attributed.emplace_back(bundleFile, strings(attrs));
                 std::string var = pascal(t);
                 var[0] = char(std::tolower(static_cast<unsigned char>(var[0])));
                 std::string exclude;
-                for (const auto& [file, attrs] : attributed) exclude += (exclude.empty() ? "" : ", ") + tsString(file);
+                for (const auto& [bundleFile, attrs] : attributed) exclude += (exclude.empty() ? "" : ", ") + tsString(bundleFile);
                 sections += "const " + var + " = importDirectory(" + constName + ", { directory: " + tsString(bundleId) +
                             ", feature: " + tsString(feature) + ", prefix: " + tsString(base) +
                             (exclude.empty() ? "" : ", exclude: [" + exclude + "]") + " });\n";
                 spreadDirs += "    ..." + var + ".directories,\n";
                 spreadComponents += "    ..." + keyPaths(bundleId, var + ".components") + ",\n";
                 int n = 0;
-                for (const auto& [file, attrs] : attributed) {
+                for (const auto& [bundleFile, attrs] : attributed) {
                     std::string v = var + "File" + std::to_string(++n), flags;
                     for (const auto& a : attrs) flags += (flags.empty() ? "" : ", ") + a + ": true";
-                    sections += "// " + file + pick(", if the bundle has it: ", "（バンドルにあれば）: ") + join(attrs, ", ") + "\n";
+                    sections += "// " + bundleFile + pick(", if the bundle has it: ", "（バンドルにあれば）: ") + join(attrs, ", ") + "\n";
                     sections += "const " + v + " = importDirectory(" + constName + ", { directory: " + tsString(bundleId) +
                                 ", feature: " + tsString(feature) + ", prefix: " + tsString(base + "File" + std::to_string(n)) +
-                                ", include: [" + tsString(file) + "], file: { " + flags + " } });\n";
+                                ", include: [" + tsString(bundleFile) + "], file: { " + flags + " } });\n";
                     spreadDirs += "    ..." + v + ".directories,\n";
                     spreadComponents += "    ..." + keyPaths(bundleId, v + ".components") + ",\n";
                 }
