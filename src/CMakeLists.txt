@@ -21,6 +21,7 @@ add_library(kompou_lib STATIC
     msi/Preview.cpp
     msi/UiStrings.cpp
     msi/Dump.cpp
+    msi/PeMeaning.cpp
     msi/Validate.cpp
     msi/IceHints.cpp
     msi/Build.cpp

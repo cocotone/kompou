@@ -59,7 +59,9 @@ so a stop there (a red box) leaves an earlier installation as it was.
 - **Download and check (5, 6).** The package and the checksum file of the same release go to a
   temporary folder. A package missing from the release stops the script with "is there a … package
   in release v<version>?" ([releasing.md](releasing.md#making-a-release) says when each package
-  appears). The SHA-256 must match the package's line in the checksum file.
+  appears). The SHA-256 must match the package's line in the checksum file: `SHA256SUMS-windows.txt`,
+  `SHA256SUMS-macos.txt` or `SHA256SUMS-linux.txt` (install.ps1 reads `SHA256SUMS.txt` for releases
+  1.3.0 and earlier, which have that name).
 - **Unpack and swap (7, 8).** The package is unpacked into a staging folder next to the install
   folder, on the same disk (on macOS the disk image is mounted read-only without a Finder window, its
   folder is copied out with `ditto`, and it is unmounted: nothing to do by hand), so that moving it into place is a rename. The old folder moves into the

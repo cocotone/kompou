@@ -1,6 +1,6 @@
 """The culture table of the Win32 compatibility layer: what LocaleNameToLCID, LCIDToLocaleName and GetLocaleInfoEx
 answer on Windows for the questions src/ir/Localization.cpp asks. Windows
-only; the porting workflow (.github/workflows/porting.yml, job windows-tables) runs it and compares the result with
+only; .github/workflows/cahosts.yml (called by test.yml and the release workflows) runs it and compares the result with
 porting/common/data/lcid.tsv.
 
     python -I gen-lcid.py <out.tsv>

@@ -7,16 +7,23 @@
 #         their -debug variants (not macos-universal). The build tree is build/<preset>.
 #
 # options:
-#   --cahost-dir <dir>  embed the custom action hosts found there (kompou-cahost-x64.dll, -x86.dll, -arm64.dll; from the
-#                       artifact windows-tables of porting.yml, cahost-out/). Without them, definitions with script
-#                       custom actions or native actions cannot be built (KOMPOU1300).
+#   --cahost-dir <dir>  embed the custom action hosts found there (kompou-cahost-x64.dll, -x86.dll, -arm64.dll; the
+#                       artifact cahost of cahosts.yml, which `sh scripts/workflow-macos.sh --fetch-cahosts` downloads to
+#                       .secrets/cahost). Without them, definitions with script custom actions or native actions cannot
+#                       be built (KOMPOU1300).
 #   --skip-tests        do not run ctest
+#   --minimum-tests     run only the minimum tests (ctest -L minimum; tests/minimum-tests.txt)
 #   --no-gui            build kompou alone, without kompou-gui
 #   --package           then make the package in .out/porting/ (porting/common/tools/package.mjs)
 #   --incomplete        package even without the three CA hosts and the tables of porting/common/data (the name gets
 #                       -incomplete; for a look at the layout)
 #   --sign <identity>   macOS: sign the package with this identity (default "-": ad hoc)
 #   --deb               Linux: also make the .deb (implies --package; dpkg-dev is needed for dpkg-shlibdeps)
+#   --strict            configure with KOMPOU_PORTING_STRICT (as CI: a changed replacement source, a missing bsdtar or
+#                       table is an error)
+#
+# The environment variable KOMPOU_GNOME_DEPS_PREFIX, when set, is passed to the gnome presets (a prefix of their
+# dependencies built before: CI keeps it in its cache).
 #
 # Runs `npm ci` when node_modules has no esbuild (Node.js is needed for the tests of .ts definitions and the package).
 # The gnome presets need meson, ninja and pkg-config: when they are not on PATH, they are installed with pip into
@@ -42,20 +49,24 @@ esac
 preset=""
 cahost_dir=""
 tests=1
+ctest_label=""
 gui=1
 package=0
 incomplete=0
 identity="-"
 deb=0
+strict=0
 while [ $# -gt 0 ]; do
     case "$1" in
         --cahost-dir) [ $# -ge 2 ] || fail "--cahost-dir needs a folder"; cahost_dir=$2; shift ;;
         --skip-tests) tests=0 ;;
+        --minimum-tests) ctest_label=minimum ;;
         --no-gui) gui=0 ;;
         --package) package=1 ;;
         --incomplete) incomplete=1 ;;
         --sign) [ $# -ge 2 ] || fail "--sign needs an identity"; identity=$2; shift ;;
         --deb) deb=1 ;;
+        --strict) strict=1 ;;
         -h|--help) sed -n '2,/^set -eu/p' "$0" | grep '^#' | sed 's/^# \{0,1\}//'; exit 0 ;;
         -*) fail "unknown option $1 (--help lists them)" ;;
         *) [ -z "$preset" ] || fail "one preset only"; preset=$1 ;;
@@ -115,6 +126,10 @@ if [ "$os/$backend" = linux/rust ] && [ "$gui" = 1 ] &&
     gui=0
 fi
 [ "$gui" = 1 ] || set -- "$@" -DKOMPOU_BUILD_GUI=OFF
+[ "$strict" = 0 ] || set -- "$@" -DKOMPOU_PORTING_STRICT=ON
+if [ "$backend" = gnome ] && [ -n "${KOMPOU_GNOME_DEPS_PREFIX:-}" ]; then
+    set -- "$@" "-DKOMPOU_GNOME_DEPS_PREFIX=$KOMPOU_GNOME_DEPS_PREFIX"
+fi
 
 # The CA hosts to embed
 if [ -n "$cahost_dir" ]; then
@@ -135,8 +150,13 @@ cmake "$@"
 echo "build.sh: build $build"
 cmake --build "$build" --parallel
 if [ "$tests" = 1 ]; then
-    echo "build.sh: test $build"
-    ctest --test-dir "$build" --output-on-failure
+    if [ -n "$ctest_label" ]; then
+        echo "build.sh: test $build (minimum)"
+        ctest --test-dir "$build" --output-on-failure -L "$ctest_label"
+    else
+        echo "build.sh: test $build"
+        ctest --test-dir "$build" --output-on-failure
+    fi
 fi
 
 if [ "$package" = 1 ]; then

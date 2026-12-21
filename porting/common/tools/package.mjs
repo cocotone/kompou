@@ -4,9 +4,10 @@
 //   node porting/common/tools/package.mjs --build build/<preset> [--out dist] [--sign <identity>] [--notarize]
 //                                         [--deb] [--incomplete]
 //
-// <out>/kompou-<version>-<os>-<arch>.dmg (macOS) or .tar.gz (Linux), and <out>/SHA256SUMS.txt (every package of the
-// version in <out>). <arch> is x64, arm64 or universal (macOS: arm64 and x86_64 in one binary). The released packages
-// use the rust backend; a gnome build is named -gnome after <arch>. A Linux build with kompou-gui (the
+// <out>/kompou-<version>-<os>-<arch>.dmg (macOS) or .tar.gz (Linux), and <out>/SHA256SUMS-<os>.txt (every package of
+// the version and the OS in <out>: the name the release workflows publish it under, next to the Windows
+// SHA256SUMS-windows.txt). <arch> is x64, arm64 or universal (macOS: arm64 and x86_64 in one binary). The released
+// packages use the rust backend; a gnome build is named -gnome after <arch>. A Linux build with kompou-gui (the
 // glibc build of the rust entry; the static musl one has none) is named -gui after <arch>.
 // The package:
 //   bin/kompou, bin/esbuild           `cmake --install` (Linux: --strip); esbuild of the root's package-lock.json for
@@ -460,12 +461,14 @@ function makeDeb() {
   return deb;
 }
 
-// ---- SHA256SUMS.txt: every package of this version in <out>
+// ---- SHA256SUMS-<os>.txt: every package of this version and OS in <out>, as the release publishes it (its name and its
+// lines: "<sha256>  <file>", LF). The .deb has no OS in its name: it is Linux's.
+const sumsName = `SHA256SUMS-${m.os}.txt`;
 const sums = readdirSync(out)
-  .filter((f) => ((f.startsWith(`kompou-${m.version}-`) && /\.(dmg|tar\.gz)$/.test(f)) ||
-    (f.startsWith(`kompou_${m.version}`) && f.endsWith(".deb"))) && statSync(join(out, f)).isFile())
+  .filter((f) => ((f.startsWith(`kompou-${m.version}-${m.os}-`) && /\.(dmg|tar\.gz)$/.test(f)) ||
+    (m.os === "linux" && f.startsWith(`kompou_${m.version}`) && f.endsWith(".deb"))) && statSync(join(out, f)).isFile())
   .sort()
   .map((f) => `${createHash("sha256").update(readFileSync(join(out, f))).digest("hex")}  ${f}`);
-writeFileSync(join(out, "SHA256SUMS.txt"), sums.join("\n") + "\n");
+writeFileSync(join(out, sumsName), sums.join("\n") + "\n");
 for (const f of files) console.log(`package: ${join(out, f)}`);
-console.log(`package: ${join(out, "SHA256SUMS.txt")}`);
+console.log(`package: ${join(out, sumsName)}`);

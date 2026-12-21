@@ -136,6 +136,26 @@ const char* fciErrorText(int code) {
     }
 }
 
+// What to do when FCIAddFile fails (KOMPOU4004), by the reason FCI gives.
+std::string fciAddFileFix(int code, const std::string& compression) {
+    switch (code) {
+    case FCIERR_OPEN_SRC:
+    case FCIERR_READ_SRC: return "Make sure the file exists and is readable (not locked by another process).";
+    case FCIERR_BAD_COMPR_TYPE:
+        if (compression == "lzx")
+            return "This kompou cannot write LZX: kompou on macOS and Linux writes MSZIP and none only (docs/platforms.md).\n"
+                   "Set media.compression to \"mszip\" (the default) or \"none\", or build the package on Windows.";
+        return "Set media.compression to \"mszip\" (the default), \"lzx\" or \"none\".";
+    case FCIERR_ALLOC_FAIL:
+    case FCIERR_TEMP_FILE: return "Check free memory, free disk space and the TEMP directory.";
+    case FCIERR_CAB_FILE: return "Check free disk space and that the output directory is writable.";
+    case FCIERR_CAB_FORMAT_LIMIT:
+        return "A cabinet holds at most 65535 files and 2 GB: spread the files over more cabinets\n"
+               "(media.maxCabinetSize, media.maxCabinetFiles).";
+    default: return "Check free disk space and the TEMP directory, and that the file is readable.";
+    }
+}
+
 } // namespace
 
 std::vector<size_t> planCabinets(const std::vector<CabEntry>& entries, uint64_t maxBytes, size_t maxFiles) {
@@ -205,7 +225,7 @@ void buildCabinet(const std::string& cabPath, const std::vector<CabEntry>& entri
             FCIDestroy(hfci);
             throw FatalError("KOMPOU4004",
                              std::string("adding '") + e.sourcePath + "' to the cabinet failed: " + fciErrorText(oper),
-                             "Make sure the file exists and is readable (not locked by another process).");
+                             fciAddFileFix(oper, compression));
         }
     }
     if (!FCIFlushCabinet(hfci, FALSE, fciGetNextCabinet, fciStatus)) {

@@ -10,7 +10,7 @@
 # major, minor and patch raise that part and reset the parts after it (0.1.3 minor -> 0.2.0). x.y.z sets the version
 # directly. The new version must be higher than the current one, each part at most 65535 (a part of a Windows
 # FILEVERSION), and the tag v<version> must not exist locally. --dry-run prints the change without writing it.
-# Nothing is committed or tagged: the release workflow creates the tag v<version> when it publishes.
+# Nothing is committed or tagged: the tag v<version> is made when the release workflows publish the release.
 set -eu
 cd "$(dirname "$0")/.."
 

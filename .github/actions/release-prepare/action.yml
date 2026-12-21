@@ -1,0 +1,118 @@
+name: The version and the commit of a release
+description: >
+  The first job of release.yml and of release-windows.yml, release-macos.yml and release-linux.yml. Checks that the run
+  started from main and that the version is <major>.<minor>.<patch>, and finds the commit to build: the tag v<version>'s
+  when it exists; else the target of the draft release v<version> (an earlier run of one of these workflows made it,
+  so that all of them build the same commit); else the commit of main the run started on. That commit's CMakeLists.txt
+  must name the version. With gate, also requires a successful run of test.yml at the level full on that commit (tests
+  smoke). Needs the repository checked out (any commit), and contents: write to see a draft release, actions: read for
+  the runs of test.yml.
+
+inputs:
+  version:
+    description: The version, e.g. 1.3.0 (a leading v is dropped)
+    required: true
+  tests:
+    description: smoke, minimum or full
+    required: true
+  gate:
+    description: >
+      With tests smoke, the run of test.yml it requires: macos ("Test (full)", with the macOS jobs), any ("Test (full)"
+      or "Test (full, without macOS)"), or none
+    default: none
+
+outputs:
+  version:
+    description: The version, e.g. 1.3.0
+    value: ${{ steps.prepare.outputs.version }}
+  sha:
+    description: The commit to build
+    value: ${{ steps.prepare.outputs.sha }}
+  tag-exists:
+    description: true when the tag v<version> exists
+    value: ${{ steps.prepare.outputs.tag-exists }}
+  tests:
+    description: The --tests of the build scripts (none for smoke, minimum, full)
+    value: ${{ steps.prepare.outputs.tests }}
+
+runs:
+  using: composite
+  steps:
+    - name: The version and the commit
+      id: prepare
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        REPO: ${{ github.repository }}
+        REF: ${{ github.ref }}
+        INPUT_VERSION: ${{ inputs.version }}
+        TESTS: ${{ inputs.tests }}
+        GATE: ${{ inputs.gate }}
+      run: |
+        # The workflow file that runs is main's; the code it builds is the tag's, the draft's, or main's.
+        [ "$REF" = refs/heads/main ] || { echo "::error::start this workflow from main (Run workflow -> Use workflow from: main), not $REF"; exit 1; }
+        case "$TESTS" in
+          smoke) tests=none ;;
+          minimum|full) tests=$TESTS ;;
+          *) echo "::error::tests '$TESTS': expected smoke, minimum or full"; exit 1 ;;
+        esac
+        version=$(printf '%s' "$INPUT_VERSION" | tr -d '[:space:]' | sed 's/^v//')
+        grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' <<< "$version" || { echo "::error::version '$INPUT_VERSION' is not <major>.<minor>.<patch>"; exit 1; }
+        tag="v$version"
+
+        # An annotated tag is listed twice: the tag object, and the commit (^{}).
+        refs=$(git ls-remote --tags origin "refs/tags/$tag" "refs/tags/$tag^{}")
+        draft=$(gh release view "$tag" --repo "$REPO" --json isDraft,targetCommitish \
+          --jq 'select(.isDraft) | .targetCommitish' 2> /dev/null || true)
+        if [ -n "$refs" ]; then
+          sha=$(awk '$2 ~ /\^\{\}$/ { print $1 }' <<< "$refs")
+          [ -n "$sha" ] || sha=$(awk '{ print $1; exit }' <<< "$refs")
+          echo "tag $tag exists: its commit $sha is released again"
+          tag_exists=true
+        elif [ -n "$draft" ]; then
+          grep -Eq '^[0-9a-f]{40}$' <<< "$draft" || { echo "::error::the draft release $tag targets '$draft', not a commit: delete the draft, or set its target to a commit"; exit 1; }
+          sha=$draft
+          echo "the draft release $tag targets $sha: that commit is built"
+          tag_exists=false
+        else
+          sha=$GITHUB_SHA
+          echo "no tag $tag and no draft release: main's commit $sha is built, and the release creates the tag on it"
+          tag_exists=false
+        fi
+        git cat-file -e "$sha^{commit}" 2> /dev/null || git fetch --depth 1 origin "$sha"
+
+        # project(kompou VERSION x.y.z), also across lines (tests/workflow/cmake-version-test.sh checks the reader).
+        cmake_version=$(git show "$sha:CMakeLists.txt" | sh "$GITHUB_ACTION_PATH/cmake-version.sh")
+        [ "$cmake_version" = "$version" ] || { echo "::error::$sha has project(VERSION $cmake_version), not $version"; exit 1; }
+        # The jobs run the commit's own scripts and local actions (.github/actions/wait-artifact, tests/smoke/arm64-zip.ps1).
+        for f in scripts/workflow/main.mjs .github/actions/wait-artifact/action.yml tests/smoke/arm64-zip.ps1; do
+          git cat-file -e "$sha:$f" 2> /dev/null || { echo "::error::$sha has no $f: it predates these release workflows and cannot be released with them"; exit 1; }
+        done
+        # The Windows checksums are SHA256SUMS-windows.txt, which release-windows.yml uploads and publish waits for.
+        git show "$sha:tools/package-release.ps1" | grep -F SHA256SUMS-windows.txt > /dev/null ||
+          { echo "::error::$sha writes SHA256SUMS.txt, not SHA256SUMS-windows.txt: it predates these release workflows and cannot be released with them"; exit 1; }
+
+        # tests smoke: the tests ran before, on this commit.
+        if [ "$TESTS" = smoke ] && [ "$GATE" != none ]; then
+          if [ "$GATE" = macos ]; then
+            titles='["Test (full)"]'
+            wanted="Test (full) (with the macOS jobs)"
+          else
+            titles='["Test (full)", "Test (full, without macOS)"]'
+            wanted="Test (full) or Test (full, without macOS)"
+          fi
+          run=$(gh api "repos/$REPO/actions/workflows/test.yml/runs?head_sha=$sha&status=success&per_page=100" \
+            --jq "[.workflow_runs[] | select(.display_title as \$t | $titles | index(\$t))][0].html_url // empty")
+          if [ -z "$run" ]; then
+            echo "::error::no successful run of $wanted for $sha: run it first (gh workflow run test.yml --ref main -f level=full), or release with tests minimum or full"
+            exit 1
+          fi
+          echo "tested: $run"
+        fi
+
+        {
+          echo "version=$version"
+          echo "sha=$sha"
+          echo "tag-exists=$tag_exists"
+          echo "tests=$tests"
+        } >> "$GITHUB_OUTPUT"

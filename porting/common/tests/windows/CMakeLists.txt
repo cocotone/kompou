@@ -1,6 +1,7 @@
 # The comparisons of the Win32 compatibility layer with Windows:
-# the layer's portable parts built with MSVC and run against the real API. Windows only; the porting workflow's
-# Windows job builds and runs them (.github/workflows/porting.yml).
+# the layer's portable parts built with MSVC and run against the real API. Windows only; the test workflow's job
+# porting-windows builds and runs them (.github/workflows/test.yml, level full), and cahosts.yml builds gen_font_widths
+# from here with its input font-tables.
 cmake_minimum_required(VERSION 3.25)
 project(kompou_porting_windows_compare LANGUAGES CXX)
 

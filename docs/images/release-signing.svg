@@ -26,9 +26,9 @@
   <text class="t" x="30" y="38">Signing in the release workflows</text>
   <text class="sub" x="30" y="60">Environment secrets (Settings → Environments), given after an approval, reach only the step that needs them.</text>
 
-  <text class="n" x="160" y="94">Windows</text><text class="s" x="226" y="94">release-windows.yml</text>
-  <text class="n" x="470" y="94">macOS</text><text class="s" x="524" y="94">release-macos.yml</text>
-  <text class="n" x="780" y="94">Linux</text><text class="s" x="826" y="94">release-linux.yml</text>
+  <text class="n" x="160" y="94">Windows</text><text class="s" x="226" y="94">release-windows.yml: windows</text>
+  <text class="n" x="470" y="94">macOS</text><text class="s" x="524" y="94">release-macos.yml: macos</text>
+  <text class="n" x="780" y="94">Linux</text><text class="s" x="826" y="94">release-linux.yml: linux-sign</text>
 
   <!-- secrets -->
   <text class="k" x="30" y="126">SECRETS</text>
@@ -98,7 +98,7 @@
   <text class="k" x="30" y="488">UPLOAD</text>
   <rect class="wi" x="160" y="450" width="290" height="60" rx="10"/>
   <text class="b" x="174" y="474">the signatures inside each zip</text>
-  <text class="b" x="174" y="492">SHA256SUMS.txt</text>
+  <text class="b" x="174" y="492">SHA256SUMS-windows.txt</text>
 
   <rect class="ma" x="470" y="450" width="290" height="60" rx="10"/>
   <text class="b" x="484" y="474">codesign --verify, stapler validate,</text>
@@ -135,14 +135,14 @@
   <rect class="ok" x="210" y="642" width="250" height="80" rx="10"/>
   <text class="n" x="224" y="666">all of them</text>
   <text class="s" x="224" y="686">signed as above</text>
-  <text class="s" x="224" y="704">(macOS: certificate without notary</text>
-  <text class="s" x="224" y="718" dy="-2">secrets → signed, not notarized, warning)</text>
+  <text class="s" x="224" y="704">(macOS: the certificate without the</text>
+  <text class="s" x="224" y="718" dy="-2">notary secrets counts as none)</text>
 
   <rect class="warn" x="490" y="642" width="290" height="80" rx="10"/>
-  <text class="n" x="504" y="666">none: a warning, and it goes on</text>
-  <text class="s" x="504" y="686">Windows: zips not signed</text>
-  <text class="s" x="504" y="702">macOS: ad hoc signature, not notarized</text>
-  <text class="s" x="504" y="718" dy="-2">Linux: no .asc files</text>
+  <text class="n" x="504" y="666">none: publishing stops</text>
+  <text class="s" x="504" y="686">unless allow-unsigned (per OS); then,</text>
+  <text class="s" x="504" y="702">or without publish, a warning: Windows</text>
+  <text class="s" x="504" y="718" dy="-2">unsigned, macOS ad hoc, Linux no .asc</text>
 
   <rect class="err" x="810" y="642" width="260" height="80" rx="10"/>
   <text class="n" x="824" y="666">part of a set: an error</text>

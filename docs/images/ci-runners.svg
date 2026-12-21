@@ -1,0 +1,147 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 736" width="1100" height="736" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="13">
+  <title>The runners: what each one builds and checks</title>
+  <style>
+    text { white-space: pre; }
+    .t { font-size: 18px; font-weight: 700; fill: #1d2733; }
+    .sub { font-size: 12px; fill: #5b6775; }
+    .k { font-size: 11px; font-weight: 700; fill: #5b6775; letter-spacing: 0.06em; }
+    .h2 { font-size: 14px; font-weight: 700; fill: #1d2733; }
+    .n { font-size: 13px; font-weight: 700; fill: #1d2733; }
+    .nw { font-size: 13px; font-weight: 700; fill: #ffffff; }
+    .s { font-size: 11.5px; fill: #5b6775; }
+    .si { font-size: 11.5px; font-style: italic; fill: #5b6775; }
+    .sw { font-size: 11.5px; fill: #dfe7f0; }
+    .b { font-size: 12px; fill: #1d2733; }
+    .bb { font-size: 12px; font-weight: 700; fill: #1d2733; }
+    .c { font-size: 11px; fill: #1f3b5c; font-family: Consolas, 'Cascadia Mono', Menlo, monospace; }
+    .cs { font-size: 10.5px; fill: #1f3b5c; font-family: Consolas, 'Cascadia Mono', Menlo, monospace; }
+    .tag { font-size: 10.5px; font-weight: 700; }
+    .num { font-size: 11px; font-weight: 700; fill: #ffffff; }
+    .l { fill: none; stroke: #6b7785; stroke-width: 1.6; }
+    .d { fill: none; stroke: #b08a2e; stroke-width: 1.5; stroke-dasharray: 5 4; }
+    .g { fill: none; stroke: #2e8b6e; stroke-width: 1.6; }
+    .wi { fill: #e7f0fa; stroke: #2f6fb3; stroke-width: 1.3; }
+    .ma { fill: #efeaf8; stroke: #6b4fa3; stroke-width: 1.3; }
+    .li { fill: #fdf0e2; stroke: #c8701e; stroke-width: 1.3; }
+    .gh { fill: #f3f5f8; stroke: #8a96a3; stroke-width: 1.3; }
+    .ok { fill: #e3f4ee; stroke: #2e8b6e; stroke-width: 1.3; }
+    .warn { fill: #fff7e0; stroke: #c8a21e; stroke-width: 1.3; }
+    .err { fill: #fbe9e7; stroke: #b3261e; stroke-width: 1.3; }
+    .ar { fill: #fff8e6; stroke: #b08a2e; stroke-width: 1.2; }
+    .wh { fill: #ffffff; stroke: #c3ccd6; stroke-width: 1.2; }
+    .lane { fill: #f7f9fb; }
+    .dk { fill: #1f3b5c; }
+  </style>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="#6b7785"/>
+    </marker>
+    <marker id="ad" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="#b08a2e"/>
+    </marker>
+    <marker id="ag" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="#2e8b6e"/>
+    </marker>
+  </defs>
+  <rect width="1100" height="736" rx="14" fill="#ffffff"/>
+  <text class="t" x="30" y="38">The runners: what each one builds and checks</text>
+  <text class="sub" x="30" y="60">GitHub-hosted runners only; Docker runs the Alpine builds and the older and newer distributions. full: only at the level full of test.yml.</text>
+  <rect class="dk" x="24" y="84" width="1052" height="28" rx="6"/>
+  <text class="tag" x="36" y="102" fill="#ffffff">RUNNER</text>
+  <text class="tag" x="220" y="102" fill="#ffffff">TEST.YML</text>
+  <text class="tag" x="528" y="102" fill="#ffffff">RELEASE WORKFLOWS</text>
+  <text class="tag" x="820" y="102" fill="#ffffff">MACOS-PKG.YML</text>
+  <rect class="x" x="24" y="116" width="1052" height="106" rx="6" fill="#eef4fb"/>
+  <rect class="x" x="24" y="116" width="5" height="106" rx="2" fill="#2f6fb3"/>
+  <text class="bb" x="36" y="135">windows-latest</text>
+  <text class="s" x="36" y="150">x64</text>
+  <text class="s" x="220" y="135">cahosts.yml: the CA hosts, the tables</text>
+  <text class="s" x="220" y="150">windows: build, tests, round trips;</text>
+  <text class="s" x="220" y="165">producers windows-x64, -x86 (full)</text>
+  <text class="s" x="220" y="180">check windows-x64: msi.dll, ICE, install</text>
+  <text class="s" x="220" y="195">full: ui-walk, porting-windows,</text>
+  <text class="s" x="220" y="210">windows-no-macos</text>
+  <text class="s" x="528" y="135">cahosts.yml (once)</text>
+  <text class="s" x="528" y="150">windows: x64, x86, ARM64, signed</text>
+  <text class="s" x="528" y="165">(signtool: Artifact Signing or .pfx)</text>
+  <text class="s" x="820" y="135">windows: packages of x64 and x86</text>
+  <text class="s" x="820" y="150">kompou.exe, 4 GiB and 100,000 files</text>
+  <text class="s" x="820" y="165">sign-windows: rcodesign</text>
+  <rect class="x" x="24" y="226" width="1052" height="46" rx="6" fill="#eef4fb"/>
+  <rect class="x" x="24" y="226" width="5" height="46" rx="2" fill="#2f6fb3"/>
+  <text class="bb" x="36" y="245">windows-11-arm</text>
+  <text class="s" x="36" y="260">Arm64</text>
+  <text class="s" x="220" y="245">full: windows-arm64 (the ARM64 zip,</text>
+  <text class="s" x="220" y="260">producer windows-arm64), lifecycle</text>
+  <text class="s" x="528" y="245">windows-arm64: the ARM64 zip</text>
+  <text class="s" x="820" y="245">windows-arm64: packages of the</text>
+  <text class="s" x="820" y="260">ARM64 kompou.exe</text>
+  <rect class="x" x="24" y="276" width="1052" height="46" rx="6" fill="#eef4fb"/>
+  <rect class="x" x="24" y="276" width="5" height="46" rx="2" fill="#2f6fb3"/>
+  <text class="bb" x="36" y="295">windows-2022, -2025</text>
+  <text class="s" x="36" y="310">x64</text>
+  <text class="s" x="220" y="295">full: lifecycle, x64 and x86</text>
+  <text class="s" x="528" y="295">—</text>
+  <text class="s" x="820" y="295">—</text>
+  <rect class="x" x="24" y="326" width="1052" height="76" rx="6" fill="#f4f0fa"/>
+  <rect class="x" x="24" y="326" width="5" height="76" rx="2" fill="#6b4fa3"/>
+  <text class="bb" x="36" y="345">macos-latest</text>
+  <text class="s" x="36" y="360">Apple silicon</text>
+  <text class="s" x="220" y="345">porting: macos-rust; full: macos-universal</text>
+  <text class="s" x="220" y="360">(and macos-x64 under Rosetta),</text>
+  <text class="s" x="220" y="375">macos-gnome</text>
+  <text class="s" x="220" y="390">check macos-arm64</text>
+  <text class="s" x="528" y="345">macos: macos-universal, Developer ID,</text>
+  <text class="s" x="528" y="360">notarized, stapled</text>
+  <text class="s" x="820" y="345">macos-universal: packages of arm64</text>
+  <text class="s" x="820" y="360">and x86_64; installer checks;</text>
+  <text class="s" x="820" y="375">sign-apple: Apple's tools</text>
+  <rect class="x" x="24" y="406" width="1052" height="46" rx="6" fill="#f4f0fa"/>
+  <rect class="x" x="24" y="406" width="5" height="46" rx="2" fill="#6b4fa3"/>
+  <text class="bb" x="36" y="425">macos-15, macos-15-intel</text>
+  <text class="s" x="36" y="440">arm64, Intel</text>
+  <text class="s" x="220" y="425">—</text>
+  <text class="s" x="528" y="425">—</text>
+  <text class="s" x="820" y="425">installer checks, and those of the</text>
+  <text class="s" x="820" y="440">signed packages</text>
+  <rect class="x" x="24" y="456" width="1052" height="76" rx="6" fill="#fdf5ec"/>
+  <rect class="x" x="24" y="456" width="5" height="76" rx="2" fill="#c8701e"/>
+  <text class="bb" x="36" y="475">ubuntu-24.04</text>
+  <text class="s" x="36" y="490">x64</text>
+  <text class="s" x="220" y="475">porting: linux-rust; full: linux-gnome,</text>
+  <text class="s" x="220" y="490">linux-musl (Alpine in Docker)</text>
+  <text class="s" x="220" y="505">check linux-x64</text>
+  <text class="s" x="528" y="475">linux: static, in Alpine (Docker)</text>
+  <text class="s" x="528" y="490">linux-deb: 24.04; in Docker 26.04,</text>
+  <text class="s" x="528" y="505">Debian 12, 13</text>
+  <text class="s" x="528" y="520">linux-sign: GPG</text>
+  <text class="s" x="820" y="475">linux: build, read with other readers,</text>
+  <text class="s" x="820" y="490">self-signed; linux-musl, same-bytes;</text>
+  <text class="s" x="820" y="505">sign: rcodesign</text>
+  <rect class="x" x="24" y="536" width="1052" height="46" rx="6" fill="#fdf5ec"/>
+  <rect class="x" x="24" y="536" width="5" height="46" rx="2" fill="#c8701e"/>
+  <text class="bb" x="36" y="555">ubuntu-24.04-arm</text>
+  <text class="s" x="36" y="570">Arm64</text>
+  <text class="s" x="220" y="555">full: linux-rust, linux-musl;</text>
+  <text class="s" x="220" y="570">check linux-arm64</text>
+  <text class="s" x="528" y="555">linux: static, in Alpine (Docker)</text>
+  <text class="s" x="528" y="570">linux-deb: 24.04</text>
+  <text class="s" x="820" y="555">linux-arm64, linux-musl</text>
+  <rect class="x" x="24" y="586" width="1052" height="46" rx="6" fill="#fdf5ec"/>
+  <rect class="x" x="24" y="586" width="5" height="46" rx="2" fill="#c8701e"/>
+  <text class="bb" x="36" y="605">ubuntu-22.04, -22.04-arm</text>
+  <text class="s" x="36" y="620">x64, Arm64</text>
+  <text class="s" x="220" y="605">—</text>
+  <text class="s" x="528" y="605">linux-gui: kompou-gui with glibc 2.35,</text>
+  <text class="s" x="528" y="620">the -gui tar.gz and the .deb</text>
+  <text class="s" x="820" y="605">—</text>
+  <rect class="x" x="24" y="636" width="1052" height="46" rx="6" fill="#f3f5f8"/>
+  <rect class="x" x="24" y="636" width="5" height="46" rx="2" fill="#8a96a3"/>
+  <text class="bb" x="36" y="655">ubuntu-latest</text>
+  <text class="s" x="36" y="670">x64</text>
+  <text class="s" x="220" y="655">plan, report</text>
+  <text class="s" x="528" y="655">prepare, publish</text>
+  <text class="s" x="820" y="655">—</text>
+  <text class="s" x="30" y="702">Docker images: alpine for the static Linux programs (porting/linux/common/build-static.sh); ubuntu:26.04, debian:12 and debian:13 for the .deb.</text>
+  <text class="s" x="30" y="718">No runner has Windows 10 or x64 Windows 11, nor nested virtualization (no Windows Sandbox): those checks run on a PC (build.md, Clean environments).</text>
+</svg>

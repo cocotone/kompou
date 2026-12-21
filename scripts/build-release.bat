@@ -1,13 +1,15 @@
 @echo off
-rem Builds the release files the same way as .github/workflows/release.yml, into .out\release\:
+rem Builds the release files the same way as .github/workflows/release-windows.yml, into .out\release\:
 rem   kompou-<version>-win-x64.zip    kompou.exe, kompou-gui.exe, esbuild.exe, msi.d.ts, docs, examples, licenses
 rem   kompou-<version>-win-x86.zip    the same files, with the 32-bit kompou.exe, kompou-gui.exe, esbuild.exe
 rem   kompou-<version>-win-arm64.zip  the same files, with the ARM64 kompou.exe, kompou-gui.exe, esbuild.exe
-rem   SHA256SUMS.txt
+rem   SHA256SUMS-windows.txt
 rem <version> is project(VERSION) in CMakeLists.txt. docs\build.md shows how the steps and files fit.
 rem
-rem   scripts\build-release.bat [--skip-tests] [--install-tests] [--no-package]
+rem   scripts\build-release.bat [--skip-tests] [--minimum-tests] [--install-tests] [--no-package]
 rem
+rem --minimum-tests runs only the minimum tests (ctest -L minimum; tests\minimum-tests.txt) of each
+rem architecture instead of all of them (release-windows.yml with tests: minimum).
 rem --no-package stops before tools\package-release.ps1 and prints "build-release: built <archs>"
 rem (scripts\workflow-windows.bat signs the programs, then packages them).
 rem Steps: npm ci (when node_modules is missing), type checks, the x86 and ARM64 CA hosts, kompou and
@@ -15,16 +17,16 @@ rem kompou-gui for x64, x86 and ARM64 (each with the three CA hosts embedded), t
 rem this PC can run, then tools\package-release.ps1 -Arch x64,x86,arm64.
 rem --install-tests also runs tests\security\tamper.ps1 after the tests: it installs and uninstalls
 rem the per-user platform test packages with msiexec (x64 and x86, and ARM64 on an Arm64 PC) with a
-rem forged CustomActionData. It is off by default because it installs on this PC; CI and the release
-rem workflow always run it. Its logs go to .out\install-tests\.
+rem forged CustomActionData. It is off by default because it installs on this PC; test.yml always runs it, and
+rem release-windows.yml with tests minimum or full. Its logs go to .out\install-tests\.
 rem Needs Visual Studio 2022 or later (C++ desktop workload), CMake 3.25 or later, Node.js, and for
 rem the tests the Windows SDK (its MsiVal2 package, for ICE validation).
 rem
 rem On an x64 PC, everything ARM64 needs the MSVC ARM64 build tools. When vswhere does not find
 rem them, ARM64 is skipped with a warning: no win-arm64 zip, and the x64 and x86 kompou.exe embed the
-rem x64 and x86 hosts only, unlike the release workflow, so they cannot build ARM64 packages with
+rem x64 and x86 hosts only, unlike release-windows.yml, so they cannot build ARM64 packages with
 rem script custom actions. With the tools, the ARM64 kompou.exe is built but its tests are not run
-rem (they need an Arm64 PC; the release workflow runs them on an Arm64 runner).
+rem (they need an Arm64 PC; release-windows.yml runs them on an Arm64 runner).
 rem On an ARM64 PC, ARM64 is the native target, and x86 and x64 need the MSVC x64/x86 build tools.
 rem The tests of all three run there (x64 and x86 under emulation), and the zips get the x64 and x86
 rem esbuild.exe (npm ci installs only the ARM64 one there; tools\resolve-esbuild.bat downloads them).
@@ -32,18 +34,21 @@ setlocal
 cd /d "%~dp0.."
 
 set "SKIP_TESTS="
+set "CTEST_LABEL="
 set "INSTALL_TESTS="
 set "NO_PACKAGE="
 :args
 if "%~1"=="" goto :args_done
 if /i "%~1"=="--skip-tests" (
   set "SKIP_TESTS=1"
+) else if /i "%~1"=="--minimum-tests" (
+  set "CTEST_LABEL=-L minimum"
 ) else if /i "%~1"=="--install-tests" (
   set "INSTALL_TESTS=1"
 ) else if /i "%~1"=="--no-package" (
   set "NO_PACKAGE=1"
 ) else (
-  echo build-release: unknown option %~1 ^(use --skip-tests, --install-tests or --no-package^)
+  echo build-release: unknown option %~1 ^(use --skip-tests, --minimum-tests, --install-tests or --no-package^)
   exit /b 1
 )
 shift
@@ -128,11 +133,11 @@ if defined SKIP_TESTS (
   goto :tests_done
 )
 echo.
-echo === tests ^(x64^)
-ctest --preset x64-all-hosts-release || exit /b 1
+echo === tests ^(x64^) %CTEST_LABEL%
+ctest --preset x64-all-hosts-release %CTEST_LABEL% || exit /b 1
 echo.
 echo === tests ^(x86^)
-ctest --preset x86-all-hosts-release || exit /b 1
+ctest --preset x86-all-hosts-release %CTEST_LABEL% || exit /b 1
 if not defined ARM64 goto :tests_done
 if /i not "%HOST%"=="ARM64" (
   echo.
@@ -141,7 +146,7 @@ if /i not "%HOST%"=="ARM64" (
 )
 echo.
 echo === tests ^(ARM64^)
-ctest --preset arm64-all-hosts-release || exit /b 1
+ctest --preset arm64-all-hosts-release %CTEST_LABEL% || exit /b 1
 :tests_done
 
 rem The platform test packages were built by the x64 tests (build\x64\tests\out).

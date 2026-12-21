@@ -1,5 +1,5 @@
 // Win32 compatibility layer: the font width tables. Standard C++ only:
-// the porting workflow's Windows job builds it with MSVC too and compares it with GDI
+// the porting-windows job of test.yml builds it with MSVC too and compares it with GDI
 // (porting/common/tests/windows/gdi_compare.cpp).
 //
 // A table is the text porting/common/tools/gen-font-widths.cpp writes on Windows for one face

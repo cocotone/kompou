@@ -1,0 +1,131 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 644" width="1100" height="644" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="13">
+  <title>The CA hosts in the macOS and Linux builds: built first without them, then with them</title>
+  <style>
+    text { white-space: pre; }
+    .t { font-size: 18px; font-weight: 700; fill: #1d2733; }
+    .sub { font-size: 12px; fill: #5b6775; }
+    .k { font-size: 11px; font-weight: 700; fill: #5b6775; letter-spacing: 0.06em; }
+    .h2 { font-size: 14px; font-weight: 700; fill: #1d2733; }
+    .n { font-size: 13px; font-weight: 700; fill: #1d2733; }
+    .nw { font-size: 13px; font-weight: 700; fill: #ffffff; }
+    .s { font-size: 11.5px; fill: #5b6775; }
+    .si { font-size: 11.5px; font-style: italic; fill: #5b6775; }
+    .sw { font-size: 11.5px; fill: #dfe7f0; }
+    .b { font-size: 12px; fill: #1d2733; }
+    .bb { font-size: 12px; font-weight: 700; fill: #1d2733; }
+    .c { font-size: 11px; fill: #1f3b5c; font-family: Consolas, 'Cascadia Mono', Menlo, monospace; }
+    .cs { font-size: 10.5px; fill: #1f3b5c; font-family: Consolas, 'Cascadia Mono', Menlo, monospace; }
+    .tag { font-size: 10.5px; font-weight: 700; }
+    .num { font-size: 11px; font-weight: 700; fill: #ffffff; }
+    .l { fill: none; stroke: #6b7785; stroke-width: 1.6; }
+    .d { fill: none; stroke: #b08a2e; stroke-width: 1.5; stroke-dasharray: 5 4; }
+    .g { fill: none; stroke: #2e8b6e; stroke-width: 1.6; }
+    .wi { fill: #e7f0fa; stroke: #2f6fb3; stroke-width: 1.3; }
+    .ma { fill: #efeaf8; stroke: #6b4fa3; stroke-width: 1.3; }
+    .li { fill: #fdf0e2; stroke: #c8701e; stroke-width: 1.3; }
+    .gh { fill: #f3f5f8; stroke: #8a96a3; stroke-width: 1.3; }
+    .ok { fill: #e3f4ee; stroke: #2e8b6e; stroke-width: 1.3; }
+    .warn { fill: #fff7e0; stroke: #c8a21e; stroke-width: 1.3; }
+    .err { fill: #fbe9e7; stroke: #b3261e; stroke-width: 1.3; }
+    .ar { fill: #fff8e6; stroke: #b08a2e; stroke-width: 1.2; }
+    .wh { fill: #ffffff; stroke: #c3ccd6; stroke-width: 1.2; }
+    .lane { fill: #f7f9fb; }
+    .dk { fill: #1f3b5c; }
+  </style>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="#6b7785"/>
+    </marker>
+    <marker id="ad" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="#b08a2e"/>
+    </marker>
+    <marker id="ag" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="#2e8b6e"/>
+    </marker>
+  </defs>
+  <rect width="1100" height="644" rx="14" fill="#ffffff"/>
+  <text class="t" x="30" y="38">The CA hosts in the macOS and Linux builds: built first without them, then with them</text>
+  <text class="sub" x="30" y="60">The custom action hosts are Windows DLLs that kompou writes into packages; MSVC builds them, so every kompou embeds the same three.</text>
+  <text class="k" x="30" y="96">IN ONE RUN (NOT TO SCALE)</text>
+  <path class="l" d="M196 300 L1060 300" marker-end="url(#a)"/>
+  <text class="si" x="1060" y="316" text-anchor="end">time</text>
+  <rect class="lane" x="24" y="108" width="1052" height="74" rx="8"/>
+  <rect class="wi" x="24" y="108" width="6" height="74" rx="3"/>
+  <text class="n" x="40" y="130">cahosts.yml</text>
+  <rect class="gh" x="40" y="140" width="90.6" height="18" rx="9"/>
+  <text class="tag" x="47" y="152.5" fill="#4a5563">windows-latest</text>
+  <rect class="wi" x="196" y="116" width="200" height="17" rx="4"/>
+  <text class="tag" x="204" y="129" fill="#1f3b5c">x86 host</text>
+  <rect class="wi" x="196" y="136" width="230" height="17" rx="4"/>
+  <text class="tag" x="204" y="149" fill="#1f3b5c">arm64 host</text>
+  <rect class="wi" x="196" y="156" width="420" height="17" rx="4"/>
+  <text class="tag" x="204" y="169" fill="#1f3b5c">x64 host and the sample programs</text>
+  <rect class="ar" x="624" y="126" width="51.8" height="18" rx="4"/>
+  <text class="cs" x="631" y="138.5">cahost</text>
+  <text class="s" x="624" y="160">uploaded at once</text>
+  <rect class="wi" x="736" y="126" width="320" height="36" rx="6"/>
+  <text class="s" x="748" y="142">then the tables again, compared with</text>
+  <text class="s" x="748" y="156">porting/common/data</text>
+  <rect class="lane" x="24" y="196" width="1052" height="92" rx="8"/>
+  <rect class="ma" x="24" y="196" width="6" height="92" rx="3"/>
+  <text class="n" x="40" y="218">a macOS or Linux</text>
+  <text class="n" x="40" y="234">build</text>
+  <rect class="gh" x="40" y="244" width="125.147" height="18" rx="9"/>
+  <text class="tag" x="47" y="256.5" fill="#4a5563">test.yml, release-*.yml</text>
+  <rect class="ma" x="196" y="206" width="300" height="56" rx="10"/>
+  <text class="n" x="208" y="225">1  configure and build, without the hosts</text>
+  <text class="s" x="208" y="242">everything: the porting layer, the Rust crates,</text>
+  <text class="s" x="208" y="257">kompou, kompou-gui (test.yml: --no-tests)</text>
+  <rect class="warn" x="504" y="206" width="172" height="56" rx="10"/>
+  <text class="n" x="516" y="225">2  wait</text>
+  <text class="s" x="516" y="242">.github/actions/</text>
+  <text class="s" x="516" y="257">wait-artifact</text>
+  <rect class="ma" x="684" y="206" width="270" height="56" rx="10"/>
+  <text class="n" x="696" y="225">3  configure again with them</text>
+  <text x="696" y="242"><tspan class="cs">-DKOMPOU_CAHOST_X64</tspan><tspan class="s">, _X86, _ARM64:</tspan></text>
+  <text class="s" x="696" y="257">four files compiled, the programs linked</text>
+  <rect class="ma" x="962" y="206" width="98" height="56" rx="10"/>
+  <text class="n" x="974" y="225">4  the tests</text>
+  <text class="s" x="974" y="242">then produce</text>
+  <text class="s" x="974" y="257">or package</text>
+  <path class="d" d="M646 144 L646 206" marker-end="url(#ad)"/>
+  <text class="si" x="196" y="280">With needs: cahosts, step 1 would start only when the whole cahosts job had ended. The static Linux build in Alpine waits first, then builds once.</text>
+  <text class="k" x="30" y="330">STEP 3: WHAT CMAKE BUILDS AGAIN</text>
+  <rect class="wh" x="30" y="342" width="500" height="182" rx="10"/>
+  <text class="c" x="42" y="363">porting/common/winapi/CMakeLists.txt</text>
+  <text class="s" x="42" y="381">turns each DLL of -DKOMPOU_CAHOST_&lt;ARCH&gt; into a source file, and</text>
+  <text class="s" x="42" y="397">writes the table of the module's resources that FindResourceW reads</text>
+  <text class="s" x="42" y="413">(RCDATA KOMPOU_CAHOST_&lt;ARCH&gt;, as the Windows build embeds them):</text>
+  <rect class="wh" x="44" y="432" width="146.3" height="18" rx="4"/>
+  <text class="cs" x="51" y="444.5">kompou_cahost_x64.cpp</text>
+  <rect class="wh" x="196.3" y="432" width="146.3" height="18" rx="4"/>
+  <text class="cs" x="203.3" y="444.5">kompou_cahost_x86.cpp</text>
+  <rect class="wh" x="348.6" y="432" width="158.9" height="18" rx="4"/>
+  <text class="cs" x="355.6" y="444.5">kompou_cahost_arm64.cpp</text>
+  <rect class="wh" x="44" y="456" width="95.9" height="18" rx="4"/>
+  <text class="cs" x="51" y="468.5">resources.cpp</text>
+  <text class="s" x="44" y="496">then the library kompou_winapi and the programs that link it: kompou,</text>
+  <text class="s" x="44" y="512">and kompou-gui when it is built; nothing else is compiled again</text>
+  <rect class="warn" x="552" y="342" width="518" height="182" rx="10"/>
+  <text class="n" x="564" y="363">wait-artifact</text>
+  <text class="s" x="564" y="381">• polls the artifacts of this run every 15 seconds, and downloads</text>
+  <text class="s" x="564" y="397">   the artifact once it is there</text>
+  <text class="s" x="564" y="413">• stops with an error when the job that uploads it has ended</text>
+  <text class="s" x="564" y="429">   without it: the job is found by its name, or by a name that ends</text>
+  <text class="s" x="564" y="445">   with " / &lt;name&gt;" when another workflow calls this one</text>
+  <text class="s" x="564" y="461">• stops with an error after 60 minutes (timeout-minutes)</text>
+  <text class="s" x="564" y="477">• needs the permission actions: read</text>
+  <text class="k" x="30" y="548">WITHOUT CI</text>
+  <rect class="gh" x="30" y="560" width="336" height="64" rx="10"/>
+  <text class="n" x="42" y="580">scripts/test.sh, porting/build.sh</text>
+  <text class="s" x="42" y="597">--cahost-dir &lt;dir&gt;, or .secrets/cahost/ when it has</text>
+  <text class="s" x="42" y="612">the three DLLs</text>
+  <rect class="gh" x="382" y="560" width="336" height="64" rx="10"/>
+  <text class="n" x="394" y="580">workflow-macos.sh, workflow-linux.sh</text>
+  <text class="s" x="394" y="597">cahostDir of .secrets/workflow.json; --fetch-cahosts</text>
+  <text class="s" x="394" y="612">downloads the artifact cahost of the last run</text>
+  <rect class="err" x="734" y="560" width="336" height="64" rx="10"/>
+  <text class="n" x="746" y="580">without the hosts</text>
+  <text class="s" x="746" y="597">kompou builds packages without script custom</text>
+  <text class="s" x="746" y="612">actions and native actions (KOMPOU1300)</text>
+</svg>

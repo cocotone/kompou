@@ -116,7 +116,7 @@ curl -fsSL https://raw.githubusercontent.com/cocotone/kompou/main/install.sh | s
 - [docs/compatibility.md](docs/compatibility.md)：1.x 中保持兼容的内容和已弃用的内容
 - [docs/security.md](docs/security.md)：自定义操作和原生操作的安全模型、签名以及 SBOM；报告漏洞请见 [SECURITY.md](SECURITY.md)
 - [docs/architecture.md](docs/architecture.md)：Kompou 的内部原理及设计决策
-- [docs/build.md](docs/build.md)：构建环境和用户环境、预设以及发布文件
+- [docs/build.md](docs/build.md)：构建环境和用户环境、预设、发布文件、测试以及交叉测试
 - [docs/platforms.md](docs/platforms.md)：macOS 和 Linux 上的 Kompou，以及与 Windows 的差异
 - [docs/llms.txt](docs/llms.txt)：面向 AI 代理和其他工具的简明摘要
 - [docs/samples/](docs/samples/)：可构建的简短示例
@@ -240,7 +240,7 @@ x86 和 ARM64 的 `kompou.exe` 与 `kompou-gui.exe` 在上述 x64 构建之后�
 
 `ctest --preset arm64-all-hosts-release` 在 Arm64 电脑上运行 ARM64 的测试。
 
-发布版由 `.github/workflows/release.yml` 构建，需手动启动（Actions 标签页 → Release → Run workflow，并填写版本）；发布时它会创建 `v<version>` 标签。`scripts/build-release.bat` 在本地的 `.out/release/` 中生成同样的文件：`kompou-<version>-win-x64.zip`、`-win-x86.zip` 和 `-win-arm64.zip`（各含对应 CPU 的 `esbuild.exe`）以及 `SHA256SUMS.txt`。缺少 `node_modules` 时它会运行 `npm ci`，然后运行类型检查、上述构建、这台电脑能运行的测试，以及 [tools/package-release.ps1](tools/package-release.ps1)（工作流也使用的打包脚本）。`--skip-tests` 跳过测试；`--install-tests` 加入 [tests/security/tamper.ps1](tests/security/tamper.ps1)，它会安装和卸载测试安装包。生成的内容取决于电脑（例如，没有 MSVC ARM64 生成工具的 x64 电脑不会生成 ARM64 的 zip）；所有情况列在 [docs/build.md](docs/build.md#build-environments) 中。要用你自己的证书签名，`scripts/workflow-windows.bat` 一次完成构建、签名和打包（其他安装包使用 `scripts/workflow-macos.sh` 和 `scripts/workflow-linux.sh`），证书和密码保存在 git 忽略的 `.secrets/workflow.json` 中（[docs/build.md](docs/build.md#local-signed-releases)）。
+发布版由 `.github/workflows/release.yml` 构建，需手动启动（Actions 标签页 → Release → Run workflow，并填写版本）。它会调用 `release-windows.yml`、`release-macos.yml` 和 `release-linux.yml`，这三个工作流也可以单独启动，只重新生成某一个操作系统的文件；三个系统的文件都上传后，草稿发布才会公开，并在此时创建 `v<version>` 标签（[docs/releasing.md](docs/releasing.md)）。`scripts/build-release.bat` 在本地的 `.out/release/` 中生成同样的文件：`kompou-<version>-win-x64.zip`、`-win-x86.zip` 和 `-win-arm64.zip`（各含对应 CPU 的 `esbuild.exe`）以及 `SHA256SUMS-windows.txt`。缺少 `node_modules` 时它会运行 `npm ci`，然后运行类型检查、上述构建、这台电脑能运行的测试，以及 [tools/package-release.ps1](tools/package-release.ps1)（工作流也使用的打包脚本）。`--skip-tests` 跳过测试；`--install-tests` 加入 [tests/security/tamper.ps1](tests/security/tamper.ps1)，它会安装和卸载测试安装包。生成的内容取决于电脑（例如，没有 MSVC ARM64 生成工具的 x64 电脑不会生成 ARM64 的 zip）；所有情况列在 [docs/build.md](docs/build.md#build-environments) 中。要用你自己的证书签名，`scripts/workflow-windows.bat` 一次完成构建、签名和打包（其他安装包使用 `scripts/workflow-macos.sh` 和 `scripts/workflow-linux.sh`），证书和密码保存在 git 忽略的 `.secrets/workflow.json` 中（[docs/build.md](docs/build.md#local-signed-releases)）。
 
 macOS 和 Linux 的构建来自 [porting/](porting/README.md)，不会改动上面的 Windows 构建；构建方法见 [docs/platforms.md](docs/platforms.md#building-from-source)。
 

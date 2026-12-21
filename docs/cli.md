@@ -218,7 +218,9 @@ msi.dll returns.
 
 ## dump
 
-Writes every table as JSON, sorted by primary key. Binary cells are shown as `{ bytes, sha1 }`.
+Writes every table as JSON, sorted by primary key. Binary cells are shown as `{ bytes, sha1 }`; a PE image (a DLL or
+EXE, such as the custom action host) also has `pe`: its sections other than the resources, its data directories and
+its resources (type, name, language, size, SHA-1), which do not depend on how the resource section is laid out.
 Without `--all`, `_Validation` and fields that change on every build (PackageCode, timestamps) are
 left out, so two dumps can be diffed.
 

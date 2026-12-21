@@ -1,5 +1,5 @@
 #!/bin/sh
-# A Linux package, unpacked on the system it is used on rather than in the Alpine it was built in (porting.yml's
+# A Linux package, unpacked on the system it is used on rather than in the Alpine it was built in (test.yml's
 # linux-musl and release-linux.yml's linux jobs run it on the runner's Ubuntu, outside Docker): its kompou is stripped
 # (package.mjs) and asks for no program interpreter and no shared library, prints its version, and builds
 # examples/hello with the esbuild next to it, in a folder with no node_modules above it, then dumps the package. It also

@@ -569,7 +569,7 @@ void test_code_pages() {
 
     // The corrections (porting/common/data/codepages-<converter>.tsv, compiled into the layer): every character
     // of the table is not representable, as Windows answers; the rest of the text is converted as before.
-    // (A build without its table checks nothing here; the porting workflow's code page step fails for it.)
+    // (A build without its table checks nothing here; the code page check of scripts/test.sh build fails for it.)
     for (size_t i = 0; i < winapi_codepage_correction_count; ++i) {
         UINT cp = winapi_codepage_corrections[i] >> 16;
         const wchar_t text[] = {L'a', wchar_t(winapi_codepage_corrections[i] & 0xFFFF), L'b', 0};

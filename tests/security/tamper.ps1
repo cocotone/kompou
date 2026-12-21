@@ -1,4 +1,4 @@
-# Tampering test for deferred script custom actions. Run by CI and the release workflow for the
+# Tampering test for deferred script custom actions. Run by test.yml and release-windows.yml for the
 # x64, x86 and ARM64 CA hosts, and by scripts/build-release.bat --install-tests.
 #
 # Simulates someone who controls the CustomActionData of a deferred script action: the Type 51

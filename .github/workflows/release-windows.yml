@@ -1,20 +1,26 @@
 name: Release (Windows)
-run-name: Release (Windows) ${{ inputs.tag }}
+run-name: Release (Windows) v${{ inputs.version }} (tests ${{ inputs.tests }})
 
-# The signed Windows zips of a tag. Started by hand from main: Actions tab -> Release (Windows) -> Run workflow, with
-# the tag (e.g. v1.2.0; release.yml creates it, or push it yourself). Builds the tag's code with
-# scripts\workflow-windows.bat, the script that makes signed releases locally (docs/build.md#local-signed-releases):
-#   build    (x64 runner)    the workflow's build step (build-release.bat --no-package: type checks, x64, x86 and
-#                            ARM64 with all CA hosts, the x64 and x86 tests and install tests), then its sign,
-#                            package and verify steps: kompou.exe and kompou-gui.exe signed with one of the two
-#                            sets below, the zips, the signatures checked inside them
-#   arm64    (Arm64 runner)  runs the ARM64 kompou.exe of the zip, as release.yml does
-#   publish                  uploads the zips and SHA256SUMS.txt to the GitHub release of the tag, replacing the files
-#                            of the same name (release.yml's unsigned ones); creates the release when there is none
+# The Windows zips of a release: kompou-<version>-win-x64.zip, -win-x86.zip, -win-arm64.zip and
+# SHA256SUMS-windows.txt (SHA256SUMS.txt in 1.3.0 and earlier). Started by hand from main (Actions tab -> Release
+# (Windows) -> Run workflow, or `gh workflow run release-windows.yml --ref main -f version=1.3.0`), or called by
+# release.yml with the other two OSes.
+#   prepare        the version, the commit, and with tests smoke a passed Test (full) (with or without the macOS jobs)
+#   windows        scripts\workflow-windows.bat (docs/build.md#local-signed-releases): x64, x86 and ARM64 with all CA
+#                  hosts, signed (see below), the zips, the signatures checked inside them
+#   windows-arm64  the ARM64 zip on Arm64 Windows (tests/smoke/arm64-zip.ps1)
+#   publish        the zips and SHA256SUMS-windows.txt to the release
+# The first job (.github/actions/release-prepare) checks that the run started from main and finds the commit: the tag
+# v<version>'s when it exists, else the target of the draft release v<version> (an earlier run made it), else the commit
+# of main the run started on; its CMakeLists.txt must name the version. Tests (input tests): smoke (default) runs no
+# ctest and requires a successful run of test.yml at the level full on that commit; minimum runs ctest -L minimum in
+# each build; full every test. The checks of the packages themselves run in any case.
+# publish (.github/actions/release-publish) uploads the files to the release v<version>, creating it as a draft when
+# there is none. The draft is published when the files of all three OSes are on it (input incomplete: at once), so the
+# install scripts never meet a release without the package of their system. No build cache is used.
 #
-# The build job waits for an approval: it names the environment signing-windows, which holds the secrets below.
-#
-# Signing takes one of two sets (docs/releasing.md says how to make them):
+# windows waits for an approval: it names the environment signing-windows, which holds the secrets below.
+# signing-windows takes one of two sets (docs/releasing.md says how to make them):
 #   Azure Artifact Signing, through signtool's /dlib, signed in to Azure with OIDC (no key or password in GitHub):
 #     variables KOMPOU_AZURE_SIGNING_ENDPOINT  the account's region endpoint, e.g. https://weu.codesigning.azure.net
 #               KOMPOU_AZURE_SIGNING_ACCOUNT   the Artifact Signing account name
@@ -25,59 +31,107 @@ run-name: Release (Windows) ${{ inputs.tag }}
 #   a .pfx file:
 #     secrets   KOMPOU_WINDOWS_CERTIFICATE           the code signing certificate and its key, .pfx, base64
 #               KOMPOU_WINDOWS_CERTIFICATE_PASSWORD  its password (leave it out for a .pfx without one)
-# With neither, the zips are made unsigned, with a warning (Windows has no ad hoc signature). Both, or half of the
-# Azure set, is an error.
+#   With neither, a run that publishes stops before it builds, unless allow-unsigned is on: then, or without publish, the
+#   zips are made unsigned, with a warning. Both, or half of the Azure set, is an error.
+
 on:
   workflow_dispatch:
     inputs:
-      tag:
-        description: "Tag to release, e.g. v1.2.0 (its CMakeLists.txt must say project(VERSION 1.2.0))"
+      version:
+        description: "Version to release, e.g. 1.3.0 (project(VERSION) of CMakeLists.txt)"
         required: true
         type: string
+      tests:
+        description: "smoke: no ctest, needs a passed Test (full) of the commit; minimum: ctest -L minimum; full: every test"
+        type: choice
+        options: [smoke, minimum, full]
+        default: smoke
       publish:
-        description: "Upload to the GitHub release of the tag (off: only the artifact)"
+        description: "Upload to the GitHub release (off: only the artifacts)"
         type: boolean
         default: true
+      incomplete:
+        description: "Publish a draft release even when the files of another OS are not on it yet"
+        type: boolean
+        default: false
+      allow-unsigned:
+        description: "Publish even without code signing (Azure Artifact Signing or a .pfx): unsigned zips"
+        type: boolean
+        default: false
+  workflow_call:
+    inputs:
+      version:
+        type: string
+        required: true
+      tests:
+        type: string
+        default: smoke
+      publish:
+        type: boolean
+        default: true
+      incomplete:
+        type: boolean
+        default: false
+      allow-unsigned:
+        type: boolean
+        default: false
 
 permissions:
   contents: read
+  actions: read   # .github/actions/wait-artifact: the artifacts and jobs of this run
+
+# One release of this OS at a time, started on its own or called by release.yml (whose own group is release).
+concurrency:
+  group: release-windows
+  cancel-in-progress: false
 
 jobs:
-  build:
+  prepare:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write   # to see a draft release (only read here)
+      actions: read     # the runs of test.yml
+    outputs:
+      version: ${{ steps.prepare.outputs.version }}
+      sha: ${{ steps.prepare.outputs.sha }}
+      tag-exists: ${{ steps.prepare.outputs.tag-exists }}
+      tests: ${{ steps.prepare.outputs.tests }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: ./.github/actions/release-prepare
+        id: prepare
+        with:
+          version: ${{ inputs.version }}
+          tests: ${{ inputs.tests }}
+          gate: any
+
+  windows:
+    name: windows / x64, x86, ARM64
+    needs: prepare
     runs-on: windows-latest
     environment: signing-windows
     permissions:
       contents: read
       id-token: write   # the OIDC token that azure/login exchanges for an Azure sign-in (Artifact Signing)
-    outputs:
-      version: ${{ steps.version.outputs.version }}
     steps:
-      # The workflow file that runs is main's; the code it builds is the tag's.
-      - name: Started from main, with a tag v<version>
-        shell: pwsh
+      # Right after the approval, before the build: a release that is published is signed, or says that it may not be.
+      - name: Signing for publishing
+        if: inputs.publish && !inputs.allow-unsigned
+        shell: bash
         env:
-          REF: ${{ github.ref }}
-          TAG: ${{ inputs.tag }}
+          CERTIFICATE: ${{ secrets.KOMPOU_WINDOWS_CERTIFICATE }}
+          AZURE_ENDPOINT: ${{ vars.KOMPOU_AZURE_SIGNING_ENDPOINT }}
+          AZURE_CLIENT: ${{ secrets.KOMPOU_AZURE_CLIENT_ID }}
         run: |
-          if ($env:REF -ne "refs/heads/main") { throw "start this workflow from main (Run workflow -> Use workflow from: main), not $env:REF" }
-          if ($env:TAG -notmatch '^v[0-9]+\.[0-9]+\.[0-9]+$') { throw "tag '$env:TAG' is not v<major>.<minor>.<patch>" }
+          if [ -z "$CERTIFICATE" ] && { [ -z "$AZURE_ENDPOINT" ] || [ -z "$AZURE_CLIENT" ]; }; then
+            echo "::error::No code signing in the environment signing-windows (Azure Artifact Signing, or secret KOMPOU_WINDOWS_CERTIFICATE): the zips would be published unsigned. Set the secrets (docs/releasing.md), or run with allow-unsigned (release.yml: windows-allow-unsigned)."
+            exit 1
+          fi
 
       - uses: actions/checkout@v7
         with:
-          ref: refs/tags/${{ inputs.tag }}
-
-      - name: The tag names the version of its CMakeLists.txt
-        id: version
-        shell: pwsh
-        env:
-          TAG: ${{ inputs.tag }}
-        run: |
-          $version = $env:TAG.Substring(1)
-          $cmake = Get-Content CMakeLists.txt -Raw
-          if ($cmake -notmatch 'project\(kompou\s+VERSION\s+([0-9.]+)') { throw "project(VERSION) not found in CMakeLists.txt" }
-          if ($Matches[1] -ne $version) { throw "tag $env:TAG is on a commit whose project(VERSION) is $($Matches[1])" }
-          if (-not (Test-Path scripts/workflow/main.mjs)) { throw "tag $env:TAG predates scripts\workflow-windows.bat: release it with release.yml" }
-          "version=$version" >> $env:GITHUB_OUTPUT
+          ref: ${{ needs.prepare.outputs.sha }}
 
       - uses: actions/setup-node@v7
         with:
@@ -87,9 +141,9 @@ jobs:
       - name: Install esbuild and TypeScript
         run: npm ci
 
-      - name: Build and test (x64, x86, ARM64; install tests)
+      - name: Build (x64, x86, ARM64; tests ${{ needs.prepare.outputs.tests }})
         shell: cmd
-        run: scripts\workflow-windows.bat --only build --install-tests
+        run: scripts\workflow-windows.bat --only build --tests ${{ needs.prepare.outputs.tests }} --install-tests
 
       # The runner has the MSVC ARM64 build tools; without them build-release.bat would leave ARM64 out.
       - name: All three were built
@@ -199,27 +253,16 @@ jobs:
         shell: pwsh
         run: Remove-Item -Recurse -Force .secrets -ErrorAction SilentlyContinue
 
-      - name: Upload the release files
-        uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@v7
         with:
           name: release-windows
           path: |
-            .out/release/kompou-${{ steps.version.outputs.version }}-win-*.zip
-            .out/release/SHA256SUMS.txt
+            .out/release/kompou-${{ needs.prepare.outputs.version }}-win-*.zip
+            .out/release/SHA256SUMS-windows.txt
           if-no-files-found: error
 
-      - name: Upload the workflow's log
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: workflow-log-windows
-          path: .out/workflow/logs/
-          if-no-files-found: ignore
-
-      # docs/samples/09-*, 17-* and some docs/cookbook recipes install real programs; the ARM64 job
-      # builds them with these.
-      - name: Upload the ARM64 sample programs
-        uses: actions/upload-artifact@v7
+      # docs/samples/09-*, 17-* and some docs/cookbook recipes install real programs; windows-arm64 builds them with these.
+      - uses: actions/upload-artifact@v7
         with:
           name: sample-bin-arm64
           path: |
@@ -228,14 +271,21 @@ jobs:
             build/arm64/tests/Release/sample-com-server.dll
           if-no-files-found: error
 
-  # As release.yml's arm64 job, on the signed zip.
-  arm64:
-    needs: build
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: workflow-log-windows
+          path: .out/workflow/logs/
+          if-no-files-found: ignore
+
+  windows-arm64:
+    name: windows-arm64 / the ARM64 zip
+    needs: [prepare, windows]
     runs-on: windows-11-arm
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: refs/tags/${{ inputs.tag }}
+          ref: ${{ needs.prepare.outputs.sha }}
 
       - uses: actions/download-artifact@v7
         with:
@@ -247,74 +297,41 @@ jobs:
           name: sample-bin-arm64
           path: sample-bin
 
-      - name: Build every sample and example with the ARM64 kompou.exe
+      - name: Smoke test of the ARM64 zip
         shell: pwsh
         run: |
-          $v = "${{ needs.build.outputs.version }}"
-          Expand-Archive "dist/kompou-$v-win-arm64.zip" kompou-arm64
-          $validate = $false
-          if (Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\*\MsiVal2*.msi" -ErrorAction SilentlyContinue) {
-            $validate = $true
-          } else {
-            Write-Host "::warning::MsiVal2 (Windows SDK) not found on this runner: building without ICE validation"
-          }
-          ./tests/smoke/build-all.ps1 -Kompou kompou-arm64/kompou.exe -Out smoke-out -SampleBinDir sample-bin -Validate:$validate
+          Expand-Archive "dist/kompou-${{ needs.prepare.outputs.version }}-win-arm64.zip" kompou-arm64
+          ./tests/smoke/arm64-zip.ps1 -Zip kompou-arm64 -SampleBin sample-bin -Out smoke-out -LogDir smoke-logs
 
-      - name: The scripts in extras\ of the zip (UTF-8 BOM; parse in Windows PowerShell 5.1 and PowerShell 7)
-        shell: pwsh
-        run: |
-          powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools/check-scripts.ps1 kompou-arm64/extras
-          if ($LASTEXITCODE -ne 0) { exit 1 }
-          pwsh -NoProfile -File tools/check-scripts.ps1 kompou-arm64/extras
-          if ($LASTEXITCODE -ne 0) { exit 1 }
-
-      - name: The VC++ runtime demo programs of the zip (ARM64)
-        shell: pwsh
-        run: |
-          $bin = "kompou-arm64/extras/vcredist/demo/bin"
-          $out = & "$bin/vcrt-demo-mt.exe" --self-test | Out-String
-          Write-Host $out
-          if ($LASTEXITCODE -ne 0 -or $out -notmatch "runtime: none loaded" -or $out -notmatch "self-test: passed") { throw "vcrt-demo-mt.exe --self-test failed" }
-          powershell.exe -NoProfile -ExecutionPolicy Bypass -File kompou-arm64/extras/vcredist/scripts/Find-VcRuntimeDependency.ps1 $bin -Json deps.json
-          if ($LASTEXITCODE -ne 0) { throw "find-dependency exited with $LASTEXITCODE" }
-          $deps = Get-Content deps.json -Raw | ConvertFrom-Json
-          $archs = @($deps.packages | ForEach-Object { $_.arch }) -join ","
-          if ($archs -ne "arm64" -or -not ($deps.needed -contains "vcruntime140.dll")) { throw "find-dependency: expected the arm64 runtime, got $archs" }
-
-      - name: Install / uninstall round trip (ARM64 package, ARM64 CA host)
-        shell: pwsh
-        run: |
-          ./tests/smoke/roundtrip.ps1 -Msi smoke-out/platform-arm64.msi -LogDir smoke-logs `
-            -Paths "$env:LOCALAPPDATA\Programs\Kompou platform test\hello.txt", "$env:LOCALAPPDATA\Programs\Kompou platform test" `
-            -LogPatterns "kompou: \[Detect\] first install", "kompou: \[Note\] deferred: "
-
-      - name: Tampered CustomActionData (ARM64 CA host)
-        shell: pwsh
-        run: ./tests/security/tamper.ps1 -Msi smoke-out/platform-arm64.msi -WorkDir tamper-logs/arm64
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: smoke-windows-arm64
+          path: smoke-logs/
+          if-no-files-found: ignore
 
   publish:
-    needs: [build, arm64]
+    name: windows / publish
+    needs: [prepare, windows, windows-arm64]
     if: inputs.publish
     runs-on: ubuntu-latest
     permissions:
       contents: write   # the GitHub release
+      actions: read
     steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: .github/actions
+
       - uses: actions/download-artifact@v7
         with:
           name: release-windows
           path: dist
 
-      # Into the release of the tag, replacing release.yml's files of the same name; a release is created when the tag
-      # has none (another release workflow may create it at the same moment: then the files are uploaded to that one).
-      - name: Upload to the GitHub release
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-          TAG: ${{ inputs.tag }}
-          VERSION: ${{ needs.build.outputs.version }}
-        run: |
-          if gh release view "$TAG" --repo "$REPO" > /dev/null 2>&1 ||
-            ! gh release create "$TAG" --verify-tag --repo "$REPO" --title "Kompou $VERSION" --generate-notes dist/*; then
-            gh release upload "$TAG" --repo "$REPO" --clobber dist/*
-          fi
-          gh release view "$TAG" --repo "$REPO" --json assets --jq '.assets[].name'
+      - uses: ./.github/actions/release-publish
+        with:
+          version: ${{ needs.prepare.outputs.version }}
+          sha: ${{ needs.prepare.outputs.sha }}
+          tag-exists: ${{ needs.prepare.outputs.tag-exists }}
+          dir: dist
+          incomplete: ${{ inputs.incomplete }}

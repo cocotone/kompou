@@ -45,8 +45,8 @@ SBOM do not list those two. `kompou build --target pkg|dmg`, `kompou stage --tar
 works, and `kompou init --practice audio-plugin-macos` writes its definition. Windows Installer packages are the same either way.
 
 A build with the targets has their tests (`macos.*`, `sign.pkg-*`, `sign.dmg-dry-run`, `init.practice-macos`); one without them
-has `macos.not-built-*`, which check the refusal. [ci.yml](../.github/workflows/ci.yml) builds and tests the x64 kompou without
-them, so that the option keeps working. The releases have the targets (the test `release.macos-targets`).
+has `macos.not-built-*`, which check the refusal. [test.yml](../.github/workflows/test.yml) (level `full`, job `windows-no-macos`) builds the x64
+kompou without them and runs those tests, so that the option keeps working. The releases have the targets (the test `release.macos-targets`).
 
 Until v1.2.0 the option was `KOMPOU_EXPERIMENTAL_MACOS`, `OFF` by default. The old name stops the configure step.
 
@@ -551,6 +551,8 @@ installed (the image's checksums, its volume, and the `.pkg` on it, which must b
 [.github/workflows/macos-pkg.yml](../.github/workflows/macos-pkg.yml), started by hand, goes
 further with the packages of [tests/macos/ci/build-pkgs.sh](../tests/macos/ci/build-pkgs.sh) (the key test, an audio
 plug-in in three formats, a package for one user, two releases of five products, one with a framework):
+
+![macos-pkg.yml: the packages built by every kompou, compared, read and installed on macOS, then signed with the Developer ID](images/macos-pkg.svg)
 
 - The `kompou` of every release build makes them, and the disk images of two of them: Windows x64, x86 and ARM64, Linux x64 and
   arm64, each with glibc and with musl, and macOS arm64 and x86_64. All must be the same bytes

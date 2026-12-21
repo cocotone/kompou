@@ -18,6 +18,11 @@
 // <dir>/<stem>.msi, <dir>/<stem>.tables.json, <dir>/<stem>.dump.json, and <dir>/build-all.json: for each stem, the exit
 // code and the output (of the build, then of the dump).
 // It exits with 0 even when definitions fail: which ones may fail is compare.mjs's business.
+//
+// A definition is skipped, not failed (build-all.json: "skipped" with the reason, no exit code), when what it needs is
+// not on this machine: the sample programs (it reads SAMPLE_BIN_DIR, and --sample-bin is not given), or the CA host of
+// its platform (KOMPOU1300: a porting build configured without -DKOMPOU_CAHOST_*). compare.mjs reports skipped
+// definitions apart, and fails on them with --strict (CI, where everything is there).
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
@@ -64,7 +69,12 @@ if (args.read) {
   const from = resolve(args.read);
   const built = JSON.parse(readFileSync(join(from, "build-all.json"), "utf8"));
   for (const [stem, b] of Object.entries(built)) {
-    if (b.exitCode !== 0 || (only && !only.has(stem))) continue;
+    if (only && !only.has(stem)) continue;
+    if (b.skipped) {
+      results[stem] = { definition: b.definition, platform: b.platform, exitCode: null, skipped: `not built there: ${b.skipped}` };
+      continue;
+    }
+    if (b.exitCode !== 0) continue;
     const r = run(["dump", join(from, `${stem}.msi`), "-o", join(out, `${stem}.dump.json`), "--all"]);
     results[stem] = { definition: b.definition, platform: b.platform, ...r };
     console.log(`${r.exitCode === 0 ? "ok     " : "FAILED "} ${stem}`);
@@ -74,6 +84,12 @@ if (args.read) {
   for (const job of jobs) {
     if (only && !only.has(job.stem)) continue;
     if (!existsSync(job.path)) throw new Error(`${job.path} not found`);
+    const definition = job.path.slice(root.length + 1);
+    if (!env.SAMPLE_BIN_DIR && readFileSync(job.path, "utf8").includes("SAMPLE_BIN_DIR")) {
+      results[job.stem] = { definition, platform: job.platform, exitCode: null, skipped: "no sample programs (--sample-bin)" };
+      console.log(`skipped ${job.stem}: no sample programs (--sample-bin)`);
+      continue;
+    }
     const msi = join(out, `${job.stem}.msi`);
     let r = run(["build", job.path, "-o", msi, "--dump-tables", join(out, `${job.stem}.tables.json`)],
       { KOMPOU_TEST_PLATFORM: job.platform });
@@ -81,12 +97,19 @@ if (args.read) {
       const d = run(["dump", msi, "-o", join(out, `${job.stem}.dump.json`), "--all"]);
       r = { exitCode: d.exitCode, output: r.output + d.output };
     }
-    results[job.stem] = { definition: job.path.slice(root.length + 1), platform: job.platform, ...r };
+    if (r.exitCode !== 0 && /\bKOMPOU1300\b/.test(r.output)) {
+      results[job.stem] = { definition, platform: job.platform, exitCode: null, skipped: "no CA host embedded (KOMPOU1300)", output: r.output };
+      console.log(`skipped ${job.stem}: no CA host embedded (KOMPOU1300)`);
+      continue;
+    }
+    results[job.stem] = { definition, platform: job.platform, ...r };
     console.log(`${r.exitCode === 0 ? "ok     " : "FAILED "} ${job.stem}`);
     if (r.exitCode !== 0) console.log(r.output.replace(/^/gm, "        "));
   }
 }
 writeFileSync(join(out, "build-all.json"), JSON.stringify(results, null, 2) + "\n");
-const failed = Object.entries(results).filter(([, r]) => r.exitCode !== 0).map(([s]) => s);
-console.log(`build-all: ${Object.keys(results).length - failed.length} of ${Object.keys(results).length} built` +
-  (failed.length ? ` (failed: ${failed.join(", ")})` : ""));
+const failed = Object.entries(results).filter(([, r]) => !r.skipped && r.exitCode !== 0).map(([s]) => s);
+const skipped = Object.entries(results).filter(([, r]) => r.skipped).map(([s]) => s);
+const total = Object.keys(results).length;
+console.log(`build-all: ${total - failed.length - skipped.length} of ${total} built` +
+  (failed.length ? ` (failed: ${failed.join(", ")})` : "") + (skipped.length ? ` (skipped: ${skipped.join(", ")})` : ""));

@@ -46,6 +46,11 @@ add_compile_definitions(
 # /Zc:char8_t-: keep std::filesystem::path::u8string() returning std::string (UTF-8).
 add_compile_options(/utf-8 /permissive- /Zc:__cplusplus /Zc:char8_t- /EHsc /W4 /wd4100 /wd4127)
 add_compile_definitions(_SILENCE_CXX20_U8PATH_DEPRECATION_WARNING)
+# The Visual Studio generator builds the files of one project one after another unless cl is given /MP: the release and
+# test workflows build three architectures, mostly the many files of kompou_lib. It does not change what is compiled.
+if(CMAKE_GENERATOR MATCHES "^Visual Studio")
+    add_compile_options(/MP)
+endif()
 
 # QuickJS (via choc) compiled once into a static library shared by the CLI and the CA host.
 add_library(kompou_quickjs STATIC src/js/QuickJS.cpp)

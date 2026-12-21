@@ -1,0 +1,33 @@
+# The minimum tests: the ctest label "minimum" (cmake/TestLevels.cmake). One regular expression for whole test names per
+# line; the tests a chosen test DEPENDS on are added. Read by tests/CMakeLists.txt (Windows) and
+# porting/common/tests/CMakeLists.txt (macOS, Linux): a line may name tests of either.
+#
+# The minimum level (.github/workflows/test.yml with level minimum, `scripts/test.sh`, `scripts\test.bat`) runs
+# `ctest -L minimum`: the unit tests, the CLI, one package of each kind (per machine, per user, custom actions of
+# each platform, upgrade, localized, macOS), the reading back of one of them, and the porting layer. The full level runs
+# every test. Keep the list short: what it leaves out still runs in the full level.
+
+# unit tests
+unit
+sign\.unit
+cahost
+porting\.(winapi|gdi|pe|locale|sddl|process|backend)
+
+# the CLI and the configuration of the build
+cli\..*
+release\..*
+source\..*
+practices\.check
+porting\.(check-root|check-root-selftest|install|third-party)
+
+# packages (Windows: with ICE validation), and one read back, inspected, imported and previewed
+m1_hardcoded.*
+build\.(01-minimal|02-per-user-shortcut|03-registry-env|06-custom-actions|07-upgrade|hello|full|localized|audio-plugin)
+platform\..*
+inspect\.per-user
+import\.01-minimal
+preview\.one-dialog
+
+# macOS packages
+macos\..*
+sign\.(dry-run|pkg-dry-run|dmg-dry-run)

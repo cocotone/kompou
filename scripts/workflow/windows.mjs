@@ -4,7 +4,7 @@
 //   sign     copies kompou.exe and kompou-gui.exe of each architecture to .out\workflow\signed\<arch>\ and signs them
 //            with signtool (a .pfx file, a certificate in the certificate store, or signtool arguments of your own)
 //   package  tools\package-release.ps1 -SignedDir: the zips in .out\release\, with the signed copies
-//   verify   the signatures of kompou.exe and kompou-gui.exe inside each zip, and SHA256SUMS.txt
+//   verify   the signatures of kompou.exe and kompou-gui.exe inside each zip, and SHA256SUMS-windows.txt
 // The CA hosts are not signed here: Kompou writes the custom action scripts into its host when it builds a package,
 // which invalidates any signature, and signs it then when the package is signed (docs/signing.md). esbuild.exe is
 // esbuild's own program and is packaged as npm installed it.
@@ -19,7 +19,7 @@ export const signedSteps = ["sign", "package", "verify"];
 export const describe = `  build    scripts\\build-release.bat --no-package (type checks, CA hosts, kompou and kompou-gui, tests)
   sign     signtool on copies of kompou.exe and kompou-gui.exe in .out\\workflow\\signed\\<arch>\\
   package  tools\\package-release.ps1 with the signed copies: .out\\release\\kompou-<version>-win-<arch>.zip
-  verify   the signatures inside each zip, and SHA256SUMS.txt`;
+  verify   the signatures inside each zip, and SHA256SUMS-windows.txt`;
 
 const PROGRAMS = ["kompou.exe", "kompou-gui.exe"];
 const DEFAULT_TIMESTAMP = ["http://timestamp.digicert.com", "http://timestamp.sectigo.com"];
@@ -140,7 +140,8 @@ if (-not $c) { "error=not found"; exit 2 }
 }
 
 export async function build(ctx) {
-  const flags = ["--no-package", ...(ctx.opts.tests ? [] : ["--skip-tests"]), ...(ctx.opts.installTests ? ["--install-tests"] : [])];
+  const tests = { full: [], minimum: ["--minimum-tests"], none: ["--skip-tests"] }[ctx.opts.tests];
+  const flags = ["--no-package", ...tests, ...(ctx.opts.installTests ? ["--install-tests"] : [])];
   // cmd.exe runs the batch file; /s with the quotes keeps the command line as it is.
   const r = await ctx.run("cmd.exe", ["/d", "/s", "/c", `"scripts\\build-release.bat ${flags.join(" ")}"`], { verbatim: true });
   const m = /build-release: built ([a-z0-9,]+)/.exec(r.out);
@@ -265,24 +266,24 @@ try {
   if (failed) fail(`${failed} problem(s) with the signatures`);
 }
 
-// SHA256SUMS.txt lists the files, their hashes are right, and its lines end in LF (shasum -c on macOS takes a CR as part
-// of the file name).
+// SHA256SUMS-windows.txt lists the files, their hashes are right, and its lines end in LF (shasum -c on macOS takes a
+// CR as part of the file name).
 function checkSums(ctx, dir) {
-  const sums = join(dir, "SHA256SUMS.txt");
+  const sums = join(dir, "SHA256SUMS-windows.txt");
   if (!exists(sums)) fail(`${relative(ctx.repo, sums)} not found: run the package step`);
   const text = readFileSync(sums, "utf8");
-  if (text.includes("\r") || !text.endsWith("\n")) fail("SHA256SUMS.txt: the lines must end in LF: run the package step again");
+  if (text.includes("\r") || !text.endsWith("\n")) fail("SHA256SUMS-windows.txt: the lines must end in LF: run the package step again");
   for (const line of text.split("\n").filter(Boolean)) {
     const [hash, name] = line.split(/\s+\*?/);
-    if (!exists(join(dir, name)) || sha256(join(dir, name)) !== hash) fail(`SHA256SUMS.txt: ${name} does not match`);
+    if (!exists(join(dir, name)) || sha256(join(dir, name)) !== hash) fail(`SHA256SUMS-windows.txt: ${name} does not match`);
   }
-  ctx.log.line("SHA256SUMS.txt: ok");
+  ctx.log.line("SHA256SUMS-windows.txt: ok");
 }
 
 export function report(ctx) {
   const out = releaseDir(ctx);
   if (!exists(out)) return;
-  const files = readdirSync(out).filter((f) => f.startsWith(`kompou-${ctx.version}-win-`) && f.endsWith(".zip") || f === "SHA256SUMS.txt");
+  const files = readdirSync(out).filter((f) => f.startsWith(`kompou-${ctx.version}-win-`) && f.endsWith(".zip") || f === "SHA256SUMS-windows.txt");
   ctx.log.line(`\n${shown(ctx, out)}\\:`);
   for (const f of files.sort()) ctx.log.line(`  ${f}`);
 }

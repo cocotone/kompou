@@ -50,7 +50,7 @@ Put `bin/` on your `PATH`, or call `kompou` with its path; keep `esbuild` next t
 and the rest of [getting-started.md](getting-started.md) are the same, except that the package is validated and
 installed on Windows.
 
-The release workflow (release-macos.yml) signs the macOS package with a Developer ID and notarizes it when the
+The macOS release workflow (release-macos.yml) signs the macOS package with a Developer ID and notarizes it when the
 project's signing secrets are set ([releasing.md](releasing.md)); without them the package is signed ad hoc and not
 notarized. Such a package makes macOS ask before it opens a downloaded copy: check the download against
 `SHA256SUMS-macos.txt`, then remove the quarantine of the unpacked folder:
@@ -156,8 +156,10 @@ The Windows code of the repository (`src/`) is compiled unchanged for macOS and 
   [cab](https://github.com/mdsteele/rust-cab) Rust crates instead of `msi.dll` and `cabinet.dll`.
 - What Kompou asks Windows (cultures and code pages, the known folders, text widths for `preview`) comes from tables
   made on Windows and checked against Windows in CI.
-- The window of `kompou-gui` is WKWebView instead of WebView2, with the same page; the file dialog, Finder and the
-  theme come from AppKit.
+- The window of `kompou-gui` shows the same page in WKWebView on macOS and in WebKitGTK on Linux instead of
+  WebView2. On macOS the file dialog, Finder and the theme come from AppKit; on Linux the file dialog is GTK's (the
+  desktop portal's where there is one), the file manager is asked over D-Bus, and the theme follows the portal's
+  color scheme, else the GTK theme.
 - The few source files that are mostly Windows glue (the process launcher, the esbuild search, ICE validation and
   the GUI's native layer) are replaced by versions for macOS and Linux.
 

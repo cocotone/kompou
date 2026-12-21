@@ -9,6 +9,7 @@
 #include "ir/Localization.h"
 #include "js/QuickJS.h"
 #include "msi/Lower.h"
+#include "msi/PeMeaning.h"
 #include "msi/Sequences.h"
 #include "msi/ShortNames.h"
 #include "pkg/Check.h"
@@ -138,6 +139,109 @@ TEST(js_host_function_exceptions) {
              std::string("getter"));
     CHECK_EQ(error, std::string());
     CHECK_EQ(run("echo('text')", error), std::string("text"));
+}
+
+// ---------------------------------------------------------------------------
+// The meaning of a PE image in a stream (msi/PeMeaning), which the cross test compares: the same for two layouts of
+// the same resources (as UpdateResourceW and porting's Pe.cpp write them), different when the content differs.
+
+namespace pe_test {
+
+void put16(std::string& b, size_t at, uint32_t v) { b[at] = char(v); b[at + 1] = char(v >> 8); }
+void put32(std::string& b, size_t at, uint32_t v) { put16(b, at, v); put16(b, at + 2, v >> 16); }
+
+struct Layout {
+    uint32_t align = 8;           // of the resource data
+    const char* fill = "";        // what fills the gaps ("" = zeros, else repeated)
+    uint16_t majorVersion = 0;    // of every resource directory
+    uint32_t codePage = 0;        // of every resource entry
+    uint32_t initializedData = 0x400;
+};
+
+// A PE32+ DLL: .text (code), .rsrc with RT_RCDATA "ALPHA" and RT_RCDATA 7 (language 0x409), .reloc after them.
+std::string image(const Layout& l, const std::string& alpha = "x", char code = '\xC3') {
+    std::string b(0x800, '\0');
+    b[0] = 'M'; b[1] = 'Z';
+    put32(b, 0x3c, 0x40);
+    b.replace(0x40, 4, std::string("PE\0\0", 4));
+    put16(b, 0x44, 0x8664);        // Machine
+    put16(b, 0x46, 3);             // NumberOfSections
+    put16(b, 0x54, 240);           // SizeOfOptionalHeader
+    put16(b, 0x56, 0x2022);
+    const size_t opt = 0x58;
+    put16(b, opt, 0x20b);
+    put32(b, opt + 8, l.initializedData);
+    put32(b, opt + 16, 0x1000);    // AddressOfEntryPoint
+    put32(b, opt + 32, 0x1000);    // SectionAlignment
+    put32(b, opt + 36, 0x200);     // FileAlignment
+    put32(b, opt + 108, 16);       // NumberOfRvaAndSizes
+    auto fillGap = [&](std::string& s, size_t from, size_t to) {
+        for (size_t i = 0; *l.fill && from + i < to; ++i) s[from + i] = l.fill[i % std::strlen(l.fill)];
+    };
+    // .rsrc: root, one type directory, two name directories, two entries, the string, the data.
+    std::string r(0x200, '\0');
+    auto dir = [&](size_t at, uint16_t named, uint16_t ids) {
+        put16(r, at + 8, l.majorVersion); put16(r, at + 12, named); put16(r, at + 14, ids);
+    };
+    dir(0, 0, 1);    put32(r, 16, 10);            put32(r, 20, 0x80000000u | 24);
+    dir(24, 1, 1);   put32(r, 40, 0x80000000u | 0xA0); put32(r, 44, 0x80000000u | 56);
+                     put32(r, 48, 7);             put32(r, 52, 0x80000000u | 80);
+    dir(56, 0, 1);   put32(r, 72, 0x409);         put32(r, 76, 104);
+    dir(80, 0, 1);   put32(r, 96, 0x409);         put32(r, 100, 120);
+    put16(r, 0xA0, 5);
+    for (int i = 0; i < 5; ++i) put16(r, 0xA2 + 2 * i, uint16_t("ALPHA"[i]));
+    size_t data = 0xB0;
+    const std::string seven = "hello";
+    size_t entry = 104;
+    for (auto& d : {alpha, seven}) {
+        put32(r, entry, 0x2000 + uint32_t(data)); put32(r, entry + 4, uint32_t(d.size())); put32(r, entry + 8, l.codePage);
+        r.replace(data, d.size(), d);
+        size_t next = (data + d.size() + l.align - 1) / l.align * l.align;
+        fillGap(r, data + d.size(), next);
+        data = next; entry += 16;
+    }
+    fillGap(r, data, r.size());
+    put32(b, opt + 112 + 2 * 8, 0x2000); put32(b, opt + 112 + 2 * 8 + 4, uint32_t(data));   // resources
+    put32(b, opt + 112 + 5 * 8, 0x3000); put32(b, opt + 112 + 5 * 8 + 4, 8);                // base relocations
+    struct S { const char* name; uint32_t vsize, va, ptr, ch; };
+    const S sections[] = {{".text", 1, 0x1000, 0x200, 0x60000020}, {".rsrc", uint32_t(data), 0x2000, 0x400, 0x40000040},
+                          {".reloc", 8, 0x3000, 0x600, 0x42000040}};
+    for (int i = 0; i < 3; ++i) {
+        size_t at = opt + 240 + 40 * i;
+        b.replace(at, std::strlen(sections[i].name), sections[i].name);
+        put32(b, at + 8, sections[i].vsize); put32(b, at + 12, sections[i].va);
+        put32(b, at + 16, 0x200); put32(b, at + 20, sections[i].ptr); put32(b, at + 36, sections[i].ch);
+    }
+    b[0x200] = code;
+    b.replace(0x400, r.size(), r);
+    b.replace(0x600, 8, std::string("\0\x10\0\0\x08\0\0\0", 8));
+    return b;
+}
+
+} // namespace pe_test
+
+TEST(pe_meaning_ignores_the_resource_layout) {
+    using pe_test::image;
+    pe_test::Layout porting;   // 8-byte alignment, zeros, MajorVersion 0, code page 0
+    pe_test::Layout windows{4, "PADDINGXXPADDING", 4, 1252, 0x600};
+    std::string a = image(porting), b = image(windows);
+    CHECK(a != b);
+    std::string ma = msi::peMeaningJson(a), mb = msi::peMeaningJson(b);
+    CHECK(!ma.empty());
+    CHECK_EQ(ma, mb);
+    CHECK(ma.find("{\"type\": 10, \"name\": \"ALPHA\", \"language\": 1033, \"bytes\": 1, ") != std::string::npos);
+    CHECK(ma.find("{\"type\": 10, \"name\": 7, \"language\": 1033, \"bytes\": 5, ") != std::string::npos);
+    CHECK(ma.find("\"entry\": {\"section\": \".text\", \"offset\": 0}") != std::string::npos);
+    CHECK(ma.find("{\"index\": 5, \"section\": \".reloc\", \"offset\": 0, \"size\": 8}") != std::string::npos);
+    CHECK(ma.find("\".rsrc\"") == std::string::npos);
+    // The content counts: a resource, or the code.
+    CHECK(msi::peMeaningJson(image(windows, "y")) != mb);
+    CHECK(msi::peMeaningJson(image(windows, "x", '\x90')) != mb);
+    // Not a PE: no meaning (the stream is compared by its bytes).
+    CHECK_EQ(msi::peMeaningJson("MZ"), std::string());
+    CHECK_EQ(msi::peMeaningJson(std::string(0x100, 'x')), std::string());
+    std::string cut = a.substr(0, 0x500);
+    CHECK_EQ(msi::peMeaningJson(cut), std::string());
 }
 
 #if KOMPOU_MACOS_TARGETS

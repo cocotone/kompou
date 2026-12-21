@@ -1,208 +1,153 @@
 name: Release
+run-name: Release v${{ inputs.version }} (tests ${{ inputs.tests }})
 
-# Runs only when started by hand: Actions tab -> Release -> Run workflow, with the branch to release
-# and its version (which must match project(VERSION) in CMakeLists.txt). It builds, tests and
-# publishes a GitHub release with kompou-<version>-win-x64.zip, -win-x86.zip and -win-arm64.zip
-# (kompou.exe, kompou-gui.exe and esbuild.exe for that CPU) and SHA256SUMS.txt, and creates the tag
-# v<version> on the commit it built. Pushing a tag does not start it. The zips are not signed:
-# release-windows.yml, started on that tag, replaces them with signed ones, and release-macos.yml and
-# release-linux.yml add the other packages (docs/releasing.md).
-#   build    (x64 runner)    builds all three, runs the tests of x64 and x86, packages
-#                            (tools/package-release.ps1; scripts/build-release.bat makes the same files locally)
-#   arm64    (Arm64 runner)  runs the ARM64 kompou.exe of the zip: builds every sample and example
-#                            with ICE validation (tests/smoke/build-all.ps1), then installs and
-#                            uninstalls the ARM64 package with script custom actions, and checks
-#                            that the scripts in extras\ parse (tools/check-scripts.ps1) and that
-#                            the ARM64 demo programs of extras\vcredist run and are read as ARM64
-#   publish                  creates the release, only when both passed
-# docs/build.md shows how the steps and files fit.
+# The release of every OS in one run: calls release-windows.yml, release-macos.yml and release-linux.yml, which can
+# also be started on their own (docs/releasing.md). Started by hand from main: Actions tab -> Release -> Run workflow,
+# or `gh workflow run release.yml --ref main -f version=1.3.0`. Pushing a tag does not start it.
+#   prepare  the version and the commit (.github/actions/release-prepare: the tag v<version>'s, else the draft release's,
+#            else main's), and with publish the draft release v<version> on that commit, so that the three OSes upload
+#            to one release
+#   cahosts  cahosts.yml, once for macOS and Linux: the three CA hosts, the tables against Windows (the font widths
+#            only with the input font-tables)
+#   windows, macos, linux   the three workflows, at the same time; each checks the tests it needs (tests smoke: a
+#            passed Test (full) of the commit, with the macOS jobs for macOS) and publishes its own files
+# The draft becomes the published release when the files of all three are on it. When one OS fails (a macOS runner
+# that could not be had, a signing that failed), the other two have still uploaded theirs: run that OS's workflow
+# again on its own with the same version (or re-run the failed jobs of this run: the CA hosts are not built again), and
+# the release is published when it has passed. The three signing environments ask for their approvals when their jobs
+# are reached, a few minutes apart; approvals pending at the same time can be given in one review.
+
 on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Version to release, e.g. 0.1.0 (must match project(VERSION) in CMakeLists.txt; tag v<version> is created)"
+        description: "Version to release, e.g. 1.3.0 (project(VERSION) of CMakeLists.txt; the tag v<version> is made again when it exists)"
         required: true
         type: string
+      tests:
+        description: "smoke: no ctest, needs a passed Test (full) of the commit; minimum: ctest -L minimum; full: every test"
+        type: choice
+        options: [smoke, minimum, full]
+        default: smoke
+      publish:
+        description: "Upload to the GitHub release (off: only the artifacts)"
+        type: boolean
+        default: true
+      font-tables:
+        description: "Also make the font width tables again on Windows (tens of minutes; off: the committed ones are used)"
+        type: boolean
+        default: false
+      windows-allow-unsigned:
+        description: "Publish the Windows zips even without code signing (unsigned)"
+        type: boolean
+        default: false
+      macos-allow-unsigned:
+        description: "Publish the macOS disk image even without the Developer ID and notarization (signed ad hoc)"
+        type: boolean
+        default: false
+      linux-allow-unsigned:
+        description: "Publish the Linux packages even without the GPG key (no .asc signatures)"
+        type: boolean
+        default: false
 
 permissions:
-  contents: write   # create the GitHub release
+  contents: read
+  actions: read
+
+# One release at a time.
+concurrency:
+  group: release
+  cancel-in-progress: false
 
 jobs:
-  build:
-    runs-on: windows-latest
+  prepare:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write   # the draft release
+      actions: read
     outputs:
-      version: ${{ steps.version.outputs.version }}
+      version: ${{ steps.prepare.outputs.version }}
+      sha: ${{ steps.prepare.outputs.sha }}
     steps:
       - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v7
+      # The tests are checked by each OS's workflow.
+      - uses: ./.github/actions/release-prepare
+        id: prepare
         with:
-          node-version: 22
-          cache: npm
+          version: ${{ inputs.version }}
+          tests: ${{ inputs.tests }}
+          gate: none
 
-      - name: Check the version (matches the project, not released yet)
-        id: version
-        shell: pwsh
-        env:
-          INPUT_VERSION: ${{ inputs.version }}
-        run: |
-          $requested = "$env:INPUT_VERSION".Trim().TrimStart("v")
-          $cmake = Get-Content CMakeLists.txt -Raw
-          if ($cmake -notmatch 'project\(kompou\s+VERSION\s+([0-9.]+)') { throw "project(VERSION) not found in CMakeLists.txt" }
-          $version = $Matches[1]
-          if ($requested -ne $version) { throw "version $requested does not match project(VERSION) $version in CMakeLists.txt of ${{ github.ref_name }}" }
-          if (git ls-remote --tags origin "refs/tags/v$version") { throw "tag v$version already exists; bump project(VERSION) first" }
-          "version=$version" >> $env:GITHUB_OUTPUT
-
-      - name: Install esbuild and TypeScript
-        run: npm ci
-
-      - name: Type-check
-        run: npm run typecheck
-
-      - name: Build the x86 and ARM64 CA hosts
-        run: |
-          cmake --preset x86
-          cmake --build --preset x86-release
-          cmake --preset arm64
-          cmake --build --preset arm64-release
-
-      - name: Build kompou and kompou-gui (x64, all CA hosts embedded)
-        run: |
-          cmake --preset x64-all-hosts
-          cmake --build --preset x64-all-hosts-release
-
-      # The x86 and ARM64 trees again, now with the x64 CA host built above.
-      - name: Build kompou and kompou-gui (x86, all CA hosts embedded)
-        run: |
-          cmake --preset x86-all-hosts
-          cmake --build --preset x86-all-hosts-release
-
-      - name: Build kompou and kompou-gui (ARM64, all CA hosts embedded)
-        run: |
-          cmake --preset arm64-all-hosts
-          cmake --build --preset arm64-all-hosts-release
-
-      - name: Test (x64)
-        run: ctest --preset x64-all-hosts-release
-
-      - name: Test (x86)
-        run: ctest --preset x86-all-hosts-release
-
-      # A forged CustomActionData must not choose the code of a deferred script action
-      # (tests/security/tamper.ps1), with the x64 and x86 CA hosts of this release.
-      - name: Tampered CustomActionData (x64, x86)
-        shell: pwsh
-        run: |
-          ./tests/security/tamper.ps1 -Msi build/x64/tests/out/platform-x64.msi -WorkDir tamper-logs/x64
-          ./tests/security/tamper.ps1 -Msi build/x64/tests/out/platform-x86.msi -WorkDir tamper-logs/x86
-
-      # The same script as scripts/build-release.bat. Each zip carries the esbuild.exe for its CPU (npm ci
-      # installs the x64 one; resolve-esbuild.bat downloads the x86 and ARM64 ones), so kompou.exe
-      # and kompou-gui.exe compile .ts definitions on machines without Node.js.
-      - name: Package
-        shell: pwsh
-        run: ./tools/package-release.ps1 -Version "${{ steps.version.outputs.version }}" -Arch x64,x86,arm64 -Out dist
-
-      - name: Upload the release files
-        uses: actions/upload-artifact@v7
-        with:
-          name: release
-          path: |
-            dist/*.zip
-            dist/SHA256SUMS.txt
-          if-no-files-found: error
-
-      # docs/samples/09-*, 17-* and some docs/cookbook recipes install real programs; the ARM64 job
-      # builds them with these.
-      - name: Upload the ARM64 sample programs
-        uses: actions/upload-artifact@v7
-        with:
-          name: sample-bin-arm64
-          path: |
-            build/arm64/tests/Release/sample-service.exe
-            build/arm64/tests/Release/sample-app.exe
-            build/arm64/tests/Release/sample-com-server.dll
-          if-no-files-found: error
-
-  arm64:
-    needs: build
-    runs-on: windows-11-arm
-    steps:
-      - uses: actions/checkout@v7
-
-      - uses: actions/download-artifact@v7
-        with:
-          name: release
-          path: dist
-
-      - uses: actions/download-artifact@v7
-        with:
-          name: sample-bin-arm64
-          path: sample-bin
-
-      - name: Build every sample and example with the ARM64 kompou.exe
-        shell: pwsh
-        run: |
-          $v = "${{ needs.build.outputs.version }}"
-          Expand-Archive "dist/kompou-$v-win-arm64.zip" kompou-arm64
-          $validate = $false
-          if (Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\*\MsiVal2*.msi" -ErrorAction SilentlyContinue) {
-            $validate = $true
-          } else {
-            Write-Host "::warning::MsiVal2 (Windows SDK) not found on this runner: building without ICE validation"
-          }
-          ./tests/smoke/build-all.ps1 -Kompou kompou-arm64/kompou.exe -Out smoke-out -SampleBinDir sample-bin -Validate:$validate
-
-      - name: The scripts in extras\ of the zip (UTF-8 BOM; parse in Windows PowerShell 5.1 and PowerShell 7)
-        shell: pwsh
-        run: |
-          powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools/check-scripts.ps1 kompou-arm64/extras
-          if ($LASTEXITCODE -ne 0) { exit 1 }
-          pwsh -NoProfile -File tools/check-scripts.ps1 kompou-arm64/extras
-          if ($LASTEXITCODE -ne 0) { exit 1 }
-
-      # The ARM64 demo programs of extras\vcredist: the statically linked one runs, and
-      # find-dependency reads them as ARM64 programs that need the arm64 runtime.
-      - name: The VC++ runtime demo programs of the zip (ARM64)
-        shell: pwsh
-        run: |
-          $bin = "kompou-arm64/extras/vcredist/demo/bin"
-          $out = & "$bin/vcrt-demo-mt.exe" --self-test | Out-String
-          Write-Host $out
-          if ($LASTEXITCODE -ne 0 -or $out -notmatch "runtime: none loaded" -or $out -notmatch "self-test: passed") { throw "vcrt-demo-mt.exe --self-test failed" }
-          powershell.exe -NoProfile -ExecutionPolicy Bypass -File kompou-arm64/extras/vcredist/scripts/Find-VcRuntimeDependency.ps1 $bin -Json deps.json
-          if ($LASTEXITCODE -ne 0) { throw "find-dependency exited with $LASTEXITCODE" }
-          $deps = Get-Content deps.json -Raw | ConvertFrom-Json
-          $archs = @($deps.packages | ForEach-Object { $_.arch }) -join ","
-          if ($archs -ne "arm64" -or -not ($deps.needed -contains "vcruntime140.dll")) { throw "find-dependency: expected the arm64 runtime, got $archs" }
-
-      - name: Install / uninstall round trip (ARM64 package, ARM64 CA host)
-        shell: pwsh
-        run: |
-          ./tests/smoke/roundtrip.ps1 -Msi smoke-out/platform-arm64.msi -LogDir smoke-logs `
-            -Paths "$env:LOCALAPPDATA\Programs\Kompou platform test\hello.txt", "$env:LOCALAPPDATA\Programs\Kompou platform test" `
-            -LogPatterns "kompou: \[Detect\] first install", "kompou: \[Note\] deferred: "
-
-      - name: Tampered CustomActionData (ARM64 CA host)
-        shell: pwsh
-        run: ./tests/security/tamper.ps1 -Msi smoke-out/platform-arm64.msi -WorkDir tamper-logs/arm64
-
-  publish:
-    needs: [build, arm64]
-    runs-on: windows-latest
-    steps:
-      - uses: actions/download-artifact@v7
-        with:
-          name: release
-          path: dist
-
-      # Creates the tag v<version> on the commit that was built and tested (github.sha).
-      - name: Create the GitHub release and its tag
-        shell: pwsh
+      # Made here, before the three start, so that they find one release and build its commit.
+      - name: The draft release
+        if: inputs.publish
         env:
           GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          VERSION: ${{ steps.prepare.outputs.version }}
+          SHA: ${{ steps.prepare.outputs.sha }}
+          TAG_EXISTS: ${{ steps.prepare.outputs.tag-exists }}
         run: |
-          $v = "${{ needs.build.outputs.version }}"
-          gh release create "v$v" --target "${{ github.sha }}" --repo "${{ github.repository }}" --title "Kompou $v" --generate-notes `
-            "dist/kompou-$v-win-x64.zip" "dist/kompou-$v-win-x86.zip" "dist/kompou-$v-win-arm64.zip" dist/SHA256SUMS.txt
+          tag="v$VERSION"
+          if gh release view "$tag" --repo "$REPO" --json isDraft --jq 'if .isDraft then "draft" else "published" end' 2> /dev/null; then
+            exit 0
+          fi
+          if [ "$TAG_EXISTS" = true ]; then where=(--verify-tag); else where=(--target "$SHA"); fi
+          gh release create "$tag" --repo "$REPO" --draft --title "Kompou $VERSION" --generate-notes "${where[@]}"
+          echo "created the draft release $tag on $SHA"
+
+  cahosts:
+    needs: prepare
+    uses: ./.github/workflows/cahosts.yml
+    with:
+      ref: ${{ needs.prepare.outputs.sha }}
+      font-tables: ${{ inputs.font-tables }}
+
+  windows:
+    needs: prepare
+    uses: ./.github/workflows/release-windows.yml
+    # Without it, the secrets of the signing environment are empty in the called workflow, although its job names the
+    # environment (actions/runner#4453).
+    secrets: inherit
+    permissions:
+      contents: write   # the release
+      actions: read
+      id-token: write   # Azure Artifact Signing (OIDC)
+    with:
+      version: ${{ needs.prepare.outputs.version }}
+      tests: ${{ inputs.tests }}
+      publish: ${{ inputs.publish }}
+      allow-unsigned: ${{ inputs.windows-allow-unsigned }}
+
+  macos:
+    needs: prepare
+    uses: ./.github/workflows/release-macos.yml
+    # Without it, the secrets of the signing environment are empty in the called workflow, although its job names the
+    # environment (actions/runner#4453).
+    secrets: inherit
+    permissions:
+      contents: write
+      actions: read
+    with:
+      version: ${{ needs.prepare.outputs.version }}
+      tests: ${{ inputs.tests }}
+      publish: ${{ inputs.publish }}
+      allow-unsigned: ${{ inputs.macos-allow-unsigned }}
+      called: true
+
+  linux:
+    needs: prepare
+    uses: ./.github/workflows/release-linux.yml
+    # Without it, the secrets of the signing environment are empty in the called workflow, although its job names the
+    # environment (actions/runner#4453).
+    secrets: inherit
+    permissions:
+      contents: write
+      actions: read
+    with:
+      version: ${{ needs.prepare.outputs.version }}
+      tests: ${{ inputs.tests }}
+      publish: ${{ inputs.publish }}
+      allow-unsigned: ${{ inputs.linux-allow-unsigned }}
+      called: true

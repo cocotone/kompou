@@ -1,6 +1,6 @@
 // Win32 compatibility layer: LocaleNameToLCID, LCIDToLocaleName and GetLocaleInfoEx for ir/Localization.cpp
 // (cultures from product.language and --culture), answered from the table Windows gives
-// (porting/common/data/lcid.tsv, made by porting/common/tools/gen-lcid.py in the porting workflow's Windows job).
+// (porting/common/data/lcid.tsv, made by porting/common/tools/gen-lcid.py; cahosts.yml makes it again on Windows and compares).
 // winapi/CMakeLists.txt compiles the table into this library.
 //
 // Within what the root asks: locale names as EnumSystemLocalesEx lists them (matched without regard to ASCII case),

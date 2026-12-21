@@ -180,7 +180,7 @@ few other things differ: see [docs/platforms.md](docs/platforms.md).
 - [docs/security.md](docs/security.md): the security model of custom actions and native actions,
   signing, and the SBOM; [SECURITY.md](SECURITY.md) for reporting vulnerabilities
 - [docs/architecture.md](docs/architecture.md): how Kompou works inside, and its design decisions
-- [docs/build.md](docs/build.md): build and user environments, presets and release files
+- [docs/build.md](docs/build.md): build and user environments, presets, release files, the tests and the cross test
 - [docs/platforms.md](docs/platforms.md): Kompou on macOS and Linux, and what differs from Windows
 - [docs/llms.txt](docs/llms.txt): a compact summary for AI agents and other tools
 - [docs/samples/](docs/samples/): short, buildable samples
@@ -338,10 +338,13 @@ trees, after the x64 build above (they embed its x64 host): `build/<arch>/src/Re
 `ctest --preset arm64-all-hosts-release` runs the ARM64 tests on an Arm64 PC.
 
 Releases are built by `.github/workflows/release.yml`, started by hand (Actions tab → Release →
-Run workflow, with the version); it creates the `v<version>` tag when it publishes.
+Run workflow, with the version). It calls `release-windows.yml`, `release-macos.yml` and
+`release-linux.yml`, which can also be started on their own to make one OS again; the draft release is
+published, and the `v<version>` tag created, when the files of all three are on it
+([docs/releasing.md](docs/releasing.md)).
 `scripts/build-release.bat` makes the same files locally in `.out/release/`: `kompou-<version>-win-x64.zip`,
 `-win-x86.zip` and `-win-arm64.zip` (each with the `esbuild.exe` for its CPU) and
-`SHA256SUMS.txt`. It runs `npm ci` when `node_modules` is missing, the type checks, the builds
+`SHA256SUMS-windows.txt`. It runs `npm ci` when `node_modules` is missing, the type checks, the builds
 above, the tests this PC can run (`--skip-tests` skips them; `--install-tests` adds
 [tests/security/tamper.ps1](tests/security/tamper.ps1), which installs and uninstalls test packages) and
 [tools/package-release.ps1](tools/package-release.ps1), the packaging script that the workflow

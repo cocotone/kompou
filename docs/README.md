@@ -19,7 +19,7 @@
 | [compatibility.md](compatibility.md) | what stays compatible in 1.x, deprecated names, how the API may change |
 | [security.md](security.md) | the security model: custom actions and native actions as LocalSystem, signing, license texts, pinned dependencies and the SBOM |
 | [architecture.md](architecture.md) | how it works, design decisions, limitations |
-| [build.md](build.md) | build and user environments, presets, release files (x64, x86, ARM64) |
+| [build.md](build.md) | build and user environments, presets, release files of the three OSes, the tests and the cross test, local release scripts |
 | [releasing.md](releasing.md) | how Kompou is released: the release workflows, and the signing secrets for Windows, macOS and Linux |
 | [macos.md](macos.md) | macOS installer packages and disk images from the same definition: `--target pkg`/`dmg`, `target()`, the `macos` section, macOS folders, what a `.pkg` cannot install, what is inside a `.pkg` and a `.dmg`, how they are checked |
 | [macos-upgrades.md](macos-upgrades.md) | what happens when a `.pkg` is installed over another release: features and files that are kept, moved and removed, how it is implemented, compared with `.msi` and `.deb` |
@@ -48,13 +48,18 @@ The API itself is documented in [types/msi.d.ts](../types/msi.d.ts).
 | [cahost.svg](images/cahost.svg) | the custom action host for x64, x86 and ARM64 |
 | [build-pipeline.svg](images/build-pipeline.svg) | the release build: presets, build trees and release files |
 | [environments.svg](images/environments.svg) | build environments and user environments: what is built where, which zip runs where |
-| [workflows-map.svg](images/workflows-map.svg) | all the GitHub Actions workflows: tests, releases, the GitHub release and the install scripts |
-| [workflows.svg](images/workflows.svg) | ci.yml and release.yml: jobs, runners, artifacts and publishing |
-| [porting-workflows.svg](images/porting-workflows.svg) | porting.yml and porting-cross.yml: the macOS and Linux builds, and the same results on every OS |
-| [release-sequence.svg](images/release-sequence.svg) | making a release: the steps, the files on the release after each one, what the install scripts get |
-| [release-jobs.svg](images/release-jobs.svg) | the jobs of release-windows, release-macos and release-linux, with release-cahosts |
 | [release-signing.svg](images/release-signing.svg) | signing in the release workflows: secrets, signed files, checks, and what happens without secrets |
 | [signing-references.svg](images/signing-references.svg) | which job and step reads which secret and variable, from which signing environment |
+| [workflows.svg](images/workflows.svg) | the workflows: what starts them, what they call, and where their results go |
+| [release-flow.svg](images/release-flow.svg) | the jobs of a release, their runners, and the files they hand on |
+| [release-draft.svg](images/release-draft.svg) | the draft release: filled by each OS, published when all three are on it |
+| [release-files.svg](images/release-files.svg) | each release file: where it runs, what it needs, how it was checked |
+| [test-flow.svg](images/test-flow.svg) | test.yml: the jobs, their runners, and the artifacts they hand on |
+| [cross-test.svg](images/cross-test.svg) | the cross test: which consumer checks which producer, and the cells |
+| [ci-runners.svg](images/ci-runners.svg) | the runners of every workflow, and what each one builds and checks |
+| [cahost-embedding.svg](images/cahost-embedding.svg) | how the macOS and Linux builds embed the custom action hosts of the Windows build |
+| [local-ci.svg](images/local-ci.svg) | the local commands, the files under `.out/`, and the artifacts of the same files |
+| [macos-pkg.svg](images/macos-pkg.svg) | macos-pkg.yml: the `.pkg` and `.dmg` of every kompou, compared, read, installed and signed |
 | [install-layout.svg](images/install-layout.svg) | what the install scripts put where, and the PATH entry, per system |
 | [install-flow.svg](images/install-flow.svg) | how install.sh and install.ps1 work, step by step, and where they stop |
 | [upgrades.svg](images/upgrades.svg) | product codes, major upgrades and component GUIDs |

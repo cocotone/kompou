@@ -1,0 +1,553 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 716" width="1100" height="716" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="13">
+  <title>The cross test: every producer read by every consumer, against windows-x64</title>
+  <style>
+    text { white-space: pre; }
+    .t { font-size: 18px; font-weight: 700; fill: #1d2733; }
+    .sub { font-size: 12px; fill: #5b6775; }
+    .k { font-size: 11px; font-weight: 700; fill: #5b6775; letter-spacing: 0.06em; }
+    .h2 { font-size: 14px; font-weight: 700; fill: #1d2733; }
+    .n { font-size: 13px; font-weight: 700; fill: #1d2733; }
+    .nw { font-size: 13px; font-weight: 700; fill: #ffffff; }
+    .s { font-size: 11.5px; fill: #5b6775; }
+    .si { font-size: 11.5px; font-style: italic; fill: #5b6775; }
+    .sw { font-size: 11.5px; fill: #dfe7f0; }
+    .b { font-size: 12px; fill: #1d2733; }
+    .bb { font-size: 12px; font-weight: 700; fill: #1d2733; }
+    .c { font-size: 11px; fill: #1f3b5c; font-family: Consolas, 'Cascadia Mono', Menlo, monospace; }
+    .cs { font-size: 10.5px; fill: #1f3b5c; font-family: Consolas, 'Cascadia Mono', Menlo, monospace; }
+    .tag { font-size: 10.5px; font-weight: 700; }
+    .num { font-size: 11px; font-weight: 700; fill: #ffffff; }
+    .l { fill: none; stroke: #6b7785; stroke-width: 1.6; }
+    .d { fill: none; stroke: #b08a2e; stroke-width: 1.5; stroke-dasharray: 5 4; }
+    .g { fill: none; stroke: #2e8b6e; stroke-width: 1.6; }
+    .wi { fill: #e7f0fa; stroke: #2f6fb3; stroke-width: 1.3; }
+    .ma { fill: #efeaf8; stroke: #6b4fa3; stroke-width: 1.3; }
+    .li { fill: #fdf0e2; stroke: #c8701e; stroke-width: 1.3; }
+    .gh { fill: #f3f5f8; stroke: #8a96a3; stroke-width: 1.3; }
+    .ok { fill: #e3f4ee; stroke: #2e8b6e; stroke-width: 1.3; }
+    .warn { fill: #fff7e0; stroke: #c8a21e; stroke-width: 1.3; }
+    .err { fill: #fbe9e7; stroke: #b3261e; stroke-width: 1.3; }
+    .ar { fill: #fff8e6; stroke: #b08a2e; stroke-width: 1.2; }
+    .wh { fill: #ffffff; stroke: #c3ccd6; stroke-width: 1.2; }
+    .lane { fill: #f7f9fb; }
+    .dk { fill: #1f3b5c; }
+  </style>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="#6b7785"/>
+    </marker>
+    <marker id="ad" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="#b08a2e"/>
+    </marker>
+    <marker id="ag" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="#2e8b6e"/>
+    </marker>
+  </defs>
+  <rect width="1100" height="716" rx="14" fill="#ffffff"/>
+  <text class="t" x="30" y="38">The cross test: every producer read by every consumer, against windows-x64</text>
+  <text class="sub" x="30" y="60">scripts/test/main.mjs produce and check, the same in test.yml and on a machine. The differences allowed are in porting/common/tests/cross/known-differences.txt.</text>
+  <text class="k" x="30" y="96">PRODUCE, ON EACH BUILD</text>
+  <rect class="wh" x="30" y="106" width="262" height="196" rx="10"/>
+  <text class="c" x="42" y="128">.out/cross/&lt;name&gt;/</text>
+  <text x="42" y="146"><tspan class="cs">msi/</tspan><tspan class="s">  every definition: the .msi,</tspan></text>
+  <text class="s" x="42" y="162">      its tables, its dump</text>
+  <text x="42" y="178"><tspan class="cs">pkgs/</tspan><tspan class="s">  the macOS test packages</tspan></text>
+  <text x="42" y="194"><tspan class="cs">ui/</tspan><tspan class="s">, </tspan><tspan class="cs">preview/</tspan><tspan class="s">  Windows: ui-showcase</tspan></text>
+  <text class="s" x="42" y="210">      and its kompou preview</text>
+  <text x="42" y="226"><tspan class="cs">sample-bin/</tspan><tspan class="s">  Windows: the sample</tspan></text>
+  <text class="s" x="42" y="242">      programs, for the other OSes</text>
+  <text x="42" y="258"><tspan class="cs">bin/</tspan><tspan class="s">  this kompou</tspan></text>
+  <text x="42" y="274"><tspan class="cs">meta.json</tspan><tspan class="s">  OS, CPU, backend, version,</tspan></text>
+  <text class="s" x="42" y="290">      commit, what was built</text>
+  <rect class="ar" x="30" y="312" width="89.6" height="18" rx="4"/>
+  <text class="cs" x="37" y="324.5">cross-&lt;name&gt;</text>
+  <text class="s" x="127.6" y="325">the artifact in test.yml</text>
+  <rect class="ok" x="30" y="342" width="262" height="109" rx="10"/>
+  <text class="n" x="42" y="362">check, on each consumer</text>
+  <text class="s" x="42" y="379">reads every producer of .out/cross with</text>
+  <text class="s" x="42" y="394">this kompou and compares it with the</text>
+  <text class="s" x="42" y="409">reference, windows-x64: check-&lt;name&gt;.json</text>
+  <text class="s" x="42" y="424">and .md; report merges them into</text>
+  <text class="s" x="42" y="439">report.md (test-report)</text>
+  <text class="k" x="300" y="96">CONSUMERS (COLUMNS) READ PRODUCERS (ROWS)</text>
+  <rect class="dk" x="300" y="106" width="772" height="44" rx="6"/>
+  <text class="tag" x="310" y="124" fill="#ffffff">producer</text>
+  <text class="tag" x="310" y="140" fill="#c9d6e3">&lt;os&gt;-&lt;cpu&gt;[-&lt;backend&gt;]</text>
+  <text class="tag" x="522" y="124" fill="#ffffff">windows-x64</text>
+  <text class="tag" x="522" y="140" fill="#c9d6e3">windows-latest</text>
+  <text class="tag" x="696" y="124" fill="#ffffff">linux-x64</text>
+  <text class="tag" x="696" y="140" fill="#c9d6e3">ubuntu-24.04</text>
+  <text class="tag" x="824" y="124" fill="#ffffff">linux-arm64</text>
+  <text class="tag" x="824" y="140" fill="#c9d6e3">ubuntu-24.04-arm</text>
+  <text class="tag" x="952" y="124" fill="#ffffff">macos-arm64</text>
+  <text class="tag" x="952" y="140" fill="#c9d6e3">macos-latest</text>
+  <rect class="x" x="300" y="154" width="772" height="24" rx="4" fill="#eef4fb"/>
+  <text class="bb" x="310" y="170">windows-x64</text>
+  <text class="si" x="391.5" y="170">the reference</text>
+  <rect class="x" x="522" y="158.5" width="19" height="15" rx="3" fill="#2f6fb3"/>
+  <text class="tag" x="531.5" y="169.5" text-anchor="middle" fill="#ffffff">tb</text>
+  <rect class="x" x="543" y="158.5" width="19" height="15" rx="3" fill="#4a5563"/>
+  <text class="tag" x="552.5" y="169.5" text-anchor="middle" fill="#ffffff">dp</text>
+  <rect class="x" x="564" y="158.5" width="19" height="15" rx="3" fill="#2e8b6e"/>
+  <text class="tag" x="573.5" y="169.5" text-anchor="middle" fill="#ffffff">rd</text>
+  <rect class="x" x="585" y="158.5" width="19" height="15" rx="3" fill="#6b4fa3"/>
+  <text class="tag" x="594.5" y="169.5" text-anchor="middle" fill="#ffffff">ic</text>
+  <rect class="x" x="606" y="158.5" width="19" height="15" rx="3" fill="#c8701e"/>
+  <text class="tag" x="615.5" y="169.5" text-anchor="middle" fill="#ffffff">pk</text>
+  <rect class="x" x="696" y="158.5" width="19" height="15" rx="3" fill="#2f6fb3"/>
+  <text class="tag" x="705.5" y="169.5" text-anchor="middle" fill="#ffffff">tb</text>
+  <rect class="x" x="717" y="158.5" width="19" height="15" rx="3" fill="#4a5563"/>
+  <text class="tag" x="726.5" y="169.5" text-anchor="middle" fill="#ffffff">dp</text>
+  <rect class="x" x="738" y="158.5" width="19" height="15" rx="3" fill="#2e8b6e"/>
+  <text class="tag" x="747.5" y="169.5" text-anchor="middle" fill="#ffffff">rd</text>
+  <rect class="x" x="759" y="158.5" width="19" height="15" rx="3" fill="#c8701e"/>
+  <text class="tag" x="768.5" y="169.5" text-anchor="middle" fill="#ffffff">pk</text>
+  <rect class="x" x="824" y="158.5" width="19" height="15" rx="3" fill="#2f6fb3"/>
+  <text class="tag" x="833.5" y="169.5" text-anchor="middle" fill="#ffffff">tb</text>
+  <rect class="x" x="845" y="158.5" width="19" height="15" rx="3" fill="#4a5563"/>
+  <text class="tag" x="854.5" y="169.5" text-anchor="middle" fill="#ffffff">dp</text>
+  <rect class="x" x="866" y="158.5" width="19" height="15" rx="3" fill="#2e8b6e"/>
+  <text class="tag" x="875.5" y="169.5" text-anchor="middle" fill="#ffffff">rd</text>
+  <rect class="x" x="887" y="158.5" width="19" height="15" rx="3" fill="#c8701e"/>
+  <text class="tag" x="896.5" y="169.5" text-anchor="middle" fill="#ffffff">pk</text>
+  <rect class="x" x="952" y="158.5" width="19" height="15" rx="3" fill="#2f6fb3"/>
+  <text class="tag" x="961.5" y="169.5" text-anchor="middle" fill="#ffffff">tb</text>
+  <rect class="x" x="973" y="158.5" width="19" height="15" rx="3" fill="#4a5563"/>
+  <text class="tag" x="982.5" y="169.5" text-anchor="middle" fill="#ffffff">dp</text>
+  <rect class="x" x="994" y="158.5" width="19" height="15" rx="3" fill="#2e8b6e"/>
+  <text class="tag" x="1003.5" y="169.5" text-anchor="middle" fill="#ffffff">rd</text>
+  <rect class="x" x="1015" y="158.5" width="19" height="15" rx="3" fill="#c8701e"/>
+  <text class="tag" x="1024.5" y="169.5" text-anchor="middle" fill="#ffffff">pk</text>
+  <rect class="x" x="297" y="152" width="778" height="28" rx="5" fill="none" stroke="#2f6fb3" stroke-width="1.6"/>
+  <rect class="x" x="300" y="180" width="772" height="24" rx="4" fill="#eef4fb"/>
+  <text class="b" x="310" y="196">windows-x86</text>
+  <rect class="x" x="522" y="184.5" width="19" height="15" rx="3" fill="#2f6fb3"/>
+  <text class="tag" x="531.5" y="195.5" text-anchor="middle" fill="#ffffff">tb</text>
+  <rect class="x" x="543" y="184.5" width="19" height="15" rx="3" fill="#4a5563"/>
+  <text class="tag" x="552.5" y="195.5" text-anchor="middle" fill="#ffffff">dp</text>
+  <rect class="x" x="564" y="184.5" width="19" height="15" rx="3" fill="#2e8b6e"/>
+  <text class="tag" x="573.5" y="195.5" text-anchor="middle" fill="#ffffff">rd</text>
+  <rect class="x" x="585" y="184.5" width="19" height="15" rx="3" fill="#6b4fa3"/>
+  <text class="tag" x="594.5" y="195.5" text-anchor="middle" fill="#ffffff">ic</text>
+  <rect class="x" x="606" y="184.5" width="19" height="15" rx="3" fill="#c8701e"/>
+  <text class="tag" x="615.5" y="195.5" text-anchor="middle" fill="#ffffff">pk</text>
+  <rect class="x" x="696" y="184.5" width="19" height="15" rx="3" fill="#2f6fb3"/>
+  <text class="tag" x="705.5" y="195.5" text-anchor="middle" fill="#ffffff">tb</text>
+  <rect class="x" x="717" y="184.5" width="19" height="15" rx="3" fill="#4a5563"/>
+  <text class="tag" x="726.5" y="195.5" text-anchor="middle" fill="#ffffff">dp</text>
+  <rect class="x" x="738" y="184.5" width="19" height="15" rx="3" fill="#2e8b6e"/>
+  <text class="tag" x="747.5" y="195.5" text-anchor="middle" fill="#ffffff">rd</text>
+  <rect class="x" x="759" y="184.5" width="19" height="15" rx="3" fill="#c8701e"/>
+  <text class="tag" x="768.5" y="195.5" text-anchor="middle" fill="#ffffff">pk</text>
+  <rect class="x" x="824" y="184.5" width="19" height="15" rx="3" fill="#2f6fb3"/>
+  <text class="tag" x="833.5" y="195.5" text-anchor="middle" fill="#ffffff">tb</text>
+  <rect class="x" x="845" y="184.5" width="19" height="15" rx="3" fill="#4a5563"/>
+  <text class="tag" x="854.5" y="195.5" text-anchor="middle" fill="#ffffff">dp</text>
+  <rect class="x" x="866" y="184.5" width="19" height="15" rx="3" fill="#2e8b6e"/>
+  <text class="tag" x="875.5" y="195.5" text-anchor="middle" fill="#ffffff">rd</text>
+  <rect class="x" x="887" y="184.5" width="19" height="15" rx="3" fill="#c8701e"/>
+  <text class="tag" x="896.5" y="195.5" text-anchor="middle" fill="#ffffff">pk</text>
+  <rect class="x" x="952" y="184.5" width="19" height="15" rx="3" fill="#2f6fb3"/>
+  <text class="tag" x="961.5" y="195.5" text-anchor="middle" fill="#ffffff">tb</text>
+  <rect class="x" x="973" y="184.5" width="19" height="15" rx="3" fill="#4a5563"/>
+  <text class="tag" x="982.5" y="195.5" text-anchor="middle" fill="#ffffff">dp</text>
+  <rect class="x" x="994" y="184.5" width="19" height="15" rx="3" fill="#2e8b6e"/>
+  <text class="tag" x="1003.5" y="195.5" text-anchor="middle" fill="#ffffff">rd</text>
+  <rect class="x" x="1015" y="184.5" width="19" height="15" rx="3" fill="#c8701e"/>
+  <text class="tag" x="1024.5" y="195.5" text-anchor="middle" fill="#ffffff">pk</text>
+  <rect class="x" x="300" y="206" width="772" height="24" rx="4" fill="#eef4fb"/>
+  <text class="b" x="310" y="222">windows-arm64</text>
+  <text class="si" x="407.45" y="222">Arm64 runner</text>
+  <rect class="x" x="522" y="210.5" width="19" height="15" rx="3" fill="#2f6fb3"/>
+  <text class="tag" x="531.5" y="221.5" text-anchor="middle" fill="#ffffff">tb</text>
+  <rect class="x" x="543" y="210.5" width="19" height="15" rx="3" fill="#4a5563"/>
+  <text class="tag" x="552.5" y="221.5" text-anchor="middle" fill="#ffffff">dp</text>
+  <rect class="x" x="564" y="210.5" width="19" height="15" rx="3" fill="#2e8b6e"/>
+  <text class="tag" x="573.5" y="221.5" text-anchor="middle" fill="#ffffff">rd</text>
+  <rect class="x" x="585" y="210.5" width="19" height="15" rx="3" fill="#6b4fa3"/>
+  <text class="tag" x="594.5" y="221.5" text-anchor="middle" fill="#ffffff">ic</text>
+  <rect class="x" x="606" y="210.5" width="19" height="15" rx="3" fill="#c8701e"/>
+  <text class="tag" x="615.5" y="221.5" text-anchor="middle" fill="#ffffff">pk</text>
+  <rect class="x" x="696" y="210.5" width="19" height="15" rx="3" fill="#2f6fb3"/>
+  <text class="tag" x="705.5" y="221.5" text-anchor="middle" fill="#ffffff">tb</text>
+  <rect class="x" x="717" y="210.5" width="19" height="15" rx="3" fill="#4a5563"/>
+  <text class="tag" x="726.5" y="221.5" text-anchor="middle" fill="#ffffff">dp</text>
+  <rect class="x" x="738" y="210.5" width="19" height="15" rx="3" fill="#2e8b6e"/>
+  <text class="tag" x="747.5" y="221.5" text-anchor="middle" fill="#ffffff">rd</text>
+  <rect class="x" x="759" y="210.5" width="19" height="15" rx="3" fill="#c8701e"/>
+  <text class="tag" x="768.5" y="221.5" text-anchor="middle" fill="#ffffff">pk</text>
+  <rect class="x" x="824" y="210.5" width="19" height="15" rx="3" fill="#2f6fb3"/>
+  <text class="tag" x="833.5" y="221.5" text-anchor="middle" fill="#ffffff">tb</text>
+  <rect class="x" x="845" y="210.5" width="19" height="15" rx="3" fill="#4a5563"/>
+  <text class="tag" x="854.5" y="221.5" text-anchor="middle" fill="#ffffff">dp</text>
+  <rect class="x" x="866" y="210.5" width="19" height="15" rx="3" fill="#2e8b6e"/>
+  <text class="tag" x="875.5" y="221.5" text-anchor="middle" fill="#ffffff">rd</text>
+  <rect class="x" x="887" y="210.5" width="19" height="15" rx="3" fill="#c8701e"/>
+  <text class="tag" x="896.5" y="221.5" text-anchor="middle" fill="#ffffff">pk</text>
+  <rect class="x" x="952" y="210.5" width="19" height="15" rx="3" fill="#2f6fb3"/>
+  <text class="tag" x="961.5" y="221.5" text-anchor="middle" fill="#ffffff">tb</text>
+  <rect class="x" x="973" y="210.5" width="19" height="15" rx="3" fill="#4a5563"/>
+  <text class="tag" x="982.5" y="221.5" text-anchor="middle" fill="#ffffff">dp</text>
+  <rect class="x" x="994" y="210.5" width="19" height="15" rx="3" fill="#2e8b6e"/>
+  <text class="tag" x="1003.5" y="221.5" text-anchor="middle" fill="#ffffff">rd</text>
+  <rect class="x" x="1015" y="210.5" width="19" height="15" rx="3" fill="#c8701e"/>
+  <text class="tag" x="1024.5" y="221.5" text-anchor="middle" fill="#ffffff">pk</text>
+  <rect class="x" x="300" y="232" width="772" height="24" rx="4" fill="#fdf5ec"/>
+  <text class="bb" x="310" y="248">linux-x64</text>
+  <rect class="x" x="522" y="236.5" width="19" height="15" rx="3" fill="#2f6fb3"/>
+  <text class="tag" x="531.5" y="247.5" text-anchor="middle" fill="#ffffff">tb</text>
+  <rect class="x" x="543" y="236.5" width="19" height="15" rx="3" fill="#4a5563"/>
+  <text class="tag" x="552.5" y="247.5" text-anchor="middle" fill="#ffffff">dp</text>
+  <rect class="x" x="564" y="236.5" width="19" height="15" rx="3" fill="#2e8b6e"/>
+  <text class="tag" x="573.5" y="247.5" text-anchor="middle" fill="#ffffff">rd</text>
+  <rect class="x" x="585" y="236.5" width="19" height="15" rx="3" fill="#6b4fa3"/>
+  <text class="tag" x="594.5" y="247.5" text-anchor="middle" fill="#ffffff">ic</text>
+  <rect class="x" x="606" y="236.5" width="19" height="15" rx="3" fill="#c8701e"/>
+  <text class="tag" x="615.5" y="247.5" text-anchor="middle" fill="#ffffff">pk</text>
+  <rect class="x" x="627" y="236.5" width="19" height="15" rx="3" fill="#b3261e"/>
+  <text class="tag" x="636.5" y="247.5" text-anchor="middle" fill="#ffffff">in</text>
+  <rect class="x" x="696" y="236.5" width="19" height="15" rx="3" fill="#2f6fb3"/>
+  <text class="tag" x="705.5" y="247.5" text-anchor="middle" fill="#ffffff">tb</text>
+  <rect class="x" x="717" y="236.5" width="19" height="15" rx="3" fill="#4a5563"/>
+  <text class="tag" x="726.5" y="247.5" text-anchor="middle" fill="#ffffff">dp</text>
+  <rect class="x" x="738" y="236.5" width="19" height="15" rx="3" fill="#2e8b6e"/>
+  <text class="tag" x="747.5" y="247.5" text-anchor="middle" fill="#ffffff">rd</text>
+  <rect class="x" x="759" y="236.5" width="19" height="15" rx="3" fill="#c8701e"/>
+  <text class="tag" x="768.5" y="247.5" text-anchor="middle" fill="#ffffff">pk</text>
+  <rect class="x" x="824" y="236.5" width="19" height="15" rx="3" fill="#2f6fb3"/>
+  <text class="tag" x="833.5" y="247.5" text-anchor="middle" fill="#ffffff">tb</text>
+  <rect class="x" x="845" y="236.5" width="19" height="15" rx="3" fill="#4a5563"/>
+  <text class="tag" x="854.5" y="247.5" text-anchor="middle" fill="#ffffff">dp</text>
+  <rect class="x" x="866" y="236.5" width="19" height="15" rx="3" fill="#2e8b6e"/>
+  <text class="tag" x="875.5" y="247.5" text-anchor="middle" fill="#ffffff">rd</text>
+  <rect class="x" x="887" y="236.5" width="19" height="15" rx="3" fill="#c8701e"/>
+  <text class="tag" x="896.5" y="247.5" text-anchor="middle" fill="#ffffff">pk</text>
+  <rect class="x" x="952" y="236.5" width="19" height="15" rx="3" fill="#2f6fb3"/>
+  <text class="tag" x="961.5" y="247.5" text-anchor="middle" fill="#ffffff">tb</text>
+  <rect class="x" x="973" y="236.5" width="19" height="15" rx="3" fill="#4a5563"/>
+  <text class="tag" x="982.5" y="247.5" text-anchor="middle" fill="#ffffff">dp</text>
+  <rect class="x" x="994" y="236.5" width="19" height="15" rx="3" fill="#2e8b6e"/>
+  <text class="tag" x="1003.5" y="247.5" text-anchor="middle" fill="#ffffff">rd</text>
+  <rect class="x" x="1015" y="236.5" width="19" height="15" rx="3" fill="#c8701e"/>
+  <text class="tag" x="1024.5" y="247.5" text-anchor="middle" fill="#ffffff">pk</text>
+  <rect class="x" x="300" y="258" width="772" height="24" rx="4" fill="#fdf5ec"/>
+  <text class="b" x="310" y="274">linux-arm64</text>
+  <rect class="x" x="522" y="262.5" width="19" height="15" rx="3" fill="#2f6fb3"/>
+  <text class="tag" x="531.5" y="273.5" text-anchor="middle" fill="#ffffff">tb</text>
+  <rect class="x" x="543" y="262.5" width="19" height="15" rx="3" fill="#4a5563"/>
+  <text class="tag" x="552.5" y="273.5" text-anchor="middle" fill="#ffffff">dp</text>
+  <rect class="x" x="564" y="262.5" width="19" height="15" rx="3" fill="#2e8b6e"/>
+  <text class="tag" x="573.5" y="273.5" text-anchor="middle" fill="#ffffff">rd</text>
+  <rect class="x" x="585" y="262.5" width="19" height="15" rx="3" fill="#6b4fa3"/>
+  <text class="tag" x="594.5" y="273.5" text-anchor="middle" fill="#ffffff">ic</text>
+  <rect class="x" x="606" y="262.5" width="19" height="15" rx="3" fill="#c8701e"/>
+  <text class="tag" x="615.5" y="273.5" text-anchor="middle" fill="#ffffff">pk</text>
+  <rect class="x" x="627" y="262.5" width="19" height="15" rx="3" fill="#b3261e"/>
+  <text class="tag" x="636.5" y="273.5" text-anchor="middle" fill="#ffffff">in</text>
+  <rect class="x" x="696" y="262.5" width="19" height="15" rx="3" fill="#2f6fb3"/>
+  <text class="tag" x="705.5" y="273.5" text-anchor="middle" fill="#ffffff">tb</text>
+  <rect class="x" x="717" y="262.5" width="19" height="15" rx="3" fill="#4a5563"/>
+  <text class="tag" x="726.5" y="273.5" text-anchor="middle" fill="#ffffff">dp</text>
+  <rect class="x" x="738" y="262.5" width="19" height="15" rx="3" fill="#2e8b6e"/>
+  <text class="tag" x="747.5" y="273.5" text-anchor="middle" fill="#ffffff">rd</text>
+  <rect class="x" x="759" y="262.5" width="19" height="15" rx="3" fill="#c8701e"/>
+  <text class="tag" x="768.5" y="273.5" text-anchor="middle" fill="#ffffff">pk</text>
+  <rect class="x" x="824" y="262.5" width="19" height="15" rx="3" fill="#2f6fb3"/>
+  <text class="tag" x="833.5" y="273.5" text-anchor="middle" fill="#ffffff">tb</text>
+  <rect class="x" x="845" y="262.5" width="19" height="15" rx="3" fill="#4a5563"/>
+  <text class="tag" x="854.5" y="273.5" text-anchor="middle" fill="#ffffff">dp</text>
+  <rect class="x" x="866" y="262.5" width="19" height="15" rx="3" fill="#2e8b6e"/>
+  <text class="tag" x="875.5" y="273.5" text-anchor="middle" fill="#ffffff">rd</text>
+  <rect class="x" x="887" y="262.5" width="19" height="15" rx="3" fill="#c8701e"/>
+  <text class="tag" x="896.5" y="273.5" text-anchor="middle" fill="#ffffff">pk</text>
+  <rect class="x" x="952" y="262.5" width="19" height="15" rx="3" fill="#2f6fb3"/>
+  <text class="tag" x="961.5" y="273.5" text-anchor="middle" fill="#ffffff">tb</text>
+  <rect class="x" x="973" y="262.5" width="19" height="15" rx="3" fill="#4a5563"/>
+  <text class="tag" x="982.5" y="273.5" text-anchor="middle" fill="#ffffff">dp</text>
+  <rect class="x" x="994" y="262.5" width="19" height="15" rx="3" fill="#2e8b6e"/>
+  <text class="tag" x="1003.5" y="273.5" text-anchor="middle" fill="#ffffff">rd</text>
+  <rect class="x" x="1015" y="262.5" width="19" height="15" rx="3" fill="#c8701e"/>
+  <text class="tag" x="1024.5" y="273.5" text-anchor="middle" fill="#ffffff">pk</text>
+  <rect class="x" x="300" y="284" width="772" height="24" rx="4" fill="#fdf5ec"/>
+  <text class="b" x="310" y="300">linux-x64-gnome</text>
+  <rect class="x" x="522" y="288.5" width="19" height="15" rx="3" fill="#2f6fb3"/>
+  <text class="tag" x="531.5" y="299.5" text-anchor="middle" fill="#ffffff">tb</text>
+  <rect class="x" x="543" y="288.5" width="19" height="15" rx="3" fill="#4a5563"/>
+  <text class="tag" x="552.5" y="299.5" text-anchor="middle" fill="#ffffff">dp</text>
+  <rect class="x" x="564" y="288.5" width="19" height="15" rx="3" fill="#2e8b6e"/>
+  <text class="tag" x="573.5" y="299.5" text-anchor="middle" fill="#ffffff">rd</text>
+  <rect class="x" x="585" y="288.5" width="19" height="15" rx="3" fill="#6b4fa3"/>
+  <text class="tag" x="594.5" y="299.5" text-anchor="middle" fill="#ffffff">ic</text>
+  <rect class="x" x="606" y="288.5" width="19" height="15" rx="3" fill="#c8701e"/>
+  <text class="tag" x="615.5" y="299.5" text-anchor="middle" fill="#ffffff">pk</text>
+  <rect class="x" x="627" y="288.5" width="19" height="15" rx="3" fill="#b3261e"/>
+  <text class="tag" x="636.5" y="299.5" text-anchor="middle" fill="#ffffff">in</text>
+  <rect class="x" x="696" y="288.5" width="19" height="15" rx="3" fill="#2f6fb3"/>
+  <text class="tag" x="705.5" y="299.5" text-anchor="middle" fill="#ffffff">tb</text>
+  <rect class="x" x="717" y="288.5" width="19" height="15" rx="3" fill="#4a5563"/>
+  <text class="tag" x="726.5" y="299.5" text-anchor="middle" fill="#ffffff">dp</text>
+  <rect class="x" x="738" y="288.5" width="19" height="15" rx="3" fill="#2e8b6e"/>
+  <text class="tag" x="747.5" y="299.5" text-anchor="middle" fill="#ffffff">rd</text>
+  <rect class="x" x="759" y="288.5" width="19" height="15" rx="3" fill="#c8701e"/>
+  <text class="tag" x="768.5" y="299.5" text-anchor="middle" fill="#ffffff">pk</text>
+  <rect class="x" x="824" y="288.5" width="19" height="15" rx="3" fill="#2f6fb3"/>
+  <text class="tag" x="833.5" y="299.5" text-anchor="middle" fill="#ffffff">tb</text>
+  <rect class="x" x="845" y="288.5" width="19" height="15" rx="3" fill="#4a5563"/>
+  <text class="tag" x="854.5" y="299.5" text-anchor="middle" fill="#ffffff">dp</text>
+  <rect class="x" x="866" y="288.5" width="19" height="15" rx="3" fill="#2e8b6e"/>
+  <text class="tag" x="875.5" y="299.5" text-anchor="middle" fill="#ffffff">rd</text>
+  <rect class="x" x="887" y="288.5" width="19" height="15" rx="3" fill="#c8701e"/>
+  <text class="tag" x="896.5" y="299.5" text-anchor="middle" fill="#ffffff">pk</text>
+  <rect class="x" x="952" y="288.5" width="19" height="15" rx="3" fill="#2f6fb3"/>
+  <text class="tag" x="961.5" y="299.5" text-anchor="middle" fill="#ffffff">tb</text>
+  <rect class="x" x="973" y="288.5" width="19" height="15" rx="3" fill="#4a5563"/>
+  <text class="tag" x="982.5" y="299.5" text-anchor="middle" fill="#ffffff">dp</text>
+  <rect class="x" x="994" y="288.5" width="19" height="15" rx="3" fill="#2e8b6e"/>
+  <text class="tag" x="1003.5" y="299.5" text-anchor="middle" fill="#ffffff">rd</text>
+  <rect class="x" x="1015" y="288.5" width="19" height="15" rx="3" fill="#c8701e"/>
+  <text class="tag" x="1024.5" y="299.5" text-anchor="middle" fill="#ffffff">pk</text>
+  <rect class="x" x="300" y="310" width="772" height="24" rx="4" fill="#fdf5ec"/>
+  <text class="b" x="310" y="326">linux-x64-musl</text>
+  <text class="si" x="399.9" y="326">Alpine, static</text>
+  <rect class="x" x="522" y="314.5" width="19" height="15" rx="3" fill="#2f6fb3"/>
+  <text class="tag" x="531.5" y="325.5" text-anchor="middle" fill="#ffffff">tb</text>
+  <rect class="x" x="543" y="314.5" width="19" height="15" rx="3" fill="#4a5563"/>
+  <text class="tag" x="552.5" y="325.5" text-anchor="middle" fill="#ffffff">dp</text>
+  <rect class="x" x="564" y="314.5" width="19" height="15" rx="3" fill="#2e8b6e"/>
+  <text class="tag" x="573.5" y="325.5" text-anchor="middle" fill="#ffffff">rd</text>
+  <rect class="x" x="585" y="314.5" width="19" height="15" rx="3" fill="#6b4fa3"/>
+  <text class="tag" x="594.5" y="325.5" text-anchor="middle" fill="#ffffff">ic</text>
+  <rect class="x" x="606" y="314.5" width="19" height="15" rx="3" fill="#c8701e"/>
+  <text class="tag" x="615.5" y="325.5" text-anchor="middle" fill="#ffffff">pk</text>
+  <rect class="x" x="627" y="314.5" width="19" height="15" rx="3" fill="#b3261e"/>
+  <text class="tag" x="636.5" y="325.5" text-anchor="middle" fill="#ffffff">in</text>
+  <rect class="x" x="696" y="314.5" width="19" height="15" rx="3" fill="#2f6fb3"/>
+  <text class="tag" x="705.5" y="325.5" text-anchor="middle" fill="#ffffff">tb</text>
+  <rect class="x" x="717" y="314.5" width="19" height="15" rx="3" fill="#4a5563"/>
+  <text class="tag" x="726.5" y="325.5" text-anchor="middle" fill="#ffffff">dp</text>
+  <rect class="x" x="738" y="314.5" width="19" height="15" rx="3" fill="#2e8b6e"/>
+  <text class="tag" x="747.5" y="325.5" text-anchor="middle" fill="#ffffff">rd</text>
+  <rect class="x" x="759" y="314.5" width="19" height="15" rx="3" fill="#c8701e"/>
+  <text class="tag" x="768.5" y="325.5" text-anchor="middle" fill="#ffffff">pk</text>
+  <rect class="x" x="824" y="314.5" width="19" height="15" rx="3" fill="#2f6fb3"/>
+  <text class="tag" x="833.5" y="325.5" text-anchor="middle" fill="#ffffff">tb</text>
+  <rect class="x" x="845" y="314.5" width="19" height="15" rx="3" fill="#4a5563"/>
+  <text class="tag" x="854.5" y="325.5" text-anchor="middle" fill="#ffffff">dp</text>
+  <rect class="x" x="866" y="314.5" width="19" height="15" rx="3" fill="#2e8b6e"/>
+  <text class="tag" x="875.5" y="325.5" text-anchor="middle" fill="#ffffff">rd</text>
+  <rect class="x" x="887" y="314.5" width="19" height="15" rx="3" fill="#c8701e"/>
+  <text class="tag" x="896.5" y="325.5" text-anchor="middle" fill="#ffffff">pk</text>
+  <rect class="x" x="952" y="314.5" width="19" height="15" rx="3" fill="#2f6fb3"/>
+  <text class="tag" x="961.5" y="325.5" text-anchor="middle" fill="#ffffff">tb</text>
+  <rect class="x" x="973" y="314.5" width="19" height="15" rx="3" fill="#4a5563"/>
+  <text class="tag" x="982.5" y="325.5" text-anchor="middle" fill="#ffffff">dp</text>
+  <rect class="x" x="994" y="314.5" width="19" height="15" rx="3" fill="#2e8b6e"/>
+  <text class="tag" x="1003.5" y="325.5" text-anchor="middle" fill="#ffffff">rd</text>
+  <rect class="x" x="1015" y="314.5" width="19" height="15" rx="3" fill="#c8701e"/>
+  <text class="tag" x="1024.5" y="325.5" text-anchor="middle" fill="#ffffff">pk</text>
+  <rect class="x" x="300" y="336" width="772" height="24" rx="4" fill="#fdf5ec"/>
+  <text class="b" x="310" y="352">linux-arm64-musl</text>
+  <text class="si" x="415.85" y="352">Alpine, static</text>
+  <rect class="x" x="522" y="340.5" width="19" height="15" rx="3" fill="#2f6fb3"/>
+  <text class="tag" x="531.5" y="351.5" text-anchor="middle" fill="#ffffff">tb</text>
+  <rect class="x" x="543" y="340.5" width="19" height="15" rx="3" fill="#4a5563"/>
+  <text class="tag" x="552.5" y="351.5" text-anchor="middle" fill="#ffffff">dp</text>
+  <rect class="x" x="564" y="340.5" width="19" height="15" rx="3" fill="#2e8b6e"/>
+  <text class="tag" x="573.5" y="351.5" text-anchor="middle" fill="#ffffff">rd</text>
+  <rect class="x" x="585" y="340.5" width="19" height="15" rx="3" fill="#6b4fa3"/>
+  <text class="tag" x="594.5" y="351.5" text-anchor="middle" fill="#ffffff">ic</text>
+  <rect class="x" x="606" y="340.5" width="19" height="15" rx="3" fill="#c8701e"/>
+  <text class="tag" x="615.5" y="351.5" text-anchor="middle" fill="#ffffff">pk</text>
+  <rect class="x" x="627" y="340.5" width="19" height="15" rx="3" fill="#b3261e"/>
+  <text class="tag" x="636.5" y="351.5" text-anchor="middle" fill="#ffffff">in</text>
+  <rect class="x" x="696" y="340.5" width="19" height="15" rx="3" fill="#2f6fb3"/>
+  <text class="tag" x="705.5" y="351.5" text-anchor="middle" fill="#ffffff">tb</text>
+  <rect class="x" x="717" y="340.5" width="19" height="15" rx="3" fill="#4a5563"/>
+  <text class="tag" x="726.5" y="351.5" text-anchor="middle" fill="#ffffff">dp</text>
+  <rect class="x" x="738" y="340.5" width="19" height="15" rx="3" fill="#2e8b6e"/>
+  <text class="tag" x="747.5" y="351.5" text-anchor="middle" fill="#ffffff">rd</text>
+  <rect class="x" x="759" y="340.5" width="19" height="15" rx="3" fill="#c8701e"/>
+  <text class="tag" x="768.5" y="351.5" text-anchor="middle" fill="#ffffff">pk</text>
+  <rect class="x" x="824" y="340.5" width="19" height="15" rx="3" fill="#2f6fb3"/>
+  <text class="tag" x="833.5" y="351.5" text-anchor="middle" fill="#ffffff">tb</text>
+  <rect class="x" x="845" y="340.5" width="19" height="15" rx="3" fill="#4a5563"/>
+  <text class="tag" x="854.5" y="351.5" text-anchor="middle" fill="#ffffff">dp</text>
+  <rect class="x" x="866" y="340.5" width="19" height="15" rx="3" fill="#2e8b6e"/>
+  <text class="tag" x="875.5" y="351.5" text-anchor="middle" fill="#ffffff">rd</text>
+  <rect class="x" x="887" y="340.5" width="19" height="15" rx="3" fill="#c8701e"/>
+  <text class="tag" x="896.5" y="351.5" text-anchor="middle" fill="#ffffff">pk</text>
+  <rect class="x" x="952" y="340.5" width="19" height="15" rx="3" fill="#2f6fb3"/>
+  <text class="tag" x="961.5" y="351.5" text-anchor="middle" fill="#ffffff">tb</text>
+  <rect class="x" x="973" y="340.5" width="19" height="15" rx="3" fill="#4a5563"/>
+  <text class="tag" x="982.5" y="351.5" text-anchor="middle" fill="#ffffff">dp</text>
+  <rect class="x" x="994" y="340.5" width="19" height="15" rx="3" fill="#2e8b6e"/>
+  <text class="tag" x="1003.5" y="351.5" text-anchor="middle" fill="#ffffff">rd</text>
+  <rect class="x" x="1015" y="340.5" width="19" height="15" rx="3" fill="#c8701e"/>
+  <text class="tag" x="1024.5" y="351.5" text-anchor="middle" fill="#ffffff">pk</text>
+  <rect class="x" x="300" y="362" width="772" height="24" rx="4" fill="#f4f0fa"/>
+  <text class="bb" x="310" y="378">macos-arm64</text>
+  <rect class="x" x="522" y="366.5" width="19" height="15" rx="3" fill="#2f6fb3"/>
+  <text class="tag" x="531.5" y="377.5" text-anchor="middle" fill="#ffffff">tb</text>
+  <rect class="x" x="543" y="366.5" width="19" height="15" rx="3" fill="#4a5563"/>
+  <text class="tag" x="552.5" y="377.5" text-anchor="middle" fill="#ffffff">dp</text>
+  <rect class="x" x="564" y="366.5" width="19" height="15" rx="3" fill="#2e8b6e"/>
+  <text class="tag" x="573.5" y="377.5" text-anchor="middle" fill="#ffffff">rd</text>
+  <rect class="x" x="585" y="366.5" width="19" height="15" rx="3" fill="#6b4fa3"/>
+  <text class="tag" x="594.5" y="377.5" text-anchor="middle" fill="#ffffff">ic</text>
+  <rect class="x" x="606" y="366.5" width="19" height="15" rx="3" fill="#c8701e"/>
+  <text class="tag" x="615.5" y="377.5" text-anchor="middle" fill="#ffffff">pk</text>
+  <rect class="x" x="627" y="366.5" width="19" height="15" rx="3" fill="#b3261e"/>
+  <text class="tag" x="636.5" y="377.5" text-anchor="middle" fill="#ffffff">in</text>
+  <rect class="x" x="696" y="366.5" width="19" height="15" rx="3" fill="#2f6fb3"/>
+  <text class="tag" x="705.5" y="377.5" text-anchor="middle" fill="#ffffff">tb</text>
+  <rect class="x" x="717" y="366.5" width="19" height="15" rx="3" fill="#4a5563"/>
+  <text class="tag" x="726.5" y="377.5" text-anchor="middle" fill="#ffffff">dp</text>
+  <rect class="x" x="738" y="366.5" width="19" height="15" rx="3" fill="#2e8b6e"/>
+  <text class="tag" x="747.5" y="377.5" text-anchor="middle" fill="#ffffff">rd</text>
+  <rect class="x" x="759" y="366.5" width="19" height="15" rx="3" fill="#c8701e"/>
+  <text class="tag" x="768.5" y="377.5" text-anchor="middle" fill="#ffffff">pk</text>
+  <rect class="x" x="824" y="366.5" width="19" height="15" rx="3" fill="#2f6fb3"/>
+  <text class="tag" x="833.5" y="377.5" text-anchor="middle" fill="#ffffff">tb</text>
+  <rect class="x" x="845" y="366.5" width="19" height="15" rx="3" fill="#4a5563"/>
+  <text class="tag" x="854.5" y="377.5" text-anchor="middle" fill="#ffffff">dp</text>
+  <rect class="x" x="866" y="366.5" width="19" height="15" rx="3" fill="#2e8b6e"/>
+  <text class="tag" x="875.5" y="377.5" text-anchor="middle" fill="#ffffff">rd</text>
+  <rect class="x" x="887" y="366.5" width="19" height="15" rx="3" fill="#c8701e"/>
+  <text class="tag" x="896.5" y="377.5" text-anchor="middle" fill="#ffffff">pk</text>
+  <rect class="x" x="952" y="366.5" width="19" height="15" rx="3" fill="#2f6fb3"/>
+  <text class="tag" x="961.5" y="377.5" text-anchor="middle" fill="#ffffff">tb</text>
+  <rect class="x" x="973" y="366.5" width="19" height="15" rx="3" fill="#4a5563"/>
+  <text class="tag" x="982.5" y="377.5" text-anchor="middle" fill="#ffffff">dp</text>
+  <rect class="x" x="994" y="366.5" width="19" height="15" rx="3" fill="#2e8b6e"/>
+  <text class="tag" x="1003.5" y="377.5" text-anchor="middle" fill="#ffffff">rd</text>
+  <rect class="x" x="1015" y="366.5" width="19" height="15" rx="3" fill="#c8701e"/>
+  <text class="tag" x="1024.5" y="377.5" text-anchor="middle" fill="#ffffff">pk</text>
+  <rect class="x" x="300" y="388" width="772" height="24" rx="4" fill="#f4f0fa"/>
+  <text class="b" x="310" y="404">macos-x64</text>
+  <text class="si" x="379.1" y="404">Rosetta</text>
+  <rect class="x" x="522" y="392.5" width="19" height="15" rx="3" fill="#2f6fb3"/>
+  <text class="tag" x="531.5" y="403.5" text-anchor="middle" fill="#ffffff">tb</text>
+  <rect class="x" x="543" y="392.5" width="19" height="15" rx="3" fill="#4a5563"/>
+  <text class="tag" x="552.5" y="403.5" text-anchor="middle" fill="#ffffff">dp</text>
+  <rect class="x" x="564" y="392.5" width="19" height="15" rx="3" fill="#2e8b6e"/>
+  <text class="tag" x="573.5" y="403.5" text-anchor="middle" fill="#ffffff">rd</text>
+  <rect class="x" x="585" y="392.5" width="19" height="15" rx="3" fill="#6b4fa3"/>
+  <text class="tag" x="594.5" y="403.5" text-anchor="middle" fill="#ffffff">ic</text>
+  <rect class="x" x="606" y="392.5" width="19" height="15" rx="3" fill="#c8701e"/>
+  <text class="tag" x="615.5" y="403.5" text-anchor="middle" fill="#ffffff">pk</text>
+  <rect class="x" x="627" y="392.5" width="19" height="15" rx="3" fill="#b3261e"/>
+  <text class="tag" x="636.5" y="403.5" text-anchor="middle" fill="#ffffff">in</text>
+  <rect class="x" x="696" y="392.5" width="19" height="15" rx="3" fill="#2f6fb3"/>
+  <text class="tag" x="705.5" y="403.5" text-anchor="middle" fill="#ffffff">tb</text>
+  <rect class="x" x="717" y="392.5" width="19" height="15" rx="3" fill="#4a5563"/>
+  <text class="tag" x="726.5" y="403.5" text-anchor="middle" fill="#ffffff">dp</text>
+  <rect class="x" x="738" y="392.5" width="19" height="15" rx="3" fill="#2e8b6e"/>
+  <text class="tag" x="747.5" y="403.5" text-anchor="middle" fill="#ffffff">rd</text>
+  <rect class="x" x="759" y="392.5" width="19" height="15" rx="3" fill="#c8701e"/>
+  <text class="tag" x="768.5" y="403.5" text-anchor="middle" fill="#ffffff">pk</text>
+  <rect class="x" x="824" y="392.5" width="19" height="15" rx="3" fill="#2f6fb3"/>
+  <text class="tag" x="833.5" y="403.5" text-anchor="middle" fill="#ffffff">tb</text>
+  <rect class="x" x="845" y="392.5" width="19" height="15" rx="3" fill="#4a5563"/>
+  <text class="tag" x="854.5" y="403.5" text-anchor="middle" fill="#ffffff">dp</text>
+  <rect class="x" x="866" y="392.5" width="19" height="15" rx="3" fill="#2e8b6e"/>
+  <text class="tag" x="875.5" y="403.5" text-anchor="middle" fill="#ffffff">rd</text>
+  <rect class="x" x="887" y="392.5" width="19" height="15" rx="3" fill="#c8701e"/>
+  <text class="tag" x="896.5" y="403.5" text-anchor="middle" fill="#ffffff">pk</text>
+  <rect class="x" x="952" y="392.5" width="19" height="15" rx="3" fill="#2f6fb3"/>
+  <text class="tag" x="961.5" y="403.5" text-anchor="middle" fill="#ffffff">tb</text>
+  <rect class="x" x="973" y="392.5" width="19" height="15" rx="3" fill="#4a5563"/>
+  <text class="tag" x="982.5" y="403.5" text-anchor="middle" fill="#ffffff">dp</text>
+  <rect class="x" x="994" y="392.5" width="19" height="15" rx="3" fill="#2e8b6e"/>
+  <text class="tag" x="1003.5" y="403.5" text-anchor="middle" fill="#ffffff">rd</text>
+  <rect class="x" x="1015" y="392.5" width="19" height="15" rx="3" fill="#c8701e"/>
+  <text class="tag" x="1024.5" y="403.5" text-anchor="middle" fill="#ffffff">pk</text>
+  <rect class="x" x="300" y="414" width="772" height="24" rx="4" fill="#f4f0fa"/>
+  <text class="b" x="310" y="430">macos-arm64-gnome</text>
+  <rect class="x" x="522" y="418.5" width="19" height="15" rx="3" fill="#2f6fb3"/>
+  <text class="tag" x="531.5" y="429.5" text-anchor="middle" fill="#ffffff">tb</text>
+  <rect class="x" x="543" y="418.5" width="19" height="15" rx="3" fill="#4a5563"/>
+  <text class="tag" x="552.5" y="429.5" text-anchor="middle" fill="#ffffff">dp</text>
+  <rect class="x" x="564" y="418.5" width="19" height="15" rx="3" fill="#2e8b6e"/>
+  <text class="tag" x="573.5" y="429.5" text-anchor="middle" fill="#ffffff">rd</text>
+  <rect class="x" x="585" y="418.5" width="19" height="15" rx="3" fill="#6b4fa3"/>
+  <text class="tag" x="594.5" y="429.5" text-anchor="middle" fill="#ffffff">ic</text>
+  <rect class="x" x="606" y="418.5" width="19" height="15" rx="3" fill="#c8701e"/>
+  <text class="tag" x="615.5" y="429.5" text-anchor="middle" fill="#ffffff">pk</text>
+  <rect class="x" x="627" y="418.5" width="19" height="15" rx="3" fill="#b3261e"/>
+  <text class="tag" x="636.5" y="429.5" text-anchor="middle" fill="#ffffff">in</text>
+  <rect class="x" x="696" y="418.5" width="19" height="15" rx="3" fill="#2f6fb3"/>
+  <text class="tag" x="705.5" y="429.5" text-anchor="middle" fill="#ffffff">tb</text>
+  <rect class="x" x="717" y="418.5" width="19" height="15" rx="3" fill="#4a5563"/>
+  <text class="tag" x="726.5" y="429.5" text-anchor="middle" fill="#ffffff">dp</text>
+  <rect class="x" x="738" y="418.5" width="19" height="15" rx="3" fill="#2e8b6e"/>
+  <text class="tag" x="747.5" y="429.5" text-anchor="middle" fill="#ffffff">rd</text>
+  <rect class="x" x="759" y="418.5" width="19" height="15" rx="3" fill="#c8701e"/>
+  <text class="tag" x="768.5" y="429.5" text-anchor="middle" fill="#ffffff">pk</text>
+  <rect class="x" x="824" y="418.5" width="19" height="15" rx="3" fill="#2f6fb3"/>
+  <text class="tag" x="833.5" y="429.5" text-anchor="middle" fill="#ffffff">tb</text>
+  <rect class="x" x="845" y="418.5" width="19" height="15" rx="3" fill="#4a5563"/>
+  <text class="tag" x="854.5" y="429.5" text-anchor="middle" fill="#ffffff">dp</text>
+  <rect class="x" x="866" y="418.5" width="19" height="15" rx="3" fill="#2e8b6e"/>
+  <text class="tag" x="875.5" y="429.5" text-anchor="middle" fill="#ffffff">rd</text>
+  <rect class="x" x="887" y="418.5" width="19" height="15" rx="3" fill="#c8701e"/>
+  <text class="tag" x="896.5" y="429.5" text-anchor="middle" fill="#ffffff">pk</text>
+  <rect class="x" x="952" y="418.5" width="19" height="15" rx="3" fill="#2f6fb3"/>
+  <text class="tag" x="961.5" y="429.5" text-anchor="middle" fill="#ffffff">tb</text>
+  <rect class="x" x="973" y="418.5" width="19" height="15" rx="3" fill="#4a5563"/>
+  <text class="tag" x="982.5" y="429.5" text-anchor="middle" fill="#ffffff">dp</text>
+  <rect class="x" x="994" y="418.5" width="19" height="15" rx="3" fill="#2e8b6e"/>
+  <text class="tag" x="1003.5" y="429.5" text-anchor="middle" fill="#ffffff">rd</text>
+  <rect class="x" x="1015" y="418.5" width="19" height="15" rx="3" fill="#c8701e"/>
+  <text class="tag" x="1024.5" y="429.5" text-anchor="middle" fill="#ffffff">pk</text>
+  <rect class="x" x="300" y="444" width="772" height="32" rx="4" fill="#e3f4ee"/>
+  <text class="bb" x="310" y="460">the consumer itself</text>
+  <text class="si" x="310" y="473">(not a producer)</text>
+  <text class="s" x="522" y="465">—</text>
+  <rect class="x" x="696" y="452" width="19" height="15" rx="3" fill="#1f6e8c"/>
+  <text class="tag" x="705.5" y="463" text-anchor="middle" fill="#ffffff">pv</text>
+  <rect class="x" x="717" y="452" width="19" height="15" rx="3" fill="#8a6d00"/>
+  <text class="tag" x="726.5" y="463" text-anchor="middle" fill="#ffffff">im</text>
+  <rect class="x" x="824" y="452" width="19" height="15" rx="3" fill="#1f6e8c"/>
+  <text class="tag" x="833.5" y="463" text-anchor="middle" fill="#ffffff">pv</text>
+  <rect class="x" x="845" y="452" width="19" height="15" rx="3" fill="#8a6d00"/>
+  <text class="tag" x="854.5" y="463" text-anchor="middle" fill="#ffffff">im</text>
+  <rect class="x" x="952" y="452" width="19" height="15" rx="3" fill="#1f6e8c"/>
+  <text class="tag" x="961.5" y="463" text-anchor="middle" fill="#ffffff">pv</text>
+  <rect class="x" x="973" y="452" width="19" height="15" rx="3" fill="#8a6d00"/>
+  <text class="tag" x="982.5" y="463" text-anchor="middle" fill="#ffffff">im</text>
+  <text class="s" x="300" y="494">Bold: the producers and consumers of the level minimum; the others run at the level full only.</text>
+  <text class="s" x="300" y="510">linux-arm64 consumes at full only; macos-arm64 needs the input macos.</text>
+  <text class="k" x="300" y="542">THE CELLS</text>
+  <rect class="x" x="300" y="556" width="19" height="15" rx="3" fill="#2f6fb3"/>
+  <text class="tag" x="309.5" y="567" text-anchor="middle" fill="#ffffff">tb</text>
+  <text class="bb" x="326" y="568">tables</text>
+  <text class="s" x="326" y="583">what kompou lowered each definition to is the reference's</text>
+  <rect class="x" x="692" y="556" width="19" height="15" rx="3" fill="#4a5563"/>
+  <text class="tag" x="701.5" y="567" text-anchor="middle" fill="#ffffff">dp</text>
+  <text class="bb" x="718" y="568">dump</text>
+  <text class="s" x="718" y="583">its packages read back by its own kompou are the reference's</text>
+  <rect class="x" x="300" y="592" width="19" height="15" rx="3" fill="#2e8b6e"/>
+  <text class="tag" x="309.5" y="603" text-anchor="middle" fill="#ffffff">rd</text>
+  <text class="bb" x="326" y="604">read</text>
+  <text class="s" x="326" y="619">read by the consumer's kompou (Windows: msi.dll): the reference's</text>
+  <rect class="x" x="692" y="592" width="19" height="15" rx="3" fill="#6b4fa3"/>
+  <text class="tag" x="701.5" y="603" text-anchor="middle" fill="#ffffff">ic</text>
+  <text class="bb" x="718" y="604">ice</text>
+  <text class="s" x="718" y="619">Windows: ICE validation as for the reference (minimum: ten)</text>
+  <rect class="x" x="300" y="628" width="19" height="15" rx="3" fill="#c8701e"/>
+  <text class="tag" x="309.5" y="639" text-anchor="middle" fill="#ffffff">pk</text>
+  <text class="bb" x="326" y="640">pkgs</text>
+  <text class="s" x="326" y="655">its .pkg and .dmg files are the same bytes as the reference's</text>
+  <rect class="x" x="692" y="628" width="19" height="15" rx="3" fill="#b3261e"/>
+  <text class="tag" x="701.5" y="639" text-anchor="middle" fill="#ffffff">in</text>
+  <text class="bb" x="718" y="640">install</text>
+  <text class="s" x="718" y="655">Windows: packages of the other OSes installed and removed</text>
+  <rect class="x" x="300" y="664" width="19" height="15" rx="3" fill="#1f6e8c"/>
+  <text class="tag" x="309.5" y="675" text-anchor="middle" fill="#ffffff">pv</text>
+  <text class="bb" x="326" y="676">preview</text>
+  <text class="s" x="326" y="691">macOS, Linux: the reference's dialogs drawn as Windows drew them</text>
+  <rect class="x" x="692" y="664" width="19" height="15" rx="3" fill="#8a6d00"/>
+  <text class="tag" x="701.5" y="675" text-anchor="middle" fill="#ffffff">im</text>
+  <text class="bb" x="718" y="676">import</text>
+  <text class="s" x="718" y="691">macOS, Linux, full: kompou import of its packages, rebuilt</text>
+</svg>

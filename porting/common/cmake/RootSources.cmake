@@ -60,6 +60,7 @@ kompou_root_source(msi/Ui.cpp                   LIB AS_IS)
 kompou_root_source(msi/Preview.cpp              LIB AS_IS)
 kompou_root_source(msi/UiStrings.cpp            LIB AS_IS)
 kompou_root_source(msi/Dump.cpp                 LIB AS_IS)
+kompou_root_source(msi/PeMeaning.cpp            LIB AS_IS)
 kompou_root_source(msi/Validate.cpp             LIB REPLACED common/src/msi/Validate.cpp
     f5f41fd9426a48b9c7ddcdba3fdbfd50608053d3fd6ae7f48524c2a2ea7455e6)   # KOMPOU5003: ICE needs Windows Installer
 kompou_root_source(msi/IceHints.cpp             LIB AS_IS)

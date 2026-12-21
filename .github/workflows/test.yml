@@ -1,0 +1,789 @@
+name: Test
+run-name: >-
+  Test (${{ inputs.level }}${{ !inputs.macos && ', without macOS' || '' }}${{
+  inputs.level == 'full' && inputs.macos && !inputs.large-packages && ', without large packages' || '' }})
+
+# The tests of Kompou on Windows, macOS and Linux, and the cross test: what kompou writes on one OS (.msi, .pkg, .dmg)
+# read, validated and installed on the others. Started by hand: Actions tab -> Test -> Run workflow (pick the branch
+# there), or `gh workflow run test.yml --ref <branch> -f level=full`. Pushes and pull requests do not start it.
+#
+# Each job runs scripts/test/main.mjs, which scripts/test.sh and scripts\test.bat run on a local machine
+# (docs/build.md, "Tests"): `build` builds and tests kompou, `produce` builds every definition and the macOS test
+# packages into .out/cross/<name>/, `check` reads every producer with this machine's kompou, `report` merges the checks.
+#
+# level minimum: the tests of tests/minimum-tests.txt (ctest -L minimum) and the install round trips of
+#   tests/smoke/roundtrip-all.ps1 -Level minimum, on windows-x64, linux-x64 and macos-arm64 (macos-rust); the cross
+#   test between these three.
+# level full: every test, as before a release:
+#   windows          x64, x86 and ARM64 with every CA host (scripts\build-release.bat), all the tests of x64 and x86,
+#                    all the install round trips, the release zips (artifact windows-release)
+#   windows-arm64    the ARM64 kompou.exe of the zip on Arm64 Windows, as release-windows.yml's windows-arm64 job runs it
+#   windows-no-macos kompou built without the macOS targets refuses them (macos.not-built-*)
+#   lifecycle        tests/smoke/lifecycle-all.mjs on Windows Server 2022 and 2025 (x64, x86) and Windows 11 on Arm64
+#   ui-walk          the installer dialogs of examples/ui-showcase clicked through (tests/smoke/uiwalk-all.ps1), and
+#                    `kompou preview` against them (tests/tools/compare-preview.py)
+#   porting          linux-rust (x64 and arm64, with kompou-gui), linux-gnome, macos-universal, macos-gnome, and the
+#                    code page corrections against Microsoft's tables
+#   porting-windows  the PE, SDDL and font code of porting/ against Windows, and Microsoft's code page tables
+#   linux-musl       the static programs of the Linux packages, built and tested in Alpine, run on Ubuntu
+#   macos-pkg        macos-pkg.yml without its signing jobs: the .pkg and .dmg files read by other readers, installed by
+#                    Apple's installer on three macOS versions; with the input large-packages (on by default; off, the
+#                    run is "Test (full, without large packages)", which no release accepts) also its large package test
+#   and the cross test between all of them (windows-x86, windows-arm64, linux-arm64, the gnome builds, the x86_64 half
+#   of the universal kompou, the static Linux programs as more producers).
+# The release workflows with tests smoke (their default) require a successful run of "Test (full)" on the commit they
+# release; release-windows.yml and release-linux.yml also accept "Test (full, without macOS)" (input macos off).
+#
+# The CA hosts the macOS and Linux builds embed come from cahosts.yml, built at the same time on Windows: those jobs
+# build without them first and wait for them only before they embed them (.github/actions/wait-artifact). The Windows
+# build embeds them too, after its tests, so that every producer's packages have the same CA host bytes. All checkouts
+# use LF line ends, so that the payloads (text files) are the same bytes on every OS.
+
+on:
+  workflow_dispatch:
+    inputs:
+      level:
+        description: "minimum: the minimum tests and the cross test of three OSes; full: every test (before a release)"
+        type: choice
+        options: [minimum, full]
+        default: minimum
+      macos:
+        description: "The macOS jobs (off: Windows and Linux only)"
+        type: boolean
+        default: true
+      font-tables:
+        description: "Also make the font width tables again with GDI (tens of minutes) and compare them with porting/common/data"
+        type: boolean
+        default: false
+      large-packages:
+        description: "full: the large package test of macos-pkg.yml (off: the run is not one a release accepts)"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+  actions: read   # .github/actions/wait-artifact: the artifacts and jobs of this run
+
+jobs:
+  # The jobs of the matrix, from the inputs.
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      porting: ${{ steps.plan.outputs.porting }}
+      consumers: ${{ steps.plan.outputs.consumers }}
+    steps:
+      - name: Producers and consumers
+        id: plan
+        env:
+          LEVEL: ${{ inputs.level }}
+          MACOS: ${{ inputs.macos }}
+        run: |
+          linux='{"name": "linux-x64", "os": "linux", "preset": "linux-rust", "runner": "ubuntu-24.04"}'
+          macos='{"name": "macos-arm64", "os": "macos", "preset": "macos-rust", "runner": "macos-latest"}'
+          consumers='{"name": "windows-x64", "os": "windows", "runner": "windows-latest"}, {"name": "linux-x64", "os": "linux", "runner": "ubuntu-24.04"}'
+          if [ "$LEVEL" = full ]; then
+            linux="$linux"', {"name": "linux-arm64", "os": "linux", "preset": "linux-rust", "runner": "ubuntu-24.04-arm"}'
+            linux="$linux"', {"name": "linux-x64-gnome", "os": "linux", "preset": "linux-gnome", "runner": "ubuntu-24.04"}'
+            macos='{"name": "macos-arm64", "os": "macos", "preset": "macos-universal", "runner": "macos-latest", "slice": "macos-x64"}'
+            macos="$macos"', {"name": "macos-arm64-gnome", "os": "macos", "preset": "macos-gnome", "runner": "macos-latest"}'
+            consumers="$consumers"', {"name": "linux-arm64", "os": "linux", "runner": "ubuntu-24.04-arm"}'
+          fi
+          porting="$linux"
+          if [ "$MACOS" = true ]; then
+            porting="$porting, $macos"
+            consumers="$consumers"', {"name": "macos-arm64", "os": "macos", "runner": "macos-latest"}'
+          fi
+          echo "porting=[$porting]" >> "$GITHUB_OUTPUT"
+          echo "consumers=[$consumers]" >> "$GITHUB_OUTPUT"
+          echo "porting: [$porting]"
+          echo "consumers: [$consumers]"
+
+  cahosts:
+    uses: ./.github/workflows/cahosts.yml
+    with:
+      font-tables: ${{ inputs.font-tables }}
+
+  windows:
+    name: windows / ${{ inputs.level == 'full' && 'x64, x86, ARM64' || 'x64' }}
+    runs-on: windows-latest
+    steps:
+      # The payloads of the cross test are the same bytes on every OS (the header). Files that Windows needs with CR LF
+      # (*.bat, *.cmd: cmd.exe) get it from .gitattributes, whatever this setting; source.line-ends checks them.
+      - name: LF line ends
+        run: |
+          git config --global core.autocrlf false
+          git config --global core.eol lf
+
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      # The signing tests (ctest sign.e2e, full) sign with jsign and a throwaway certificate and check the signatures
+      # with osslsigncode; CMake finds both in %LOCALAPPDATA%\kompou-test-tools when it configures. Java and openssl
+      # (Git for Windows) are on the runner. Pinned by SHA-256.
+      - name: Download the signing test tools (jsign, osslsigncode)
+        if: inputs.level == 'full'
+        shell: pwsh
+        run: |
+          $tools = Join-Path $env:LOCALAPPDATA "kompou-test-tools"
+          function Get-Pinned($url, $file, $sha256) {
+            New-Item -ItemType Directory -Force (Split-Path $file) | Out-Null
+            Invoke-WebRequest $url -OutFile $file
+            $actual = (Get-FileHash -Algorithm SHA256 $file).Hash
+            if ($actual -ne $sha256) { throw "$url has SHA-256 $actual, expected $sha256" }
+          }
+          Get-Pinned "https://repo1.maven.org/maven2/net/jsign/jsign/7.6/jsign-7.6.jar" `
+            (Join-Path $tools "jsign\jsign-7.6.jar") "6CF58AA080E7FF82656F320CFF8D4A3BFF30408DF8766806DCBA3740DD839FA5"
+          $zip = Join-Path $env:RUNNER_TEMP "osslsigncode.zip"
+          Get-Pinned "https://github.com/mtrojnar/osslsigncode/releases/download/2.16/osslsigncode-2.16-windows-amd64.zip" `
+            $zip "125903750DEB7B633C57A81FE3C6AE945A271C30E382B9413A2AF4E4D6248EE3"
+          Expand-Archive $zip -DestinationPath (Join-Path $tools "osslsigncode") -Force
+          java -version
+
+      - name: Locate ICE rules (Windows SDK MsiVal2)
+        shell: pwsh
+        run: |
+          $msi = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x86\MsiVal2*.msi" -ErrorAction SilentlyContinue
+          if (-not $msi) { throw "MsiVal2*.msi (darice.cub) not found in the Windows SDK; ICE validation tests need it" }
+          $msi | ForEach-Object { Write-Host $_.FullName }
+
+      # The CA hosts of cahosts.yml, which the macOS and Linux producers embed: two MSVC builds of them are not the same
+      # bytes, so kompou and kompou-gui are linked again with these after the tests (and before the zips), and every
+      # producer's packages embed the same CA hosts.
+      - uses: ./.github/actions/wait-artifact
+        with:
+          name: cahost
+          path: cahost
+          job: "cahosts / CA hosts and tables"
+
+      # minimum: x64 with the three CA hosts, ctest -L minimum; full: build-release.bat (x64, x86, ARM64, all the tests
+      # of x64 and x86) and the zips. Then the install round trips (the runner is elevated).
+      - name: Build and test
+        shell: cmd
+        run: scripts\test.bat build --level ${{ inputs.level }} --cahost-dir cahost --install-tests
+
+      # The reader of the version that the release workflows use (release-prepare), against the version CMake read
+      # when it configured build\x64.
+      - name: The version as the release reads it
+        shell: bash
+        run: sh tests/workflow/cmake-version-test.sh build/x64/CMakeCache.txt
+
+      # Every producer packages the same sample programs, those of cahosts.yml: two MSVC builds of them are not the
+      # same bytes.
+      - uses: ./.github/actions/wait-artifact
+        with:
+          name: sample-bin
+          path: sample-bin
+          job: "cahosts / CA hosts and tables"
+
+      - name: Produce windows-x64 (cross test)
+        shell: cmd
+        run: scripts\test.bat produce --level ${{ inputs.level }} --name windows-x64 --sample-bin sample-bin
+
+      # The 32-bit kompou.exe of the win-x86 zip.
+      - name: Produce windows-x86 (cross test)
+        if: inputs.level == 'full'
+        shell: cmd
+        run: >
+          scripts\test.bat produce --level full --name windows-x86 --kompou build\x86\src\Release\kompou.exe
+          --sample-bin sample-bin
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: cross-windows-x64
+          path: .out/cross/windows-x64/
+          if-no-files-found: error
+          include-hidden-files: true
+
+      - uses: actions/upload-artifact@v7
+        if: inputs.level == 'full'
+        with:
+          name: cross-windows-x86
+          path: .out/cross/windows-x86/
+          if-no-files-found: error
+          include-hidden-files: true
+
+      # For the jobs lifecycle and ui-walk.
+      - uses: actions/upload-artifact@v7
+        if: inputs.level == 'full'
+        with:
+          name: windows-x64-build
+          path: |
+            build/x64/src/Release/kompou.exe
+            build/x64/src/Release/kompou-gui.exe
+            build/x64/tests/Release/kompou_dialogshot.exe
+            build/x64/tests/out/*.msi
+            build/x64/tests/out/*.tables.json
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v7
+        if: inputs.level == 'full'
+        with:
+          name: windows-release
+          path: |
+            .out/test/release/*.zip
+            .out/test/release/SHA256SUMS-windows.txt
+          if-no-files-found: error
+          include-hidden-files: true
+
+      # docs/samples/09-*, 17-* and some docs/cookbook recipes install real programs; windows-arm64 builds them with these.
+      - uses: actions/upload-artifact@v7
+        if: inputs.level == 'full'
+        with:
+          name: sample-bin-arm64
+          path: |
+            build/arm64/tests/Release/sample-service.exe
+            build/arm64/tests/Release/sample-app.exe
+            build/arm64/tests/Release/sample-com-server.dll
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: ui-previews
+          path: build/x64/tests/out/preview-*/
+          if-no-files-found: ignore
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: test-log-windows
+          path: |
+            .out/test/logs/
+            .out/test/install-logs/
+          if-no-files-found: ignore
+          include-hidden-files: true
+
+  # kompou for macOS and Linux (porting/), built and tested at the level, then a producer of the cross test. The build
+  # starts without the CA hosts; they are embedded when cahosts.yml has uploaded them (only what embeds them is built
+  # again).
+  porting:
+    name: ${{ matrix.name }} / ${{ matrix.preset }}
+    needs: plan
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.porting) }}
+    steps:
+      - uses: actions/checkout@v7
+
+      # The toolchain of rust-toolchain.toml. The channel is passed explicitly: rustup before 1.28 needs it.
+      - name: Rust toolchain
+        if: ${{ !contains(matrix.preset, 'gnome') }}
+        working-directory: porting/common/rust
+        run: |
+          rustup toolchain install "$(sed -n 's/^channel *= *"\(.*\)"/\1/p' rust-toolchain.toml)" --profile minimal
+          rustc --version
+
+      # bsdtar (libarchive) for the tests that read a .pkg back; desktop-file-validate for porting.install; GTK 3 and
+      # WebKitGTK 4.1 for kompou-gui (full, rust).
+      - name: Packages (Linux)
+        if: matrix.os == 'linux'
+        env:
+          GUI: ${{ inputs.level == 'full' && matrix.preset == 'linux-rust' }}
+        run: |
+          sudo apt-get update -qq
+          set -- libarchive-tools desktop-file-utils
+          [ "$GUI" != true ] || set -- "$@" libgtk-3-dev libwebkit2gtk-4.1-dev
+          sudo apt-get install -y -qq --no-install-recommends "$@"
+          bsdtar --version
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install esbuild
+        run: npm ci
+
+      # The gnome backend's dependencies (porting/common/gnome/deps): meson, ninja and pkg-config to build them, and the
+      # built prefix cached by the hash of the script and the patches (Backend.cmake rebuilds it when they change).
+      - name: meson, ninja and pkg-config (gnome)
+        if: contains(matrix.preset, 'gnome')
+        run: |
+          python3 -m venv "$RUNNER_TEMP/gnome-tools"
+          "$RUNNER_TEMP/gnome-tools/bin/pip" install --quiet meson ninja pkgconf
+          echo "$RUNNER_TEMP/gnome-tools/bin" >> "$GITHUB_PATH"
+          echo "KOMPOU_GNOME_DEPS_PREFIX=$GITHUB_WORKSPACE/build/gnome-deps" >> "$GITHUB_ENV"
+
+      - uses: actions/cache@v6
+        if: contains(matrix.preset, 'gnome')
+        with:
+          path: build/gnome-deps
+          key: gnome-deps-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('porting/common/gnome/deps/build-deps.sh', 'porting/common/gnome/deps/patches/**') }}
+
+      - name: Build (without the CA hosts)
+        run: sh scripts/test.sh build --level ${{ inputs.level }} --preset ${{ matrix.preset }} --no-tests
+
+      - uses: ./.github/actions/wait-artifact
+        with:
+          name: cahost
+          path: cahost
+          job: "cahosts / CA hosts and tables"
+
+      - uses: ./.github/actions/wait-artifact
+        with:
+          name: sample-bin
+          path: sample-bin
+          job: "cahosts / CA hosts and tables"
+
+      - name: Build with the CA hosts and test
+        run: sh scripts/test.sh build --level ${{ inputs.level }} --preset ${{ matrix.preset }} --cahost-dir cahost
+
+      - name: Produce ${{ matrix.name }} (cross test)
+        run: >
+          sh scripts/test.sh produce --level ${{ inputs.level }} --preset ${{ matrix.preset }} --name ${{ matrix.name }}
+          --sample-bin sample-bin
+
+      # The x86_64 half of the universal kompou, under Rosetta: the same packages from the Intel program.
+      - name: Produce ${{ matrix.slice }} (cross test, the x86_64 half)
+        if: matrix.slice
+        run: |
+          lipo build/${{ matrix.preset }}/kompou -thin x86_64 -output "$RUNNER_TEMP/kompou-x86_64"
+          arch -x86_64 "$RUNNER_TEMP/kompou-x86_64" --version
+          sh scripts/test.sh produce --level ${{ inputs.level }} --name ${{ matrix.slice }} --kompou "$RUNNER_TEMP/kompou-x86_64" \
+            --sample-bin sample-bin
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: cross-${{ matrix.name }}
+          path: .out/cross/${{ matrix.name }}/
+          if-no-files-found: error
+          include-hidden-files: true
+
+      - uses: actions/upload-artifact@v7
+        if: matrix.slice
+        with:
+          name: cross-${{ matrix.slice }}
+          path: .out/cross/${{ matrix.slice }}/
+          if-no-files-found: error
+          include-hidden-files: true
+
+      # The table the converter needs, to commit as porting/common/data/codepages-<converter>.tsv (full).
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: codepages-${{ matrix.name }}
+          path: build/codepages/
+          if-no-files-found: ignore
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: test-log-${{ matrix.name }}
+          path: .out/test/logs/
+          if-no-files-found: ignore
+          include-hidden-files: true
+
+  # The ARM64 kompou.exe of the zip on Arm64 Windows, as release-windows.yml's windows-arm64 job runs it, then a producer.
+  windows-arm64:
+    name: windows-arm64 / the ARM64 zip
+    needs: windows
+    if: inputs.level == 'full'
+    runs-on: windows-11-arm
+    steps:
+      # As in the windows job: the same payload bytes on every OS; CR LF where Windows needs it from .gitattributes.
+      - name: LF line ends
+        run: |
+          git config --global core.autocrlf false
+          git config --global core.eol lf
+
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v7
+        with:
+          name: windows-release
+          path: dist
+
+      - uses: actions/download-artifact@v7
+        with:
+          name: sample-bin-arm64
+          path: sample-bin-arm64
+
+      # The sample programs of the other producers (cahosts.yml), for the cross test.
+      - uses: actions/download-artifact@v7
+        with:
+          name: sample-bin
+          path: sample-bin
+
+      - name: The ARM64 zip
+        shell: pwsh
+        run: |
+          $zip = Get-ChildItem dist/kompou-*-win-arm64.zip
+          Expand-Archive $zip.FullName kompou-arm64
+
+      - name: Smoke test of the ARM64 zip
+        shell: pwsh
+        run: ./tests/smoke/arm64-zip.ps1 -Zip kompou-arm64 -SampleBin sample-bin-arm64 -Out smoke-out -LogDir smoke-logs
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install esbuild
+        run: npm ci
+
+      - name: Produce windows-arm64 (cross test)
+        shell: cmd
+        run: scripts\test.bat produce --level full --name windows-arm64 --kompou kompou-arm64\kompou.exe --sample-bin sample-bin
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: cross-windows-arm64
+          path: .out/cross/windows-arm64/
+          if-no-files-found: error
+          include-hidden-files: true
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: smoke-windows-arm64
+          path: smoke-logs/
+          if-no-files-found: ignore
+
+  # The one build without the macOS targets (KOMPOU_MACOS_TARGETS, ON in the release presets): kompou still builds
+  # without them and refuses them (macos.not-built-*).
+  windows-no-macos:
+    name: windows / without the macOS targets
+    if: inputs.level == 'full'
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install esbuild
+        run: npm ci
+
+      - name: Build and test
+        run: |
+          cmake --preset x64 -DKOMPOU_MACOS_TARGETS=OFF -DKOMPOU_BUILD_GUI=OFF
+          cmake --build build/x64 --config Release --parallel --target kompou
+          ctest --test-dir build/x64 -C Release -R "^macos\.not-built-" --output-on-failure --no-tests=error
+
+  # The lifecycle of a product (tests/smoke/lifecycle-all.mjs): failed first installation, install, repair, change,
+  # failed upgrade, upgrade, refused downgrade and uninstallation, each checked for leftovers, for per-user, per-machine
+  # and dual-purpose installations. GitHub has no Windows 10 or x64 Windows 11 runners: docs/build.md, "Clean
+  # environments", runs the same script in Windows Sandbox there.
+  lifecycle:
+    name: lifecycle / ${{ matrix.os }} / ${{ matrix.platform }}
+    needs: windows
+    if: inputs.level == 'full'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-2022, platform: x64 }
+          - { os: windows-2022, platform: x86 }
+          - { os: windows-2025, platform: x64 }
+          - { os: windows-2025, platform: x86 }
+          - { os: windows-11-arm, platform: arm64 }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      # esbuild for the custom action of the test package.
+      - name: Install esbuild
+        run: npm ci
+
+      - uses: actions/download-artifact@v7
+        if: matrix.platform != 'arm64'
+        with:
+          name: windows-x64-build
+          path: bin/build/x64
+
+      - uses: actions/download-artifact@v7
+        if: matrix.platform == 'arm64'
+        with:
+          name: windows-release
+          path: dist
+
+      - name: kompou.exe
+        id: kompou
+        shell: pwsh
+        run: |
+          if ("${{ matrix.platform }}" -eq "arm64") {
+            Expand-Archive (Get-ChildItem dist/kompou-*-win-arm64.zip).FullName bin/arm64
+            "kompou=bin/arm64/kompou.exe" >> $env:GITHUB_OUTPUT
+          } else {
+            "kompou=bin/build/x64/src/Release/kompou.exe" >> $env:GITHUB_OUTPUT
+          }
+
+      - name: Lifecycles (${{ matrix.platform }})
+        run: node tests/smoke/lifecycle-all.mjs --kompou ${{ steps.kompou.outputs.kompou }} --platform ${{ matrix.platform }} --out lifecycle-out
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: lifecycle-${{ matrix.os }}-${{ matrix.platform }}
+          path: lifecycle-out/logs/
+          if-no-files-found: ignore
+
+  # Clicks through the installer dialogs of the UI showcase packages (full UI, msiexec /i) and keeps a screenshot of
+  # every page; then the previews against the real dialogs (kompou_dialogshot shows them without installing): fails
+  # when a dialog differs in more than 2.5 % of its pixels beyond anti-aliasing (about 1.5 % today).
+  ui-walk:
+    name: ui-walk / installer dialogs
+    needs: windows
+    if: inputs.level == 'full'
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v7
+        with:
+          name: windows-x64-build
+          path: artifact/build/x64
+
+      - name: Walk the installer dialogs
+        shell: pwsh
+        run: ./tests/smoke/uiwalk-all.ps1 -Out artifact/build/x64/tests/out -Shots ui-shots
+
+      - name: Compare the previews with the real dialogs
+        if: always()
+        shell: pwsh
+        run: |
+          python -m pip install --quiet pillow
+          python tests/tools/compare-preview.py --build artifact/build/x64 --out preview-compare --max 2.5
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: ui-screenshots
+          path: |
+            ui-shots/
+            preview-compare/*.cmp.png
+          if-no-files-found: ignore
+
+  # The parts of the Win32 compatibility layer that must agree with Windows (the tables themselves: cahosts.yml):
+  # - the PE resources: porting/common/winapi/src/Pe.cpp built with MSVC and compared with the real API on the CA host
+  #   DLL and DLLs of the system (porting/common/tests/windows);
+  # - the code pages: Microsoft's tables, the reference of the corrections the porting jobs check, against Windows;
+  # - SDDL (msi/Lower.cpp, KOMPOU1170): porting/common/winapi/src/Sddl.cpp against
+  #   ConvertStringSecurityDescriptorToSecurityDescriptorW (porting/common/tests/windows/sddl_compare.cpp);
+  # - the font width tables of preview read by the layer, against GDI on the dialogs' texts (gdi_compare.cpp): the
+  #   committed ones, or the ones cahosts.yml made with font-tables.
+  porting-windows:
+    name: windows / PE, SDDL, code pages and fonts of porting/
+    needs: cahosts
+    if: inputs.level == 'full'
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v7
+        with:
+          name: cahost
+          path: cahost
+
+      - uses: actions/download-artifact@v7
+        if: inputs.font-tables
+        with:
+          name: windows-tables
+          path: tables
+
+      - name: Microsoft's code page tables against Windows
+        shell: pwsh
+        run: |
+          python -I porting/common/tools/codepages.py --windows build/bestfit
+          exit $LASTEXITCODE
+
+      - name: Pe.cpp against Windows (pe_compare)
+        if: always()
+        shell: pwsh
+        run: |
+          cmake -S porting/common/tests/windows -B build/windows-compare -A x64
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          cmake --build build/windows-compare --config Release --parallel
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          $sys = "$env:SystemRoot\System32"
+          build/windows-compare/Release/pe_compare.exe build/pe-compare cahost/kompou-cahost-x64.dll `
+            "$sys\kernel32.dll" "$sys\user32.dll" "$sys\msi.dll" "$sys\cabinet.dll" "$sys\comctl32.dll" "$sys\shell32.dll"
+          exit $LASTEXITCODE
+
+      - name: Sddl.cpp against Windows (sddl_compare)
+        if: always()
+        shell: pwsh
+        run: |
+          build/windows-compare/Release/sddl_compare.exe
+          exit $LASTEXITCODE
+
+      - name: FontTable.cpp against GDI (gdi_compare)
+        if: always()
+        shell: pwsh
+        run: |
+          $tables = if (Test-Path tables/fonts) { "tables/fonts" } else { "porting/common/data/fonts" }
+          "font width tables: $tables"
+          build/windows-compare/Release/gdi_compare.exe $tables porting/common/tests/windows/gdi-strings.txt
+          exit $LASTEXITCODE
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: pe-compare
+          path: build/pe-compare/
+          if-no-files-found: ignore
+
+  # The Linux packages' kompou (release-linux.yml's linux job): the rust entry linked fully statically with musl, built, tested
+  # and packaged in Alpine (porting/linux/common/build-static.sh), run on the runner's Ubuntu, then a producer.
+  linux-musl:
+    name: linux-${{ matrix.arch }}-musl / static
+    if: inputs.level == 'full'
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: x64, runner: ubuntu-24.04, rust_target: x86_64-unknown-linux-musl }
+          - { arch: arm64, runner: ubuntu-24.04-arm, rust_target: aarch64-unknown-linux-musl }
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: ./.github/actions/wait-artifact
+        with:
+          name: cahost
+          path: cahost
+          job: "cahosts / CA hosts and tables"
+
+      - uses: ./.github/actions/wait-artifact
+        with:
+          name: sample-bin
+          path: sample-bin
+          job: "cahosts / CA hosts and tables"
+
+      - name: Build, test and package in Alpine
+        run: >
+          docker run --rm -v "$PWD:/w" -w /w alpine:3.22
+          sh porting/linux/common/build-static.sh ${{ matrix.rust_target }} "$(id -u):$(id -g)" --tests full
+          -DKOMPOU_CAHOST_X64=/w/cahost/kompou-cahost-x64.dll -DKOMPOU_CAHOST_X86=/w/cahost/kompou-cahost-x86.dll
+          -DKOMPOU_CAHOST_ARM64=/w/cahost/kompou-cahost-arm64.dll
+
+      # The package as it is used: unpacked on the runner's Ubuntu, outside Alpine, its bin/kompou (no interpreter, no
+      # library) builds its examples/hello with its bin/esbuild.
+      - name: Run the package on Ubuntu, outside Alpine
+        run: |
+          mkdir -p "$RUNNER_TEMP/package"
+          tar -xzf dist/kompou-*-linux-*.tar.gz -C "$RUNNER_TEMP/package" --strip-components=1
+          sh porting/linux/common/check-static.sh "$RUNNER_TEMP/package/bin" "$RUNNER_TEMP/package/examples/hello"
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Produce linux-${{ matrix.arch }}-musl (cross test)
+        run: >
+          sh scripts/test.sh produce --level full --name linux-${{ matrix.arch }}-musl
+          --kompou "$RUNNER_TEMP/package/bin/kompou" --sample-bin sample-bin
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: cross-linux-${{ matrix.arch }}-musl
+          path: .out/cross/linux-${{ matrix.arch }}-musl/
+          if-no-files-found: error
+          include-hidden-files: true
+
+  macos-pkg:
+    if: inputs.level == 'full' && inputs.macos
+    uses: ./.github/workflows/macos-pkg.yml
+    with:
+      called: true
+      large-packages: ${{ inputs.large-packages }}
+
+  # Every producer read back on each consumer: Windows (msi.dll, ICE, and some packages of macOS and Linux installed
+  # and removed), Linux and macOS (the packages of Windows read, the previews of Windows drawn again).
+  check:
+    name: check on ${{ matrix.name }}
+    needs: [plan, windows, porting, windows-arm64, linux-musl]
+    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.windows.result == 'success' }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.consumers) }}
+    steps:
+      # As in the windows job: the same payload bytes on every OS; CR LF where Windows needs it from .gitattributes.
+      - name: LF line ends
+        if: matrix.os == 'windows'
+        run: |
+          git config --global core.autocrlf false
+          git config --global core.eol lf
+
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install esbuild
+        run: npm ci
+
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: cross-*
+          path: .out/cross
+
+      - name: Check (Windows)
+        if: matrix.os == 'windows'
+        shell: cmd
+        run: scripts\test.bat check --level ${{ inputs.level }} --name ${{ matrix.name }} --install-tests
+
+      - name: Check
+        if: matrix.os != 'windows'
+        run: sh scripts/test.sh check --level ${{ inputs.level }} --name ${{ matrix.name }}
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: check-${{ matrix.name }}
+          path: |
+            .out/cross/check-${{ matrix.name }}.json
+            .out/cross/check-${{ matrix.name }}.md
+            .out/cross/.check-${{ matrix.name }}/install/
+            .out/test/logs/
+          if-no-files-found: ignore
+          include-hidden-files: true
+
+  report:
+    name: report / producers by consumers
+    needs: check
+    if: ${{ !cancelled() && needs.check.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: check-*
+          path: checks
+
+      - name: The matrix
+        run: |
+          mkdir -p .out/cross
+          find checks -name 'check-*.json' -exec cp {} .out/cross/ \;
+          node scripts/test/main.mjs report --cross-dir .out/cross
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: test-report
+          path: .out/cross/report.md
+          if-no-files-found: error
+          include-hidden-files: true

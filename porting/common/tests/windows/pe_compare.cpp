@@ -1,6 +1,6 @@
 // The PE part of the Win32 compatibility layer (porting/common/winapi/src/Pe.cpp) against Windows.
-// Windows only: the porting workflow's Windows
-// job builds it with MSVC and runs it on the CA host DLL it builds and on DLLs of the system.
+// Windows only: the porting-windows job of test.yml (level full)
+// builds it with MSVC and runs it on the x64 CA host DLL of cahosts.yml and on DLLs of the system.
 //
 //   pe_compare <work dir> <CA host DLL> [<more DLLs to read>...]
 //

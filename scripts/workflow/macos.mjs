@@ -5,7 +5,7 @@
 //            hardened runtime, secure timestamp), notarizes it and staples the ticket to kompou-gui.app, then makes
 //            the disk image, signs, notarizes and staples it: .out/porting/kompou-<version>-macos-universal.dmg
 //   verify   the signatures of the disk image and of the code in it, the stapled tickets and Gatekeeper's assessment,
-//            and SHA256SUMS.txt
+//            and SHA256SUMS-macos.txt
 // The Developer ID certificate must be in a keychain of this Mac (Keychain Access, or `security import`).
 import { spawnSync } from "node:child_process";
 import { mkdirSync, readFileSync, rmSync } from "node:fs";
@@ -17,9 +17,11 @@ export const steps = ["build", "package", "verify"];
 export const signedSteps = ["package", "verify"];
 export const describe = `  build    sh porting/build.sh macos-universal --cahost-dir <dir> (kompou, kompou-gui.app, tests)
   package  porting/common/tools/package.mjs: sign (Developer ID), notarize, staple, the .dmg: .out/porting/
-  verify   codesign, stapler and spctl on the .dmg and its contents, and SHA256SUMS.txt`;
+  verify   codesign, stapler and spctl on the .dmg and its contents, and SHA256SUMS-macos.txt`;
 
 const PRESET = "macos-universal";
+// The checksums of the packages, under the name the release publishes them (package.mjs writes it).
+const SUMS = "SHA256SUMS-macos.txt";
 const outDir = (ctx) => ctx.opts.out ?? join(ctx.repo, ".out", "porting");
 const CAHOSTS = ["x64", "x86", "arm64"].map((a) => `kompou-cahost-${a}.dll`);
 
@@ -81,7 +83,8 @@ export async function doctor(ctx, problems) {
 export async function build(ctx) {
   const args = ["porting/build.sh", PRESET];
   if (cahostDir(ctx)) args.push("--cahost-dir", cahostDir(ctx));
-  if (!ctx.opts.tests) args.push("--skip-tests");
+  if (ctx.opts.tests === "none") args.push("--skip-tests");
+  if (ctx.opts.tests === "minimum") args.push("--minimum-tests");
   await ctx.run("sh", args);
 }
 
@@ -94,7 +97,7 @@ export async function packageStep(ctx) {
 export { packageStep as package };
 
 function packages(ctx) {
-  const sums = join(outDir(ctx), "SHA256SUMS.txt");
+  const sums = join(outDir(ctx), SUMS);
   if (!exists(sums)) fail(`${relative(ctx.repo, sums)} not found: run the package step`);
   return readFileSync(sums, "utf8").split("\n").filter(Boolean).map((l) => l.split(/\s+\*?/)[1])
     .filter((f) => f.startsWith(`kompou-${ctx.version}-macos-`) && f.endsWith(".dmg"));
@@ -102,7 +105,7 @@ function packages(ctx) {
 
 export async function verify(ctx) {
   const { log } = ctx;
-  await ctx.run("shasum", ["-a", "256", "-c", "SHA256SUMS.txt"], { cwd: outDir(ctx) });
+  await ctx.run("shasum", ["-a", "256", "-c", SUMS], { cwd: outDir(ctx) });
   for (const dmg of packages(ctx)) {
     log.line(dmg);
     const image = join(outDir(ctx), dmg);
@@ -159,8 +162,8 @@ async function mountImage(ctx, image, mount) {
 }
 
 export function report(ctx) {
-  if (!exists(join(outDir(ctx), "SHA256SUMS.txt"))) return;
+  if (!exists(join(outDir(ctx), SUMS))) return;
   ctx.log.line(`\n${shown(ctx, outDir(ctx))}/:`);
   for (const f of packages(ctx)) ctx.log.line(`  ${f}`);
-  ctx.log.line("  SHA256SUMS.txt");
+  ctx.log.line(`  ${SUMS}`);
 }

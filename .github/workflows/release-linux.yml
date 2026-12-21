@@ -1,59 +1,134 @@
 name: Release (Linux)
-run-name: Release (Linux) ${{ inputs.tag }}
+run-name: Release (Linux) v${{ inputs.version }} (tests ${{ inputs.tests }})
 
-# The Linux packages of a tag (rust backend). Started by hand from main: Actions tab -> Release (Linux) -> Run workflow,
-# with the tag (e.g. v1.2.0).
-#   cahosts   release-cahosts.yml: the trigger and the tag checked, the three CA hosts, the tables against Windows
-#             (the font widths only with the input font-tables)
-#   linux     x64 and arm64, fully static with musl, tested and packaged in Alpine (Docker;
-#             porting/linux/common/build-static.sh), then the package run on the runner's Ubuntu, outside Alpine
-#             (porting/linux/common/check-static.sh): kompou without kompou-gui
-#   linux-gui x64 and arm64 with kompou-gui, built with glibc on Ubuntu 22.04 (the oldest system the packages are for:
-#             its glibc and its package names are what they ask for), linking the system's GTK 3 and WebKitGTK 4.1;
-#             tested, then packaged as kompou-<version>-linux-<arch>-gui.tar.gz and kompou_<version>_<amd64|arm64>.deb
-#             (Depends from dpkg-shlibdeps), both run there (porting/linux/common/check-gui.sh, kompou-gui under Xvfb)
-#   linux-deb the .deb installed with apt and run on the newer systems: Ubuntu 24.04 (x64, arm64), and in Docker
-#             Ubuntu 26.04, Debian 12 and Debian 13 (x64)
-#   sign      SHA256SUMS-linux.txt, and with the GPG key below a detached signature <file>.asc of it and of each package
-#   publish   uploads them to the GitHub release of the tag (replacing files of the same name; creates the release when
-#             there is none)
+# The Linux packages of a release (rust backend). Started by hand from main (Actions tab -> Release (Linux) -> Run
+# workflow, or `gh workflow run release-linux.yml --ref main -f version=1.3.0`), or called by release.yml with the other
+# two OSes.
+#   prepare        the version, the commit, and with tests smoke a passed Test (full) (with or without the macOS jobs)
+#   cahosts-linux  cahosts.yml, when started on its own (release.yml builds them once for macOS and Linux)
+#   linux          x64 and arm64, fully static with musl, built and packaged in Alpine (Docker;
+#                  porting/linux/common/build-static.sh), then run on the runner's Ubuntu (check-static.sh): kompou
+#                  without kompou-gui
+#   linux-gui      x64 and arm64 with kompou-gui, built with glibc on Ubuntu 22.04 (the oldest system the packages are
+#                  for), linking the system's GTK 3 and WebKitGTK 4.1: kompou-<version>-linux-<arch>-gui.tar.gz and
+#                  kompou_<version>_<amd64|arm64>.deb, both run there (check-gui.sh, kompou-gui under Xvfb)
+#   linux-deb      the .deb installed with apt and run on Ubuntu 24.04 (x64, arm64), and in Docker Ubuntu 26.04, Debian 12
+#                  and Debian 13 (x64)
+#   linux-sign     SHA256SUMS-linux.txt, and with the GPG key a detached signature <file>.asc of it and of each package
+#   publish        once the tables agree with Windows: the packages, SHA256SUMS-linux.txt and the .asc files to the
+#                  release
+# The first job (.github/actions/release-prepare) checks that the run started from main and finds the commit: the tag
+# v<version>'s when it exists, else the target of the draft release v<version> (an earlier run made it), else the commit
+# of main the run started on; its CMakeLists.txt must name the version. Tests (input tests): smoke (default) runs no
+# ctest and requires a successful run of test.yml at the level full on that commit; minimum runs ctest -L minimum in
+# each build; full every test. The checks of the packages themselves run in any case.
+# publish (.github/actions/release-publish) uploads the files to the release v<version>, creating it as a draft when
+# there is none. The draft is published when the files of all three OSes are on it (input incomplete: at once), so the
+# install scripts never meet a release without the package of their system. No build cache is used.
 #
-# Variable (optional): KOMPOU_DEB_MAINTAINER, the .deb's Maintainer field ("Name <address>"; package.mjs has a default).
-# Secrets of the environment signing-linux, for which the sign job waits for an approval (docs/releasing.md says how to
-# make them; optional):
+# linux-sign waits for an approval: it names the environment signing-linux, which holds the secrets below.
+# signing-linux (optional; docs/releasing.md says how to make them):
 #   KOMPOU_GPG_PRIVATE_KEY   the signing key, ASCII-armored (gpg --armor --export-secret-keys <key>)
 #   KOMPOU_GPG_PASSPHRASE    its passphrase (leave it out for a key without one)
-# Without KOMPOU_GPG_PRIVATE_KEY the packages have no .asc signatures, with a warning. The packages themselves are not
-# signed either way (as the local script, scripts/workflow-linux.sh, makes them).
+#   Without KOMPOU_GPG_PRIVATE_KEY the packages have no .asc signatures, with a warning; a run that publishes stops in
+#   linux-sign, right after its approval, unless allow-unsigned is on. The packages themselves are not signed either
+#   way.
+# Variable (optional): KOMPOU_DEB_MAINTAINER, the .deb's Maintainer field ("Name <address>"; package.mjs has a default).
+
+
 on:
   workflow_dispatch:
     inputs:
-      tag:
-        description: "Tag to release, e.g. v1.2.0 (its CMakeLists.txt must say project(VERSION 1.2.0))"
+      version:
+        description: "Version to release, e.g. 1.3.0 (project(VERSION) of CMakeLists.txt)"
         required: true
         type: string
+      tests:
+        description: "smoke: no ctest, needs a passed Test (full) of the commit; minimum: ctest -L minimum; full: every test"
+        type: choice
+        options: [smoke, minimum, full]
+        default: smoke
       publish:
-        description: "Upload to the GitHub release of the tag (off: only the artifact)"
+        description: "Upload to the GitHub release (off: only the artifacts)"
         type: boolean
         default: true
+      incomplete:
+        description: "Publish a draft release even when the files of another OS are not on it yet"
+        type: boolean
+        default: false
+      allow-unsigned:
+        description: "Publish even without the GPG key: no .asc signatures"
+        type: boolean
+        default: false
       font-tables:
         description: "Also make the font width tables again on Windows (tens of minutes; off: the committed ones are used)"
         type: boolean
         default: false
+  workflow_call:
+    inputs:
+      version:
+        type: string
+        required: true
+      tests:
+        type: string
+        default: smoke
+      publish:
+        type: boolean
+        default: true
+      incomplete:
+        type: boolean
+        default: false
+      allow-unsigned:
+        type: boolean
+        default: false
+      called:
+        description: "Called by release.yml, which builds the CA hosts once for macOS and Linux"
+        type: boolean
+        default: true
 
 permissions:
   contents: read
+  actions: read   # .github/actions/wait-artifact: the artifacts and jobs of this run
+
+# One release of this OS at a time, started on its own or called by release.yml (whose own group is release).
+concurrency:
+  group: release-linux
+  cancel-in-progress: false
 
 jobs:
-  cahosts:
-    uses: ./.github/workflows/release-cahosts.yml
-    with:
-      tag: ${{ inputs.tag }}
-      font-tables: ${{ inputs.font-tables }}
+  prepare:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write   # to see a draft release (only read here)
+      actions: read     # the runs of test.yml
+    outputs:
+      version: ${{ steps.prepare.outputs.version }}
+      sha: ${{ steps.prepare.outputs.sha }}
+      tag-exists: ${{ steps.prepare.outputs.tag-exists }}
+      tests: ${{ steps.prepare.outputs.tests }}
+    steps:
+      - uses: actions/checkout@v7
 
+      - uses: ./.github/actions/release-prepare
+        id: prepare
+        with:
+          version: ${{ inputs.version }}
+          tests: ${{ inputs.tests }}
+          gate: any
+
+  cahosts-linux:
+    needs: prepare
+    if: ${{ !inputs.called }}
+    uses: ./.github/workflows/cahosts.yml
+    with:
+      ref: ${{ needs.prepare.outputs.sha }}
+      font-tables: ${{ inputs.font-tables || false }}
+
+  # One static program with musl, built and packaged in Alpine (porting/linux/common/build-static.sh). Its build is one
+  # docker run, so it waits for the CA hosts before it starts (but not for the tables of cahosts.yml).
   linux:
     name: linux / ${{ matrix.arch }}
-    needs: cahosts
+    needs: prepare
     runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
@@ -64,18 +139,18 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: refs/tags/${{ inputs.tag }}
+          ref: ${{ needs.prepare.outputs.sha }}
 
-      - uses: actions/download-artifact@v7
+      - uses: ./.github/actions/wait-artifact
         with:
           name: cahost
           path: cahost
+          job: ${{ inputs.called && 'cahosts / CA hosts and tables' || 'cahosts-linux / CA hosts and tables' }}
 
-      # One static program with musl, built, tested and packaged in Alpine (porting/linux/common/build-static.sh).
-      - name: Build, test and package in Alpine
+      - name: Build and package in Alpine (tests ${{ needs.prepare.outputs.tests }})
         run: >
           docker run --rm -v "$PWD:/w" -w /w alpine:3.22
-          sh porting/linux/common/build-static.sh ${{ matrix.rust_target }} "$(id -u):$(id -g)"
+          sh porting/linux/common/build-static.sh ${{ matrix.rust_target }} "$(id -u):$(id -g)" --tests ${{ needs.prepare.outputs.tests }}
           -DKOMPOU_CAHOST_X64=/w/cahost/kompou-cahost-x64.dll -DKOMPOU_CAHOST_X86=/w/cahost/kompou-cahost-x86.dll
           -DKOMPOU_CAHOST_ARM64=/w/cahost/kompou-cahost-arm64.dll
 
@@ -98,7 +173,7 @@ jobs:
   # other way it would not. g++ 12 (in 22.04's archive; its libstdc++ is 22.04's) for C++20.
   linux-gui:
     name: linux / ${{ matrix.arch }} / gui
-    needs: cahosts
+    needs: prepare
     runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
@@ -109,14 +184,10 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: refs/tags/${{ inputs.tag }}
+          ref: ${{ needs.prepare.outputs.sha }}
 
-      - uses: actions/download-artifact@v7
-        with:
-          name: cahost
-          path: cahost
-
-      # libarchive-tools (bsdtar) for the tests of the macOS packages; desktop-file-utils for porting.install; dpkg-dev for dpkg-shlibdeps; xvfb and xauth for check-gui.sh.
+      # libarchive-tools (bsdtar) for the tests of the macOS packages; desktop-file-utils for porting.install; dpkg-dev
+      # for dpkg-shlibdeps; xvfb and xauth for check-gui.sh.
       - name: GTK, WebKitGTK and the tools
         run: |
           sudo apt-get update -qq
@@ -135,15 +206,31 @@ jobs:
         working-directory: porting/common/rust
         run: rustup toolchain install "$(sed -n 's/^channel *= *"\(.*\)"/\1/p' rust-toolchain.toml)" --profile minimal
 
-      - name: Build and test
+      - name: Build (without the CA hosts)
         run: |
           cmake --version
           cmake --preset linux-rust -S porting/linux/rust -DKOMPOU_PORTING_STRICT=ON -DKOMPOU_BUILD_GUI=ON \
-            -DCMAKE_C_COMPILER=gcc-12 -DCMAKE_CXX_COMPILER=g++-12 \
-            -DKOMPOU_CAHOST_X64=$PWD/cahost/kompou-cahost-x64.dll -DKOMPOU_CAHOST_X86=$PWD/cahost/kompou-cahost-x86.dll \
-            -DKOMPOU_CAHOST_ARM64=$PWD/cahost/kompou-cahost-arm64.dll
+            -DCMAKE_C_COMPILER=gcc-12 -DCMAKE_CXX_COMPILER=g++-12
           cmake --build build/linux-rust --parallel
-          ctest --test-dir build/linux-rust --output-on-failure
+
+      - uses: ./.github/actions/wait-artifact
+        with:
+          name: cahost
+          path: cahost
+          job: ${{ inputs.called && 'cahosts / CA hosts and tables' || 'cahosts-linux / CA hosts and tables' }}
+
+      - name: Build with the CA hosts (tests ${{ needs.prepare.outputs.tests }})
+        env:
+          TESTS: ${{ needs.prepare.outputs.tests }}
+        run: |
+          cmake --preset linux-rust -S porting/linux/rust \
+            "-DKOMPOU_CAHOST_X64=$PWD/cahost/kompou-cahost-x64.dll" "-DKOMPOU_CAHOST_X86=$PWD/cahost/kompou-cahost-x86.dll" \
+            "-DKOMPOU_CAHOST_ARM64=$PWD/cahost/kompou-cahost-arm64.dll"
+          cmake --build build/linux-rust --parallel
+          case "$TESTS" in
+            full) ctest --test-dir build/linux-rust --output-on-failure ;;
+            minimum) ctest --test-dir build/linux-rust --output-on-failure -L minimum ;;
+          esac
 
       - name: Package
         env:
@@ -184,11 +271,11 @@ jobs:
 
   # The .deb of linux-gui on the newer systems, installed with apt: its Depends (22.04's package names) must be met
   # there too (the t64 packages of Ubuntu 24.04 and Debian 13 provide the old names). Installed as users do, with the
-  # recommended packages (fonts, icons). In Docker the images have no
-  # documentation (dpkg leaves /usr/share/doc out), so the hello example is the repository's.
+  # recommended packages (fonts, icons). In Docker the images have no documentation (dpkg leaves /usr/share/doc out),
+  # so the hello example is the repository's.
   linux-deb:
     name: linux / ${{ matrix.arch }} / .deb on ${{ matrix.system }}
-    needs: linux-gui
+    needs: [prepare, linux-gui]
     runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
@@ -202,7 +289,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: refs/tags/${{ inputs.tag }}
+          ref: ${{ needs.prepare.outputs.sha }}
 
       - uses: actions/download-artifact@v7
         with:
@@ -234,16 +321,57 @@ jobs:
           path: capture/
           if-no-files-found: ignore
 
-  sign:
-    needs: [cahosts, linux, linux-gui, linux-deb]
+  # Starts at once, so that its approval is asked for with those of the other jobs (and, called by release.yml, of the
+  # other OSes), and waits for the four packages.
+  linux-sign:
+    name: linux / SHA256SUMS-linux.txt and signatures
+    needs: prepare
     runs-on: ubuntu-24.04
     environment: signing-linux
     steps:
-      - uses: actions/download-artifact@v7
+      # Right after the approval, before the waits: a release that is published has the GPG signatures, or says that it
+      # may not.
+      - name: Signing for publishing
+        if: inputs.publish && !inputs.allow-unsigned
+        env:
+          GPG_KEY: ${{ secrets.KOMPOU_GPG_PRIVATE_KEY }}
+        run: |
+          if [ -z "$GPG_KEY" ]; then
+            echo "::error::No GPG key (secret KOMPOU_GPG_PRIVATE_KEY) in the environment signing-linux: the packages would be published without .asc signatures. Set the secret (docs/releasing.md), or run with allow-unsigned (release.yml: linux-allow-unsigned)."
+            exit 1
+          fi
+
+      - uses: actions/checkout@v7
         with:
-          pattern: package-linux-*
+          sparse-checkout: .github/actions
+
+      - uses: ./.github/actions/wait-artifact
+        with:
+          name: package-linux-x64
           path: dist
-          merge-multiple: true
+          job: linux / x64
+          timeout-minutes: "150"
+
+      - uses: ./.github/actions/wait-artifact
+        with:
+          name: package-linux-arm64
+          path: dist
+          job: linux / arm64
+          timeout-minutes: "150"
+
+      - uses: ./.github/actions/wait-artifact
+        with:
+          name: package-linux-gui-x64
+          path: dist
+          job: linux / x64 / gui
+          timeout-minutes: "150"
+
+      - uses: ./.github/actions/wait-artifact
+        with:
+          name: package-linux-gui-arm64
+          path: dist
+          job: linux / arm64 / gui
+          timeout-minutes: "150"
 
       # The key is imported into a keyring of this job only, and removed after.
       - name: SHA256SUMS-linux.txt and the GPG signatures
@@ -252,6 +380,7 @@ jobs:
           GPG_KEY: ${{ secrets.KOMPOU_GPG_PRIVATE_KEY }}
           GPG_PASSPHRASE: ${{ secrets.KOMPOU_GPG_PASSPHRASE }}
         run: |
+          rm -f SHA256SUMS-linux.txt
           sha256sum kompou-* kompou_*.deb > SHA256SUMS-linux.txt
           cat SHA256SUMS-linux.txt
           if [ -z "$GPG_KEY" ]; then
@@ -259,7 +388,8 @@ jobs:
             exit 0
           fi
           export GNUPGHOME="$RUNNER_TEMP/gnupg"
-          mkdir -m 700 -p "$GNUPGHOME"
+          mkdir -p "$GNUPGHOME"
+          chmod 700 "$GNUPGHOME"
           trap 'gpgconf --kill gpg-agent; rm -rf "$GNUPGHOME"' EXIT
           printf '%s\n' "$GPG_KEY" | gpg --batch --import
           fpr=$(gpg --batch --list-secret-keys --with-colons | awk -F: '/^fpr/ { print $10; exit }')
@@ -282,28 +412,34 @@ jobs:
           if-no-files-found: error
 
   publish:
-    needs: [cahosts, sign]
+    name: linux / publish
+    needs: [prepare, linux, linux-gui, linux-deb, linux-sign]
     if: inputs.publish
     runs-on: ubuntu-latest
     permissions:
       contents: write   # the GitHub release
+      actions: read
     steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: .github/actions
+
+      # The tables of porting/common/data agree with Windows (cahosts.yml).
+      - uses: ./.github/actions/wait-artifact
+        with:
+          name: tables-checked
+          path: tables-checked
+          job: ${{ inputs.called && 'cahosts / CA hosts and tables' || 'cahosts-linux / CA hosts and tables' }}
+
       - uses: actions/download-artifact@v7
         with:
           name: release-linux
           path: dist
 
-      # Into the release of the tag, replacing files of the same name; a release is created when the tag has none
-      # (another release workflow may create it at the same moment: then the files are uploaded to that one).
-      - name: Upload to the GitHub release
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-          TAG: ${{ inputs.tag }}
-          VERSION: ${{ needs.cahosts.outputs.version }}
-        run: |
-          if gh release view "$TAG" --repo "$REPO" > /dev/null 2>&1 ||
-            ! gh release create "$TAG" --verify-tag --repo "$REPO" --title "Kompou $VERSION" --generate-notes dist/*; then
-            gh release upload "$TAG" --repo "$REPO" --clobber dist/*
-          fi
-          gh release view "$TAG" --repo "$REPO" --json assets --jq '.assets[].name'
+      - uses: ./.github/actions/release-publish
+        with:
+          version: ${{ needs.prepare.outputs.version }}
+          sha: ${{ needs.prepare.outputs.sha }}
+          tag-exists: ${{ needs.prepare.outputs.tag-exists }}
+          dir: dist
+          incomplete: ${{ inputs.incomplete }}

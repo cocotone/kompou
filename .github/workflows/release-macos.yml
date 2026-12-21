@@ -1,19 +1,27 @@
 name: Release (macOS)
-run-name: Release (macOS) ${{ inputs.tag }}
+run-name: Release (macOS) v${{ inputs.version }} (tests ${{ inputs.tests }})
 
-# The macOS package of a tag, kompou-<version>-macos-universal.dmg (rust backend, Apple silicon and Intel). Started by
-# hand from main: Actions tab -> Release (macOS) -> Run workflow, with the tag (e.g. v1.2.0).
-#   cahosts   release-cahosts.yml: the trigger and the tag checked, the three CA hosts, the tables against Windows
-#             (the font widths only with the input font-tables)
-#   macos     builds and tests macos-universal with the CA hosts (strict), then scripts/workflow-macos.sh, the script that
-#             makes signed releases locally (docs/build.md#local-signed-releases): signs with the Developer ID,
-#             notarizes, staples the ticket to kompou-gui.app, makes the .dmg and signs, notarizes and staples it,
-#             checks the signatures, the tickets and Gatekeeper
-#   publish   uploads the .dmg and SHA256SUMS-macos.txt to the GitHub release of the tag (replacing files of the same
-#             name; creates the release when there is none)
+# The macOS package of a release: kompou-<version>-macos-universal.dmg (rust backend, Apple silicon and Intel) and
+# SHA256SUMS-macos.txt. Started by hand from main (Actions tab -> Release (macOS) -> Run workflow, or `gh workflow run
+# release-macos.yml --ref main -f version=1.3.0`), or called by release.yml with the other two OSes. When no macOS runner
+# could be had, run it again on its own: the draft release waits for it.
+#   prepare        the version, the commit, and with tests smoke a passed Test (full) with the macOS jobs
+#   cahosts-macos  cahosts.yml, when started on its own (release.yml builds them once for macOS and Linux): the three
+#                  CA hosts, the tables against Windows (the font widths only with the input font-tables)
+#   macos          macos-universal built while the CA hosts are built, then with them (only what embeds them is built
+#                  again), then scripts/workflow-macos.sh: signed with the Developer ID, notarized, stapled, the .dmg
+#   publish        once the tables agree with Windows: the .dmg and SHA256SUMS-macos.txt to the release
+# The first job (.github/actions/release-prepare) checks that the run started from main and finds the commit: the tag
+# v<version>'s when it exists, else the target of the draft release v<version> (an earlier run made it), else the commit
+# of main the run started on; its CMakeLists.txt must name the version. Tests (input tests): smoke (default) runs no
+# ctest and requires a successful run of test.yml at the level full on that commit; minimum runs ctest -L minimum in
+# each build; full every test. The checks of the packages themselves run in any case.
+# publish (.github/actions/release-publish) uploads the files to the release v<version>, creating it as a draft when
+# there is none. The draft is published when the files of all three OSes are on it (input incomplete: at once), so the
+# install scripts never meet a release without the package of their system. No build cache is used.
 #
-# Secrets of the environment signing-macos, for which the macos job waits for an approval (docs/releasing.md says how
-# to make them; all optional):
+# macos waits for an approval: it names the environment signing-macos, which holds the secrets below.
+# signing-macos (all optional; docs/releasing.md says how to make them):
 #   KOMPOU_MACOS_CERTIFICATE           the "Developer ID Application" certificate and key, .p12, base64
 #   KOMPOU_MACOS_CERTIFICATE_PASSWORD  its password
 #   KOMPOU_MACOS_SIGN_IDENTITY         its name, e.g. "Developer ID Application: Example (TEAMID)"
@@ -22,53 +30,122 @@ run-name: Release (macOS) ${{ inputs.tag }}
 #     KOMPOU_NOTARY_KEY_ID, KOMPOU_NOTARY_ISSUER   its key ID and issuer ID
 #   or an Apple ID with an app-specific password:
 #     KOMPOU_NOTARY_APPLE_ID, KOMPOU_NOTARY_TEAM_ID, KOMPOU_NOTARY_PASSWORD
-# Without KOMPOU_MACOS_CERTIFICATE the package is signed ad hoc and not notarized; with the certificate but without
-# notarization secrets it is signed and not notarized (a warning each: macOS then asks before opening a downloaded
-# copy). A certificate without its password or identity, or half of a notarization pair, is an error.
+#   Without KOMPOU_MACOS_CERTIFICATE the package is signed ad hoc and not notarized; with the certificate but without
+#   notarization secrets it is signed and not notarized (a warning each). A run that publishes stops in either case
+#   before it builds, unless allow-unsigned is on. A certificate without its password or identity, or half of a
+#   notarization pair, is an error.
+
 on:
   workflow_dispatch:
     inputs:
-      tag:
-        description: "Tag to release, e.g. v1.2.0 (its CMakeLists.txt must say project(VERSION 1.2.0))"
+      version:
+        description: "Version to release, e.g. 1.3.0 (project(VERSION) of CMakeLists.txt)"
         required: true
         type: string
+      tests:
+        description: "smoke: no ctest, needs a passed Test (full) of the commit; minimum: ctest -L minimum; full: every test"
+        type: choice
+        options: [smoke, minimum, full]
+        default: smoke
       publish:
-        description: "Upload to the GitHub release of the tag (off: only the artifact)"
+        description: "Upload to the GitHub release (off: only the artifacts)"
         type: boolean
         default: true
+      incomplete:
+        description: "Publish a draft release even when the files of another OS are not on it yet"
+        type: boolean
+        default: false
+      allow-unsigned:
+        description: "Publish even without the Developer ID and notarization: a disk image signed ad hoc, or signed and not notarized"
+        type: boolean
+        default: false
       font-tables:
         description: "Also make the font width tables again on Windows (tens of minutes; off: the committed ones are used)"
         type: boolean
         default: false
+  workflow_call:
+    inputs:
+      version:
+        type: string
+        required: true
+      tests:
+        type: string
+        default: smoke
+      publish:
+        type: boolean
+        default: true
+      incomplete:
+        type: boolean
+        default: false
+      allow-unsigned:
+        type: boolean
+        default: false
+      called:
+        description: "Called by release.yml, which builds the CA hosts once for macOS and Linux"
+        type: boolean
+        default: true
 
 permissions:
   contents: read
+  actions: read   # .github/actions/wait-artifact: the artifacts and jobs of this run
+
+# One release of this OS at a time, started on its own or called by release.yml (whose own group is release).
+concurrency:
+  group: release-macos
+  cancel-in-progress: false
 
 jobs:
-  cahosts:
-    uses: ./.github/workflows/release-cahosts.yml
+  prepare:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write   # to see a draft release (only read here)
+      actions: read     # the runs of test.yml
+    outputs:
+      version: ${{ steps.prepare.outputs.version }}
+      sha: ${{ steps.prepare.outputs.sha }}
+      tag-exists: ${{ steps.prepare.outputs.tag-exists }}
+      tests: ${{ steps.prepare.outputs.tests }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: ./.github/actions/release-prepare
+        id: prepare
+        with:
+          version: ${{ inputs.version }}
+          tests: ${{ inputs.tests }}
+          gate: macos
+
+  cahosts-macos:
+    needs: prepare
+    if: ${{ !inputs.called }}
+    uses: ./.github/workflows/cahosts.yml
     with:
-      tag: ${{ inputs.tag }}
-      font-tables: ${{ inputs.font-tables }}
+      ref: ${{ needs.prepare.outputs.sha }}
+      font-tables: ${{ inputs.font-tables || false }}
 
   macos:
     name: macos / universal
-    needs: cahosts
+    needs: prepare
     runs-on: macos-latest
     environment: signing-macos
     steps:
+      # Right after the approval, before the build: a release that is published is signed with the Developer ID and
+      # notarized, or says that it may not be.
+      - name: Signing for publishing
+        if: inputs.publish && !inputs.allow-unsigned
+        env:
+          CERTIFICATE: ${{ secrets.KOMPOU_MACOS_CERTIFICATE }}
+          NOTARY_KEY: ${{ secrets.KOMPOU_NOTARY_KEY }}
+          NOTARY_APPLE_ID: ${{ secrets.KOMPOU_NOTARY_APPLE_ID }}
+        run: |
+          if [ -z "$CERTIFICATE" ] || { [ -z "$NOTARY_KEY" ] && [ -z "$NOTARY_APPLE_ID" ]; }; then
+            echo "::error::No Developer ID certificate (secret KOMPOU_MACOS_CERTIFICATE) or no notarization (KOMPOU_NOTARY_KEY or KOMPOU_NOTARY_APPLE_ID) in the environment signing-macos: the disk image would be published signed ad hoc or not notarized. Set the secrets (docs/releasing.md), or run with allow-unsigned (release.yml: macos-allow-unsigned)."
+            exit 1
+          fi
+
       - uses: actions/checkout@v7
         with:
-          ref: refs/tags/${{ inputs.tag }}
-
-      - name: The tag has scripts/workflow-macos.sh
-        run: |
-          [ -f scripts/workflow/main.mjs ] || { echo "::error::tag ${{ needs.cahosts.outputs.version }} predates scripts/workflow-macos.sh"; exit 1; }
-
-      - uses: actions/download-artifact@v7
-        with:
-          name: cahost
-          path: cahost
+          ref: ${{ needs.prepare.outputs.sha }}
 
       - uses: actions/setup-node@v7
         with:
@@ -82,13 +159,21 @@ jobs:
         working-directory: porting/common/rust
         run: rustup toolchain install "$(sed -n 's/^channel *= *"\(.*\)"/\1/p' rust-toolchain.toml)" --profile minimal
 
-      - name: Build and test
+      - name: Build (without the CA hosts)
+        run: sh porting/build.sh macos-universal --skip-tests --strict
+
+      - uses: ./.github/actions/wait-artifact
+        with:
+          name: cahost
+          path: cahost
+          job: ${{ inputs.called && 'cahosts / CA hosts and tables' || 'cahosts-macos / CA hosts and tables' }}
+
+      - name: Build with the CA hosts (tests ${{ needs.prepare.outputs.tests }})
+        env:
+          TESTS: ${{ needs.prepare.outputs.tests }}
         run: |
-          cmake --preset macos-universal -S porting/macos/rust -DKOMPOU_PORTING_STRICT=ON \
-            -DKOMPOU_CAHOST_X64=$PWD/cahost/kompou-cahost-x64.dll -DKOMPOU_CAHOST_X86=$PWD/cahost/kompou-cahost-x86.dll \
-            -DKOMPOU_CAHOST_ARM64=$PWD/cahost/kompou-cahost-arm64.dll
-          cmake --build build/macos-universal --parallel
-          ctest --test-dir build/macos-universal --output-on-failure
+          case "$TESTS" in none) flag=--skip-tests ;; minimum) flag=--minimum-tests ;; *) flag= ;; esac
+          sh porting/build.sh macos-universal --cahost-dir cahost --strict $flag
 
       # The certificate goes to a keychain of this job only; the notary key and the settings of
       # scripts/workflow-macos.sh go to .secrets/ (ignored by git).
@@ -122,7 +207,13 @@ jobs:
           security import "$RUNNER_TEMP/cert.p12" -k "$keychain" -P "$PASSWORD" -T /usr/bin/codesign
           rm "$RUNNER_TEMP/cert.p12"
           security set-key-partition-list -S apple-tool:,apple: -s -k "$kpass" "$keychain" > /dev/null
-          security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
+          # The search list: this keychain first, then the ones already there (one a line, in quotes, indented).
+          keychains=("$keychain")
+          while IFS= read -r k; do
+            k=${k#"${k%%[![:space:]]*}"}; k=${k#\"}; k=${k%\"}
+            [ -z "$k" ] || keychains+=("$k")
+          done < <(security list-keychains -d user)
+          security list-keychains -d user -s "${keychains[@]}"
 
           mkdir -p .secrets
           flags=""
@@ -151,6 +242,7 @@ jobs:
           '
           echo "flags=$flags" >> "$GITHUB_OUTPUT"
 
+      # package.mjs writes SHA256SUMS-macos.txt next to the .dmg; verify checks it.
       - name: Sign, notarize, package and verify
         env:
           KOMPOU_NOTARY_PASSWORD: ${{ secrets.KOMPOU_NOTARY_PASSWORD }}
@@ -162,51 +254,50 @@ jobs:
           security delete-keychain "$RUNNER_TEMP/kompou-sign.keychain-db" 2>/dev/null || true
           rm -rf .secrets
 
-      - name: SHA256SUMS-macos.txt
-        working-directory: .out/porting
-        run: |
-          shasum -a 256 kompou-${{ needs.cahosts.outputs.version }}-macos-*.dmg > SHA256SUMS-macos.txt
-          cat SHA256SUMS-macos.txt
-
       - uses: actions/upload-artifact@v7
         with:
           name: release-macos
           path: |
-            .out/porting/kompou-${{ needs.cahosts.outputs.version }}-macos-*.dmg
+            .out/porting/kompou-${{ needs.prepare.outputs.version }}-macos-*.dmg
             .out/porting/SHA256SUMS-macos.txt
           if-no-files-found: error
 
-      - name: Upload the workflow's log
+      - uses: actions/upload-artifact@v7
         if: always()
-        uses: actions/upload-artifact@v7
         with:
           name: workflow-log-macos
           path: .out/workflow/logs/
           if-no-files-found: ignore
 
   publish:
-    needs: [cahosts, macos]
+    name: macos / publish
+    needs: [prepare, macos]
     if: inputs.publish
     runs-on: ubuntu-latest
     permissions:
       contents: write   # the GitHub release
+      actions: read
     steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: .github/actions
+
+      # The tables of porting/common/data agree with Windows (cahosts.yml).
+      - uses: ./.github/actions/wait-artifact
+        with:
+          name: tables-checked
+          path: tables-checked
+          job: ${{ inputs.called && 'cahosts / CA hosts and tables' || 'cahosts-macos / CA hosts and tables' }}
+
       - uses: actions/download-artifact@v7
         with:
           name: release-macos
           path: dist
 
-      # Into the release of the tag, replacing files of the same name; a release is created when the tag has none
-      # (another release workflow may create it at the same moment: then the files are uploaded to that one).
-      - name: Upload to the GitHub release
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-          TAG: ${{ inputs.tag }}
-          VERSION: ${{ needs.cahosts.outputs.version }}
-        run: |
-          if gh release view "$TAG" --repo "$REPO" > /dev/null 2>&1 ||
-            ! gh release create "$TAG" --verify-tag --repo "$REPO" --title "Kompou $VERSION" --generate-notes dist/*; then
-            gh release upload "$TAG" --repo "$REPO" --clobber dist/*
-          fi
-          gh release view "$TAG" --repo "$REPO" --json assets --jq '.assets[].name'
+      - uses: ./.github/actions/release-publish
+        with:
+          version: ${{ needs.prepare.outputs.version }}
+          sha: ${{ needs.prepare.outputs.sha }}
+          tag-exists: ${{ needs.prepare.outputs.tag-exists }}
+          dir: dist
+          incomplete: ${{ inputs.incomplete }}

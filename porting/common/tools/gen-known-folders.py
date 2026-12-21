@@ -1,6 +1,6 @@
 """The known folders of the target environment profiles: what
 SHGetKnownFolderPath answers on Windows for the folders src/msi/Inspect.cpp asks about, with the user's profile
-folder written as C:\\Users\\User (the profiles' user). Windows only (64-bit Python); the porting workflow's Windows job
+folder written as C:\\Users\\User (the profiles' user). Windows only (64-bit Python); .github/workflows/cahosts.yml
 runs it and compares the result with porting/common/data/known-folders.tsv.
 
     python -I gen-known-folders.py <out.tsv>

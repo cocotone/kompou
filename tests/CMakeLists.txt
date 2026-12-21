@@ -456,6 +456,17 @@ endforeach()
 add_test(NAME release.macos-targets
          COMMAND ${CMAKE_COMMAND} "-DROOT=${PROJECT_SOURCE_DIR}" -P "${CMAKE_CURRENT_SOURCE_DIR}/ReleasePresets.cmake")
 
+# The files cmd.exe runs (*.bat, *.cmd) have CR LF line ends whatever the checkout's settings (tests/LineEnds.cmake):
+# .gitattributes decides them, not core.eol. Needs git and a clone (not a source archive).
+find_package(Git QUIET)
+if(GIT_EXECUTABLE AND EXISTS "${PROJECT_SOURCE_DIR}/.git")
+  add_test(NAME source.line-ends
+           COMMAND ${CMAKE_COMMAND} "-DROOT=${PROJECT_SOURCE_DIR}" "-DGIT=${GIT_EXECUTABLE}"
+                   -P "${CMAKE_CURRENT_SOURCE_DIR}/LineEnds.cmake")
+else()
+  message(STATUS "source.line-ends test skipped: needs git and a clone of the repository")
+endif()
+
 # macOS packages (--target pkg / dmg, docs/macos.md), in a build with KOMPOU_MACOS_TARGETS.
 if(KOMPOU_MACOS_TARGETS)
   # Shared with the ports (porting/common/tests/CMakeLists.txt). 7-Zip reads the disk images back where there is one (the
@@ -667,9 +678,14 @@ if(KOMPOU_NODE)
 endif()
 
 # The automatic expectation of the sandbox E2E test (a .msi without a scenario) covers what the round
-# trips of CI expect (tests/extras/ci-parity.ps1 reads them from .github/workflows/ci.yml). Last, so
+# trips of CI expect (tests/extras/ci-parity.ps1 reads them from tests/smoke/roundtrip-all.ps1). Last, so
 # that the packages are built when ctest runs serially; packages that are not built are skipped.
 add_test(NAME extras.ci-parity
          COMMAND powershell.exe -NoProfile -ExecutionPolicy Bypass -File "${CMAKE_CURRENT_SOURCE_DIR}/extras/ci-parity.ps1"
                  -Kompou $<TARGET_FILE:kompou> -Out "${_out}")
 set_tests_properties(extras.ci-parity PROPERTIES PASS_REGULAR_EXPRESSION "all round trips covered")
+
+# The label "minimum" on the tests of tests/minimum-tests.txt (`ctest -L ^minimum$`; cmake/TestLevels.cmake). Last: it
+# labels the tests added above.
+include("${PROJECT_SOURCE_DIR}/cmake/TestLevels.cmake")
+kompou_label_minimum_tests("${CMAKE_CURRENT_SOURCE_DIR}/minimum-tests.txt")
