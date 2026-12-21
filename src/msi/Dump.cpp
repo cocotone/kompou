@@ -3,6 +3,7 @@
 #include "core/Text.h"
 #include "core/Uuid.h"
 #include "msi/MsiHandle.h"
+#include "msi/PeMeaning.h"
 
 #include <wtypes.h>
 
@@ -25,7 +26,7 @@ std::vector<std::string> query1(MSIHANDLE db, const std::string& sql) {
     return out;
 }
 
-std::string readStreamDigest(MSIHANDLE rec, unsigned field) {
+void readStream(MSIHANDLE rec, unsigned field, SnapshotCell& cell) {
     std::string data;
     char buf[65536];
     for (;;) {
@@ -40,7 +41,8 @@ std::string readStreamDigest(MSIHANDLE rec, unsigned field) {
         hs += hex[b >> 4];
         hs += hex[b & 15];
     }
-    return std::to_string(data.size()) + ":" + hs;
+    cell.text = std::to_string(data.size()) + ":" + hs;
+    cell.pe = peMeaningJson(data);
 }
 
 std::vector<std::pair<std::string, std::string>> readSummary(MSIHANDLE db, bool includeVolatile) {
@@ -86,14 +88,15 @@ std::vector<std::pair<std::string, std::string>> readSummary(MSIHANDLE db, bool 
 
 } // namespace
 
-std::string SnapshotCell::json() const {
+std::string SnapshotCell::json(bool withPe) const {
     switch (kind) {
         case Kind::Null: return "null";
         case Kind::Integer: return text;
         case Kind::String: return jsonQuote(text);
         case Kind::Stream: {
             auto colon = text.find(':');
-            return "{\"bytes\":" + text.substr(0, colon) + ",\"sha1\":\"" + text.substr(colon + 1) + "\"}";
+            return "{\"bytes\":" + text.substr(0, colon) + ",\"sha1\":\"" + text.substr(colon + 1) + "\"" +
+                   (withPe && !pe.empty() ? ",\"pe\":" + pe : "") + "}";
         }
     }
     return "null";
@@ -187,7 +190,7 @@ Snapshot readSnapshot(const std::string& msiPath, const DumpOptions& opt) {
                     cell.text = std::to_string(MsiRecordGetInteger(rec.get(), c + 1));
                 } else if (kind == 'v') {
                     cell.kind = SnapshotCell::Kind::Stream;
-                    cell.text = readStreamDigest(rec.get(), c + 1);
+                    readStream(rec.get(), c + 1, cell);
                 } else {
                     cell.kind = SnapshotCell::Kind::String;
                     cell.text = recordString(rec.get(), c + 1);
@@ -217,7 +220,7 @@ std::string snapshotJson(const Snapshot& s) {
         for (auto& [key, cells] : t.rows) {
             std::string json = "{";
             for (size_t c = 0; c < cells.size(); ++c)
-                json += (c ? ", " : "") + jsonQuote(t.columns[c]) + ": " + cells[c].json();
+                json += (c ? ", " : "") + jsonQuote(t.columns[c]) + ": " + cells[c].json(true);
             json += "}";
             out += std::string(firstRow ? "\n        " : ",\n        ") + json;
             firstRow = false;

@@ -18,7 +18,9 @@ struct DumpOptions {
 struct SnapshotCell {
     enum class Kind { Null, Integer, String, Stream } kind = Kind::Null;
     std::string text;  // integer/string value, or "<bytes>:<sha1>" for streams
-    std::string json() const;
+    std::string pe;    // streams that are PE images: what they mean (msi/PeMeaning.h), as JSON; "" otherwise
+    /// The JSON value; with `withPe`, a PE stream also carries "pe" (snapshotJson; `kompou diff` shows the bytes).
+    std::string json(bool withPe = false) const;
     bool operator==(const SnapshotCell& o) const { return kind == o.kind && text == o.text; }
 };
 
@@ -54,7 +56,8 @@ std::map<std::string, std::string> readBinaryStreams(const std::string& msiPath,
 
 /// Stable JSON document:
 ///   { "summary": {...}, "tables": { "<Table>": { "columns": [...], "rows": [ {...} ] } } }
-/// Rows are sorted by primary key so the output is suitable for diffs.
+/// Rows are sorted by primary key so the output is suitable for diffs. A stream is { "bytes", "sha1" }, and a PE
+/// image also has "pe", what it means apart from the layout of its resource section (msi/PeMeaning.h).
 std::string snapshotJson(const Snapshot& s);
 
 inline std::string dumpTablesJson(const std::string& msiPath, const DumpOptions& opt = {}) {

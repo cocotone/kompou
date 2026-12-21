@@ -6,7 +6,9 @@
 //
 // <kind> picks the files: `tables` (<stem>.tables.json, what kompou lowered the definition to: OS-independent),
 // `dump` (<stem>.dump.json, the package read back by `kompou dump --all`), or `<suffix>` for <stem>.<suffix>.json.
-// The volatile summary properties (PackageCode, CreateTime, LastSaveTime) are left out.
+// The volatile summary properties (PackageCode, CreateTime, LastSaveTime) are left out. A stream that is a PE image on
+// both sides ({ bytes, sha1, pe }: the CA host in the Binary table) is compared by its "pe", what the image means
+// (src/msi/PeMeaning.h): Windows' UpdateResourceW and porting's Pe.cpp lay the same resources out differently.
 //
 // A definition built in <expected-dir> (build-all.json, exit code 0) must be built in <actual-dir> too, and its
 // documents must be equal, apart from the differences known-differences.txt lists for this kind (and
@@ -77,6 +79,7 @@ function diff(a, b, path, out) {
       else diff(a[i], b[i], `${path}[${i}]`, out);
     }
   } else if (a && b && typeof a === "object" && typeof b === "object" && !Array.isArray(a) && !Array.isArray(b)) {
+    if (a.pe && b.pe && "sha1" in a && "sha1" in b) return diff(a.pe, b.pe, path ? `${path}.pe` : "pe", out);
     for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) {
       const p = path ? `${path}.${k}` : k;
       if (!(k in a)) out.push({ path: p, expected: undefined, actual: b[k] });
