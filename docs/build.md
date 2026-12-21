@@ -215,13 +215,26 @@ hand (`gh workflow run e2e-producer-consumer.yml`, the latest release; `-f versi
 
 | Job | What it does |
 | --- | ------------ |
-| author | installs kompou with `curl -fsSL …/install.sh \| sh` or `irm …/install.ps1 \| iex`, then builds the installers of [tests/e2e/packages.json](../tests/e2e/packages.json) with it ([tests/e2e/author.py](../tests/e2e/author.py)): no `npm ci`, so kompou compiles the definitions with the esbuild it came with. Fails when kompou is not signed as a release is (Windows: Authenticode; macOS: Developer ID and notarized). Authors: `windows-x64`, `macos-arm64`, `linux-x64` |
+| author | installs kompou with `curl -fsSL …/install.sh \| sh` or `irm …/install.ps1 \| iex`, then builds the installers of [tests/e2e/packages.json](../tests/e2e/packages.json) with it ([tests/e2e/author.py](../tests/e2e/author.py)): no `npm ci`, so kompou compiles the definitions with the esbuild it came with. Fails when kompou is not signed as a release is: on Windows, `Get-AuthenticodeSignature` of Windows PowerShell gives `Valid` for `kompou.exe`; on macOS, the first `Authority` of `codesign -dv` is a `Developer ID Application`, and `spctl` accepts `kompou-gui.app` as notarized. Authors: `windows-x64`, `macos-arm64`, `linux-x64` |
 | windows | a Windows runner with no kompou and no Node.js installs, checks and removes one author's `.msi` files with msiexec ([tests/e2e/windows.ps1](../tests/e2e/windows.ps1): `roundtrip-all.ps1 -Level minimum`) |
 | macos | a macOS runner with no kompou installs, checks and removes every author's `.pkg` and `.dmg` files with Apple's installer ([tests/e2e/macos.py](../tests/e2e/macos.py): `install-check.sh`, `uninstall-check.sh`, `dmg-check.sh` of [tests/macos/ci](../tests/macos/ci)); authors whose packages are the same bytes are installed once |
 | report | the authors by the third parties ([tests/e2e/report.py](../tests/e2e/report.py)), in the summary of the run and in the artifact `e2e-report` |
 
 The scripts of `tests/e2e` are those of the commit the workflow runs on; the definitions and the checks the third
 parties run are those of the tag `v<version>`, the ones the release was made with.
+
+The report shows the signer that each author's check found: the subject of the Authenticode certificate on Windows,
+the `Developer ID Application` name with the Team ID on macOS. The log of the author job shows it too. Anyone who
+downloads the release can read the same thing in the signature of the program, so it is not kept out of the logs.
+When the Windows check fails, the report gives its error, joined into one line and cut at 200 characters.
+
+`author.py` starts Windows PowerShell (`powershell`) without `PSModulePath`. The author job runs under `pwsh`, and
+`PSModulePath` there names the modules of PowerShell 7, which Windows PowerShell cannot load: `Get-AuthenticodeSignature`
+then fails with `CouldNotAutoloadMatchingModule`. With the variable gone, Windows PowerShell builds its own default.
+
+`-f macos=false` is for when no macOS runner is free, and for a change that only Windows or Linux runs: the authors
+are then `windows-x64` and `linux-x64`, the only third party is the Windows runner, and the name of the run ends in
+"without macOS". The macOS author, its signature and the `.pkg` and `.dmg` files are not checked in such a run.
 
 ### Running the tests on your machine
 
