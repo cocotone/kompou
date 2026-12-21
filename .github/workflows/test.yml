@@ -779,7 +779,7 @@ jobs:
         run: |
           mkdir -p .out/cross
           find checks -name 'check-*.json' -exec cp {} .out/cross/ \;
-          node scripts/test/main.mjs report --cross-dir .out/cross
+          node scripts/test/main.mjs report --level ${{ inputs.level }} --cross-dir .out/cross
 
       - uses: actions/upload-artifact@v7
         with:
