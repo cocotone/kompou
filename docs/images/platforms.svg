@@ -66,7 +66,7 @@
     <path d="M626 153 H660 V200 H688"/>
     <path d="M626 329 H660 V214 H688"/>
   </g>
-  <text class="s" x="30" y="420">porting-cross.yml builds every sample on all three and checks that the tables match, that each reads the others' packages, and that previews match.</text>
+  <text class="s" x="30" y="420">test.yml builds every sample on all three and checks that the tables match, that each reads the others' packages, and that previews match.</text>
   <g font-size="11.5" fill="#1d2733">
     <rect x="620" y="26" width="12" height="12" rx="3" fill="#e7f0fa" stroke="#2f6fb3"/><text x="637" y="36">shared code</text>
     <rect x="723.2" y="26" width="12" height="12" rx="3" fill="#fdf0e2" stroke="#c8701e"/><text x="740.2" y="36">Windows</text>

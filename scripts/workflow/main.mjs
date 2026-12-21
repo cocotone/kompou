@@ -23,7 +23,9 @@ const OPTIONS = `options:
   --only <steps>       run only these steps (comma-separated)
   --skip <steps>       do not run these steps (comma-separated)
   --no-sign            make unsigned packages (no settings file needed)
-  --skip-tests         do not run the tests
+  --tests <level>      the tests of the build step: full (every test, the default), minimum (ctest -L minimum;
+                       tests/minimum-tests.txt) or none
+  --skip-tests         the same as --tests none
   --out <dir>          where the packages go (default .out/release on Windows, .out/porting on macOS and Linux)
   -h, --help           this text
 Windows:
@@ -44,7 +46,7 @@ async function main() {
   const script = { windows: "scripts\\workflow-windows.bat", macos: "scripts/workflow-macos.sh", linux: "scripts/workflow-linux.sh" }[os];
 
   // ---- arguments
-  const opts = { settings: null, out: null, init: false, doctor: false, only: null, skip: [], sign: true, tests: true, installTests: false,
+  const opts = { settings: null, out: null, init: false, doctor: false, only: null, skip: [], sign: true, tests: "full", installTests: false,
     cahostDir: null, fetchCahosts: false, incomplete: false, notarize: true };
   const argv = process.argv.slice(3);
   const value = (i, name) => (i + 1 < argv.length ? argv[i + 1] : fail(`${name} needs a value`));
@@ -62,7 +64,8 @@ async function main() {
       case "--only": opts.only = list(value(i++, a)); break;
       case "--skip": opts.skip.push(...list(value(i++, a))); break;
       case "--no-sign": opts.sign = false; break;
-      case "--skip-tests": opts.tests = false; break;
+      case "--tests": opts.tests = value(i++, a); if (!["full", "minimum", "none"].includes(opts.tests)) fail(`--tests ${opts.tests}: expected full, minimum or none`); break;
+      case "--skip-tests": opts.tests = "none"; break;
       case "--install-tests": if (os !== "windows") fail("--install-tests is for Windows"); opts.installTests = true; break;
       case "--cahost-dir": if (os === "windows") fail("--cahost-dir is for macOS and Linux"); opts.cahostDir = resolve(value(i++, a)); break;
       case "--fetch-cahosts": if (os === "windows") fail("--fetch-cahosts is for macOS and Linux"); opts.fetchCahosts = true; break;

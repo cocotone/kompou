@@ -1,6 +1,6 @@
 #!/bin/sh
 # A Linux package with kompou-gui (the -gui tar.gz or the .deb of package.mjs), on the system it is used on
-# (release-linux.yml: linux-gui on Ubuntu 22.04, linux-deb on Ubuntu 24.04 / 26.04 and Debian 12 / 13): every
+# (release.yml: linux-gui on Ubuntu 22.04, linux-deb on Ubuntu 24.04 / 26.04 and Debian 12 / 13): every
 # library of kompou and kompou-gui resolves (GTK and WebKitGTK are the system's), kompou prints its version and builds
 # examples/hello with the esbuild next to it, and kompou-gui, started on the hello definition, is still running after a
 # while and has drawn its page: the window's pixels are captured (X11) and must have many colours (a page WebKitGTK

@@ -115,42 +115,48 @@ Linux の rust では <dir>/bin/kompou-gui とデスクトップファイル、�
 
 プリセットはそれぞれの入口の CMakePresets.json にあり（`<os>-<backend>` と `<os>-<backend>-debug`。macos/rust には
 arm64 と x86_64 のユニバーサルの `macos-universal` も）、ビルドツリーは build/<プリセット>/ です。入口は自分の OS
-でしか configure できません（linux/ を macOS で configure すると止まる）。CI は .github/workflows/porting.yml で、
-ci.yml と同じく手動で起動します（`gh workflow run porting.yml --ref <branch>`。macOS のジョブも回すときは
-`-f macos=true`）。CI が回すのは、4 つの組み合わせ（macOS の rust はユニバーサル、Linux の rust は x64 と arm64）と、
-Linux の配布物になる musl での静的リンク（x64 と arm64。Alpine の中でビルド・テストし、CA ホストなしの配布物
-（`--incomplete`）を作るのは linux/common/build-static.sh、それを Alpine の外のランナーの Ubuntu で展開して動かすのは
-linux/common/check-static.sh。.msi のほか、macOS の .pkg と .dmg もビルドする）です。
-windows のジョブは、互換層が Windows から取る表（common/data/）を Windows で作り、コミットした表と比べ
+でしか configure できません（linux/ を macOS で configure すると止まる）。CI は .github/workflows/test.yml で、
+手動で起動します（`gh workflow run test.yml --ref <branch>`。レベルは `-f level=minimum`（既定）か `full`、macOS の
+ジョブを外すときは `-f macos=false`。docs/build.md の「Tests」）。minimum では linux-rust（x64）と macos-rust を
+ビルドして `ctest -L minimum` を回します（tests/minimum-tests.txt）。full で回すのは、4 つの組み合わせ（macOS の rust は
+ユニバーサル、Linux の rust は x64 と arm64）の全テストと、Linux の配布物になる musl での静的リンク（x64 と arm64。
+Alpine の中でビルド・テストして配布物を作るのは linux/common/build-static.sh、それを Alpine の外のランナーの Ubuntu
+で展開して動かすのは linux/common/check-static.sh。.msi のほか、macOS の .pkg と .dmg もビルドする）です。
+macOS と Linux のジョブは、CA ホストを待たずにビルドを始め、.github/workflows/cahosts.yml が Windows で作った CA ホストが
+届いてから埋め込んでビルドし直します（埋め込む部分だけがビルドし直される）。手元では `sh scripts/test.sh` で同じことを
+します（CA ホストは `--cahost-dir` か .secrets/cahost/）。
+cahosts.yml は、互換層が Windows から取る表（common/data/）を Windows で作り、コミットした表と比べます
 （違えば失敗。カルチャーの lcid.tsv、ターゲット環境のプロファイルの既知のフォルダーの known-folders.tsv、
 `preview` のフォントの文字幅の fonts/*.txt。文字幅の表は GDI で 7000 万回測るので数十分かかり、手で起動して
-`font-tables` を選んだときだけ作り直す: `gh workflow run porting.yml --ref <branch> -f font-tables=true`）、互換層の PE のコード（winapi/src/Pe.cpp）を MSVC でもビルドして本物の API と比べます
+`font-tables` を選んだときだけ作り直す: `gh workflow run test.yml --ref <branch> -f level=full -f font-tables=true`）。
+test.yml の full の porting-windows のジョブは、互換層の PE のコード（winapi/src/Pe.cpp）を MSVC でもビルドして本物の API と比べます
 （common/tests/windows/pe_compare.cpp。CA ホスト DLL とシステムの DLL で、リソースの読み取り、`UpdateResourceW`
 との書き込みの一致、version、チェックサム、エラーの番号）。SDDL の変換（winapi/src/Sddl.cpp）も同じように比べます
 （common/tests/windows/sddl_compare.cpp。両方が成功して同じ意味の記述子になるか、両方が同じエラーで失敗するか）。
 フォントの文字幅の表については、互換層の読み取り（winapi/src/FontTable.cpp）を MSVC でもビルドし、ダイアログの文言
 （common/tests/windows/gdi-strings.txt）を本物の GDI と表で測って、文字ごとの位置が同じかを比べます
 （common/tests/windows/gdi_compare.cpp。作り直さないときはコミットした表で。表の幅にフォントのカーニングペアを当てると
-GDI と同じになる違いは、既知の違いとして数える）。作った表と CA ホスト DLL は成果物 windows-tables に
+GDI と同じになる違いは、既知の違いとして数える）。作った表は成果物 windows-tables に、CA ホスト DLL は成果物 cahost に
 上がるので、表を足すときや Windows が変わったときはそこから common/data/ に入れます（成果物の
 tables/lcid.tsv を porting/common/data/lcid.tsv に、tables/fonts/ を porting/common/data/fonts/ に置く）。表がないビルドでは、カルチャーを引く関数が未実装として
 失敗し（定義に `product.codepage` と `product.language` を書けば通る）、ルートの単体テストの
 `cultures_from_windows_locales` は失敗してよいものになります。
 
-OS とバックエンドをまたぐテストは .github/workflows/porting-cross.yml で、手動で起動します
-（ルートの Windows のビルドを含むので重い。`gh workflow run porting-cross.yml --ref <branch>`、macOS も回すときは
-`-f macos=true`）。Windows の kompou.exe（ci.yml と同じく 3 つの CA ホストを埋め込んだもの）と porting の各入口
-（その CA ホストとサンプルのプログラムを使う）で、ルートの CI がビルドする全定義（docs/samples、
+OS とバックエンドをまたぐテスト（クロステスト）も test.yml で、どちらのレベルでも回ります（scripts/test/cross.mjs。
+各ビルドが「生産者」として .out/cross/<名前>/ に出力し、各 OS の「消費者」がそれを読んで、生産者×消費者のマトリクスに
+まとめる。docs/build.md の「The cross test」）。Windows の kompou.exe（3 つの CA ホストを埋め込んだもの）と porting の各入口
+（cahosts.yml の CA ホストとサンプルのプログラムを使う）で、ルートの CI がビルドする全定義（docs/samples、
 tests/integration、docs/cookbook、examples、tests/platforms の x64・x86・arm64）をビルドし、
 common/tests/cross/build-all.mjs と compare.mjs で比べるのは、定義を変換した表（`--dump-tables`）、書いた
 .msi を同じ kompou で読み戻したもの（`dump --all`）、Windows の .msi を macOS / Linux で読んだもの、macOS / Linux の
-.msi を msi.dll で読んだものです。さらに Windows で macOS / Linux の .msi を ICE 検証し（Windows の .msi と同じ結果か）、
-いくつかをインストールして削除します（tests/smoke/roundtrip.ps1）。`preview` では、Windows でビルドした
+.msi を msi.dll で読んだもの、macOS の .pkg と .dmg のバイト列です。さらに Windows で macOS / Linux の .msi を ICE 検証し
+（Windows の .msi と同じ結果か）、いくつかをインストールして削除します（tests/smoke/roundtrip-all.ps1 -Level cross）。`preview` では、Windows でビルドした
 examples/ui-showcase の .msi を、Windows の kompou.exe と porting の各入口で 96 DPI と 144 DPI で描き、SVG を
-比べます（common/tests/cross/preview.mjs。埋め込んだ画像は PNG のバイト列でなく画素で比べる）。porting の各入口では、各 .msi の `import` から
+比べます（common/tests/cross/preview.mjs。埋め込んだ画像は PNG のバイト列でなく画素で比べる）。full では porting の各入口で、各 .msi の `import` から
 ビルドし直して同じ .msi になることも確かめます（ルートの tests/import-roundtrip.cmake）。チェックアウトは LF にそろえます（ペイロードの
 テキストのバイト列を同じにする）。認める差分は common/tests/cross/known-differences.txt に理由とともに書きます
-（今は空）。手元では、2 つの入口の出力どうしを同じスクリプトで比べられます。
+（今は空）。手元では `sh scripts/test.sh produce check` で同じことをするほか、2 つの入口の出力どうしを同じ
+スクリプトで比べられます。
 
 ```sh
 node porting/common/tests/cross/build-all.mjs --kompou build/macos-rust/kompou --out /tmp/cross-rust
@@ -159,7 +165,7 @@ node porting/common/tests/cross/compare.mjs /tmp/cross-rust /tmp/cross-gnome --k
 # 相手の .msi を読む: build-all.mjs --kompou build/macos-gnome/kompou --read /tmp/cross-rust --out /tmp/gnome-reads-rust
 ```
 
-porting.yml の macOS のジョブは `-f macos=true` のときだけ走ります。macOS の 3 つのプリセット（macos-rust、
+test.yml の macOS のジョブは `-f macos=false` のときは走りません。macOS の 3 つのプリセット（macos-rust、
 macos-universal、macos-gnome）は、push の前に Mac でビルドしてテストを回します。
 
 テスト（common/tests/）は次のとおりです。
@@ -461,11 +467,13 @@ node porting/common/tools/package.mjs --build build/linux-rust --out dist --deb
   - キーチェーンのプロファイル: `KOMPOU_NOTARY_PROFILE`
   - App Store Connect の API キー: `KOMPOU_NOTARY_KEY`・`KOMPOU_NOTARY_KEY_ID`・`KOMPOU_NOTARY_ISSUER`
   - Apple ID とアプリ用パスワード: `KOMPOU_NOTARY_APPLE_ID`・`KOMPOU_NOTARY_TEAM_ID`・`KOMPOU_NOTARY_PASSWORD`
-- CI は .github/workflows/release-macos.yml と release-linux.yml。どちらも main から手動で起動し、タグを指定する
-  （docs/releasing.md）。どちらもまず release-cahosts.yml を呼ぶ。これが 3 つの CA ホストを作り、common/data の表を
+- CI は .github/workflows/release.yml。main から手動で起動し、バージョンを指定する（docs/releasing.md）。Windows の
+  zip と同じ実行の中で、すべてのジョブが同時に始まる。cahosts のジョブ（cahosts.yml）が 3 つの CA ホストを作り、common/data の表を
   Windows で作り直して比べる（違えば止まる。フォント幅の表は数十分かかるので、入力 `font-tables` を選んだときだけ作り直し、
   選ばなければコミット済みの表をそのまま使う）。macOS は macos-universal を、Linux は x64 と arm64 を Alpine（Docker）の musl で完全に静的に、それぞれビルドし
-  （linux/common/build-static.sh。porting.yml の linux-musl と同じ）、どれもテストしてから package.mjs で作る。Linux は作った tar.gz を Alpine の外のランナーの Ubuntu で展開し、bin/kompou が
+  （linux/common/build-static.sh。test.yml の linux-musl と同じ）、package.mjs で作る。macOS と linux-gui は CA ホストを
+  待たずにビルドを始め、届いてから埋め込む。テストは入力 `tests` による（既定の `smoke` は ctest を回さず、同じコミットで
+  Test (full) が通っていることを求める。`minimum` は `ctest -L minimum`、`full` は全部）。Linux は作った tar.gz を Alpine の外のランナーの Ubuntu で展開し、bin/kompou が
   インタープリターも共有ライブラリも求めないこと、隣の bin/esbuild で examples/hello をビルドできることを確かめる
   （linux/common/check-static.sh。strip してあることも）。linux-gui のジョブは kompou-gui を入れた x64 と arm64 を
   Ubuntu 22.04 のランナーの glibc（g++ 12）でビルド・テストし、`--deb` で -gui の tar.gz と .deb を作って、どちらも
@@ -473,12 +481,13 @@ node porting/common/tools/package.mjs --build build/linux-rust --out dist --deb
   kompou-gui の起動とウィンドウの画素。.deb は apt で入れて、/usr/bin の kompou でのビルドと削除も確かめる）。
   linux-deb のジョブは、その .deb を Ubuntu 24.04（x64・arm64）と、Docker の Ubuntu 26.04・Debian 12・Debian 13（x64）に
   apt で入れて同じく動かす。キャプチャー（PPM）は成果物 capture-* に上げる。.deb の Maintainer はリポジトリの変数
-  `KOMPOU_DEB_MAINTAINER`（Settings → Secrets and variables → Actions → Variables）。gnome は porting.yml でビルドとテストを続ける（差分テストの相手、予備）。
+  `KOMPOU_DEB_MAINTAINER`（Settings → Secrets and variables → Actions → Variables）。gnome は test.yml の full でビルドとテストを続ける（クロステストの相手、予備）。
   - macOS の署名と公証は、シークレット（docs/releasing.md）があるときだけ行う。なければ ad-hoc の署名にして警告を出す。
     macOS の署名と公証は scripts/workflow-macos.sh が行う（手元と同じスクリプト）。
-  - Linux は、まとめのジョブが SHA256SUMS-linux.txt を作る。GPG の鍵があれば、それと各パッケージの .asc も作る。
-  - 作ったものはタグの GitHub リリースに上げる。macOS は SHA256SUMS-macos.txt を作る。どちらもルートの
-    SHA256SUMS.txt とは別の名前。
+  - Linux は、linux-sign のジョブが SHA256SUMS-linux.txt を作る。GPG の鍵があれば、それと各パッケージの .asc も作る。
+  - macOS は package.mjs が SHA256SUMS-macos.txt を作る（手元の build.sh `--package` でも同じ名前。Linux は
+    SHA256SUMS-linux.txt）。どちらもルートの SHA256SUMS.txt とは別の名前。
+  - すべてのジョブが通ったら、publish のジョブが Windows の zip とあわせて一度にタグの GitHub リリースに上げる。
 
 手元（arm64 の Mac）では、macos-universal と macos-gnome を `--incomplete --sign -` で作り、展開したものの
 bin/kompou が隣の esbuild で定義をコンパイルすること、gnome の kompou が lib/ のライブラリを読むこと、署名の検証、
@@ -488,21 +497,21 @@ Linux の -gui の tar.gz と .deb は、手元の WSL2（Ubuntu 26.04、x64）�
 中身と control を見て、展開した tar.gz と、`dpkg-deb -x` で展開した .deb の木のそれぞれに check-gui.sh を通し
 （WSLg の X11 で kompou-gui のウィンドウの画素まで）、/usr/bin のリンクからの kompou が esbuild を見つけて
 .msi を作ることを確かめました（2026-12-10）。apt での導入と削除、Ubuntu 22.04 の g++ 12 でのビルド、Xvfb、
-ほかのディストリビューションは、release-linux.yml を動かすまで確かめていません。
+ほかのディストリビューションは、release.yml を動かすまで確かめていません。
 
 ### 署名と公証のシークレット（保留中）
 
 今は用意していないので、macOS の配布物は ad-hoc の署名で、公証はしていません（docs/platforms.md と
 docs/security.md にもそう書いている。用意したらそこも直す）。用意する手順と、シークレットの名前は
 docs/releasing.md の「macOS: KOMPOU_MACOS_* and KOMPOU_NOTARY_*」にあります。公証は App Store Connect の API キーか、
-Apple ID とアプリ用パスワードのどちらかです。登録した後の release-macos.yml は、Developer ID で署名して公証し、
+Apple ID とアプリ用パスワードのどちらかです。登録した後の release.yml は、Developer ID で署名して公証し、
 .app に staple します。
 
 ## Phase 6 の状態（2026-12-10）
 
 - macOS の kompou-gui.app ができた（上の「GUI（macOS）」）。rust・gnome・ユニバーサルの 3 つの入口でビルドし、
   手元で、起動、定義を開くこと、⌘B のビルドで .msi ができること、⌘2 で Previewer に切り替わることまでを確かめた
-  （ウィンドウの中身の画面は確かめていない）。CI（porting.yml の macOS のジョブ）は kompou-gui.app もビルドして
+  （ウィンドウの中身の画面は確かめていない）。CI（test.yml の macOS のジョブ）は kompou-gui.app もビルドして
   porting.install で確かめる。
 - choc の macOS の WebView は `webviewIsReady` を WebView のコンストラクターの中から呼ぶ（WebView2 は後でメッセージ
   ループから呼ぶ）ので、ルートの GuiApp.cpp のハンドラーが App のまだ空のメンバーを使い、起動するとすぐ落ちた。
@@ -512,7 +521,7 @@ Apple ID とアプリ用パスワードのどちらかです。登録した後�
   共有ライブラリにリンクするという判断に従い、rust の入口でビルドする。choc の Linux の WebView も `webviewIsReady` を
   コンストラクターの中から呼ぶが、上のルートの修正で足りた。choc の DesktopWindow は Linux で GTK のヘッダーを自分で
   読まない（GuiApp.cpp はウィンドウを先に読む）ので、強制インクルードの SystemWebView.h が先に `<gtk/gtk.h>` を読む。
-  CI（porting.yml の Linux の rust のジョブ）は GTK と WebKitGTK の開発パッケージを入れて kompou-gui もビルドし、
+  CI（test.yml の full の Linux の rust のジョブ）は GTK と WebKitGTK の開発パッケージを入れて kompou-gui もビルドし、
   porting.install で確かめる。配布物は musl の静的な kompou とは別の、-gui の tar.gz と .deb（下の「配布物」。
   Phase 7）。
 - ページへの追加のうちパス・文言・アイコン・フォントの仕組みを、macos.js から common/gui/posix.js に移して Linux と
@@ -526,9 +535,9 @@ Apple ID とアプリ用パスワードのどちらかです。登録した後�
 - `preview` とビルドのダイアログの検査が、Windows で作ったフォントの文字幅の表（common/data/fonts/）から測り
   （winapi/src/Gdi.cpp、FontTable.cpp）、画像を PNG にする（winapi/src/Wic.cpp）ようになった（上の
   「CLI の Windows との違い」）。互換層の仮の実装（Unimplemented.cpp）はなくなった（表がないときの 1 行は Notes.cpp）。
-- 表（common/data/fonts/*.txt）は、porting.yml の windows のジョブの成果物 windows-tables の tables/fonts/ から
-  入れた（2026-12-09。lcid.tsv も同じとき）。表が Windows と一致するかは同じジョブの gdi_compare、`preview` の SVG が
-  一致するかは porting-cross.yml で確かめる。
+- 表（common/data/fonts/*.txt）は、当時の porting.yml の windows のジョブの成果物 windows-tables の tables/fonts/ から
+  入れた（2026-12-09。lcid.tsv も同じとき）。今は表が Windows と一致するかを test.yml の full の porting-windows の
+  ジョブの gdi_compare で、`preview` の SVG が一致するかを test.yml のクロステストで確かめる。
 
 ## Phase 3 の状態（2026-12-09）
 

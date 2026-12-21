@@ -1,6 +1,6 @@
 // --fetch-cahosts: downloads the three custom action hosts (kompou-cahost-x64.dll, -x86.dll, -arm64.dll) that the
-// macOS and Linux packages embed, from the artifact "cahost" of release-cahosts.yml (called by release-macos.yml and
-// release-linux.yml), instead of building them on a Windows PC.
+// macOS and Linux packages embed, from the artifact "cahost" of cahosts.yml (called by test.yml and release.yml),
+// instead of building them on a Windows PC.
 //
 // The artifacts are tried from the newest; the first whose three DLLs are of this repository's version (their
 // VERSIONINFO, from project(VERSION) of the commit they were built from) is taken. Each DLL is also checked to be a PE
@@ -33,7 +33,7 @@ export async function fetchCahosts({ repo, version, dir, shownDir }) {
     .filter((a) => !a.expired)
     .sort((a, b) => b.created_at.localeCompare(a.created_at));
   if (artifacts.length === 0) {
-    fail(`${slug} has no artifact "cahost" that has not expired: run release-macos.yml or release-linux.yml ` +
+    fail(`${slug} has no artifact "cahost" that has not expired: run test.yml or release.yml ` +
       `(Actions tab), or build the CA hosts on a Windows PC (docs/build.md#build-environments)`);
   }
 
@@ -56,7 +56,7 @@ export async function fetchCahosts({ repo, version, dir, shownDir }) {
     return 0;
   }
   fail(`no artifact "cahost" of version ${version} among the ${seen.length} newest:\n  ${seen.join("\n  ")}\n` +
-    `run release-macos.yml or release-linux.yml for v${version}, or build the CA hosts on a Windows PC`);
+    `run test.yml on a commit of version ${version}, or build the CA hosts on a Windows PC`);
 }
 
 // owner/name of the GitHub repository of the remote "origin".

@@ -2,7 +2,7 @@
 // of two directories of build-all.mjs (or of `kompou dump`), definition by definition.
 //
 //   node porting/common/tests/cross/compare.mjs <expected-dir> <actual-dir> --kind <kind> [--label <text>]
-//       [--known <known-differences.txt>] [--require-all]
+//       [--known <known-differences.txt>] [--require-all] [--strict] [--json <file>]
 //
 // <kind> picks the files: `tables` (<stem>.tables.json, what kompou lowered the definition to: OS-independent),
 // `dump` (<stem>.dump.json, the package read back by `kompou dump --all`), or `<suffix>` for <stem>.<suffix>.json.
@@ -12,8 +12,10 @@
 // documents must be equal, apart from the differences known-differences.txt lists for this kind (and
 // this label: one line `<kind>[@<label>] <stem or *> <path regex> # reason`, a path like
 // tables.File.rows[0].FileSize). --require-all also fails on a definition that failed in <expected-dir>.
-// Exits with 1 on any other difference, and lists each one.
-import { existsSync, readFileSync } from "node:fs";
+// A definition build-all.mjs skipped in <actual-dir> (no sample programs, no CA host there) is listed as skipped, and is
+// a failure only with --strict. Exits with 1 on any other difference, and lists each one. --json writes the counts
+// ({ compared, same, failures, skipped }) for scripts/test (the matrix of the cross test).
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 const argv = process.argv.slice(2);
@@ -22,7 +24,7 @@ const opt = {};
 for (let i = 0; i < argv.length; i++) {
   if (argv[i].startsWith("--")) {
     const key = argv[i].slice(2);
-    opt[key] = key === "require-all" ? true : argv[++i];
+    opt[key] = key === "require-all" || key === "strict" ? true : argv[++i];
   } else positional.push(argv[i]);
 }
 if (positional.length !== 2 || !opt.kind) {
@@ -95,8 +97,22 @@ function compareDocs(stem, a, b) {
 const show = (v) => (v === undefined ? "(missing)" : JSON.stringify(v).slice(0, 300));
 let failures = 0;
 let compared = 0;
+let same = 0;
+const skipped = [];
 for (const [stem, e] of Object.entries(expected)) {
   const a = actual[stem];
+  if (e.skipped) {
+    skipped.push(stem);
+    console.log(`skipped  ${stem}: not built in ${expectedDir} (${e.skipped})`);
+    if (opt.strict) failures++;
+    continue;
+  }
+  if (a?.skipped) {
+    skipped.push(stem);
+    console.log(`skipped  ${stem}: not built in ${actualDir} (${a.skipped})`);
+    if (opt.strict) failures++;
+    continue;
+  }
   if (e.exitCode !== 0) {
     if (opt["require-all"]) {
       console.log(`FAILED   ${stem}: not built in ${expectedDir}`);
@@ -119,6 +135,7 @@ for (const [stem, e] of Object.entries(expected)) {
   compared++;
   const differences = compareDocs(stem, load(expectedDir, stem), load(actualDir, stem));
   if (differences.length === 0) {
+    same++;
     console.log(`same     ${stem}`);
     continue;
   }
@@ -131,5 +148,7 @@ for (const k of known) {
     console.log(`note: ${opt.known}:${k.line} matched nothing (remove it when the difference is gone)`);
   }
 }
-console.log(`compare (${kind}${label ? `@${label}` : ""}): ${compared} compared, ${failures} failure(s)`);
+console.log(`compare (${kind}${label ? `@${label}` : ""}): ${compared} compared, ${failures} failure(s)` +
+  (skipped.length ? `, ${skipped.length} skipped` : ""));
+if (opt.json) writeFileSync(opt.json, JSON.stringify({ compared, same, failures, skipped }, null, 2) + "\n");
 process.exit(failures ? 1 : 0);

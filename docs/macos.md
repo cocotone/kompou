@@ -45,8 +45,8 @@ SBOM do not list those two. `kompou build --target pkg|dmg`, `kompou stage --tar
 works, and `kompou init --practice audio-plugin-macos` writes its definition. Windows Installer packages are the same either way.
 
 A build with the targets has their tests (`macos.*`, `sign.pkg-*`, `sign.dmg-dry-run`, `init.practice-macos`); one without them
-has `macos.not-built-*`, which check the refusal. [ci.yml](../.github/workflows/ci.yml) builds and tests the x64 kompou without
-them, so that the option keeps working. The releases have the targets (the test `release.macos-targets`).
+has `macos.not-built-*`, which check the refusal. [test.yml](../.github/workflows/test.yml) (level `full`, job `windows-no-macos`) builds the x64
+kompou without them and runs those tests, so that the option keeps working. The releases have the targets (the test `release.macos-targets`).
 
 Until v1.2.0 the option was `KOMPOU_EXPERIMENTAL_MACOS`, `OFF` by default. The old name stops the configure step.
 

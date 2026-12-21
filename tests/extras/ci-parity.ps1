@@ -1,14 +1,15 @@
 ﻿<#
 The automatic expectation of the sandbox E2E test (extras\sandbox-e2e, a .msi without a scenario)
 against the round trips of CI (ctest extras.ci-parity): for every call of tests/smoke/roundtrip.ps1
-in .github/workflows/ci.yml, what the call expects to be installed must be part of what
-`kompou inspect` says a default installation (with the call's -Properties) installs, and what it
-expects to be absent must not be.
+in tests/smoke/roundtrip-all.ps1 (which .github/workflows/test.yml runs), what the call expects to be
+installed must be part of what `kompou inspect` says a default installation (with the call's
+-Properties) installs, and what it expects to be absent must not be.
 
 Nothing is installed: the components a default installation installs are predicted from inspect
-(their features selected by default and their conditions). The calls are read from ci.yml with the
-PowerShell parser: only variable assignments without commands and the roundtrip.ps1 calls are
-evaluated, so the other commands of the CI steps do not run.
+(their features selected by default and their conditions). The calls are read from roundtrip-all.ps1
+with the PowerShell parser: only variable assignments without commands and the roundtrip.ps1 calls
+are evaluated, in the order of the file and whatever -Level they belong to (inside the ifs too), so
+the other commands of the script do not run.
 
 Not compared (the automatic expectation does not derive them): firewall rules and scheduled tasks
 (native custom actions), ACLs, file contents and log patterns.
@@ -24,52 +25,36 @@ $Out = (Resolve-Path $Out).Path
 . (Join-Path $Root "extras\sandbox-e2e\guest\Checks.ps1")
 . (Join-Path $Root "extras\sandbox-e2e\guest\Expect.ps1")
 
-# The run blocks of ci.yml ("run: |" and the lines indented below it) that call roundtrip.ps1.
-$lines = Get-Content -LiteralPath (Join-Path $Root ".github\workflows\ci.yml") -Encoding UTF8
-$blocks = @()
-for ($i = 0; $i -lt $lines.Count; $i++) {
-    if ($lines[$i] -notmatch '^(\s*)(- )?run: \|\s*$') { continue }
-    $indent = $Matches[1].Length
-    $body = New-Object System.Collections.Generic.List[string]
-    $cut = -1
-    for ($j = $i + 1; $j -lt $lines.Count; $j++) {
-        $l = $lines[$j]
-        if ($l.Trim() -eq "") { $body.Add(""); continue }
-        $lead = $l.Length - $l.TrimStart().Length
-        if ($lead -le $indent) { break }
-        if ($cut -lt 0) { $cut = $lead }
-        $body.Add($l.Substring([Math]::Min($cut, $lead)))
-    }
-    $text = $body -join "`n"
-    if ($text -match 'roundtrip\.ps1') { $blocks += $text }
-}
-if (-not $blocks) { throw "no roundtrip.ps1 calls in ci.yml" }
+# roundtrip-all.ps1, parsed.
+$allFile = Join-Path $Root "tests\smoke\roundtrip-all.ps1"
+$errors = $null
+$allAst = [System.Management.Automation.Language.Parser]::ParseFile($allFile, [ref] $null, [ref] $errors)
+if ($errors) { throw "roundtrip-all.ps1 does not parse: $($errors[0].Message)" }
 
 # A function with roundtrip.ps1's parameters that records each call.
 $rtAst = [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $Root "tests\smoke\roundtrip.ps1"), [ref] $null, [ref] $null)
 $script:Calls = New-Object System.Collections.ArrayList
 Invoke-Expression "function Record-RoundTrip { $($rtAst.ParamBlock.Extent.Text) [void] `$script:Calls.Add(@{} + `$PSBoundParameters) }"
 
-$out = $Out   # the folder of the built packages; ci.yml's own assignment of $out is left out
-foreach ($block in $blocks) {
-    $errors = $null
-    $ast = [System.Management.Automation.Language.Parser]::ParseInput($block, [ref] $null, [ref] $errors)
-    if ($errors) { throw "ci.yml: a run block does not parse: $($errors[0].Message)" }
-    foreach ($st in $ast.EndBlock.Statements) {
-        if ($st -is [System.Management.Automation.Language.AssignmentStatementAst]) {
-            if ($st.Left.Extent.Text -eq '$out') { continue }
-            $commands = $st.Right.FindAll({ param($n) $n -is [System.Management.Automation.Language.CommandAst] }, $true)
-            if (@($commands).Count -gt 0) { continue }
-            . ([scriptblock]::Create($st.Extent.Text))
-        } elseif ($st -is [System.Management.Automation.Language.PipelineAst] -and @($st.PipelineElements).Count -eq 1 -and
-                  $st.PipelineElements[0] -is [System.Management.Automation.Language.CommandAst] -and
-                  $st.PipelineElements[0].GetCommandName() -eq "./tests/smoke/roundtrip.ps1") {
-            $text = $st.Extent.Text -replace '^\./tests/smoke/roundtrip\.ps1', 'Record-RoundTrip'
-            . ([scriptblock]::Create($text))
-        }
+$out = $Out   # the folder of the built packages; roundtrip-all.ps1's own assignment of $out is left out
+# The assignments and the calls of roundtrip.ps1 anywhere in the script, in the order of the file.
+$nodes = $allAst.FindAll({ param($n)
+        ($n -is [System.Management.Automation.Language.AssignmentStatementAst]) -or
+        ($n -is [System.Management.Automation.Language.CommandAst] -and $n.GetCommandName() -eq "./tests/smoke/roundtrip.ps1")
+    }, $true) | Sort-Object { $_.Extent.StartOffset }
+foreach ($st in $nodes) {
+    if ($st -is [System.Management.Automation.Language.AssignmentStatementAst]) {
+        if ($st.Left.Extent.Text -eq '$out') { continue }
+        $commands = $st.Right.FindAll({ param($n) $n -is [System.Management.Automation.Language.CommandAst] }, $true)
+        if (@($commands).Count -gt 0) { continue }
+        . ([scriptblock]::Create($st.Extent.Text))
+    } else {
+        $text = $st.Extent.Text -replace '^\./tests/smoke/roundtrip\.ps1', 'Record-RoundTrip'
+        . ([scriptblock]::Create($text))
     }
 }
-Write-Host "ci-parity: $($script:Calls.Count) round trip(s) in ci.yml"
+if (-not $script:Calls.Count) { throw "no roundtrip.ps1 calls in roundtrip-all.ps1" }
+Write-Host "ci-parity: $($script:Calls.Count) round trip(s) in roundtrip-all.ps1"
 
 # Registry keys compared as "HKLM\software\..." (HKLM:\Software\Classes is HKCR).
 function Format-Key([string] $k) {

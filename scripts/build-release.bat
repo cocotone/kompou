@@ -6,8 +6,10 @@ rem   kompou-<version>-win-arm64.zip  the same files, with the ARM64 kompou.exe,
 rem   SHA256SUMS.txt
 rem <version> is project(VERSION) in CMakeLists.txt. docs\build.md shows how the steps and files fit.
 rem
-rem   scripts\build-release.bat [--skip-tests] [--install-tests] [--no-package]
+rem   scripts\build-release.bat [--skip-tests] [--minimum-tests] [--install-tests] [--no-package]
 rem
+rem --minimum-tests runs only the minimum tests (ctest -L minimum; tests\minimum-tests.txt) of each
+rem architecture instead of all of them (the release workflow with tests: minimum).
 rem --no-package stops before tools\package-release.ps1 and prints "build-release: built <archs>"
 rem (scripts\workflow-windows.bat signs the programs, then packages them).
 rem Steps: npm ci (when node_modules is missing), type checks, the x86 and ARM64 CA hosts, kompou and
@@ -32,18 +34,21 @@ setlocal
 cd /d "%~dp0.."
 
 set "SKIP_TESTS="
+set "CTEST_LABEL="
 set "INSTALL_TESTS="
 set "NO_PACKAGE="
 :args
 if "%~1"=="" goto :args_done
 if /i "%~1"=="--skip-tests" (
   set "SKIP_TESTS=1"
+) else if /i "%~1"=="--minimum-tests" (
+  set "CTEST_LABEL=-L minimum"
 ) else if /i "%~1"=="--install-tests" (
   set "INSTALL_TESTS=1"
 ) else if /i "%~1"=="--no-package" (
   set "NO_PACKAGE=1"
 ) else (
-  echo build-release: unknown option %~1 ^(use --skip-tests, --install-tests or --no-package^)
+  echo build-release: unknown option %~1 ^(use --skip-tests, --minimum-tests, --install-tests or --no-package^)
   exit /b 1
 )
 shift
@@ -128,11 +133,11 @@ if defined SKIP_TESTS (
   goto :tests_done
 )
 echo.
-echo === tests ^(x64^)
-ctest --preset x64-all-hosts-release || exit /b 1
+echo === tests ^(x64^) %CTEST_LABEL%
+ctest --preset x64-all-hosts-release %CTEST_LABEL% || exit /b 1
 echo.
 echo === tests ^(x86^)
-ctest --preset x86-all-hosts-release || exit /b 1
+ctest --preset x86-all-hosts-release %CTEST_LABEL% || exit /b 1
 if not defined ARM64 goto :tests_done
 if /i not "%HOST%"=="ARM64" (
   echo.
@@ -141,7 +146,7 @@ if /i not "%HOST%"=="ARM64" (
 )
 echo.
 echo === tests ^(ARM64^)
-ctest --preset arm64-all-hosts-release || exit /b 1
+ctest --preset arm64-all-hosts-release %CTEST_LABEL% || exit /b 1
 :tests_done
 
 rem The platform test packages were built by the x64 tests (build\x64\tests\out).

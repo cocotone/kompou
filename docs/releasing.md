@@ -19,35 +19,38 @@ to the workflows. To make the same packages on your own machine, see
 
 ## The workflows
 
-Every release workflow runs only when started by hand (Actions tab → the workflow → Run workflow).
-The test workflows (ci.yml, porting.yml, porting-cross.yml, macos-pkg.yml) never publish anything; the release
-workflows write to the GitHub release of a tag, and the install scripts read from it.
-
-![The GitHub Actions workflows: tests, releases, the GitHub release and the install scripts](images/workflows-map.svg)
+Every workflow runs only when started by hand (Actions tab → the workflow → Run workflow). The test
+workflows (test.yml, macos-pkg.yml) never publish anything; release.yml writes to the GitHub release
+of a tag, and the install scripts read from it.
 
 | Workflow | Started with | What it does | Signing |
 | -------- | ------------ | ------------ | ------- |
-| [release.yml](../.github/workflows/release.yml) | the branch and the version | builds and tests on Windows (x64, x86, ARM64), creates the tag `v<version>` on the commit it built and a GitHub release with the zips | none |
-| [release-windows.yml](../.github/workflows/release-windows.yml) | main, and a tag | builds the tag with `scripts\workflow-windows.bat`, signs `kompou.exe` and `kompou-gui.exe`, checks the ARM64 zip on an Arm64 runner, uploads the zips and `SHA256SUMS.txt` to the tag's release | Authenticode |
-| [release-macos.yml](../.github/workflows/release-macos.yml) | main, and a tag | builds and tests the tag for macOS, then `scripts/workflow-macos.sh` signs, notarizes and checks it; uploads `kompou-<version>-macos-universal.dmg` and `SHA256SUMS-macos.txt` | Developer ID, notarization |
-| [release-linux.yml](../.github/workflows/release-linux.yml) | main, and a tag | builds, tests and packages the tag for Linux (static tar.gz, `-gui` tar.gz, `.deb`; x64 and arm64), installs the `.deb` on several systems, uploads the packages and `SHA256SUMS-linux.txt` | GPG (`.asc`) |
-| [release-cahosts.yml](../.github/workflows/release-cahosts.yml) | (called by release-macos.yml and release-linux.yml) | checks the trigger and the tag, builds the three custom action hosts that the macOS and Linux packages embed, and checks the tables of `porting/common/data` against Windows (the font widths, tens of minutes, only with the input `font-tables`) | |
+| [test.yml](../.github/workflows/test.yml) | any branch, the level `minimum` or `full` | builds and tests kompou on Windows, macOS and Linux, and runs the cross test: the packages each OS writes are read, validated and installed on the others ([build.md](build.md#tests)) | none |
+| [macos-pkg.yml](../.github/workflows/macos-pkg.yml) | any branch (test.yml calls it at the level `full`) | checks the `.pkg` and `.dmg` files with readers that are not kompou's and with Apple's installer ([macos.md](macos.md#how-the-packages-are-checked)) | Developer ID, only when started on its own |
+| [release.yml](../.github/workflows/release.yml) | main, the version and the tests | builds every package of every OS from one commit, signs and checks them, and uploads them to the release of the tag `v<version>` in one go | Authenticode, Developer ID and notarization, GPG (`.asc`) |
+| [cahosts.yml](../.github/workflows/cahosts.yml) | (called by test.yml and release.yml) | builds the three custom action hosts that the macOS and Linux builds embed, and checks the tables of `porting/common/data` against Windows (the font widths, tens of minutes, only with the input `font-tables`) | |
 
-The three `release-<os>` workflows:
+release.yml:
 
-- **They wait for an approval.** The job that signs names an environment (`signing-windows`,
-  `signing-macos`, `signing-linux`) and starts when a reviewer approves it ([The signing
-  environments](#the-signing-environments)).
-- **They run main's workflow file on the tag's code.** They refuse to run from another branch, so the
-  workflow that receives the secrets is the reviewed one. The tag must be `v<major>.<minor>.<patch>`
-  and must name the version in its own `CMakeLists.txt`. Tags made before `scripts/workflow-*`
-  existed cannot be released with them.
-- **Publishing:** with `publish` (the default), each uploads its files to the GitHub release of the
-  tag. Files of the same name are replaced: release-windows.yml replaces release.yml's unsigned zips
-  and `SHA256SUMS.txt`. When the tag has no release yet, the first workflow to finish creates it,
-  with generated notes. Without `publish`, the files are only an artifact of the run (`release-<os>`).
-- **They are independent:** run one, two or all three, at the same time or one after another. A
-  failed one can be run again on its own.
+- **It runs main's workflow file.** It refuses to run from another branch, so the workflow that
+  receives the secrets is the reviewed one.
+- **The commit.** When the tag `v<version>` exists, its commit is built: the release is made again,
+  for example after a signing that failed. Otherwise the commit of main that the run started on is
+  built, and `publish` creates the tag on it. Either way the commit's `CMakeLists.txt` must say
+  `project(kompou VERSION <version>)`. Commits from before `scripts/workflow-*` cannot be released.
+- **The tests.** The input `tests` is `smoke` by default: the builds run no ctest, and the run
+  requires a successful run of **Test (full)** (test.yml at the level `full`, with the macOS jobs) on
+  the same commit. The checks of the packages themselves still run: the ARM64 zip on an Arm64 runner,
+  the signatures, the static Linux programs outside Alpine, the `.deb` on five systems. `minimum`
+  runs `ctest -L minimum` in each build ([tests/minimum-tests.txt](../tests/minimum-tests.txt)), and
+  `full` every test; both take longer and need no earlier run of test.yml.
+- **The approvals.** The jobs that sign name an environment (`signing-windows`, `signing-macos`,
+  `signing-linux`). All three ask right after the first job, so one review approves them together
+  ([The signing environments](#the-signing-environments)).
+- **Publishing.** With `publish` (the default), the job `publish` uploads every file at once, after
+  every other job has passed. It creates the release with generated notes when the tag has none, and
+  replaces files of the same name when it has one. Without `publish`, the files are only artifacts of
+  the run (`release-windows`, `release-macos`, `release-linux`).
 - **The install scripts read these files.** [install.sh](../install.sh) and [install.ps1](../install.ps1)
   ([install.md](install.md)) install the release that `releases/latest` leads to, and expect its files
   under these names: `kompou-<version>-win-<cpu>.zip` with `SHA256SUMS.txt`,
@@ -55,58 +58,57 @@ The three `release-<os>` workflows:
   `.zip` of releases before the disk image), and
   `kompou-<version>-linux-<cpu>.tar.gz` with `SHA256SUMS-linux.txt`. Renaming them breaks the
   scripts, and the check for updates of kompou-gui, which looks for the package of its system by name
-  (`updates.packages` in `src/gui/web/app.js`) (see [Making a release](#making-a-release) for when each one appears).
+  (`updates.packages` in `src/gui/web/app.js`). The local scripts write the same names
+  ([Local signed releases](build.md#local-signed-releases)).
 
 ## Making a release
 
-![Making a release: the steps, the files on the release after each one, and what the install scripts get](images/release-sequence.svg)
-
-Before the release, run **macOS packages** (macos-pkg.yml) on main, without `only-signing`. It has to pass: the release workflows build `.pkg` and `.dmg`
-files, but only macos-pkg.yml compares those of all the builds, installs them and checks signed ones
-([macos.md](macos.md#how-the-packages-are-checked)).
-
 1. Set the version with `scripts/bump-version.bat` (macOS, Linux: `scripts/bump-version.sh`) ([build.md](build.md#who-runs-what)) and merge it to main.
-2. Run **Release** (release.yml) on main with that version. It builds, tests, creates the tag
-   `v<version>` and the release with unsigned zips. Or create and push the tag yourself and skip this
-   step.
-3. Run **Release (Windows)**, **Release (macOS)** and **Release (Linux)**, each with *Use workflow
-   from: main* and the tag `v<version>`.
+2. Run **Test** on main with the level `full`: `gh workflow run test.yml --ref main -f level=full`. It
+   has to pass. It also runs macos-pkg.yml without its signing jobs; to check the `.pkg` and `.dmg`
+   files signed with the Developer ID too, run **macOS packages** (macos-pkg.yml) on main as well.
+3. Run **Release** on main with that version: `gh workflow run release.yml --ref main -f version=<version>`.
+   Approve the three environments when the run asks.
 4. Check the release: [Checking a release](#checking-a-release).
 
-A release becomes "latest" as soon as step 2 publishes it. From then on, the install scripts take it
-when no version is given: `install.ps1` gets the unsigned zip until step 3 replaces it, and
-`install.sh` stops with "is there a … package in release v<version>?" on macOS until step 4 and on
-Linux until step 5 has uploaded the packages. Start steps 3 to 5 right after step 2: they can run at the
-same time. (Without step 2, the first `release-<os>` workflow to finish creates the release, and it is
-"latest" from then on as well.) A user who pins a version (`--version`, `KOMPOU_VERSION`) is not
-affected.
+The release appears with all its files at once, so the install scripts never meet a release without
+the package of their system. A user who pins a version (`--version`, `KOMPOU_VERSION`) is not
+affected by a new release.
+
+When a job fails, `publish` does not run and nothing is uploaded. **Re-run failed jobs** runs only
+those again (the artifacts of the jobs that passed stay), or run release.yml again with the same
+version: the tag does not exist yet, so the same commit of main is built, unless main has moved.
 
 ## The jobs
 
-![The jobs of release-windows.yml, release-macos.yml and release-linux.yml, with release-cahosts.yml](images/release-jobs.svg)
+All the jobs start right after `prepare`, at the same time; only `windows-arm64`, `linux-deb` and
+`publish` wait for others. A release takes as long as its longest job, not the sum of them.
 
-Each box is a job and each arrow a `needs:`. A job starts when the jobs it needs have passed, so a
-failed test stops the workflow before anything is signed or published.
+- **prepare** checks the trigger and the version, finds the commit, and with `tests` `smoke` the run of
+  Test (full).
+- **cahosts** (cahosts.yml) builds the three custom action hosts with MSVC and uploads them as soon as
+  they are built (artifact `cahost`). It then makes the tables of `porting/common/data` again on
+  Windows: when they differ from the committed ones, the release stops. The font width tables take
+  tens of minutes, so they are made again only with `font-tables` (off by default); otherwise the
+  committed ones go into the packages as they are.
+- **windows** runs `scripts\workflow-windows.bat` twice: `--only build` builds x64, x86 and ARM64 with
+  every custom action host (with the tests of `tests`), and `--skip build` signs, packages and
+  verifies with the certificate. **windows-arm64** runs the ARM64 `kompou.exe` of the signed zip on an
+  Arm64 runner ([tests/smoke/arm64-zip.ps1](../tests/smoke/arm64-zip.ps1)).
+- **macos** builds `macos-universal` while the custom action hosts are being built, then again with
+  them (only what embeds them is built again), then `scripts/workflow-macos.sh --skip build` signs,
+  notarizes, staples and verifies.
+- **linux** builds the static packages in Alpine and runs them on Ubuntu. **linux-gui** builds the
+  `-gui` tar.gz and the `.deb` on Ubuntu 22.04, the oldest system they are for, the same way as
+  macos: first without the custom action hosts. **linux-deb** installs the `.deb` with apt on Ubuntu
+  24.04 (x64, Arm64), Ubuntu 26.04, Debian 12 and Debian 13. **linux-sign** writes
+  `SHA256SUMS-linux.txt` and the `.asc` signatures when the four packages are there.
+- **publish** uploads everything.
 
-- **release-windows.yml.** `build` checks the trigger (main, a tag `v<major>.<minor>.<patch>` that
-  names the version of its `CMakeLists.txt`), then runs `scripts\workflow-windows.bat` twice:
-  `--only build` builds and tests x64, x86 and ARM64 with the install tests, and `--skip build` signs,
-  packages and verifies with the certificate. `arm64` runs the ARM64 `kompou.exe` of the signed zip on an Arm64
-  runner, as release.yml does. `publish` uploads the zips and `SHA256SUMS.txt`.
-- **release-cahosts.yml** is the first job of the other two (`workflow_call`). On `windows-latest`, it
-  checks the trigger and the tag, builds the three custom action hosts with MSVC (artifact `cahost`),
-  and makes the tables of `porting/common/data` again on Windows: when they differ from the committed
-  ones, the release stops. The font width tables take tens of minutes, so they are made again only
-  when the run is started with `font-tables` (off by default); otherwise the committed ones go into
-  the packages as they are. Its output `version` names the files.
-- **release-macos.yml.** `macos` builds and tests `macos-universal` (strict) with the hosts embedded,
-  then `scripts/workflow-macos.sh --skip build` signs, notarizes, staples and verifies. `publish`
-  uploads the `.dmg` and `SHA256SUMS-macos.txt`.
-- **release-linux.yml.** `linux` builds the static packages in Alpine and runs them on Ubuntu.
-  `linux-gui` builds the `-gui` tar.gz and the `.deb` on Ubuntu 22.04, the oldest system they are for.
-  `linux-deb` installs the `.deb` with apt on Ubuntu 24.04 (x64, Arm64), Ubuntu 26.04, Debian 12 and
-  Debian 13. Only then does `sign` write `SHA256SUMS-linux.txt` and the `.asc` signatures, and
-  `publish` uploads them.
+The macOS and Linux jobs wait for the custom action hosts with
+[.github/actions/wait-artifact](../.github/actions/wait-artifact/action.yml) rather than `needs:`, so
+that they do not wait for the whole cahosts job. No build cache is used: what is released is built
+from the commit alone.
 
 ## How signing works
 
@@ -137,10 +139,10 @@ names the missing secret or variable. Both Windows sets at once is an error too.
 
 | Environment | Job that names it | Holds |
 | ----------- | ----------------- | ----- |
-| `signing-windows` | `build` of release-windows.yml (waits before the build) | `KOMPOU_AZURE_*` secrets and variables, or `KOMPOU_WINDOWS_*` |
-| `signing-macos` | `macos` of release-macos.yml (waits before the build, after `cahosts`) | `KOMPOU_MACOS_*`, `KOMPOU_NOTARY_*` |
-| | `sign`, `sign-windows` and `sign-apple` of macos-pkg.yml, a test of the macOS packages (wait after the checks when started from main, or after the builds with the input `only-signing`) | also `KOMPOU_MACOS_INSTALLER_CERTIFICATE` and its `_PASSWORD`, the "Developer ID Installer" certificate |
-| `signing-linux` | `sign` of release-linux.yml (waits after the tests) | `KOMPOU_GPG_*` |
+| `signing-windows` | `windows` of release.yml (waits before the build) | `KOMPOU_AZURE_*` secrets and variables, or `KOMPOU_WINDOWS_*` |
+| `signing-macos` | `macos` of release.yml (waits before the build) | `KOMPOU_MACOS_*`, `KOMPOU_NOTARY_*` |
+| | `sign`, `sign-windows` and `sign-apple` of macos-pkg.yml, a test of the macOS packages, when it is started on its own (wait after the checks when started from main, or after the builds with the input `only-signing`; not when test.yml calls it) | also `KOMPOU_MACOS_INSTALLER_CERTIFICATE` and its `_PASSWORD`, the "Developer ID Installer" certificate |
+| `signing-linux` | `linux-sign` of release.yml (asks at the start with the others, then waits for the packages) | `KOMPOU_GPG_*` |
 
 ![Which job reads which secret and variable: the three signing environments, the repository variable, and the jobs and steps that read them](images/signing-references.svg)
 
@@ -157,8 +159,8 @@ environment that a workflow names and that does not exist, without any protectio
 Keep the signing secrets in the environments only. A repository secret of the same name is given to a
 job of any branch, without an approval.
 
-Before you approve, check the tag (the run's name shows it) and the commit it points to: the job runs
-that commit's code next to the secrets.
+Before you approve, check the version (the run's name shows it) and the commit that `prepare` names
+in its log: the job runs that commit's code next to the secrets.
 
 ## Setting a secret
 
@@ -189,7 +191,7 @@ public must be revoked, not only removed.
 
 ## Windows: Azure Artifact Signing or KOMPOU_WINDOWS_*
 
-release-windows.yml signs with one of two sets: Azure Artifact Signing, or a `.pfx` file. Either way,
+release.yml signs the Windows zips with one of two sets: Azure Artifact Signing, or a `.pfx` file. Either way,
 the job writes a `.secrets/workflow.json` and runs `scripts\workflow-windows.bat --skip build`. That
 signs `kompou.exe` and `kompou-gui.exe` with signtool (SHA-256, with an RFC 3161 time stamp) and
 checks that the signatures in the zips are valid and trusted on the runner.
@@ -383,4 +385,4 @@ $ sha256sum --check --ignore-missing SHA256SUMS-linux.txt
 ```
 
 Each workflow checks its own packages the same way before it uploads them (the `verify` step of the
-scripts, and the `gpg --verify` of release-linux.yml).
+scripts, and the `gpg --verify` of release.yml).

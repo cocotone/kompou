@@ -667,9 +667,14 @@ if(KOMPOU_NODE)
 endif()
 
 # The automatic expectation of the sandbox E2E test (a .msi without a scenario) covers what the round
-# trips of CI expect (tests/extras/ci-parity.ps1 reads them from .github/workflows/ci.yml). Last, so
+# trips of CI expect (tests/extras/ci-parity.ps1 reads them from tests/smoke/roundtrip-all.ps1). Last, so
 # that the packages are built when ctest runs serially; packages that are not built are skipped.
 add_test(NAME extras.ci-parity
          COMMAND powershell.exe -NoProfile -ExecutionPolicy Bypass -File "${CMAKE_CURRENT_SOURCE_DIR}/extras/ci-parity.ps1"
                  -Kompou $<TARGET_FILE:kompou> -Out "${_out}")
 set_tests_properties(extras.ci-parity PROPERTIES PASS_REGULAR_EXPRESSION "all round trips covered")
+
+# The label "minimum" on the tests of tests/minimum-tests.txt (`ctest -L ^minimum$`; cmake/TestLevels.cmake). Last: it
+# labels the tests added above.
+include("${PROJECT_SOURCE_DIR}/cmake/TestLevels.cmake")
+kompou_label_minimum_tests("${CMAKE_CURRENT_SOURCE_DIR}/minimum-tests.txt")

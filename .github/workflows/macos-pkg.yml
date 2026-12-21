@@ -48,14 +48,24 @@ name: macOS packages
 # (optional); for sign-apple also KOMPOU_NOTARY_APPLE_ID, KOMPOU_NOTARY_TEAM_ID, KOMPOU_NOTARY_PASSWORD (optional).
 # They reach the one step of each job that signs. Without the two certificates the jobs fail.
 #
-# Runs only when started by hand, as ci.yml: Actions tab -> macOS packages -> Run workflow, or
-# `gh workflow run macos-pkg.yml --ref <branch>`.
+# Runs when started by hand: Actions tab -> macOS packages -> Run workflow, or `gh workflow run macos-pkg.yml --ref
+# <branch>`; and as a part of test.yml at the level full (input called): then without the jobs sign, sign-windows,
+# sign-apple and macos-signed, so that a test run asks for no approval.
 
 on:
   workflow_dispatch:
     inputs:
       only-signing:
         description: "Only sign and notarize with the Developer ID, and check the result (asks for an approval)"
+        type: boolean
+        default: false
+  workflow_call:
+    inputs:
+      called:
+        description: "Called by test.yml: no signing with the Developer ID"
+        type: boolean
+        default: true
+      only-signing:
         type: boolean
         default: false
 
@@ -238,7 +248,7 @@ jobs:
           name: pkgs-linux-arm64
           path: build/pkgs/
 
-  # The static program of the Linux packages, built, tested and packaged as release-linux.yml does, and then used from the
+  # The static program of the Linux packages, built, tested and packaged as release.yml does, and then used from the
   # package, outside Alpine.
   linux-musl:
     name: linux / build the packages (musl, ${{ matrix.arch }})
@@ -350,7 +360,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      # As porting.yml: the toolchain of porting/common/rust/rust-toolchain.toml for kompou. kompou-pkg-reader
+      # As test.yml: the toolchain of porting/common/rust/rust-toolchain.toml for kompou. kompou-pkg-reader
       # and stuckliste build with the runner's default toolchain.
       - name: Rust toolchain
         working-directory: porting/common/rust
@@ -359,7 +369,7 @@ jobs:
           rustc --version
           cargo --version
 
-      # GTK and WebKitGTK for kompou-gui, which the linux-rust entry builds too (porting.yml); bsdtar
+      # GTK and WebKitGTK for kompou-gui, which the linux-rust entry builds too (test.yml); bsdtar
       # (libarchive) for check-boms.sh; 7-Zip and hfsprogs for check-dmgs.sh.
       - name: GTK, WebKitGTK and bsdtar
         run: |
@@ -548,7 +558,7 @@ jobs:
     name: sign / Developer ID
     needs: [windows, linux, macos-universal, macos, same-bytes]
     if: >-
-      ${{ !cancelled() && needs.windows.result == 'success' && needs.linux.result == 'success'
+      ${{ !cancelled() && !inputs.called && needs.windows.result == 'success' && needs.linux.result == 'success'
       && needs.macos-universal.result == 'success' && (inputs.only-signing || (github.ref == 'refs/heads/main' && needs.macos.result == 'success'
       && needs.same-bytes.result == 'success')) }}
     runs-on: ubuntu-24.04
@@ -594,7 +604,7 @@ jobs:
     name: sign / Developer ID, on Windows
     needs: [windows, linux, macos-universal, macos, same-bytes]
     if: >-
-      ${{ !cancelled() && needs.windows.result == 'success' && needs.linux.result == 'success'
+      ${{ !cancelled() && !inputs.called && needs.windows.result == 'success' && needs.linux.result == 'success'
       && needs.macos-universal.result == 'success' && (inputs.only-signing || (github.ref == 'refs/heads/main' && needs.macos.result == 'success'
       && needs.same-bytes.result == 'success')) }}
     runs-on: windows-latest
@@ -641,7 +651,7 @@ jobs:
     name: sign / Developer ID, with Apple's tools
     needs: [windows, linux, macos-universal, macos, same-bytes]
     if: >-
-      ${{ !cancelled() && needs.windows.result == 'success' && needs.linux.result == 'success'
+      ${{ !cancelled() && !inputs.called && needs.windows.result == 'success' && needs.linux.result == 'success'
       && needs.macos-universal.result == 'success' && (inputs.only-signing || (github.ref == 'refs/heads/main' && needs.macos.result == 'success'
       && needs.same-bytes.result == 'success')) }}
     runs-on: macos-latest

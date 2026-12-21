@@ -48,11 +48,6 @@ The API itself is documented in [types/msi.d.ts](../types/msi.d.ts).
 | [cahost.svg](images/cahost.svg) | the custom action host for x64, x86 and ARM64 |
 | [build-pipeline.svg](images/build-pipeline.svg) | the release build: presets, build trees and release files |
 | [environments.svg](images/environments.svg) | build environments and user environments: what is built where, which zip runs where |
-| [workflows-map.svg](images/workflows-map.svg) | all the GitHub Actions workflows: tests, releases, the GitHub release and the install scripts |
-| [workflows.svg](images/workflows.svg) | ci.yml and release.yml: jobs, runners, artifacts and publishing |
-| [porting-workflows.svg](images/porting-workflows.svg) | porting.yml and porting-cross.yml: the macOS and Linux builds, and the same results on every OS |
-| [release-sequence.svg](images/release-sequence.svg) | making a release: the steps, the files on the release after each one, what the install scripts get |
-| [release-jobs.svg](images/release-jobs.svg) | the jobs of release-windows, release-macos and release-linux, with release-cahosts |
 | [release-signing.svg](images/release-signing.svg) | signing in the release workflows: secrets, signed files, checks, and what happens without secrets |
 | [signing-references.svg](images/signing-references.svg) | which job and step reads which secret and variable, from which signing environment |
 | [install-layout.svg](images/install-layout.svg) | what the install scripts put where, and the PATH entry, per system |

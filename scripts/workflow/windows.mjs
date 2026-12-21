@@ -140,7 +140,8 @@ if (-not $c) { "error=not found"; exit 2 }
 }
 
 export async function build(ctx) {
-  const flags = ["--no-package", ...(ctx.opts.tests ? [] : ["--skip-tests"]), ...(ctx.opts.installTests ? ["--install-tests"] : [])];
+  const tests = { full: [], minimum: ["--minimum-tests"], none: ["--skip-tests"] }[ctx.opts.tests];
+  const flags = ["--no-package", ...tests, ...(ctx.opts.installTests ? ["--install-tests"] : [])];
   // cmd.exe runs the batch file; /s with the quotes keeps the command line as it is.
   const r = await ctx.run("cmd.exe", ["/d", "/s", "/c", `"scripts\\build-release.bat ${flags.join(" ")}"`], { verbatim: true });
   const m = /build-release: built ([a-z0-9,]+)/.exec(r.out);

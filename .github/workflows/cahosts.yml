@@ -1,0 +1,136 @@
+name: CA hosts and tables
+
+# Called by test.yml and release.yml (not started on its own). On Windows, with MSVC:
+#   - the three custom action hosts (x64, x86, ARM64) that the macOS and Linux builds embed (artifact "cahost"), and the
+#     x64 sample programs that docs/samples/09, 17 and some cookbook recipes install (artifact "sample-bin"). Both are
+#     uploaded as soon as they are built: the macOS and Linux jobs build without them first and wait for them only at
+#     the end (.github/actions/wait-artifact);
+#   - the tables of porting/common/data made again from this Windows (the cultures and the known folders; the font
+#     widths, tens of minutes, only with the input font-tables): the run fails when the committed ones differ. Without
+#     font-tables the committed font width tables are used as they are.
+# `sh scripts/workflow-macos.sh --fetch-cahosts` (scripts/workflow/cahosts.mjs) downloads the newest artifact "cahost"
+# of the project's version, so that a Mac or Linux machine without Windows can build complete packages.
+on:
+  workflow_call:
+    inputs:
+      ref:
+        description: "The commit to build (default: the commit of the run)"
+        type: string
+        default: ""
+      font-tables:
+        description: "Also make the font width tables again with GDI (tens of minutes) and compare them with the committed ones"
+        type: boolean
+        default: false
+    outputs:
+      version:
+        description: "project(VERSION) of CMakeLists.txt, e.g. 1.3.0"
+        value: ${{ jobs.windows.outputs.version }}
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    name: CA hosts and tables
+    runs-on: windows-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
+
+      - name: Version
+        id: version
+        shell: pwsh
+        run: |
+          $cmake = Get-Content CMakeLists.txt -Raw
+          if ($cmake -notmatch 'project\(kompou\s+VERSION\s+([0-9.]+)') { throw "project(VERSION) not found in CMakeLists.txt" }
+          "version=$($Matches[1])" >> $env:GITHUB_OUTPUT
+
+      # Only the CA host of each tree (and the sample programs of the x64 one), not kompou: the macOS and Linux jobs
+      # wait for this. The three trees are configured and built at the same time.
+      - name: The CA hosts (x64, x86, ARM64) and the sample programs (x64)
+        shell: pwsh
+        run: |
+          $jobs = foreach ($p in "x86", "arm64", "x64") {
+            Start-Job -Name $p -ArgumentList $p, $PWD.Path -ScriptBlock {
+              param($p, $dir)
+              Set-Location $dir
+              $targets = @("kompou_cahost")
+              $flags = @("-DKOMPOU_BUILD_GUI=OFF")
+              if ($p -eq "x64") { $targets += "kompou_sample_service", "kompou_sample_app", "kompou_sample_com" }
+              else { $flags += "-DKOMPOU_BUILD_TESTS=OFF" }
+              cmake --preset $p @flags 2>&1 | Out-String
+              if ($LASTEXITCODE -ne 0) { throw "cmake --preset $p failed" }
+              cmake --build "build/$p" --config Release --parallel --target @targets 2>&1 | Out-String
+              if ($LASTEXITCODE -ne 0) { throw "building $p failed" }
+            }
+          }
+          $failed = $false
+          foreach ($j in $jobs | Wait-Job) {
+            "::group::$($j.Name)"
+            try { Receive-Job $j -ErrorAction Stop } catch { "::error::$_"; $failed = $true }
+            "::endgroup::"
+          }
+          if ($failed) { exit 1 }
+          New-Item -ItemType Directory -Force cahost, sample-bin | Out-Null
+          Copy-Item build/x64/cahost/Release/kompou-cahost-x64.dll, build/x86/cahost/Release/kompou-cahost-x86.dll, `
+            build/arm64/cahost/Release/kompou-cahost-arm64.dll cahost/
+          Copy-Item build/x64/tests/Release/sample-service.exe, build/x64/tests/Release/sample-app.exe, `
+            build/x64/tests/Release/sample-com-server.dll sample-bin/
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: cahost
+          path: cahost/
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: sample-bin
+          path: sample-bin/
+          if-no-files-found: error
+
+      # The tables the compatibility layer answers from must be what this Windows answers: the cultures and the known
+      # folders each time.
+      - name: The culture and known-folder tables
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force tables | Out-Null
+          python -I porting/common/tools/gen-lcid.py tables/lcid.tsv; if ($LASTEXITCODE -ne 0) { exit 1 }
+          python -I porting/common/tools/gen-known-folders.py tables/known-folders.tsv; if ($LASTEXITCODE -ne 0) { exit 1 }
+
+      # The font width tables only when the run asks for it (font-tables): 70 million measurements with GDI, tens of
+      # minutes. Otherwise the committed ones go into the packages as they are.
+      - name: The font width tables (GDI)
+        if: ${{ inputs.font-tables }}
+        timeout-minutes: 150
+        shell: pwsh
+        run: |
+          cmake -S porting/common/tests/windows -B build/windows-compare -A x64; if ($LASTEXITCODE -ne 0) { exit 1 }
+          cmake --build build/windows-compare --config Release --target gen_font_widths; if ($LASTEXITCODE -ne 0) { exit 1 }
+          build/windows-compare/Release/gen_font_widths.exe tables/fonts; if ($LASTEXITCODE -ne 0) { exit 1 }
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: windows-tables
+          path: tables/
+          if-no-files-found: ignore
+
+      - name: Compare the tables with porting/common/data
+        shell: pwsh
+        env:
+          FONT_TABLES: ${{ inputs.font-tables }}
+        run: |
+          if ($env:FONT_TABLES -ne "true") { "::notice::font width tables: the committed ones, not made again (input font-tables off)" }
+          $failed = $false
+          foreach ($f in Get-ChildItem tables -File -Recurse) {
+            $relative = [IO.Path]::GetRelativePath((Resolve-Path tables), $f.FullName).Replace('\', '/')
+            $committed = "porting/common/data/$relative"
+            if (-not (Test-Path $committed)) { "::error::$committed is not committed yet (take it from the artifact windows-tables)"; $failed = $true; continue }
+            git diff --no-index --stat --exit-code -- $committed $f.FullName
+            if ($LASTEXITCODE -ne 0) { git diff --no-index -- $committed $f.FullName | Select-Object -First 100; "::error::$committed differs from Windows"; $failed = $true }
+          }
+          if ($failed) { exit 1 }

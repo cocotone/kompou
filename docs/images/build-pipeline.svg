@@ -113,5 +113,5 @@
 
   <rect x="30" y="592" width="1040" height="52" rx="8" fill="#f7f9fb"/>
   <text x="46" y="613" font-size="12" fill="#1d2733">release.yml (Run workflow, by hand): ①–⑦ on windows-latest, the ARM64 checks on windows-11-arm, then a GitHub release and tag v&lt;version&gt;.</text>
-  <text x="46" y="631" font-size="12" fill="#1d2733">scripts/build-release.bat: the same into .out\release\ (② and ⑤ are skipped without the MSVC ARM64 build tools).   ci.yml: ①–⑥ and the ARM64 checks, no zips.</text>
+  <text x="46" y="631" font-size="12" fill="#1d2733">scripts/build-release.bat: the same into .out\release\ (② and ⑤ are skipped without the MSVC ARM64 build tools).   test.yml (full): ①–⑦ and the ARM64 checks.</text>
 </svg>

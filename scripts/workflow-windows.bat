@@ -8,7 +8,7 @@ rem   package  tools\package-release.ps1 with the signed copies: .out\release\
 rem   verify   the signatures inside each zip, and SHA256SUMS.txt
 rem
 rem   scripts\workflow-windows.bat [--doctor] [--only <steps>] [--skip <steps>] [--no-sign]
-rem                                [--skip-tests] [--install-tests] [--settings <file>]
+rem                                [--tests full|minimum|none] [--install-tests] [--settings <file>]
 rem   scripts\workflow-windows.bat --init    makes .secrets\workflow.json from scripts\workflow\settings.example.json
 rem   scripts\workflow-windows.bat --help
 rem

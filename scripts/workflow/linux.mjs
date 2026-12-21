@@ -2,11 +2,11 @@
 //   build    sh porting/build.sh linux-rust --cahost-dir <dir>: kompou and kompou-gui with this system's glibc, GTK 3
 //            and WebKitGTK 4.1, with the CA hosts of a Windows build, and the tests
 //   package  porting/common/tools/package.mjs --deb: .out/porting/kompou-<version>-linux-<arch>-gui.tar.gz and
-//            kompou_<version>_<amd64|arm64>.deb, and SHA256SUMS.txt
-//   sign     GPG detached signatures (<file>.asc) of SHA256SUMS.txt and of every package it lists
-//   verify   SHA256SUMS.txt and the signatures
+//            kompou_<version>_<amd64|arm64>.deb, and SHA256SUMS-linux.txt
+//   sign     GPG detached signatures (<file>.asc) of SHA256SUMS-linux.txt and of every package it lists
+//   verify   SHA256SUMS-linux.txt and the signatures
 // The packages depend on the libraries of the system they are built on (dpkg-shlibdeps): the release builds them on
-// Ubuntu 22.04, the oldest system they are for (.github/workflows/release-linux.yml). The static CLI-only tar.gz of
+// Ubuntu 22.04, the oldest system they are for (.github/workflows/release.yml). The static CLI-only tar.gz of
 // the release (musl, in Alpine) is not made here.
 import { readFileSync } from "node:fs";
 import { join, relative } from "node:path";
@@ -17,10 +17,12 @@ export const steps = ["build", "package", "sign", "verify"];
 export const signedSteps = ["sign", "verify"];
 export const describe = `  build    sh porting/build.sh linux-rust --cahost-dir <dir> (kompou, kompou-gui, tests)
   package  porting/common/tools/package.mjs --deb: the -gui tar.gz and the .deb in .out/porting/
-  sign     gpg --detach-sign: <file>.asc for SHA256SUMS.txt and each package
-  verify   SHA256SUMS.txt and the .asc signatures`;
+  sign     gpg --detach-sign: <file>.asc for SHA256SUMS-linux.txt and each package
+  verify   SHA256SUMS-linux.txt and the .asc signatures`;
 
 const PRESET = "linux-rust";
+// The checksums of the packages, under the name the release publishes them (package.mjs writes it).
+const SUMS = "SHA256SUMS-linux.txt";
 const outDir = (ctx) => ctx.opts.out ?? join(ctx.repo, ".out", "porting");
 const CAHOSTS = ["x64", "x86", "arm64"].map((a) => `kompou-cahost-${a}.dll`);
 const cahostDir = (ctx) => ctx.opts.cahostDir ?? ctx.settings.cahostDir ?? null;
@@ -68,7 +70,8 @@ export async function doctor(ctx, problems) {
 export async function build(ctx) {
   const args = ["porting/build.sh", PRESET];
   if (cahostDir(ctx)) args.push("--cahost-dir", cahostDir(ctx));
-  if (!ctx.opts.tests) args.push("--skip-tests");
+  if (ctx.opts.tests === "none") args.push("--skip-tests");
+  if (ctx.opts.tests === "minimum") args.push("--minimum-tests");
   await ctx.run("sh", args);
 }
 
@@ -80,9 +83,9 @@ export async function packageStep(ctx) {
 }
 export { packageStep as package };
 
-// The Linux packages of this version that SHA256SUMS.txt lists.
+// The Linux packages of this version that SHA256SUMS-linux.txt lists.
 function packages(ctx) {
-  const sums = join(outDir(ctx), "SHA256SUMS.txt");
+  const sums = join(outDir(ctx), SUMS);
   if (!exists(sums)) fail(`${relative(ctx.repo, sums)} not found: run the package step`);
   return readFileSync(sums, "utf8").split("\n").filter(Boolean).map((l) => l.split(/\s+\*?/)[1])
     .filter((f) => f.startsWith(`kompou-${ctx.version}-linux-`) || f.startsWith(`kompou_${ctx.version}`));
@@ -91,7 +94,7 @@ function packages(ctx) {
 export async function sign(ctx) {
   const { settings: s } = ctx;
   const passphrase = s.gpgPassphrase != null ? ["--pinentry-mode", "loopback", "--passphrase-fd", "0"] : [];
-  for (const f of ["SHA256SUMS.txt", ...packages(ctx)]) {
+  for (const f of [SUMS, ...packages(ctx)]) {
     await ctx.run("gpg", ["--batch", "--yes", ...passphrase, "--local-user", s.gpgKey, "--armor", "--detach-sign", "--output", `${f}.asc`, f],
       { cwd: outDir(ctx), input: s.gpgPassphrase != null ? `${s.gpgPassphrase}\n` : undefined });
     ctx.log.line(`  ${f}.asc`);
@@ -99,18 +102,18 @@ export async function sign(ctx) {
 }
 
 export async function verify(ctx) {
-  await ctx.run("sha256sum", ["-c", "SHA256SUMS.txt"], { cwd: outDir(ctx) });
+  await ctx.run("sha256sum", ["-c", SUMS], { cwd: outDir(ctx) });
   if (!ctx.opts.sign) return;
-  for (const f of ["SHA256SUMS.txt", ...packages(ctx)]) {
+  for (const f of [SUMS, ...packages(ctx)]) {
     if (!exists(join(outDir(ctx), `${f}.asc`))) fail(`${f}.asc not found: run the sign step`);
     await ctx.run("gpg", ["--batch", "--verify", `${f}.asc`, f], { cwd: outDir(ctx) });
   }
 }
 
 export function report(ctx) {
-  if (!exists(join(outDir(ctx), "SHA256SUMS.txt"))) return;
+  if (!exists(join(outDir(ctx), SUMS))) return;
   ctx.log.line(`\n${shown(ctx, outDir(ctx))}/:`);
-  for (const f of ["SHA256SUMS.txt", ...packages(ctx)]) {
+  for (const f of [SUMS, ...packages(ctx)]) {
     ctx.log.line(`  ${f}${exists(join(outDir(ctx), `${f}.asc`)) ? `  (+ ${f}.asc)` : ""}`);
   }
 }

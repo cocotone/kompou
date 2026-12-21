@@ -3,10 +3,10 @@
 # .secrets/workflow.json (docs/build.md, "Local signed releases"):
 #   build    sh porting/build.sh macos-universal --cahost-dir <dir> (kompou, kompou-gui.app, tests)
 #   package  porting/common/tools/package.mjs: sign (Developer ID), notarize, staple, the .dmg: .out/porting/
-#   verify   codesign, stapler and spctl on the .dmg and its contents, and SHA256SUMS.txt
+#   verify   codesign, stapler and spctl on the .dmg and its contents, and SHA256SUMS-macos.txt
 #
 #   sh scripts/workflow-macos.sh [--doctor] [--only <steps>] [--skip <steps>] [--no-sign] [--no-notarize]
-#                                [--skip-tests] [--cahost-dir <dir>] [--incomplete] [--settings <file>]
+#                                [--tests full|minimum|none] [--cahost-dir <dir>] [--incomplete] [--settings <file>]
 #   sh scripts/workflow-macos.sh --init             makes .secrets/workflow.json from scripts/workflow/settings.example.json
 #   sh scripts/workflow-macos.sh --fetch-cahosts    downloads the CA hosts of this version from GitHub Actions
 #   sh scripts/workflow-macos.sh --help

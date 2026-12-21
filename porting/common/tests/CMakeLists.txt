@@ -230,3 +230,8 @@ add_test(NAME cli.init COMMAND kompou init "${_init}" --force)
 add_test(NAME cli.init-package-json COMMAND ${CMAKE_COMMAND} -E cat "${_init}/package.json")
 set_tests_properties(cli.init-package-json PROPERTIES DEPENDS cli.init
     PASS_REGULAR_EXPRESSION "\"esbuild\": \"${KOMPOU_ESBUILD_VERSION}\"")
+
+# The label "minimum" on the tests of the root's tests/minimum-tests.txt (`ctest -L ^minimum$`; the root's
+# cmake/TestLevels.cmake), as the root's tests have it. Last: it labels the tests added above.
+include("${KOMPOU_ROOT}/cmake/TestLevels.cmake")
+kompou_label_minimum_tests("${KOMPOU_ROOT}/tests/minimum-tests.txt")

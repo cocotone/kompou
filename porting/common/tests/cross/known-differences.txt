@@ -1,4 +1,4 @@
-# The differences the cross test (.github/workflows/porting-cross.yml, compare.mjs) allows, each with its reason.
+# The differences the cross test (.github/workflows/test.yml, scripts/test/cross.mjs, compare.mjs) allows, each with its reason.
 # One per line:
 #
 #   <kind>[@<label>] <stem or *> <path regex>   # reason
