@@ -164,7 +164,9 @@ The custom action hosts of the macOS and Linux builds come from
 [cahosts.yml](../.github/workflows/cahosts.yml), built at the same time on Windows: those jobs build
 without them first, and embed them when they arrive. A release with the tests `smoke` (the default of
 the release workflows) needs a passed run of test.yml at the level `full` on its commit; the macOS release needs
-it with the macOS jobs ([releasing.md](releasing.md#the-workflows)).
+it with the macOS jobs ([releasing.md](releasing.md#the-workflows)). At both levels the Windows job also checks
+that the release workflows read the version of `CMakeLists.txt` as CMake does
+([tests/workflow/cmake-version-test.sh](../tests/workflow/cmake-version-test.sh), against `build\x64`).
 
 ### The cross test
 

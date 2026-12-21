@@ -146,6 +146,12 @@ jobs:
         shell: cmd
         run: scripts\test.bat build --level ${{ inputs.level }} --install-tests
 
+      # The reader of the version that the release workflows use (release-prepare), against the version CMake read
+      # when it configured build\x64.
+      - name: The version as the release reads it
+        shell: bash
+        run: sh tests/workflow/cmake-version-test.sh build/x64/CMakeCache.txt
+
       # Every producer packages the same sample programs, those of cahosts.yml: two MSVC builds of them are not the
       # same bytes.
       - uses: ./.github/actions/wait-artifact
