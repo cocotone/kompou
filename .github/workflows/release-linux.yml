@@ -30,8 +30,9 @@ run-name: Release (Linux) v${{ inputs.version }} (tests ${{ inputs.tests }})
 # signing-linux (optional; docs/releasing.md says how to make them):
 #   KOMPOU_GPG_PRIVATE_KEY   the signing key, ASCII-armored (gpg --armor --export-secret-keys <key>)
 #   KOMPOU_GPG_PASSPHRASE    its passphrase (leave it out for a key without one)
-#   Without KOMPOU_GPG_PRIVATE_KEY the packages have no .asc signatures, with a warning. The packages themselves are
-#   not signed either way.
+#   Without KOMPOU_GPG_PRIVATE_KEY the packages have no .asc signatures, with a warning; a run that publishes stops in
+#   linux-sign, right after its approval, unless allow-unsigned is on. The packages themselves are not signed either
+#   way.
 # Variable (optional): KOMPOU_DEB_MAINTAINER, the .deb's Maintainer field ("Name <address>"; package.mjs has a default).
 
 
@@ -55,6 +56,10 @@ on:
         description: "Publish a draft release even when the files of another OS are not on it yet"
         type: boolean
         default: false
+      allow-unsigned:
+        description: "Publish even without the GPG key: no .asc signatures"
+        type: boolean
+        default: false
       font-tables:
         description: "Also make the font width tables again on Windows (tens of minutes; off: the committed ones are used)"
         type: boolean
@@ -71,6 +76,9 @@ on:
         type: boolean
         default: true
       incomplete:
+        type: boolean
+        default: false
+      allow-unsigned:
         type: boolean
         default: false
       called:
@@ -321,6 +329,18 @@ jobs:
     runs-on: ubuntu-24.04
     environment: signing-linux
     steps:
+      # Right after the approval, before the waits: a release that is published has the GPG signatures, or says that it
+      # may not.
+      - name: Signing for publishing
+        if: inputs.publish && !inputs.allow-unsigned
+        env:
+          GPG_KEY: ${{ secrets.KOMPOU_GPG_PRIVATE_KEY }}
+        run: |
+          if [ -z "$GPG_KEY" ]; then
+            echo "::error::No GPG key (secret KOMPOU_GPG_PRIVATE_KEY) in the environment signing-linux: the packages would be published without .asc signatures. Set the secret (docs/releasing.md), or run with allow-unsigned (release.yml: linux-allow-unsigned)."
+            exit 1
+          fi
+
       - uses: actions/checkout@v7
         with:
           sparse-checkout: .github/actions

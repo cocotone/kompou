@@ -94,7 +94,8 @@ The release workflows:
    has to pass. It also runs macos-pkg.yml without its signing jobs; to check the `.pkg` and `.dmg`
    files signed with the Developer ID too, run **macOS packages** (macos-pkg.yml) on main as well.
 3. Run **Release** on main with that version: `gh workflow run release.yml --ref main -f version=<version>`.
-   Approve the three environments when the run asks.
+   Approve the three environments when the run asks. An OS without its signing secrets stops the run unless
+   its `allow-unsigned` input is on ([Without secrets](#without-secrets)).
 4. Check the release: [Checking a release](#checking-a-release).
 
 The release stays a draft until the files of all three OSes are on it, so the install scripts never
@@ -163,9 +164,13 @@ what protects them.
 
 ## Without secrets
 
-Each workflow signs with what is set, and goes on without what is not:
+A run that publishes stops when its OS would not be signed, right after the approval of the job that signs
+(on Windows and macOS before the build). Each workflow has the input `allow-unsigned` to publish anyway;
+release.yml has one for each OS: `windows-allow-unsigned`, `macos-allow-unsigned`, `linux-allow-unsigned`
+(for example `gh workflow run release.yml --ref main -f version=<version> -f linux-allow-unsigned=true` while
+there is no GPG key). With it, or without `publish`, the workflow goes on with what is set:
 
-| Not set | Result |
+| Not set | Result with `allow-unsigned`, or without `publish` |
 | ------- | ------ |
 | the Azure Artifact Signing set and `KOMPOU_WINDOWS_CERTIFICATE` | the zips are made unsigned (Windows has no ad hoc signature): a warning. SmartScreen shows "Unknown publisher" |
 | `KOMPOU_MACOS_CERTIFICATE` | signed ad hoc, not notarized: a warning. macOS asks before opening a downloaded copy ([platforms.md](platforms.md)) |

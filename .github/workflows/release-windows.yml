@@ -31,7 +31,8 @@ run-name: Release (Windows) v${{ inputs.version }} (tests ${{ inputs.tests }})
 #   a .pfx file:
 #     secrets   KOMPOU_WINDOWS_CERTIFICATE           the code signing certificate and its key, .pfx, base64
 #               KOMPOU_WINDOWS_CERTIFICATE_PASSWORD  its password (leave it out for a .pfx without one)
-#   With neither, the zips are made unsigned, with a warning. Both, or half of the Azure set, is an error.
+#   With neither, a run that publishes stops before it builds, unless allow-unsigned is on: then, or without publish, the
+#   zips are made unsigned, with a warning. Both, or half of the Azure set, is an error.
 
 on:
   workflow_dispatch:
@@ -53,6 +54,10 @@ on:
         description: "Publish a draft release even when the files of another OS are not on it yet"
         type: boolean
         default: false
+      allow-unsigned:
+        description: "Publish even without code signing (Azure Artifact Signing or a .pfx): unsigned zips"
+        type: boolean
+        default: false
   workflow_call:
     inputs:
       version:
@@ -65,6 +70,9 @@ on:
         type: boolean
         default: true
       incomplete:
+        type: boolean
+        default: false
+      allow-unsigned:
         type: boolean
         default: false
 
@@ -107,6 +115,20 @@ jobs:
       contents: read
       id-token: write   # the OIDC token that azure/login exchanges for an Azure sign-in (Artifact Signing)
     steps:
+      # Right after the approval, before the build: a release that is published is signed, or says that it may not be.
+      - name: Signing for publishing
+        if: inputs.publish && !inputs.allow-unsigned
+        shell: bash
+        env:
+          CERTIFICATE: ${{ secrets.KOMPOU_WINDOWS_CERTIFICATE }}
+          AZURE_ENDPOINT: ${{ vars.KOMPOU_AZURE_SIGNING_ENDPOINT }}
+          AZURE_CLIENT: ${{ secrets.KOMPOU_AZURE_CLIENT_ID }}
+        run: |
+          if [ -z "$CERTIFICATE" ] && { [ -z "$AZURE_ENDPOINT" ] || [ -z "$AZURE_CLIENT" ]; }; then
+            echo "::error::No code signing in the environment signing-windows (Azure Artifact Signing, or secret KOMPOU_WINDOWS_CERTIFICATE): the zips would be published unsigned. Set the secrets (docs/releasing.md), or run with allow-unsigned (release.yml: windows-allow-unsigned)."
+            exit 1
+          fi
+
       - uses: actions/checkout@v7
         with:
           ref: ${{ needs.prepare.outputs.sha }}

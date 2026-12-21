@@ -135,14 +135,14 @@
   <rect class="ok" x="210" y="642" width="250" height="80" rx="10"/>
   <text class="n" x="224" y="666">all of them</text>
   <text class="s" x="224" y="686">signed as above</text>
-  <text class="s" x="224" y="704">(macOS: certificate without notary</text>
-  <text class="s" x="224" y="718" dy="-2">secrets → signed, not notarized, warning)</text>
+  <text class="s" x="224" y="704">(macOS: the certificate without the</text>
+  <text class="s" x="224" y="718" dy="-2">notary secrets counts as none)</text>
 
   <rect class="warn" x="490" y="642" width="290" height="80" rx="10"/>
-  <text class="n" x="504" y="666">none: a warning, and it goes on</text>
-  <text class="s" x="504" y="686">Windows: zips not signed</text>
-  <text class="s" x="504" y="702">macOS: ad hoc signature, not notarized</text>
-  <text class="s" x="504" y="718" dy="-2">Linux: no .asc files</text>
+  <text class="n" x="504" y="666">none: publishing stops</text>
+  <text class="s" x="504" y="686">unless allow-unsigned (per OS); then,</text>
+  <text class="s" x="504" y="702">or without publish, a warning: Windows</text>
+  <text class="s" x="504" y="718" dy="-2">unsigned, macOS ad hoc, Linux no .asc</text>
 
   <rect class="err" x="810" y="642" width="260" height="80" rx="10"/>
   <text class="n" x="824" y="666">part of a set: an error</text>
