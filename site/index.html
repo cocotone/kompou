@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Kompou ── コーディングエージェントが ICE 検証まで通せる MSI ビルダー | COCOTONE</title>
-<meta name="description" content="Kompou は、TypeScript の定義から Windows Installer（.msi）をビルドする無料のオープンソースのツールです。llms.txt、厳密な型定義、修正提案を含むエラー出力を備え、コーディングエージェントが ICE 検証まで通せます。オーディオプラグイン（VST3・CLAP・AAX・LV2）のプラクティス、出荷済みの MSI の取り込みにも対応。株式会社COCOTONE">
+<title>Kompou ── Installer as Code。コーディングエージェントと、Windows の MSI も macOS の PKG・DMG も | COCOTONE</title>
+<meta name="description" content="Kompou は、TypeScript で書いた 1 つのファイルから Windows Installer（.msi）と macOS のインストーラーパッケージ（.pkg）・ディスクイメージ（.dmg）をビルドする、無料のオープンソースのツールです。llms.txt、厳密な型、修正提案を含むエラー出力を備え、コーディングエージェントが ICE 検証まで通せます。署名ツールと組み合わせた macOS のパッケージの署名と公証、オーディオプラグイン（VST3・Audio Unit・CLAP・AAX・LV2）のプラクティス、出荷済みの MSI の取り込みにも対応。株式会社COCOTONE">
 
 <meta name="google-site-verification" content="SR58WBAlR9__lgLyzznNXhBtdDWXE8UiBVPA7flL6Vw">
 <link rel="canonical" href="https://cocotone.github.io/kompou/">
@@ -19,8 +19,8 @@
 <meta property="og:locale" content="ja_JP">
 <meta property="og:locale:alternate" content="en_US">
 <meta property="og:locale:alternate" content="zh_CN">
-<meta property="og:title" content="Kompou ── コーディングエージェントが ICE 検証まで通せる MSI ビルダー">
-<meta property="og:description" content="Kompou は、TypeScript の定義から Windows Installer（.msi）をビルドする無料のオープンソースのツールです。llms.txt、厳密な型定義、修正提案を含むエラー出力を備え、コーディングエージェントが ICE 検証まで通せます。オーディオプラグイン（VST3・CLAP・AAX・LV2）のプラクティス、出荷済みの MSI の取り込みにも対応。株式会社COCOTONE">
+<meta property="og:title" content="Kompou ── Installer as Code。コーディングエージェントと、Windows の MSI も macOS の PKG・DMG も">
+<meta property="og:description" content="Kompou は、TypeScript で書いた 1 つのファイルから Windows Installer（.msi）と macOS のインストーラーパッケージ（.pkg）・ディスクイメージ（.dmg）をビルドする、無料のオープンソースのツールです。llms.txt、厳密な型、修正提案を含むエラー出力を備え、コーディングエージェントが ICE 検証まで通せます。署名ツールと組み合わせた macOS のパッケージの署名と公証、オーディオプラグイン（VST3・Audio Unit・CLAP・AAX・LV2）のプラクティス、出荷済みの MSI の取り込みにも対応。株式会社COCOTONE">
 <meta property="og:site_name" content="COCOTONE">
 <script type="application/ld+json">{
  "@context": "https://schema.org",
@@ -37,8 +37,8 @@
    "name": "Kompou",
    "applicationCategory": "DeveloperApplication",
    "operatingSystem": "Windows 10, Windows 11, macOS 11+, Linux",
-   "softwareVersion": "1.0.0",
-   "description": "Kompou builds Windows Installer (.msi) packages from a TypeScript definition. Install it with one command, then ask an AI coding agent: llms.txt, strict types and JSON diagnostics with fixes let the agent write, fix and validate the package.",
+   "softwareVersion": "1.3.2",
+   "description": "Kompou builds Windows Installer (.msi) packages, macOS installer packages (.pkg) and macOS disk images (.dmg) from one TypeScript file. Install it with one command, then ask an AI coding agent: llms.txt, strict types and JSON diagnostics with fixes let the agent write, fix and validate the package.",
    "url": "https://cocotone.github.io/kompou/",
    "sameAs": "https://github.com/cocotone/kompou",
    "downloadUrl": "https://github.com/cocotone/kompou/releases",
@@ -60,14 +60,15 @@
     "One-line install on Windows, macOS and Linux",
     "Made for AI coding agents: llms.txt, an AI integration guide, strict types, JSON diagnostics with fixes",
     "Windows Installer (.msi) from TypeScript, JavaScript or JSON",
+    "macOS installer package (.pkg) and disk image (.dmg) from the same TypeScript file",
     "ICE validation",
     "Upgrade checks against the previous release",
-    "Code signing",
+    "Code signing and macOS notarization, run through third-party signing tools (jsign, signtool, rcodesign, Xcode)",
     "Installer dialogs in English and Japanese",
     "Import a released .msi, keeping GUIDs",
-    "Audio plug-in practice: VST3, CLAP, AAX, LV2"
+    "Audio plug-in practices: VST3, CLAP, AAX, LV2 for Windows; VST3, Audio Unit, CLAP, AAX, LV2 for macOS"
    ],
-   "keywords": "MSI, Windows Installer, TypeScript, AI agents, llms.txt, WiX alternative, installer, VST3, CLAP, AAX, LV2"
+   "keywords": "MSI, Windows Installer, pkg, dmg, macOS installer, notarization, TypeScript, AI agents, llms.txt, installer, VST3, Audio Unit, CLAP, AAX, LV2"
   },
   {
    "@type": "SoftwareSourceCode",
@@ -89,7 +90,7 @@
      "name": "費用はかかりますか。",
      "acceptedAnswer": {
       "@type": "Answer",
-      "text": "かかりません。Kompou は MIT ライセンスのオープンソースです。スクリプトのカスタムアクションを使うとパッケージに埋め込まれるホスト DLL は 0BSD なので、配布するパッケージに Kompou の著作権表示を載せる必要はありません。"
+      "text": "かかりません。Kompou は MIT ライセンスのオープンソースで、作ったインストーラーに Kompou の著作権表示を載せる必要もありません。"
      }
     },
     {
@@ -97,7 +98,7 @@
      "name": "どの AI エージェントに頼めますか。",
      "acceptedAnswer": {
       "@type": "Answer",
-      "text": "コマンドを実行でき、ファイルを編集できるエージェントなら頼めます（Claude Code、Codex、Gemini CLI、Cursor など）。docs/llms.txt か AI 統合ガイドを先に読ませると、エージェントは定義の決まりと、診断に沿って直す流れのとおりに進めます。"
+      "text": "コマンドを実行し、ファイルを編集できるエージェントなら頼めます（Claude Code、Codex、Gemini CLI、Cursor など）。先に AI 統合ガイドを読ませると、スムーズに進みます。"
      }
     },
     {
@@ -105,15 +106,39 @@
      "name": "Kompou が自動で決めるものは何ですか。",
      "acceptedAnswer": {
       "@type": "Answer",
-      "text": "ProductCode とコンポーネントの GUID は、Kompou が UpgradeCode・バージョン・キーパスの置き場所から UUID v5 で導きます。同じ定義からは毎回同じ値になり、置き場所が変わらないコンポーネントは版をまたいで同じ GUID です。PackageCode はビルドのたびに新しい乱数です。UpgradeCode は利用者が決め（kompou init が生成）、変えずに使い続けます。"
+      "text": "製品とファイルの ID です。同じ installer.ts からは毎回同じ値になるので、手で管理しなくても、新しい版が前の版をきちんと置き換えます。製品の系列を表す UpgradeCode だけは kompou init が作り、ずっと使い続けます。"
      }
     },
     {
      "@type": "Question",
-     "name": "Mac や Linux でも使えますか。",
+     "name": "macOS のインストーラーも作れますか。",
      "acceptedAnswer": {
       "@type": "Answer",
-      "text": "使えます。Kompou は macOS 11 以降と x64・Arm64 の Linux でも、同じ定義から同じパッケージをビルドします。ICE 検証とインストールの確認には Windows が必要です。"
+      "text": "作れます。.msi と同じ installer.ts から、.pkg とアンインストーラー、それらを入れた .dmg をビルドします。OS で違うフォルダーなどは target() で書き分けます。できたパッケージは macOS 13 以降で動きます。"
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "どの OS で使えますか。",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Windows、macOS 11 以降、Linux（x64・Arm64）で動きます。Windows がなくても .msi を、Mac がなくても .pkg と .dmg を作れます。.msi の ICE 検証には、Windows と Microsoft の Windows SDK を使います。"
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "作ったインストーラーの動作は保証されますか。",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "保証しません。Kompou と作ったインストーラーは、MIT ライセンスのもと無保証です。配布の前に、インストール・アップグレード・アンインストールを実機（.msi は Windows、.pkg と .dmg は Mac）で確かめてください。"
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "署名と公証は、Kompou だけでできますか。",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "できません。署名は配布する側で用意する署名ツール（jsign、signtool、rcodesign など）が、公証は Apple が行い、Kompou は順番と結果を確かめます。これらのツールは Kompou に含まれず、当社は動作を保証しません。"
      }
     },
     {
@@ -121,7 +146,7 @@
      "name": "ほかのツールで作った MSI を移せますか。",
      "acceptedAnswer": {
       "@type": "Answer",
-      "text": "移せます。kompou import がリリース済みのパッケージを定義とファイルに戻し、UpgradeCode・ProductCode・スコープ・コンポーネントの GUID とテーブルのキーを元のまま保ちます。ビルドし直したパッケージは元と同じ行になり、kompou diff に残る違いは Summary 情報や標準アクションの番号など、取り込みのメモに理由が出るものだけです。次の版では productCode を外してバージョンを上げます。"
+      "text": "移せます。kompou import が .msi を installer.ts に戻し、製品の ID もそのまま引き継ぎます。次の版から、Kompou で作った .msi がインストール済みの版を置き換えます。"
      }
     },
     {
@@ -129,7 +154,7 @@
      "name": "作れないものはありますか。",
      "acceptedAnswer": {
       "@type": "Answer",
-      "text": "あります。Kompou は、前提のソフトを入れる setup.exe（バンドル）、パッチ（.msp）、MSIX を作れません。Kompou は 1 つの製品に 1 つの .msi をビルドし、修正はメジャーアップグレードで届けます。"
+      "text": "あります。前提のソフトを入れる setup.exe（バンドル）、パッチ（.msp）、MSIX、Linux 向けのパッケージは作れません。修正は、新しい版で丸ごと置き換えて届けます。"
      }
     },
     {
@@ -137,7 +162,7 @@
      "name": "Microsoft の製品ですか。",
      "acceptedAnswer": {
       "@type": "Answer",
-      "text": "いいえ。Kompou は株式会社COCOTONE が開発する独立したオープンソースのプロジェクトで、Microsoft Corporation および Micro-Star International Co., Ltd. とは関係がありません。ここでの「MSI」は、Windows Installer のパッケージファイルの形式（.msi）だけを指します。"
+      "text": "いいえ。Kompou は株式会社COCOTONE の独立したオープンソースのプロジェクトで、Microsoft Corporation や Micro-Star International Co., Ltd. とは関係ありません。「MSI」は Windows Installer のパッケージ形式（.msi）だけを指します。"
      }
     }
    ]
@@ -145,19 +170,21 @@
  ]
 }</script>
 <script>/* インストールのコマンドの OS。最初の描画の前に決める */(function(){try{var u=navigator.userAgent||"",p=(navigator.userAgentData&&navigator.userAgentData.platform)||navigator.platform||u;document.documentElement.setAttribute("data-os",/mac|linux|x11/i.test(p)&&!/android|iphone|ipad/i.test(u)?"unix":"win")}catch(e){}})();</script>
+<script>/* 作るインストーラー（win: .msi、mac: .pkg・.dmg）。選んだことがあればそれ、なければこの OS に合わせる（data-target-auto）。最初の描画の前に決める */(function(){var d=document.documentElement,t=null;try{t=localStorage.getItem("kompou-target")}catch(e){}if(t!=="win"&&t!=="mac"){var u=navigator.userAgent||"",p=(navigator.userAgentData&&navigator.userAgentData.platform)||navigator.platform||u;t=/mac/i.test(p)&&!/iphone|ipad|android/i.test(u)?"mac":"win";d.setAttribute("data-target-auto","")}d.setAttribute("data-target",t)})();</script>
 <script>/* 対象：?for=dev|audio で切り替え（既定は dev） */(function(){var p=null;try{p=new URLSearchParams(location.search).get("for")}catch(e){}if(p==="dev"||p==="audio")document.documentElement.setAttribute("data-for",p);document.documentElement.classList.add("js")})();</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700&family=Noto+Sans+JP:wght@500;700;900&family=Orbitron:wght@500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700&family=Noto+Sans+JP:wght@500;700;900&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
 <style>
 /* COCOTONE のデザインルール（www.cocotone.jp から）
-   書体：和文 Noto Sans JP、英字の見出しは Inter、テックの差し色に Orbitron
+   書体：和文 Noto Sans JP、英字の見出しは Inter
    形：角丸なし、柔らかい影、細い罫線、白い円に線画のアイコン、字間は広め（0.05〜0.1em）
    コーポレートロゴ：ティール #096d7c のまま使う
 
    Kompou の VI（docs/images/logo/gen-logo.mjs から）
    色：ブルーの階調 #E8EEFD / #C9D6F7 / #5F84E6 / #4A74E4 / #3361D8 / #1A47B8（racing blue）/ #14398F、文字 #1B1B1B
    ロゴの文字は Inter SemiBold。2 つの o が梱包の箱を表すアクセント
+   番号やラベルの差し色は JetBrains Mono（Installer as Code の「コード」の書体。コーポレートの Orbitron とは分ける）
    → 製品の資料では、コーポレートのティールの役割を Kompou のブルーが受け持つ */
 :root{
   --bg:#ffffff; --band:#f3f5fb; --card:#ffffff; --gray:#eceff8;
@@ -169,7 +196,7 @@
   --shadow:0 10px 30px rgba(20,57,143,.07);
   --sans:"Noto Sans JP","Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic",system-ui,sans-serif;
   --serif:"Inter","Helvetica Neue","Arial",sans-serif;
-  --tech:"Orbitron","Eurostile","Arial",sans-serif;
+  --tech:"JetBrains Mono","Cascadia Mono",Consolas,"SFMono-Regular",Menlo,monospace;
   --mono:"Cascadia Mono","Cascadia Code",Consolas,"SFMono-Regular",Menlo,monospace;
 }
 *{box-sizing:border-box}
@@ -841,6 +868,8 @@ html{scroll-padding-top:84px}
 .lp-id{display:flex;align-items:flex-end;flex-wrap:wrap;gap:0 14px;margin:0;line-height:0}
 .lp-id svg{width:clamp(200px,22vw,272px);height:auto}
 .lp-id .yomi{line-height:1;font-size:clamp(17px,1.7vw,21px);font-weight:700;letter-spacing:.12em;color:var(--blue-deep);padding-bottom:.5em}
+.lp-tag{display:flex;align-items:center;gap:14px;margin:clamp(16px,1.8vw,22px) 0 0;font-family:var(--tech);font-weight:700;font-size:clamp(15px,1.6vw,19px);letter-spacing:.2em;color:var(--blue);line-height:1}
+.lp-tag::before{content:"";width:36px;height:2px;background:var(--blue)}
 .lp-hero .h1{margin:clamp(26px,3vw,40px) 0 0;font-size:clamp(28px,4.3vw,54px);line-height:1.42;letter-spacing:.04em;color:var(--blue);font-weight:700;font-feature-settings:"palt"}
 .lp-hero .h1 span{display:inline-block}
 @media (max-width:640px){.lp-hero .h1{font-size:clamp(18px,5.5vw,30px);line-height:1.5}}
@@ -934,7 +963,18 @@ html[data-os="win"] .cmdbox[data-os="win"],html[data-os="unix"] .cmdbox[data-os=
 .cascade img{display:block;width:100%;height:auto;grid-row:1}
 .cascade .d1{grid-column:1/9;box-shadow:var(--shadow)}
 .cascade .d2{grid-column:3/11;margin-top:24%;box-shadow:0 20px 44px rgba(20,57,143,.2)}
-.cascade .cap{grid-column:1/-1;grid-row:2;margin-top:14px;font-size:12.5px;color:var(--faint);letter-spacing:.06em}
+.cascade.shots img{box-shadow:none}
+.cascade.shots .d1{grid-column:1/9}
+.cascade.shots .d2{grid-column:2/11;margin-top:40%;-webkit-mask-image:linear-gradient(90deg,#000 78%,transparent),linear-gradient(180deg,#000 70%,transparent);-webkit-mask-composite:source-in;mask-image:linear-gradient(90deg,#000 78%,transparent),linear-gradient(180deg,#000 70%,transparent);mask-composite:intersect}
+
+/* one definition: .msi, .pkg and .dmg (#both) */
+.tg-pair{align-items:stretch}
+.tg-run{display:flex;flex-direction:column;min-width:0}
+.tg-run .aw-log{flex:1}
+.tg-run .aw-log .o{word-break:normal;overflow-wrap:anywhere}
+.codepair .code .h{display:inline-block;min-width:100%}
+.tg-run .aw-log .c{margin-top:12px}
+.tg-run .aw-log .c:first-child{margin-top:0}
 
 /* 03 cases */
 .cc{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px}
@@ -956,6 +996,9 @@ html[data-os="win"] .cmdbox[data-os="win"],html[data-os="unix"] .cmdbox[data-os=
 .pts{list-style:none;margin:14px 0 0;padding:0}
 .pts li{padding:11px 0;border-bottom:1px solid var(--line);font-size:13px;color:var(--faint)}
 .pts b{display:block;font-size:14.5px;color:var(--text)}
+.pts sup{font-size:.7em;margin-left:.15em;color:var(--blue-soft)}
+.cc-card .fn{margin:14px 0 0;font-size:12px;line-height:1.8;color:var(--faint)}
+.cc-card .fn a{color:inherit;text-underline-offset:3px}
 .cc-card .more{margin-top:auto;padding-top:22px;align-self:flex-start;font-size:14px;font-weight:700;letter-spacing:.1em;color:var(--blue);text-decoration:none}
 .cc-card .more:hover{text-decoration:underline;text-underline-offset:6px}
 
@@ -1005,7 +1048,7 @@ html[data-os="win"] .cta .get .os button[data-os="win"],html[data-os="unix"] .ct
 .run-t[aria-expanded="true"] code{color:#fff}
 .run-t[aria-expanded="true"]::after{opacity:.9}
 .run-t:focus-visible{outline:2px solid var(--blue);outline-offset:-3px}
-.run-p{grid-column:1 / -1;grid-row:4;min-width:0;margin:0;background:var(--blue-deep);color:var(--on-deep-sub)}
+.run-p{grid-column:1 / -1;grid-row:var(--r4,4);min-width:0;margin:0;background:var(--blue-deep);color:var(--on-deep-sub)}
 .run-p[hidden]{display:none}
 .run-p .aw-bar{border-top:1px solid var(--deep-line)}
 .rlog{margin:0;padding:18px 24px 20px;font-family:var(--mono);font-size:12.5px;line-height:1.75;letter-spacing:0;white-space:pre;overflow-x:auto;color:var(--on-deep-accent)}
@@ -1017,7 +1060,7 @@ html[data-os="win"] .cta .get .os button[data-os="win"],html[data-os="unix"] .ct
 .rlog .rk{color:#fff;font-weight:600}
 .run-p figcaption{padding:14px 24px 18px;border-top:1px solid var(--deep-line);font-size:13.5px;line-height:1.85;color:var(--on-deep)}
 .runs-note{margin:16px 0 0;font-size:12.5px;color:var(--sub)}
-@media (max-width:900px){.runs{grid-template-columns:repeat(2,minmax(0,1fr))}.run-p{grid-row:7}}
+@media (max-width:900px){.runs{grid-template-columns:repeat(2,minmax(0,1fr))}.run-p{grid-row:var(--r2,7)}}
 @media (max-width:640px){
   .runs{grid-template-columns:minmax(0,1fr)}
   .run-t,.run-p{grid-column:1;grid-row:auto}
@@ -1040,11 +1083,73 @@ html:lang(zh-Hans){--sans:"Noto Sans SC","PingFang SC","Hiragino Sans GB","Micro
 html:lang(en) body,html:lang(zh-Hans) body{font-feature-settings:normal}
 html:lang(en) body{letter-spacing:0;line-height:1.7}
 html:lang(zh-Hans) body{letter-spacing:.02em;line-height:1.85}
-html:lang(en) :is(h1,h2,h3,p,li,dt,dd,summary,small,figcaption,.st-label,.ask-text,.lp-hero .h1,.lp-id .yomi,.cascade .cap,.cc-card .more,.decide dt,.copy,.get .os button,.replay,.top nav){letter-spacing:0;font-feature-settings:normal}
-html:lang(zh-Hans) :is(h1,h2,h3,p,li,dt,dd,summary,small,figcaption,.st-label,.ask-text,.lp-hero .h1,.lp-id .yomi,.cascade .cap,.cc-card .more,.decide dt,.copy,.get .os button,.replay,.top nav){letter-spacing:.02em;font-feature-settings:normal}
+html:lang(en) :is(h1,h2,h3,p,li,dt,dd,summary,small,figcaption,.st-label,.ask-text,.lp-hero .h1,.lp-id .yomi,.cc-card .more,.decide dt,.copy,.get .os button,.replay,.top nav,.pick .d,.pitch-nav button){letter-spacing:0;font-feature-settings:normal}
+html:lang(zh-Hans) :is(h1,h2,h3,p,li,dt,dd,summary,small,figcaption,.st-label,.ask-text,.lp-hero .h1,.lp-id .yomi,.cc-card .more,.decide dt,.copy,.get .os button,.replay,.top nav,.pick .d,.pitch-nav button){letter-spacing:.02em;font-feature-settings:normal}
 html:lang(en) .lp-hero .h1{line-height:1.2;letter-spacing:-.01em}
 html:lang(en) .lp-hero .h1 span{display:inline}
 html:lang(en) .lp-id .yomi{font-weight:500}
+html:lang(ja) .pick-opts .d{word-break:keep-all}
+html:lang(en) .lp-hero p.lp-tag,html:lang(zh-Hans) .lp-hero p.lp-tag{letter-spacing:.2em}
+
+/* ===================== what the visitor builds: Windows (.msi) or macOS (.pkg, .dmg) =====================
+   html[data-target] is set before the first paint (layout.html), from a choice or from the OS. Without
+   JavaScript both are shown. */
+html.js[data-target="win"] [data-t="mac"],html.js[data-target="mac"] [data-t="win"]{display:none!important}
+
+/* hero: the pitch rotates between the two; the fixed part stays */
+.js .rot{display:inline-grid!important;vertical-align:top}
+.js .rot>[data-rot]{grid-area:1/1;transition:opacity .6s ease .2s,transform .6s cubic-bezier(.2,.7,.2,1) .2s,visibility 0s linear 0s}
+.js .rot-lead{display:grid!important;max-width:46em}
+.js .rot-lead>.lead{margin-top:clamp(20px,2.2vw,28px)}
+html.js[data-target="win"] .pitch:not([data-show]) [data-rot="mac"],
+html.js[data-target="mac"] .pitch:not([data-show]) [data-rot="win"],
+.js .pitch[data-show="win"] [data-rot="mac"],.js .pitch[data-show="mac"] [data-rot="win"]{visibility:hidden;opacity:0;transform:translateY(.45em);transition:opacity .35s ease,transform .35s ease,visibility 0s linear .35s}
+html:lang(en) .lp-hero .h1 .rot>span{display:inline}
+.pitch-nav{display:none}
+.js .pitch-nav{display:flex;gap:10px;margin-top:22px}
+.pitch-nav button{position:relative;overflow:hidden;font:inherit;display:inline-flex;align-items:baseline;gap:8px;padding:7px 14px 9px;background:transparent;border:1px solid var(--line);color:var(--faint);cursor:pointer;font-size:12.5px;letter-spacing:.06em;transition:color .25s,border-color .25s,background .25s}
+.pitch-nav button b{font-family:var(--tech);font-weight:600;font-size:11.5px;letter-spacing:.16em;text-transform:uppercase}
+.pitch-nav button span{font-family:var(--mono);font-size:12.5px;letter-spacing:0}
+.pitch-nav button:hover{color:var(--blue);border-color:var(--blue-soft)}
+.pitch-nav button[aria-current="true"]{color:var(--blue);border-color:var(--blue);background:#fff}
+.pitch-nav i{position:absolute;left:0;bottom:0;height:2px;width:0;background:var(--blue)}
+.pitch-nav button[aria-current="true"] i{width:100%}
+.pitch-nav.run button[aria-current="true"] i{width:0;animation:pitch-fill 6s linear forwards}
+/* 止めている間（ボタンに触れている、ページが見えていない）は下線も止める。時間は lp.js の PITCH_MS と同じ */
+.pitch-nav.run.paused i{animation-play-state:paused}
+@keyframes pitch-fill{to{width:100%}}
+.pitch-nav button:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+@media (prefers-reduced-motion: reduce){.js .rot>[data-rot]{transition:none!important}}
+
+/* the explicit choice, right below the hero */
+.pick{padding:44px 0 48px;border-bottom:1px solid var(--line)}
+.pick-q{margin:0;font-size:clamp(19px,2vw,23px);font-weight:700;color:var(--blue);letter-spacing:.08em}
+.pick-opts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:18px}
+@media (max-width:640px){.pick-opts{grid-template-columns:1fr;gap:10px}}
+.pick-opts button{font:inherit;text-align:left;cursor:pointer;display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto auto;column-gap:18px;align-items:center;padding:18px 22px;background:var(--card);border:1px solid var(--edge);box-shadow:var(--shadow);color:var(--sub);position:relative;transition:border-color .25s,box-shadow .25s,background .25s,color .25s}
+.pick-opts button::after{content:"";position:absolute;right:18px;top:50%;width:18px;height:18px;margin-top:-9px;border:1.5px solid var(--line);border-radius:50%;background:#fff;transition:border-color .25s,box-shadow .25s}
+.pick-opts button:hover{border-color:var(--blue-soft)}
+.pick-opts button[aria-pressed="true"]{border-color:var(--blue);box-shadow:0 0 0 1px var(--blue),0 16px 40px rgba(20,57,143,.14)}
+.pick-opts button[aria-pressed="true"]::after{border-color:var(--blue);box-shadow:inset 0 0 0 4px #fff;background:var(--blue)}
+.pick-opts .os{grid-column:2;font-family:var(--tech);font-weight:600;font-size:11.5px;letter-spacing:.18em;text-transform:uppercase;color:var(--blue-soft);line-height:1.5}
+.pick-opts b{grid-row:1/3;font-family:var(--tech);font-weight:700;font-size:clamp(24px,2.6vw,32px);letter-spacing:.02em;color:var(--blue);line-height:1}
+.pick-opts .d{grid-column:2;padding-right:28px;font-size:13.5px;line-height:1.7;letter-spacing:.04em}
+.pick-opts button:focus-visible{outline:2px solid var(--blue);outline-offset:3px}
+/* 自動で選んだときだけ、選ばれたカードの角に「お使いの OS」。説明の文の代わり */
+.pick-opts .mine{display:none;position:absolute;top:-10px;right:14px;padding:2px 9px;background:var(--blue);color:#fff;font-size:11px;font-weight:700;letter-spacing:.08em;line-height:1.6}
+html[data-target-auto][data-target="win"] .pick-opts [data-pick="win"] .mine,html[data-target-auto][data-target="mac"] .pick-opts [data-pick="mac"] .mine{display:block}
+html:not(.js) .pick,html:not(.js) .tgt-bar{display:none}
+
+/* the switch in the sticky header, once the visitor has passed the choice */
+.top .tgt-bar{position:absolute;left:0;right:0;top:100%;border-bottom:1px solid var(--line);background:rgba(243,245,251,.94);-webkit-backdrop-filter:saturate(1.4) blur(10px);backdrop-filter:saturate(1.4) blur(10px);transform:translateY(-8px);opacity:0;visibility:hidden;transition:opacity .3s,transform .3s,visibility 0s linear .3s}
+.top .tgt-bar .wrap{padding-top:8px;padding-bottom:8px;gap:14px}
+.tgt-bar .seg button{padding:5px 16px;font-size:12.5px}
+html.deep .top .tgt-bar{opacity:1;transform:none;visibility:visible;transition:opacity .3s,transform .3s}
+html.deep{scroll-padding-top:136px}
+@media (max-width:640px){html.deep{scroll-padding-top:124px}}
+@media (prefers-reduced-motion: reduce){.top .tgt-bar{transition:none}}
+
+/* the disk image a .dmg build writes (a drawing, not a screenshot) */
 </style>
 </head>
 <body class="lp">
@@ -1092,6 +1197,14 @@ html:lang(en) .lp-id .yomi{font-weight:500}
     </nav>
     <nav class="langs" aria-label="言語"><a href="./" hreflang="ja" lang="ja" aria-current="page">日本語</a><a href="en/" hreflang="en" lang="en">English</a><a href="zh/" hreflang="zh-Hans" lang="zh-Hans">简体中文</a></nav>
   </div>
+  <div class="aud tgt-bar" aria-hidden="true">
+    <div class="wrap">
+      <span class="aud-label">作るインストーラー</span>
+      <div class="seg" role="group" aria-label="作るインストーラー">
+        <button type="button" data-pick="win" aria-pressed="false" tabindex="-1"><span class="long">Windows（.msi）</span><span class="short">Windows</span></button><button type="button" data-pick="mac" aria-pressed="false" tabindex="-1"><span class="long">macOS（.pkg/.dmg）</span><span class="short">macOS</span></button>
+      </div>
+    </div>
+  </div>
 </header>
 
 <main>
@@ -1105,8 +1218,15 @@ html:lang(en) .lp-id .yomi{font-weight:500}
   <div class="wrap">
     <div class="lp-head">
       <h1 class="lp-id"><svg viewBox="0 0 580.8 125.3" role="img" aria-label="Kompou"><use href="#kompou-logo"/></svg><span class="yomi">（梱包）</span></h1>
-      <p class="h1"><span>コーディングエージェントが、</span><span>ICE 検証まで通せる MSI ビルダー</span></p>
-      <p class="lead">Kompou は、TypeScript・JavaScript・JSON の定義から .msi をビルドするコマンドです。エージェント向けに llms.txt と厳密な型定義（msi.d.ts）を用意しています。Kompou のエラーには、コード、定義内の場所、修正提案が含まれます。ライセンスは MIT です。</p>
+      <p class="lp-tag">Installer as Code</p>
+      <div class="pitch" data-pitch>
+        <p class="h1"><span>コーディングエージェントが、</span><span class="rot"><span data-rot="win">ICE 検証まで通せる MSI ビルダー</span><span data-rot="mac">公証まで進める PKG・DMG ビルダー</span></span></p>
+        <div class="rot rot-lead"><p class="lead" data-rot="win">インストーラーを TypeScript で書き、Windows Installer（.msi）にビルドするコマンドです。エラーにはコード、場所、修正提案が付くので、エージェントが自分で直せます。Windows がなくても作れます。</p><p class="lead" data-rot="mac">インストーラーを TypeScript で書き、macOS のインストーラーパッケージ（.pkg）とディスクイメージ（.dmg）にビルドするコマンドです。署名と Apple の公証も、ビルドの流れで進めます。Mac がなくても作れます。</p></div>
+      </div>
+      <div class="pitch-nav" aria-label="作るインストーラー">
+        <button type="button" data-pitch-to="win"><b>Windows</b><span>.msi</span><i aria-hidden="true"></i></button>
+        <button type="button" data-pitch-to="mac"><b>macOS</b><span>.pkg/.dmg</span><i aria-hidden="true"></i></button>
+      </div>
     </div>
 
     <ol class="lp-steps">
@@ -1123,21 +1243,29 @@ html:lang(en) .lp-id .yomi{font-weight:500}
       </li>
       <li class="st-ask">
         <div class="st-label"><b>02</b>エージェントに渡す</div>
+        <div data-t="win">
         <div class="ask">
           <p class="ask-text" data-copy-src>Kompou で、bin/MyTool.exe をインストールする MSI を作って。cocotone.github.io/kompou/ai-integration.md を読んでから書いて、kompou build が通るまで直して。</p>
           <button type="button" class="copy" data-copy aria-label="頼み方をコピー"><svg aria-hidden="true"><use href="#i-copy"/></svg><span>コピー</span></button>
         </div>
+        </div>
+        <div data-t="mac">
+        <div class="ask">
+          <p class="ask-text" data-copy-src>Kompou で、bin/MyApp.app を /Applications に入れる .pkg と .dmg を作って。cocotone.github.io/kompou/ai-integration.md を読んでから書いて、kompou build が通るまで直して。</p>
+          <button type="button" class="copy" data-copy aria-label="頼み方をコピー"><svg aria-hidden="true"><use href="#i-copy"/></svg><span>コピー</span></button>
+        </div>
+        </div>
       </li>
       <li class="st-done">
-        <div class="st-label"><b>03</b>実行例<small>Windows</small></div>
-        <figure class="agentwin" data-agent aria-label="AI エージェントが Kompou で MSI を作る流れの例">
+        <div class="st-label"><b>03</b>実行例<small data-t="win">Windows</small><small data-t="mac">macOS</small></div>
+        <figure class="agentwin" data-agent data-t="win" aria-label="AI エージェントが Kompou で MSI を作る流れの例">
           <div class="aw-bar"><span>agent ─ my-tool</span><button type="button" class="replay" data-replay hidden>もう一度</button></div>
           <div class="aw-log">
             <p class="u" data-type>bin/MyTool.exe を入れる MSI を作って。ai-integration.md を読んでから書いて、kompou build が通るまで直して。</p>
             <p class="a">ai-integration.md を読みました。ひな形を作ります。</p>
             <p class="c" data-type>kompou init installer</p>
             <p class="o">create installer\installer.ts<br>create installer\msi.d.ts ...</p>
-            <p class="a">MyTool.exe と設定ファイルを定義に書き、ビルドします。</p>
+            <p class="a">MyTool.exe と設定ファイルを installer.ts に書き、ビルドします。</p>
             <p class="c" data-type>kompou build installer\installer.ts --validate --json-diagnostics</p>
             <p class="o err">{"severity":"error","code":"KOMPOU1037","where":"definition.components.App","message":"component 'App' has 2 files but no key path","fix":"Mark exactly one file with `keyPath: true` ..."}</p>
             <p class="a">fix の推奨に沿って、ファイルごとにコンポーネントを分けます。</p>
@@ -1146,40 +1274,78 @@ html:lang(en) .lp-id .yomi{font-weight:500}
             <p class="done">✓ installer\installer.msi ができました</p>
           </div>
         </figure>
+        <figure class="agentwin" data-agent data-t="mac" aria-label="AI エージェントが Kompou で .pkg と .dmg を作る流れの例">
+          <div class="aw-bar"><span>agent ─ my-app</span><button type="button" class="replay" data-replay hidden>もう一度</button></div>
+          <div class="aw-log">
+            <p class="u" data-type>bin/MyApp.app を入れる .pkg と .dmg を作って。ai-integration.md を読んでから書いて、kompou build が通るまで直して。</p>
+            <p class="a">ai-integration.md を読みました。ひな形を作ります。</p>
+            <p class="c" data-type>kompou init installer</p>
+            <p class="o">create installer/installer.ts<br>create installer/msi.d.ts ...</p>
+            <p class="a">MyApp.app を /Applications に入れるよう installer.ts を書き、.dmg をビルドします。</p>
+            <p class="c" data-type>kompou build installer/installer.ts --target dmg --json-diagnostics</p>
+            <p class="o err">{"severity":"error","code":"KOMPOU1700","where":"macos.pkg.identifier","message":"a .dmg needs macos.pkg.identifier","fix":"Add macos: { pkg: { identifier: \"com.example.product\" } } ..."}</p>
+            <p class="a">fix に沿って、パッケージの identifier を加えます。</p>
+            <p class="c" data-type>kompou build installer/installer.ts --target dmg</p>
+            <p class="o">checked the definition for a .dmg (2 components, 2 files)<br>built My App.pkg (1 packages, 2 files)<br>built Uninstall My App.pkg (the uninstaller)<br>built installer.dmg (the volume "My App" with <b>My App.pkg and Uninstall My App.pkg</b>)</p>
+            <p class="done">✓ installer/installer.dmg ができました</p>
+          </div>
+        </figure>
+
       </li>
     </ol>
   </div>
 </div>
+
+<!-- ============ PICK: which installer ============ -->
+<section id="pick" class="band pick">
+  <div class="wrap">
+    <p class="pick-q">どちらのインストーラーを作りますか？</p>
+    <div class="pick-opts" role="group" aria-label="どちらのインストーラーを作りますか？">
+      <button type="button" data-pick="win" aria-pressed="false"><span class="mine">お使いの OS</span><span class="os">Windows</span><b>.msi</b><span class="d">Windows Installer パッケージ</span></button>
+      <button type="button" data-pick="mac" aria-pressed="false"><span class="mine">お使いの OS</span><span class="os">macOS</span><b>.pkg/.dmg</b><span class="d">インストーラーパッケージと<wbr>ディスクイメージ</span></button>
+    </div>
+  </div>
+</section>
 
 <!-- ============ AI ============ -->
 <section id="agents">
   <div class="wrap">
     <div class="head2">
       <div class="num"><b>01</b>For AI Agents</div>
+      <p>エージェントは、ガイドを読んで installer.ts を書き、エラーを直して確かめるところまで、ひと続きで進めます。</p>
     </div>
     <div class="why grid">
       <div class="w">
         <h3>読む</h3>
-        <p>エージェントは、llms.txt と AI 統合ガイドで、Kompou で何ができ、定義をどう書くかを読みます。型定義は厳密で、知らないキーはビルドのエラーになります。</p>
+        <p>llms.txt と AI 統合ガイドから、エージェントが installer.ts の書き方を学びます。厳密な型が、書き間違いをビルドの時点で見つけます。</p>
 <pre class="mini"><span class="c"># Kompou</span>
-<span class="c">&gt; Kompou builds Windows Installer (.msi)</span>
-<span class="c">&gt; packages from a TypeScript definition.</span></pre>
+<span class="c">&gt; Kompou is Installer as Code:</span>
+<span class="c">&gt; the installer is a TypeScript</span>
+<span class="c">&gt; definition (installer.ts) …</span></pre>
         <div class="links"><a href="llms.txt">llms.txt</a><a href="ai-integration.md">ai-integration.md</a><a href="https://github.com/cocotone/kompou/blob/main/types/msi.d.ts">msi.d.ts</a></div>
       </div>
       <div class="w">
         <h3>直す</h3>
-        <p>Kompou は、診断を 1 行 1 件の JSON（code・where・message・fix）で出します。エージェントは fix に沿って定義を直します。</p>
+        <p>エラーには、場所と直し方が付きます。エージェントはそれに沿って、自分で直します。</p>
 <pre class="mini">{"code":<span class="s">"KOMPOU0102"</span>,
  "message":<span class="s">"unknown key 'componets'"</span>,
  "fix":<span class="s">"Did you mean 'components'?"</span>}</pre>
         <div class="links"><span>--json-diagnostics</span></div>
       </div>
-      <div class="w">
+      <div class="w" data-t="win">
         <h3>確かめる</h3>
-        <p>エージェントは、ICE 検証、全テーブルの JSON、インストールせずに書き出すレポート（kompou-inspect/1）で、できたパッケージを確かめます。</p>
+        <p>ICE 検証と中身のレポートで、できたパッケージを確かめます。どちらもインストールせずに行えます。</p>
 <pre class="mini">built installer.msi (2 components, 2 files)
 ICE validation: <b>0 error(s), 0 warning(s)</b></pre>
-        <div class="links"><span>--validate</span><span>--dump-tables</span><span>kompou inspect</span></div>
+        <div class="links"><span>--validate</span><span>kompou inspect</span></div>
+      </div>
+      <div class="w" data-t="mac">
+        <h3>確かめる</h3>
+        <p>ビルドの前に中身をチェックし、署名と公証まで進めます。できた .pkg は、macOS の標準コマンドで確かめられます。</p>
+<pre class="mini">checked the definition for a .pkg (3 components, 3 files)
+built installer.pkg (<b>4 packages, 3 files</b>)
+built Uninstall installer.pkg (the uninstaller)</pre>
+        <div class="links"><span>--signing --dry-run</span><span>pkgutil --check-signature</span><span>spctl</span></div>
       </div>
     </div>
   </div>
@@ -1189,9 +1355,11 @@ ICE validation: <b>0 error(s), 0 warning(s)</b></pre>
 <section id="code" class="band">
   <div class="wrap">
     <div class="head2">
-      <div class="num"><b>02</b>Definition</div>
-      <p>定義のキーは、対応する MSI のテーブルに書き出されます。<code>ui</code> を 1 行書くと、Kompou は英語か日本語のウィザード一式を付けます。</p>
+      <div class="num"><b>02</b>Installer as Code</div>
+      <p data-t="win">どのファイルをどのフォルダーに入れ、インストールする人がどれを選べるかを installer.ts に書けば、.msi ができあがります。JavaScript や JSON でも書けます。</p>
+      <p data-t="mac">どのファイルをどのフォルダーに入れ、インストールする人が「カスタマイズ」でどれを選べるかを installer.ts に書けば、.pkg ができあがります。JavaScript や JSON でも書けます。</p>
     </div>
+    <div data-t="win">
     <div class="codepair">
       <div class="file">
         <div class="fname">installer.ts</div>
@@ -1229,31 +1397,95 @@ ICE validation: <b>0 error(s), 0 warning(s)</b></pre>
       <div class="cascade" aria-label="ui: { dialogs: &quot;setupType&quot; } で付くダイアログの例">
         <img class="d1" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI0OTUiIGhlaWdodD0iMzkxIiB2aWV3Qm94PSIwIDAgNDk1IDM5MSIgZm9udC1mYW1pbHk9IidNUyBVSSBHb3RoaWMnLCAnWXUgR290aGljIFVJJywgJ01laXJ5byBVSScsICdIaXJhZ2lubyBTYW5zJywgJ05vdG8gU2FucyBKUCcsIFRhaG9tYSwgJ1NlZ29lIFVJJywgVmVyZGFuYSwgc2Fucy1zZXJpZiI+CjxzdHlsZT50ZXh0e3doaXRlLXNwYWNlOnByZTtmb250LWZlYXR1cmUtc2V0dGluZ3M6InBhbHQifTwvc3R5bGU+Cjx0aXRsZT5XZWxjb21lRGxnIC0gS29tcG91IFVJIOOCt+ODp+ODvOOCseODvOOCuSDjgrvjg4Pjg4jjgqLjg4Pjg5c8L3RpdGxlPgo8ZGVmcz48bGluZWFyR3JhZGllbnQgaWQ9InBiIiB4MT0iMCIgeTE9IjAiIHgyPSIwIiB5Mj0iMSI+PHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjM2VjOTRhIi8+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjMDZiMDI1Ii8+PC9saW5lYXJHcmFkaWVudD48L2RlZnM+CjxyZWN0IHg9IjAuNSIgeT0iMC41IiB3aWR0aD0iNDk0IiBoZWlnaHQ9IjM5MCIgZmlsbD0iI2YwZjBmMCIgc3Ryb2tlPSIjN2E3YTdhIi8+CjxyZWN0IHg9IjEiIHk9IjEiIHdpZHRoPSI0OTMiIGhlaWdodD0iMjkiIGZpbGw9IiNmZmZmZmYiLz4KPHRleHQgeD0iMTAiIHk9IjIwIiBmb250LXNpemU9IjEyIiBmaWxsPSIjMDAwIiBmb250LWZhbWlseT0iU2Vnb2UgVUksIHNhbnMtc2VyaWYiPktvbXBvdSBVSSDjgrfjg6fjg7zjgrHjg7zjgrkg44K744OD44OI44Ki44OD44OXPC90ZXh0Pgo8cGF0aCBkPSJNNDcwIDEwIGwxMCAxMCBNNDgwIDEwIGwtMTAgMTAiIHN0cm9rZT0iIzMzMyIgc3Ryb2tlLXdpZHRoPSIxIi8+CjxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKDEgMCkiPgo8aW1hZ2UgeD0iMCIgeT0iMzAiIHdpZHRoPSI0OTMiIGhlaWdodD0iMzEyIiBwcmVzZXJ2ZUFzcGVjdFJhdGlvPSJub25lIiBocmVmPSJkYXRhOmltYWdlL3BuZztiYXNlNjQsaVZCT1J3MEtHZ29BQUFBTlNVaEVVZ0FBQWUwQUFBRTRDQUlBQUFENUpUd3dBQUFBQVhOU1IwSUFyczRjNlFBQUFBUm5RVTFCQUFDeGp3djhZUVVBQUFBSmNFaFpjd0FBQ3hNQUFBc1RBUUNhbkJnQUFCWW9TVVJCVkhoZTdkMVpqeDdaWGNmeE91ZlUvdFN6OU9iZHMzcEdaRUdqQ2JsQWs0U1JDRUV3UUFTS2Nna1NFUklLbXhLSkc5NERGN3dFeERXWEtOd0ZjWk5NVUJBU0dTSWlUVEk0Y1k4OTduYTcxMmVyall0MmV1eFR0cWVmcDZ1ZXFqcjEvZWgzOGZoVXQ1L3Vhdm5meC84NnAwb01QLzJPQlhPOS9tZmZPbnY5SDkvK3loUEhBQmhCNmdNQWdGYVJsaVdJMFFGZ09Lbi9xeWVHQllEcDZLc0FRTHZSVnpFK0FBekhmQndBMmswVzUyL0UxQUF3RXRjNVRROEEwOUVmNzFRQUdJaitlTE1JWlN2UHQzdVJNeGk2b3pWM2JjTmIzL1RXdDd6MVRYZHR3eDJ0T1lPaDNZdVU1d3RsNjU4TW9KUEU2TE4vb0k5aFZZU3lsZThyejVldUoxMVB1cTRRQzh5YTh6elA1dk5zUHN2bXMzUTJUYWZUUEUyMGozbjlHMzl6OXZvSDMvNnRKNDRCTUlJWWZmYXIraGlxSkpTMHc1NEtlbllRU3RmVEQxOU1OcDhsazNFNk9VbkdKM21hV1piMStqZisrdXdvZFJ3d2toajlLblY4RllTeW5haHY5L3AyMk5PUFZTTVpueVFuUnk5OTdZOHRLejhkK2NHM3FPT0FnZWlQVjg2SkJ1SFZHLzJYWC9PM3JxeXNpRnVXWlljOWYrdUs5RHpwT0VJcS9UQUFVN0JlcGFvSVpYdnJXLzJYYmdWWHI5dFJ2M0I4VmJFc1N5cmhPS1gzY0FBMEJQUHg4a25IOGJjdTkxOSt6ZHZZRkk2akg2N0xJbGRRQWJRSWRieE1RdG4rMXVYb3BWdnVhTjBTeGJseExRRmdPUFp6bGhadmZhUC84cXZ1YUYwL3h3QlFKZnJqSmNRTys5SE5WN3lOUzViZy96Y0FWbzI2Y3lGQ2lHRHJTbmp0aHZTNGlnaWdIdHp2Y1BrNFlSUzk4SW96SE9rbkZRQldpTDdLa3ZIV3Q4THJOMDkzMGpmYVkxODBBQ054blhQaENDV0RxOWU5alUzOVhBSkFIZWlQTDBaNmZuampSU2ZxNndjQW9DYjBWUmFJSFVhOTZ5OG9Oa1lDYUJMbTQrZmw5QWZodFp0Q3FtSjliMDhBR0lnNmZpN09ZQlJjdnFhUEFrQURVTWMvbVRNY0JaZXU2S01BMEF6U0VvSThKODVnR0d4UnhBRTBGL1B4NTdIREtMaDhWVzh5dHlzQVRFY2RmeWJsK2NHVmE0VzYyTG9BTUJ6ckRwOGVJVlZ3K2FxUS9KNEQwSFRVcWFjTExsL2xBVG9BV2tFV0x1d1J5MXZmdEh1UmZxb0FvSkhvcStoUlllU3RiK2puQ1FDYWlyN0trNFR3Tnk4VmkzdWJBOEJ3MVBFbitKdVhwT3ZxbGRDWUFEQVJkZnhqZGkvaW9SQUFXb2Y5bkIvSFcrZVc0Z0RhaC9uNEkrNW9uV2RzQW1najZyaGxXWlpRdHJlK29jL1BqWWorclFJd0R1c09oV1VKYjIxZENINmxBV2dsaXBjbEhjY2RydW1qQU5BU1BHZlpjb2RyeFVGekFzQjBYZStyQ0dXN3cxRngzS0FBTUZ6WCt5cnVZR1FKaWgyQUZ1dDZIWGNHUTMwSUFGcEZGbGVxZFNkTzFKZTJyWjhTQUdpVlRsL25kUG9EL1h3QVFOdDB0NjhpbEcySGtWN2FEUThBQTNXM2p0dTlTSzl5UmdhQTZicTc3cEFuL2dBd1EwZm40MEpLT3d6MVVRQm9vWTVlNTFSaFR6OFRBTkJPSGUycjJFRllIRFEwQUF6WDBiNktDZ0o5Q0FEYXFZdDFYQ2dsSFZjZkJZQjI2bUpmUlhtK2Zob0FvTFc2ZUoxVGVYNXgwTmdBTUYwWCt5clNkWXYzV2pFMStqY1B3RGl5T0lFelB0S2xPUTdBSEYzc2ozT1JFNEJKT3RkWEViWVNQRGdDZ0VFNmQ1MVRLRWNmTWp3QUROZTV2b3EwbFg0T0FLRE51dGRYa2FwUTI0ME9BTk4xcm81Ymt2azRBS04wcnE4aUpITlVBRWJwM0hWT1MraC9OajBBRE5lNXZncGJIQUVZcG5OMUhBQU0wN24rZUc3bCtqa0FnRGJyM253OHl3dTF2VE1CWUtMT1hlZk04MHdmNmxBQUdFZ1c3M1JxZHZJMDA4OEJBTFJaNS9vcWVaYnFRd0RRWnQycjR3bDFISUJSdXJkZUpVMnRQQytPbXhzQWh1dmNmTnl5ckN5TzlTRUFhSzNPclZleGhKWEZjV0hNMkFBd1hqZm40M085MmhrY0FLYnJYSC9jc2tRMm4rdW5BUUJhcTR2ejhYUTJLeFozY3dQQWNGMnM0M21hWmpGVGNnQ0drSVVOajUxSU9wM3Fad0lBMnFtTDgzSExzdExwUkI4Q2dIYnFhQjFQSnRSeEFJYm8zSDJ5VG1ObGVUcWRGSVpOREFEVGRYUStibGxXTWg3clF3RFFRbDNjejNtYVpIeWlud3dBYUtFdTdnTTZUWjVtVE1rQkdLQzdmUlhMc3BLVFkzMElBTnFtNDNYOEpFL1Q0bFRkckFBd1hLZnJ1R1ZaOGRHUlBnUUFyZExSL1p4bmVWVEhpN05ZWXdMQWRGMmZqK2RaR2g4ZDZxTUEwQjVkcitPV1pjV0hoNFZKcktrQllLRHVyanM4UzVZazhlR0JmbUlBb0NXWWoxdVdaYzBQRHF3ODF3dThFUUZndk83dTUzdzhlWmJPOS9mMWN3TUFiVUJmNVZIbWh3Y3BENWNBMEVKU3IyZE5qVktpTjNCSFc4SG10ZDdXOVdqeldtKzBGZlFHcmxLaStNSExaZjd3WVhGaFl1c0R3SFRpOG05OFV4OXJFdHRWdzAwL1d2T0N5TldQL2RMa2VINzhjSGF3TzAzbXFYNXNRZDdHaHRNZjZLTnRkdW10TDUyOS90NmYvL29UeHdBWW9iblhPUjNmdnZMSzhOYWJXMXMzKzg4cDRwWmxCWkc3ZGJOLzY4MnRLNjhNSGQvV0R5OWk5dkJoRnNmNktBQTBXRVAzYzI1Y2kxNTlZM08wRmVoZjczT050b0pYMzlqY3VCWVYvOEx6SnM5bmUzdjYzd3NBRGRhNCtiaFU0c1pybzYyYmtYN2czTFp1UmpkZUcwbTFaR3M0blU1WXV3S2dSWnBWeHgxWHZmaXA5V2pOMHc4c0tGcnpYdnpVdXVNcS9jRDV6QS8yay9HNGNCMjBwUUZndUFhdE81Ukszbmg5NUlWTzhkQVM4VUxueHVzanFaYjhCbWNQSHRBb0I5QUtEWnFQWDN0MTZJV09Qbm9CWHVoY2UzV29qNTVQbm1YVDNaMDh6L1VEQU5Bd1RkblB1WEd0RjQwdTJrNHBpa2JleHJWZThlM09reXllejNaM2l1TXREZ0FUTGRsMktEZXVaMSs2RWVtakplWFNqY2oxN01Md3VaSk1KdFBkWGYyY0FVQ1ROS0t2c3ZTVStaelp1TmJUMy9MY2twT1QyWU1IK3QvWXBnQXdYUDExM0hIVmFNdlhSMHMxMnZLWFhydGlXVlo4ZkR4NzhFQWZCWUJtcUwrT0R6Yjl3aFN5L0F3MkwvU3JJajQrbXRGZ0FkQklVdFN0WDhIbHphTCt5TlBmZUVISitHUzZjOTlpQlF1QWhxbDVQaTZWQ0tJeTF4bytTeEE1Uysvd1BKTk9KcE9QN21WeFhKenZOemdBREZkekhmZExYVEQrZktXOFZ6YWZUejY2bDA3R2VyVnNiQUNZcnVaMWg0Ni8vT1hIUlRtK0tuNEJ5eVRMcHpzNzhmNSs0VURUQThCSU5jL0hiWHQxdjBoc3U4eHZkbjV3TUxsL1Awc1MvUUFBckZiTit6bUZGTVhCaWxMNmU2WFR5Zmp1aC9IeHNYNVNBV0NGVmpjZGZtcFd1Zm9qejYzaUYzRFI1TlpzYjIreXM5T1NpNThBREZSbXEyRUphWnpwUTVXcDdyM1N5V1I4OSs1cy95SDMxUUt3ZWpYWDhmbnNvay9VUEwrcTN5cytQQngvdUIwZkhlb0hBS0JLTmRmeDJhVGEydnE0RmJ4WG5xYXpody9ISDI3SFIwZFdCVjJjWlFMQWREVS9uek5OODhsSlVxZzk1V2R5a3FScFh2d0Nxa2lXcHJQOWh5ZmJkK2I3QjNsUytTK1BjNkxuQTVpcTV2bTRaVm5IKzNOOXFBS3JlWmZINVZrMlB6dzQrWEI3dXJ1YlRDYkZYeTJyaXBWbldaWWtQTjRJTUZYOWRmend3VXdmcXNCcTN1V3BrdkY0dXJOenNuMW50cmVYVGlmNjRjcWswOGxzYnkrTjUxbVM1RmxWMTNnQjFLN21kWWVXSmVKNWRyQTcxYit1VWgzc1R1TjVWbnpyVlNaUHMvajRlSEovNStUT25lbnVibng4WE1VRU9ZdmorUGg0dXJ0N2N1Zk81UDVPZkh4czBVMEJUQ2YxZWxOSEh0eWI2RU9sNXNHOVNXR3N0bGhabG83SDg3Mjl5ZDI3NCszdDZjN08vT0FnR1krek9GNzRab3A1bnNWeE1oN1BEdzZtT3p2ajdlM0ozYnZ6dmIxMFBMYXk3TkhiQVRDZHVQcmxiK3RqZFZpL0dtN2RXUDZwUGMreGMrZGs3KzVZSDIwcW9kU2pTQ25rTDY5Q244cHpLOC96TE11ekxFL1QwMmlmWHZUQ0gvN1IyZXQzLytwTFR4d0RZSVNhMTZ1Y1plL2VwSXBMa2NmNzg3MTdrK0xiTlRaNWxtVnhuRTZueVhnY0h4L0hSMGZ4NGVHakhCM0Z4OGZKZUp4T3Axa2M1MWxXL1BTbkJJRHA2ci9PZWVidUIwZXpjWm0zblpxTms3c2ZIT21qQUdDV0J0WHhMTTN2dkg4NEd5ZkZudklTbVkyVE8rOGZadW1DSFdjQWFKdjYxNnM4bm1TZS8vd25oMGNYYnJBYzdjOS8vcFBEWko0WDM2SjdBV0M0QnMzSFQyVnB2djMrMGM3MjhsY21kN2JIMis4Zk1STUgwQkUxMzMvOFdYbHdiL0t6OS9iM2QyZjZnZWRtZjNmMnMvZjJxMTdGMkxJQU1GM2o1dU5uNXJQMDN1M2puLzdvNGM3MmVIS1M2T1hwc1V4T2twM3Q4VTkvOVBEZTdlT3FiMm9JQUUwanJuN2xiL1d4UmxKS2VLSHRlbExaVWtncno2dzB5ZWF6YkRaT1Vsb296L2JDVjc5NjlwcjE0NENSbWpzZjE2UnBQajZLOTNkbkQrNU5kaitjUExnMzJkK2RqWTlpaWppQWptdE5IUWNBUEZWVDluT1NWUVNBaVJweG55eXltZ0F3RW4wVkFHaTNadTNuSkJVRWdPR1lqd05BdXpWMFB5Y3BMUUJNeDN3Y0FOcU4vcmp4QVdBNDV1TUEwRzdVY1FCb04vWnptaDRBcG1NK0RnRHRSaDBIZ0haanZZcnhBV0M0YXVmalVncGJTZGRSdm1zSG5oUDZUaTl3ZTRFYkJXNFVlbEhnbnY0eDlKM0FjM3pYZGgxbEt5a2wxUWNBemt0Yy85Mi8wOGVXb3FTMGxWU25rYWU1d0hXMlBFK3pQTTJ5Tk12U05FdlRMRW16Tk12MEQ4TW51Zmw3NzV5OS92NWZmdkdKWXdDTXNQeDhYQ25sZTA0LzlOY0d2VXRyL1kxUk5PeUhVZWdIbnVzNnRsSnkrU0p1V1pZUVNrblhzUVBQalVKLzJBODNSdEdsdGY3YW9OY1BmZDl6bEZMNnB3QkFKeTNXSDFkS0JiNDdqTUxOVVg5ejJCdjJndEIzWFZzSklmUVByU0pDdUxZS2ZYZllDemFIdmMxUmZ4aUZnZThxcFlvZlM1NFdBQVk2MTN6Y2RleCt6OThZOVRhSHZVSG8rNjZ0R3REQ1ZsTDRyajBJL2MxaGIyUFU2L2Q4MTdIMUR3SUEwejJ2am51dVBZaUNyZlgrMmlBTWZkZFdTdDlqMHBqWVNvVyt1ellJdDliN2d5andYQW82Z0s1NHluNU94N0g3UFg5cnJUL3FoNEhueUl1MHVWZE9DaEY0enFnZmJxMzErejNmY2V6aU45aXRBRERkeC9OeFlWbWg1NjRQd3ZWQkdQcHUyeGYvU1NsQy81ZmZqdWUyKzVzQmdHZVRsbVhaU3ZaRGYydXQzKzk1am0zYU9oREhWdjJldDdYVzc0ZStyWjdYUndLQU5wTERLTmdZUnFIdnJtYkpTVjBSUW9TK3V6R01obEhnMkhieEE4d05BTU5KMzNYME1hUDVyck0rQ0VmOXdIVk0rNThIZ0c3cTZQTTVQZGRlRzRTamZ1RFlxbmpVMkFBdzBXTDdnQXlMNXpycnc5Nmc1eXRKM3h4QVcxRy9yTUJ6TjBkUkwvQ0toZDZJQURBY2RmeVJLUEEyaGoyZkRVUUEyb1k2L2pGYnlXRVVES05BU1hQVzdnQXdYcWY3NDArTjd6b2J3OGozSEgxalpFc0R3SFFkWGEveS9BZ3BCbEV3NlBtQ09naWc4V1NoaUpGSENUeG5ZOWpqSG9vQUdvNysrUE1vS2RiNmdVRkxXUUFZaVA3NEp5Y0t2RkUvZU9xTncxNjZ0djcyNTI2OTg5YW4zLzdjclpldXJldUhBYUI2NHRmKzVPLzFNVHhObW1VSEo5TTRTVS8vK0ptWHI3enoxcWRmdkxyMitNZmN2dnZ3TzkvNzhmOThjTy94d1hyZCtKM2ZQbnY5L2I5NDY0bGpBSXpBZGM3elJpbTVQZ2hQYjBmejlwdTN2dm0xTDJoRjNMS3NGNit1ZmZOclgzajd6VnZhT0FCVWg3N0tZaGxHd2VkLzVZV3ZmL2tOL1VRKzV1dGZmdU16TDE4dGZtNU5BV0E0cm5NdTdQZS8rQm43azU3cy9NNFhQcVYvR2dCVWd6cSttSnVYUnpjdURXMGxuLy9BalJldnJML01aVThBSzBFZFg4eU5TNlBURjBxS1R5emwrdGJLV2dMQWRQVEhGMHZnZmZ6WURTWEZjeDVHRWZxdVBnUUFGV0M5eW1LWnpPSW5UcDk0WmlrZlQrZUZ6NjRoQUl4SFgyVXhkM1lPdEZJcGhYeHFLYjk5Yjc5UVZHc0pBTU5SeHhmemk0LzI3K3pzYTROU1NPZkpVbjc3M3NQL3U3djMrQWdBVklUKytNTDU3Zy9mMTgraVpTbnh4QXFXNzN6L2Y1ODREQUNWWVQ2K3NKLzhmT2RmdnZkamZkU3lsSlMyclN6TCt1ZC8rKzhmZi9DUnZtNmtyZ0F3SGZldFhTYnYvdWoyUC8zckQrL3NIR2dIN2owNCtzZnYvUERmLyt0bitta0dnTXFJei8vcFAraGpPTGVibDRiWEw0MUN6eG5QNHUzNys3KzRmMkJaMXNISmRQcmtzcFlhWGYvdDN6eDd6WDJ5QUNQUlY3bVFYOXcvZVBlOTI5Lzl6L2ZmZmUvMmFSRzNMR3ZZODUrL1JRZ0FTa1FkcjhRdzhxVnM0RFZrQUFhaWpsZENTVG5vK1hvVnJUMEFUTlRBT2FNaDhSdzdDdGlhRDZCeTdNdXZNTDNBOHh4YkgxMTFBQmlPdmtxMStqMWZzb2diUUpXbzQ5VlNVdlJEVHg4RmdQTFFINjg4dnVjRW5pTnFvdi9BQVJpSCtmZ3FSS0ZIZHdWQVJhampxeUNGaU9pdUFLaUcxRytyUktxSjd6bWVhK3VuSHdBdWpQbjQ2a1NCVit5ZVZ4OEFocU9PcjQ1U3NoZTRlcG10T2dCTXgzMXJWNXBlNENySjcwNEFaV0xkNFVvakxOSHozZUo0bFFGZ09PYUdxeFo0am1OejJnR1VodnVyMUpEUTUvNVpBRXJEeExBR3ZtdTdqaXF1VGF3a1Qvd09BV0FnK3VQMWhDazVnTEl3SDYrSDU5Z3V6MzREVUFicWVHMEN6OUZuNlJVSGdKRzR6bGxiZk05V1N1bWo1UWVBNGVpUDE1bkFjd3BqWlFlQTZlaXIxQ253SEVHdEJYQXgxUEU2Q1dINW5sT1lRcGNiQUlhanIxSnpBbytiMlFLNEVPYmpOYk9WY2xpQUNPQUNXSzlTZjN6WDFqZGhscG5IM2d1QWliaHZiZjN4WFVmL3NRREF1ZEVmcno5U0NzK2hTdzVnU2ZUSEc0Rkhkd0pZR25XOEVUekhMczdUU3dvQXcxSEhHMEVLeTNPVVhvRkxDUURUeWNMeUJsSlBYRm9yQUpiQ2ZMd3BQRnZwcGIyTU1Ea0hqRWNkYndxbHBGTDhPQUFzakhXSERRcFBsZ0N3QkNhQURWTEpRenNCbUk1OStRMEtOMW9Cc0FUbTR3MGlwYUJGRG1CUjlNZWJGYWY4SjcwQk1CeXp2Mlp4Ykg0aUFCWkQxV2dXVzVXOXF4T0E2Ymh2YmJQQ2ZCekFvdGlYMzZ3SUlXeFo3a1VMQUlaajl0YzRMRmtCc0JCS1J1UFkxSEVBaXlqM3YvQ2toQ2dsOVc3TEJhTC93QUVZaDZsZjR5aFo2aVpiQUthampqZU9rdnhRQUN5ZzFLa2ZLU095d3JXZ0FBeEVmN3h4RVVJSVNjMEZjRjc4Rjc2SkZQZWJCWEJ1MVBFbUVyTHdSTFpTQXNCRTFQRW1rcUpZZzVjT0FNT3hMNytKRWZSVkFKd2I4L0Vtb280RE9EL3FlQk1KWVJYYUkwc0hnT0hLM0FKT1Nvc283em9uQU5NeEh3ZUFkcU9PTjFGNXMzRW01SUQ1MkpmZnlCUUdsZzRBNDdFdnY0bko5UjhUQUR3VGZaV20wbXY3c2dGZ091cDRFK1VXaFJ6QWVWSEhteWluc1FMZzNPaVBOekhVY1FEbngzcVZKaWJMYzMyb25BQXdFSDJWSmlxempBTXdIWDJWSmlhanNRTGczSmlQTjFHV3MxNEZ3SGxSeHhzbnpaaU1BMWdBMXprYmw0dzZEbUFSM0xlMmNVbXp2RmpjbHc4QTA5RlhhWncweTRyRmZlbm9menNBNDFESEd5ZWhyd0pnRWRUeHh1RTZKNENGc0g2OFdja3RLMDFMM0FWRVh3VXdIK3RWbXBVa0xmVWlweFlBSnFLdjBpeEptdWxEQVBCYzlGV2FsVGpOaW9NWEN3RERNUjl2RnViakFCWkZIVytRTE0rVGxNVXFBQlpESFcrUU9Na0srM2d1SEhvc2dPbWsvcytlMUpjNG9ha0NZR0hNeHh0a1RuTWN3T0tvNDAyUlpqa1hPUUVzZ1RyZUZQTWtMU3daTENVQURNZDlhNXVTZVp6cFE2V0VpZzZZam4zNWpVaG01Zk1rMVg4NEFIQU85RlVhWVI2WHZvM3pMQUFNeDc3OFJtUVdNeGtIc0NUbTQvWEw4cHc2RG1CcDFQSDZ6ZUswY0hXeXZBQXdIWFc4ZnRNNWszRUF5Mk5mZnMySjB6eG0rdytBQzJBK1hyTnBuT2hEQUxBSTZuaWQ4dnkwcWFJdlh5azFBQXhISGEvVGRKN2szRzhjd01Xd2Zyek9UT1pwWWF6c0FEQWQ4L0hhek9JMHlmSkMzYTAwQUF6RS9WVnF5M2llRk1iS0R3RGowVmVwSi9NNFMzajZENEF5U0wzQWtKVmtQRXNLWXhVRmdPSG9qOWRnR3FkeG11bjFkZ1VCWUNMcWVBM0dNL2IrQUNnTisvSlhuY2s4NVRtY0FFckVmSHlsOHBWMnhrOER3SERVOFpVYVQrTTBZd2NuZ0RKUngxY25TZk9UV2FKUGw2c09BTk94Zm54MU9abkZ4Y0hxQThCd3pNZFhaQnFuczVqTG13REt4Nzc4VlNUTHJlTnBySjk3QUNnRGZaVlY1SGdhWjVsVkhGOUpBQmlPdmtybHB2TjBHbGQvZjlwbkJZRHBxT1BWeXJMOGVCb1hxK3ZLQXNCNDFQRnFIVTNpbkVmK0FLZ1MvZkVLTTU0bDh5UXJqdGNYQUFhU2hmdC9rSEl5VDlLVEtmZkRBbEE1K2lxVlNMTDhjQkxycytGYUFzQjAxUEZLSEkzalBLOXJvYUVXQUlhalAxNStEaWR4ekoxcEFheksvd1BYUUNtZ3VvbVQ3UUFBQUFCSlJVNUVya0pnZ2c9PSIvPgo8bGluZSB4MT0iMCIgeTE9IjM0Mi41IiB4Mj0iNDkxIiB5Mj0iMzQyLjUiIHN0cm9rZT0iI2EwYTBhMCIvPgo8bGluZSB4MT0iMCIgeTE9IjM0My41IiB4Mj0iNDkxIiB5Mj0iMzQzLjUiIHN0cm9rZT0iI2ZmZmZmZiIvPgo8cmVjdCB4PSIyNDEuNSIgeT0iMzU1LjUiIHdpZHRoPSI3MSIgaGVpZ2h0PSIxOSIgcng9IjMuNSIgZmlsbD0iI2Y5ZjlmOSIgc3Ryb2tlPSIjZTllOWU5IiBzdHJva2Utd2lkdGg9IjEiLz4KPHRleHQgeD0iMjU4IiB5PSIzNzAiIGZvbnQtc2l6ZT0iMTIiIHRleHRMZW5ndGg9IjM3IiBsZW5ndGhBZGp1c3Q9InNwYWNpbmdBbmRHbHlwaHMiIGZpbGw9IiM4MzgzODMiPuaIu+OCiyhCKTwvdGV4dD4KPHJlY3QgeD0iNDA2LjUiIHk9IjM1NS41IiB3aWR0aD0iNzEiIGhlaWdodD0iMTkiIHJ4PSIzLjUiIGZpbGw9IiNmZGZkZmQiIHN0cm9rZT0iI2QwZDBkMCIgc3Ryb2tlLXdpZHRoPSIxIi8+CjxsaW5lIHgxPSI0MDkiIHkxPSIzNzQuNSIgeDI9IjQ3NSIgeTI9IjM3NC41IiBzdHJva2U9IiNiYWJhYmEiLz4KPHRleHQgeD0iNDE4IiB5PSIzNzAiIGZvbnQtc2l6ZT0iMTIiIHRleHRMZW5ndGg9IjQ3IiBsZW5ndGhBZGp1c3Q9InNwYWNpbmdBbmRHbHlwaHMiIGZpbGw9IiMwMDAwMDAiPuOCreODo+ODs+OCu+ODqzwvdGV4dD4KPHJlY3QgeD0iMzE1LjUiIHk9IjM1NS41IiB3aWR0aD0iNzEiIGhlaWdodD0iMTkiIHJ4PSIzLjUiIGZpbGw9IiNmZGZkZmQiIHN0cm9rZT0iIzAwNzhkNCIgc3Ryb2tlLXdpZHRoPSIxIi8+CjxsaW5lIHgxPSIzMTgiIHkxPSIzNzQuNSIgeDI9IjM4NCIgeTI9IjM3NC41IiBzdHJva2U9IiMwMDZiYmUiLz4KPHRleHQgeD0iMzMyIiB5PSIzNzAiIGZvbnQtc2l6ZT0iMTIiIHRleHRMZW5ndGg9IjM4IiBsZW5ndGhBZGp1c3Q9InNwYWNpbmdBbmRHbHlwaHMiIGZpbGw9IiMwMDAwMDAiPuasoeOBuChOKTwvdGV4dD4KPHRleHQgeD0iMTgwIiB5PSIxNDYiIGZvbnQtc2l6ZT0iMTIiIHRleHRMZW5ndGg9IjI4NyIgbGVuZ3RoQWRqdXN0PSJzcGFjaW5nQW5kR2x5cGhzIiBmaWxsPSIjMDAwMDAwIj5Lb21wb3UgVUkg44K344On44O844Kx44O844K5IOOCkuOBk+OBruOCs+ODs+ODlOODpeODvOOCv+ODvOOBq+WFpeOCjOOBvuOBmeOAguWni+OCgTwvdGV4dD4KPHRleHQgeD0iMTgwIiB5PSIxNTgiIGZvbnQtc2l6ZT0iMTIiIHRleHRMZW5ndGg9IjI4NSIgbGVuZ3RoQWRqdXN0PSJzcGFjaW5nQW5kR2x5cGhzIiBmaWxsPSIjMDAwMDAwIj7jgovjgavjga/jgIzmrKHjgbjjgI3jgpLjgIHkvZXjgoLjgZvjgZrjgavntYLjgo/jgovjgavjga/jgIzjgq3jg6Pjg7Pjgrvjg6vjgI3jgpLpgbjjgpPjgafjgY88L3RleHQ+Cjx0ZXh0IHg9IjE4MCIgeT0iMTcwIiBmb250LXNpemU9IjEyIiB0ZXh0TGVuZ3RoPSIzNSIgbGVuZ3RoQWRqdXN0PSJzcGFjaW5nQW5kR2x5cGhzIiBmaWxsPSIjMDAwMDAwIj7jgaDjgZXjgYTjgII8L3RleHQ+Cjx0ZXh0IHg9IjE4MCIgeT0iNzEiIGZvbnQtc2l6ZT0iMTciIGZvbnQtd2VpZ2h0PSJib2xkIiB0ZXh0TGVuZ3RoPSIyNzQiIGxlbmd0aEFkanVzdD0ic3BhY2luZ0FuZEdseXBocyIgZmlsbD0iIzAwMDAwMCI+S29tcG91IFVJIOOCt+ODp+ODvOOCseODvOOCuSDjga7jgrvjg4Pjg4jjgqLjg4Pjg5c8L3RleHQ+CjwvZz4KPC9zdmc+Cg==" width="495" height="391" alt="日本語のようこそページ">
         <img class="d2" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI0OTUiIGhlaWdodD0iMzkxIiB2aWV3Qm94PSIwIDAgNDk1IDM5MSIgZm9udC1mYW1pbHk9IidNUyBVSSBHb3RoaWMnLCAnWXUgR290aGljIFVJJywgJ01laXJ5byBVSScsICdIaXJhZ2lubyBTYW5zJywgJ05vdG8gU2FucyBKUCcsIFRhaG9tYSwgJ1NlZ29lIFVJJywgVmVyZGFuYSwgc2Fucy1zZXJpZiI+CjxzdHlsZT50ZXh0e3doaXRlLXNwYWNlOnByZTtmb250LWZlYXR1cmUtc2V0dGluZ3M6InBhbHQifTwvc3R5bGU+Cjx0aXRsZT5TZXR1cFR5cGVEbGcgLSBLb21wb3UgVUkg44K344On44O844Kx44O844K5IOOCu+ODg+ODiOOCouODg+ODlzwvdGl0bGU+CjxkZWZzPjxsaW5lYXJHcmFkaWVudCBpZD0icGIiIHgxPSIwIiB5MT0iMCIgeDI9IjAiIHkyPSIxIj48c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiMzZWM5NGEiLz48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiMwNmIwMjUiLz48L2xpbmVhckdyYWRpZW50PjwvZGVmcz4KPHJlY3QgeD0iMC41IiB5PSIwLjUiIHdpZHRoPSI0OTQiIGhlaWdodD0iMzkwIiBmaWxsPSIjZjBmMGYwIiBzdHJva2U9IiM3YTdhN2EiLz4KPHJlY3QgeD0iMSIgeT0iMSIgd2lkdGg9IjQ5MyIgaGVpZ2h0PSIyOSIgZmlsbD0iI2ZmZmZmZiIvPgo8dGV4dCB4PSIxMCIgeT0iMjAiIGZvbnQtc2l6ZT0iMTIiIGZpbGw9IiMwMDAiIGZvbnQtZmFtaWx5PSJTZWdvZSBVSSwgc2Fucy1zZXJpZiI+S29tcG91IFVJIOOCt+ODp+ODvOOCseODvOOCuSDjgrvjg4Pjg4jjgqLjg4Pjg5c8L3RleHQ+CjxwYXRoIGQ9Ik00NzAgMTAgbDEwIDEwIE00ODAgMTAgbC0xMCAxMCIgc3Ryb2tlPSIjMzMzIiBzdHJva2Utd2lkdGg9IjEiLz4KPGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMSAwKSI+CjxpbWFnZSB4PSIwIiB5PSIzMCIgd2lkdGg9IjQ5MyIgaGVpZ2h0PSI1OCIgcHJlc2VydmVBc3BlY3RSYXRpbz0ibm9uZSIgaHJlZj0iZGF0YTppbWFnZS9wbmc7YmFzZTY0LGlWQk9SdzBLR2dvQUFBQU5TVWhFVWdBQUFlMEFBQUE2Q0FJQUFBQVNtcGFQQUFBQUFYTlNSMElBcnM0YzZRQUFBQVJuUVUxQkFBQ3hqd3Y4WVFVQUFBQUpjRWhaY3dBQUN4TUFBQXNUQVFDYW5CZ0FBQWFHU1VSQlZIaGU3ZDNOY3hzMUdBWndTYXY5c0JNN1RrTGFBRTFEV3c0ZExzd0FCNFlqSi81a1RqM0RUTW1KS1FINlFVaEo3Yml4MTE3Yis2V1ZPRFIxTnV2WVhuOXNhcm5QNzViWG5veHllVmFSWG1tcFVvb0FBQUFoaEpDLzIwSFRGOW5xYW1QWkFnREFSNndYeTJ4cDVTSEhBUUF1U1VWOGdSd0hBTkJXb0dHSUk4Y0JBSzZFQ1hJY0FFQm5zZFN5N3dNNURnQndTU0RIQVFDMHBtZU1JOGNCQU43VE04YVI0d0FBNzlGc1FRL0ljUUNBUzB6UElFZU9Bd0JjNG5vR09YSWNBT0NTaVJ3SEFOQ2FiV2daaVZvT0dnQ2dDQTdYTWhLMUhEUUFRQkVZSlNVTm81emkvbkVBZ0tFNTdoL3ZlRUhUOWNOSTJCYmZxNVcyS2s3Mkd3VkRqZ01BWEtuMzQ1ZWRNRnNkSXdqRjBYSDk5TnhMRncvdVZMNTV2Ty9ZUEYwc2xINy9RUUFBRktkcUdkblNHRUVvbmp3OXlZUTRJZVQwM0h2eTlDUUlaNXZVTHdJNURnQndwV3l5a3BHcisvRG91TzROb215VkVFS0lONGlPanV2WmFtR1E0d0FBMTJ3NzA1ZEVPbDR3T2hOUE96MzNPbDZRclJZRE9RNEFjTTF1YVhxT04xMC9XeHFSNXp0TGdSd0hnSStYU0dRL0VPMWUyT3dHRGRldnR3Y04xdytDV01VaUNFVXkvdlZBWVRSOStUdlBkNVlDL1NvQThIR0o0cVRyeDcwZ0hnUWlHcFBVRjc0NDYwV0VFRzR3eCtJbG01Y2R6dm5WRnVqejAvWnYwMWJBdjMyOC8rWEJkclphQU9RNEFId1VwRkl0TDJ6M3duNmVUaEpGL21qNW1kY0RPUmF2bEszS2hrVXA3WGpCejcrOFNuODY2cWZ2SDl4T0x6bHlIQURXbkVoa3N4TTB1NEdjSmU3T0IzR2pIMmVyaERCS3R6YnRyVTM3MTkvUEpteDFIdHlwL1BEMXZXeTFHTWh4QUZobkRkZHZ1SU01WHRpbUZEa2VtWklQVVVyTE5qLzZzM0ZqNjJHbGJQMzQzZUd0SFFWQ2pnUEFldkw4K0t6Vjk2TWsrMEZ1dzFYeXNSUTVQZTgyV29OMDdmYlBjeUxIQVdBTjFkdUQrakxhL2w2NllUK2U4aVRnQm91RkxQcCtsVVFLSVVXaWhGU0tFRVVJWlpRYWxIUEdrZU1Bc0ZhVUlpZE56KzFQbkVmbk5vamxDM2Y2Y1o3TmtuVjNwMHhvcm9PZ00xREtUL3dnQ2FJa2xHcnM0d1E1RGdEclF5VHlWY1BMMVpHUzI3Z056d3pINHZ1N0c4YVMza1NSU05FWHZVSGNWMlI2UkNQSEFXQk5pRVMrckh1REFrN2ZuSFRDYm81MWR0dmtuMzZ5Y0pRcjFZMjcvWGhzSjh3bzVEZ0FyQU9seVBNM25lWE94SWNTcVY2NFlUam0wRkNhWS9IUDl6Ym5YbUFKUmRDSjNFVE45bGNzOXR3QUFGZ05KODBsTDZla0dZd2VWQ3lXSTUyRFNHVGFWL0xyUlY0cmZEdHJpQ1BIQVdBZDFOdURaVzFzamxNeTJmMnFsYTNlcE9kSDdlN01yVExkeVBYaVRyYWFEM0ljQVBUbStmRlNXZ3lucWxqR1lkWE9WbS9TNmdaK01IMXJkS2didWYyNGw2M21oaHdIQUwyZHRmclpVbUdxdHZIRmxwMW5nZVdpay9mUjBvdThSVUljT1E0QWVtdTQvaUluTnVkUXNZeUhXN1k5clNrbGpKTjJkM3JqZVNpQ3VaZFRocVlNQlFCZ1pZbEVOdHc1TnhVWFVUTFpvNW85OVUyZWJTK1ljSU01SVlRbzFZbmNiSEYyeUhFQTBGV3pFNHk1eHFwd0JxT0hXL2JkRFRQN1FZcFNxdE1MczlXVWJ0eWRvenNsWTdmRWtlTUFvQ1dwVkRQSHdrV2g3cFROUnpWbnd4dzdNZS8wd25GbmRCSXBaanJzTTZyRTJVSEYybkdRNHdDZ3A1WVh6blNmZUVIS0pudFlzei9idERpN1lmTlRLdVdOYVlqc2kvbjNOZzFLOThybXZZcjFMc09SNHdDZ3BmYkVKWXRidGx2aWozZEtkemZNMFRTLzhZSnlvdFFnbnFmTnhxQjB0OFFmMU95YWZmVlBBTTdsQTRCK29qaDU5bm9KTzRUTHA4aEZJTnFCOE1YVkR1Zmhmalg5Yms5Q2lDOEdidGhLVjZheURWYTFqWFI4RHlISEFVQS9iN3ZCNjR0NTVyTzNaaERMVHBoNFVSSW1jcTlXcm01ZU8wRFVEbHVCeU5WcFl6SzZZUmtWazAxWUJrZU9BNEIrL2psZjJnM2pSUXVGWkNhdmJaVjZzUnhPMGh1RE54UHVFN2NNYWh2TTRhek1tV1ZrRjJwR0ljY0JRRC9QL20xSGsxdXpWNGxsc0svdWJ4TkNwQ0tCa0wwNCtxdjlYNktJSWtvcFFpbWhoQnFVR0l5YWpKcEdqdE9pMTQyZHFBTUFyQ2FSU0kxQ25CQVNKVklra2hEQ0tDbWJ6T0dxYWh2YmpySGo4TjBTMzNINHRtTlViV1BEWk5ic0lZNGNCd0Q5aExGT0lmNU9lc3l4WFBUc1R3WnlIQUEwRTRteEs4c3JLejNtUkM3NU9ZUWNCd0ROaUE5MUdIOEI2VEhuZWVYbVRKRGpBS0FacVdHT3A4ZE15UnhyNEpNZ3h3RkFNenAyMmFYSGJMQWxCKytTZngwQVFOSG9QRDBkSDFoNnpDYmoxejViR0hJY0FEVERSdTR3V1gzcE1UdkdwTnR1NTRBY0J3RE5qTjVGdGZyU1k3WU16dGtOMTZUTURUa09BSnF4cnQ4NXBZWE1tRGROSi8zamdwRGpBS0FaMjlRdnVESmpybGlsOUk4TCtoOGpCK2pudkhwYVBBQUFBQUJKUlU1RXJrSmdnZz09Ii8+CjxsaW5lIHgxPSIwIiB5MT0iODguNSIgeDI9IjQ5MSIgeTI9Ijg4LjUiIHN0cm9rZT0iI2EwYTBhMCIvPgo8bGluZSB4MT0iMCIgeTE9Ijg5LjUiIHgyPSI0OTEiIHkyPSI4OS41IiBzdHJva2U9IiNmZmZmZmYiLz4KPGxpbmUgeDE9IjAiIHkxPSIzNDIuNSIgeDI9IjQ5MSIgeTI9IjM0Mi41IiBzdHJva2U9IiNhMGEwYTAiLz4KPGxpbmUgeDE9IjAiIHkxPSIzNDMuNSIgeDI9IjQ5MSIgeTI9IjM0My41IiBzdHJva2U9IiNmZmZmZmYiLz4KPHJlY3QgeD0iMjQxLjUiIHk9IjM1NS41IiB3aWR0aD0iNzEiIGhlaWdodD0iMTkiIHJ4PSIzLjUiIGZpbGw9IiNmZGZkZmQiIHN0cm9rZT0iI2QwZDBkMCIgc3Ryb2tlLXdpZHRoPSIxIi8+CjxsaW5lIHgxPSIyNDQiIHkxPSIzNzQuNSIgeDI9IjMxMCIgeTI9IjM3NC41IiBzdHJva2U9IiNiYWJhYmEiLz4KPHRleHQgeD0iMjU4IiB5PSIzNzAiIGZvbnQtc2l6ZT0iMTIiIHRleHRMZW5ndGg9IjM3IiBsZW5ndGhBZGp1c3Q9InNwYWNpbmdBbmRHbHlwaHMiIGZpbGw9IiMwMDAwMDAiPuaIu+OCiyhCKTwvdGV4dD4KPHJlY3QgeD0iNDA2LjUiIHk9IjM1NS41IiB3aWR0aD0iNzEiIGhlaWdodD0iMTkiIHJ4PSIzLjUiIGZpbGw9IiNmZGZkZmQiIHN0cm9rZT0iI2QwZDBkMCIgc3Ryb2tlLXdpZHRoPSIxIi8+CjxsaW5lIHgxPSI0MDkiIHkxPSIzNzQuNSIgeDI9IjQ3NSIgeTI9IjM3NC41IiBzdHJva2U9IiNiYWJhYmEiLz4KPHRleHQgeD0iNDE4IiB5PSIzNzAiIGZvbnQtc2l6ZT0iMTIiIHRleHRMZW5ndGg9IjQ3IiBsZW5ndGhBZGp1c3Q9InNwYWNpbmdBbmRHbHlwaHMiIGZpbGw9IiMwMDAwMDAiPuOCreODo+ODs+OCu+ODqzwvdGV4dD4KPHJlY3QgeD0iNTQuNSIgeT0iMjU5LjUiIHdpZHRoPSIxMDMiIGhlaWdodD0iMTkiIHJ4PSIzLjUiIGZpbGw9IiNmZGZkZmQiIHN0cm9rZT0iI2QwZDBkMCIgc3Ryb2tlLXdpZHRoPSIxIi8+CjxsaW5lIHgxPSI1NyIgeTE9IjI3OC41IiB4Mj0iMTU1IiB5Mj0iMjc4LjUiIHN0cm9rZT0iI2JhYmFiYSIvPgo8dGV4dCB4PSI4MyIgeT0iMjc0IiBmb250LXNpemU9IjEyIiB0ZXh0TGVuZ3RoPSI0NSIgbGVuZ3RoQWRqdXN0PSJzcGFjaW5nQW5kR2x5cGhzIiBmaWxsPSIjMDAwMDAwIj7jgZnjgbnjgaYoTyk8L3RleHQ+CjxyZWN0IHg9IjU0LjUiIHk9IjE4OC41IiB3aWR0aD0iMTAzIiBoZWlnaHQ9IjE5IiByeD0iMy41IiBmaWxsPSIjZmRmZGZkIiBzdHJva2U9IiNkMGQwZDAiIHN0cm9rZS13aWR0aD0iMSIvPgo8bGluZSB4MT0iNTciIHkxPSIyMDcuNSIgeDI9IjE1NSIgeTI9IjIwNy41IiBzdHJva2U9IiNiYWJhYmEiLz4KPHRleHQgeD0iODAiIHk9IjIwMyIgZm9udC1zaXplPSIxMiIgdGV4dExlbmd0aD0iNTIiIGxlbmd0aEFkanVzdD0ic3BhY2luZ0FuZEdseXBocyIgZmlsbD0iIzAwMDAwMCI+44Kr44K544K/44OgKFUpPC90ZXh0Pgo8cmVjdCB4PSIzMTUuNSIgeT0iMzU1LjUiIHdpZHRoPSI3MSIgaGVpZ2h0PSIxOSIgcng9IjMuNSIgZmlsbD0iI2Y5ZjlmOSIgc3Ryb2tlPSIjZTllOWU5IiBzdHJva2Utd2lkdGg9IjEiLz4KPHRleHQgeD0iMzMyIiB5PSIzNzAiIGZvbnQtc2l6ZT0iMTIiIHRleHRMZW5ndGg9IjM4IiBsZW5ndGhBZGp1c3Q9InNwYWNpbmdBbmRHbHlwaHMiIGZpbGw9IiM4MzgzODMiPuasoeOBuChOKTwvdGV4dD4KPHJlY3QgeD0iNTQuNSIgeT0iMTE3LjUiIHdpZHRoPSIxMDMiIGhlaWdodD0iMTkiIHJ4PSIzLjUiIGZpbGw9IiNmZGZkZmQiIHN0cm9rZT0iIzAwNzhkNCIgc3Ryb2tlLXdpZHRoPSIxIi8+CjxsaW5lIHgxPSI1NyIgeTE9IjEzNi41IiB4Mj0iMTU1IiB5Mj0iMTM2LjUiIHN0cm9rZT0iIzAwNmJiZSIvPgo8dGV4dCB4PSI4NiIgeT0iMTMyIiBmb250LXNpemU9IjEyIiB0ZXh0TGVuZ3RoPSIzOSIgbGVuZ3RoQWRqdXN0PSJzcGFjaW5nQW5kR2x5cGhzIiBmaWxsPSIjMDAwMDAwIj7mqJnmupYoVCk8L3RleHQ+Cjx0ZXh0IHg9IjgwIiB5PSIyOTQiIGZvbnQtc2l6ZT0iMTIiIHRleHRMZW5ndGg9IjMxNCIgbGVuZ3RoQWRqdXN0PSJzcGFjaW5nQW5kR2x5cGhzIiBmaWxsPSIjMDAwMDAwIj7nlKjmhI/jgZXjgozjgabjgYTjgovmqZ/og73jgpLjgZnjgbnjgablhaXjgozjgb7jgZnjgILjg4fjgqPjgrnjgq/jgpLmnIDjgoLlpJrjgY/kvb/jgYTjgb7jgZnjgII8L3RleHQ+Cjx0ZXh0IHg9IjgwIiB5PSIyMjQiIGZvbnQtc2l6ZT0iMTIiIHRleHRMZW5ndGg9IjIyMCIgbGVuZ3RoQWRqdXN0PSJzcGFjaW5nQW5kR2x5cGhzIiBmaWxsPSIjMDAwMDAwIj7lhaXjgozjgovmqZ/og73jgajjgZ3jga7nva7jgY3loLTmiYDjgpLoh6rliIbjgafmsbrjgoHjgb7jgZnjgII8L3RleHQ+Cjx0ZXh0IHg9IjMzIiB5PSI3MCIgZm9udC1zaXplPSIxMiIgdGV4dExlbmd0aD0iMTM2IiBsZW5ndGhBZGp1c3Q9InNwYWNpbmdBbmRHbHlwaHMiIGZpbGw9IiMwMDAwMDAiPuasoeOBriAzIOOBpOOBi+OCiemBuOOCk+OBp+OBj+OBoOOBleOBhOOAgjwvdGV4dD4KPHRleHQgeD0iMjAiIHk9IjQ5IiBmb250LXNpemU9IjEzIiBmb250LXdlaWdodD0iYm9sZCIgdGV4dExlbmd0aD0iMTE3IiBsZW5ndGhBZGp1c3Q9InNwYWNpbmdBbmRHbHlwaHMiIGZpbGw9IiMwMDAwMDAiPuOCpOODs+OCueODiOODvOODq+OBmeOCi+evhOWbsjwvdGV4dD4KPHRleHQgeD0iODAiIHk9IjE1MyIgZm9udC1zaXplPSIxMiIgdGV4dExlbmd0aD0iMjc4IiBsZW5ndGhBZGp1c3Q9InNwYWNpbmdBbmRHbHlwaHMiIGZpbGw9IiMwMDAwMDAiPuWkmuOBj+OBruS6uuOBjOS9v+OBhuapn+iDveOBp+OBmeOAgui/t+OBo+OBn+OBqOOBjeOBr+OBk+OCjOOCkumBuOOCk+OBp+OBj+OBoOOBleOBhOOAgjwvdGV4dD4KPC9nPgo8L3N2Zz4K" width="495" height="391" alt="日本語のセットアップの種類のページ">
-        <span class="cap">kompou preview が、インストールせずに描いたダイアログ</span>
       </div>
     </div>
     <div class="decide">
       <div>
         <h3>Kompou が決めるもの</h3>
         <dl>
-          <dt>ProductCode</dt><dd>UpgradeCode・バージョン・プラットフォームから UUID v5 で導きます。バージョンを上げると変わり、どの版も前の版のメジャーアップグレードになります。</dd>
-          <dt>コンポーネントの GUID</dt><dd>UpgradeCode とキーパスの置き場所から UUID v5 で導きます。置き場所が同じなら、版をまたいで同じ GUID です。</dd>
-          <dt>PackageCode</dt><dd>ビルドのたびに新しい乱数の GUID です。</dd>
-          <dt>シーケンス</dt><dd>標準アクションは、Windows Installer のドキュメントの番号で入ります。</dd>
-          <dt>短いファイル名</dt><dd>省略すると生成されます。</dd>
-          <dt>Upgrade テーブル</dt><dd>既定で書かれます。新しい版が入っている PC には古い版を入れません。RemoveExistingProducts は afterInstallValidate（<code>majorUpgrade.schedule</code> で変更できます）。</dd>
+          <dt>製品の ID</dt><dd>同じ installer.ts からは、毎回同じ値になります。版を上げると変わり、新しい版が前の版を置き換えます。</dd>
+          <dt>ファイルの ID</dt><dd>置き場所が同じなら、版をまたいで同じ値になります。管理は Kompou に任せられます。</dd>
+          <dt>新しい版の保護</dt><dd>新しい版が入った PC を、古い版での上書きから守ります。</dd>
         </dl>
       </div>
       <div>
-        <h3>定義に書くもの</h3>
+        <h3>自分で書くもの</h3>
         <dl>
-          <dt>UpgradeCode</dt><dd>製品の系列ごとに 1 つ。<code>kompou init</code> が生成し、利用者は変えずに使い続けます。</dd>
-          <dt>バージョン</dt><dd>上げるたびに、前の版を置き換えるメジャーアップグレードになります。</dd>
-          <dt>フォルダー・機能・コンポーネント</dt><dd>実行ファイルとライブラリは、1 ファイル 1 コンポーネントを推奨します。</dd>
-          <dt>キーパス</dt><dd>ファイルかレジストリ値が複数あるコンポーネントだけ、<code>keyPath</code> を指定します（ないと KOMPOU1037）。</dd>
-          <dt>共有ファイルの GUID</dt><dd>複数の製品が入れるファイルには、同じ <code>guid</code> を明示します（ないと KOMPOU1046）。</dd>
+          <dt>UpgradeCode</dt><dd>製品の系列ごとに 1 つです。<code>kompou init</code> が作り、ずっと使い続けます。</dd>
+          <dt>バージョン</dt><dd>上げるたびに、新しい版が前の版を置き換えます。</dd>
+          <dt>フォルダー・機能</dt><dd>何をどこに入れ、インストールする人がどれを選べるかを書きます。</dd>
         </dl>
       </div>
+    </div>
+    </div>
+    <div data-t="mac">
+    <div class="codepair">
+      <div class="file">
+        <div class="fname">installer.ts</div>
+<pre class="code" aria-label="macOS 向けの installer.ts の例"><span class="k">import</span> { defineProduct, importDirectory } <span class="k">from</span> <span class="s">"kompou"</span>;
+
+<span class="k">const</span> app = importDirectory(<span class="s">"bin/MyApp.app"</span>, {
+  directory: <span class="s">"APPBUNDLE"</span>, feature: <span class="s">"Main"</span>, prefix: <span class="s">"App"</span>,
+});
+
+<span class="k">export default</span> defineProduct({
+  product: {
+    name: <span class="s">"My App"</span>,
+    manufacturer: <span class="s">"My Company"</span>,
+    version: <span class="s">"1.0.0"</span>,
+    upgradeCode: <span class="s">"{2FA96AF0-60F3-47A9-9B86-62996CE2215B}"</span>,
+  },
+  directories: {
+    APPBUNDLE: {
+<span class="h">      parent: <span class="s">"MacApplicationsFolder"</span>, name: <span class="s">"MyApp.app"</span>,</span>
+    },
+    DOCSFOLDER: {
+<span class="h">      parent: <span class="s">"MacApplicationSupportFolder"</span>, name: <span class="s">"My App"</span>,</span>
+    },
+    ...app.directories,
+  },
+  features: {
+    Main: { title: <span class="s">"My App"</span> },
+    Docs: { title: <span class="s">"Manual"</span>, level: 1000 },
+  },
+  components: {
+    ...app.components,
+    Manual: {
+      directory: <span class="s">"DOCSFOLDER"</span>, feature: <span class="s">"Docs"</span>,
+      file: <span class="s">"docs/manual.pdf"</span>,
+    },
+  },
+<span class="h">  macos: {</span>
+<span class="h">    pkg: { identifier: <span class="s">"com.mycompany.myapp"</span>,</span>
+<span class="h">           minimumSystemVersion: <span class="s">"13.0"</span> },</span>
+<span class="h">  },</span>
+});</pre>
+      </div>
+      <div class="cascade shots">
+        <img class="d1" src="images/mac-dmg.webp" width="800" height="490" loading="lazy" alt="Finder で開いたディスクイメージ「My App」。My App.pkg と Uninstall My App.pkg が入っている">
+        <img class="d2" src="images/mac-customize-ja.webp" width="900" height="424" loading="lazy" alt="インストーラーのカスタマイズ画面。My App は選択済み、Manual は未選択">
+      </div>
+    </div>
+    <div class="decide">
+      <div>
+        <h3>Kompou が決めるもの</h3>
+        <dl>
+          <dt>インストーラーの選択肢</dt><dd>features が「カスタマイズ」の項目になります。更新のときは、入っている項目が選ばれた状態で始まります。</dd>
+          <dt>新しい版の保護</dt><dd>新しい版が入った Mac を、古い版での上書きから守ります。</dd>
+          <dt>アンインストーラー</dt><dd>「Uninstall &lt;名前&gt;.pkg」も一緒にできあがります。</dd>
+        </dl>
+      </div>
+      <div>
+        <h3>自分で書くもの</h3>
+        <dl>
+          <dt>identifier</dt><dd>製品の ID です（例 <code>com.mycompany.myapp</code>）。リリース後も同じ ID を使い続けます。</dd>
+          <dt>フォルダー</dt><dd><code>MacApplicationsFolder</code>（/Applications）、<code>MacVST3Folder</code> など、Mac で始まる名前から選びます。</dd>
+          <dt>バンドル</dt><dd>.app・.vst3・.component は、<code>importDirectory()</code> でフォルダーごと取り込みます。</dd>
+          <dt>minimumSystemVersion</dt><dd>インストールできる最も古い macOS を、13 以降で指定します。</dd>
+          <dt>OS ごとの設定</dt><dd>レジストリやサービスなど Windows 向けの設定は、<code>target()</code> で .msi にだけ書きます。</dd>
+        </dl>
+      </div>
+    </div>
     </div>
   </div>
 </section>
@@ -1263,8 +1495,10 @@ ICE validation: <b>0 error(s), 0 warning(s)</b></pre>
   <div class="wrap">
     <div class="head2">
       <div class="num"><b>03</b>Know-how</div>
+      <p data-t="win">プラグインの置き場所や出荷済みの MSI の引き継ぎなど、インストーラーづくりの知識が Kompou に入っています。エージェントは、それを使って進めます。</p>
+      <p data-t="mac">プラグインの置き場所や署名と公証の段取りなど、インストーラーづくりの知識が Kompou に入っています。エージェントは、それを使って進めます。</p>
     </div>
-    <div class="cc grid">
+    <div class="cc grid" data-t="win">
       <article class="cc-card">
         <div class="tag">PRACTICE / AUDIO PLUG-IN</div>
         <h3>プラクティスが、プラグインの置き場所を出典つきで書き込む</h3>
@@ -1280,7 +1514,7 @@ ICE validation: <b>0 error(s), 0 warning(s)</b></pre>
       </article>
       <article class="cc-card">
         <div class="tag">IMPORT / EXISTING MSI</div>
-        <h3>kompou import が、既存の .msi を定義に戻す</h3>
+        <h3>kompou import が、既存の .msi を installer.ts に戻す</h3>
         <p class="say">「この MSI を Kompou のプロジェクトにして、ビルドし直したら元と一致するか確かめて」</p>
 <div class="term"><span class="pr">&gt;</span> <span class="cmd">kompou import ExampleApp-2.3.0.msi -o app/installer.ts</span>
 <span class="out">imported ExampleApp-2.3.0.msi -&gt; app/installer.ts</span>
@@ -1288,11 +1522,44 @@ ICE validation: <b>0 error(s), 0 warning(s)</b></pre>
 <span class="out">next: compare a rebuild with the original:</span>
 <span class="out">  kompou diff ExampleApp-2.3.0.msi rebuilt.msi</span></div>
         <ul class="pts">
-          <li><b>どのツールで作った .msi も取り込めます</b>宣言の形がない行（カスタムアクション、ダイアログなど）は、元の行のまま定義に残ります</li>
-          <li><b>kompou import は識別子とテーブルのキーを保ちます</b>kompou diff に残る違いは、Summary 情報など、取り込みのメモに理由が出るものだけです</li>
-          <li><b>次の版は、出荷済みの版をメジャーアップグレードで置き換えます</b>productCode を外してバージョンを上げ、ほかのツールの Upgrade 行を Kompou の majorUpgrade に置き換えます</li>
+          <li><b>どのツールで作った .msi も取り込めます</b>ダイアログや独自の処理も、元のまま残ります</li>
+          <li><b>製品の ID はそのままです</b>ビルドし直したら、kompou diff で元と比べられます</li>
+          <li><b>次の版から Kompou でリリースできます</b>インストール済みの版は、新しい版でそのまま置き換わります</li>
         </ul>
         <a class="more" href="https://github.com/cocotone/kompou/blob/main/docs/migration.md">migration.md で詳しく <span aria-hidden="true">→</span></a>
+      </article>
+    </div>
+    <div class="cc grid" data-t="mac">
+      <article class="cc-card">
+        <div class="tag">PRACTICE / AUDIO PLUG-IN</div>
+        <h3>プラクティスが、macOS のプラグインの置き場所を出典つきで書き込む</h3>
+        <p class="say">「audio-plugin-macos のプラクティスで、My Reverb の VST3・Audio Unit・CLAP を入れる .pkg を作って」</p>
+<div class="term"><span class="pr">$</span> <span class="cmd">kompou init my-reverb --practice audio-plugin-macos --set "vendor=My Company" --set "plugin=My Reverb" --set identifier=com.mycompany.myreverb</span></div>
+        <div class="fmt mini-fmt" role="table" aria-label="フォーマットごとの置き場所（マシン単位）">
+          <div class="fmt-row" role="row"><span role="cell">VST3</span><span role="cell" class="path">/Library/Audio/Plug-Ins/VST3</span></div>
+          <div class="fmt-row" role="row"><span role="cell">AU</span><span role="cell" class="path">/Library/Audio/Plug-Ins/Components</span></div>
+          <div class="fmt-row" role="row"><span role="cell">CLAP</span><span role="cell" class="path">/Library/Audio/Plug-Ins/CLAP</span></div>
+          <div class="fmt-row" role="row"><span role="cell">AAX</span><span role="cell" class="na">AAX SDK のドキュメントで確かめて入力</span></div>
+        </div>
+        <a class="more" href="https://github.com/cocotone/kompou/blob/main/docs/practices.md#audio-plug-ins-for-macos">practices.md で詳しく <span aria-hidden="true">→</span></a>
+      </article>
+      <article class="cc-card">
+        <div class="tag">SIGNING / NOTARIZATION</div>
+        <h3>--signing で、署名から公証までをビルドに組み込む</h3>
+        <p class="say">「signing.json で .pkg に署名して、公証まで通して。先に --dry-run で計画を見せて」</p>
+<div class="term"><span class="pr">$</span> <span class="cmd">kompou build installer.ts --target pkg --signing signing.json --dry-run</span>
+<span class="out">signing plan for Example Synth 1.0.0:</span>
+<span class="out">  sign  bundle  payload/macos/Example Synth.clap</span>
+<span class="out">  sign  bundle  payload/macos/Example Synth.component</span>
+<span class="out">  sign  bundle  payload/macos/Example Synth.vst3</span>
+<span class="out">  then: the package installer.pkg (pkg), then its notarization</span></div>
+        <ul class="pts">
+          <li><b>順番を決めて、確かめます</b>中身から .pkg まで順に署名ツールへ渡し、署名を確かめます</li>
+          <li><b>公証の結果を待ちます</b>拒まれたら、Apple のログが原因のファイルを示します</li>
+          <li><b>Windows や Linux の CI でも作れます<sup>※</sup></b>rcodesign を使えば、Mac なしで署名・公証済みの .pkg を作れます</li>
+        </ul>
+        <p class="fn">※ rcodesign などの署名ツールと証明書は、配布する側で用意します（<a href="#faq">FAQ</a>）。</p>
+        <a class="more" href="https://github.com/cocotone/kompou/blob/main/docs/signing.md#macos-packages">signing.md で詳しく <span aria-hidden="true">→</span></a>
       </article>
     </div>
   </div>
@@ -1303,23 +1570,24 @@ ICE validation: <b>0 error(s), 0 warning(s)</b></pre>
   <div class="wrap">
     <div class="head2">
       <div class="num"><b>04</b>Built-in</div>
-      <p>Kompou は Windows・macOS・Linux でビルドできます。ICE 検証とインストールの確認には Windows が要ります。</p>
+      <p data-t="win">検証、署名、比較、取り込みまで、リリースで役立つコマンドが揃っています。Windows がなくても .msi を作れます。配布の前に、Windows の実機で動作を確認してください。</p>
+      <p data-t="mac">ビルドから署名・公証まで、リリースで役立つコマンドが揃っています。Mac がなくても .pkg と .dmg を作れます。配布の前に、Mac の実機で動作を確認してください。</p>
     </div>
-    <div class="runs" data-runs>
-      <button type="button" class="run-t" id="rt-validate" aria-controls="rp-validate" aria-expanded="true"><span class="cmd"><code>build --validate</code></span><span class="d">ICE 検証（Windows SDK の darice.cub）</span></button>
-      <figure class="run-p" id="rp-validate" role="region" aria-labelledby="rt-validate"><div class="aw-bar"><span>実行例 ── Windows</span></div><pre class="rlog"><span class="rp">&gt;</span> <span class="rc">kompou build --validate</span>
+    <div class="runs" data-runs data-t="win">
+      <button type="button" class="run-t" id="rt-validate" aria-controls="rp-validate" aria-expanded="true"><span class="cmd"><code>build --validate</code></span><span class="d">配布前に、Microsoft のルールで検査する</span></button>
+      <figure class="run-p" id="rp-validate" role="region" aria-labelledby="rt-validate" style="--r4:4;--r2:7"><div class="aw-bar"><span>実行例 ── Windows</span></div><pre class="rlog"><span class="rp">&gt;</span> <span class="rc">kompou build --validate</span>
 <span class="ro">built installer.msi (1 components, 1 files)</span>
-<span class="rk">ICE validation: 0 error(s), 0 warning(s)</span></pre><figcaption>Kompou は、Windows SDK の darice.cub で ICE ルールを走らせます。ICE エラーがあると、ビルドは失敗します。Kompou が知っているルールのエラーには、説明と修正提案が含まれます。</figcaption></figure>
-      <button type="button" class="run-t" id="rt-baseline" aria-controls="rp-baseline" aria-expanded="false"><span class="cmd"><code>build --baseline</code></span><span class="d">前回のリリースと比べ、更新を壊す変更を指摘</span></button>
-      <figure class="run-p" id="rp-baseline" role="region" aria-labelledby="rt-baseline" hidden><div class="aw-bar"><span>実行例 ── macOS</span></div><pre class="rlog"><span class="rp">$</span> <span class="rc">kompou build --baseline v1.0.0.msi</span>
+<span class="rk">ICE validation: 0 error(s), 0 warning(s)</span></pre><figcaption>Microsoft の検査ルール（ICE、Windows SDK に付属）で確かめます。エラーがあればビルドは失敗し、直し方を示します。</figcaption></figure>
+      <button type="button" class="run-t" id="rt-baseline" aria-controls="rp-baseline" aria-expanded="false"><span class="cmd"><code>build --baseline</code></span><span class="d">前回のリリースから正しく更新できるか確かめる</span></button>
+      <figure class="run-p" id="rp-baseline" role="region" aria-labelledby="rt-baseline" style="--r4:4;--r2:7" hidden><div class="aw-bar"><span>実行例 ── macOS</span></div><pre class="rlog"><span class="rp">$</span> <span class="rc">kompou build --baseline v1.0.0.msi</span>
 <span class="ro">built ~/work/my-app/installer.msi (1 components, 1 files)</span>
 <span class="re">baseline check against v1.0.0.msi: 1 error(s), 0 warning(s)</span>
 <span class="re">error KOMPOU6010 at components.Readme: component GUID {11111111-2222-3333-4444-555555555555} now describes a different key path (file programfiles64folder\my app\readme.txt|64 -&gt; file programfiles64folder\my app\docs\readme.txt|64)</span>
 <span class="rf">  fix: A component GUID must always describe the same resource. Let Kompou derive the GUID (remove</span>
 <span class="rf">       `guid`), or give the moved component a new GUID.</span>
-<span class="re">1 error(s), 0 warning(s)</span></pre><figcaption>1.0.0 で GUID を明示したコンポーネントを、1.1.0 で別のフォルダーへ移した例です。同じ GUID が別のキーパスを指すのはコンポーネント規則の違反なので、kompou は終了コード 1 で終わります。</figcaption></figure>
-      <button type="button" class="run-t" id="rt-signing" aria-controls="rp-signing" aria-expanded="false"><span class="cmd"><code>build --signing</code></span><span class="d">中身からパッケージまで署名し、漏れを確認</span></button>
-      <figure class="run-p" id="rp-signing" role="region" aria-labelledby="rt-signing" hidden><div class="aw-bar"><span>実行例 ── Windows</span></div><pre class="rlog"><span class="rp">&gt;</span> <span class="rc">kompou build --signing signing.json --dry-run</span>
+<span class="re">1 error(s), 0 warning(s)</span></pre><figcaption>ID を手で決めたファイルを、別のフォルダーへ移した例です。更新が壊れるので、kompou はエラーで止まり、直し方を示します。</figcaption></figure>
+      <button type="button" class="run-t" id="rt-signing" aria-controls="rp-signing" aria-expanded="false"><span class="cmd"><code>build --signing</code></span><span class="d">中身からパッケージまで、漏れなく署名する</span></button>
+      <figure class="run-p" id="rp-signing" role="region" aria-labelledby="rt-signing" style="--r4:4;--r2:7" hidden><div class="aw-bar"><span>実行例 ── Windows</span></div><pre class="rlog"><span class="rp">&gt;</span> <span class="rc">kompou build --signing signing.json --dry-run</span>
 <span class="ro">signing plan for My App 1.2.0:</span>
 <span class="ro">  sign  pe      bin/app.exe</span>
 <span class="ro">  sign  pe      bin/core.dll</span>
@@ -1327,9 +1595,9 @@ ICE validation: <b>0 error(s), 0 warning(s)</b></pre>
 <span class="ro">  skip  -       README.txt                           not a PE file or script</span>
 <span class="ro">  sign  pe      [custom action host] cahost.dll      changed by Kompou; replaces any signature</span>
 <span class="ro">  3 file(s) to sign, 0 copied from a signed file, 2 skipped</span>
-<span class="ro">  then: the package C:\work\out\installer.msi (msi)</span></pre><figcaption>Kompou は、署名する前に、ファイルごとの扱いと理由を一覧します。--dry-run を外すと、ファイル、外部キャビネット、パッケージの順に署名し、すべての署名を確かめます。</figcaption></figure>
-      <button type="button" class="run-t" id="rt-import" aria-controls="rp-import" aria-expanded="false"><span class="cmd"><code>import</code></span><span class="d">出荷済みの MSI を定義に</span></button>
-      <figure class="run-p" id="rp-import" role="region" aria-labelledby="rt-import" hidden><div class="aw-bar"><span>実行例 ── Windows</span></div><pre class="rlog"><span class="rp">&gt;</span> <span class="rc">kompou import &quot;Example App 2.3.0.msi&quot; -o installer/installer.ts</span>
+<span class="ro">  then: the package C:\work\out\installer.msi (msi)</span></pre><figcaption>署名の前に、ファイルごとの扱いと理由を一覧します。--dry-run を外すと、署名ツール（jsign や signtool）が署名し、Kompou が確かめます。</figcaption></figure>
+      <button type="button" class="run-t" id="rt-import" aria-controls="rp-import" aria-expanded="false"><span class="cmd"><code>import</code></span><span class="d">出荷済みの MSI を installer.ts に取り込む</span></button>
+      <figure class="run-p" id="rp-import" role="region" aria-labelledby="rt-import" style="--r4:4;--r2:7" hidden><div class="aw-bar"><span>実行例 ── Windows</span></div><pre class="rlog"><span class="rp">&gt;</span> <span class="rc">kompou import &quot;Example App 2.3.0.msi&quot; -o installer/installer.ts</span>
 <span class="ro">imported Example App 2.3.0.msi -&gt; installer/installer.ts</span>
 <span class="ro">  12 directories, 3 features, 148 components, 162 files</span>
 <span class="ro">  sequences: 9 actions at their original numbers</span>
@@ -1338,9 +1606,9 @@ ICE validation: <b>0 error(s), 0 warning(s)</b></pre>
 <span class="ro">  - the Upgrade table is kept as rows in `tables` (majorUpgrade: false); ...</span>
 <span class="ro">next: compare a rebuild with the original:</span>
 <span class="ro">  kompou build &quot;installer/installer.ts&quot; -o rebuilt.msi</span>
-<span class="ro">  kompou diff &quot;Example App 2.3.0.msi&quot; rebuilt.msi</span></pre><figcaption>ほかのツールで作った .msi を取り込んだ例です。productCode・upgradeCode・コンポーネントの GUID・テーブルのキーは、元のまま残ります。</figcaption></figure>
-      <button type="button" class="run-t" id="rt-diff" aria-controls="rp-diff" aria-expanded="false"><span class="cmd"><code>diff</code></span><span class="d">2 つの MSI をテーブルの行で比べる</span></button>
-      <figure class="run-p" id="rp-diff" role="region" aria-labelledby="rt-diff" hidden><div class="aw-bar"><span>実行例 ── macOS</span></div><pre class="rlog"><span class="rp">$</span> <span class="rc">kompou diff v1.0.0.msi v1.1.0.msi</span>
+<span class="ro">  kompou diff &quot;Example App 2.3.0.msi&quot; rebuilt.msi</span></pre><figcaption>ほかのツールで作った .msi を取り込んだ例です。製品の ID は元のままなので、すでにインストールした人にも更新を届けられます。</figcaption></figure>
+      <button type="button" class="run-t" id="rt-diff" aria-controls="rp-diff" aria-expanded="false"><span class="cmd"><code>diff</code></span><span class="d">2 つの MSI の違いを見る</span></button>
+      <figure class="run-p" id="rp-diff" role="region" aria-labelledby="rt-diff" style="--r4:4;--r2:7" hidden><div class="aw-bar"><span>実行例 ── macOS</span></div><pre class="rlog"><span class="rp">$</span> <span class="rc">kompou diff v1.0.0.msi v1.1.0.msi</span>
 <span class="ro">table Property</span>
 <span class="ro">  ~ ProductCode  Value: &quot;{FC19C8F3-8999-5093-84FC-4367DB540157}&quot; -&gt; &quot;{0F173FA6-9BB1-5E85-89A5-10A65296005F}&quot;</span>
 <span class="ro">  ~ ProductVersion  Value: &quot;1.0.0&quot; -&gt; &quot;1.1.0&quot;</span>
@@ -1348,9 +1616,9 @@ ICE validation: <b>0 error(s), 0 warning(s)</b></pre>
 <span class="ro">  + {C91F279E-FD77-41AC-984D-E8C080A9727A}//1.1.0//1  {UpgradeCode: &quot;{C91F279E-FD77-41AC-984D-E8C080A9727A}&quot;, VersionMax: &quot;1.1.0&quot;, Attributes: 1, ActionProperty: &quot;KOMPOU_UPGRADE_DETECTED&quot;}</span>
 <span class="ro">  + {C91F279E-FD77-41AC-984D-E8C080A9727A}/1.1.0///2  {UpgradeCode: &quot;{C91F279E-FD77-41AC-984D-E8C080A9727A}&quot;, VersionMin: &quot;1.1.0&quot;, Attributes: 2, ActionProperty: &quot;KOMPOU_DOWNGRADE_DETECTED&quot;}</span>
 <span class="ro">  - {C91F279E-FD77-41AC-984D-E8C080A9727A}//1.0.0//1  {UpgradeCode: &quot;{C91F279E-FD77-41AC-984D-E8C080A9727A}&quot;, VersionMax: &quot;1.0.0&quot;, Attributes: 1, ActionProperty: &quot;KOMPOU_UPGRADE_DETECTED&quot;}</span>
-<span class="ro">  - {C91F279E-FD77-41AC-984D-E8C080A9727A}/1.0.0///2  {UpgradeCode: &quot;{C91F279E-FD77-41AC-984D-E8C080A9727A}&quot;, VersionMin: &quot;1.0.0&quot;, Attributes: 2, ActionProperty: &quot;KOMPOU_DOWNGRADE_DETECTED&quot;}</span></pre><figcaption>1.0.0 と 1.1.0 を比べた例です。kompou diff は、行の違いを出したあと、アップグレードを検査します（KOMPOU6001〜6012）。この例では、検査で問題は見つかっていません。</figcaption></figure>
-      <button type="button" class="run-t" id="rt-inspect" aria-controls="rp-inspect" aria-expanded="false"><span class="cmd"><code>inspect</code></span><span class="d">インストールせずに、ファイル・レジストリ・カスタムアクションの予定を JSON で</span></button>
-      <figure class="run-p" id="rp-inspect" role="region" aria-labelledby="rt-inspect" hidden><div class="aw-bar"><span>実行例 ── macOS</span></div><pre class="rlog"><span class="rp">$</span> <span class="rc">kompou inspect installer.msi -o report.json</span>
+<span class="ro">  - {C91F279E-FD77-41AC-984D-E8C080A9727A}/1.0.0///2  {UpgradeCode: &quot;{C91F279E-FD77-41AC-984D-E8C080A9727A}&quot;, VersionMin: &quot;1.0.0&quot;, Attributes: 2, ActionProperty: &quot;KOMPOU_DOWNGRADE_DETECTED&quot;}</span></pre><figcaption>1.0.0 と 1.1.0 を比べた例です。違いを一覧し、更新が正しく進むかも確かめます。</figcaption></figure>
+      <button type="button" class="run-t" id="rt-inspect" aria-controls="rp-inspect" aria-expanded="false"><span class="cmd"><code>inspect</code></span><span class="d">インストールせずに、PC への変更を確かめる</span></button>
+      <figure class="run-p" id="rp-inspect" role="region" aria-labelledby="rt-inspect" style="--r4:4;--r2:7" hidden><div class="aw-bar"><span>実行例 ── macOS</span></div><pre class="rlog"><span class="rp">$</span> <span class="rc">kompou inspect installer.msi -o report.json</span>
 <span class="ro">kompou inspect: wrote report.json</span>
 <span class="rm"># report.json（抜粋）</span>
 <span class="ro">&quot;files&quot;: [</span>
@@ -1363,12 +1631,12 @@ ICE validation: <b>0 error(s), 0 warning(s)</b></pre>
 <span class="ro">    &quot;Files, registry values, shortcuts and folders installed by the package are removed with their components.&quot;,</span>
 <span class="ro">    &quot;Files the application creates later (settings, logs) are not removed: there is no RemoveFile row for uninstall.&quot;</span>
 <span class="ro">  ]</span>
-<span class="ro">}</span></pre><figcaption>Kompou は、インストールせずに、この .msi が PC に何をするかを JSON で書き出します。macOS と Linux では、Windows 11（x64）の PC として解決します（--target で変更）。</figcaption></figure>
-      <button type="button" class="run-t" id="rt-preview" aria-controls="rp-preview" aria-expanded="false"><span class="cmd"><code>preview</code></span><span class="d">ダイアログを SVG で描く</span></button>
-      <figure class="run-p" id="rp-preview" role="region" aria-labelledby="rt-preview" hidden><div class="aw-bar"><span>実行例 ── macOS</span></div><pre class="rlog"><span class="rp">$</span> <span class="rc">kompou preview installer.msi</span>
-<span class="ro">kompou preview: 21 dialog(s) -&gt; installer-preview/index.html</span></pre><figcaption>Kompou は、Dialog・Control などのテーブルを読んで、ダイアログを 1 枚ずつ SVG に描きます。インストールはしません。このページの定義の節にあるダイアログの画像も、kompou preview の出力です。</figcaption></figure>
-      <button type="button" class="run-t" id="rt-practice" aria-controls="rp-practice" aria-expanded="false"><span class="cmd"><code>init --practice</code></span><span class="d">プラクティスの知識から定義を</span></button>
-      <figure class="run-p" id="rp-practice" role="region" aria-labelledby="rt-practice" hidden><div class="aw-bar"><span>実行例 ── macOS</span></div><pre class="rlog"><span class="rp">$</span> <span class="rc">kompou init my-plugin --practice audio-plugin --set &quot;vendor=My Company&quot; --set &quot;plugin=My Plug-in&quot; --set formats=vst3,clap</span>
+<span class="ro">}</span></pre><figcaption>インストールせずに、この .msi が PC に何をするかを JSON で書き出します。macOS・Linux では Windows 11（x64）を想定します（--target で変えられます）。</figcaption></figure>
+      <button type="button" class="run-t" id="rt-preview" aria-controls="rp-preview" aria-expanded="false"><span class="cmd"><code>preview</code></span><span class="d">ダイアログを画像で確かめる</span></button>
+      <figure class="run-p" id="rp-preview" role="region" aria-labelledby="rt-preview" style="--r4:4;--r2:7" hidden><div class="aw-bar"><span>実行例 ── macOS</span></div><pre class="rlog"><span class="rp">$</span> <span class="rc">kompou preview installer.msi</span>
+<span class="ro">kompou preview: 21 dialog(s) -&gt; installer-preview/index.html</span></pre><figcaption>Kompou は、インストールせずに、インストーラーのダイアログを 1 枚ずつ SVG に描きます。</figcaption></figure>
+      <button type="button" class="run-t" id="rt-practice" aria-controls="rp-practice" aria-expanded="false"><span class="cmd"><code>init --practice</code></span><span class="d">プラクティスから installer.ts を作る</span></button>
+      <figure class="run-p" id="rp-practice" role="region" aria-labelledby="rt-practice" style="--r4:4;--r2:7" hidden><div class="aw-bar"><span>実行例 ── macOS</span></div><pre class="rlog"><span class="rp">$</span> <span class="rc">kompou init my-plugin --practice audio-plugin --set &quot;vendor=My Company&quot; --set &quot;plugin=My Plug-in&quot; --set formats=vst3,clap</span>
 <span class="ro">practice: ~/.kompou/practices/audio-plugin.json</span>
 <span class="ro">create my-plugin/installer.ts</span>
 <span class="ro">create my-plugin/msi.d.ts</span>
@@ -1383,15 +1651,15 @@ ICE validation: <b>0 error(s), 0 warning(s)</b></pre>
 <span class="ro">// - Hosts look for VST3 plug-ins in %LOCALAPPDATA%\Programs\Common\VST3 (this user, first), C:\Program Files\Common</span>
 <span class="ro">//   Files\VST3 (all users; C:\Program Files (x86)\Common Files\VST3 for 32-bit plug-ins on 64-bit Windows) and</span>
 <span class="ro">//   their own folder, with sub-folders. The first plug-in found for a processor UID is used.</span>
-<span class="ro">//   (https://steinbergmedia.github.io/vst3_dev_portal/pages/Technical+Documentation/Locations+Format/Plugin+Locations.html)</span></pre><figcaption>プラクティス audio-plugin から定義を作った例です。installer.ts には、フォルダーごとに、従う事実とその出典がコメントで入ります。</figcaption></figure>
-      <button type="button" class="run-t" id="rt-culture" aria-controls="rp-culture" aria-expanded="false"><span class="cmd"><code>build --culture</code></span><span class="d">言語ごとのパッケージ</span></button>
-      <figure class="run-p" id="rp-culture" role="region" aria-labelledby="rt-culture" hidden><div class="aw-bar"><span>実行例 ── macOS</span></div><pre class="rlog"><span class="rp">$</span> <span class="rc">kompou build --culture en-US,ja-JP -o out/app.msi</span>
+<span class="ro">//   (https://steinbergmedia.github.io/vst3_dev_portal/pages/Technical+Documentation/Locations+Format/Plugin+Locations.html)</span></pre><figcaption>プラクティス audio-plugin から installer.ts を作った例です。フォルダーごとに、置き場所の決まりとその出典が、コメントで入ります。</figcaption></figure>
+      <button type="button" class="run-t" id="rt-culture" aria-controls="rp-culture" aria-expanded="false"><span class="cmd"><code>build --culture</code></span><span class="d">言語ごとにパッケージを作る</span></button>
+      <figure class="run-p" id="rp-culture" role="region" aria-labelledby="rt-culture" style="--r4:4;--r2:7" hidden><div class="aw-bar"><span>実行例 ── macOS</span></div><pre class="rlog"><span class="rp">$</span> <span class="rc">kompou build --culture en-US,ja-JP -o out/app.msi</span>
 <span class="ro">culture en-US</span>
 <span class="ro">built ~/work/my-app/out/app-en-US.msi (1 components, 1 files)</span>
 <span class="ro">culture ja-JP</span>
 <span class="ro">built ~/work/my-app/out/app-ja-JP.msi (1 components, 1 files)</span></pre><figcaption>Kompou は、言語ごとに別々の .msi をビルドします。ダイアログの文言は、英語と日本語が Kompou に入っています。ほかの言語は、kompou strings で翻訳用のファイルを作ります。</figcaption></figure>
-      <button type="button" class="run-t" id="rt-tables" aria-controls="rp-tables" aria-expanded="false"><span class="cmd"><code>build --dump-tables</code></span><span class="d">全テーブルを JSON に</span></button>
-      <figure class="run-p" id="rp-tables" role="region" aria-labelledby="rt-tables" hidden><div class="aw-bar"><span>実行例 ── macOS</span></div><pre class="rlog"><span class="rp">$</span> <span class="rc">kompou build --dump-tables</span>
+      <button type="button" class="run-t" id="rt-tables" aria-controls="rp-tables" aria-expanded="false"><span class="cmd"><code>build --dump-tables</code></span><span class="d">パッケージの中身を丸ごと書き出す</span></button>
+      <figure class="run-p" id="rp-tables" role="region" aria-labelledby="rt-tables" style="--r4:4;--r2:7" hidden><div class="aw-bar"><span>実行例 ── macOS</span></div><pre class="rlog"><span class="rp">$</span> <span class="rc">kompou build --dump-tables</span>
 <span class="ro">built ~/work/my-app/installer.msi (1 components, 1 files)</span>
 <span class="ro">wrote ~/work/my-app/installer.msi.tables.json</span>
 <span class="rm"># installer.msi.tables.json（抜粋）</span>
@@ -1404,40 +1672,149 @@ ICE validation: <b>0 error(s), 0 warning(s)</b></pre>
 <span class="ro">  &quot;rows&quot;: [</span>
 <span class="ro">    {&quot;File&quot;: &quot;Readme&quot;, &quot;Component_&quot;: &quot;Readme&quot;, &quot;FileName&quot;: &quot;README.txt&quot;, &quot;FileSize&quot;: 22, &quot;Version&quot;: null, &quot;Language&quot;: null, &quot;Attributes&quot;: 512, &quot;Sequence&quot;: 1}</span>
 <span class="ro">  ]</span>
-<span class="ro">}</span></pre><figcaption>Kompou は、パッケージのすべてのテーブルを JSON に書き出します。ビルドどうしを diff したり、生成された行を確かめたりできます。</figcaption></figure>
-      <button type="button" class="run-t" id="rt-stage" aria-controls="rp-stage" aria-expanded="false"><span class="cmd"><code>stage</code> ・ <code>sign</code></span><span class="d">CI で署名を分ける</span></button>
-      <figure class="run-p" id="rp-stage" role="region" aria-labelledby="rt-stage" hidden><div class="aw-bar"><span>実行例 ── Windows</span></div><pre class="rlog"><span class="rp">&gt;</span> <span class="rc">kompou stage installer.ts -o staging</span>
+<span class="ro">}</span></pre><figcaption>.msi の中身をすべて JSON に書き出します。ビルドどうしを比べるときに使えます。</figcaption></figure>
+      <button type="button" class="run-t" id="rt-stage" aria-controls="rp-stage" aria-expanded="false"><span class="cmd"><code>stage</code> ・ <code>sign</code></span><span class="d">署名だけを別の CI ジョブで行う</span></button>
+      <figure class="run-p" id="rp-stage" role="region" aria-labelledby="rt-stage" style="--r4:4;--r2:7" hidden><div class="aw-bar"><span>実行例 ── Windows</span></div><pre class="rlog"><span class="rp">&gt;</span> <span class="rc">kompou stage installer.ts -o staging</span>
 <span class="rp">&gt;</span> <span class="rc">kompou sign --stage payload staging --signing signing.json</span>
 <span class="rm"># ↑ 鍵を持つジョブで</span>
 <span class="rp">&gt;</span> <span class="rc">kompou build installer.ts -o out/app.msi --payload staging</span>
 <span class="rp">&gt;</span> <span class="rc">kompou sign --stage msi out/app.msi --payload staging --signing signing.json</span></pre><figcaption>署名の鍵を別の CI ジョブに置く場合の流れです。鍵を持つジョブは、Kompou の署名の手順だけを動かします。</figcaption></figure>
-      <button type="button" class="run-t" id="rt-gui" aria-controls="rp-gui" aria-expanded="false"><span class="cmd"><code>kompou-gui</code></span><span class="d">エディターとプレビューアー</span></button>
-      <figure class="run-p" id="rp-gui" role="region" aria-labelledby="rt-gui" hidden><div class="aw-bar"><span>実行例 ── Windows</span></div><pre class="rlog"><span class="rm"># 前回のモードで開く</span>
+      <button type="button" class="run-t" id="rt-gui" aria-controls="rp-gui" aria-expanded="false"><span class="cmd"><code>kompou-gui</code></span><span class="d">エディターとプレビューアーで書いて確かめる</span></button>
+      <figure class="run-p" id="rp-gui" role="region" aria-labelledby="rt-gui" style="--r4:4;--r2:7" hidden><div class="aw-bar"><span>実行例 ── Windows</span></div><pre class="rlog"><span class="rm"># 前回のモードで開く</span>
 <span class="rp">&gt;</span> <span class="rc">kompou-gui</span>
-<span class="rm"># 定義をエディターで開く</span>
+<span class="rm"># installer.ts をエディターで開く</span>
 <span class="rp">&gt;</span> <span class="rc">kompou-gui installer.ts</span>
 <span class="rm"># パッケージをプレビューアーで開く</span>
-<span class="rp">&gt;</span> <span class="rc">kompou-gui path\to\package.msi</span></pre><figcaption>kompou-gui は、定義を編集してビルドするエディターと、.msi が PC に何をするかを見るプレビューアーです。Windows・macOS・Linux 版があります。</figcaption></figure>
+<span class="rp">&gt;</span> <span class="rc">kompou-gui path\to\package.msi</span></pre><figcaption>installer.ts を書いてビルドするエディターと、.msi の中身を見るプレビューアーです。Windows・macOS・Linux 版があります。</figcaption></figure>
     </div>
-    <p class="runs-note">コマンドをクリックすると実行例を表示します。出力は kompou 1.0.0 のものです。パスは短くしています。</p>
-    <p class="daws"><b>宣言で扱えるもの</b>ファイル ／ レジストリ ／ ショートカット ／ 環境変数 ／ サービス ／ ファイルの関連付け ／ COM ／ .ini ／ フォント ／ ファイアウォール ／ 設定ファイルの編集 ／ スケジュールタスク ／ アクセス許可 ／ AppSearch</p>
+    <div class="runs" data-runs data-t="mac">
+      <button type="button" class="run-t" id="rt-pkg" aria-controls="rp-pkg" aria-expanded="true"><span class="cmd"><code>build --target pkg</code></span><span class="d">.pkg とアンインストーラーを一緒に作る</span></button>
+      <figure class="run-p" id="rp-pkg" role="region" aria-labelledby="rt-pkg" style="--r4:3;--r2:4"><div class="aw-bar"><span>実行例 ── macOS</span></div><pre class="rlog"><span class="rp">$</span> <span class="rc">kompou build installer.ts --target pkg</span>
+<span class="ro">checked the definition for a .pkg (8 components, 8 files)</span>
+<span class="ro">built ~/work/example-synth/installer.pkg (6 packages, 8 files)</span>
+<span class="ro">built ~/work/example-synth/Uninstall installer.pkg (the uninstaller)</span></pre><figcaption>examples/audio-plugin を macOS 向けにビルドした例です。VST3・Audio Unit・CLAP が、インストーラーで選べる項目になります。</figcaption></figure>
+      <button type="button" class="run-t" id="rt-dmg" aria-controls="rp-dmg" aria-expanded="false"><span class="cmd"><code>build --target dmg</code></span><span class="d">.pkg とアンインストーラーをディスクイメージに入れる</span></button>
+      <figure class="run-p" id="rp-dmg" role="region" aria-labelledby="rt-dmg" style="--r4:3;--r2:4" hidden><div class="aw-bar"><span>実行例 ── macOS</span></div><pre class="rlog"><span class="rp">$</span> <span class="rc">kompou build installer.ts --target dmg</span>
+<span class="ro">checked the definition for a .dmg (8 components, 8 files)</span>
+<span class="ro">built Example Synth.pkg (6 packages, 8 files)</span>
+<span class="ro">built Uninstall Example Synth.pkg (the uninstaller)</span>
+<span class="ro">built ~/work/example-synth/installer.dmg (the volume &quot;Example Synth&quot; with Example Synth.pkg and Uninstall Example Synth.pkg)</span></pre><figcaption>同じ installer.ts から、.pkg とアンインストーラーを入れたディスクイメージを作った例です。</figcaption></figure>
+      <button type="button" class="run-t" id="rt-mac-sign" aria-controls="rp-mac-sign" aria-expanded="false"><span class="cmd"><code>build --signing</code></span><span class="d">署名と公証の段取りを、先に確かめる</span></button>
+      <figure class="run-p" id="rp-mac-sign" role="region" aria-labelledby="rt-mac-sign" style="--r4:3;--r2:4" hidden><div class="aw-bar"><span>実行例 ── macOS</span></div><pre class="rlog"><span class="rp">$</span> <span class="rc">kompou build installer.ts --target pkg --signing signing.json --dry-run</span>
+<span class="ro">checked the definition for a .pkg (8 components, 8 files)</span>
+<span class="ro">signing plan for Example Synth 1.0.0:</span>
+<span class="ro">  sign  bundle  payload/macos/Example Synth.clap</span>
+<span class="ro">  sign  bundle  payload/macos/Example Synth.component</span>
+<span class="ro">  sign  bundle  payload/macos/Example Synth.vst3</span>
+<span class="ro">  skip  -       payload/presets/Init.vstpreset         not a Mach-O file or bundle</span>
+<span class="ro">  3 file(s) to sign, 0 copied from a signed file, 1 skipped</span>
+<span class="ro">  then: the package ~/work/example-synth/installer.pkg (pkg), then its notarization</span>
+<span class="ro">  then: the package ~/work/example-synth/Uninstall installer.pkg (pkg), then its notarization</span></pre><figcaption>署名の前に、ファイルごとの扱いと理由を一覧します。--dry-run を外すと、署名ツール（rcodesign など）で署名し、Apple の公証に出します。</figcaption></figure>
+      <button type="button" class="run-t" id="rt-mac-diag" aria-controls="rp-mac-diag" aria-expanded="false"><span class="cmd"><code>build --target pkg</code></span><span class="d">OS ごとの書き分け漏れを見つける</span></button>
+      <figure class="run-p" id="rp-mac-diag" role="region" aria-labelledby="rt-mac-diag" style="--r4:3;--r2:4" hidden><div class="aw-bar"><span>実行例 ── macOS</span></div><pre class="rlog"><span class="rp">$</span> <span class="rc">kompou build installer.ts --target pkg</span>
+<span class="re">error KOMPOU1705 at definition.components.Presets.registry: `registry` (registry values) is Windows-only</span>
+<span class="rf">  fix: A .pkg cannot install it. Choose per target what to install, e.g.</span>
+<span class="rf">       registry: target() === &quot;msi&quot; ? ... : undefined (docs/macos.md).</span>
+<span class="re">1 error(s), 0 warning(s)</span></pre><figcaption>レジストリの値が .pkg 向けにも残っていた例です。fix のとおり、target() で OS ごとに書き分けます。</figcaption></figure>
+      <button type="button" class="run-t" id="rt-mac-practice" aria-controls="rp-mac-practice" aria-expanded="false"><span class="cmd"><code>init --practice</code></span><span class="d">プラクティスから macOS 向けの installer.ts を作る</span></button>
+      <figure class="run-p" id="rp-mac-practice" role="region" aria-labelledby="rt-mac-practice" style="--r4:3;--r2:4" hidden><div class="aw-bar"><span>実行例 ── macOS</span></div><pre class="rlog"><span class="rp">$</span> <span class="rc">kompou init my-plugin --practice audio-plugin-macos --set &quot;vendor=My Company&quot; --set &quot;plugin=My Plug-in&quot; --set identifier=com.mycompany.myplugin</span>
+<span class="ro">practice: ~/.kompou/practices/audio-plugin-macos.json</span>
+<span class="ro">create my-plugin/installer.ts</span>
+<span class="ro">create my-plugin/msi.d.ts</span>
+<span class="ro">create my-plugin/tsconfig.json</span>
+<span class="ro">create my-plugin/package.json</span>
+
+<span class="ro">esbuild: ~/.kompou/bin/esbuild</span>
+<span class="ro">next: kompou build --target pkg</span>
+<span class="rm"># installer.ts（抜粋）</span>
+<span class="ro">// ---- Audio Unit: /Library/Audio/Plug-Ins/Components/My Plug-in.component</span>
+<span class="ro">// - Audio Units are .component bundles in /Library/Audio/Plug-Ins/Components (for all users of the computer) or</span>
+<span class="ro">//   ~/Library/Audio/Plug-Ins/Components (for the owner of the home folder only). /System/Library/Components is</span>
+<span class="ro">//   reserved for Apple.</span></pre><figcaption>プラクティスから installer.ts を作った例です。フォーマットごとの置き場所が、出典つきのコメントで入ります。</figcaption></figure>
+      <button type="button" class="run-t" id="rt-mac-targets" aria-controls="rp-mac-targets" aria-expanded="false"><span class="cmd"><code>targets</code></span><span class="d">ビルドできる形式を一覧する</span></button>
+      <figure class="run-p" id="rp-mac-targets" role="region" aria-labelledby="rt-mac-targets" style="--r4:3;--r2:4" hidden><div class="aw-bar"><span>実行例 ── macOS</span></div><pre class="rlog"><span class="rp">$</span> <span class="rc">kompou targets</span>
+<span class="ro">msi  Windows Installer package (default)</span>
+<span class="ro">pkg  macOS installer package</span>
+<span class="ro">dmg  macOS disk image with the installer package</span></pre><figcaption>kompou がビルドできる形式の一覧です。</figcaption></figure>
+    </div>
+    <p class="daws" data-t="win"><b>.msi で扱えるもの</b>ファイル ／ レジストリ ／ ショートカット ／ 環境変数 ／ サービス ／ ファイルの関連付け ／ COM ／ .ini ／ フォント ／ ファイアウォール ／ 設定ファイルの編集 ／ スケジュールタスク ／ アクセス許可 ／ AppSearch</p>
+    <p class="daws" data-t="mac"><b>.pkg で扱えるもの</b>ファイル ／ フォルダー ／ バンドル（.app・.vst3・.component・.clap）／ シンボリックリンク ／ launchd のジョブ ／ preinstall・postinstall ／ インストーラーのページ（ようこそ・お読みください・使用許諾・終了）／ 背景画像</p>
+  </div>
+</section>
+
+<!-- ============ ONE DEFINITION: both platforms ============ -->
+<section id="both">
+  <div class="wrap">
+    <div class="head2">
+      <div class="num"><b>05</b>One installer.ts</div>
+      <p>1 つの installer.ts から、Windows の .msi も macOS の .pkg・.dmg もビルドできます。OS で違うところだけ、<code>target()</code> で書き分けます。</p>
+    </div>
+    <div class="codepair tg-pair">
+      <div class="file">
+        <div class="fname">installer.ts</div>
+<pre class="code" aria-label="1 つの installer.ts から 3 つの形式をビルドする例"><span class="k">import</span> { defineProduct, target } <span class="k">from</span> <span class="s">"kompou"</span>;
+
+<span class="h"><span class="k">const</span> mac = target() !== <span class="s">"msi"</span>;  <span class="c">// "msi" | "pkg" | "dmg"</span></span>
+
+<span class="k">export default</span> defineProduct({
+  product: {
+    name: <span class="s">"Example Synth"</span>, manufacturer: <span class="s">"Example"</span>,
+    version: <span class="s">"1.0.0"</span>,
+    upgradeCode: <span class="s">"{7C1F7E8B-3D3A-4E4B-9F11-2C5D0A6B8E21}"</span>,
+  },
+  directories: {
+    INSTALLFOLDER: {
+<span class="h">      parent: mac ? <span class="s">"MacApplicationSupportFolder"</span></span>
+<span class="h">                  : <span class="s">"ProgramFiles64Folder"</span>,</span>
+      name: <span class="s">"Example Synth"</span>,
+    },
+  },
+  features: { Main: { title: <span class="s">"Example Synth"</span> } },
+  components: {
+    Presets: {
+      directory: <span class="s">"INSTALLFOLDER"</span>, feature: <span class="s">"Main"</span>,
+      file: <span class="s">"presets/factory.xml"</span>,
+    },
+  },
+<span class="h">  macos: {</span>
+<span class="h">    pkg: { identifier: <span class="s">"com.example.synth"</span>,</span>
+<span class="h">           minimumSystemVersion: <span class="s">"13.0"</span> },</span>
+<span class="h">  },</span>
+});</pre>
+      </div>
+      <figure class="agentwin tg-run" aria-label="同じ installer.ts から .msi・.pkg・.dmg をビルドした出力">
+        <div class="aw-bar"><span>zsh ─ example-synth</span></div>
+        <div class="aw-log">
+          <p class="c">kompou build installer.ts</p>
+          <p class="o">built installer.msi (1 components, 1 files)</p>
+          <p class="c">kompou build installer.ts --target pkg</p>
+          <p class="o">checked the definition for a .pkg (1 components, 1 files)<br>built installer.pkg (1 packages, 1 files)<br>built Uninstall installer.pkg (the uninstaller)</p>
+          <p class="c">kompou build installer.ts --target dmg</p>
+          <p class="o">checked the definition for a .dmg (1 components, 1 files)<br>built Example Synth.pkg (1 packages, 1 files)<br>built Uninstall Example Synth.pkg (the uninstaller)<br>built installer.dmg (the volume "Example Synth" with Example Synth.pkg and Uninstall Example Synth.pkg)</p>
+        </div>
+      </figure>
+    </div>
   </div>
 </section>
 
 <!-- ============ FAQ ============ -->
-<section id="faq">
+<section id="faq" class="band">
   <div class="wrap">
     <div class="head2">
-      <div class="num"><b>05</b>FAQ</div>
+      <div class="num"><b>06</b>FAQ</div>
+      <p>使い始める前に、よく聞かれることをまとめました。</p>
     </div>
     <div class="faq">
-      <details><summary>費用はかかりますか。</summary><p>かかりません。Kompou は MIT ライセンスのオープンソースです。スクリプトのカスタムアクションを使うとパッケージに埋め込まれるホスト DLL は 0BSD なので、配布するパッケージに Kompou の著作権表示を載せる必要はありません。</p></details>
-      <details><summary>どの AI エージェントに頼めますか。</summary><p>コマンドを実行でき、ファイルを編集できるエージェントなら頼めます（Claude Code、Codex、Gemini CLI、Cursor など）。docs/llms.txt か AI 統合ガイドを先に読ませると、エージェントは定義の決まりと、診断に沿って直す流れのとおりに進めます。</p></details>
-      <details><summary>Kompou が自動で決めるものは何ですか。</summary><p>ProductCode とコンポーネントの GUID は、Kompou が UpgradeCode・バージョン・キーパスの置き場所から UUID v5 で導きます。同じ定義からは毎回同じ値になり、置き場所が変わらないコンポーネントは版をまたいで同じ GUID です。PackageCode はビルドのたびに新しい乱数です。UpgradeCode は利用者が決め（kompou init が生成）、変えずに使い続けます。</p></details>
-      <details><summary>Mac や Linux でも使えますか。</summary><p>使えます。Kompou は macOS 11 以降と x64・Arm64 の Linux でも、同じ定義から同じパッケージをビルドします。ICE 検証とインストールの確認には Windows が必要です。</p></details>
-      <details><summary>ほかのツールで作った MSI を移せますか。</summary><p>移せます。kompou import がリリース済みのパッケージを定義とファイルに戻し、UpgradeCode・ProductCode・スコープ・コンポーネントの GUID とテーブルのキーを元のまま保ちます。ビルドし直したパッケージは元と同じ行になり、kompou diff に残る違いは Summary 情報や標準アクションの番号など、取り込みのメモに理由が出るものだけです。次の版では productCode を外してバージョンを上げます。</p></details>
-      <details><summary>作れないものはありますか。</summary><p>あります。Kompou は、前提のソフトを入れる setup.exe（バンドル）、パッチ（.msp）、MSIX を作れません。Kompou は 1 つの製品に 1 つの .msi をビルドし、修正はメジャーアップグレードで届けます。</p></details>
-      <details><summary>Microsoft の製品ですか。</summary><p>いいえ。Kompou は株式会社COCOTONE が開発する独立したオープンソースのプロジェクトで、Microsoft Corporation および Micro-Star International Co., Ltd. とは関係がありません。ここでの「MSI」は、Windows Installer のパッケージファイルの形式（.msi）だけを指します。</p></details>
+      <details><summary>費用はかかりますか。</summary><p>かかりません。Kompou は MIT ライセンスのオープンソースで、作ったインストーラーに Kompou の著作権表示を載せる必要もありません。</p></details>
+      <details><summary>どの AI エージェントに頼めますか。</summary><p>コマンドを実行し、ファイルを編集できるエージェントなら頼めます（Claude Code、Codex、Gemini CLI、Cursor など）。先に AI 統合ガイドを読ませると、スムーズに進みます。</p></details>
+      <details><summary>Kompou が自動で決めるものは何ですか。</summary><p>製品とファイルの ID です。同じ installer.ts からは毎回同じ値になるので、手で管理しなくても、新しい版が前の版をきちんと置き換えます。製品の系列を表す UpgradeCode だけは kompou init が作り、ずっと使い続けます。</p></details>
+      <details><summary>macOS のインストーラーも作れますか。</summary><p>作れます。.msi と同じ installer.ts から、.pkg とアンインストーラー、それらを入れた .dmg をビルドします。OS で違うフォルダーなどは target() で書き分けます。できたパッケージは macOS 13 以降で動きます。</p></details>
+      <details><summary>どの OS で使えますか。</summary><p>Windows、macOS 11 以降、Linux（x64・Arm64）で動きます。Windows がなくても .msi を、Mac がなくても .pkg と .dmg を作れます。.msi の ICE 検証には、Windows と Microsoft の Windows SDK を使います。</p></details>
+      <details><summary>作ったインストーラーの動作は保証されますか。</summary><p>保証しません。Kompou と作ったインストーラーは、MIT ライセンスのもと無保証です。配布の前に、インストール・アップグレード・アンインストールを実機（.msi は Windows、.pkg と .dmg は Mac）で確かめてください。</p></details>
+      <details><summary>署名と公証は、Kompou だけでできますか。</summary><p>できません。署名は配布する側で用意する署名ツール（jsign、signtool、rcodesign など）が、公証は Apple が行い、Kompou は順番と結果を確かめます。これらのツールは Kompou に含まれず、当社は動作を保証しません。</p></details>
+      <details><summary>ほかのツールで作った MSI を移せますか。</summary><p>移せます。kompou import が .msi を installer.ts に戻し、製品の ID もそのまま引き継ぎます。次の版から、Kompou で作った .msi がインストール済みの版を置き換えます。</p></details>
+      <details><summary>作れないものはありますか。</summary><p>あります。前提のソフトを入れる setup.exe（バンドル）、パッチ（.msp）、MSIX、Linux 向けのパッケージは作れません。修正は、新しい版で丸ごと置き換えて届けます。</p></details>
+      <details><summary>Microsoft の製品ですか。</summary><p>いいえ。Kompou は株式会社COCOTONE の独立したオープンソースのプロジェクトで、Microsoft Corporation や Micro-Star International Co., Ltd. とは関係ありません。「MSI」は Windows Installer のパッケージ形式（.msi）だけを指します。</p></details>
     </div>
   </div>
 </section>
@@ -1448,7 +1825,7 @@ ICE validation: <b>0 error(s), 0 warning(s)</b></pre>
   <div class="wrap grid">
     <div>
       <div class="en">Get Started</div>
-      <p>スクリプトは Kompou を <code>%LOCALAPPDATA%\Programs\Kompou</code>（Windows）か <code>~/.kompou</code>（macOS・Linux）に入れ、PATH に加えます。</p>
+      <p>コマンドを 1 行貼るだけで、すぐに使い始められます。</p>
       <div class="get on-deep" data-get>
         <div class="os" role="tablist" aria-label="OS を選ぶ">
           <button type="button" role="tab" data-os="win" aria-selected="true">Windows</button>
@@ -1458,18 +1835,24 @@ ICE validation: <b>0 error(s), 0 warning(s)</b></pre>
         <div class="cmdbox" data-os="unix" role="tabpanel" aria-label="macOS・Linux（ターミナル）" hidden><span class="pr" aria-hidden="true">$</span><code>curl -fsSL https://raw.githubusercontent.com/cocotone/kompou/main/install.sh | sh</code><button type="button" class="copy" data-copy aria-label="コマンドをコピー"><svg aria-hidden="true"><use href="#i-copy"/></svg><span>コピー</span></button></div>
       </div>
     </div>
-    <ol>
+    <ol data-t="win">
       <li><span><a href="https://github.com/cocotone/kompou/blob/main/docs/getting-started.md">はじめかた</a><small>最初のパッケージを順を追って作る</small></span></li>
       <li><span><a href="ai-integration.md">AI 統合ガイド</a><small>エージェントと一緒に作るとき（英語）</small></span></li>
       <li><span><a href="https://github.com/cocotone/kompou/blob/main/docs/cookbook.md">レシピ集</a><small>よくある製品の作り方</small></span></li>
+    </ol>
+    <ol data-t="mac">
+      <li><span><a href="https://github.com/cocotone/kompou/blob/main/docs/macos.md">macOS のパッケージ</a><small>--target pkg・dmg と macos の設定（英語）</small></span></li>
+      <li><span><a href="ai-integration.md">AI 統合ガイド</a><small>エージェントと一緒に作るとき（英語）</small></span></li>
+      <li><span><a href="https://github.com/cocotone/kompou/blob/main/docs/signing.md#macos-packages">署名と公証</a><small>Developer ID と Apple の公証（英語）</small></span></li>
     </ol>
   </div>
 </div>
 <footer>
   <div class="wrap">
     <div>
-      <p>Kompou 1.0.0。Kompou は独立したオープンソースのプロジェクトで、Microsoft Corporation および Micro-Star International Co., Ltd. とは関係がなく、承認や支援も受けていません。「MSI」は Windows Installer のパッケージファイルの形式（.msi）だけを指します。</p>
-      <p>Windows は Microsoft グループの商標です。VST は Steinberg Media Technologies GmbH の登録商標、AAX は Avid Technology, Inc. の商標です。そのほかの製品名は各社の商標です。画面と出力の例は説明のための作例です。</p>
+      <p>Kompou 1.3.2。<a href="https://github.com/cocotone/kompou/blob/main/LICENSE">MIT ライセンス</a>のもと無保証で提供され、作ったインストーラーの動作も保証しません。配布の前に、対象 OS の実機で動作を確かめてください。</p>
+      <p>Kompou は独立したオープンソースのプロジェクトで、Microsoft Corporation および Micro-Star International Co., Ltd. とは関係がなく、承認や支援も受けていません。「MSI」は Windows Installer のパッケージファイルの形式（.msi）だけを指します。</p>
+      <p>Windows は Microsoft グループの商標です。Mac、macOS は Apple Inc. の商標です。VST は Steinberg Media Technologies GmbH の登録商標、AAX は Avid Technology, Inc. の商標です。そのほかの製品名は各社の商標です。画面と出力の例は説明のための作例です。</p>
       <p class="ai-links">AI エージェント向け: <a href="llms.txt">llms.txt</a><a href="ai-integration.md">ai-integration.md</a></p>
     </div>
     <div class="corp">
@@ -1646,41 +2029,131 @@ ICE validation: <b>0 error(s), 0 warning(s)</b></pre>
     });
   });
 
-  /* エージェントの作業を、1 行ずつ再生する。文字は最初から HTML にあり、見えないだけ */
-  var win=document.querySelector("[data-agent]");
-  if(!win||reduce)return;
-  var lines=[].slice.call(win.querySelectorAll(".aw-log>p")), replay=win.querySelector("[data-replay]"), timer=null;
-  lines.forEach(function(p){if(p.hasAttribute("data-type"))p.setAttribute("data-full",p.textContent);});
-  function reset(){
-    clearTimeout(timer); win.classList.add("anim"); replay.hidden=true;
-    lines.forEach(function(p){p.classList.remove("shown","typing"); if(p.dataset.full)p.textContent=p.dataset.full;});
+  /* 作るインストーラー（win: .msi、mac: .pkg・.dmg）。html[data-target] は head のスクリプトが OS から決めてある。
+     選ばれたら覚えておき、ページ内のすべての切り替えをそろえる */
+  var root=document.documentElement, pitch=document.querySelector("[data-pitch]"), pnav=document.querySelector(".pitch-nav");
+  var pbtns=pnav?[].slice.call(pnav.querySelectorAll("[data-pitch-to]")):[];
+  function showPitch(t){
+    if(!pitch)return;
+    pitch.setAttribute("data-show",t);
+    pbtns.forEach(function(b){b.setAttribute("aria-current",b.getAttribute("data-pitch-to")===t?"true":"false");});
   }
-  function play(){
-    reset(); var i=0;
-    function next(){
-      if(i>=lines.length){replay.hidden=false;return;}
-      var p=lines[i++];
-      if(p.dataset.full){
-        var full=p.dataset.full, k=0, speed=p.classList.contains("u")?20:26;
-        p.textContent=""; p.classList.add("shown","typing");
-        (function type(){
-          k+=1; p.textContent=full.slice(0,k);
-          if(k<full.length)timer=setTimeout(type,speed);
-          else{p.classList.remove("typing");timer=setTimeout(next,p.classList.contains("u")?600:380);}
-        })();
-      }else{
-        p.classList.add("shown");
-        timer=setTimeout(next,p.classList.contains("o")?700:520);
-      }
+  function syncPicks(){
+    var t=root.getAttribute("data-target");
+    document.querySelectorAll("[data-pick]").forEach(function(b){b.setAttribute("aria-pressed",b.getAttribute("data-pick")===t?"true":"false");});
+  }
+  /* 切り替えで中身の高さが変わっても、読んでいた場所を見失わないようにする */
+  function keepPlace(change){
+    /* 中身が OS ごとに違う節を途中まで読んでいたら、切り替えたあと、その節の頭に合わせる */
+    var head=document.querySelector(".top"), y=head?head.getBoundingClientRect().bottom:0, anchor=null, cur=null;
+    var bar=root.classList.contains("deep")&&document.querySelector(".top .tgt-bar"); if(bar)y=Math.max(y,bar.getBoundingClientRect().bottom);
+    var eye=y+(innerHeight-y)*.4; /* 読んでいるのは、ヘッダーの下から 4 割ほどの高さ */
+    document.querySelectorAll("main>section,.cta").forEach(function(el){var r=el.getBoundingClientRect(); if(r.top<=eye&&r.bottom>eye)cur=el;});
+    if(cur&&cur.getBoundingClientRect().top<y-24&&cur.querySelector("[data-t]")){
+      change();
+      cur.scrollIntoView({block:"start",behavior:reduce?"auto":"smooth"}); /* 止まる位置は CSS の scroll-padding-top */
+      return;
     }
-    timer=setTimeout(next,500);
+    /* それ以外は、画面の中で次に始まる節の頭を動かさない。なければ、いま読んでいる節の中の、画面に最初に見えている要素 */
+    document.querySelectorAll("main>section,main>div,.cta").forEach(function(el){var r=el.getBoundingClientRect(); if(!anchor&&r.top>=y&&r.top<innerHeight)anchor=el;});
+    if(!anchor)[].slice.call(document.querySelectorAll("main .head2,main .wrap>*,main .wrap>*>*")).some(function(el){var r=el.getBoundingClientRect(); if(r.height&&r.top>=y){anchor=el;return true;}});
+    var before=anchor?anchor.getBoundingClientRect().top:0;
+    change();
+    if(anchor&&anchor.getBoundingClientRect().top!==before&&window.scrollY>0)window.scrollBy(0,anchor.getBoundingClientRect().top-before);
   }
-  replay.addEventListener("click",play);
-  if("IntersectionObserver" in window){
-    reset();
-    var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){io.disconnect();play();}});},{threshold:.25});
-    io.observe(win);
-  }else play();
+  /* 見出しは、ページを開くたびに、選ばれている側（なければこの OS の側）から始めて一定時間ごとに入れ替わる。
+     時間は JavaScript で数え、.pitch-nav i の下線は見せるだけ（CSS の animationend には頼らない）。
+     切り替えのボタンに触れている間と、ページが見えていない間は止め、このページで選ばれたら止める */
+  var PITCH_MS=6000, left=PITCH_MS, t0=0, ptimer=null, held={hover:false,focus:false,hidden:false};
+  function pitchStop(){clearTimeout(ptimer); ptimer=null; if(pnav)pnav.classList.remove("run","paused");}
+  function pitchArm(){clearTimeout(ptimer); t0=Date.now(); ptimer=setTimeout(pitchNext,left);}
+  function pitchNext(){
+    left=PITCH_MS;
+    showPitch(pitch.getAttribute("data-show")==="win"?"mac":"win"); /* 下線は、新しく選ばれたボタンで頭から始まる */
+    pitchArm();
+  }
+  function pitchHold(){
+    if(!pnav||!pnav.classList.contains("run"))return;
+    var stop=held.hover||held.focus||held.hidden, paused=pnav.classList.contains("paused");
+    if(stop&&!paused){clearTimeout(ptimer); left=Math.max(0,left-(Date.now()-t0)); pnav.classList.add("paused");}
+    else if(!stop&&paused){pnav.classList.remove("paused"); pitchArm();}
+  }
+  function choose(t){
+    keepPlace(function(){
+      root.setAttribute("data-target",t); root.removeAttribute("data-target-auto");
+      try{localStorage.setItem("kompou-target",t);}catch(e){}
+      syncPicks();
+      pitchStop();
+      showPitch(t);
+    });
+  }
+  document.querySelectorAll("[data-pick]").forEach(function(b){b.addEventListener("click",function(){choose(b.getAttribute("data-pick"));});});
+  pbtns.forEach(function(b){b.addEventListener("click",function(){choose(b.getAttribute("data-pitch-to"));});});
+  syncPicks();
+  showPitch(root.getAttribute("data-target")||"win");
+  if(pnav&&pitch&&!reduce){
+    pnav.classList.add("run");
+    pnav.addEventListener("mouseenter",function(){held.hover=true;pitchHold();});
+    pnav.addEventListener("mouseleave",function(){held.hover=false;pitchHold();});
+    pnav.addEventListener("focusin",function(){held.focus=true;pitchHold();});
+    pnav.addEventListener("focusout",function(){held.focus=false;pitchHold();});
+    document.addEventListener("visibilitychange",function(){held.hidden=document.hidden;pitchHold();});
+    held.hidden=document.hidden;
+    if(held.hidden){pnav.classList.add("paused");}else pitchArm();
+  }
+  /* 選択の欄を過ぎたら、ヘッダーに切り替えのバーを出す */
+  var pick=document.getElementById("pick"), bar=document.querySelector(".tgt-bar");
+  if(pick&&bar){
+    /* 交差の変化ではなく位置で見る。ナビのリンクで選択の欄を一気に越えても出す */
+    var deep=null, queued=false;
+    function checkDeep(){
+      queued=false;
+      var d=pick.getBoundingClientRect().bottom<0;
+      if(d===deep)return; deep=d;
+      root.classList.toggle("deep",d); bar.setAttribute("aria-hidden",d?"false":"true");
+      bar.querySelectorAll("button").forEach(function(b){b.tabIndex=d?0:-1;});
+    }
+    window.addEventListener("scroll",function(){if(!queued){queued=true;requestAnimationFrame(checkDeep);}},{passive:true});
+    checkDeep();
+  }
+
+  /* エージェントの作業を、1 行ずつ再生する。文字は最初から HTML にあり、見えないだけ。
+     窓は作るインストーラーごとにあり、見えている窓が画面に入ったときに再生する */
+  if(reduce)return;
+  document.querySelectorAll("[data-agent]").forEach(function(win){
+    var lines=[].slice.call(win.querySelectorAll(".aw-log>p")), replay=win.querySelector("[data-replay]"), timer=null;
+    lines.forEach(function(p){if(p.hasAttribute("data-type"))p.setAttribute("data-full",p.textContent);});
+    function reset(){
+      clearTimeout(timer); win.classList.add("anim"); replay.hidden=true;
+      lines.forEach(function(p){p.classList.remove("shown","typing"); if(p.dataset.full)p.textContent=p.dataset.full;});
+    }
+    function play(){
+      reset(); var i=0;
+      function next(){
+        if(i>=lines.length){replay.hidden=false;return;}
+        var p=lines[i++];
+        if(p.dataset.full){
+          var full=p.dataset.full, k=0, speed=p.classList.contains("u")?20:26;
+          p.textContent=""; p.classList.add("shown","typing");
+          (function type(){
+            k+=1; p.textContent=full.slice(0,k);
+            if(k<full.length)timer=setTimeout(type,speed);
+            else{p.classList.remove("typing");timer=setTimeout(next,p.classList.contains("u")?600:380);}
+          })();
+        }else{
+          p.classList.add("shown");
+          timer=setTimeout(next,p.classList.contains("o")?700:520);
+        }
+      }
+      timer=setTimeout(next,500);
+    }
+    replay.addEventListener("click",play);
+    if("IntersectionObserver" in window){
+      reset();
+      var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){io.disconnect();play();}});},{threshold:.25});
+      io.observe(win);
+    }else play();
+  });
 })();
 </script>
 
