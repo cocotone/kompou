@@ -1,5 +1,7 @@
 name: Test
-run-name: Test (${{ inputs.level }}${{ !inputs.macos && ', without macOS' || '' }})
+run-name: >-
+  Test (${{ inputs.level }}${{ !inputs.macos && ', without macOS' || '' }}${{
+  inputs.level == 'full' && inputs.macos && !inputs.large-packages && ', without large packages' || '' }})
 
 # The tests of Kompou on Windows, macOS and Linux, and the cross test: what kompou writes on one OS (.msi, .pkg, .dmg)
 # read, validated and installed on the others. Started by hand: Actions tab -> Test -> Run workflow (pick the branch
@@ -25,7 +27,8 @@ run-name: Test (${{ inputs.level }}${{ !inputs.macos && ', without macOS' || '' 
 #   porting-windows  the PE, SDDL and font code of porting/ against Windows, and Microsoft's code page tables
 #   linux-musl       the static programs of the Linux packages, built and tested in Alpine, run on Ubuntu
 #   macos-pkg        macos-pkg.yml without its signing jobs: the .pkg and .dmg files read by other readers, installed by
-#                    Apple's installer on three macOS versions
+#                    Apple's installer on three macOS versions; with the input large-packages (on by default; off, the
+#                    run is "Test (full, without large packages)", which no release accepts) also its large package test
 #   and the cross test between all of them (windows-x86, windows-arm64, linux-arm64, the gnome builds, the x86_64 half
 #   of the universal kompou, the static Linux programs as more producers).
 # The release workflows with tests smoke (their default) require a successful run of "Test (full)" on the commit they
@@ -52,6 +55,10 @@ on:
         description: "Also make the font width tables again with GDI (tens of minutes) and compare them with porting/common/data"
         type: boolean
         default: false
+      large-packages:
+        description: "full: the large package test of macos-pkg.yml (off: the run is not one a release accepts)"
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -691,6 +698,7 @@ jobs:
     uses: ./.github/workflows/macos-pkg.yml
     with:
       called: true
+      large-packages: ${{ inputs.large-packages }}
 
   # Every producer read back on each consumer: Windows (msi.dll, ICE, and some packages of macOS and Linux installed
   # and removed), Linux and macOS (the packages of Windows read, the previews of Windows drawn again).

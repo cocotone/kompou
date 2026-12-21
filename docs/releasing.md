@@ -57,9 +57,10 @@ The release workflows:
   requires a successful run of test.yml at the level `full` on the same commit. release-macos.yml
   requires **Test (full)** with the macOS jobs; release-windows.yml and release-linux.yml also accept
   **Test (full, without macOS)** (test.yml with `macos` off), so that Windows and Linux can be
-  released while no macOS runner can be had. The checks of the packages themselves still run: the
-  ARM64 zip on an Arm64 runner, the signatures, the static Linux programs outside Alpine, the `.deb`
-  on five systems. `minimum` runs `ctest -L minimum` in each build
+  released while no macOS runner can be had. A run with `large-packages` off (**Test (full, without
+  large packages)**, without the large package test of macos-pkg.yml) is not accepted. The checks of
+  the packages themselves still run: the ARM64 zip on an Arm64 runner, the signatures, the static
+  Linux programs outside Alpine, the `.deb` on five systems. `minimum` runs `ctest -L minimum` in each build
   ([tests/minimum-tests.txt](../tests/minimum-tests.txt)), and `full` every test; both take longer
   and need no earlier run of test.yml.
 - **The approvals.** The jobs that sign name an environment (`signing-windows`, `signing-macos`,
