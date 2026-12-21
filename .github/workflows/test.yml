@@ -12,8 +12,9 @@ run-name: >-
 # packages into .out/cross/<name>/, `check` reads every producer with this machine's kompou, `report` merges the checks.
 #
 # level minimum: the tests of tests/minimum-tests.txt (ctest -L minimum) and the install round trips of
-#   tests/smoke/roundtrip-all.ps1 -Level minimum, on windows-x64, linux-x64 and macos-arm64 (macos-rust); the cross
-#   test between these three.
+#   tests/smoke/roundtrip-all.ps1 -Level minimum, on windows-x64, linux-x64 and macos-arm64 (macos-universal); the cross
+#   test between these three; the files of a release that install.sh and install.ps1 take (the x64 zip, the universal
+#   .dmg, the static Linux x64 package of linux-musl) and the end-to-end test with them (e2e.yml).
 # level full: every test, as before a release:
 #   windows          x64, x86 and ARM64 with every CA host (scripts\build-release.bat), all the tests of x64 and x86,
 #                    all the install round trips, the release zips (artifact windows-release)
@@ -25,12 +26,15 @@ run-name: >-
 #   porting          linux-rust (x64 and arm64, with kompou-gui), linux-gnome, macos-universal, macos-gnome, and the
 #                    code page corrections against Microsoft's tables
 #   porting-windows  the PE, SDDL and font code of porting/ against Windows, and Microsoft's code page tables
-#   linux-musl       the static programs of the Linux packages, built and tested in Alpine, run on Ubuntu
+#   linux-musl       the static programs of the Linux packages (x64 and arm64), built and tested in Alpine, run on Ubuntu
 #   macos-pkg        macos-pkg.yml without its signing jobs: the .pkg and .dmg files read by other readers, installed by
 #                    Apple's installer on three macOS versions; with the input large-packages (on by default; off, the
 #                    run is "Test (full, without large packages)", which no release accepts) also its large package test
 #   and the cross test between all of them (windows-x86, windows-arm64, linux-arm64, the gnome builds, the x86_64 half
 #   of the universal kompou, the static Linux programs as more producers).
+# At both levels, e2e.yml (source run, level minimum): kompou installed from these files by install.sh and install.ps1,
+# as a user installs it, builds installers on Windows, macOS and Linux, and runners without kompou install and remove
+# them (docs/build.md, "The end-to-end test"). The files: artifacts windows-release, macos-release, linux-release-<arch>.
 # The release workflows with tests smoke (their default) require a successful run of "Test (full)" on the commit they
 # release; release-windows.yml and release-linux.yml also accept "Test (full, without macOS)" (input macos off).
 #
@@ -71,6 +75,7 @@ jobs:
     outputs:
       porting: ${{ steps.plan.outputs.porting }}
       consumers: ${{ steps.plan.outputs.consumers }}
+      musl: ${{ steps.plan.outputs.musl }}
     steps:
       - name: Producers and consumers
         id: plan
@@ -79,7 +84,10 @@ jobs:
           MACOS: ${{ inputs.macos }}
         run: |
           linux='{"name": "linux-x64", "os": "linux", "preset": "linux-rust", "runner": "ubuntu-24.04"}'
-          macos='{"name": "macos-arm64", "os": "macos", "preset": "macos-rust", "runner": "macos-latest"}'
+          # macos-universal at both levels: install.sh takes the universal .dmg (e2e.yml).
+          macos='{"name": "macos-arm64", "os": "macos", "preset": "macos-universal", "runner": "macos-latest"}'
+          # The static Linux x64 package at both levels: install.sh takes it (e2e.yml).
+          musl='{"arch": "x64", "runner": "ubuntu-24.04", "rust_target": "x86_64-unknown-linux-musl"}'
           consumers='{"name": "windows-x64", "os": "windows", "runner": "windows-latest"}, {"name": "linux-x64", "os": "linux", "runner": "ubuntu-24.04"}'
           if [ "$LEVEL" = full ]; then
             linux="$linux"', {"name": "linux-arm64", "os": "linux", "preset": "linux-rust", "runner": "ubuntu-24.04-arm"}'
@@ -87,16 +95,18 @@ jobs:
             macos='{"name": "macos-arm64", "os": "macos", "preset": "macos-universal", "runner": "macos-latest", "slice": "macos-x64"}'
             macos="$macos"', {"name": "macos-arm64-gnome", "os": "macos", "preset": "macos-gnome", "runner": "macos-latest"}'
             consumers="$consumers"', {"name": "linux-arm64", "os": "linux", "runner": "ubuntu-24.04-arm"}'
+            musl="$musl"', {"arch": "arm64", "runner": "ubuntu-24.04-arm", "rust_target": "aarch64-unknown-linux-musl"}'
           fi
           porting="$linux"
           if [ "$MACOS" = true ]; then
             porting="$porting, $macos"
             consumers="$consumers"', {"name": "macos-arm64", "os": "macos", "runner": "macos-latest"}'
           fi
-          echo "porting=[$porting]" >> "$GITHUB_OUTPUT"
-          echo "consumers=[$consumers]" >> "$GITHUB_OUTPUT"
-          echo "porting: [$porting]"
-          echo "consumers: [$consumers]"
+          {
+            echo "porting=[$porting]"
+            echo "consumers=[$consumers]"
+            echo "musl=[$musl]"
+          } | tee -a "$GITHUB_OUTPUT"
 
   cahosts:
     uses: ./.github/workflows/cahosts.yml
@@ -159,8 +169,8 @@ jobs:
           path: cahost
           job: "cahosts / CA hosts and tables"
 
-      # minimum: x64 with the three CA hosts, ctest -L minimum; full: build-release.bat (x64, x86, ARM64, all the tests
-      # of x64 and x86) and the zips. Then the install round trips (the runner is elevated).
+      # minimum: x64 with the three CA hosts, ctest -L minimum and the x64 zip; full: build-release.bat (x64, x86, ARM64,
+      # all the tests of x64 and x86) and the three zips. Then the install round trips (the runner is elevated).
       - name: Build and test
         shell: cmd
         run: scripts\test.bat build --level ${{ inputs.level }} --cahost-dir cahost --install-tests
@@ -219,8 +229,8 @@ jobs:
             build/x64/tests/out/*.tables.json
           if-no-files-found: error
 
+      # The zips as a release has them, for windows-arm64, lifecycle and e2e.yml (install.ps1).
       - uses: actions/upload-artifact@v7
-        if: inputs.level == 'full'
         with:
           name: windows-release
           path: |
@@ -316,8 +326,11 @@ jobs:
           path: build/gnome-deps
           key: gnome-deps-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('porting/common/gnome/deps/build-deps.sh', 'porting/common/gnome/deps/patches/**') }}
 
+      # kompou-gui.app with the universal build at both levels: the .dmg of a release has it.
       - name: Build (without the CA hosts)
-        run: sh scripts/test.sh build --level ${{ inputs.level }} --preset ${{ matrix.preset }} --no-tests
+        run: >
+          sh scripts/test.sh build --level ${{ inputs.level }} --preset ${{ matrix.preset }} --no-tests
+          ${{ matrix.preset == 'macos-universal' && '--gui' || '' }}
 
       - uses: ./.github/actions/wait-artifact
         with:
@@ -332,7 +345,9 @@ jobs:
           job: "cahosts / CA hosts and tables"
 
       - name: Build with the CA hosts and test
-        run: sh scripts/test.sh build --level ${{ inputs.level }} --preset ${{ matrix.preset }} --cahost-dir cahost
+        run: >
+          sh scripts/test.sh build --level ${{ inputs.level }} --preset ${{ matrix.preset }} --cahost-dir cahost
+          ${{ matrix.preset == 'macos-universal' && '--gui' || '' }}
 
       - name: Produce ${{ matrix.name }} (cross test)
         run: >
@@ -362,6 +377,21 @@ jobs:
           path: .out/cross/${{ matrix.slice }}/
           if-no-files-found: error
           include-hidden-files: true
+
+      # The .dmg as release-macos.yml makes it, signed ad hoc (no secrets here), with SHA256SUMS-macos.txt: install.sh
+      # takes it in e2e.yml.
+      - name: The .dmg of a release (signed ad hoc)
+        if: matrix.preset == 'macos-universal'
+        run: sh scripts/workflow-macos.sh --skip build --no-sign
+
+      - uses: actions/upload-artifact@v7
+        if: matrix.preset == 'macos-universal'
+        with:
+          name: macos-release
+          path: |
+            .out/porting/kompou-*-macos-universal.dmg
+            .out/porting/SHA256SUMS-macos.txt
+          if-no-files-found: error
 
       # The table the converter needs, to commit as porting/common/data/codepages-<converter>.tsv (full).
       - uses: actions/upload-artifact@v7
@@ -639,17 +669,16 @@ jobs:
           if-no-files-found: ignore
 
   # The Linux packages' kompou (release-linux.yml's linux job): the rust entry linked fully statically with musl, built, tested
-  # and packaged in Alpine (porting/linux/common/build-static.sh), run on the runner's Ubuntu, then a producer.
+  # and packaged in Alpine (porting/linux/common/build-static.sh), run on the runner's Ubuntu, then (full) a producer.
+  # minimum: x64 only, with the minimum tests, for e2e.yml (install.sh takes the static package).
   linux-musl:
     name: linux-${{ matrix.arch }}-musl / static
-    if: inputs.level == 'full'
+    needs: plan
     runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { arch: x64, runner: ubuntu-24.04, rust_target: x86_64-unknown-linux-musl }
-          - { arch: arm64, runner: ubuntu-24.04-arm, rust_target: aarch64-unknown-linux-musl }
+        include: ${{ fromJSON(needs.plan.outputs.musl) }}
     steps:
       - uses: actions/checkout@v7
 
@@ -668,7 +697,7 @@ jobs:
       - name: Build, test and package in Alpine
         run: >
           docker run --rm -v "$PWD:/w" -w /w alpine:3.22
-          sh porting/linux/common/build-static.sh ${{ matrix.rust_target }} "$(id -u):$(id -g)" --tests full
+          sh porting/linux/common/build-static.sh ${{ matrix.rust_target }} "$(id -u):$(id -g)" --tests ${{ inputs.level }}
           -DKOMPOU_CAHOST_X64=/w/cahost/kompou-cahost-x64.dll -DKOMPOU_CAHOST_X86=/w/cahost/kompou-cahost-x86.dll
           -DKOMPOU_CAHOST_ARM64=/w/cahost/kompou-cahost-arm64.dll
 
@@ -680,16 +709,28 @@ jobs:
           tar -xzf dist/kompou-*-linux-*.tar.gz -C "$RUNNER_TEMP/package" --strip-components=1
           sh porting/linux/common/check-static.sh "$RUNNER_TEMP/package/bin" "$RUNNER_TEMP/package/examples/hello"
 
+      # The package and its checksums (package.mjs writes SHA256SUMS-linux.txt), for e2e.yml (install.sh).
+      - uses: actions/upload-artifact@v7
+        with:
+          name: linux-release-${{ matrix.arch }}
+          path: |
+            dist/kompou-*-linux-${{ matrix.arch }}.tar.gz
+            dist/SHA256SUMS-linux.txt
+          if-no-files-found: error
+
       - uses: actions/setup-node@v7
+        if: inputs.level == 'full'
         with:
           node-version: 22
 
       - name: Produce linux-${{ matrix.arch }}-musl (cross test)
+        if: inputs.level == 'full'
         run: >
           sh scripts/test.sh produce --level full --name linux-${{ matrix.arch }}-musl
           --kompou "$RUNNER_TEMP/package/bin/kompou" --sample-bin sample-bin
 
       - uses: actions/upload-artifact@v7
+        if: inputs.level == 'full'
         with:
           name: cross-linux-${{ matrix.arch }}-musl
           path: .out/cross/linux-${{ matrix.arch }}-musl/
@@ -702,6 +743,17 @@ jobs:
     with:
       called: true
       large-packages: ${{ inputs.large-packages }}
+
+  # The installers a user makes with the kompou of install.sh / install.ps1, installed and removed by third parties
+  # without kompou (e2e.yml, docs/build.md "The end-to-end test"). Level minimum at both levels of this workflow.
+  e2e:
+    needs: [windows, porting, linux-musl]
+    if: ${{ !cancelled() && needs.windows.result == 'success' }}
+    uses: ./.github/workflows/e2e.yml
+    with:
+      source: run
+      level: minimum
+      macos: ${{ inputs.macos }}
 
   # Every producer read back on each consumer: Windows (msi.dll, ICE, and some packages of macOS and Linux installed
   # and removed), Linux and macOS (the packages of Windows read, the previews of Windows drawn again).

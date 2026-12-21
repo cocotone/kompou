@@ -2,8 +2,9 @@
 //
 // Windows
 //   minimum  type checks, the x86 and ARM64 CA hosts, kompou and kompou-gui for x64 with the three CA hosts (the
-//            release preset x64-all-hosts), ctest -L minimum; --install-tests: tests/smoke/roundtrip-all.ps1 -Level
-//            minimum
+//            release preset x64-all-hosts), ctest -L minimum, then the x64 zip of tools\package-release.ps1 in
+//            .out\test\release and its SHA256SUMS-windows.txt (install.ps1 takes it in e2e.yml); --install-tests:
+//            tests/smoke/roundtrip-all.ps1 -Level minimum
 //   full     scripts\build-release.bat --no-package (x64, x86 and ARM64 with every CA host, all the tests of x64 and
 //            x86), then the zips of tools\package-release.ps1 in .out\test\release and their SHA256SUMS-windows.txt;
 //            --install-tests: tests/smoke/roundtrip-all.ps1 -Level full
@@ -59,6 +60,19 @@ function canBuildArm64() {
   return r.status === 0 && r.stdout.trim() !== "";
 }
 
+// The zips as the release makes them (nothing is published): their layout, esbuild.exe of each CPU, the licenses, the
+// SBOM, and SHA256SUMS-windows.txt in ASCII with LF line ends (shasum -c on macOS takes a CR as part of the name).
+async function zips(ctx, archs) {
+  const out = join(ctx.work, "release");
+  await ps1(ctx, "tools\\package-release.ps1", ["-Arch", archs, "-Out", out]);
+  const sums = readFileSync(join(out, "SHA256SUMS-windows.txt"), "latin1");
+  const count = archs.split(",").length;
+  if (!new RegExp(`^([0-9a-f]{64}  kompou-[0-9.]+-win-(x64|x86|arm64)\\.zip\\n){${count}}$`).test(sums)) {
+    fail(`unexpected ${relative(ctx.repo, join(out, "SHA256SUMS-windows.txt"))}: ${JSON.stringify(sums)}`);
+  }
+  ctx.log.line(`zips: ${relative(ctx.repo, out)} (SHA256SUMS-windows.txt lists ${count})`);
+}
+
 async function windows(ctx) {
   const { log, opts } = ctx;
   for (const tool of ["cmake", "ctest", "node"]) if (!which(tool)) fail(`${tool} is not on PATH`);
@@ -71,17 +85,7 @@ async function windows(ctx) {
     const archs = /build-release: built ([a-z0-9,]+)/.exec(r.out)?.[1] ?? fail("build-release.bat did not say what it built");
     log.line(`built: ${archs}`);
     await embedCahosts(ctx, archs.split(","));
-    // The zips as the release makes them (nothing is published): their layout, esbuild.exe of each CPU, the licenses,
-    // the SBOM, and SHA256SUMS-windows.txt in ASCII with LF line ends (shasum -c on macOS takes a CR as part of the
-    // name).
-    const out = join(ctx.work, "release");
-    await ps1(ctx, "tools\\package-release.ps1", ["-Arch", archs, "-Out", out]);
-    const sums = readFileSync(join(out, "SHA256SUMS-windows.txt"), "latin1");
-    const count = archs.split(",").length;
-    if (!new RegExp(`^([0-9a-f]{64}  kompou-[0-9.]+-win-(x64|x86|arm64)\\.zip\\n){${count}}$`).test(sums)) {
-      fail(`unexpected ${relative(ctx.repo, join(out, "SHA256SUMS-windows.txt"))}: ${JSON.stringify(sums)}`);
-    }
-    log.line(`zips: ${relative(ctx.repo, out)} (SHA256SUMS-windows.txt lists ${count})`);
+    await zips(ctx, archs);
   } else {
     await cmd(ctx, "npm run typecheck");
     const arm64 = canBuildArm64();
@@ -97,6 +101,7 @@ async function windows(ctx) {
     await ctx.run("cmake", ["--build", "--preset", "x64-all-hosts-release"]);
     await ctx.run("ctest", ["--preset", "x64-all-hosts-release", "-L", "minimum"]);
     await embedCahosts(ctx, ["x64"]);
+    await zips(ctx, "x64");
   }
 
   if (opts.installTests) {

@@ -125,10 +125,10 @@
   <rect class="gh" x="186" y="392" width="260" height="104" rx="10"/>
   <text class="n" x="198" y="411">build, no tests</text>
   <text x="198" y="428"><tspan class="bb">minimum: </tspan><tspan class="s">linux-rust (x64),</tspan></text>
-  <text class="s" x="198" y="443">macos-rust (arm64)</text>
+  <text class="s" x="198" y="443">macos-universal (arm64)</text>
   <text x="198" y="458"><tspan class="bb">full: </tspan><tspan class="s">also linux-rust (arm64),</tspan></text>
-  <text class="s" x="198" y="473">linux-gnome, macos-universal,</text>
-  <text class="s" x="198" y="488">macos-gnome</text>
+  <text class="s" x="198" y="473">linux-gnome, macos-gnome,</text>
+  <text class="s" x="198" y="488">macos-x64 (Rosetta)</text>
   <rect class="gh" x="486" y="392" width="220" height="70" rx="10"/>
   <text class="n" x="498" y="411">build with them, the tests</text>
   <text class="s" x="498" y="428">ctest (-L minimum at minimum);</text>
