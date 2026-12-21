@@ -13,6 +13,15 @@ add_test(NAME porting.check-root-selftest
 add_test(NAME release.macos-targets
     COMMAND ${CMAKE_COMMAND} "-DROOT=${KOMPOU_ROOT}" -P "${KOMPOU_ROOT}/tests/ReleasePresets.cmake")
 
+# The files cmd.exe runs have CR LF line ends whatever the checkout's settings (the root's source.line-ends).
+find_package(Git QUIET)
+if(GIT_EXECUTABLE AND EXISTS "${KOMPOU_ROOT}/.git")
+    add_test(NAME source.line-ends
+        COMMAND ${CMAKE_COMMAND} "-DROOT=${KOMPOU_ROOT}" "-DGIT=${GIT_EXECUTABLE}" -P "${KOMPOU_ROOT}/tests/LineEnds.cmake")
+else()
+    message(STATUS "source.line-ends test skipped: needs git and a clone of the repository")
+endif()
+
 # The root's practices (practices/*.json): data, checked the same way everywhere (the root's practices.check).
 find_program(KOMPOU_NODE node)
 if(KOMPOU_NODE)

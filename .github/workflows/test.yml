@@ -107,6 +107,8 @@ jobs:
     name: windows / ${{ inputs.level == 'full' && 'x64, x86, ARM64' || 'x64' }}
     runs-on: windows-latest
     steps:
+      # The payloads of the cross test are the same bytes on every OS (the header). Files that Windows needs with CR LF
+      # (*.bat, *.cmd: cmd.exe) get it from .gitattributes, whatever this setting; source.line-ends checks them.
       - name: LF line ends
         run: |
           git config --global core.autocrlf false
@@ -384,6 +386,7 @@ jobs:
     if: inputs.level == 'full'
     runs-on: windows-11-arm
     steps:
+      # As in the windows job: the same payload bytes on every OS; CR LF where Windows needs it from .gitattributes.
       - name: LF line ends
         run: |
           git config --global core.autocrlf false
@@ -712,6 +715,7 @@ jobs:
       matrix:
         include: ${{ fromJSON(needs.plan.outputs.consumers) }}
     steps:
+      # As in the windows job: the same payload bytes on every OS; CR LF where Windows needs it from .gitattributes.
       - name: LF line ends
         if: matrix.os == 'windows'
         run: |

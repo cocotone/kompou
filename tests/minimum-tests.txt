@@ -16,6 +16,7 @@ porting\.(winapi|gdi|pe|locale|sddl|process|backend)
 # the CLI and the configuration of the build
 cli\..*
 release\..*
+source\..*
 practices\.check
 porting\.(check-root|check-root-selftest|install|third-party)
 
