@@ -1,4 +1,4 @@
-# Packages a release from built binaries. Used by .github/workflows/release.yml and
+# Packages a release from built binaries. Used by .github/workflows/release-windows.yml and
 # scripts/build-release.bat, so both produce the same files:
 #   <Out>\kompou-<version>-win-<arch>.zip  one per -Arch (x64, x86, arm64): kompou.exe, kompou-gui.exe,
 #                                         esbuild.exe, msi.d.ts, LICENSE, README.md, docs\, examples\,

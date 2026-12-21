@@ -15,7 +15,7 @@ run-name: Test (${{ inputs.level }}${{ !inputs.macos && ', without macOS' || '' 
 # level full: every test, as before a release:
 #   windows          x64, x86 and ARM64 with every CA host (scripts\build-release.bat), all the tests of x64 and x86,
 #                    all the install round trips, the release zips (artifact windows-release)
-#   windows-arm64    the ARM64 kompou.exe of the zip on Arm64 Windows, as release.yml's windows-arm64 job runs it
+#   windows-arm64    the ARM64 kompou.exe of the zip on Arm64 Windows, as release-windows.yml's windows-arm64 job runs it
 #   windows-no-macos kompou built without the macOS targets refuses them (macos.not-built-*)
 #   lifecycle        tests/smoke/lifecycle-all.mjs on Windows Server 2022 and 2025 (x64, x86) and Windows 11 on Arm64
 #   ui-walk          the installer dialogs of examples/ui-showcase clicked through (tests/smoke/uiwalk-all.ps1), and
@@ -28,7 +28,8 @@ run-name: Test (${{ inputs.level }}${{ !inputs.macos && ', without macOS' || '' 
 #                    Apple's installer on three macOS versions
 #   and the cross test between all of them (windows-x86, windows-arm64, linux-arm64, the gnome builds, the x86_64 half
 #   of the universal kompou, the static Linux programs as more producers).
-# release.yml with tests smoke (its default) requires a successful run of "Test (full)" on the commit it releases.
+# The release workflows with tests smoke (their default) require a successful run of "Test (full)" on the commit they
+# release; release-windows.yml and release-linux.yml also accept "Test (full, without macOS)" (input macos off).
 #
 # The CA hosts the macOS and Linux builds embed come from cahosts.yml, built at the same time on Windows: those jobs
 # build without them first and wait for them only before they embed them (.github/actions/wait-artifact). All checkouts
@@ -353,7 +354,7 @@ jobs:
           if-no-files-found: ignore
           include-hidden-files: true
 
-  # The ARM64 kompou.exe of the zip on Arm64 Windows, as release.yml's windows-arm64 job runs it, then a producer.
+  # The ARM64 kompou.exe of the zip on Arm64 Windows, as release-windows.yml's windows-arm64 job runs it, then a producer.
   windows-arm64:
     name: windows-arm64 / the ARM64 zip
     needs: windows
@@ -611,7 +612,7 @@ jobs:
           path: build/pe-compare/
           if-no-files-found: ignore
 
-  # The Linux packages' kompou (release.yml's linux job): the rust entry linked fully statically with musl, built, tested
+  # The Linux packages' kompou (release-linux.yml's linux job): the rust entry linked fully statically with musl, built, tested
   # and packaged in Alpine (porting/linux/common/build-static.sh), run on the runner's Ubuntu, then a producer.
   linux-musl:
     name: linux-${{ matrix.arch }}-musl / static

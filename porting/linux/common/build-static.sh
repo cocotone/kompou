@@ -1,7 +1,7 @@
 #!/bin/sh
 # The kompou of the Linux packages: the rust entry linked fully statically with musl,
 # built with Alpine's gcc, tested and packaged (package.mjs) in
-# Alpine. test.yml's linux-musl and release.yml's linux jobs run it in Docker with the repository at /w;
+# Alpine. test.yml's linux-musl and release-linux.yml's linux jobs run it in Docker with the repository at /w;
 # Docker is run directly rather than as the jobs' container, as the actions need the runner's Node.js, which Alpine on
 # arm64 cannot run. The package is then checked outside Alpine by check-static.sh.
 #

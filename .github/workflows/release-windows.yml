@@ -1,0 +1,314 @@
+name: Release (Windows)
+run-name: Release (Windows) v${{ inputs.version }} (tests ${{ inputs.tests }})
+
+# The Windows zips of a release: kompou-<version>-win-x64.zip, -win-x86.zip, -win-arm64.zip and SHA256SUMS.txt. Started
+# by hand from main (Actions tab -> Release (Windows) -> Run workflow, or `gh workflow run release-windows.yml --ref main
+# -f version=1.3.0`), or called by release.yml with the other two OSes.
+#   prepare        the version, the commit, and with tests smoke a passed Test (full) (with or without the macOS jobs)
+#   windows        scripts\workflow-windows.bat (docs/build.md#local-signed-releases): x64, x86 and ARM64 with all CA
+#                  hosts, signed (see below), the zips, the signatures checked inside them
+#   windows-arm64  the ARM64 zip on Arm64 Windows (tests/smoke/arm64-zip.ps1)
+#   publish        the zips and SHA256SUMS.txt to the release
+# The first job (.github/actions/release-prepare) checks that the run started from main and finds the commit: the tag
+# v<version>'s when it exists, else the target of the draft release v<version> (an earlier run made it), else the commit
+# of main the run started on; its CMakeLists.txt must name the version. Tests (input tests): smoke (default) runs no
+# ctest and requires a successful run of test.yml at the level full on that commit; minimum runs ctest -L minimum in
+# each build; full every test. The checks of the packages themselves run in any case.
+# publish (.github/actions/release-publish) uploads the files to the release v<version>, creating it as a draft when
+# there is none. The draft is published when the files of all three OSes are on it (input incomplete: at once), so the
+# install scripts never meet a release without the package of their system. No build cache is used.
+#
+# windows waits for an approval: it names the environment signing-windows, which holds the secrets below.
+# signing-windows takes one of two sets (docs/releasing.md says how to make them):
+#   Azure Artifact Signing, through signtool's /dlib, signed in to Azure with OIDC (no key or password in GitHub):
+#     variables KOMPOU_AZURE_SIGNING_ENDPOINT  the account's region endpoint, e.g. https://weu.codesigning.azure.net
+#               KOMPOU_AZURE_SIGNING_ACCOUNT   the Artifact Signing account name
+#               KOMPOU_AZURE_SIGNING_PROFILE   the certificate profile name
+#     secrets   KOMPOU_AZURE_CLIENT_ID, KOMPOU_AZURE_TENANT_ID, KOMPOU_AZURE_SUBSCRIPTION_ID
+#               the Entra ID app (or managed identity) with a federated credential for the environment signing-windows
+#               and the role "Artifact Signing Certificate Profile Signer" on the profile
+#   a .pfx file:
+#     secrets   KOMPOU_WINDOWS_CERTIFICATE           the code signing certificate and its key, .pfx, base64
+#               KOMPOU_WINDOWS_CERTIFICATE_PASSWORD  its password (leave it out for a .pfx without one)
+#   With neither, the zips are made unsigned, with a warning. Both, or half of the Azure set, is an error.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to release, e.g. 1.3.0 (project(VERSION) of CMakeLists.txt)"
+        required: true
+        type: string
+      tests:
+        description: "smoke: no ctest, needs a passed Test (full) of the commit; minimum: ctest -L minimum; full: every test"
+        type: choice
+        options: [smoke, minimum, full]
+        default: smoke
+      publish:
+        description: "Upload to the GitHub release (off: only the artifacts)"
+        type: boolean
+        default: true
+      incomplete:
+        description: "Publish a draft release even when the files of another OS are not on it yet"
+        type: boolean
+        default: false
+  workflow_call:
+    inputs:
+      version:
+        type: string
+        required: true
+      tests:
+        type: string
+        default: smoke
+      publish:
+        type: boolean
+        default: true
+      incomplete:
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  actions: read   # .github/actions/wait-artifact: the artifacts and jobs of this run
+
+# One release of this OS at a time, started on its own or called by release.yml (whose own group is release).
+concurrency:
+  group: release-windows
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write   # to see a draft release (only read here)
+      actions: read     # the runs of test.yml
+    outputs:
+      version: ${{ steps.prepare.outputs.version }}
+      sha: ${{ steps.prepare.outputs.sha }}
+      tag-exists: ${{ steps.prepare.outputs.tag-exists }}
+      tests: ${{ steps.prepare.outputs.tests }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: ./.github/actions/release-prepare
+        id: prepare
+        with:
+          version: ${{ inputs.version }}
+          tests: ${{ inputs.tests }}
+          gate: any
+
+  windows:
+    name: windows / x64, x86, ARM64
+    needs: prepare
+    runs-on: windows-latest
+    environment: signing-windows
+    permissions:
+      contents: read
+      id-token: write   # the OIDC token that azure/login exchanges for an Azure sign-in (Artifact Signing)
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.prepare.outputs.sha }}
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install esbuild and TypeScript
+        run: npm ci
+
+      - name: Build (x64, x86, ARM64; tests ${{ needs.prepare.outputs.tests }})
+        shell: cmd
+        run: scripts\workflow-windows.bat --only build --tests ${{ needs.prepare.outputs.tests }} --install-tests
+
+      # The runner has the MSVC ARM64 build tools; without them build-release.bat would leave ARM64 out.
+      - name: All three were built
+        shell: pwsh
+        run: |
+          $archs = (Get-Content .out/workflow/windows-archs.txt -Raw).Trim()
+          if ($archs -ne "x64,x86,arm64") { throw "built $archs, not x64,x86,arm64" }
+
+      # The certificate (or Artifact Signing's dlib and its metadata) goes to .secrets\ (ignored by git) with the
+      # settings that point at it, for this job only.
+      - name: Signing certificate
+        id: cert
+        shell: pwsh
+        env:
+          CERTIFICATE: ${{ secrets.KOMPOU_WINDOWS_CERTIFICATE }}
+          PASSWORD: ${{ secrets.KOMPOU_WINDOWS_CERTIFICATE_PASSWORD }}
+          AZURE_ENDPOINT: ${{ vars.KOMPOU_AZURE_SIGNING_ENDPOINT }}
+          AZURE_ACCOUNT: ${{ vars.KOMPOU_AZURE_SIGNING_ACCOUNT }}
+          AZURE_PROFILE: ${{ vars.KOMPOU_AZURE_SIGNING_PROFILE }}
+          AZURE_CLIENT: ${{ secrets.KOMPOU_AZURE_CLIENT_ID }}
+          AZURE_TENANT: ${{ secrets.KOMPOU_AZURE_TENANT_ID }}
+          AZURE_SUBSCRIPTION: ${{ secrets.KOMPOU_AZURE_SUBSCRIPTION_ID }}
+          URL: ${{ github.server_url }}/${{ github.repository }}
+        run: |
+          $azure = [ordered]@{
+            "variable KOMPOU_AZURE_SIGNING_ENDPOINT" = $env:AZURE_ENDPOINT
+            "variable KOMPOU_AZURE_SIGNING_ACCOUNT" = $env:AZURE_ACCOUNT
+            "variable KOMPOU_AZURE_SIGNING_PROFILE" = $env:AZURE_PROFILE
+            "secret KOMPOU_AZURE_CLIENT_ID" = $env:AZURE_CLIENT
+            "secret KOMPOU_AZURE_TENANT_ID" = $env:AZURE_TENANT
+            "secret KOMPOU_AZURE_SUBSCRIPTION_ID" = $env:AZURE_SUBSCRIPTION
+          }
+          $given = @($azure.Keys | Where-Object { $azure[$_] })
+          if ($given.Count -gt 0 -and $env:CERTIFICATE) {
+            throw "both Azure Artifact Signing ($($given -join ', ')) and a .pfx (secret KOMPOU_WINDOWS_CERTIFICATE) are set: remove one set"
+          }
+          if ($given.Count -gt 0 -and $given.Count -lt $azure.Count) {
+            throw "Azure Artifact Signing needs all of its set; missing: $(@($azure.Keys | Where-Object { -not $azure[$_] }) -join ', ')"
+          }
+          if ($given.Count -eq 0 -and -not $env:CERTIFICATE) {
+            "::warning::No code signing certificate (Azure Artifact Signing variables, or secret KOMPOU_WINDOWS_CERTIFICATE): kompou.exe and kompou-gui.exe are not signed. docs/releasing.md says how to add it."
+            "flags=--no-sign" >> $env:GITHUB_OUTPUT
+            exit 0
+          }
+          New-Item -ItemType Directory -Force .secrets | Out-Null
+          $windows = [ordered]@{ description = "Kompou"; url = $env:URL }
+          if ($env:CERTIFICATE) {
+            [IO.File]::WriteAllBytes((Join-Path $PWD ".secrets/codesign.pfx"), [Convert]::FromBase64String($env:CERTIFICATE))
+            $windows.pfx = "codesign.pfx"
+            if ($env:PASSWORD) { $windows.pfxPasswordEnv = "KOMPOU_WINDOWS_CERTIFICATE_PASSWORD" }
+          } else {
+            # The dlib that signtool hands the digest to: Microsoft.ArtifactSigning.Client from NuGet, pinned by SHA-256.
+            # It needs the .NET 10 runtime (the next step) and signs in with the Azure CLI's identity (azure/login).
+            $endpoint = $env:AZURE_ENDPOINT.Trim().TrimEnd('/')
+            if ($endpoint -notmatch '^https://') { $endpoint = "https://$endpoint" }
+            if ($endpoint -notmatch '^https://[a-z0-9]+\.codesigning\.azure\.net$') {
+              throw "KOMPOU_AZURE_SIGNING_ENDPOINT '$env:AZURE_ENDPOINT' is not a region endpoint such as https://weu.codesigning.azure.net"
+            }
+            $version = "1.0.151"
+            $sha256 = "35375A4BC4E1102DA729FC3D8D9925F774C3BAAE6B8B7FF6398D948CA9AB0D8A"
+            $pkg = Join-Path $env:RUNNER_TEMP "artifact-signing-client.zip"
+            Invoke-WebRequest "https://api.nuget.org/v3-flatcontainer/microsoft.artifactsigning.client/$version/microsoft.artifactsigning.client.$version.nupkg" -OutFile $pkg
+            $actual = (Get-FileHash -Algorithm SHA256 $pkg).Hash
+            if ($actual -ne $sha256) { throw "Microsoft.ArtifactSigning.Client $version has SHA-256 $actual, expected $sha256" }
+            Expand-Archive $pkg -DestinationPath .secrets/artifact-signing -Force
+            # signtool of the x64 runner: the x64 dlib.
+            $dlib = (Resolve-Path .secrets/artifact-signing/bin/x64/Azure.CodeSigning.Dlib.dll).Path
+            $metadata = Join-Path $PWD ".secrets/artifact-signing.json"
+            [ordered]@{
+              Endpoint = $endpoint
+              CodeSigningAccountName = $env:AZURE_ACCOUNT
+              CertificateProfileName = $env:AZURE_PROFILE
+              # The Azure CLI sign-in of azure/login only, not the other credentials DefaultAzureCredential tries.
+              ExcludeCredentials = @("EnvironmentCredential", "ManagedIdentityCredential", "WorkloadIdentityCredential",
+                "SharedTokenCacheCredential", "VisualStudioCredential", "VisualStudioCodeCredential",
+                "AzurePowerShellCredential", "AzureDeveloperCliCredential", "InteractiveBrowserCredential")
+            } | ConvertTo-Json -Depth 4 | Set-Content -Encoding utf8NoBOM $metadata
+            $windows.signtoolArgs = @("/dlib", $dlib, "/dmdf", $metadata)
+            $windows.timestampUrls = @("http://timestamp.acs.microsoft.com")
+            "azure=true" >> $env:GITHUB_OUTPUT
+          }
+          @{ windows = $windows } | ConvertTo-Json -Depth 4 | Set-Content -Encoding utf8NoBOM .secrets/workflow.json
+          "flags=" >> $env:GITHUB_OUTPUT
+
+      - name: .NET 10 runtime (Artifact Signing's dlib)
+        if: steps.cert.outputs.azure == 'true'
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Sign in to Azure (Artifact Signing)
+        if: steps.cert.outputs.azure == 'true'
+        uses: azure/login@v3
+        with:
+          client-id: ${{ secrets.KOMPOU_AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.KOMPOU_AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.KOMPOU_AZURE_SUBSCRIPTION_ID }}
+
+      - name: Sign, package and verify
+        shell: cmd
+        env:
+          KOMPOU_WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.KOMPOU_WINDOWS_CERTIFICATE_PASSWORD }}
+        run: scripts\workflow-windows.bat --skip build ${{ steps.cert.outputs.flags }}
+
+      - name: Remove the certificate
+        if: always()
+        shell: pwsh
+        run: Remove-Item -Recurse -Force .secrets -ErrorAction SilentlyContinue
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-windows
+          path: |
+            .out/release/kompou-${{ needs.prepare.outputs.version }}-win-*.zip
+            .out/release/SHA256SUMS.txt
+          if-no-files-found: error
+
+      # docs/samples/09-*, 17-* and some docs/cookbook recipes install real programs; windows-arm64 builds them with these.
+      - uses: actions/upload-artifact@v7
+        with:
+          name: sample-bin-arm64
+          path: |
+            build/arm64/tests/Release/sample-service.exe
+            build/arm64/tests/Release/sample-app.exe
+            build/arm64/tests/Release/sample-com-server.dll
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: workflow-log-windows
+          path: .out/workflow/logs/
+          if-no-files-found: ignore
+
+  windows-arm64:
+    name: windows-arm64 / the ARM64 zip
+    needs: [prepare, windows]
+    runs-on: windows-11-arm
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.prepare.outputs.sha }}
+
+      - uses: actions/download-artifact@v7
+        with:
+          name: release-windows
+          path: dist
+
+      - uses: actions/download-artifact@v7
+        with:
+          name: sample-bin-arm64
+          path: sample-bin
+
+      - name: Smoke test of the ARM64 zip
+        shell: pwsh
+        run: |
+          Expand-Archive "dist/kompou-${{ needs.prepare.outputs.version }}-win-arm64.zip" kompou-arm64
+          ./tests/smoke/arm64-zip.ps1 -Zip kompou-arm64 -SampleBin sample-bin -Out smoke-out -LogDir smoke-logs
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: smoke-windows-arm64
+          path: smoke-logs/
+          if-no-files-found: ignore
+
+  publish:
+    name: windows / publish
+    needs: [prepare, windows, windows-arm64]
+    if: inputs.publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write   # the GitHub release
+      actions: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: .github/actions
+
+      - uses: actions/download-artifact@v7
+        with:
+          name: release-windows
+          path: dist
+
+      - uses: ./.github/actions/release-publish
+        with:
+          version: ${{ needs.prepare.outputs.version }}
+          sha: ${{ needs.prepare.outputs.sha }}
+          tag-exists: ${{ needs.prepare.outputs.tag-exists }}
+          dir: dist
+          incomplete: ${{ inputs.incomplete }}

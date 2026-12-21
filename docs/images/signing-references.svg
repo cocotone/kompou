@@ -73,7 +73,7 @@
   <text class="b" x="550" y="257.0" text-anchor="middle">approval,</text>
   <text class="b" x="550" y="273.0" text-anchor="middle">main only</text>
   <rect class="wi" x="680" y="174" width="390" height="172" rx="10"/>
-  <text class="n" x="694" y="198">release.yml<tspan class="s" dx="10" font-weight="400">job windows</tspan></text>
+  <text class="n" x="694" y="198">release-windows.yml<tspan class="s" dx="10" font-weight="400">job windows</tspan></text>
   <text class="b" x="694" y="222">Signing certificate</text>
   <text class="s" x="694" y="238">  reads both sets, and uses the one that is registered</text>
   <text class="b" x="694" y="264">Sign in to Azure (Artifact Signing)</text>
@@ -85,7 +85,7 @@
   <rect class="ma" x="30" y="404" width="410" height="374" rx="10"/>
   <text class="n" x="44" y="428">signing-macos<tspan class="s" dx="10" font-weight="400">read by two workflows</tspan></text>
   <rect class="in" x="44" y="440" width="382" height="106" rx="8"/>
-  <text class="s" x="56" y="458">release.yml macos; the Apple ID also sign-apple</text>
+  <text class="s" x="56" y="458">release-macos.yml macos; the Apple ID also sign-apple</text>
   <rect class="bs" x="56" y="466" width="15" height="14" rx="3"/>
   <text class="bt" x="63.5" y="477" text-anchor="middle">S</text>
   <text class="c" x="78" y="477">KOMPOU_MACOS_SIGN_IDENTITY</text>
@@ -127,7 +127,7 @@
   <text class="b" x="550" y="597.0" text-anchor="middle">approval,</text>
   <text class="b" x="550" y="613.0" text-anchor="middle">main only</text>
   <rect class="ma" x="680" y="440" width="390" height="146" rx="10"/>
-  <text class="n" x="694" y="464">release.yml<tspan class="s" dx="10" font-weight="400">job macos</tspan></text>
+  <text class="n" x="694" y="464">release-macos.yml<tspan class="s" dx="10" font-weight="400">job macos</tspan></text>
   <text class="b" x="694" y="488">Signing certificate and notarization</text>
   <text class="s" x="694" y="504">  reads its own four names and the five of both</text>
   <text class="b" x="694" y="530">Sign, notarize, package and verify</text>
@@ -154,7 +154,7 @@
   <text class="b" x="550" y="866.0" text-anchor="middle">approval,</text>
   <text class="b" x="550" y="882.0" text-anchor="middle">main only</text>
   <rect class="li" x="680" y="820" width="390" height="84" rx="10"/>
-  <text class="n" x="694" y="844">release.yml<tspan class="s" dx="10" font-weight="400">job linux-sign</tspan></text>
+  <text class="n" x="694" y="844">release-linux.yml<tspan class="s" dx="10" font-weight="400">job linux-sign</tspan></text>
   <text class="b" x="694" y="868">SHA256SUMS-linux.txt and the GPG signatures</text>
   <text class="s" x="694" y="884">  reads both names</text>
 
@@ -165,7 +165,7 @@
   <text class="bt" x="63.5" y="990" text-anchor="middle">V</text>
   <text class="c" x="78" y="990">KOMPOU_DEB_MAINTAINER</text>
   <rect class="re" x="680" y="934" width="390" height="84" rx="10"/>
-  <text class="n" x="694" y="958">release.yml<tspan class="s" dx="10" font-weight="400">job linux-gui</tspan></text>
+  <text class="n" x="694" y="958">release-linux.yml<tspan class="s" dx="10" font-weight="400">job linux-gui</tspan></text>
   <text class="b" x="694" y="982">Package</text>
   <text class="s" x="694" y="998">  reads it for the .deb (optional, has a default)</text>
   <text class="s" x="550" y="968" text-anchor="middle">no approval</text>
@@ -189,6 +189,6 @@
   </g>
 
   <line x1="30" y1="1036" x2="1070" y2="1036" stroke="#dde1e5" stroke-width="1"/>
-  <text class="s" x="30" y="1058">No other job reads a secret or a variable of the settings: the other jobs of release.yml, and those of test.yml, cahosts.yml and pages.yml, read none.</text>
+  <text class="s" x="30" y="1058">No other job reads a secret or a variable of the settings: the other jobs of the release workflows, and those of test.yml, cahosts.yml and pages.yml, read none.</text>
   <text class="s" x="30" y="1076">The publish jobs upload with github.token, which GitHub makes for each run; it is not registered anywhere.</text>
 </svg>

@@ -248,7 +248,7 @@ jobs:
           name: pkgs-linux-arm64
           path: build/pkgs/
 
-  # The static program of the Linux packages, built, tested and packaged as release.yml does, and then used from the
+  # The static program of the Linux packages, built, tested and packaged as release-linux.yml does, and then used from the
   # package, outside Alpine.
   linux-musl:
     name: linux / build the packages (musl, ${{ matrix.arch }})

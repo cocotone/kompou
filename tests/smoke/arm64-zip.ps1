@@ -1,5 +1,5 @@
 <#
-The checks of the ARM64 zip on Arm64 Windows (release.yml and test.yml, job windows-arm64), which the x64 runner that
+The checks of the ARM64 zip on Arm64 Windows (release-windows.yml and test.yml, job windows-arm64), which the x64 runner that
 builds it cannot run:
   - the ARM64 kompou.exe of the zip builds every sample and example (tests/smoke/build-all.ps1), with ICE validation
     when the runner has the Windows SDK's MsiVal2;

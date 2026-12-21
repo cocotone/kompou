@@ -26,9 +26,9 @@
   <text class="t" x="30" y="38">Signing in the release workflows</text>
   <text class="sub" x="30" y="60">Environment secrets (Settings → Environments), given after an approval, reach only the step that needs them.</text>
 
-  <text class="n" x="160" y="94">Windows</text><text class="s" x="226" y="94">release.yml: windows</text>
-  <text class="n" x="470" y="94">macOS</text><text class="s" x="524" y="94">release.yml: macos</text>
-  <text class="n" x="780" y="94">Linux</text><text class="s" x="826" y="94">release.yml: linux-sign</text>
+  <text class="n" x="160" y="94">Windows</text><text class="s" x="226" y="94">release-windows.yml: windows</text>
+  <text class="n" x="470" y="94">macOS</text><text class="s" x="524" y="94">release-macos.yml: macos</text>
+  <text class="n" x="780" y="94">Linux</text><text class="s" x="826" y="94">release-linux.yml: linux-sign</text>
 
   <!-- secrets -->
   <text class="k" x="30" y="126">SECRETS</text>

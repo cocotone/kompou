@@ -1,7 +1,7 @@
 name: Wait for an artifact of this run
 description: >
   Waits until another job of the same run has uploaded the artifact, then downloads it. A job that needs the artifact
-  only at its end uses this instead of `needs:`, so that it starts at once (test.yml and release.yml: the macOS and
+  only at its end uses this instead of `needs:`, so that it starts at once (test.yml and the release workflows: the macOS and
   Linux builds wait for the CA hosts of cahosts.yml only before they embed them). Gives up when the job that uploads it
   has ended without it. The job needs the permission actions: read.
 
@@ -14,8 +14,9 @@ inputs:
     required: true
   job:
     description: >
-      The name of the job that uploads it, as the run shows it (a job of a called workflow: "<caller job> / <its name>"),
-      to stop waiting when it has ended without the artifact
+      The name of the job that uploads it (a job of a called workflow: "<caller job> / <its name>"), to stop waiting
+      when it has ended without the artifact. A job whose name ends with " / <job>" matches too, so that a workflow
+      finds its own jobs also when another workflow calls it.
     required: true
   timeout-minutes:
     description: How long to wait at most
@@ -45,7 +46,7 @@ runs:
           fi
           # The job $JOB of this attempt, when it has ended.
           ended=$(gh api "repos/$REPO/actions/runs/$RUN/attempts/$ATTEMPT/jobs?per_page=100" \
-            --jq "[.jobs[] | select(.name == \"$JOB\" and .status == \"completed\")] | length" || echo 0)
+            --jq "[.jobs[] | select((.name == \"$JOB\" or (.name | endswith(\" / $JOB\"))) and .status == \"completed\")] | length" || echo 0)
           if [ "${ended:-0}" -gt 0 ]; then
             # A last look: it may have been uploaded just before the job ended.
             count=$(gh api "repos/$REPO/actions/runs/$RUN/artifacts?name=$NAME" --jq '.total_count' || echo 0)

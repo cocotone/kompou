@@ -34,8 +34,8 @@ Windows runner (below). The other cells follow from how Windows runs programs fo
 
 | Build environment | ARM64 CA host | Zips | Tests |
 | ----------------- | ------------- | ---- | ----- |
-| GitHub Actions `windows-latest` (x64): release.yml, test.yml | built, embedded in all three `kompou.exe` | x64, x86, arm64 (release.yml, and test.yml at the level `full`) | x64 natively, x86 under WOW64 |
-| GitHub Actions `windows-11-arm` (Arm64): the `windows-arm64` jobs of release.yml and test.yml (level `full`) | | (runs the ARM64 `kompou.exe` built above) | every sample and example built with the ARM64 `kompou.exe`, and the ARM64 package with script custom actions installed and uninstalled |
+| GitHub Actions `windows-latest` (x64): release-windows.yml, test.yml | built, embedded in all three `kompou.exe` | x64, x86, arm64 (release-windows.yml, and test.yml at the level `full`) | x64 natively, x86 under WOW64 |
+| GitHub Actions `windows-11-arm` (Arm64): the `windows-arm64` jobs of release-windows.yml and test.yml (level `full`) | | (runs the ARM64 `kompou.exe` built above) | every sample and example built with the ARM64 `kompou.exe`, and the ARM64 package with script custom actions installed and uninstalled |
 | x64 PC, Visual Studio with the MSVC ARM64 build tools: `scripts/build-release.bat` | built, embedded | x64, x86, arm64 | x64 and x86; the ARM64 `kompou.exe` is not tested (warning) |
 | x64 PC, Visual Studio without the ARM64 build tools: `scripts/build-release.bat` | skipped (warning) | x64, x86, each without the ARM64 host: they cannot build ARM64 packages with script custom actions (`KOMPOU1300`) | x64 and x86 |
 | Arm64 PC, Visual Studio with the MSVC x64/x86 build tools: `scripts/build-release.bat` | built natively, embedded | x64, x86, arm64 | all three (x64 and x86 under emulation) |
@@ -153,7 +153,8 @@ The build scripts take the level: `scripts\build-release.bat --minimum-tests`,
 The custom action hosts of the macOS and Linux builds come from
 [cahosts.yml](../.github/workflows/cahosts.yml), built at the same time on Windows: those jobs build
 without them first, and embed them when they arrive. A release with the tests `smoke` (the default of
-release.yml) needs a passed run of **Test (full)** on its commit ([releasing.md](releasing.md#the-workflows)).
+the release workflows) needs a passed run of test.yml at the level `full` on its commit; the macOS release needs
+it with the macOS jobs ([releasing.md](releasing.md#the-workflows)).
 
 ### The cross test
 
@@ -314,7 +315,7 @@ that need no sandbox.
 ## Who runs what
 
 Every workflow is started by hand. The test workflows (test.yml, macos-pkg.yml) leave their results as
-artifacts of the run; release.yml writes to the GitHub release of a tag, which the install scripts
+artifacts of the run; the release workflows write to the GitHub release of a tag, which the install scripts
 ([install.md](install.md)) read.
 
 | Runner | Steps | Output |
@@ -324,11 +325,12 @@ artifacts of the run; release.yml writes to the GitHub release of a tag, which t
 | [scripts/build-release.bat](../scripts/build-release.bat) `[--skip-tests] [--minimum-tests]` | 1–7, as far as the PC allows (see [Build environments](#build-environments)) | `.out\release\` |
 | [scripts/workflow-windows.bat](../scripts/workflow-windows.bat), `workflow-macos.sh`, `workflow-linux.sh` | the same builds, signed with your own certificate ([Local signed releases](#local-signed-releases)) | `.out\release\`, `.out/porting/` |
 | `scripts/build-cli.bat`, `scripts/build-gui.bat` | the `x64` preset only | `.out\cli\x64\`, `.out\gui\x64\` (only the x64 host is embedded) |
-| [.github/workflows/release.yml](../.github/workflows/release.yml), from main, with the version | 1–7 with `scripts\workflow-windows.bat`, signed, and the ARM64 checks; the [macOS and Linux](#macos-and-linux) packages, signed (Developer ID and notarization; GPG) ([releasing.md](releasing.md)) | the zips with `SHA256SUMS.txt`, the `.dmg` with `SHA256SUMS-macos.txt`, the Linux packages with `SHA256SUMS-linux.txt`, in the release of the tag `v<version>` |
+| [.github/workflows/release.yml](../.github/workflows/release.yml), from main, with the version, which calls release-windows.yml, release-macos.yml and release-linux.yml (each can also be started on its own) | 1–7 with `scripts\workflow-windows.bat`, signed, and the ARM64 checks; the [macOS and Linux](#macos-and-linux) packages, signed (Developer ID and notarization; GPG) ([releasing.md](releasing.md)) | the zips with `SHA256SUMS.txt`, the `.dmg` with `SHA256SUMS-macos.txt`, the Linux packages with `SHA256SUMS-linux.txt`, in the release of the tag `v<version>` |
 
-The version given to release.yml must match `project(VERSION)` in `CMakeLists.txt` of the commit it
-builds. When the tag `v<version>` does not exist, release.yml builds main and creates the tag on that
-commit when it publishes; when it exists, it builds the tag's commit again ([releasing.md](releasing.md)
+The version given to the release workflows must match `project(VERSION)` in `CMakeLists.txt` of the
+commit they build. When the tag `v<version>` exists, they build the tag's commit again. Otherwise they
+build the commit of the draft release `v<version>` when an earlier run made one, else main; the draft is
+published, which creates the tag, when the files of all three OSes are on it ([releasing.md](releasing.md)
 describes the order and the signing secrets).
 
 To change the version, run [scripts/bump-version.bat](../scripts/bump-version.bat) `major|minor|patch|x.y.z [--dry-run]`
@@ -360,13 +362,14 @@ makes (`-DKOMPOU_CAHOST_X64`, `_X86`, `_ARM64`), so the hosts in every package c
 | `kompou_<version>_amd64.deb`, `_arm64.deb` | the same programs for Debian and Ubuntu: `/usr/lib/kompou/`, `kompou` and `kompou-gui` in `/usr/bin`, the documentation in `/usr/share/doc/kompou/` |
 | `SHA256SUMS-macos.txt`, `SHA256SUMS-linux.txt` | SHA-256 of these packages (with `.asc` GPG signatures of the Linux ones when the key is set) |
 
-[.github/workflows/release.yml](../.github/workflows/release.yml) builds them with the Windows zips
-([releasing.md](releasing.md#the-jobs)). Its job `cahosts` ([cahosts.yml](../.github/workflows/cahosts.yml))
+[.github/workflows/release-macos.yml](../.github/workflows/release-macos.yml) and
+[release-linux.yml](../.github/workflows/release-linux.yml) build them, called by release.yml with the Windows zips
+or started on their own ([releasing.md](releasing.md#the-jobs)). The job `cahosts` ([cahosts.yml](../.github/workflows/cahosts.yml))
 builds the three custom action hosts on `windows-latest` and checks the tables that Kompou takes from Windows
 against Windows, while the other jobs build:
 
-- `macos` builds, signs and notarizes on macOS.
-- `linux`, `linux-gui`, `linux-deb` and `linux-sign` build and package on Linux x64 and Arm64: in Alpine, and the
+- `macos` (release-macos.yml) builds, signs and notarizes on macOS.
+- `linux`, `linux-gui`, `linux-deb` and `linux-sign` (release-linux.yml) build and package on Linux x64 and Arm64: in Alpine, and the
   `-gui` and `.deb` packages on Ubuntu 22.04, the oldest system they are for. They install and run the `.deb` on newer
   Ubuntu and Debian, and sign with GPG.
 
@@ -425,8 +428,8 @@ The Windows block, for example:
   (`notaryAppleId`, `notaryTeamId`, `notaryPassword`), an App Store Connect API key (`notaryKey`), or a profile of
   `xcrun notarytool store-credentials` (`notaryKeychainProfile`).
 - macOS and Linux need the three custom action hosts of a Windows build (`cahostDir`, or `--cahost-dir`). Without a
-  Windows PC, `--fetch-cahosts` downloads them from the artifact `cahost` of the last run of test.yml or
-  release.yml whose hosts are of this version, into `cahostDir` (default `.secrets/cahost/`), and stops. It
+  Windows PC, `--fetch-cahosts` downloads them from the artifact `cahost` of the last run of test.yml or a
+  release workflow whose hosts are of this version, into `cahostDir` (default `.secrets/cahost/`), and stops. It
   needs a token: `GH_TOKEN` (a fine-grained token with "Actions: read" is enough), or the GitHub CLI signed in.
 
 ```console

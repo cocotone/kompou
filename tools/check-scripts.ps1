@@ -1,6 +1,6 @@
 ﻿# Checks the PowerShell scripts (.ps1, .psm1) under a folder: each starts with a UTF-8 BOM (Windows
 # PowerShell 5.1 reads a file without one in the ANSI code page, which breaks non-ASCII text) and
-# parses without errors in the PowerShell that runs this. release.yml runs it on extras\ of the zip
+# parses without errors in the PowerShell that runs this. release-windows.yml runs it on extras\ of the zip
 # with Windows PowerShell 5.1 and PowerShell 7.
 #
 #   powershell -File tools\check-scripts.ps1 <folder>

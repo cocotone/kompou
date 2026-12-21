@@ -1,13 +1,15 @@
 name: CA hosts and tables
 
-# Called by test.yml and release.yml (not started on its own). On Windows, with MSVC:
+# Called by test.yml, release.yml, release-macos.yml and release-linux.yml (not started on its own). On Windows, with
+# MSVC:
 #   - the three custom action hosts (x64, x86, ARM64) that the macOS and Linux builds embed (artifact "cahost"), and the
 #     x64 sample programs that docs/samples/09, 17 and some cookbook recipes install (artifact "sample-bin"). Both are
 #     uploaded as soon as they are built: the macOS and Linux jobs build without them first and wait for them only at
 #     the end (.github/actions/wait-artifact);
 #   - the tables of porting/common/data made again from this Windows (the cultures and the known folders; the font
-#     widths, tens of minutes, only with the input font-tables): the run fails when the committed ones differ. Without
-#     font-tables the committed font width tables are used as they are.
+#     widths, tens of minutes, only with the input font-tables): the run fails when the committed ones differ, and
+#     otherwise uploads the artifact "tables-checked", which the macOS and Linux releases wait for before they publish.
+#     Without font-tables the committed font width tables are used as they are.
 # `sh scripts/workflow-macos.sh --fetch-cahosts` (scripts/workflow/cahosts.mjs) downloads the newest artifact "cahost"
 # of the project's version, so that a Mac or Linux machine without Windows can build complete packages.
 on:
@@ -134,3 +136,16 @@ jobs:
             if ($LASTEXITCODE -ne 0) { git diff --no-index -- $committed $f.FullName | Select-Object -First 100; "::error::$committed differs from Windows"; $failed = $true }
           }
           if ($failed) { exit 1 }
+
+      # The mark that the tables are Windows': the publish jobs of release-macos.yml and release-linux.yml wait for it.
+      - name: The tables agree
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force tables-checked | Out-Null
+          "porting/common/data agrees with Windows ($(git rev-parse HEAD))" | Set-Content tables-checked/tables-checked.txt
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: tables-checked
+          path: tables-checked/
+          if-no-files-found: error

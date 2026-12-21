@@ -6,7 +6,7 @@
 //   sign     GPG detached signatures (<file>.asc) of SHA256SUMS-linux.txt and of every package it lists
 //   verify   SHA256SUMS-linux.txt and the signatures
 // The packages depend on the libraries of the system they are built on (dpkg-shlibdeps): the release builds them on
-// Ubuntu 22.04, the oldest system they are for (.github/workflows/release.yml). The static CLI-only tar.gz of
+// Ubuntu 22.04, the oldest system they are for (.github/workflows/release-linux.yml). The static CLI-only tar.gz of
 // the release (musl, in Alpine) is not made here.
 import { readFileSync } from "node:fs";
 import { join, relative } from "node:path";

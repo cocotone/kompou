@@ -40,7 +40,7 @@
 //   /usr/share/doc/kompou/                         copyright (Debian's format, with the LICENSE), README.md, docs/,
 //                                                  licenses/, sbom.spdx.json, and links to examples/ and msi.d.ts
 // Depends comes from dpkg-shlibdeps (dpkg-dev) on the build machine: build on the oldest distribution the package is
-// for (release.yml: Ubuntu 22.04), as its package names and versions are what the package asks for. The
+// for (release-linux.yml: Ubuntu 22.04), as its package names and versions are what the package asks for. The
 // Maintainer field is KOMPOU_DEB_MAINTAINER ("Name <address>"), else "Kompou <https://github.com/cocotone/kompou>".
 //
 // macOS: the package is a disk image (.dmg) with the package's folder in it. --sign <identity> signs the code

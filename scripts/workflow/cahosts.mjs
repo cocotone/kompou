@@ -1,5 +1,5 @@
 // --fetch-cahosts: downloads the three custom action hosts (kompou-cahost-x64.dll, -x86.dll, -arm64.dll) that the
-// macOS and Linux packages embed, from the artifact "cahost" of cahosts.yml (called by test.yml and release.yml),
+// macOS and Linux packages embed, from the artifact "cahost" of cahosts.yml (called by test.yml and the release workflows),
 // instead of building them on a Windows PC.
 //
 // The artifacts are tried from the newest; the first whose three DLLs are of this repository's version (their
@@ -33,7 +33,7 @@ export async function fetchCahosts({ repo, version, dir, shownDir }) {
     .filter((a) => !a.expired)
     .sort((a, b) => b.created_at.localeCompare(a.created_at));
   if (artifacts.length === 0) {
-    fail(`${slug} has no artifact "cahost" that has not expired: run test.yml or release.yml ` +
+    fail(`${slug} has no artifact "cahost" that has not expired: run test.yml or a release workflow ` +
       `(Actions tab), or build the CA hosts on a Windows PC (docs/build.md#build-environments)`);
   }
 

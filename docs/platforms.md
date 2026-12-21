@@ -50,7 +50,7 @@ Put `bin/` on your `PATH`, or call `kompou` with its path; keep `esbuild` next t
 and the rest of [getting-started.md](getting-started.md) are the same, except that the package is validated and
 installed on Windows.
 
-The release workflow (release.yml) signs the macOS package with a Developer ID and notarizes it when the
+The macOS release workflow (release-macos.yml) signs the macOS package with a Developer ID and notarizes it when the
 project's signing secrets are set ([releasing.md](releasing.md)); without them the package is signed ad hoc and not
 notarized. Such a package makes macOS ask before it opens a downloaded copy: check the download against
 `SHA256SUMS-macos.txt`, then remove the quarantine of the unpacked folder:
@@ -184,4 +184,5 @@ $ ctest --test-dir build/macos-rust --output-on-failure
 `-DKOMPOU_CAHOST_X64=<dll>` (and `_X86`, `_ARM64`) to embed custom action hosts built on Windows; without them, Kompou cannot build packages with script
 custom actions or native actions (`KOMPOU1300`). The release packages are made by
 [porting/common/tools/package.mjs](../porting/common/tools/package.mjs) and
-[.github/workflows/release.yml](../.github/workflows/release.yml) ([build.md](build.md#macos-and-linux)).
+[.github/workflows/release-macos.yml](../.github/workflows/release-macos.yml) and
+[release-linux.yml](../.github/workflows/release-linux.yml) ([build.md](build.md#macos-and-linux)).

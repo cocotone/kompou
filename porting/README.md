@@ -467,13 +467,15 @@ node porting/common/tools/package.mjs --build build/linux-rust --out dist --deb
   - キーチェーンのプロファイル: `KOMPOU_NOTARY_PROFILE`
   - App Store Connect の API キー: `KOMPOU_NOTARY_KEY`・`KOMPOU_NOTARY_KEY_ID`・`KOMPOU_NOTARY_ISSUER`
   - Apple ID とアプリ用パスワード: `KOMPOU_NOTARY_APPLE_ID`・`KOMPOU_NOTARY_TEAM_ID`・`KOMPOU_NOTARY_PASSWORD`
-- CI は .github/workflows/release.yml。main から手動で起動し、バージョンを指定する（docs/releasing.md）。Windows の
-  zip と同じ実行の中で、すべてのジョブが同時に始まる。cahosts のジョブ（cahosts.yml）が 3 つの CA ホストを作り、common/data の表を
+- CI は .github/workflows/release-macos.yml と release-linux.yml。main から手動で起動し、バージョンを指定する
+  （docs/releasing.md）。ふつうは release.yml が release-windows.yml とあわせて 3 つを同時に呼び、OS ごとにも単独で
+  起動できる（macOS のランナーが確保できなかったときなど）。各ワークフローの中では、すべてのジョブが同時に始まる。cahosts のジョブ（cahosts.yml）が 3 つの CA ホストを作り、common/data の表を
   Windows で作り直して比べる（違えば止まる。フォント幅の表は数十分かかるので、入力 `font-tables` を選んだときだけ作り直し、
   選ばなければコミット済みの表をそのまま使う）。macOS は macos-universal を、Linux は x64 と arm64 を Alpine（Docker）の musl で完全に静的に、それぞれビルドし
   （linux/common/build-static.sh。test.yml の linux-musl と同じ）、package.mjs で作る。macOS と linux-gui は CA ホストを
   待たずにビルドを始め、届いてから埋め込む。テストは入力 `tests` による（既定の `smoke` は ctest を回さず、同じコミットで
-  Test (full) が通っていることを求める。`minimum` は `ctest -L minimum`、`full` は全部）。Linux は作った tar.gz を Alpine の外のランナーの Ubuntu で展開し、bin/kompou が
+  Test (full) が通っていることを求める。macOS は macOS のジョブを含む Test (full)、Linux は macOS なしの
+  Test (full, without macOS) でもよい。`minimum` は `ctest -L minimum`、`full` は全部）。Linux は作った tar.gz を Alpine の外のランナーの Ubuntu で展開し、bin/kompou が
   インタープリターも共有ライブラリも求めないこと、隣の bin/esbuild で examples/hello をビルドできることを確かめる
   （linux/common/check-static.sh。strip してあることも）。linux-gui のジョブは kompou-gui を入れた x64 と arm64 を
   Ubuntu 22.04 のランナーの glibc（g++ 12）でビルド・テストし、`--deb` で -gui の tar.gz と .deb を作って、どちらも
@@ -487,7 +489,9 @@ node porting/common/tools/package.mjs --build build/linux-rust --out dist --deb
   - Linux は、linux-sign のジョブが SHA256SUMS-linux.txt を作る。GPG の鍵があれば、それと各パッケージの .asc も作る。
   - macOS は package.mjs が SHA256SUMS-macos.txt を作る（手元の build.sh `--package` でも同じ名前。Linux は
     SHA256SUMS-linux.txt）。どちらもルートの SHA256SUMS.txt とは別の名前。
-  - すべてのジョブが通ったら、publish のジョブが Windows の zip とあわせて一度にタグの GitHub リリースに上げる。
+  - その OS のジョブが通ったら、publish のジョブがタグの GitHub リリースに上げる（なければ下書きのリリースを作る）。
+    3 つの OS のチェックサムのファイルがそろった時点で下書きを公開し、タグができる（入力 `incomplete` ならすぐに公開）。
+    macOS と Linux の publish は、cahosts.yml が表を Windows と比べ終えた印（成果物 `tables-checked`）も待つ。
 
 手元（arm64 の Mac）では、macos-universal と macos-gnome を `--incomplete --sign -` で作り、展開したものの
 bin/kompou が隣の esbuild で定義をコンパイルすること、gnome の kompou が lib/ のライブラリを読むこと、署名の検証、
@@ -497,14 +501,14 @@ Linux の -gui の tar.gz と .deb は、手元の WSL2（Ubuntu 26.04、x64）�
 中身と control を見て、展開した tar.gz と、`dpkg-deb -x` で展開した .deb の木のそれぞれに check-gui.sh を通し
 （WSLg の X11 で kompou-gui のウィンドウの画素まで）、/usr/bin のリンクからの kompou が esbuild を見つけて
 .msi を作ることを確かめました（2026-12-10）。apt での導入と削除、Ubuntu 22.04 の g++ 12 でのビルド、Xvfb、
-ほかのディストリビューションは、release.yml を動かすまで確かめていません。
+ほかのディストリビューションは、release-linux.yml を動かすまで確かめていません。
 
 ### 署名と公証のシークレット（保留中）
 
 今は用意していないので、macOS の配布物は ad-hoc の署名で、公証はしていません（docs/platforms.md と
 docs/security.md にもそう書いている。用意したらそこも直す）。用意する手順と、シークレットの名前は
 docs/releasing.md の「macOS: KOMPOU_MACOS_* and KOMPOU_NOTARY_*」にあります。公証は App Store Connect の API キーか、
-Apple ID とアプリ用パスワードのどちらかです。登録した後の release.yml は、Developer ID で署名して公証し、
+Apple ID とアプリ用パスワードのどちらかです。登録した後の release-macos.yml は、Developer ID で署名して公証し、
 .app に staple します。
 
 ## Phase 6 の状態（2026-12-10）

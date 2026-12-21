@@ -338,7 +338,10 @@ trees, after the x64 build above (they embed its x64 host): `build/<arch>/src/Re
 `ctest --preset arm64-all-hosts-release` runs the ARM64 tests on an Arm64 PC.
 
 Releases are built by `.github/workflows/release.yml`, started by hand (Actions tab → Release →
-Run workflow, with the version); it creates the `v<version>` tag when it publishes.
+Run workflow, with the version). It calls `release-windows.yml`, `release-macos.yml` and
+`release-linux.yml`, which can also be started on their own to make one OS again; the draft release is
+published, and the `v<version>` tag created, when the files of all three are on it
+([docs/releasing.md](docs/releasing.md)).
 `scripts/build-release.bat` makes the same files locally in `.out/release/`: `kompou-<version>-win-x64.zip`,
 `-win-x86.zip` and `-win-arm64.zip` (each with the `esbuild.exe` for its CPU) and
 `SHA256SUMS.txt`. It runs `npm ci` when `node_modules` is missing, the type checks, the builds
