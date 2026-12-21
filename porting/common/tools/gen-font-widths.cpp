@@ -5,7 +5,7 @@
 //
 // Each UTF-16 code unit is measured alone with GetTextExtentExPointW on a memory DC, as msi/Preview.cpp measures
 // (font linking included: the characters a face lacks take the width of the face Windows links them to, on this
-// system's locale). The porting workflow's Windows job runs it when the run by hand asks for it (font-tables:
+// system's locale). cahosts.yml runs it when the run by hand asks for it (the input font-tables:
 // 70 million measurements, tens of minutes; porting/common/tests/windows/CMakeLists.txt builds it) and compares the
 // result with porting/common/data/fonts/. It prints how far it is after each style, unbuffered, for the job's log.
 //

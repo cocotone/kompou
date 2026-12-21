@@ -3,12 +3,15 @@
 ![Where Kompou is built, and where the release files run](images/environments.svg)
 
 This page lists where the release files run (user environments), what each build environment
-makes, and how the build trees and the release files fit together. For a plain development build
-(`cmake --preset x64`), see [Building from source](../README.md#building-from-source).
+makes, how the build trees and the release files fit together, how Kompou is tested, and how the
+release scripts run on your own machine. The Windows build comes first; the macOS and Linux builds
+are in [macOS and Linux](#macos-and-linux). For a plain development build (`cmake --preset x64`),
+see [Building from source](../README.md#building-from-source).
 
 ## User environments
 
-A release has one zip per CPU: `kompou-<version>-win-x64.zip`, `-win-x86.zip` and `-win-arm64.zip`.
+The macOS and Linux packages, and the systems they run on, are listed in
+[platforms.md](platforms.md#requirements-and-packages). For Windows, a release has one zip per CPU: `kompou-<version>-win-x64.zip`, `-win-x86.zip` and `-win-arm64.zip`.
 Each holds the same set of files: `kompou.exe`, `kompou-gui.exe` and `esbuild.exe` for that CPU,
 `msi.d.ts`, `README.md`, `LICENSE`, `docs\` and `licenses\`. Each `kompou.exe` embeds the custom
 action host for all three package platforms, so the CPU of `kompou.exe` does not limit the packages
@@ -44,6 +47,10 @@ Windows runner (below). The other cells follow from how Windows runs programs fo
 release-windows.yml uploads the zips only when both the `windows-latest` job and the `windows-11-arm`
 job pass. GitHub provides Arm64 Windows runners to public repositories; a private repository needs
 Arm64 larger runners for the `windows-arm64` jobs.
+
+The runners of every workflow, on the three OSes:
+
+![The runners: what each one builds and checks in test.yml, the release workflows and macos-pkg.yml](images/ci-runners.svg)
 
 ## Build trees and presets
 
@@ -146,6 +153,8 @@ The build scripts take the level: `scripts\build-release.bat --minimum-tests`,
 [.github/workflows/test.yml](../.github/workflows/test.yml) is started by hand with a level
 (`gh workflow run test.yml --ref <branch> -f level=full`; `-f macos=false` leaves the macOS jobs out).
 
+![test.yml: the jobs, their runners, and the artifacts they hand on](images/test-flow.svg)
+
 | Level | Jobs |
 | ----- | ---- |
 | `minimum` | Windows x64 with the three custom action hosts, `ctest -L minimum` and the install round trips of [tests/smoke/roundtrip-all.ps1](../tests/smoke/roundtrip-all.ps1) `-Level minimum`; `linux-rust` on x64 and `macos-rust` on Apple silicon with `ctest -L minimum`; the cross test of the three |
@@ -166,6 +175,8 @@ definition of the root's tests (the samples, `tests/integration`, the cookbook, 
 *consumer* reads every producer with its own kompou (and msi.dll on Windows) and compares it with the
 reference producer, `windows-x64`. The result is a matrix, producers by consumers, in the summary of
 the run and in the artifact `test-report`:
+
+![The cross test: what produce writes, and which consumer checks which producer](images/cross-test.svg)
 
 | Cell | Checks |
 | ---- | ------ |
@@ -216,6 +227,10 @@ $ sh scripts/test.sh --help                           every command and option
 - The log of each run is in `.out/test/logs/`.
 
 ## Release files
+
+![The release files of the three OSes: where each one runs, what it needs, and how it was checked before it was published](images/release-files.svg)
+
+The Windows files are below; the macOS and Linux files are in [macOS and Linux](#macos-and-linux).
 
 | File | Contents |
 | ---- | -------- |
@@ -315,9 +330,12 @@ that need no sandbox.
 
 ## Who runs what
 
-Every workflow is started by hand. The test workflows (test.yml, macos-pkg.yml) leave their results as
-artifacts of the run; the release workflows write to the GitHub release of a tag, which the install scripts
-([install.md](install.md)) read.
+The test and release workflows are started by hand ([releasing.md](releasing.md#the-workflows) lists every
+workflow). The test workflows (test.yml, macos-pkg.yml) leave their results as artifacts of the run; the release
+workflows write to the GitHub release of a tag, which the install scripts ([install.md](install.md)) read. The
+scripts that run on your machine write the same files under `.out/` as the jobs upload:
+
+![On a machine and in CI: the local commands, the files they write under .out/, and the artifacts of the same files](images/local-ci.svg)
 
 | Runner | Steps | Output |
 | ------ | ----- | ------ |
@@ -353,6 +371,8 @@ The macOS and Linux builds ([platforms.md](platforms.md)) are defined in [portin
 the Windows build: `porting/<os>/rust` is the CMake entry (presets `macos-rust`, `macos-universal`, `linux-rust`), and
 the root's sources are compiled with the porting layer. They embed the custom action hosts that the Windows build
 makes (`-DKOMPOU_CAHOST_X64`, `_X86`, `_ARM64`), so the hosts in every package come from MSVC.
+
+![The custom action hosts in the macOS and Linux builds: built first without them, then configured again with them](images/cahost-embedding.svg)
 
 | File | Contents |
 | ---- | -------- |

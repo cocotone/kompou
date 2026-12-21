@@ -1,0 +1,265 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 1002" width="1100" height="1002" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="13">
+  <title>test.yml: the jobs, their runners, and the artifacts they hand on</title>
+  <style>
+    text { white-space: pre; }
+    .t { font-size: 18px; font-weight: 700; fill: #1d2733; }
+    .sub { font-size: 12px; fill: #5b6775; }
+    .k { font-size: 11px; font-weight: 700; fill: #5b6775; letter-spacing: 0.06em; }
+    .h2 { font-size: 14px; font-weight: 700; fill: #1d2733; }
+    .n { font-size: 13px; font-weight: 700; fill: #1d2733; }
+    .nw { font-size: 13px; font-weight: 700; fill: #ffffff; }
+    .s { font-size: 11.5px; fill: #5b6775; }
+    .si { font-size: 11.5px; font-style: italic; fill: #5b6775; }
+    .sw { font-size: 11.5px; fill: #dfe7f0; }
+    .b { font-size: 12px; fill: #1d2733; }
+    .bb { font-size: 12px; font-weight: 700; fill: #1d2733; }
+    .c { font-size: 11px; fill: #1f3b5c; font-family: Consolas, 'Cascadia Mono', Menlo, monospace; }
+    .cs { font-size: 10.5px; fill: #1f3b5c; font-family: Consolas, 'Cascadia Mono', Menlo, monospace; }
+    .tag { font-size: 10.5px; font-weight: 700; }
+    .num { font-size: 11px; font-weight: 700; fill: #ffffff; }
+    .l { fill: none; stroke: #6b7785; stroke-width: 1.6; }
+    .d { fill: none; stroke: #b08a2e; stroke-width: 1.5; stroke-dasharray: 5 4; }
+    .g { fill: none; stroke: #2e8b6e; stroke-width: 1.6; }
+    .wi { fill: #e7f0fa; stroke: #2f6fb3; stroke-width: 1.3; }
+    .ma { fill: #efeaf8; stroke: #6b4fa3; stroke-width: 1.3; }
+    .li { fill: #fdf0e2; stroke: #c8701e; stroke-width: 1.3; }
+    .gh { fill: #f3f5f8; stroke: #8a96a3; stroke-width: 1.3; }
+    .ok { fill: #e3f4ee; stroke: #2e8b6e; stroke-width: 1.3; }
+    .warn { fill: #fff7e0; stroke: #c8a21e; stroke-width: 1.3; }
+    .err { fill: #fbe9e7; stroke: #b3261e; stroke-width: 1.3; }
+    .ar { fill: #fff8e6; stroke: #b08a2e; stroke-width: 1.2; }
+    .wh { fill: #ffffff; stroke: #c3ccd6; stroke-width: 1.2; }
+    .lane { fill: #f7f9fb; }
+    .dk { fill: #1f3b5c; }
+  </style>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="#6b7785"/>
+    </marker>
+    <marker id="ad" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="#b08a2e"/>
+    </marker>
+    <marker id="ag" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="#2e8b6e"/>
+    </marker>
+  </defs>
+  <rect width="1100" height="1002" rx="14" fill="#ffffff"/>
+  <text class="t" x="30" y="38">test.yml: the jobs, their runners, and the artifacts they hand on</text>
+  <text class="sub" x="30" y="60">Everything runs at both levels unless it is marked full. Time runs to the right; the macOS and Linux builds start before the CA hosts exist.</text>
+  <rect class="lane" x="24" y="80" width="1052" height="52" rx="8"/>
+  <rect class="gh" x="24" y="80" width="6" height="52" rx="3"/>
+  <text class="n" x="40" y="102">plan</text>
+  <rect class="gh" x="186" y="89" width="560" height="34" rx="10"/>
+  <text class="s" x="198" y="111">the producers and the consumers of the matrix, from the inputs level and macos</text>
+  <rect class="gh" x="656.8" y="97" width="81.2" height="18" rx="9"/>
+  <text class="tag" x="663.8" y="109.5" fill="#4a5563">ubuntu-latest</text>
+  <rect class="lane" x="24" y="144" width="1052" height="80" rx="8"/>
+  <rect class="wi" x="24" y="144" width="6" height="80" rx="3"/>
+  <text class="n" x="40" y="166">cahosts.yml</text>
+  <rect class="gh" x="40" y="176" width="90.6" height="18" rx="9"/>
+  <text class="tag" x="47" y="188.5" fill="#4a5563">windows-latest</text>
+  <rect class="wi" x="186" y="156" width="192" height="56" rx="10"/>
+  <text class="n" x="198" y="175">the three CA hosts</text>
+  <text class="s" x="198" y="192">x86, arm64, x64 with MSVC;</text>
+  <text class="s" x="198" y="207">x64 with the sample programs</text>
+  <rect class="ar" x="390" y="156" width="51.8" height="18" rx="4"/>
+  <text class="cs" x="397" y="168.5">cahost</text>
+  <rect class="ar" x="390" y="180" width="77" height="18" rx="4"/>
+  <text class="cs" x="397" y="192.5">sample-bin</text>
+  <path class="d" d="M378 165 L390 165"/>
+  <path class="d" d="M378 189 L390 189"/>
+  <path class="d" d="M441.8 165 L470 165 L470 224"/>
+  <path class="d" d="M467 189 L470 189"/>
+  <rect class="wi" x="486" y="156" width="300" height="56" rx="10"/>
+  <text class="n" x="498" y="175">the tables again, on Windows</text>
+  <text class="s" x="498" y="192">cultures and known folders (font widths with</text>
+  <text class="s" x="498" y="207">font-tables), compared with porting/common/data</text>
+  <path class="l" d="M378 206 L486 206" marker-end="url(#a)"/>
+  <rect class="ar" x="798" y="175" width="102.2" height="18" rx="4"/>
+  <text class="cs" x="805" y="187.5">windows-tables</text>
+  <path class="d" d="M786 184 L798 184"/>
+  <rect class="lane" x="24" y="236" width="1052" height="132" rx="8"/>
+  <rect class="wi" x="24" y="236" width="6" height="132" rx="3"/>
+  <text class="n" x="40" y="258">windows</text>
+  <rect class="gh" x="40" y="268" width="90.6" height="18" rx="9"/>
+  <text class="tag" x="47" y="280.5" fill="#4a5563">windows-latest</text>
+  <rect class="wi" x="186" y="248" width="260" height="88" rx="10"/>
+  <text class="n" x="198" y="267">build and test</text>
+  <text x="198" y="284"><tspan class="bb">minimum: </tspan><tspan class="s">x64, ctest -L minimum,</tspan></text>
+  <text class="s" x="198" y="299">install round trips -Level minimum</text>
+  <text x="198" y="314"><tspan class="bb">full: </tspan><tspan class="s">x64, x86, ARM64, every test,</tspan></text>
+  <text class="s" x="198" y="329">every round trip, the release zips</text>
+  <rect class="wi" x="486" y="248" width="220" height="56" rx="10"/>
+  <text class="n" x="498" y="267">produce</text>
+  <text class="s" x="498" y="284">windows-x64; full: windows-x86 too,</text>
+  <text class="s" x="498" y="299">with the sample-bin of cahosts.yml</text>
+  <path class="l" d="M446 276 L486 276" marker-end="url(#a)"/>
+  <path class="d" d="M470 260 L486 260" marker-end="url(#ad)"/>
+  <rect class="ar" x="718" y="250" width="121.1" height="18" rx="4"/>
+  <text class="cs" x="725" y="262.5">cross-windows-x64</text>
+  <rect class="ar" x="718" y="274" width="121.1" height="18" rx="4"/>
+  <text class="cs" x="725" y="286.5">cross-windows-x86</text>
+  <rect class="warn" x="845.1" y="274" width="29.15" height="18" rx="9"/>
+  <text class="tag" x="852.1" y="286.5" fill="#8a6d00">full</text>
+  <path class="d" d="M706 259 L718 259"/>
+  <path class="d" d="M839.1 259 L884 259"/>
+  <rect class="ar" x="186" y="342" width="108.5" height="18" rx="4"/>
+  <text class="cs" x="193" y="354.5">windows-release</text>
+  <rect class="ar" x="300.5" y="342" width="121.1" height="18" rx="4"/>
+  <text class="cs" x="307.5" y="354.5">windows-x64-build</text>
+  <rect class="ar" x="427.6" y="342" width="114.8" height="18" rx="4"/>
+  <text class="cs" x="434.6" y="354.5">sample-bin-arm64</text>
+  <rect class="warn" x="548.4" y="342" width="29.15" height="18" rx="9"/>
+  <text class="tag" x="555.4" y="354.5" fill="#8a6d00">full</text>
+  <text class="s" x="588.4" y="355">for the jobs of full below</text>
+  <path class="d" d="M226 336 L226 342" marker-end="url(#ad)"/>
+  <rect class="lane" x="24" y="380" width="1052" height="120" rx="8"/>
+  <rect class="gh" x="24" y="380" width="6" height="120" rx="3"/>
+  <text class="n" x="40" y="402">porting</text>
+  <rect class="gh" x="40" y="412" width="79.65" height="18" rx="9"/>
+  <text class="tag" x="47" y="424.5" fill="#4a5563">ubuntu-24.04</text>
+  <rect class="gh" x="40" y="434" width="103.55" height="18" rx="9"/>
+  <text class="tag" x="47" y="446.5" fill="#4a5563">ubuntu-24.04-arm</text>
+  <rect class="gh" x="40" y="456" width="79.75" height="18" rx="9"/>
+  <text class="tag" x="47" y="468.5" fill="#4a5563">macos-latest</text>
+  <rect class="gh" x="186" y="392" width="260" height="104" rx="10"/>
+  <text class="n" x="198" y="411">build, no tests</text>
+  <text x="198" y="428"><tspan class="bb">minimum: </tspan><tspan class="s">linux-rust (x64),</tspan></text>
+  <text class="s" x="198" y="443">macos-rust (arm64)</text>
+  <text x="198" y="458"><tspan class="bb">full: </tspan><tspan class="s">also linux-rust (arm64),</tspan></text>
+  <text class="s" x="198" y="473">linux-gnome, macos-universal,</text>
+  <text class="s" x="198" y="488">macos-gnome</text>
+  <rect class="gh" x="486" y="392" width="220" height="70" rx="10"/>
+  <text class="n" x="498" y="411">build with them, the tests</text>
+  <text class="s" x="498" y="428">ctest (-L minimum at minimum);</text>
+  <text class="s" x="498" y="443">the code page corrections</text>
+  <text class="s" x="498" y="458">against Microsoft's tables</text>
+  <path class="l" d="M446 427 L486 427" marker-end="url(#a)"/>
+  <path class="d" d="M470 404 L486 404" marker-end="url(#ad)"/>
+  <rect class="gh" x="718" y="392" width="154" height="70" rx="10"/>
+  <text class="n" x="730" y="411">produce</text>
+  <text class="s" x="730" y="428">&lt;name&gt; of the matrix;</text>
+  <text class="s" x="730" y="443">macos-universal: also</text>
+  <text class="s" x="730" y="458">macos-x64 (Rosetta)</text>
+  <path class="l" d="M706 427 L718 427" marker-end="url(#a)"/>
+  <rect class="ar" x="718" y="472" width="89.6" height="18" rx="4"/>
+  <text class="cs" x="725" y="484.5">cross-&lt;name&gt;</text>
+  <path class="d" d="M738 462 L738 472"/>
+  <path class="d" d="M807.6 481 L884 481"/>
+  <rect class="ar" x="815.6" y="472" width="108.5" height="18" rx="4"/>
+  <text class="cs" x="822.6" y="484.5">cross-macos-x64</text>
+  <rect class="lane" x="24" y="512" width="1052" height="92" rx="8"/>
+  <rect class="li" x="24" y="512" width="6" height="92" rx="3"/>
+  <text class="n" x="40" y="534">linux-musl</text>
+  <rect class="gh" x="40" y="544" width="109.75" height="18" rx="9"/>
+  <text class="tag" x="47" y="556.5" fill="#4a5563">ubuntu-24.04(-arm)</text>
+  <rect class="warn" x="40" y="566" width="29.15" height="18" rx="9"/>
+  <text class="tag" x="47" y="578.5" fill="#8a6d00">full</text>
+  <rect class="li" x="486" y="524" width="372" height="56" rx="10"/>
+  <text class="n" x="498" y="543">x64, arm64 in Alpine (Docker): build-static.sh --tests full</text>
+  <text class="s" x="498" y="560">the static kompou of the Linux packages; run on Ubuntu</text>
+  <text class="s" x="498" y="575">(check-static.sh), then produce linux-&lt;arch&gt;-musl</text>
+  <path class="d" d="M470 536 L486 536" marker-end="url(#ad)"/>
+  <path class="d" d="M470 224 L470 536"/>
+  <rect class="ar" x="486" y="584" width="158.9" height="18" rx="4"/>
+  <text class="cs" x="493" y="596.5">cross-linux-&lt;arch&gt;-musl</text>
+  <path class="d" d="M506 580 L506 584"/>
+  <path class="d" d="M644.9 593 L884 593"/>
+  <rect class="lane" x="24" y="616" width="1052" height="106" rx="8"/>
+  <rect class="ok" x="24" y="616" width="6" height="106" rx="3"/>
+  <text class="n" x="40" y="638">check, report</text>
+  <rect class="gh" x="40" y="648" width="113.4" height="18" rx="9"/>
+  <text class="tag" x="47" y="660.5" fill="#4a5563">one job a consumer</text>
+  <rect class="ok" x="186" y="628" width="470" height="72" rx="10"/>
+  <text class="n" x="198" y="647">check, on each consumer</text>
+  <text class="s" x="198" y="664">downloads every cross-* and reads it with its own kompou, against</text>
+  <text class="s" x="198" y="679">windows-x64: tables, dump, read, pkgs; Windows also ice and</text>
+  <text class="s" x="198" y="694">install; macOS and Linux also preview and (full) import</text>
+  <rect class="ar" x="668" y="630" width="89.6" height="18" rx="4"/>
+  <text class="cs" x="675" y="642.5">check-&lt;name&gt;</text>
+  <path class="d" d="M656 639 L668 639"/>
+  <rect class="ok" x="775.6" y="628" width="160" height="56" rx="10"/>
+  <text class="n" x="787.6" y="647">report</text>
+  <text class="s" x="787.6" y="664">the matrix, producers by</text>
+  <text class="s" x="787.6" y="679">consumers; ubuntu-latest</text>
+  <path class="d" d="M757.6 639 L775.6 639" marker-end="url(#ad)"/>
+  <rect class="ar" x="947.6" y="630" width="83.3" height="18" rx="4"/>
+  <text class="cs" x="954.6" y="642.5">test-report</text>
+  <path class="d" d="M935.6 639 L947.6 639"/>
+  <text class="s" x="186" y="714">consumers: windows-x64 (windows-latest), linux-x64 (ubuntu-24.04), macos-arm64 (macos-latest, macos on); full: linux-arm64 (ubuntu-24.04-arm)</text>
+  <path class="d" d="M884 259 L884 622 L421 622 L421 628" marker-end="url(#ad)"/>
+  <text class="k" x="30" y="748">BESIDE THEM, AT THE LEVEL FULL</text>
+  <rect class="wi" x="30" y="760" width="252" height="62" rx="10"/>
+  <rect class="gh" x="175.65" y="766" width="98.35" height="18" rx="9"/>
+  <text class="tag" x="182.65" y="778.5" fill="#4a5563">windows-11-arm</text>
+  <text class="n" x="42" y="779">windows-arm64</text>
+  <text class="s" x="42" y="796">the ARM64 zip: arm64-zip.ps1;</text>
+  <text class="s" x="42" y="811">produce windows-arm64</text>
+  <text class="si" x="30" y="842">in</text>
+  <rect class="ar" x="46" y="830" width="108.5" height="18" rx="4"/>
+  <text class="cs" x="53" y="842.5">windows-release</text>
+  <rect class="ar" x="158.5" y="830" width="114.8" height="18" rx="4"/>
+  <text class="cs" x="165.5" y="842.5">sample-bin-arm64</text>
+  <rect class="ar" x="46" y="852" width="77" height="18" rx="4"/>
+  <text class="cs" x="53" y="864.5">sample-bin</text>
+  <text class="si" x="30" y="886">out</text>
+  <rect class="ar" x="54" y="874" width="133.7" height="18" rx="4"/>
+  <text class="cs" x="61" y="886.5">cross-windows-arm64</text>
+  <rect class="wi" x="296" y="760" width="252" height="62" rx="10"/>
+  <rect class="gh" x="379" y="766" width="161" height="18" rx="9"/>
+  <text class="tag" x="386" y="778.5" fill="#4a5563">windows-2022, -2025, 11-arm</text>
+  <text class="n" x="308" y="779">lifecycle</text>
+  <text class="s" x="308" y="796">the eight steps of one product,</text>
+  <text class="s" x="308" y="811">x64 and x86; arm64</text>
+  <text class="si" x="296" y="842">in</text>
+  <rect class="ar" x="312" y="830" width="121.1" height="18" rx="4"/>
+  <text class="cs" x="319" y="842.5">windows-x64-build</text>
+  <rect class="ar" x="437.1" y="830" width="108.5" height="18" rx="4"/>
+  <text class="cs" x="444.1" y="842.5">windows-release</text>
+  <text class="si" x="296" y="886">out</text>
+  <rect class="ar" x="320" y="874" width="83.3" height="18" rx="4"/>
+  <text class="cs" x="327" y="886.5">lifecycle-*</text>
+  <rect class="wi" x="562" y="760" width="252" height="62" rx="10"/>
+  <rect class="gh" x="715.4" y="766" width="90.6" height="18" rx="9"/>
+  <text class="tag" x="722.4" y="778.5" fill="#4a5563">windows-latest</text>
+  <text class="n" x="574" y="779">ui-walk</text>
+  <text class="s" x="574" y="796">the installer dialogs clicked</text>
+  <text class="s" x="574" y="811">through, against kompou preview</text>
+  <text class="si" x="562" y="842">in</text>
+  <rect class="ar" x="578" y="830" width="121.1" height="18" rx="4"/>
+  <text class="cs" x="585" y="842.5">windows-x64-build</text>
+  <text class="si" x="562" y="886">out</text>
+  <rect class="ar" x="586" y="874" width="102.2" height="18" rx="4"/>
+  <text class="cs" x="593" y="886.5">ui-screenshots</text>
+  <rect class="wi" x="828" y="760" width="252" height="62" rx="10"/>
+  <rect class="gh" x="981.4" y="766" width="90.6" height="18" rx="9"/>
+  <text class="tag" x="988.4" y="778.5" fill="#4a5563">windows-latest</text>
+  <text class="n" x="840" y="779">porting-windows</text>
+  <text class="s" x="840" y="796">code page tables; Pe.cpp, Sddl.cpp,</text>
+  <text class="s" x="840" y="811">FontTable.cpp against Windows</text>
+  <text class="si" x="828" y="842">in</text>
+  <rect class="ar" x="844" y="830" width="51.8" height="18" rx="4"/>
+  <text class="cs" x="851" y="842.5">cahost</text>
+  <rect class="ar" x="844" y="852" width="190.4" height="18" rx="4"/>
+  <text class="cs" x="851" y="864.5">windows-tables (font-tables)</text>
+  <text class="si" x="828" y="886">out</text>
+  <rect class="ar" x="852" y="874" width="77" height="18" rx="4"/>
+  <text class="cs" x="859" y="886.5">pe-compare</text>
+  <rect class="wi" x="30" y="906" width="518" height="44" rx="10"/>
+  <rect class="gh" x="449.4" y="912" width="90.6" height="18" rx="9"/>
+  <text class="tag" x="456.4" y="924.5" fill="#4a5563">windows-latest</text>
+  <text class="n" x="42" y="925">windows-no-macos</text>
+  <text class="s" x="42" y="942">kompou built without the macOS targets refuses them (ctest -R macos.not-built-)</text>
+  <rect class="ma" x="562" y="906" width="508" height="44" rx="10"/>
+  <rect class="gh" x="926.9" y="912" width="135.1" height="18" rx="9"/>
+  <text class="tag" x="933.9" y="924.5" fill="#4a5563">Windows, Linux, macOS</text>
+  <text class="n" x="574" y="925">macos-pkg.yml</text>
+  <text class="s" x="574" y="942">without its signing jobs (macos on): the .pkg and .dmg of every kompou</text>
+  <path class="l" d="M30 976 L64 976" marker-end="url(#a)"/>
+  <text class="s" x="72" y="980">the next step</text>
+  <path class="d" d="M161.1 976 L195.1 976" marker-end="url(#ad)"/>
+  <text class="s" x="203.1" y="980">an artifact of the run, downloaded or waited for</text>
+  <rect class="warn" x="466.95" y="964" width="29.15" height="18" rx="9"/>
+  <text class="tag" x="473.95" y="976.5" fill="#8a6d00">full</text>
+  <text class="s" x="504.1" y="980">only at the level full</text>
+</svg>

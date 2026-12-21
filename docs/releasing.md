@@ -19,9 +19,12 @@ to the workflows. To make the same packages on your own machine, see
 
 ## The workflows
 
-Every workflow runs only when started by hand (Actions tab → the workflow → Run workflow). The test
-workflows (test.yml, macos-pkg.yml) never publish anything; the release workflows write to the
-GitHub release of a tag, and the install scripts read from it.
+The test and release workflows run only when started by hand (Actions tab → the workflow → Run
+workflow); pages.yml also runs by itself when `site/` changes on main. The test workflows (test.yml,
+macos-pkg.yml) never publish anything; the release workflows write to the GitHub release of a tag,
+and the install scripts read from it.
+
+![What starts each workflow, which workflows it calls, and where its results go](images/workflows.svg)
 
 | Workflow | Started with | What it does | Signing |
 | -------- | ------------ | ------------ | ------- |
@@ -32,6 +35,7 @@ GitHub release of a tag, and the install scripts read from it.
 | [release-macos.yml](../.github/workflows/release-macos.yml) | the same | the `.dmg` and `SHA256SUMS-macos.txt` | Developer ID and notarization |
 | [release-linux.yml](../.github/workflows/release-linux.yml) | the same | the `.tar.gz` and `.deb` packages, `SHA256SUMS-linux.txt` | GPG (`.asc`) |
 | [cahosts.yml](../.github/workflows/cahosts.yml) | (called by test.yml, release.yml, release-macos.yml and release-linux.yml) | builds the three custom action hosts that the macOS and Linux builds embed, and checks the tables of `porting/common/data` against Windows (the font widths, tens of minutes, only with the input `font-tables`) | |
+| [pages.yml](../.github/workflows/pages.yml) | a push to main that changes `site/`, or by hand | publishes `site/` to GitHub Pages | none |
 
 The release is split by OS so that one OS can be made again without the others: a macOS runner that
 could not be had, or a signing that failed, costs only that OS's run. release.yml is the usual way to
@@ -81,6 +85,8 @@ The release workflows:
 
 ## Making a release
 
+![The draft release: created by the first workflow, filled by each OS, published when the three checksum files are on it](images/release-draft.svg)
+
 1. Set the version with `scripts/bump-version.bat` (macOS, Linux: `scripts/bump-version.sh`) ([build.md](build.md#who-runs-what)) and merge it to main.
 2. Run **Test** on main with the level `full`: `gh workflow run test.yml --ref main -f level=full`. It
    has to pass. It also runs macos-pkg.yml without its signing jobs; to check the `.pkg` and `.dmg`
@@ -106,6 +112,8 @@ give the last of them `-f incomplete=true`; the macOS files are added to the pub
 release-macos.yml has passed.
 
 ## The jobs
+
+![The jobs of release.yml: the custom action hosts built once, the jobs of each OS, and what each publish job uploads to the draft](images/release-flow.svg)
 
 The jobs of each workflow start right after its `prepare`, at the same time; only `windows-arm64`,
 `linux-deb`, `linux-sign` (for its files, not its approval) and `publish` wait for others. A release

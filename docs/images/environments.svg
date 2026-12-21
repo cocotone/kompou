@@ -105,7 +105,7 @@
 <text class="s" x="850" y="327">x64 and x86</text>
 <rect x="30" y="352" width="1040" height="48" rx="6" fill="#f7f9fb"/>
 <text class="n" x="36" y="372">Arm64 PC, MSVC x64/x86 build tools</text>
-<text class="s" x="36" y="388">scripts/build-release.bat; esbuild x64 and ia32 downloaded</text>
+<text class="s" x="36" y="388">scripts/build-release.bat; esbuild x64, ia32 downloaded</text>
 <circle cx="344" cy="375" r="7.3" fill="#ffffff" stroke="#2e7d32" stroke-width="1.4"/>
 <text x="344" y="379" text-anchor="middle" font-size="11" font-weight="700" fill="#2e7d32">✓</text>
 <text class="s" x="360" y="379">built natively</text>

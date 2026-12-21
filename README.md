@@ -180,7 +180,7 @@ few other things differ: see [docs/platforms.md](docs/platforms.md).
 - [docs/security.md](docs/security.md): the security model of custom actions and native actions,
   signing, and the SBOM; [SECURITY.md](SECURITY.md) for reporting vulnerabilities
 - [docs/architecture.md](docs/architecture.md): how Kompou works inside, and its design decisions
-- [docs/build.md](docs/build.md): build and user environments, presets and release files
+- [docs/build.md](docs/build.md): build and user environments, presets, release files, the tests and the cross test
 - [docs/platforms.md](docs/platforms.md): Kompou on macOS and Linux, and what differs from Windows
 - [docs/llms.txt](docs/llms.txt): a compact summary for AI agents and other tools
 - [docs/samples/](docs/samples/): short, buildable samples

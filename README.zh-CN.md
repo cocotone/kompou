@@ -116,7 +116,7 @@ curl -fsSL https://raw.githubusercontent.com/cocotone/kompou/main/install.sh | s
 - [docs/compatibility.md](docs/compatibility.md)：1.x 中保持兼容的内容和已弃用的内容
 - [docs/security.md](docs/security.md)：自定义操作和原生操作的安全模型、签名以及 SBOM；报告漏洞请见 [SECURITY.md](SECURITY.md)
 - [docs/architecture.md](docs/architecture.md)：Kompou 的内部原理及设计决策
-- [docs/build.md](docs/build.md)：构建环境和用户环境、预设以及发布文件
+- [docs/build.md](docs/build.md)：构建环境和用户环境、预设、发布文件、测试以及交叉测试
 - [docs/platforms.md](docs/platforms.md)：macOS 和 Linux 上的 Kompou，以及与 Windows 的差异
 - [docs/llms.txt](docs/llms.txt)：面向 AI 代理和其他工具的简明摘要
 - [docs/samples/](docs/samples/)：可构建的简短示例

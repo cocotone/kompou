@@ -1,0 +1,191 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 678" width="1100" height="678" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="13">
+  <title>On a machine and in CI: the same commands, the same file names</title>
+  <style>
+    text { white-space: pre; }
+    .t { font-size: 18px; font-weight: 700; fill: #1d2733; }
+    .sub { font-size: 12px; fill: #5b6775; }
+    .k { font-size: 11px; font-weight: 700; fill: #5b6775; letter-spacing: 0.06em; }
+    .h2 { font-size: 14px; font-weight: 700; fill: #1d2733; }
+    .n { font-size: 13px; font-weight: 700; fill: #1d2733; }
+    .nw { font-size: 13px; font-weight: 700; fill: #ffffff; }
+    .s { font-size: 11.5px; fill: #5b6775; }
+    .si { font-size: 11.5px; font-style: italic; fill: #5b6775; }
+    .sw { font-size: 11.5px; fill: #dfe7f0; }
+    .b { font-size: 12px; fill: #1d2733; }
+    .bb { font-size: 12px; font-weight: 700; fill: #1d2733; }
+    .c { font-size: 11px; fill: #1f3b5c; font-family: Consolas, 'Cascadia Mono', Menlo, monospace; }
+    .cs { font-size: 10.5px; fill: #1f3b5c; font-family: Consolas, 'Cascadia Mono', Menlo, monospace; }
+    .tag { font-size: 10.5px; font-weight: 700; }
+    .num { font-size: 11px; font-weight: 700; fill: #ffffff; }
+    .l { fill: none; stroke: #6b7785; stroke-width: 1.6; }
+    .d { fill: none; stroke: #b08a2e; stroke-width: 1.5; stroke-dasharray: 5 4; }
+    .g { fill: none; stroke: #2e8b6e; stroke-width: 1.6; }
+    .wi { fill: #e7f0fa; stroke: #2f6fb3; stroke-width: 1.3; }
+    .ma { fill: #efeaf8; stroke: #6b4fa3; stroke-width: 1.3; }
+    .li { fill: #fdf0e2; stroke: #c8701e; stroke-width: 1.3; }
+    .gh { fill: #f3f5f8; stroke: #8a96a3; stroke-width: 1.3; }
+    .ok { fill: #e3f4ee; stroke: #2e8b6e; stroke-width: 1.3; }
+    .warn { fill: #fff7e0; stroke: #c8a21e; stroke-width: 1.3; }
+    .err { fill: #fbe9e7; stroke: #b3261e; stroke-width: 1.3; }
+    .ar { fill: #fff8e6; stroke: #b08a2e; stroke-width: 1.2; }
+    .wh { fill: #ffffff; stroke: #c3ccd6; stroke-width: 1.2; }
+    .lane { fill: #f7f9fb; }
+    .dk { fill: #1f3b5c; }
+  </style>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="#6b7785"/>
+    </marker>
+    <marker id="ad" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="#b08a2e"/>
+    </marker>
+    <marker id="ag" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="#2e8b6e"/>
+    </marker>
+  </defs>
+  <rect width="1100" height="678" rx="14" fill="#ffffff"/>
+  <text class="t" x="30" y="38">On a machine and in CI: the same commands, the same file names</text>
+  <text class="sub" x="30" y="60">The workflows run the scripts of the repository; what a script writes under .out/ is what the job uploads, under the artifact named on the right.</text>
+  <text class="k" x="30" y="94">ON YOUR MACHINE</text>
+  <text class="k" x="318" y="94">WRITES</text>
+  <text class="k" x="806" y="94">IN CI, THE ARTIFACT</text>
+  <rect class="lane" x="24" y="104" width="1052" height="32" rx="6"/>
+  <text class="h2" x="30" y="124">The tests</text>
+  <text class="s" x="103.75" y="124">sh scripts/test.sh, scripts\test.bat: the commands of scripts/test/main.mjs; test.yml runs the same</text>
+  <rect class="gh" x="30" y="146" width="270" height="34" rx="8"/>
+  <text class="c" x="42" y="161">build</text>
+  <text class="s" x="42" y="175">kompou for this OS, and its tests</text>
+  <rect class="wh" x="318" y="146" width="466" height="34" rx="8"/>
+  <rect class="wh" x="328" y="154" width="108.5" height="18" rx="4"/>
+  <text class="cs" x="335" y="166.5">.out/test/logs/</text>
+  <text class="s" x="442.5" y="168">(the build tree: build/&lt;preset&gt;/)</text>
+  <rect class="ar" x="806" y="146" width="264" height="34" rx="8"/>
+  <text class="c" x="818" y="161">test-log-&lt;name&gt;</text>
+  <text class="s" x="818" y="175">the logs of the job</text>
+  <path class="l" d="M300 163 L318 163" marker-end="url(#a)"/>
+  <path class="d" d="M784 163 L806 163"/>
+  <rect class="gh" x="30" y="186" width="270" height="34" rx="8"/>
+  <text class="c" x="42" y="201">produce</text>
+  <text class="s" x="42" y="215">the cross test: this kompou writes</text>
+  <rect class="wh" x="318" y="186" width="466" height="34" rx="8"/>
+  <rect class="wh" x="328" y="194" width="127.4" height="18" rx="4"/>
+  <text class="cs" x="335" y="206.5">.out/cross/&lt;name&gt;/</text>
+  <rect class="ar" x="806" y="186" width="264" height="34" rx="8"/>
+  <text class="c" x="818" y="207">cross-&lt;name&gt;</text>
+  <path class="l" d="M300 203 L318 203" marker-end="url(#a)"/>
+  <path class="d" d="M784 203 L806 203"/>
+  <rect class="gh" x="30" y="226" width="270" height="34" rx="8"/>
+  <text class="c" x="42" y="241">check</text>
+  <text class="s" x="42" y="255">reads every producer there</text>
+  <rect class="wh" x="318" y="226" width="466" height="34" rx="8"/>
+  <rect class="wh" x="328" y="234" width="190.4" height="18" rx="4"/>
+  <text class="cs" x="335" y="246.5">.out/cross/check-&lt;name&gt;.json</text>
+  <rect class="wh" x="524.4" y="234" width="32.9" height="18" rx="4"/>
+  <text class="cs" x="531.4" y="246.5">.md</text>
+  <rect class="ar" x="806" y="226" width="264" height="34" rx="8"/>
+  <text class="c" x="818" y="247">check-&lt;name&gt;</text>
+  <path class="l" d="M300 243 L318 243" marker-end="url(#a)"/>
+  <path class="d" d="M784 243 L806 243"/>
+  <rect class="gh" x="30" y="266" width="270" height="34" rx="8"/>
+  <text class="c" x="42" y="281">report</text>
+  <text class="s" x="42" y="295">the matrix</text>
+  <rect class="wh" x="318" y="266" width="466" height="34" rx="8"/>
+  <rect class="wh" x="328" y="274" width="140" height="18" rx="4"/>
+  <text class="cs" x="335" y="286.5">.out/cross/report.md</text>
+  <rect class="ar" x="806" y="266" width="264" height="34" rx="8"/>
+  <text class="c" x="818" y="287">test-report</text>
+  <path class="l" d="M300 283 L318 283" marker-end="url(#a)"/>
+  <path class="d" d="M784 283 L806 283"/>
+  <rect class="gh" x="30" y="306" width="270" height="34" rx="8"/>
+  <text class="c" x="42" y="321">fetch</text>
+  <text class="s" x="42" y="335">with the GitHub CLI</text>
+  <rect class="wh" x="318" y="306" width="466" height="34" rx="8"/>
+  <rect class="wh" x="328" y="314" width="127.4" height="18" rx="4"/>
+  <text class="cs" x="335" y="326.5">.out/cross/&lt;name&gt;/</text>
+  <rect class="ar" x="806" y="306" width="264" height="34" rx="8"/>
+  <text class="c" x="818" y="321">cross-*</text>
+  <text class="s" x="818" y="335">of a passed run of this commit</text>
+  <path class="d" d="M806 323 L784 323" marker-end="url(#ad)"/>
+  <path class="l" d="M318 323 L300 323"/>
+  <rect class="lane" x="24" y="356" width="1052" height="32" rx="6"/>
+  <text class="h2" x="30" y="376">The release files</text>
+  <text class="s" x="150.846" y="376">the zips and packages, with the checksum file of each OS</text>
+  <rect class="wi" x="30" y="398" width="270" height="34" rx="8"/>
+  <text class="c" x="42" y="413">scripts\build-release.bat</text>
+  <text class="s" x="42" y="427">unsigned</text>
+  <rect class="wh" x="318" y="398" width="466" height="34" rx="8"/>
+  <rect class="wh" x="328" y="406" width="95.9" height="18" rx="4"/>
+  <text class="cs" x="335" y="418.5">.out\release\</text>
+  <rect class="wh" x="429.9" y="406" width="140" height="18" rx="4"/>
+  <text class="cs" x="436.9" y="418.5">kompou-&lt;v&gt;-win-*.zip</text>
+  <rect class="wh" x="575.9" y="406" width="102.2" height="18" rx="4"/>
+  <text class="cs" x="582.9" y="418.5">SHA256SUMS.txt</text>
+  <rect class="ar" x="806" y="398" width="264" height="34" rx="8"/>
+  <text class="c" x="818" y="413">windows-release</text>
+  <text class="s" x="818" y="427">test.yml, level full</text>
+  <path class="l" d="M300 415 L318 415" marker-end="url(#a)"/>
+  <path class="d" d="M784 415 L806 415"/>
+  <rect class="wi" x="30" y="438" width="270" height="34" rx="8"/>
+  <text class="c" x="42" y="453">scripts\workflow-windows.bat</text>
+  <text class="s" x="42" y="467">signed with your certificate</text>
+  <rect class="wh" x="318" y="438" width="466" height="34" rx="8"/>
+  <rect class="wh" x="328" y="446" width="95.9" height="18" rx="4"/>
+  <text class="cs" x="335" y="458.5">.out\release\</text>
+  <text class="s" x="429.9" y="460">the same names, signed;</text>
+  <rect class="wh" x="564.7" y="446" width="133.7" height="18" rx="4"/>
+  <text class="cs" x="571.7" y="458.5">.out\workflow\logs\</text>
+  <rect class="ar" x="806" y="438" width="264" height="34" rx="8"/>
+  <text class="c" x="818" y="453">release-windows</text>
+  <text class="s" x="818" y="467">and workflow-log-windows</text>
+  <path class="l" d="M300 455 L318 455" marker-end="url(#a)"/>
+  <path class="d" d="M784 455 L806 455"/>
+  <rect class="ma" x="30" y="478" width="270" height="34" rx="8"/>
+  <text class="c" x="42" y="493">scripts/workflow-macos.sh</text>
+  <text class="s" x="42" y="507">Developer ID, notarized</text>
+  <rect class="wh" x="318" y="478" width="466" height="34" rx="8"/>
+  <rect class="wh" x="328" y="486" width="95.9" height="18" rx="4"/>
+  <text class="cs" x="335" y="498.5">.out/porting/</text>
+  <rect class="wh" x="429.9" y="486" width="146.3" height="18" rx="4"/>
+  <text class="cs" x="436.9" y="498.5">*-macos-universal.dmg</text>
+  <rect class="wh" x="582.2" y="486" width="140" height="18" rx="4"/>
+  <text class="cs" x="589.2" y="498.5">SHA256SUMS-macos.txt</text>
+  <rect class="ar" x="806" y="478" width="264" height="34" rx="8"/>
+  <text class="c" x="818" y="493">release-macos</text>
+  <text class="s" x="818" y="507">and workflow-log-macos</text>
+  <path class="l" d="M300 495 L318 495" marker-end="url(#a)"/>
+  <path class="d" d="M784 495 L806 495"/>
+  <rect class="li" x="30" y="518" width="270" height="34" rx="8"/>
+  <text class="c" x="42" y="533">scripts/workflow-linux.sh</text>
+  <text class="s" x="42" y="547">the -gui tar.gz and the .deb; GPG</text>
+  <rect class="wh" x="318" y="518" width="466" height="34" rx="8"/>
+  <rect class="wh" x="328" y="526" width="95.9" height="18" rx="4"/>
+  <text class="cs" x="335" y="538.5">.out/porting/</text>
+  <rect class="wh" x="429.9" y="526" width="177.8" height="18" rx="4"/>
+  <text class="cs" x="436.9" y="538.5">*-gui.tar.gz, *.deb, *.asc</text>
+  <rect class="wh" x="613.7" y="526" width="140" height="18" rx="4"/>
+  <text class="cs" x="620.7" y="538.5">SHA256SUMS-linux.txt</text>
+  <rect class="ar" x="806" y="518" width="264" height="34" rx="8"/>
+  <text class="c" x="818" y="533">release-linux</text>
+  <text class="s" x="818" y="547">with the static tar.gz of Alpine</text>
+  <path class="l" d="M300 535 L318 535" marker-end="url(#a)"/>
+  <path class="d" d="M784 535 L806 535"/>
+  <rect class="gh" x="30" y="558" width="270" height="34" rx="8"/>
+  <text class="c" x="42" y="573">--fetch-cahosts</text>
+  <text class="s" x="42" y="587">workflow-macos.sh, workflow-linux.sh</text>
+  <rect class="wh" x="318" y="558" width="466" height="34" rx="8"/>
+  <rect class="wh" x="328" y="566" width="114.8" height="18" rx="4"/>
+  <text class="cs" x="335" y="578.5">.secrets/cahost/</text>
+  <rect class="wh" x="448.8" y="566" width="234.5" height="18" rx="4"/>
+  <text class="cs" x="455.8" y="578.5">kompou-cahost-x64.dll, -x86, -arm64</text>
+  <rect class="ar" x="806" y="558" width="264" height="34" rx="8"/>
+  <text class="c" x="818" y="573">cahost</text>
+  <text class="s" x="818" y="587">the newest of this version</text>
+  <path class="d" d="M806 575 L784 575" marker-end="url(#ad)"/>
+  <path class="l" d="M318 575 L300 575"/>
+  <text class="s" x="30" y="612">release-linux.yml runs package.mjs and gpg itself, as workflow-linux.sh does; its static tar.gz comes from porting/linux/common/build-static.sh in Docker.</text>
+  <text class="s" x="30" y="628">The checksum files carry the OS in their name, here as in the release: SHA256SUMS.txt (Windows), SHA256SUMS-macos.txt, SHA256SUMS-linux.txt.</text>
+  <path class="l" d="M30 654 L64 654" marker-end="url(#a)"/>
+  <text class="s" x="72" y="658">runs and writes</text>
+  <path class="d" d="M172.85 654 L206.85 654" marker-end="url(#ad)"/>
+  <text class="s" x="214.85" y="658">the same files, as an artifact of the run (fetch: downloaded from it)</text>
+</svg>

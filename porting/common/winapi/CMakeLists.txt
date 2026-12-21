@@ -65,8 +65,9 @@ extern const size_t winapi_embedded_resource_count = ${_count};
 " @ONLY)
 target_sources(kompou_winapi PRIVATE "${_table}")
 
-# The culture table (Locale.cpp): porting/common/data/lcid.tsv, made on Windows by the porting workflow's Windows job
-# (porting/common/tools/gen-lcid.py). Without it, the three locale functions report themselves not implemented.
+# The culture table (Locale.cpp): porting/common/data/lcid.tsv, made on Windows by porting/common/tools/gen-lcid.py
+# (.github/workflows/cahosts.yml makes it again and compares). Without it, the three locale functions report
+# themselves not implemented.
 set(_lcid "${KOMPOU_PORTING_DIR}/common/data/lcid.tsv")
 set(_rows "")
 set(_row_count 0)
@@ -110,7 +111,7 @@ target_sources(kompou_winapi PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/embedded/local
 
 # The known folders of the target environment profiles (System.cpp): porting/common/data/known-folders.tsv,
 # what SHGetKnownFolderPath answers on 64-bit Windows for the user C:\Users\User (porting/common/tools/
-# gen-known-folders.py; the porting workflow's Windows job compares it with Windows).
+# gen-known-folders.py; .github/workflows/cahosts.yml compares it with Windows).
 set(_folders "${KOMPOU_PORTING_DIR}/common/data/known-folders.tsv")
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${_folders}")
 file(STRINGS "${_folders}" _lines ENCODING UTF-8)
@@ -199,7 +200,7 @@ extern const size_t winapi_codepage_correction_count = ${_key_count};
 target_sources(kompou_winapi PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/embedded/codepages.cpp")
 
 # The font width tables (Gdi.cpp): porting/common/data/fonts/*.txt, made on Windows by
-# porting/common/tools/gen-font-widths.cpp (the porting workflow's Windows job; FontTable.h has the format), embedded
+# porting/common/tools/gen-font-widths.cpp (cahosts.yml with font-tables; FontTable.h has the format), embedded
 # as text and parsed on first use. Without them CreateCompatibleDC fails and Preview.cpp measures by its estimate.
 file(GLOB _font_tables CONFIGURE_DEPENDS "${KOMPOU_PORTING_DIR}/common/data/fonts/*.txt")
 list(SORT _font_tables)

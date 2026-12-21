@@ -552,6 +552,8 @@ installed (the image's checksums, its volume, and the `.pkg` on it, which must b
 further with the packages of [tests/macos/ci/build-pkgs.sh](../tests/macos/ci/build-pkgs.sh) (the key test, an audio
 plug-in in three formats, a package for one user, two releases of five products, one with a framework):
 
+![macos-pkg.yml: the packages built by every kompou, compared, read and installed on macOS, then signed with the Developer ID](images/macos-pkg.svg)
+
 - The `kompou` of every release build makes them, and the disk images of two of them: Windows x64, x86 and ARM64, Linux x64 and
   arm64, each with glibc and with musl, and macOS arm64 and x86_64. All must be the same bytes
   ([tests/macos/ci/compare-pkgs.sh](../tests/macos/ci/compare-pkgs.sh)). The x86 and the x64 `kompou.exe` also build

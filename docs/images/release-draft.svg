@@ -1,0 +1,135 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 600" width="1100" height="600" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="13">
+  <title>The release v&lt;version&gt;: a draft until all three OSes are on it</title>
+  <style>
+    text { white-space: pre; }
+    .t { font-size: 18px; font-weight: 700; fill: #1d2733; }
+    .sub { font-size: 12px; fill: #5b6775; }
+    .k { font-size: 11px; font-weight: 700; fill: #5b6775; letter-spacing: 0.06em; }
+    .h2 { font-size: 14px; font-weight: 700; fill: #1d2733; }
+    .n { font-size: 13px; font-weight: 700; fill: #1d2733; }
+    .nw { font-size: 13px; font-weight: 700; fill: #ffffff; }
+    .s { font-size: 11.5px; fill: #5b6775; }
+    .si { font-size: 11.5px; font-style: italic; fill: #5b6775; }
+    .sw { font-size: 11.5px; fill: #dfe7f0; }
+    .b { font-size: 12px; fill: #1d2733; }
+    .bb { font-size: 12px; font-weight: 700; fill: #1d2733; }
+    .c { font-size: 11px; fill: #1f3b5c; font-family: Consolas, 'Cascadia Mono', Menlo, monospace; }
+    .cs { font-size: 10.5px; fill: #1f3b5c; font-family: Consolas, 'Cascadia Mono', Menlo, monospace; }
+    .tag { font-size: 10.5px; font-weight: 700; }
+    .num { font-size: 11px; font-weight: 700; fill: #ffffff; }
+    .l { fill: none; stroke: #6b7785; stroke-width: 1.6; }
+    .d { fill: none; stroke: #b08a2e; stroke-width: 1.5; stroke-dasharray: 5 4; }
+    .g { fill: none; stroke: #2e8b6e; stroke-width: 1.6; }
+    .wi { fill: #e7f0fa; stroke: #2f6fb3; stroke-width: 1.3; }
+    .ma { fill: #efeaf8; stroke: #6b4fa3; stroke-width: 1.3; }
+    .li { fill: #fdf0e2; stroke: #c8701e; stroke-width: 1.3; }
+    .gh { fill: #f3f5f8; stroke: #8a96a3; stroke-width: 1.3; }
+    .ok { fill: #e3f4ee; stroke: #2e8b6e; stroke-width: 1.3; }
+    .warn { fill: #fff7e0; stroke: #c8a21e; stroke-width: 1.3; }
+    .err { fill: #fbe9e7; stroke: #b3261e; stroke-width: 1.3; }
+    .ar { fill: #fff8e6; stroke: #b08a2e; stroke-width: 1.2; }
+    .wh { fill: #ffffff; stroke: #c3ccd6; stroke-width: 1.2; }
+    .lane { fill: #f7f9fb; }
+    .dk { fill: #1f3b5c; }
+  </style>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="#6b7785"/>
+    </marker>
+    <marker id="ad" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="#b08a2e"/>
+    </marker>
+    <marker id="ag" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="#2e8b6e"/>
+    </marker>
+  </defs>
+  <rect width="1100" height="600" rx="14" fill="#ffffff"/>
+  <text class="t" x="30" y="38">The release v&lt;version&gt;: a draft until all three OSes are on it</text>
+  <text class="sub" x="30" y="60">Each publish job uploads its files (.github/actions/release-publish), then publishes the draft when the three checksum files are there.</text>
+  <rect class="gh" x="30" y="112" width="170" height="52" rx="10"/>
+  <text class="n" x="42" y="134">no release v&lt;version&gt;</text>
+  <text class="s" x="42" y="152">and no tag v&lt;version&gt;</text>
+  <rect class="wh" x="340" y="92" width="440" height="196" rx="12"/>
+  <text class="h2" x="356" y="116">draft release v&lt;version&gt;</text>
+  <text class="s" x="356" y="134">on the commit prepare chose; the install scripts do not see it</text>
+  <rect class="wi" x="356" y="146" width="408" height="40" rx="8"/>
+  <text class="bb" x="368" y="163">release-windows.yml</text>
+  <text class="s" x="368" y="178">kompou-&lt;version&gt;-win-x64.zip, -x86, -arm64</text>
+  <rect class="wh" x="653.8" y="157" width="102.2" height="18" rx="4"/>
+  <text class="cs" x="660.8" y="169.5">SHA256SUMS.txt</text>
+  <rect class="ma" x="356" y="192" width="408" height="40" rx="8"/>
+  <text class="bb" x="368" y="209">release-macos.yml</text>
+  <text class="s" x="368" y="224">kompou-&lt;version&gt;-macos-universal.dmg</text>
+  <rect class="wh" x="616" y="203" width="140" height="18" rx="4"/>
+  <text class="cs" x="623" y="215.5">SHA256SUMS-macos.txt</text>
+  <rect class="li" x="356" y="238" width="408" height="40" rx="8"/>
+  <text class="bb" x="368" y="255">release-linux.yml</text>
+  <text class="s" x="368" y="270">.tar.gz, -gui.tar.gz, .deb, .asc (with the key)</text>
+  <rect class="wh" x="616" y="249" width="140" height="18" rx="4"/>
+  <text class="cs" x="623" y="261.5">SHA256SUMS-linux.txt</text>
+  <rect class="ok" x="876" y="112" width="194" height="132" rx="10"/>
+  <text class="n" x="888" y="134">published v&lt;version&gt;</text>
+  <text class="s" x="888" y="152">the tag v&lt;version&gt; is made then,</text>
+  <text class="s" x="888" y="168">on the draft's commit</text>
+  <text class="s" x="888" y="184"></text>
+  <text class="s" x="888" y="200">install.sh, install.ps1 and</text>
+  <text class="s" x="888" y="216">kompou-gui's check for</text>
+  <text class="s" x="888" y="232">updates find it (releases/latest)</text>
+  <path class="l" d="M200 150 L340 150" marker-end="url(#a)"/>
+  <text class="s" x="210" y="128">release.yml's prepare</text>
+  <text class="s" x="210" y="143">(or the first publish)</text>
+  <text class="cs" x="210" y="170">gh release create</text>
+  <text class="cs" x="210" y="184">--draft --target</text>
+  <path class="g" d="M780 150 L876 150" marker-end="url(#ag)"/>
+  <text class="s" x="788" y="128">the third</text>
+  <text class="s" x="788" y="143">checksum file</text>
+  <text class="cs" x="788" y="170">--draft=false</text>
+  <text class="k" x="30" y="318">WHEN</text>
+  <rect class="err" x="30" y="330" width="330" height="132" rx="10"/>
+  <text class="n" x="42" y="352">One OS fails</text>
+  <text class="s" x="42" y="370">A macOS runner that could not be had, or a failed signing:</text>
+  <text class="s" x="42" y="386">its publish does not run, the other two have uploaded, the</text>
+  <text class="s" x="42" y="402">release stays a draft.</text>
+  <text x="42" y="418"><tspan class="bb">Re-run failed jobs</tspan><tspan class="s"> of the run, or run that OS's</tspan></text>
+  <text class="s" x="42" y="434">workflow again with the same version: prepare finds the</text>
+  <text class="s" x="42" y="450">draft and builds its commit, even after main has moved.</text>
+  <rect class="warn" x="386" y="330" width="330" height="148" rx="10"/>
+  <text class="n" x="398" y="352">incomplete: true</text>
+  <text class="s" x="398" y="370">An input of the three OS workflows: the publish job</text>
+  <text class="s" x="398" y="386">publishes the draft at once, without the files that are</text>
+  <text class="s" x="398" y="402">missing. The OS that comes later uploads into the</text>
+  <text class="s" x="398" y="418">published release.</text>
+  <text class="s" x="398" y="434"></text>
+  <text class="s" x="398" y="450">For a release of Windows and Linux while no macOS</text>
+  <text class="s" x="398" y="466">runner can be had.</text>
+  <rect class="gh" x="742" y="330" width="328" height="132" rx="10"/>
+  <text class="n" x="754" y="352">The tag v&lt;version&gt; exists</text>
+  <text class="s" x="754" y="370">The release is made again, for example after a signing</text>
+  <text class="s" x="754" y="386">that failed: prepare builds the tag's commit, and</text>
+  <text class="s" x="754" y="402">publish replaces the files of the same name</text>
+  <text class="s" x="754" y="418">(gh release upload --clobber).</text>
+  <text class="s" x="754" y="434"></text>
+  <text class="s" x="754" y="450">The release stays published.</text>
+  <path class="l" d="M195 330 L195 300 L460 300 L460 288" marker-end="url(#a)"/>
+  <path class="l" d="M551 330 L551 306 L830 306 L830 240 L876 240" marker-end="url(#a)"/>
+  <path class="l" d="M906 330 L906 244" marker-end="url(#a)"/>
+  <text class="k" x="30" y="506">THE COMMIT THAT PREPARE BUILDS</text>
+  <rect class="wh" x="30" y="516" width="320" height="44" rx="8"/>
+  <circle cx="50" cy="538" r="9" fill="#1f3b5c"/>
+  <text class="num" x="50" y="542" text-anchor="middle">1</text>
+  <text class="bb" x="68" y="535">the tag v&lt;version&gt;'s</text>
+  <text class="s" x="68" y="551">when the tag exists</text>
+  <text class="si" x="360" y="542">else</text>
+  <rect class="wh" x="396" y="516" width="320" height="44" rx="8"/>
+  <circle cx="416" cy="538" r="9" fill="#1f3b5c"/>
+  <text class="num" x="416" y="542" text-anchor="middle">2</text>
+  <text class="bb" x="434" y="535">the draft release's</text>
+  <text class="s" x="434" y="551">when an earlier run made it</text>
+  <text class="si" x="726" y="542">else</text>
+  <rect class="wh" x="762" y="516" width="320" height="44" rx="8"/>
+  <circle cx="782" cy="538" r="9" fill="#1f3b5c"/>
+  <text class="num" x="782" y="542" text-anchor="middle">3</text>
+  <text class="bb" x="800" y="535">main's</text>
+  <text class="s" x="800" y="551">the commit the run started on</text>
+  <text class="s" x="30" y="582">Its CMakeLists.txt must say project(kompou VERSION &lt;version&gt;), or the run stops before it builds.</text>
+</svg>

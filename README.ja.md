@@ -116,7 +116,7 @@ Node.js があれば、プロジェクトで `npm install` も実行できます
 - [docs/compatibility.md](docs/compatibility.md): 1.x で互換性を保つものと、非推奨のもの
 - [docs/security.md](docs/security.md): カスタムアクションとネイティブアクションのセキュリティモデル、署名、SBOM。脆弱性の報告は [SECURITY.md](SECURITY.md)
 - [docs/architecture.md](docs/architecture.md): Kompou の内部のしくみと、設計上の判断
-- [docs/build.md](docs/build.md): ビルド環境と利用環境、プリセット、リリースファイル
+- [docs/build.md](docs/build.md): ビルド環境と利用環境、プリセット、リリースファイル、テストとクロステスト
 - [docs/platforms.md](docs/platforms.md): macOS と Linux の Kompou と、Windows との違い
 - [docs/llms.txt](docs/llms.txt): AI エージェントやツール向けの簡潔な要約
 - [docs/samples/](docs/samples/): ビルドできる短いサンプル

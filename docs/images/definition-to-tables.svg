@@ -134,7 +134,7 @@
   <text x="352" y="559.5" fill="#6b3a0c">CustomAction</text>
   <rect x="442" y="543" width="139" height="24" rx="5" fill="#fdf0e2" stroke="#c8701e"/>
   <text x="452" y="559.5" fill="#6b3a0c">Binary (host + scripts)</text>
-  <rect x="587" y="543" width="81" height="24" rx="5" fill="#fdf0e2" stroke="#c8701e"/>
+  <rect x="587" y="543" width="92" height="24" rx="5" fill="#fdf0e2" stroke="#c8701e"/>
   <text x="597" y="559.5" fill="#6b3a0c">KompouScript</text>
   <rect x="20" y="571" width="960" height="31" rx="6" fill="#f7f9fb"/>
   <rect x="30" y="574" width="85" height="24" rx="12" fill="#e7f0fa" stroke="#2f6fb3"/>
@@ -144,7 +144,7 @@
   <text x="352" y="590.5" fill="#6b3a0c">InstallExecuteSequence</text>
   <rect x="496" y="574" width="117" height="24" rx="5" fill="#fdf0e2" stroke="#c8701e"/>
   <text x="506" y="590.5" fill="#6b3a0c">InstallUISequence</text>
-  <rect x="619" y="574" width="110" height="24" rx="5" fill="#fdf0e2" stroke="#c8701e"/>
+  <rect x="619" y="574" width="114" height="24" rx="5" fill="#fdf0e2" stroke="#c8701e"/>
   <text x="629" y="590.5" fill="#6b3a0c">Admin…Sequence</text>
   <rect x="30" y="605" width="36" height="24" rx="12" fill="#e7f0fa" stroke="#2f6fb3"/>
   <text x="41" y="621.5" font-size="12.5" font-weight="600" fill="#1f3b5c" font-family="Consolas, 'Cascadia Mono', monospace">ui</text>
@@ -177,10 +177,10 @@
   <text x="352" y="683.5" fill="#6b3a0c">InstallUISequence</text>
   <rect x="465" y="667" width="115" height="24" rx="5" fill="#fdf0e2" stroke="#c8701e"/>
   <text x="475" y="683.5" fill="#6b3a0c">AdminUISequence</text>
-  <rect x="586" y="667" width="123" height="24" rx="5" fill="#fdf0e2" stroke="#c8701e"/>
+  <rect x="586" y="667" width="131" height="24" rx="5" fill="#fdf0e2" stroke="#c8701e"/>
   <text x="596" y="683.5" fill="#6b3a0c">Property (KompouUI*)</text>
-  <rect x="716" y="667" width="178" height="24" rx="5" fill="#fdf0e2" stroke="#c8701e"/>
-  <text x="726" y="683.5" fill="#6b3a0c">CustomAction (launch, scope)</text>
+  <rect x="723" y="667" width="178" height="24" rx="5" fill="#fdf0e2" stroke="#c8701e"/>
+  <text x="733" y="683.5" fill="#6b3a0c">CustomAction (launch, scope)</text>
   <rect x="20" y="695" width="960" height="31" rx="6" fill="#f7f9fb"/>
   <rect x="30" y="698" width="126" height="24" rx="12" fill="#e7f0fa" stroke="#2f6fb3"/>
   <text x="41" y="714.5" font-size="12.5" font-weight="600" fill="#1f3b5c" font-family="Consolas, 'Cascadia Mono', monospace">product.table()</text>
