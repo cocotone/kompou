@@ -32,26 +32,29 @@
 <text class="th" x="826" y="131">Tests</text>
 <rect x="30" y="144" width="1040" height="48" rx="6" fill="#f7f9fb"/>
 <text class="n" x="36" y="164">GitHub Actions windows-latest (x64)</text>
-<text class="s" x="36" y="180">release.yml makes the zips; test.yml builds and tests</text>
+<text class="s" x="36" y="180">release-windows.yml makes the zips; test.yml tests</text>
 <circle cx="344" cy="167" r="8" fill="#2e7d32"/>
 <text x="344" y="171" text-anchor="middle" font-size="11" font-weight="700" fill="#ffffff">✓</text>
 <text class="s" x="360" y="164">built, embedded</text>
 <text class="s" x="360" y="179">in all three</text>
 <circle cx="474" cy="167" r="8" fill="#2e7d32"/>
 <text x="474" y="171" text-anchor="middle" font-size="11" font-weight="700" fill="#ffffff">✓</text>
-<text class="s" x="490" y="171">release.yml</text>
+<text class="s" x="490" y="164">release-</text>
+<text class="s" x="490" y="179">windows.yml</text>
 <circle cx="592" cy="167" r="8" fill="#2e7d32"/>
 <text x="592" y="171" text-anchor="middle" font-size="11" font-weight="700" fill="#ffffff">✓</text>
-<text class="s" x="608" y="171">release.yml</text>
+<text class="s" x="608" y="164">release-</text>
+<text class="s" x="608" y="179">windows.yml</text>
 <circle cx="710" cy="167" r="8" fill="#2e7d32"/>
 <text x="710" y="171" text-anchor="middle" font-size="11" font-weight="700" fill="#ffffff">✓</text>
-<text class="s" x="726" y="171">release.yml</text>
+<text class="s" x="726" y="164">release-</text>
+<text class="s" x="726" y="179">windows.yml</text>
 <circle cx="834" cy="167" r="8" fill="#2e7d32"/>
 <text x="834" y="171" text-anchor="middle" font-size="11" font-weight="700" fill="#ffffff">✓</text>
 <text class="s" x="850" y="171">x64 native, x86 under WOW64</text>
 <rect x="30" y="196" width="1040" height="48" rx="6" fill="#ffffff"/>
 <text class="n" x="36" y="216">GitHub Actions windows-11-arm (Arm64)</text>
-<text class="s" x="36" y="232">windows-arm64 of release.yml and test.yml</text>
+<text class="s" x="36" y="232">windows-arm64 of release-windows.yml and test.yml</text>
 <text class="s" x="336" y="223"></text>
 <text class="s" x="466" y="223"></text>
 <text class="s" x="584" y="223"></text>

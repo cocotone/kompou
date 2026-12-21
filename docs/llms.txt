@@ -152,7 +152,7 @@ Key facts for writing definitions:
 - [Compatibility](compatibility.md): what stays compatible in 1.x, deprecated names
 - [Security](security.md): custom actions and native actions as LocalSystem, signing, pinned dependencies, SBOM
 - [Architecture](architecture.md): pipeline and design decisions
-- [Building](build.md): build and user environments, presets, release files (win-x64, win-x86, win-arm64 zips)
+- [Building](build.md): build and user environments, presets, release files (win-x64, win-x86, win-arm64 zips), test levels (minimum, full), the test workflow and the cross test
 - [Releasing](releasing.md): the release workflows (release.yml, release-windows/macos/linux.yml) and their signing secrets
 - [macOS packages](macos.md): `kompou build --target pkg|dmg` and `target()`; `macos.pkg` (identifier, version, hostArchitectures, minimumSystemVersion, welcome/readme/license/conclusion, background, preinstall/postinstall, installLocations, previousFeatures: { OldId: ["NewId"], RemovedId: [] }, uninstaller: false | { script }) and `macos.dmg`; Mac... folders (MacApplicationsFolder, MacVST3Folder, ...); Windows-only declarations are errors (KOMPOU1705); --target pkg writes a product archive, --target dmg a disk image (UDZO, HFSX volume) with the .pkg, its uninstaller, a picture and the Finder window (.DS_Store); --signing signs code, .pkg and .dmg and notarizes (signing.md); SOURCE_DATE_EPOCH for reproducible bytes; KOMPOU4100-4199
 - [Upgrades of a .pkg](macos-upgrades.md): the package keeps the installed features, removes cleared ones and those of previousFeatures, refuses downgrades; no rollback when postinstall fails; user data is not converted; compared with .msi and .deb
