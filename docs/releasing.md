@@ -31,7 +31,7 @@ and the install scripts read from it.
 | [test.yml](../.github/workflows/test.yml) | any branch, the level `minimum` or `full` | builds and tests kompou on Windows, macOS and Linux, and runs the cross test: the packages each OS writes are read, validated and installed on the others ([build.md](build.md#tests)) | none |
 | [macos-pkg.yml](../.github/workflows/macos-pkg.yml) | any branch (test.yml calls it at the level `full`) | checks the `.pkg` and `.dmg` files with readers that are not kompou's and with Apple's installer ([macos.md](macos.md#how-the-packages-are-checked)) | Developer ID, only when started on its own |
 | [release.yml](../.github/workflows/release.yml) | main, the version and the tests | the release of every OS in one run: calls the three workflows below at the same time, and builds the custom action hosts once for macOS and Linux | (in the three) |
-| [release-windows.yml](../.github/workflows/release-windows.yml) | main, the version and the tests (or release.yml) | the Windows zips and `SHA256SUMS.txt`, signed and checked, to the release of the tag `v<version>` | Authenticode |
+| [release-windows.yml](../.github/workflows/release-windows.yml) | main, the version and the tests (or release.yml) | the Windows zips and `SHA256SUMS-windows.txt`, signed and checked, to the release of the tag `v<version>` | Authenticode |
 | [release-macos.yml](../.github/workflows/release-macos.yml) | the same | the `.dmg` and `SHA256SUMS-macos.txt` | Developer ID and notarization |
 | [release-linux.yml](../.github/workflows/release-linux.yml) | the same | the `.tar.gz` and `.deb` packages, `SHA256SUMS-linux.txt` | GPG (`.asc`) |
 | [cahosts.yml](../.github/workflows/cahosts.yml) | (called by test.yml, release.yml, release-macos.yml and release-linux.yml) | builds the three custom action hosts that the macOS and Linux builds embed, and checks the tables of `porting/common/data` against Windows (the font widths, tens of minutes, only with the input `font-tables`) | |
@@ -51,7 +51,8 @@ The release workflows:
   commit even after main has moved. Otherwise the commit of main that the run started on is built.
   Either way the commit's `CMakeLists.txt` must say `project(kompou VERSION <version>)`. Commits from
   before these workflows (without `scripts/workflow-*`, `.github/actions/wait-artifact` or
-  `tests/smoke/arm64-zip.ps1`) cannot be released with them.
+  `tests/smoke/arm64-zip.ps1`, or whose `tools/package-release.ps1` still writes `SHA256SUMS.txt`)
+  cannot be released with them.
 - **The tests.** The input `tests` is `smoke` by default: the builds run no ctest, and the run
   requires a successful run of test.yml at the level `full` on the same commit. release-macos.yml
   requires **Test (full)** with the macOS jobs; release-windows.yml and release-linux.yml also accept
@@ -69,13 +70,14 @@ The release workflows:
   once its other jobs have passed, replacing files of the same name. When the tag has no release, it
   creates a draft release with generated notes on the commit (release.yml creates it before the three
   start). The draft is published, which creates the tag, when the three checksum files
-  (`SHA256SUMS.txt`, `SHA256SUMS-macos.txt`, `SHA256SUMS-linux.txt`) are on it: whichever OS uploads
+  (`SHA256SUMS-windows.txt`, `SHA256SUMS-macos.txt`, `SHA256SUMS-linux.txt`) are on it: whichever OS uploads
   last publishes it. The input `incomplete` of a per-OS workflow publishes the draft at once, without
   the files of the other OSes. Without `publish`, the files are only artifacts of the run
   (`release-windows`, `release-macos`, `release-linux`).
 - **The install scripts read these files.** [install.sh](../install.sh) and [install.ps1](../install.ps1)
   ([install.md](install.md)) install the release that `releases/latest` leads to, and expect its files
-  under these names: `kompou-<version>-win-<cpu>.zip` with `SHA256SUMS.txt`,
+  under these names: `kompou-<version>-win-<cpu>.zip` with `SHA256SUMS-windows.txt` (install.ps1
+  falls back to `SHA256SUMS.txt`, the name in 1.3.0 and earlier),
   `kompou-<version>-macos-universal.dmg` with `SHA256SUMS-macos.txt` (install.sh falls back to the
   `.zip` of releases before the disk image), and
   `kompou-<version>-linux-<cpu>.tar.gz` with `SHA256SUMS-linux.txt`. Renaming them breaks the

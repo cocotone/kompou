@@ -6,8 +6,8 @@
 //
 // <out>/kompou-<version>-<os>-<arch>.dmg (macOS) or .tar.gz (Linux), and <out>/SHA256SUMS-<os>.txt (every package of
 // the version and the OS in <out>: the name the release workflows publish it under, next to the Windows
-// SHA256SUMS.txt). <arch> is x64, arm64 or universal (macOS: arm64 and x86_64 in one binary). The released packages
-// use the rust backend; a gnome build is named -gnome after <arch>. A Linux build with kompou-gui (the
+// SHA256SUMS-windows.txt). <arch> is x64, arm64 or universal (macOS: arm64 and x86_64 in one binary). The released
+// packages use the rust backend; a gnome build is named -gnome after <arch>. A Linux build with kompou-gui (the
 // glibc build of the rust entry; the static musl one has none) is named -gui after <arch>.
 // The package:
 //   bin/kompou, bin/esbuild           `cmake --install` (Linux: --strip); esbuild of the root's package-lock.json for

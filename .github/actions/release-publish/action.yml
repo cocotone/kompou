@@ -3,7 +3,7 @@ description: >
   The publish job of release-windows.yml, release-macos.yml and release-linux.yml: uploads the files of one OS to the
   GitHub release v<version>, replacing files of the same name. When there is no release yet, it is created as a draft
   (with generated notes, on the commit that was built). A draft is published when the checksums of all three OSes are
-  on it (SHA256SUMS.txt, SHA256SUMS-macos.txt, SHA256SUMS-linux.txt), so the install scripts never meet a release
+  on it (SHA256SUMS-windows.txt, SHA256SUMS-macos.txt, SHA256SUMS-linux.txt), so the install scripts never meet a release
   without the package of their system; with incomplete, at once. Publishing a draft creates its tag. The job needs
   contents: write.
 
@@ -50,7 +50,7 @@ runs:
         draft=$(gh release view "$tag" --repo "$REPO" --json isDraft --jq .isDraft)
         assets=$(gh release view "$tag" --repo "$REPO" --json assets --jq '.assets[].name')
         missing=()
-        for f in SHA256SUMS.txt SHA256SUMS-macos.txt SHA256SUMS-linux.txt; do
+        for f in SHA256SUMS-windows.txt SHA256SUMS-macos.txt SHA256SUMS-linux.txt; do
           grep -qxF "$f" <<< "$assets" || missing+=("$f")
         done
         if [ "$draft" != true ]; then

@@ -3,7 +3,7 @@
 #   <Out>\kompou-<version>-win-<arch>.zip  one per -Arch (x64, x86, arm64): kompou.exe, kompou-gui.exe,
 #                                         esbuild.exe, msi.d.ts, LICENSE, README.md, docs\, examples\,
 #                                         practices\, extras\, licenses\, sbom.spdx.json (tools\make-sbom.mjs)
-#   <Out>\SHA256SUMS.txt                  every zip (LF line ends, for shasum -c and sha256sum -c)
+#   <Out>\SHA256SUMS-windows.txt          every zip (LF line ends, for shasum -c and sha256sum -c)
 #
 #   powershell -File tools\package-release.ps1 [-Version x.y.z] [-Arch x64,x86,arm64] [-BuildDir build] [-Out dist]
 #                                              [-SignedDir <dir>]
@@ -82,8 +82,9 @@ function EsbuildVersion([string] $exe) {
 $esbuildLicense = "node_modules\esbuild\LICENSE.md"
 
 New-Item -ItemType Directory -Force $Out | Out-Null
-$old = @(Join-Path $Out "SHA256SUMS.txt")
-# Every architecture's zip, including ones this run does not make, so SHA256SUMS.txt never lists a
+# SHA256SUMS.txt is the name of 1.3.0 and earlier, which an earlier run may have left here.
+$old = @((Join-Path $Out "SHA256SUMS-windows.txt"), (Join-Path $Out "SHA256SUMS.txt"))
+# Every architecture's zip, including ones this run does not make, so SHA256SUMS-windows.txt never lists a
 # zip from an earlier run.
 $old += Get-ChildItem $Out -Filter "kompou-$Version-win-*" | ForEach-Object { $_.FullName }
 foreach ($p in $old) { if (Test-Path $p) { Remove-Item -Recurse -Force $p } }
@@ -159,9 +160,9 @@ Push-Location $Out
 try {
   $lines = $zipNames | ForEach-Object { "$((Get-FileHash $_ -Algorithm SHA256).Hash.ToLower())  $_" }
   # The full path: .NET does not follow Push-Location.
-  [System.IO.File]::WriteAllText((Join-Path (Get-Location).ProviderPath "SHA256SUMS.txt"),
+  [System.IO.File]::WriteAllText((Join-Path (Get-Location).ProviderPath "SHA256SUMS-windows.txt"),
     ($lines -join "`n") + "`n", [System.Text.Encoding]::ASCII)
-  Get-Content SHA256SUMS.txt
+  Get-Content SHA256SUMS-windows.txt
 } finally {
   Pop-Location
 }

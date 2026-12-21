@@ -200,7 +200,7 @@ jobs:
           name: windows-release
           path: |
             .out/test/release/*.zip
-            .out/test/release/SHA256SUMS.txt
+            .out/test/release/SHA256SUMS-windows.txt
           if-no-files-found: error
           include-hidden-files: true
 

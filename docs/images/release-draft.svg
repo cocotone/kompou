@@ -55,8 +55,8 @@
   <rect class="wi" x="356" y="146" width="408" height="40" rx="8"/>
   <text class="bb" x="368" y="163">release-windows.yml</text>
   <text class="s" x="368" y="178">kompou-&lt;version&gt;-win-x64.zip, -x86, -arm64</text>
-  <rect class="wh" x="653.8" y="157" width="102.2" height="18" rx="4"/>
-  <text class="cs" x="660.8" y="169.5">SHA256SUMS.txt</text>
+  <rect class="wh" x="603.4" y="157" width="152.6" height="18" rx="4"/>
+  <text class="cs" x="610.4" y="169.5">SHA256SUMS-windows.txt</text>
   <rect class="ma" x="356" y="192" width="408" height="40" rx="8"/>
   <text class="bb" x="368" y="209">release-macos.yml</text>
   <text class="s" x="368" y="224">kompou-&lt;version&gt;-macos-universal.dmg</text>

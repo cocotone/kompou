@@ -68,7 +68,7 @@ in this order:
 | 4 | `x86-all-hosts` / `x86-all-hosts-release` | `build\x86` | x86 `kompou.exe`, `kompou-gui.exe`, tests | x64 host (3), ARM64 host (2) |
 | 5 | `arm64-all-hosts` / `arm64-all-hosts-release` | `build\arm64` | ARM64 `kompou.exe`, `kompou-gui.exe`, tests | x64 host (3), x86 host (1) |
 | 6 | test presets `x64-all-hosts-release`, `x86-all-hosts-release`, `arm64-all-hosts-release` | | the same tests against each `kompou.exe` that this PC can run | |
-| 7 | [tools/package-release.ps1](../tools/package-release.ps1) `-Arch x64,x86,arm64` | | the zips and `SHA256SUMS.txt` | |
+| 7 | [tools/package-release.ps1](../tools/package-release.ps1) `-Arch x64,x86,arm64` | | the zips and `SHA256SUMS-windows.txt` | |
 
 - Steps 3 to 5 need each other's host DLLs, so steps 1 and 2 build the x86 and ARM64 hosts alone
   first. Steps 4 and 5 configure the trees of steps 1 and 2 again, with the other hosts added.
@@ -237,7 +237,7 @@ The Windows files are below; the macOS and Linux files are in [macOS and Linux](
 | `kompou-<version>-win-x64.zip` | the x64 `kompou.exe` and `kompou-gui.exe`, x64 `esbuild.exe`, `msi.d.ts`, docs, examples, `extras\` ([extras/README.md](../extras/README.md): the Windows Sandbox E2E test, the VC++ runtime tools with their demo programs `vcrt-demo-md.exe`, `-mt` and `-omp`), licenses, and `sbom.spdx.json` (SPDX 2.3: the third-party code inside, with versions, licenses and checksums) |
 | `kompou-<version>-win-x86.zip` | the same, with the x86 `kompou.exe`, `kompou-gui.exe` and `esbuild.exe` |
 | `kompou-<version>-win-arm64.zip` | the same, with the ARM64 `kompou.exe`, `kompou-gui.exe` and `esbuild.exe` |
-| `SHA256SUMS.txt` | SHA-256 of the zips |
+| `SHA256SUMS-windows.txt` | SHA-256 of the zips (`SHA256SUMS.txt` in 1.3.0 and earlier) |
 
 Kompou is not published as an npm package: the zips cover the same use without Node.js. A project
 that uses Node.js gets esbuild and `npm run typecheck` from the `package.json` that `kompou init`
@@ -339,12 +339,12 @@ scripts that run on your machine write the same files under `.out/` as the jobs 
 
 | Runner | Steps | Output |
 | ------ | ----- | ------ |
-| [.github/workflows/test.yml](../.github/workflows/test.yml), level `minimum` or `full` ([The test workflow](#the-test-workflow)) | `minimum`: 3, 6 (`ctest -L minimum`) and the install round trips; `full`: 1–7, the ARM64 checks, the install round trips, the [lifecycle tests](#lifecycle-tests) and dialog screenshots; at both levels the macOS and Linux builds and the [cross test](#the-cross-test) | artifacts: the producers of the cross test, the matrix; at `full` also the three zips with `SHA256SUMS.txt` (`windows-release`, not published) |
+| [.github/workflows/test.yml](../.github/workflows/test.yml), level `minimum` or `full` ([The test workflow](#the-test-workflow)) | `minimum`: 3, 6 (`ctest -L minimum`) and the install round trips; `full`: 1–7, the ARM64 checks, the install round trips, the [lifecycle tests](#lifecycle-tests) and dialog screenshots; at both levels the macOS and Linux builds and the [cross test](#the-cross-test) | artifacts: the producers of the cross test, the matrix; at `full` also the three zips with `SHA256SUMS-windows.txt` (`windows-release`, not published) |
 | [scripts/test.sh](../scripts/test.sh), [scripts\test.bat](../scripts/test.bat) | the same jobs on this machine ([Running the tests on your machine](#running-the-tests-on-your-machine)) | `.out/cross/`, `.out/test/` |
 | [scripts/build-release.bat](../scripts/build-release.bat) `[--skip-tests] [--minimum-tests]` | 1–7, as far as the PC allows (see [Build environments](#build-environments)) | `.out\release\` |
 | [scripts/workflow-windows.bat](../scripts/workflow-windows.bat), `workflow-macos.sh`, `workflow-linux.sh` | the same builds, signed with your own certificate ([Local signed releases](#local-signed-releases)) | `.out\release\`, `.out/porting/` |
 | `scripts/build-cli.bat`, `scripts/build-gui.bat` | the `x64` preset only | `.out\cli\x64\`, `.out\gui\x64\` (only the x64 host is embedded) |
-| [.github/workflows/release.yml](../.github/workflows/release.yml), from main, with the version, which calls release-windows.yml, release-macos.yml and release-linux.yml (each can also be started on its own) | 1–7 with `scripts\workflow-windows.bat`, signed, and the ARM64 checks; the [macOS and Linux](#macos-and-linux) packages, signed (Developer ID and notarization; GPG) ([releasing.md](releasing.md)) | the zips with `SHA256SUMS.txt`, the `.dmg` with `SHA256SUMS-macos.txt`, the Linux packages with `SHA256SUMS-linux.txt`, in the release of the tag `v<version>` |
+| [.github/workflows/release.yml](../.github/workflows/release.yml), from main, with the version, which calls release-windows.yml, release-macos.yml and release-linux.yml (each can also be started on its own) | 1–7 with `scripts\workflow-windows.bat`, signed, and the ARM64 checks; the [macOS and Linux](#macos-and-linux) packages, signed (Developer ID and notarization; GPG) ([releasing.md](releasing.md)) | the zips with `SHA256SUMS-windows.txt`, the `.dmg` with `SHA256SUMS-macos.txt`, the Linux packages with `SHA256SUMS-linux.txt`, in the release of the tag `v<version>` |
 
 The version given to the release workflows must match `project(VERSION)` in `CMakeLists.txt` of the
 commit they build. When the tag `v<version>` exists, they build the tag's commit again. Otherwise they
@@ -410,7 +410,7 @@ with your own certificate, there is one script per OS:
 
 | Script | Steps | Output |
 | ------ | ----- | ------ |
-| [scripts/workflow-windows.bat](../scripts/workflow-windows.bat) | `build` ([build-release.bat](../scripts/build-release.bat) `--no-package`), `sign` (signtool on copies of `kompou.exe` and `kompou-gui.exe` in `.out\workflow\signed\<arch>\`; the build tree keeps the unsigned ones), `package` ([package-release.ps1](../tools/package-release.ps1) `-SignedDir`), `verify` (the signatures inside each zip, `SHA256SUMS.txt`) | `.out\release\` |
+| [scripts/workflow-windows.bat](../scripts/workflow-windows.bat) | `build` ([build-release.bat](../scripts/build-release.bat) `--no-package`), `sign` (signtool on copies of `kompou.exe` and `kompou-gui.exe` in `.out\workflow\signed\<arch>\`; the build tree keeps the unsigned ones), `package` ([package-release.ps1](../tools/package-release.ps1) `-SignedDir`), `verify` (the signatures inside each zip, `SHA256SUMS-windows.txt`) | `.out\release\` |
 | [scripts/workflow-macos.sh](../scripts/workflow-macos.sh) | `build` (`porting/build.sh macos-universal`), `package` (package.mjs: Developer ID signature, notarization, stapled ticket, then the same for the `.dmg`), `verify` (codesign, stapler, spctl) | `.out/porting/` |
 | [scripts/workflow-linux.sh](../scripts/workflow-linux.sh) | `build` (`porting/build.sh linux-rust`), `package` (the `-gui` tar.gz and the `.deb`), `sign` (GPG: `<file>.asc` for `SHA256SUMS-linux.txt` and each package), `verify` | `.out/porting/` |
 

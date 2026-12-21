@@ -16,7 +16,8 @@
 # What it does:
 #   1. picks the zip of the GitHub release for the CPU: kompou-<version>-win-<x64|x86|arm64>.zip (kompou.exe,
 #      kompou-gui.exe, esbuild.exe, docs, examples, extras)
-#   2. checks its SHA-256 against SHA256SUMS.txt of the same release, and shows who signed kompou.exe
+#   2. checks its SHA-256 against SHA256SUMS-windows.txt of the same release (SHA256SUMS.txt in 1.3.0 and earlier
+#      releases), and shows who signed kompou.exe
 #   3. unpacks it into the folder, replacing an earlier installation made by this script (a folder that exists and
 #      was not made by it is left alone: the script stops)
 #   4. adds the folder to PATH: in GitHub Actions through $env:GITHUB_PATH, elsewhere in the user PATH (the
@@ -97,7 +98,7 @@ function Install-Kompou {
     }
   }
   $file = "kompou-$version-win-$arch.zip"
-  $sums = "SHA256SUMS.txt"
+  $sums = "SHA256SUMS-windows.txt"
   $base = "$releases/download/v$version"
 
   $tmp = Join-Path ([System.IO.Path]::GetTempPath()) ("kompou-install-" + [guid]::NewGuid().ToString("N"))
@@ -109,7 +110,13 @@ function Install-Kompou {
     try { Invoke-WebRequest "$base/$file" -OutFile (Join-Path $tmp $file) -UseBasicParsing }
     catch { Fail "cannot download $base/$file (is there a $arch zip in release v$version?): $($_.Exception.Message)" }
     try { Invoke-WebRequest "$base/$sums" -OutFile (Join-Path $tmp $sums) -UseBasicParsing }
-    catch { Fail "cannot download $base/$sums`: $($_.Exception.Message)" }
+    catch {
+      # Releases 1.3.0 and earlier name the file SHA256SUMS.txt.
+      $first = $_.Exception.Message
+      $sums = "SHA256SUMS.txt"
+      try { Invoke-WebRequest "$base/$sums" -OutFile (Join-Path $tmp $sums) -UseBasicParsing }
+      catch { Fail "cannot download $base/SHA256SUMS-windows.txt ($first) or $base/$sums`: $($_.Exception.Message)" }
+    }
     $expected = $null
     foreach ($line in Get-Content (Join-Path $tmp $sums)) {
       $parts = $line.Trim() -split "\s+", 2

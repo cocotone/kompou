@@ -101,7 +101,7 @@
   <rect class="err" x="722.9" y="379" width="99.1" height="18" rx="9"/>
   <text class="tag" x="729.9" y="391.5" fill="#b3261e">signing-windows</text>
   <text class="n" x="560" y="394">release-windows.yml</text>
-  <text class="s" x="560" y="412">the zips, SHA256SUMS.txt</text>
+  <text class="s" x="560" y="412">the zips, SHA256SUMS-windows.txt</text>
   <rect class="ma" x="548" y="432" width="282" height="51" rx="10"/>
   <rect class="err" x="733.75" y="438" width="88.25" height="18" rx="9"/>
   <text class="tag" x="740.75" y="450.5" fill="#b3261e">signing-macos</text>

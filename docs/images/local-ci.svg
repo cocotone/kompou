@@ -118,8 +118,8 @@
   <text class="cs" x="335" y="418.5">.out\release\</text>
   <rect class="wh" x="429.9" y="406" width="140" height="18" rx="4"/>
   <text class="cs" x="436.9" y="418.5">kompou-&lt;v&gt;-win-*.zip</text>
-  <rect class="wh" x="575.9" y="406" width="102.2" height="18" rx="4"/>
-  <text class="cs" x="582.9" y="418.5">SHA256SUMS.txt</text>
+  <rect class="wh" x="575.9" y="406" width="152.6" height="18" rx="4"/>
+  <text class="cs" x="582.9" y="418.5">SHA256SUMS-windows.txt</text>
   <rect class="ar" x="806" y="398" width="264" height="34" rx="8"/>
   <text class="c" x="818" y="413">windows-release</text>
   <text class="s" x="818" y="427">test.yml, level full</text>
@@ -183,7 +183,7 @@
   <path class="d" d="M806 575 L784 575" marker-end="url(#ad)"/>
   <path class="l" d="M318 575 L300 575"/>
   <text class="s" x="30" y="612">release-linux.yml runs package.mjs and gpg itself, as workflow-linux.sh does; its static tar.gz comes from porting/linux/common/build-static.sh in Docker.</text>
-  <text class="s" x="30" y="628">The checksum files carry the OS in their name, here as in the release: SHA256SUMS.txt (Windows), SHA256SUMS-macos.txt, SHA256SUMS-linux.txt.</text>
+  <text class="s" x="30" y="628">The checksum files carry the OS in their name, here as in the release: SHA256SUMS-windows.txt, SHA256SUMS-macos.txt, SHA256SUMS-linux.txt.</text>
   <path class="l" d="M30 654 L64 654" marker-end="url(#a)"/>
   <text class="s" x="72" y="658">runs and writes</text>
   <path class="d" d="M172.85 654 L206.85 654" marker-end="url(#ad)"/>

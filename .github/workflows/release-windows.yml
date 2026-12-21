@@ -1,14 +1,15 @@
 name: Release (Windows)
 run-name: Release (Windows) v${{ inputs.version }} (tests ${{ inputs.tests }})
 
-# The Windows zips of a release: kompou-<version>-win-x64.zip, -win-x86.zip, -win-arm64.zip and SHA256SUMS.txt. Started
-# by hand from main (Actions tab -> Release (Windows) -> Run workflow, or `gh workflow run release-windows.yml --ref main
-# -f version=1.3.0`), or called by release.yml with the other two OSes.
+# The Windows zips of a release: kompou-<version>-win-x64.zip, -win-x86.zip, -win-arm64.zip and
+# SHA256SUMS-windows.txt (SHA256SUMS.txt in 1.3.0 and earlier). Started by hand from main (Actions tab -> Release
+# (Windows) -> Run workflow, or `gh workflow run release-windows.yml --ref main -f version=1.3.0`), or called by
+# release.yml with the other two OSes.
 #   prepare        the version, the commit, and with tests smoke a passed Test (full) (with or without the macOS jobs)
 #   windows        scripts\workflow-windows.bat (docs/build.md#local-signed-releases): x64, x86 and ARM64 with all CA
 #                  hosts, signed (see below), the zips, the signatures checked inside them
 #   windows-arm64  the ARM64 zip on Arm64 Windows (tests/smoke/arm64-zip.ps1)
-#   publish        the zips and SHA256SUMS.txt to the release
+#   publish        the zips and SHA256SUMS-windows.txt to the release
 # The first job (.github/actions/release-prepare) checks that the run started from main and finds the commit: the tag
 # v<version>'s when it exists, else the target of the draft release v<version> (an earlier run made it), else the commit
 # of main the run started on; its CMakeLists.txt must name the version. Tests (input tests): smoke (default) runs no
@@ -235,7 +236,7 @@ jobs:
           name: release-windows
           path: |
             .out/release/kompou-${{ needs.prepare.outputs.version }}-win-*.zip
-            .out/release/SHA256SUMS.txt
+            .out/release/SHA256SUMS-windows.txt
           if-no-files-found: error
 
       # docs/samples/09-*, 17-* and some docs/cookbook recipes install real programs; windows-arm64 builds them with these.

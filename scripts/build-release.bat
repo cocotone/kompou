@@ -3,7 +3,7 @@ rem Builds the release files the same way as .github/workflows/release-windows.y
 rem   kompou-<version>-win-x64.zip    kompou.exe, kompou-gui.exe, esbuild.exe, msi.d.ts, docs, examples, licenses
 rem   kompou-<version>-win-x86.zip    the same files, with the 32-bit kompou.exe, kompou-gui.exe, esbuild.exe
 rem   kompou-<version>-win-arm64.zip  the same files, with the ARM64 kompou.exe, kompou-gui.exe, esbuild.exe
-rem   SHA256SUMS.txt
+rem   SHA256SUMS-windows.txt
 rem <version> is project(VERSION) in CMakeLists.txt. docs\build.md shows how the steps and files fit.
 rem
 rem   scripts\build-release.bat [--skip-tests] [--minimum-tests] [--install-tests] [--no-package]

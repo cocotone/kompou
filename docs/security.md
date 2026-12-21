@@ -115,7 +115,7 @@ What Kompou does and does not do with signing credentials:
 
 `kompou.exe` and `kompou-gui.exe` in the release zips are Authenticode-signed when release-windows.yml has the
 project's certificate, and unsigned otherwise (the zips of test.yml are never signed, and never published). Check a download against
-`SHA256SUMS.txt` of the release, and `sbom.spdx.json` in the zip for what the binaries contain.
+`SHA256SUMS-windows.txt` of the release, and `sbom.spdx.json` in the zip for what the binaries contain.
 
 The macOS package is signed with a Developer ID and notarized when release-macos.yml has the signing secrets,
 and signed ad hoc otherwise. The Linux packages are not signed themselves; `SHA256SUMS-linux.txt` and each package have

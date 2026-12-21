@@ -118,10 +118,11 @@
   <text class="s" x="754" y="540">Debian 12 and 13</text>
   <rect class="x" x="24" y="556" width="1052" height="61" rx="6" fill="#e3f4ee"/>
   <rect class="x" x="24" y="556" width="5" height="61" rx="2" fill="#2e8b6e"/>
-  <text class="c" x="36" y="575">SHA256SUMS.txt</text>
+  <text class="c" x="36" y="575">SHA256SUMS-windows.txt</text>
   <text class="s" x="36" y="590">-macos.txt, -linux.txt</text>
-  <text class="s" x="306" y="575">install.sh, install.ps1 and the</text>
-  <text class="s" x="306" y="590">check for updates of kompou-gui</text>
+  <text class="s" x="306" y="575">read by install.sh and install.ps1;</text>
+  <text class="s" x="306" y="590">the Windows one is SHA256SUMS.txt</text>
+  <text class="s" x="306" y="605">in 1.3.0 and earlier</text>
   <text class="s" x="550" y="575"></text>
   <text class="s" x="754" y="575">SHA256SUMS-linux.txt and each Linux</text>
   <text class="s" x="754" y="590">package: a .asc GPG signature when</text>

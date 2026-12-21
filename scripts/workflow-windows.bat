@@ -5,7 +5,7 @@ rem   build    scripts\build-release.bat --no-package (type checks, CA hosts, ko
 rem            for x64, x86 and ARM64 as far as this PC can, tests)
 rem   sign     signtool on copies of kompou.exe and kompou-gui.exe (.out\workflow\signed\<arch>\)
 rem   package  tools\package-release.ps1 with the signed copies: .out\release\
-rem   verify   the signatures inside each zip, and SHA256SUMS.txt
+rem   verify   the signatures inside each zip, and SHA256SUMS-windows.txt
 rem
 rem   scripts\workflow-windows.bat [--doctor] [--only <steps>] [--skip <steps>] [--no-sign]
 rem                                [--tests full|minimum|none] [--install-tests] [--settings <file>]

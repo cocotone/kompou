@@ -344,7 +344,7 @@ published, and the `v<version>` tag created, when the files of all three are on 
 ([docs/releasing.md](docs/releasing.md)).
 `scripts/build-release.bat` makes the same files locally in `.out/release/`: `kompou-<version>-win-x64.zip`,
 `-win-x86.zip` and `-win-arm64.zip` (each with the `esbuild.exe` for its CPU) and
-`SHA256SUMS.txt`. It runs `npm ci` when `node_modules` is missing, the type checks, the builds
+`SHA256SUMS-windows.txt`. It runs `npm ci` when `node_modules` is missing, the type checks, the builds
 above, the tests this PC can run (`--skip-tests` skips them; `--install-tests` adds
 [tests/security/tamper.ps1](tests/security/tamper.ps1), which installs and uninstalls test packages) and
 [tools/package-release.ps1](tools/package-release.ps1), the packaging script that the workflow

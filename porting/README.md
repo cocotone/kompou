@@ -416,7 +416,7 @@ Windows・macOS との違いは次のとおりです。
 
 ```sh
 node porting/common/tools/package.mjs --build build/macos-universal --out dist [--sign <identity>] [--notarize]
-# dist/kompou-<版>-<os>-<arch>.dmg（macOS）か .tar.gz（Linux）と SHA256SUMS.txt
+# dist/kompou-<版>-<os>-<arch>.dmg（macOS）か .tar.gz（Linux）と SHA256SUMS-<os>.txt
 node porting/common/tools/package.mjs --build build/linux-rust --out dist --deb
 # kompou-gui を入れた Linux のビルドから: dist/kompou-<版>-linux-<arch>-gui.tar.gz と kompou_<版>_<amd64|arm64>.deb
 ```
@@ -488,7 +488,7 @@ node porting/common/tools/package.mjs --build build/linux-rust --out dist --deb
     macOS の署名と公証は scripts/workflow-macos.sh が行う（手元と同じスクリプト）。
   - Linux は、linux-sign のジョブが SHA256SUMS-linux.txt を作る。GPG の鍵があれば、それと各パッケージの .asc も作る。
   - macOS は package.mjs が SHA256SUMS-macos.txt を作る（手元の build.sh `--package` でも同じ名前。Linux は
-    SHA256SUMS-linux.txt）。どちらもルートの SHA256SUMS.txt とは別の名前。
+    SHA256SUMS-linux.txt）。Windows の zip の SHA256SUMS-windows.txt と並ぶ名前。
   - その OS のジョブが通ったら、publish のジョブがタグの GitHub リリースに上げる（なければ下書きのリリースを作る）。
     3 つの OS のチェックサムのファイルがそろった時点で下書きを公開し、タグができる（入力 `incomplete` ならすぐに公開）。
     macOS と Linux の publish は、cahosts.yml が表を Windows と比べ終えた印（成果物 `tables-checked`）も待つ。

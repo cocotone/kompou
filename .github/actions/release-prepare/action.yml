@@ -87,6 +87,9 @@ runs:
         for f in scripts/workflow/main.mjs .github/actions/wait-artifact/action.yml tests/smoke/arm64-zip.ps1; do
           git cat-file -e "$sha:$f" 2> /dev/null || { echo "::error::$sha has no $f: it predates these release workflows and cannot be released with them"; exit 1; }
         done
+        # The Windows checksums are SHA256SUMS-windows.txt, which release-windows.yml uploads and publish waits for.
+        git show "$sha:tools/package-release.ps1" | grep -F SHA256SUMS-windows.txt > /dev/null ||
+          { echo "::error::$sha writes SHA256SUMS.txt, not SHA256SUMS-windows.txt: it predates these release workflows and cannot be released with them"; exit 1; }
 
         # tests smoke: the tests ran before, on this commit.
         if [ "$TESTS" = smoke ] && [ "$GATE" != none ]; then

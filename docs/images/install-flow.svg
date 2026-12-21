@@ -58,8 +58,8 @@
   <text class="n" x="44" y="572">5 · Download, into a temporary folder</text>
   <text class="c" x="44" y="594">…/download/v&lt;x.y.z&gt;/&lt;package&gt;</text>
   <text class="c" x="44" y="612">…/download/v&lt;x.y.z&gt;/SHA256SUMS*.txt</text>
-  <text class="s" x="44" y="634">SHA256SUMS.txt, SHA256SUMS-macos.txt</text>
-  <text class="s" x="44" y="650">or SHA256SUMS-linux.txt</text>
+  <text class="s" x="44" y="634">SHA256SUMS-windows.txt, -macos.txt or -linux.txt</text>
+  <text class="s" x="44" y="650">(Windows, 1.3.0 and earlier: SHA256SUMS.txt)</text>
 
   <g class="l" marker-end="url(#a)">
     <path d="M200 180 V198"/>

@@ -205,20 +205,20 @@
   <text class="s" x="200" y="746">release, which makes the tag v&lt;version&gt;. An OS that failed has no files on it yet: run it again, and it builds the draft's commit.</text>
   <rect class="wh" x="200" y="756" width="83.3" height="18" rx="4"/>
   <text class="cs" x="207" y="768.5">*-win-*.zip</text>
-  <rect class="wh" x="289.3" y="756" width="102.2" height="18" rx="4"/>
-  <text class="cs" x="296.3" y="768.5">SHA256SUMS.txt</text>
-  <rect class="wh" x="397.5" y="756" width="146.3" height="18" rx="4"/>
-  <text class="cs" x="404.5" y="768.5">*-macos-universal.dmg</text>
-  <rect class="wh" x="549.8" y="756" width="140" height="18" rx="4"/>
-  <text class="cs" x="556.8" y="768.5">SHA256SUMS-macos.txt</text>
-  <rect class="wh" x="695.8" y="756" width="64.4" height="18" rx="4"/>
-  <text class="cs" x="702.8" y="768.5">*.tar.gz</text>
-  <rect class="wh" x="766.2" y="756" width="45.5" height="18" rx="4"/>
-  <text class="cs" x="773.2" y="768.5">*.deb</text>
-  <rect class="wh" x="817.7" y="756" width="45.5" height="18" rx="4"/>
-  <text class="cs" x="824.7" y="768.5">*.asc</text>
-  <rect class="wh" x="869.2" y="756" width="140" height="18" rx="4"/>
-  <text class="cs" x="876.2" y="768.5">SHA256SUMS-linux.txt</text>
+  <rect class="wh" x="289.3" y="756" width="152.6" height="18" rx="4"/>
+  <text class="cs" x="296.3" y="768.5">SHA256SUMS-windows.txt</text>
+  <rect class="wh" x="447.9" y="756" width="146.3" height="18" rx="4"/>
+  <text class="cs" x="454.9" y="768.5">*-macos-universal.dmg</text>
+  <rect class="wh" x="600.2" y="756" width="140" height="18" rx="4"/>
+  <text class="cs" x="607.2" y="768.5">SHA256SUMS-macos.txt</text>
+  <rect class="wh" x="746.2" y="756" width="64.4" height="18" rx="4"/>
+  <text class="cs" x="753.2" y="768.5">*.tar.gz</text>
+  <rect class="wh" x="816.6" y="756" width="45.5" height="18" rx="4"/>
+  <text class="cs" x="823.6" y="768.5">*.deb</text>
+  <rect class="wh" x="868.1" y="756" width="45.5" height="18" rx="4"/>
+  <text class="cs" x="875.1" y="768.5">*.asc</text>
+  <rect class="wh" x="919.6" y="756" width="140" height="18" rx="4"/>
+  <text class="cs" x="926.6" y="768.5">SHA256SUMS-linux.txt</text>
   <path class="l" d="M30 812 L64 812" marker-end="url(#a)"/>
   <text class="s" x="72" y="816">the next step</text>
   <path class="d" d="M161.1 812 L195.1 812" marker-end="url(#ad)"/>

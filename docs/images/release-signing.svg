@@ -98,7 +98,7 @@
   <text class="k" x="30" y="488">UPLOAD</text>
   <rect class="wi" x="160" y="450" width="290" height="60" rx="10"/>
   <text class="b" x="174" y="474">the signatures inside each zip</text>
-  <text class="b" x="174" y="492">SHA256SUMS.txt</text>
+  <text class="b" x="174" y="492">SHA256SUMS-windows.txt</text>
 
   <rect class="ma" x="470" y="450" width="290" height="60" rx="10"/>
   <text class="b" x="484" y="474">codesign --verify, stapler validate,</text>
