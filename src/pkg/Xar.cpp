@@ -129,7 +129,9 @@ std::string isoTime(int64_t seconds) {
     int64_t d = doy - (153 * mp + 2) / 5 + 1;
     int64_t m = mp < 10 ? mp + 3 : mp - 9;
     if (m <= 2) ++y;
-    char buf[32];
+    // Room for six of the longest long long (20 characters each), so that nothing can be cut off and GCC sees that
+    // too (-Wformat-truncation); a real date needs 20.
+    char buf[128];
     snprintf(buf, sizeof buf, "%04lld-%02lld-%02lldT%02lld:%02lld:%02lld", (long long)y, (long long)m, (long long)d,
              (long long)(rest / 3600), (long long)(rest / 60 % 60), (long long)(rest % 60));
     return buf;
