@@ -46,10 +46,10 @@ The release workflows:
 
 - **They run main's workflow files.** They refuse to run from another branch, so the workflow that
   receives the secrets is the reviewed one.
-- **The commit.** When the tag `v<version>` exists, its commit is built: the release is made again,
-  for example after a signing that failed. Otherwise, when the draft release `v<version>` exists (an
-  earlier run made it), its commit is built, so that every OS of one release is built from the same
-  commit even after main has moved. Otherwise the commit of main that the run started on is built.
+- **The commit.** When the tag `v<version>` exists, its commit is built. Otherwise, when the draft
+  release `v<version>` exists (an earlier run made it), its commit is built, so that every OS of one
+  release is built from the same commit even after main has moved. Otherwise the commit of main that
+  the run started on is built.
   Either way the commit's `CMakeLists.txt` must say `project(kompou VERSION <version>)`. Commits from
   before these workflows (without `scripts/workflow-*`, `.github/actions/wait-artifact` or
   `tests/smoke/arm64-zip.ps1`, or whose `tools/package-release.ps1` still writes `SHA256SUMS.txt`)
@@ -58,7 +58,7 @@ The release workflows:
   requires a successful run of test.yml at the level `full` on the same commit. release-macos.yml
   requires **Test (full)** with the macOS jobs; release-windows.yml and release-linux.yml also accept
   **Test (full, without macOS)** (test.yml with `macos` off), so that Windows and Linux can be
-  released while no macOS runner can be had. A run with `large-packages` off (**Test (full, without
+  uploaded to the draft while no macOS runner can be had. A run with `large-packages` off (**Test (full, without
   large packages)**, without the large package test of macos-pkg.yml) is not accepted. The checks of
   the packages themselves still run: the ARM64 zip on an Arm64 runner, the signatures, the static
   Linux programs outside Alpine, the `.deb` on five systems. `minimum` runs `ctest -L minimum` in each build
@@ -69,13 +69,20 @@ The release workflows:
   their workflow. Called by release.yml, the three ask a few minutes apart; those pending at the same
   time can be approved in one review ([The signing environments](#the-signing-environments)).
 - **Publishing.** With `publish` (the default), each workflow's `publish` job uploads that OS's files
-  once its other jobs have passed, replacing files of the same name. When the tag has no release, it
-  creates a draft release with generated notes on the commit (release.yml creates it before the three
-  start). The draft is published, which creates the tag, when the three checksum files
+  to the draft release once its other jobs have passed, replacing files of the same name. When there is
+  no release, it creates a draft release with generated notes on the commit (release.yml creates it
+  before the three start). The draft is published, which creates the tag, when the three checksum files
   (`SHA256SUMS-windows.txt`, `SHA256SUMS-macos.txt`, `SHA256SUMS-linux.txt`) are on it: whichever OS uploads
-  last publishes it. The input `incomplete` of a per-OS workflow publishes the draft at once, without
-  the files of the other OSes. Without `publish`, the files are only artifacts of the run
+  last publishes it. Each job uploads its checksum file after its other files, so that the draft is not
+  published while files are still being uploaded. Without `publish`, the files are only artifacts of the run
   (`release-windows`, `release-macos`, `release-linux`).
+- **A published release does not change.** A run with `publish` stops in `prepare` when `v<version>`
+  is published already: a fix is a new version. Without `publish` the run goes on, and builds the
+  tag's commit. So that GitHub refuses changes too, turn on **Settings → General → Releases → Enable
+  release immutability**
+  ([immutable releases](https://docs.github.com/en/code-security/concepts/supply-chain-security/immutable-releases)):
+  the files and the tag of the releases published from then on are locked; the title and the notes can
+  still be edited.
 - **The install scripts read these files.** [install.sh](../install.sh) and [install.ps1](../install.ps1)
   ([install.md](install.md)) install the release that `releases/latest` leads to, and expect its files
   under these names: `kompou-<version>-win-<cpu>.zip` with `SHA256SUMS-windows.txt` (install.ps1
@@ -112,9 +119,8 @@ draft's commit, and publishes the release when it has passed.
 
 When no macOS runner can be had for a while: run Test with `macos` off
 (`gh workflow run test.yml --ref main -f level=full -f macos=false`), then release-windows.yml and
-release-linux.yml on their own, and release-macos.yml later. To publish Windows and Linux before macOS,
-give the last of them `-f incomplete=true`; the macOS files are added to the published release when
-release-macos.yml has passed.
+release-linux.yml on their own, and release-macos.yml later. The release stays a draft until
+release-macos.yml has passed: files cannot be added to a published release.
 
 ## The jobs
 
@@ -147,7 +153,10 @@ takes as long as its longest job, not the sum of them.
   with apt on Ubuntu 24.04 (x64, Arm64), Ubuntu 26.04, Debian 12 and Debian 13. **linux-sign** writes
   `SHA256SUMS-linux.txt` and the `.asc` signatures when the four packages are there.
 - **publish** ([.github/actions/release-publish](../.github/actions/release-publish/action.yml))
-  uploads that OS's files, and publishes the draft when the other OSes' are there.
+  uploads that OS's files, and publishes the draft when the other OSes' are there. Before the upload,
+  `actions/attest` makes an [attestation](https://docs.github.com/en/actions/concepts/security/artifact-attestations)
+  of each file: a signed record that this workflow made it, kept by GitHub and in Sigstore's public log.
+  When that fails, nothing is uploaded and the release stays a draft.
 
 The macOS and Linux jobs wait for the custom action hosts with
 [.github/actions/wait-artifact](../.github/actions/wait-artifact/action.yml) rather than `needs:`, so
@@ -430,7 +439,13 @@ $ spctl --assess --type execute --verbose=2 kompou-gui.app        # "source=Nota
 $ xcrun stapler validate kompou-gui.app
 $ gpg --verify SHA256SUMS-linux.txt.asc SHA256SUMS-linux.txt
 $ sha256sum --check --ignore-missing SHA256SUMS-linux.txt
+$ gh attestation verify <file> --repo cocotone/kompou --signer-workflow cocotone/kompou/.github/workflows/release-<os>.yml
 ```
+
+The last one works for every file of the releases after 1.3.2, the checksum files included. `<os>` is
+the OS of the file, also when release.yml made the release: the workflow that signs is the one it
+calls. The attestation names the commit of main that the run started on. That is not the commit that was
+built when the run built a tag's or a draft's commit after main had moved; `prepare` shows that one in its log.
 
 Each workflow checks its own packages the same way before it uploads them (the `verify` step of the
 scripts, and the `gpg --verify` of release-linux.yml).

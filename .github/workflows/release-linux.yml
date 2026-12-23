@@ -23,8 +23,10 @@ run-name: Release (Linux) v${{ inputs.version }} (tests ${{ inputs.tests }})
 # ctest and requires a successful run of test.yml at the level full on that commit; minimum runs ctest -L minimum in
 # each build; full every test. The checks of the packages themselves run in any case.
 # publish (.github/actions/release-publish) uploads the files to the release v<version>, creating it as a draft when
-# there is none. The draft is published when the files of all three OSes are on it (input incomplete: at once), so the
-# install scripts never meet a release without the package of their system. No build cache is used.
+# there is none. The draft is published when the files of all three OSes are on it, so the install scripts never meet a
+# release without the package of their system. A published release does not change: a run that publishes stops in
+# prepare when v<version> is published already. Before the upload, actions/attest signs an attestation of each file: that
+# this workflow made it. No build cache is used.
 #
 # linux-sign waits for an approval: it names the environment signing-linux, which holds the secrets below.
 # signing-linux (optional; docs/releasing.md says how to make them):
@@ -52,10 +54,6 @@ on:
         description: "Upload to the GitHub release (off: only the artifacts)"
         type: boolean
         default: true
-      incomplete:
-        description: "Publish a draft release even when the files of another OS are not on it yet"
-        type: boolean
-        default: false
       allow-unsigned:
         description: "Publish even without the GPG key: no .asc signatures"
         type: boolean
@@ -75,9 +73,6 @@ on:
       publish:
         type: boolean
         default: true
-      incomplete:
-        type: boolean
-        default: false
       allow-unsigned:
         type: boolean
         default: false
@@ -114,6 +109,7 @@ jobs:
         with:
           version: ${{ inputs.version }}
           tests: ${{ inputs.tests }}
+          publish: ${{ inputs.publish }}
           gate: any
 
   cahosts-linux:
@@ -417,8 +413,10 @@ jobs:
     if: inputs.publish
     runs-on: ubuntu-latest
     permissions:
-      contents: write   # the GitHub release
+      contents: write       # the GitHub release
       actions: read
+      id-token: write       # actions/attest: the identity of this workflow, for the signature of the attestation
+      attestations: write
     steps:
       - uses: actions/checkout@v7
         with:
@@ -436,10 +434,15 @@ jobs:
           name: release-linux
           path: dist
 
+      # Before the upload, so that no file is on the release without its attestation: that this workflow made it
+      # (docs/releasing.md#checking-a-release).
+      - uses: actions/attest@v4
+        with:
+          subject-path: dist/*
+
       - uses: ./.github/actions/release-publish
         with:
           version: ${{ needs.prepare.outputs.version }}
           sha: ${{ needs.prepare.outputs.sha }}
           tag-exists: ${{ needs.prepare.outputs.tag-exists }}
           dir: dist
-          incomplete: ${{ inputs.incomplete }}

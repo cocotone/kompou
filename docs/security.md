@@ -123,6 +123,9 @@ a detached GPG signature (`.asc`) when release-linux.yml has the key. Check them
 `SHA256SUMS-linux.txt` of the release ([platforms.md](platforms.md#getting-started),
 [releasing.md](releasing.md#checking-a-release)).
 
+Each file of the releases after 1.3.2 has an attestation that a release workflow of this repository made it
+([install.md](install.md#trust)).
+
 ## License texts in packages
 
 The custom action host is 0BSD, so the packages you ship carry no attribution duty from Kompou.

@@ -131,8 +131,8 @@
   <path class="g" d="M963 284 L963 373" marker-end="url(#ag)"/>
   <rect class="gh" x="30" y="566" width="190" height="83" rx="10"/>
   <text class="n" x="42" y="587">main: one OS again</text>
-  <text class="s" x="42" y="605">version, tests, publish,</text>
-  <text class="s" x="42" y="621">incomplete; macOS and Linux:</text>
+  <text class="s" x="42" y="605">version, tests, publish;</text>
+  <text class="s" x="42" y="621">macOS and Linux:</text>
   <text class="s" x="42" y="637">also font-tables</text>
   <rect class="wh" x="244" y="566" width="268" height="67" rx="10"/>
   <text class="n" x="256" y="587">release-&lt;os&gt;.yml on its own</text>
