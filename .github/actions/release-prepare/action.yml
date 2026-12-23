@@ -4,9 +4,10 @@ description: >
   started from main and that the version is <major>.<minor>.<patch>, and finds the commit to build: the tag v<version>'s
   when it exists; else the target of the draft release v<version> (an earlier run of one of these workflows made it,
   so that all of them build the same commit); else the commit of main the run started on. That commit's CMakeLists.txt
-  must name the version. With gate, also requires a successful run of test.yml at the level full on that commit (tests
-  smoke). Needs the repository checked out (any commit), and contents: write to see a draft release, actions: read for
-  the runs of test.yml.
+  must name the version. A published release does not change: with publish, stops when v<version> is published already.
+  With gate, also requires a successful run of test.yml at the level full on that commit (tests smoke). Needs the
+  repository checked out (any commit), and contents: write to see a draft release, actions: read for the runs of
+  test.yml.
 
 inputs:
   version:
@@ -14,6 +15,9 @@ inputs:
     required: true
   tests:
     description: smoke, minimum or full
+    required: true
+  publish:
+    description: true when the run uploads to the release, false when it only makes artifacts (also of a published version)
     required: true
   gate:
     description: >
@@ -47,6 +51,7 @@ runs:
         REF: ${{ github.ref }}
         INPUT_VERSION: ${{ inputs.version }}
         TESTS: ${{ inputs.tests }}
+        PUBLISH: ${{ inputs.publish }}
         GATE: ${{ inputs.gate }}
       run: |
         # The workflow file that runs is main's; the code it builds is the tag's, the draft's, or main's.
@@ -62,12 +67,17 @@ runs:
 
         # An annotated tag is listed twice: the tag object, and the commit (^{}).
         refs=$(git ls-remote --tags origin "refs/tags/$tag" "refs/tags/$tag^{}")
-        draft=$(gh release view "$tag" --repo "$REPO" --json isDraft,targetCommitish \
-          --jq 'select(.isDraft) | .targetCommitish' 2> /dev/null || true)
+        release=$(gh release view "$tag" --repo "$REPO" --json isDraft,targetCommitish \
+          --jq 'if .isDraft then "draft " + .targetCommitish else "published" end' 2> /dev/null || true)
+        if [ "$PUBLISH" = true ] && [ "$release" = published ]; then
+          echo "::error::the release $tag is published, and a published release does not change: release a new version (docs/releasing.md), or run without publish"
+          exit 1
+        fi
+        case "$release" in "draft "*) draft=${release#draft } ;; *) draft= ;; esac
         if [ -n "$refs" ]; then
           sha=$(awk '$2 ~ /\^\{\}$/ { print $1 }' <<< "$refs")
           [ -n "$sha" ] || sha=$(awk '{ print $1; exit }' <<< "$refs")
-          echo "tag $tag exists: its commit $sha is released again"
+          echo "tag $tag exists: its commit $sha is built"
           tag_exists=true
         elif [ -n "$draft" ]; then
           grep -Eq '^[0-9a-f]{40}$' <<< "$draft" || { echo "::error::the draft release $tag targets '$draft', not a commit: delete the draft, or set its target to a commit"; exit 1; }

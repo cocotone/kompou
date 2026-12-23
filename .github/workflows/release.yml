@@ -14,14 +14,16 @@ run-name: Release v${{ inputs.version }} (tests ${{ inputs.tests }})
 # The draft becomes the published release when the files of all three are on it. When one OS fails (a macOS runner
 # that could not be had, a signing that failed), the other two have still uploaded theirs: run that OS's workflow
 # again on its own with the same version (or re-run the failed jobs of this run: the CA hosts are not built again), and
-# the release is published when it has passed. The three signing environments ask for their approvals when their jobs
-# are reached, a few minutes apart; approvals pending at the same time can be given in one review.
+# the release is published when it has passed. A published release does not change: a run with publish stops in prepare
+# when v<version> is published already, and a fix is a new version. The three signing environments ask for their
+# approvals when their jobs are reached, a few minutes apart; approvals pending at the same time can be given in one
+# review.
 
 on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Version to release, e.g. 1.3.0 (project(VERSION) of CMakeLists.txt; the tag v<version> is made again when it exists)"
+        description: "Version to release, e.g. 1.3.0 (project(VERSION) of CMakeLists.txt; not one that is published already)"
         required: true
         type: string
       tests:
@@ -77,6 +79,7 @@ jobs:
         with:
           version: ${{ inputs.version }}
           tests: ${{ inputs.tests }}
+          publish: ${{ inputs.publish }}
           gate: none
 
       # Made here, before the three start, so that they find one release and build its commit.
@@ -90,7 +93,9 @@ jobs:
           TAG_EXISTS: ${{ steps.prepare.outputs.tag-exists }}
         run: |
           tag="v$VERSION"
-          if gh release view "$tag" --repo "$REPO" --json isDraft --jq 'if .isDraft then "draft" else "published" end' 2> /dev/null; then
+          # Not a published one: release-prepare has stopped then.
+          if gh release view "$tag" --repo "$REPO" > /dev/null 2>&1; then
+            echo "the draft release $tag is there already"
             exit 0
           fi
           if [ "$TAG_EXISTS" = true ]; then where=(--verify-tag); else where=(--target "$SHA"); fi

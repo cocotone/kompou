@@ -1,11 +1,12 @@
 name: Upload to the release
 description: >
   The publish job of release-windows.yml, release-macos.yml and release-linux.yml: uploads the files of one OS to the
-  GitHub release v<version>, replacing files of the same name. When there is no release yet, it is created as a draft
-  (with generated notes, on the commit that was built). A draft is published when the checksums of all three OSes are
+  draft release v<version>, replacing files of the same name. When there is no release yet, it is created as a draft
+  (with generated notes, on the commit that was built). The draft is published when the checksums of all three OSes are
   on it (SHA256SUMS-windows.txt, SHA256SUMS-macos.txt, SHA256SUMS-linux.txt), so the install scripts never meet a release
-  without the package of their system; with incomplete, at once. Publishing a draft creates its tag. The job needs
-  contents: write.
+  without the package of their system. The checksums of an OS go up after its other files, so that the job of another OS
+  cannot publish the draft in between: a published release does not change, and this action refuses to upload to one.
+  Publishing the draft creates its tag. The job needs contents: write.
 
 inputs:
   version:
@@ -18,11 +19,8 @@ inputs:
     description: true when the tag v<version> exists
     required: true
   dir:
-    description: The folder of the files to upload
+    description: The folder of the files to upload, one of them the SHA256SUMS-<os>.txt of the OS
     required: true
-  incomplete:
-    description: Publish a draft even when the files of another OS are not there yet
-    default: "false"
 
 runs:
   using: composite
@@ -36,29 +34,56 @@ runs:
         SHA: ${{ inputs.sha }}
         TAG_EXISTS: ${{ inputs.tag-exists }}
         DIR: ${{ inputs.dir }}
-        INCOMPLETE: ${{ inputs.incomplete }}
       run: |
         tag="v$VERSION"
+        all=(SHA256SUMS-windows.txt SHA256SUMS-macos.txt SHA256SUMS-linux.txt)
+        is_draft() { gh release view "$tag" --repo "$REPO" --json isDraft --jq .isDraft; }
+        assets() { gh release view "$tag" --repo "$REPO" --json assets --jq '.assets[].name'; }
+
         ls -l "$DIR"
-        if ! gh release view "$tag" --repo "$REPO" > /dev/null 2>&1; then
+        sums=()
+        files=()
+        for f in "$DIR"/*; do
+          case " ${all[*]} " in
+            *" ${f##*/} "*) sums+=("$f") ;;
+            *) files+=("$f") ;;
+          esac
+        done
+        [ ${#sums[@]} -eq 1 ] && [ ${#files[@]} -gt 0 ] ||
+          { echo "::error::$DIR has ${#sums[@]} checksum files and ${#files[@]} other files: expected one of ${all[*]}, and the packages"; exit 1; }
+
+        if ! draft=$(is_draft 2> /dev/null); then
           if [ "$TAG_EXISTS" = true ]; then where=(--verify-tag); else where=(--target "$SHA"); fi
           gh release create "$tag" --repo "$REPO" --draft --title "Kompou $VERSION" --generate-notes "${where[@]}"
           echo "created the draft release $tag"
+        elif [ "$draft" != true ]; then
+          echo "::error::the release $tag is published, and a published release does not change: release a new version (docs/releasing.md)"
+          exit 1
         fi
-        gh release upload "$tag" --repo "$REPO" --clobber "$DIR"/*
 
-        draft=$(gh release view "$tag" --repo "$REPO" --json isDraft --jq .isDraft)
-        assets=$(gh release view "$tag" --repo "$REPO" --json assets --jq '.assets[].name')
-        missing=()
-        for f in SHA256SUMS-windows.txt SHA256SUMS-macos.txt SHA256SUMS-linux.txt; do
-          grep -qxF "$f" <<< "$assets" || missing+=("$f")
-        done
-        if [ "$draft" != true ]; then
-          echo "the release $tag is published"
-        elif [ ${#missing[@]} -eq 0 ] || [ "$INCOMPLETE" = true ]; then
-          gh release edit "$tag" --repo "$REPO" --draft=false
-          echo "published the release $tag${missing[*]:+ without ${missing[*]}}"
-        else
-          echo "::notice::the release $tag stays a draft until ${missing[*]} are on it (release-windows.yml, release-macos.yml, release-linux.yml)"
+        # The checksums of an earlier run go first and the new ones come last: while they are missing, no job publishes
+        # the draft.
+        old=$(assets)
+        if grep -qxF "${sums[0]##*/}" <<< "$old"; then
+          gh release delete-asset "$tag" "${sums[0]##*/}" --repo "$REPO" --yes
         fi
-        gh release view "$tag" --repo "$REPO" --json assets --jq '.assets[].name'
+        gh release upload "$tag" --repo "$REPO" --clobber "${files[@]}"
+        gh release upload "$tag" --repo "$REPO" --clobber "${sums[0]}"
+
+        names=$(assets)
+        missing=()
+        for f in "${all[@]}"; do
+          grep -qxF "$f" <<< "$names" || missing+=("$f")
+        done
+        if [ ${#missing[@]} -gt 0 ]; then
+          echo "::notice::the release $tag stays a draft until ${missing[*]} are on it (release-windows.yml, release-macos.yml, release-linux.yml)"
+        elif [ "$(is_draft)" != true ]; then
+          echo "the job of another OS has published the release $tag"
+        # Two jobs that finish together may both get here: the second one's edit may fail, with the release published.
+        elif gh release edit "$tag" --repo "$REPO" --draft=false || [ "$(is_draft)" = false ]; then
+          echo "published the release $tag"
+        else
+          echo "::error::the draft release $tag has the files of every OS, but could not be published"
+          exit 1
+        fi
+        printf '%s\n' "$names"

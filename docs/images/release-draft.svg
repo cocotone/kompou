@@ -93,25 +93,23 @@
   <text x="42" y="418"><tspan class="bb">Re-run failed jobs</tspan><tspan class="s"> of the run, or run that OS's</tspan></text>
   <text class="s" x="42" y="434">workflow again with the same version: prepare finds the</text>
   <text class="s" x="42" y="450">draft and builds its commit, even after main has moved.</text>
-  <rect class="warn" x="386" y="330" width="330" height="148" rx="10"/>
-  <text class="n" x="398" y="352">incomplete: true</text>
-  <text class="s" x="398" y="370">An input of the three OS workflows: the publish job</text>
-  <text class="s" x="398" y="386">publishes the draft at once, without the files that are</text>
-  <text class="s" x="398" y="402">missing. The OS that comes later uploads into the</text>
-  <text class="s" x="398" y="418">published release.</text>
-  <text class="s" x="398" y="434"></text>
-  <text class="s" x="398" y="450">For a release of Windows and Linux while no macOS</text>
-  <text class="s" x="398" y="466">runner can be had.</text>
+  <rect class="warn" x="386" y="330" width="330" height="132" rx="10"/>
+  <text class="n" x="398" y="352">An OS uploads its files</text>
+  <text class="s" x="398" y="370">Its checksum file goes up last, after the packages; one</text>
+  <text class="s" x="398" y="386">of an earlier run is deleted first. While it is missing,</text>
+  <text class="s" x="398" y="402">no other OS's job publishes the draft.</text>
+  <text class="s" x="398" y="418"></text>
+  <text class="s" x="398" y="434">Files of the same name are replaced</text>
+  <text class="s" x="398" y="450">(gh release upload --clobber).</text>
   <rect class="gh" x="742" y="330" width="328" height="132" rx="10"/>
-  <text class="n" x="754" y="352">The tag v&lt;version&gt; exists</text>
-  <text class="s" x="754" y="370">The release is made again, for example after a signing</text>
-  <text class="s" x="754" y="386">that failed: prepare builds the tag's commit, and</text>
-  <text class="s" x="754" y="402">publish replaces the files of the same name</text>
-  <text class="s" x="754" y="418">(gh release upload --clobber).</text>
-  <text class="s" x="754" y="434"></text>
-  <text class="s" x="754" y="450">The release stays published.</text>
+  <text class="n" x="754" y="352">v&lt;version&gt; is published already</text>
+  <text class="s" x="754" y="370">A published release does not change: a run with publish</text>
+  <text class="s" x="754" y="386">stops in prepare. A fix is a new version.</text>
+  <text class="s" x="754" y="402"></text>
+  <text class="s" x="754" y="418">Without publish, the run goes on: it builds the tag's</text>
+  <text class="s" x="754" y="434">commit, and the files are only artifacts of the run.</text>
   <path class="l" d="M195 330 L195 300 L460 300 L460 288" marker-end="url(#a)"/>
-  <path class="l" d="M551 330 L551 306 L830 306 L830 240 L876 240" marker-end="url(#a)"/>
+  <path class="l" d="M551 330 L551 288" marker-end="url(#a)"/>
   <path class="l" d="M906 330 L906 244" marker-end="url(#a)"/>
   <text class="k" x="30" y="506">THE COMMIT THAT PREPARE BUILDS</text>
   <rect class="wh" x="30" y="516" width="320" height="44" rx="8"/>

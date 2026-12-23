@@ -23,8 +23,9 @@ run-name: Release (Linux) v${{ inputs.version }} (tests ${{ inputs.tests }})
 # ctest and requires a successful run of test.yml at the level full on that commit; minimum runs ctest -L minimum in
 # each build; full every test. The checks of the packages themselves run in any case.
 # publish (.github/actions/release-publish) uploads the files to the release v<version>, creating it as a draft when
-# there is none. The draft is published when the files of all three OSes are on it (input incomplete: at once), so the
-# install scripts never meet a release without the package of their system. No build cache is used.
+# there is none. The draft is published when the files of all three OSes are on it, so the install scripts never meet a
+# release without the package of their system. A published release does not change: a run that publishes stops in
+# prepare when v<version> is published already. No build cache is used.
 #
 # linux-sign waits for an approval: it names the environment signing-linux, which holds the secrets below.
 # signing-linux (optional; docs/releasing.md says how to make them):
@@ -52,10 +53,6 @@ on:
         description: "Upload to the GitHub release (off: only the artifacts)"
         type: boolean
         default: true
-      incomplete:
-        description: "Publish a draft release even when the files of another OS are not on it yet"
-        type: boolean
-        default: false
       allow-unsigned:
         description: "Publish even without the GPG key: no .asc signatures"
         type: boolean
@@ -75,9 +72,6 @@ on:
       publish:
         type: boolean
         default: true
-      incomplete:
-        type: boolean
-        default: false
       allow-unsigned:
         type: boolean
         default: false
@@ -114,6 +108,7 @@ jobs:
         with:
           version: ${{ inputs.version }}
           tests: ${{ inputs.tests }}
+          publish: ${{ inputs.publish }}
           gate: any
 
   cahosts-linux:
@@ -442,4 +437,3 @@ jobs:
           sha: ${{ needs.prepare.outputs.sha }}
           tag-exists: ${{ needs.prepare.outputs.tag-exists }}
           dir: dist
-          incomplete: ${{ inputs.incomplete }}
