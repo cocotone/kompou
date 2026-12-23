@@ -662,7 +662,7 @@ const help = {
       "About Kompou",
       `<div class="about"><div class="about-brand">${$(".brand").innerHTML}</div>` +
         `<p class="about-version">Version ${esc(version)} (${esc(os)} ${esc(arch)})</p>` +
-        `<p>Build Windows Installer packages from TypeScript.</p>` +
+        `<p>Build Windows and macOS installers from TypeScript.</p>` +
         `<p class="hint">Copyright (c) 2026 COCOTONE, Inc. MIT License.<br>` +
         `The licenses of the third-party code are in the <code>licenses</code> folder of the release.</p></div>` +
         `<div class="dialog-commands"><button data-help="repository">Official repository</button>` +

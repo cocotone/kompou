@@ -43,7 +43,7 @@ const INK_2 = "#5C5C5C";      // ~TextFillColorSecondary (light)
 const WHITE = "#FFFFFF";
 const WHITE_2 = "#C8C8C8";    // ~TextFillColorSecondary (dark)
 const FONT = "'Segoe UI Variable Text', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif";
-const TAGLINE = "Windows Installer packages from TypeScript";
+const TAGLINE = "Installer as Code";
 
 const r = (n) => Math.round(n * 100) / 100;
 
@@ -180,7 +180,7 @@ function horizontal(ink, accent, sub, { tagline = true, xh = 60, pad = 8, grow =
   const w = word(ink, accent);
   const s = xh / 60;
   const wordTop = WORD_TOP * s;                 // above the x-height
-  const tagSize = r(xh * 0.3);
+  const tagSize = r(xh * 0.46);
   const textH = (40 - WORD_TOP) * s + xh + (tagline ? r(xh * TAG_GAP) : 0); // top of the k .. last baseline
   const boxH = textH * grow;
   const textTop = pad + (boxH - textH);         // top of the k
@@ -255,7 +255,7 @@ function horizontal(ink, accent, sub, { tagline = true, xh = 60, pad = 8, grow =
     <rect x="0.5" y="0.5" width="${W - 1}" height="${Hh - 1}" rx="7.5" fill="none" stroke="#FFF" stroke-opacity="0.08"/>
     <g transform="translate(${x} ${y})">${inner.body}</g>
   `;
-  file("kompou-banner.svg", W, Hh, "Kompou: Windows Installer packages from TypeScript", defs, body);
+  file("kompou-banner.svg", W, Hh, `Kompou: ${TAGLINE}`, defs, body);
 }
 
 // Emblem: the icon over the wordmark, centred.

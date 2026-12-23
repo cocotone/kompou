@@ -1,4 +1,4 @@
-// kompou - build Windows Installer packages from TypeScript.
+// kompou - build Windows and macOS installers from TypeScript.
 #include "cli/Commands.h"
 
 #include "core/Text.h"

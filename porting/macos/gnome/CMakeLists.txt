@@ -12,7 +12,7 @@ kompou_porting_root_version(kompou_version)
 
 project(kompou
     VERSION ${kompou_version}
-    DESCRIPTION "Build Windows Installer packages from TypeScript (macos, gnome backend)"
+    DESCRIPTION "Build Windows and macOS installers from TypeScript (macos, gnome backend)"
     LANGUAGES C CXX OBJCXX)
 
 kompou_porting_build(OS macos BACKEND gnome)

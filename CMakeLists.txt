@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.25)
 
 project(kompou
     VERSION 1.3.2
-    DESCRIPTION "Build Windows Installer packages from TypeScript"
+    DESCRIPTION "Build Windows and macOS installers from TypeScript"
     LANGUAGES C CXX)
 
 if(NOT WIN32 OR NOT MSVC)
