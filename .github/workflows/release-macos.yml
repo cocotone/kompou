@@ -19,7 +19,8 @@ run-name: Release (macOS) v${{ inputs.version }} (tests ${{ inputs.tests }})
 # publish (.github/actions/release-publish) uploads the files to the release v<version>, creating it as a draft when
 # there is none. The draft is published when the files of all three OSes are on it, so the install scripts never meet a
 # release without the package of their system. A published release does not change: a run that publishes stops in
-# prepare when v<version> is published already. No build cache is used.
+# prepare when v<version> is published already. Before the upload, actions/attest signs an attestation of each file: that
+# this workflow made it. No build cache is used.
 #
 # macos waits for an approval: it names the environment signing-macos, which holds the secrets below.
 # signing-macos (all optional; docs/releasing.md says how to make them):
@@ -270,8 +271,10 @@ jobs:
     if: inputs.publish
     runs-on: ubuntu-latest
     permissions:
-      contents: write   # the GitHub release
+      contents: write       # the GitHub release
       actions: read
+      id-token: write       # actions/attest: the identity of this workflow, for the signature of the attestation
+      attestations: write
     steps:
       - uses: actions/checkout@v7
         with:
@@ -288,6 +291,12 @@ jobs:
         with:
           name: release-macos
           path: dist
+
+      # Before the upload, so that no file is on the release without its attestation: that this workflow made it
+      # (docs/releasing.md#checking-a-release).
+      - uses: actions/attest@v4
+        with:
+          subject-path: dist/*
 
       - uses: ./.github/actions/release-publish
         with:

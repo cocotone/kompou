@@ -137,3 +137,15 @@ script); on macOS, the Developer ID signature and notarization of the package (`
 `spctl --assess`); on Linux, the GPG signature `SHA256SUMS-linux.txt.asc` of the release
 ([releasing.md](releasing.md#checking-a-release)). If you would rather read a script before it runs, download it
 first and run the file.
+
+The files of the releases after 1.3.2 also have an attestation: a signed record, kept by GitHub outside the release,
+that a release workflow of this repository made the file. The install scripts do not check it. To check it, download the
+package from the release and run the [GitHub CLI](https://cli.github.com/) (signed in with `gh auth login`):
+
+```console
+$ gh attestation verify kompou-<version>-linux-x64.tar.gz --repo cocotone/kompou \
+    --signer-workflow cocotone/kompou/.github/workflows/release-linux.yml
+```
+
+The workflow is `release-windows.yml` for the `.zip` files and `release-macos.yml` for the `.dmg`. The attestation says
+where a file was built, not that the code in it is safe.

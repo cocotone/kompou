@@ -116,9 +116,10 @@ jobs:
     # environment (actions/runner#4453).
     secrets: inherit
     permissions:
-      contents: write   # the release
+      contents: write       # the release
       actions: read
-      id-token: write   # Azure Artifact Signing (OIDC)
+      id-token: write       # Azure Artifact Signing (OIDC), and the attestations
+      attestations: write
     with:
       version: ${{ needs.prepare.outputs.version }}
       tests: ${{ inputs.tests }}
@@ -134,6 +135,8 @@ jobs:
     permissions:
       contents: write
       actions: read
+      id-token: write       # the attestations
+      attestations: write
     with:
       version: ${{ needs.prepare.outputs.version }}
       tests: ${{ inputs.tests }}
@@ -150,6 +153,8 @@ jobs:
     permissions:
       contents: write
       actions: read
+      id-token: write       # the attestations
+      attestations: write
     with:
       version: ${{ needs.prepare.outputs.version }}
       tests: ${{ inputs.tests }}

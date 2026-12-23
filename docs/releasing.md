@@ -153,7 +153,10 @@ takes as long as its longest job, not the sum of them.
   with apt on Ubuntu 24.04 (x64, Arm64), Ubuntu 26.04, Debian 12 and Debian 13. **linux-sign** writes
   `SHA256SUMS-linux.txt` and the `.asc` signatures when the four packages are there.
 - **publish** ([.github/actions/release-publish](../.github/actions/release-publish/action.yml))
-  uploads that OS's files, and publishes the draft when the other OSes' are there.
+  uploads that OS's files, and publishes the draft when the other OSes' are there. Before the upload,
+  `actions/attest` makes an [attestation](https://docs.github.com/en/actions/concepts/security/artifact-attestations)
+  of each file: a signed record that this workflow made it, kept by GitHub and in Sigstore's public log.
+  When that fails, nothing is uploaded and the release stays a draft.
 
 The macOS and Linux jobs wait for the custom action hosts with
 [.github/actions/wait-artifact](../.github/actions/wait-artifact/action.yml) rather than `needs:`, so
@@ -436,7 +439,13 @@ $ spctl --assess --type execute --verbose=2 kompou-gui.app        # "source=Nota
 $ xcrun stapler validate kompou-gui.app
 $ gpg --verify SHA256SUMS-linux.txt.asc SHA256SUMS-linux.txt
 $ sha256sum --check --ignore-missing SHA256SUMS-linux.txt
+$ gh attestation verify <file> --repo cocotone/kompou --signer-workflow cocotone/kompou/.github/workflows/release-<os>.yml
 ```
+
+The last one works for every file of the releases after 1.3.2, the checksum files included. `<os>` is
+the OS of the file, also when release.yml made the release: the workflow that signs is the one it
+calls. The attestation names the commit of main that the run started on. That is not the commit that was
+built when the run built a tag's or a draft's commit after main had moved; `prepare` shows that one in its log.
 
 Each workflow checks its own packages the same way before it uploads them (the `verify` step of the
 scripts, and the `gpg --verify` of release-linux.yml).
