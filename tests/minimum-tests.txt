@@ -18,6 +18,7 @@ cli\..*
 release\..*
 source\..*
 practices\.check
+gui\.completion
 porting\.(check-root|check-root-selftest|install|third-party)
 
 # packages (Windows: with ICE validation), and one read back, inspected, imported and previewed

@@ -32,14 +32,15 @@ function(kompou_porting_root_version out)
     set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${KOMPOU_ROOT}/CMakeLists.txt")
 endfunction()
 
-# kompou_porting_embed_text(<target> <symbol> <file>): the root's kompou_embed_text (cmake/EmbedFile.cmake), which
+# kompou_porting_embed_text(<target> <symbol> <file> [WORDS]): the root's kompou_embed_text (cmake/EmbedFile.cmake), which
 # calls ${PROJECT_SOURCE_DIR}/cmake/EmbedFileScript.cmake; here the script is the root's.
 function(kompou_porting_embed_text target symbol file)
+    cmake_parse_arguments(PARSE_ARGV 3 arg "WORDS" "" "")
     set(out "${CMAKE_CURRENT_BINARY_DIR}/embedded/${symbol}.cpp")
     set(script "${KOMPOU_ROOT}/cmake/EmbedFileScript.cmake")
     add_custom_command(
         OUTPUT "${out}"
-        COMMAND ${CMAKE_COMMAND} -DINPUT=${file} -DOUTPUT=${out} -DSYMBOL=${symbol} -P "${script}"
+        COMMAND ${CMAKE_COMMAND} -DINPUT=${file} -DOUTPUT=${out} -DSYMBOL=${symbol} -DWORDS=${arg_WORDS} -P "${script}"
         DEPENDS "${file}" "${script}"
         COMMENT "Embedding ${file}"
         VERBATIM)

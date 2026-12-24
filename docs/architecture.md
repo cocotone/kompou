@@ -74,6 +74,8 @@ later. MSI-only escape hatches (`tables`, `sequences`) live in `Package::msi`.
 - kompou-gui's code editor is [CodeMirror 6](https://codemirror.net/) (MIT), npm packages pinned by
   `package-lock.json` and bundled into `src/gui/web/codemirror.js` by `tools/bundle-codemirror.mjs`.
   The bundle is committed and embedded like the rest of the page, so the C++ build needs no Node.js.
+- Its code completion is the language service of [TypeScript](https://www.typescriptlang.org/) (Apache-2.0), pinned and
+  committed the same way: `src/gui/web/typescript.js`, made by `tools/bundle-typescript.mjs`.
 - macOS and Linux ([platforms.md](platforms.md)): the same sources, built from `porting/` with a layer that
   implements the Windows functions Kompou calls. The database and the cabinets are written by the msi and cab Rust
   crates (pinned in `porting/common/rust`), and what Kompou asks Windows comes from tables made on Windows

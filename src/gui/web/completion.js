@@ -1,0 +1,122 @@
+// kompou-gui's code completion, the page's side: starts completion-worker.js and gives CodeMirror its answers.
+"use strict";
+
+const completion = (() => {
+  const pending = new Map();
+  let nextId = 1;
+  let worker = null; // a promise of the Worker, from the first use
+  let broken = null; // why it stopped, if it did
+
+  // The worker runs from a Blob of the two scripts. They are fetched as the page fetches its other data, so that it does
+  // not matter whether the system's web view starts workers from the page's own scheme.
+  async function start() {
+    const get = async path => {
+      const r = await fetch(path);
+      if (!r.ok) throw new Error(`${path}: ${r.status}`);
+      return r.text();
+    };
+    const [typescript, code, types] = await Promise.all(["/typescript.js", "/completion-worker.js", "/msi.d.ts"].map(get));
+    const w = new Worker(URL.createObjectURL(new Blob([typescript, "\n", code], { type: "text/javascript" })));
+    w.onmessage = ({ data }) => {
+      const p = pending.get(data.id);
+      pending.delete(data.id);
+      if (data.error) p?.reject(new Error(data.error));
+      else p?.resolve(data.result);
+    };
+    w.onerror = e => {
+      broken = new Error(e.message || "the completion worker failed");
+      for (const p of pending.values()) p.reject(broken);
+      pending.clear();
+    };
+    w.postMessage({ type: "init", types });
+    return w;
+  }
+
+  async function ask(message) {
+    const w = await (worker ??= start());
+    if (broken) throw broken;
+    return new Promise((resolve, reject) => {
+      const id = nextId++;
+      pending.set(id, { resolve, reject });
+      w.postMessage({ ...message, id });
+    });
+  }
+
+  // Without completion the editor works as before: say why on the console only.
+  const failed = e => {
+    console.warn("completion:", e);
+    return null;
+  };
+
+  /// The names at `pos` of `project.file`. `project`:
+  ///   id       the entry's path
+  ///   file     the file being edited, relative to the entry's folder, with "/"
+  ///   sources  the project's files, likewise
+  ///   stamp    path => a value that changes with the file's text
+  ///   text     async path => its text, with the editor's changes
+  const sent = { id: null, stamps: new Map() };
+  async function request(project, pos, trigger) {
+    if (sent.id !== project.id) {
+      sent.id = project.id;
+      sent.stamps = new Map();
+    }
+    // The files it imports are asked for by the answers, level by level; after that only changes are sent.
+    let want = new Set([project.file, ...sent.stamps.keys()]);
+    for (let round = 0; ; ++round) {
+      const files = {};
+      for (const path of want) {
+        const stamp = project.stamp(path);
+        if (sent.stamps.has(path) && sent.stamps.get(path) === stamp) continue;
+        files[path] = await project.text(path);
+        sent.stamps.set(path, stamp);
+      }
+      if (sent.id !== project.id) return null; // another definition was opened meanwhile
+      const r = await ask({ type: "complete", project: project.id, sources: project.sources, files, file: project.file, pos, trigger });
+      if (!r.missing.length || round === 8) return r;
+      want = new Set(r.missing);
+    }
+  }
+
+  async function info(option) {
+    const d = await ask({ type: "details", name: option.label }).catch(failed);
+    if (!d || !(d.signature || d.documentation || d.tags.length)) return null;
+    const dom = document.createElement("div");
+    const add = (cls, text) => {
+      if (text) dom.appendChild(Object.assign(document.createElement("div"), { className: cls, textContent: text }));
+    };
+    add("completion-signature", d.signature);
+    add("completion-doc", d.documentation);
+    for (const t of d.tags) add("completion-doc", t);
+    return dom;
+  }
+
+  return {
+    /// Loads the language service and the project ahead of the first completion.
+    prepare: project => request(project, 0).then(() => {}, failed),
+
+    /// A CodeMirror completion source; `current()` gives the project (see request), or null for a file without completion.
+    source: current => async context => {
+      const project = current();
+      if (!project) return null;
+      const before = context.state.sliceDoc(Math.max(0, context.pos - 1), context.pos);
+      const word = context.matchBefore(/[\w$]+/);
+      // While typing: in a name, and after the characters that start a member, a string or a path.
+      const trigger = !context.explicit && /[."'`/]/.test(before) ? before : undefined;
+      if (!context.explicit && !trigger && (!word || /^\d/.test(word.text))) return null;
+      const r = await request(project, context.pos, trigger).catch(failed);
+      if (!r || !r.options.length || context.aborted) return null;
+      // CodeMirror matches the entries with the text up to the cursor. What follows it in a string is replaced as well.
+      const rest = r.to - context.pos;
+      const apply = (view, option, from, to) =>
+        view.dispatch({
+          ...CM.insertCompletionText(view.state, option.label, from, to + rest),
+          annotations: CM.pickedCompletion.of(option),
+        });
+      return {
+        from: r.from,
+        options: r.options.map(o => ({ ...o, info, ...(rest > 0 && { apply }) })),
+        validFor: r.string ? /^[^"'`\n]*$/ : /^[\w$]*$/,
+      };
+    },
+  };
+})();

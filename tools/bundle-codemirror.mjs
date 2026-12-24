@@ -30,7 +30,8 @@ export { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirro
 export { indentOnInput, indentUnit, bracketMatching, foldGutter, foldKeymap, syntaxHighlighting,
   HighlightStyle } from "@codemirror/language";
 export { searchKeymap, highlightSelectionMatches } from "@codemirror/search";
-export { closeBrackets, closeBracketsKeymap } from "@codemirror/autocomplete";
+export { closeBrackets, closeBracketsKeymap, autocompletion, acceptCompletion, insertCompletionText,
+  pickedCompletion } from "@codemirror/autocomplete";
 export { setDiagnostics, lintGutter, lintKeymap } from "@codemirror/lint";
 export { javascript } from "@codemirror/lang-javascript";
 export { json } from "@codemirror/lang-json";

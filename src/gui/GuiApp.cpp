@@ -44,11 +44,17 @@ extern const unsigned char kompou_gui_app_js[];
 extern const unsigned long long kompou_gui_app_js_size;
 extern const unsigned char kompou_gui_codemirror_js[];
 extern const unsigned long long kompou_gui_codemirror_js_size;
+extern const unsigned char kompou_gui_completion_js[];
+extern const unsigned long long kompou_gui_completion_js_size;
+extern const unsigned char kompou_gui_completion_worker_js[];
+extern const unsigned long long kompou_gui_completion_worker_js_size;
+extern const unsigned long long kompou_gui_typescript_js[];  // embedded with WORDS
+extern const unsigned long long kompou_gui_typescript_js_size;
 extern const unsigned char kompou_gui_editor_js[];
 extern const unsigned long long kompou_gui_editor_js_size;
 extern const unsigned char kompou_gui_previewer_js[];
 extern const unsigned long long kompou_gui_previewer_js_size;
-// types/msi.d.ts (kompou_lib), written next to the copies of the examples.
+// types/msi.d.ts (kompou_lib), written next to the copies of the examples, and read by the code completion.
 extern const unsigned char kompou_types_dts[];
 extern const unsigned long long kompou_types_dts_size;
 
@@ -62,6 +68,10 @@ namespace {
 
 std::string_view embedded(const unsigned char* data, unsigned long long size) {
     return {reinterpret_cast<const char*>(data), size_t(size)};
+}
+
+std::string_view embedded(const unsigned long long* words, unsigned long long size) {
+    return {reinterpret_cast<const char*>(words), size_t(size)};
 }
 
 std::string argString(const ValueView& args, uint32_t i) {
@@ -424,6 +434,13 @@ struct App::Impl {
         if (path == "/app.js") return R(embedded(kompou_gui_app_js, kompou_gui_app_js_size), "text/javascript");
         if (path == "/codemirror.js")
             return R(embedded(kompou_gui_codemirror_js, kompou_gui_codemirror_js_size), "text/javascript");
+        if (path == "/completion.js")
+            return R(embedded(kompou_gui_completion_js, kompou_gui_completion_js_size), "text/javascript");
+        if (path == "/completion-worker.js")
+            return R(embedded(kompou_gui_completion_worker_js, kompou_gui_completion_worker_js_size), "text/javascript");
+        if (path == "/typescript.js")
+            return R(embedded(kompou_gui_typescript_js, kompou_gui_typescript_js_size), "text/javascript");
+        if (path == "/msi.d.ts") return R(embedded(kompou_types_dts, kompou_types_dts_size), "text/plain; charset=utf-8");
         if (path == "/editor.js") return R(embedded(kompou_gui_editor_js, kompou_gui_editor_js_size), "text/javascript");
         if (path == "/previewer.js")
             return R(embedded(kompou_gui_previewer_js, kompou_gui_previewer_js_size), "text/javascript");

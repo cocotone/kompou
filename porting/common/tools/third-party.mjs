@@ -13,8 +13,8 @@
 // The manifest comes from porting/common/cmake/ThirdParty.cmake. What kompou contains:
 // - kompou (the root's LICENSE), choc and the QuickJS inside it, miniz and the Unicode data of src/dmg in a build
 //   with KOMPOU_MACOS_TARGETS (the root's third_party/licenses, the pins of cmake/Dependencies.cmake), the custom action hosts when they are embedded (cahost/LICENSE);
-// - with kompou-gui among the --binary: the CodeMirror packages of its code editor (the root's
-//   tools/codemirror-packages.mjs and third_party/licenses/CodeMirror.txt);
+// - with kompou-gui among the --binary: the CodeMirror packages of its code editor and the TypeScript of its
+//   completion (the root's tools/codemirror-packages.mjs, third_party/licenses/CodeMirror.txt and TypeScript.txt);
 // - the rust backend: the crates that are linked, from `cargo metadata --filter-platform <target>` for each target
 //   (normal dependencies only), with the license files each crate ships and the checksums of Cargo.lock; the msi crate
 //   is the pinned rust-msi commit with porting/common/rust/patches/msi; the Rust standard library with the toolchain's
@@ -33,7 +33,7 @@ import { createHash } from "node:crypto";
 import { execFileSync, spawnSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, relative } from "node:path";
-import { codemirrorLicenseFile, codemirrorPackages } from "../../../tools/codemirror-packages.mjs";
+import { codemirrorLicenseFile, codemirrorPackages, typescriptLicenseFile, typescriptPackages } from "../../../tools/codemirror-packages.mjs";
 
 function fail(message) {
   console.error(`third-party: ${message}`);
@@ -161,11 +161,21 @@ if (args["esbuild-package"].length) {
   }
 }
 
-// kompou-gui's code editor: the npm packages bundled in the root's src/gui/web/codemirror.js.
+// kompou-gui's code editor: the npm packages bundled in the root's src/gui/web/codemirror.js, and
+// TypeScript for its completion in typescript.js.
 if (args.binary.some((f) => basename(f) === "kompou-gui")) {
   let editor;
   try {
-    editor = codemirrorPackages(m.root);
+    editor = [
+      ...codemirrorPackages(m.root).map((p) => ({
+        ...p, files: [[codemirrorLicenseFile(m.root), "CodeMirror.txt"]],
+        comment: "Part of the code editor (CodeMirror 6) bundled into kompou-gui (the root's src/gui/web/codemirror.js).",
+      })),
+      ...typescriptPackages(m.root).map((p) => ({
+        ...p, files: [[typescriptLicenseFile(m.root), "TypeScript.txt"]],
+        comment: "The code completion of the code editor, bundled into kompou-gui (the root's src/gui/web/typescript.js).",
+      })),
+    ];
   } catch (e) {
     fail(e.message);
   }
@@ -173,8 +183,8 @@ if (args.binary.some((f) => basename(f) === "kompou-gui")) {
     add({
       key: `npm-${p.name.replace(/^@/, "")}`, name: p.name, version: p.version, license: p.license, parent: "kompou",
       download: p.resolved, checksums: [{ algorithm: "SHA512", checksumValue: p.sha512 }], purl: p.purl,
-      comment: "Part of the code editor (CodeMirror 6) bundled into kompou-gui (the root's src/gui/web/codemirror.js).",
-      files: [[codemirrorLicenseFile(m.root), "CodeMirror.txt"]],
+      comment: p.comment,
+      files: p.files,
     });
   }
 }
