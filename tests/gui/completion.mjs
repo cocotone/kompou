@@ -13,7 +13,7 @@ const web = (name) => readFileSync(join(root, "src", "gui", "web", name), "utf8"
 // The globals of a worker that the scripts use, and nothing of Node.js.
 const answers = [];
 const self = { postMessage: (m) => answers.push(structuredClone(m)) };
-const context = vm.createContext({ self, console });
+const context = vm.createContext({ self, console, crypto });
 vm.runInContext(`${web("typescript.js")}\n${web("completion-worker.js")}`, context, { filename: "worker.js" });
 const send = (message) => {
   self.onmessage({ data: { id: 1, ...message } });
@@ -94,6 +94,28 @@ r = complete(`const a: | = 1;`, { value: true });
 check("value: nothing for a type", r.labels.length === 0, r.labels);
 r = complete(definition(`feature: "Main", |`));
 check("the text is as it was after a question for a value", r.labels[0] === "directory", r.labels.slice(0, 4));
+
+// GUIDs: a new one where none is.
+const GUID = /^\{[0-9A-F]{8}-[0-9A-F]{4}-4[0-9A-F]{3}-[89AB][0-9A-F]{3}-[0-9A-F]{12}\}$/;
+const product = (keys) => `import { defineProduct } from "kompou";\nexport default defineProduct({ product: { ${keys} } });`;
+r = complete(product(`upgradeCode: |`), { value: true });
+check("GUID: after the colon, in quotes", r.options.length === 1 && GUID.test(r.options[0].label) && r.options[0].insert === `"${r.options[0].label}"`, r.options);
+{
+  const other = complete(product(`upgradeCode: |`), { value: true }).options[0].label;
+  check("GUID: another one each time", other !== r.options[0].label, other);
+}
+r = complete(product(`upgradeCode: "|"`), { trigger: '"' });
+check("GUID: in empty quotes", r.options.length === 1 && GUID.test(r.options[0].label) && r.replaced === "", r);
+r = complete(product(`upgradeCode: "{|}"`));
+check("GUID: braces that are there are replaced", r.options.length === 1 && r.replaced === "{}", r);
+for (const at of ["|{2FA96AF0-60F3-47A9-9B86-62996CE2215B}", "{2FA9|6AF0-60F3-47A9-9B86-62996CE2215B}", "{2FA96AF0-60F3-47A9-9B86-62996CE2215B}|"])
+  check(`GUID: "${at}" is kept`, (r = complete(product(`upgradeCode: "${at}"`))).options.length === 0, r.options);
+r = complete(product(`upgradeCode: "|`).split("|")[0] + "|");
+check("GUID: quotes that are not closed", r.options.length === 1 && r.replaced === "", r);
+r = complete(definition(`guid: |`), { value: true });
+check("GUID: of a component, or null", r.options.length === 2 && r.labels.includes("null") && r.options.some((o) => GUID.test(o.label)), r.labels);
+r = complete(product(`name: "|"`), { trigger: '"' });
+check("GUID: not for a name", r.options.length === 0, r.options);
 
 // Paths of files: which folder to list, for the strings that are paths and no others.
 const path = (source, more) => complete(source, more).path;
@@ -215,6 +237,10 @@ check(".ts has no code", r.labels.includes("script") && !r.labels.includes("code
 
 isPath(".json: file", jsonDefinition(`"file": "|"`), undefined, json);
 isPath(".json: icons", `{ "icons": { "app.ico": "|" } }`, ".ico", json);
+r = complete(`{ "product": { "upgradeCode": | } }`, { ...json, value: true });
+check(".json: a new GUID", r.options.length === 1 && r.options[0].insert === JSON.stringify(r.options[0].label) && GUID.test(r.options[0].label), r.options);
+r = complete(`{ "product": { "upgradeCode": "|" } }`, { ...json, trigger: '"' });
+check(".json: a new GUID in quotes", r.options.length === 1 && GUID.test(r.options[0].label) && r.before.endsWith('"') && r.replaced === "", r);
 p = path(jsonDefinition(`"file": "payload/|x"`), json);
 check(".json: the place in the file", p?.folder === "payload/" && jsonDefinition(`"file": "payload/x"`).slice(p.from, p.to) === "x", p);
 notPath(".json: a name", jsonDefinition(`"|": 1`), json);

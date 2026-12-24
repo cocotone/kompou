@@ -145,7 +145,9 @@ const completion = (() => {
       const trigger = !context.explicit && /[."'`/]/.test(before) ? before : undefined;
       // And after the colon of a name, for its value: in JSON at once, elsewhere after the space.
       const value = !context.explicit && !word && !!context.matchBefore(/\.json$/i.test(project.file) ? /"\s*: ?/ : /[\w$"'\]]\s*: /);
-      if (!context.explicit && !trigger && !value && (!word || /^\d/.test(word.text))) return null;
+      // And after the "{ that begins a GUID.
+      const brace = !!context.matchBefore(/["'`]\{/);
+      if (!context.explicit && !trigger && !value && !brace && (!word || /^\d/.test(word.text))) return null;
       const r = await request(project, context.pos, { trigger, value }).catch(failed);
       if (r?.path) {
         const files = await filesOf(project, r.path, context.pos);
@@ -154,14 +156,15 @@ const completion = (() => {
       if (!r || !r.options.length || context.aborted) return null;
       // CodeMirror matches the entries with the text up to the cursor. What follows it in a string is replaced as well.
       const rest = r.to - context.pos;
-      const apply = (view, option, from, to) =>
-        view.dispatch({
-          ...CM.insertCompletionText(view.state, option.insert ?? option.label, from, to + rest),
-          annotations: CM.pickedCompletion.of(option),
-        });
+      const apply = (view, option, from, to) => {
+        const text = option.insert ?? option.label;
+        // The brace that the editor closed after the "{" of a GUID typed since.
+        const closed = text.endsWith("}") && view.state.sliceDoc(to + rest, to + rest + 1) === "}" ? 1 : 0;
+        view.dispatch({ ...CM.insertCompletionText(view.state, text, from, to + rest + closed), annotations: CM.pickedCompletion.of(option) });
+      };
       return {
         from: r.from,
-        options: r.options.map(o => ({ ...o, info, ...(/^[{["] /.test(o.label) ? { apply: brackets } : (rest > 0 || o.insert) && { apply }) })),
+        options: r.options.map(o => ({ ...o, info, ...(/^[{["] /.test(o.label) ? { apply: brackets } : (rest > 0 || o.insert || o.detail) && { apply }) })),
         validFor: r.string ? /^[^"'`\n]*$/ : /^[\w$]*$/,
       };
     },

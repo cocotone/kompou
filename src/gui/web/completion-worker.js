@@ -141,6 +141,8 @@ declare module "kompou" {
     current = PROJECT + m.file;
     const path = !m.value && pathAt(m.pos);
     if (path) return { options: [], path };
+    const guid = !m.value && guidAt(m.pos);
+    if (guid) return guid;
     const found = ask(m.pos, m.trigger);
     const r = entries(found, m.pos);
     if (!found || found.isMemberCompletion || r.string) return m.value ? { options: [] } : r;
@@ -159,6 +161,8 @@ declare module "kompou" {
     set(json);
     const path = !m.value && pathAt(pos);
     if (path) return { options: [], path: { ...path, from: path.from - JSON_BEFORE.length, to: path.to - JSON_BEFORE.length } };
+    const guid = !m.value && guidAt(pos);
+    if (guid) return { ...guid, from: guid.from - JSON_BEFORE.length, to: guid.to - JSON_BEFORE.length };
     const found = ask(pos, m.trigger);
     if (!found) return { options: [] };
     let r = entries(found, pos);
@@ -204,6 +208,31 @@ declare module "kompou" {
     return { folder: text.slice(start + 1, from), from, to: closed ? node.end - 1 : at, quote, extensions };
   }
 
+  /// A new GUID as an entry for the string that `at` is in, when a GUID goes there and the string is still empty: one that
+  /// has a GUID keeps it (an upgradeCode must never change). Undefined anywhere else.
+  function guidAt(at) {
+    const node = nodeAt(at);
+    if (!node || !ts.isStringLiteralLike(node) || at <= node.getStart()) return undefined;
+    const from = node.getStart() + 1;
+    const typed = /^\{?\}?(?=["'`]|$)/m.exec(texts.get(current).text.slice(from))?.[0];
+    if (typed === undefined || at > from + typed.length) return undefined;
+    const type = service.getProgram().getTypeChecker().getContextualType(node);
+    if (!type || !(type.isUnion() ? type.types : [type]).some(isGuid)) return undefined;
+    return { from, to: from + typed.length, string: true, options: [{ label: newGuid(), detail: "new GUID", type: "value", boost: 20 }] };
+  }
+
+  // The type Guid by its form, `{${string}-${string}-...}`: the checker does not keep the name of such a type.
+  const isGuid = type => !!(type.flags & ts.TypeFlags.TemplateLiteral) && type.texts.join("") === "{----}";
+
+  /// As `kompou guid` prints them: random (version 4), upper case, in braces.
+  function newGuid() {
+    const b = crypto.getRandomValues(new Uint8Array(16));
+    b[6] = (b[6] & 0x0f) | 0x40;
+    b[8] = (b[8] & 0x3f) | 0x80;
+    const hex = [...b].map(x => x.toString(16).padStart(2, "0")).join("").toUpperCase();
+    return `{${hex.replace(/^(.{8})(.{4})(.{4})(.{4})/, "$1-$2-$3-$4-")}}`;
+  }
+
   /// PATHS' extensions of the path that the expression `node` stands for, or undefined if it is not one.
   function pathExtensions(node) {
     let { parent } = node;
@@ -238,7 +267,7 @@ declare module "kompou" {
   }
 
   /// Puts what the value at `pos` of `text` can be, from the type expected there, before the names in scope: the strings
-  /// (already in r.options, in quotes), true, false and null, the quotes of a file's path, and the brackets of an object or an
+  /// (already in r.options, in quotes), true, false and null, a new GUID, the quotes of a file's path, and the brackets of an object or an
   /// array. They are marked `value`. `set` stores a changed text.
   function addValues(r, text, pos, set) {
     for (const o of r.options) {
@@ -260,7 +289,10 @@ declare module "kompou" {
     if (isPath) values.add('" "');
     for (const t of !type ? [] : type.isUnion() ? type.types : [type]) {
       const name = checker.typeToString(t);
-      if (name === "boolean") values.add("true").add("false");
+      if (isGuid(t)) {
+        const label = newGuid();
+        r.options.push({ label, displayLabel: `"${label}"`, insert: `"${label}"`, detail: "new GUID", type: "value", value: true, boost: 21 });
+      } else if (name === "boolean") values.add("true").add("false");
       else if (/^(true|false|null)$/.test(name)) values.add(name);
       else if (checker.isArrayType(t) || checker.isTupleType(t)) values.add("[ ]");
       else if (isObject(t) && !t.getCallSignatures().length) values.add("{ }");

@@ -93,8 +93,8 @@ WebKitGTK and is built from source for now ([platforms.md](platforms.md#kompou-g
 definitions: the keys an object can have, with the required ones first, the values of a string such as `directory` or
 `feature`, with the directories and features of your definition, the `session` of a custom action, and the names of the
 project files you import. After the colon of a key it offers what the value can be: the strings its type names, `true`
-and `false`, and the brackets of an object or a list, which open the list again for what goes between them. A value
-that is free text, such as a name, has no suggestions. In JSON, names are inserted in quotes. The type and the comment of
+and `false`, and the brackets of an object or a list, which open the list again for what goes between them. For a
+GUID, such as `upgradeCode`, it offers a new one, as long as the value is empty. A value that is free text, such as a name, has no suggestions. In JSON, names are inserted in quotes. The type and the comment of
 the selected entry are shown next to the list. Enter or Tab takes the entry, Esc closes the list.
 
 In the path of a file (`file`, `files`, `source`, `icons`, `binaries`, `script`, the pictures and texts of `ui` and
