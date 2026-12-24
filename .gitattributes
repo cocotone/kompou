@@ -21,6 +21,8 @@ tests/macos/entitled/** -text
 tests/macos/upgrade/** -text
 tests/macos/uninstall/* text eol=lf
 tests/macos/jobs/* text eol=lf
+# The .app of examples/desktop-app: its program is a script, which macOS cannot run with CR LF.
+examples/desktop-app/payload/macos/** -text
 *.ttf binary
 *.tlb binary
 *.reg binary

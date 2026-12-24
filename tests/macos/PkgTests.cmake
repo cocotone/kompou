@@ -23,7 +23,7 @@ endif()
 
 set(_mac_tests macos.keys-pkg macos.keys-dmg macos.dmg-long-name macos.dmg-image macos.dmg-plugin macos.dmg-no-uninstaller macos.pkg-archive
                macos.audio-plugin macos.per-user macos.example-pkg macos.example-dmg macos.example-hello-pkg
-               macos.example-hello-dmg macos.source-date-epoch)
+               macos.example-hello-dmg macos.example-desktop-pkg macos.example-desktop-dmg macos.source-date-epoch)
 # keys-macos builds as a .pkg and as a .dmg with no error. --target=dmg: the ports pass both spellings on to the root's
 # `kompou build` (porting/common/src/cli/PosixMain.cpp).
 add_test(NAME macos.keys-pkg
@@ -84,6 +84,13 @@ set_tests_properties(macos.example-hello-pkg PROPERTIES PASS_REGULAR_EXPRESSION 
 add_test(NAME macos.example-hello-dmg
          COMMAND kompou build "${_mac_root}/examples/hello/installer.ts" --target dmg -o "${_mac_out}/example-hello.dmg")
 set_tests_properties(macos.example-hello-dmg PROPERTIES PASS_REGULAR_EXPRESSION "the volume \"Kompou Hello\" with Kompou Hello\\.pkg and Uninstall Kompou Hello\\.pkg\\)")
+# examples/desktop-app for macOS: an .app (build.desktop-app-example is the .msi).
+add_test(NAME macos.example-desktop-pkg
+         COMMAND kompou build "${_mac_root}/examples/desktop-app/installer.ts" --target pkg -o "${_mac_out}/example-desktop.pkg")
+set_tests_properties(macos.example-desktop-pkg PROPERTIES PASS_REGULAR_EXPRESSION "built [^\n]*example-desktop\\.pkg \\(1 packages, 2 files\\)")
+add_test(NAME macos.example-desktop-dmg
+         COMMAND kompou build "${_mac_root}/examples/desktop-app/installer.ts" --target dmg -o "${_mac_out}/example-desktop.dmg")
+set_tests_properties(macos.example-desktop-dmg PROPERTIES PASS_REGULAR_EXPRESSION "the volume \"Kompou Desktop Example\" with Kompou Desktop Example\\.pkg and Uninstall Kompou Desktop Example\\.pkg\\)")
 # SOURCE_DATE_EPOCH that is not a number (KOMPOU4104).
 add_test(NAME macos.source-date-epoch
          COMMAND ${CMAKE_COMMAND} -E env SOURCE_DATE_EPOCH=yesterday
