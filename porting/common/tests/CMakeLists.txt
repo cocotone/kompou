@@ -146,6 +146,11 @@ if(_esbuild)
         COMMAND ${CMAKE_COMMAND} -DKOMPOU=$<TARGET_FILE:kompou> -DESBUILD=${_esbuild}
                 -DREG=${CMAKE_CURRENT_SOURCE_DIR}/fixtures -DWORK=${CMAKE_CURRENT_BINARY_DIR}/cli-typescript
                 -P "${CMAKE_CURRENT_SOURCE_DIR}/CliTypeScript.cmake")
+    # `kompou init` for every target and for one alone, built (the root's tests/CliInit.cmake).
+    add_test(NAME cli.init-targets
+        COMMAND ${CMAKE_COMMAND} -DKOMPOU=$<TARGET_FILE:kompou> "-DMACOS_TARGETS=${KOMPOU_MACOS_TARGETS}"
+                "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/init-targets" ${_practice_tsc} -P "${KOMPOU_ROOT}/tests/CliInit.cmake")
+    set_tests_properties(cli.init-targets PROPERTIES ENVIRONMENT "KOMPOU_ESBUILD=${_esbuild}")
     # Without KOMPOU_MACOS_TARGETS, `kompou build` refuses the macOS targets (KOMPOU0005).
     if(NOT KOMPOU_MACOS_TARGETS)
         add_test(NAME macos.not-built-pkg
@@ -154,7 +159,7 @@ if(_esbuild)
         set_tests_properties(macos.not-built-pkg PROPERTIES PASS_REGULAR_EXPRESSION "error KOMPOU0005")
     endif()
 else()
-    message(STATUS "porting: no esbuild in ${KOMPOU_ROOT}/node_modules (npm ci): no test cli.typescript, and few of macos.* and sign.*")
+    message(STATUS "porting: no esbuild in ${KOMPOU_ROOT}/node_modules (npm ci): no tests cli.typescript and cli.init-targets, and few of macos.* and sign.*")
 endif()
 # Building and signing macOS packages: the root's tests (tests/macos/PkgTests.cmake, SignTests.cmake). 7-Zip does not read the
 # disk images back here: the root's tests on Windows and tests/macos/ci/check-dmgs.sh do.
@@ -233,7 +238,11 @@ add_test(NAME cli.targets-json COMMAND kompou targets --json)
 set_tests_properties(cli.targets-json PROPERTIES PASS_REGULAR_EXPRESSION
     "\"name\":\"msi\"[^}]*\"default\":true,\"experimental\":false,\"available\":true}.*\"name\":\"pkg\"[^}]*\"default\":false,\"experimental\":false,\"available\":${_macos_available}}.*\"name\":\"dmg\"[^}]*\"default\":false,\"experimental\":false,\"available\":${_macos_available}}")
 add_test(NAME cli.targets-unknown-argument COMMAND kompou targets --all)
-set_tests_properties(cli.targets-unknown-argument PROPERTIES PASS_REGULAR_EXPRESSION "unknown argument '--all'")
+set_tests_properties(cli.targets-unknown-argument PROPERTIES PASS_REGULAR_EXPRESSION "unknown option '--all'")
+# --help of every command, and what a command does not take (the root's tests/CliOptions.cmake).
+add_test(NAME cli.options
+    COMMAND ${CMAKE_COMMAND} -DKOMPOU=$<TARGET_FILE:kompou> "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/cli-options"
+            -P "${KOMPOU_ROOT}/tests/CliOptions.cmake")
 set(_init "${CMAKE_CURRENT_BINARY_DIR}/init-test")
 add_test(NAME cli.init COMMAND kompou init "${_init}" --force)
 add_test(NAME cli.init-package-json COMMAND ${CMAKE_COMMAND} -E cat "${_init}/package.json")

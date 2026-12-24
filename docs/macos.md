@@ -106,6 +106,9 @@ A Windows Installer build reads the `macos` section and ignores it, and a macOS 
 settings that only `.msi` files have (`media`, `arp`, the dialog sets of `ui`, the GUIDs and codes of the
 product). Of `majorUpgrade` it uses what says whether [an older package may replace a newer one](#an-older-package-over-a-newer-one).
 
+`kompou init` writes such a definition; `kompou init --target pkg` (or `dmg`) one for macOS alone
+([cli.md](cli.md#init)).
+
 When the platforms have different folders or features, not only different values, give
 `directories` and `features` as maps typed `{ [id: string]: DirectorySpec<string> }` and
 `{ [id: string]: FeatureSpec<string, string> }`: an object literal must have the same keys on both

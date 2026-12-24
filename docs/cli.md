@@ -1,7 +1,7 @@
 # Command line
 
 ```
-kompou init [dir] [--force] [--types-only]
+kompou init [dir] [--target msi|pkg|dmg] [--force] [--types-only]
 kompou build [installer.ts] [-o out.msi] [options]
 kompou stage [installer.ts] -o <staging dir> [--target msi|pkg]
 kompou sign --stage payload <staging dir> --signing <signing.json> [--dry-run]
@@ -17,10 +17,25 @@ kompou import <package.msi> [-o installer.ts] [--force]
 kompou practices [add|remove <path>] [--path <file|folder>]... [--json]
 kompou targets [--json]
 kompou guid [count]
+kompou <command> --help
 kompou --version
 ```
 
-Exit code: `0` on success, `1` when there are errors (warnings do not fail a command).
+Exit code: `0` on success, `1` when there are errors (warnings do not fail a command), `2` when the command
+line is wrong: an unknown command, a missing argument, or an option or argument that the command does not take.
+
+`kompou <command> --help` (or `-h`, or `kompou help <command>`) prints the usage and the options of a command and does
+nothing else; `kompou --help` prints those of all commands. An option takes its value after a space or `=`
+(`--out app.msi`, `--out=app.msi`); a value that starts with `-` needs the `=`. A command stops at the first option it does
+not know, before it writes anything, and names the closest one:
+
+```console
+> kompou build --validat
+kompou build: unknown option '--validat', did you mean '--validate'?
+```
+
+Before v1.4.0, most commands ignored what they did not know: `--validat` built without the validation, `--validate=false`
+validated, and `kompou init --help` wrote a project.
 
 ![The kompou commands and what they read and write](images/commands.svg)
 
@@ -34,9 +49,18 @@ payload and `package.json` in `dir` (default: the current directory). Existing f
 unless you pass `--force`, except `msi.d.ts`, which is always refreshed. `--types-only` writes only
 `msi.d.ts`, which is how you update the types after upgrading kompou.
 
+The `installer.ts` builds as every target (`msi`, `pkg`, `dmg`): it chooses the folder with `target()`
+and has a `macos` section ([macos.md](macos.md#one-definition-three-targets)). Replace the example
+`macos.pkg.identifier` with your own before the first release of a macOS package. `--target` writes an
+`installer.ts` for one target instead, without the parts of the others; `pkg` and `dmg` differ only in
+the comments that say how to build. An unknown target is `KOMPOU0003`. With `--practice` there is no
+`--target`: the practice says what it is for.
+
 init then looks for esbuild the way `build` does. When it finds one, such as the `esbuild.exe`
-next to `kompou.exe` from the release zip, it prints its path and `kompou build --validate` as the
-next step. `package.json` is for projects that use Node.js: it lists esbuild (pinned to the
+next to `kompou.exe` from the release zip, it prints its path and the command to build with as the
+next step: `kompou build --validate` on Windows, `kompou build --target pkg` on macOS and `kompou build`
+on Linux, or the one for `--target`. When it keeps an `installer.ts` that was there, the next step is
+that of a `.msi`. `package.json` is for projects that use Node.js: it lists esbuild (pinned to the
 version Kompou is tested with) and TypeScript as devDependencies, so `npm install` puts that
 esbuild in the project and `npm run typecheck` runs `tsc`. An existing `package.json` is kept as
 it is, and init prints the `npm install --save-dev` command that adds esbuild to it. When no

@@ -344,6 +344,12 @@ add_test(NAME init.practice
          COMMAND ${CMAKE_COMMAND} -DKOMPOU=$<TARGET_FILE:kompou> "-DPRACTICE=${PROJECT_SOURCE_DIR}/practices/audio-plugin.json"
                  "-DWORK=${_out}/init-practice" ${_practice_tsc} -P "${CMAKE_CURRENT_SOURCE_DIR}/CliPractice.cmake")
 
+# `kompou init`: one installer.ts that builds as every target, and --target for one alone (tests/CliInit.cmake; the
+# porting's tests run it too). Named cli.* for the minimum level (minimum-tests.txt).
+add_test(NAME cli.init-targets
+         COMMAND ${CMAKE_COMMAND} -DKOMPOU=$<TARGET_FILE:kompou> "-DMACOS_TARGETS=${KOMPOU_MACOS_TARGETS}"
+                 "-DWORK=${_out}/init-targets" ${_practice_tsc} -P "${CMAKE_CURRENT_SOURCE_DIR}/CliInit.cmake")
+
 # Script custom actions for every platform whose CA host is embedded in kompou.exe
 # (x86 / arm64: configure with KOMPOU_CAHOST_X86 / KOMPOU_CAHOST_ARM64, see CMakePresets.json).
 foreach(_arch x64 x86 arm64)
@@ -559,7 +565,11 @@ add_test(NAME cli.targets-json COMMAND kompou targets --json)
 set_tests_properties(cli.targets-json PROPERTIES PASS_REGULAR_EXPRESSION
   "\"name\":\"msi\"[^}]*\"default\":true,\"experimental\":false,\"available\":true}.*\"name\":\"pkg\"[^}]*\"default\":false,\"experimental\":false,\"available\":${_macos_available}}.*\"name\":\"dmg\"[^}]*\"default\":false,\"experimental\":false,\"available\":${_macos_available}}")
 add_test(NAME cli.targets-unknown-argument COMMAND kompou targets --all)
-set_tests_properties(cli.targets-unknown-argument PROPERTIES PASS_REGULAR_EXPRESSION "unknown argument '--all'")
+set_tests_properties(cli.targets-unknown-argument PROPERTIES PASS_REGULAR_EXPRESSION "unknown option '--all'")
+# --help of every command, and what a command does not take: exit code 2, and nothing is written (tests/CliOptions.cmake;
+# the porting's tests run it too).
+add_test(NAME cli.options
+         COMMAND ${CMAKE_COMMAND} -DKOMPOU=$<TARGET_FILE:kompou> "-DWORK=${_out}/cli-options" -P "${CMAKE_CURRENT_SOURCE_DIR}/CliOptions.cmake")
 add_test(NAME cli.esbuild-missing COMMAND kompou build "${_minimal}" --esbuild "${_cli}/no-such-esbuild.exe" -o "${_out}/cli-esbuild.msi")
 set_tests_properties(cli.esbuild-missing PROPERTIES PASS_REGULAR_EXPRESSION "error KOMPOU0002")
 add_test(NAME cli.cahost-missing

@@ -93,7 +93,7 @@ curl -fsSL https://raw.githubusercontent.com/cocotone/kompou/main/install.sh | s
 
 如果有 Node.js，也可以在项目中运行 `npm install`：`kompou init` 生成的 `package.json` 会在项目中固定 esbuild 的版本，并加入类型检查（`npm run typecheck`）。
 
-**macOS 和 Linux**（次要平台）：`kompou` 也能在 macOS 11 或更高版本（Apple 芯片和 Intel，附带 `kompou-gui.app`）以及 x64 和 Arm64 的 Linux 上运行，使用 `kompou-<version>-macos-universal.dmg`、`kompou-<version>-linux-x64.tar.gz` 和 `kompou-<version>-linux-arm64.tar.gz`；要在 Linux 上使用 `kompou-gui`，请使用 `-gui` 包或面向 Debian 和 Ubuntu 的 `.deb` 包。它从相同的定义构建相同的安装包。ICE 验证（`--validate`）和安装需要 Windows，另外还有少数差异：见 [docs/platforms.md](docs/platforms.md)。
+**macOS 和 Linux**（次要平台）：`kompou` 也能在 macOS 11 或更高版本（Apple 芯片和 Intel，附带 `kompou-gui.app`）以及 x64 和 Arm64 的 Linux 上运行，使用 `kompou-<version>-macos-universal.dmg`、`kompou-<version>-linux-x64.tar.gz` 和 `kompou-<version>-linux-arm64.tar.gz`；要在 Linux 上使用 `kompou-gui`，请使用 `-gui` 包或面向 Debian 和 Ubuntu 的 `.deb` 包。它从相同的定义构建相同的安装包。在 macOS 上，用 `kompou build --target pkg` 构建 `kompou init` 生成的项目。ICE 验证（`--validate`）和安装需要 Windows，另外还有少数差异：见 [docs/platforms.md](docs/platforms.md)。
 
 ![kompou 的命令及其读写的内容](docs/images/commands.svg)
 
