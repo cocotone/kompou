@@ -55,7 +55,7 @@ const completion = (() => {
   ///   stamp    path => a value that changes with the file's text
   ///   text     async path => its text, with the editor's changes
   const sent = { id: null, stamps: new Map() };
-  async function request(project, pos, trigger) {
+  async function request(project, pos, how = {}) {
     if (sent.id !== project.id) {
       sent.id = project.id;
       sent.stamps = new Map();
@@ -71,7 +71,7 @@ const completion = (() => {
         sent.stamps.set(path, stamp);
       }
       if (sent.id !== project.id) return null; // another definition was opened meanwhile
-      const r = await ask({ type: "complete", project: project.id, sources: project.sources, files, file: project.file, pos, trigger });
+      const r = await ask({ type: "complete", project: project.id, sources: project.sources, files, file: project.file, pos, ...how });
       if (!r.missing.length || round === 8) return r;
       want = new Set(r.missing);
     }
@@ -90,6 +90,19 @@ const completion = (() => {
     return dom;
   }
 
+  // The brackets of an object or an array: the cursor goes between them, and the list opens for what they can hold.
+  function brackets(view, option, from, to) {
+    const [open, close] = option.label.split(" ");
+    const inside = open === "{" ? "  " : "";
+    view.dispatch({
+      changes: { from, to, insert: open + inside + close },
+      selection: { anchor: from + 1 + inside.length / 2 },
+      annotations: CM.pickedCompletion.of(option),
+      userEvent: "input.complete",
+    });
+    CM.startCompletion(view);
+  }
+
   return {
     /// Loads the language service and the project ahead of the first completion.
     prepare: project => request(project, 0).then(() => {}, failed),
@@ -102,19 +115,21 @@ const completion = (() => {
       const word = context.matchBefore(/[\w$]+/);
       // While typing: in a name, and after the characters that start a member, a string or a path.
       const trigger = !context.explicit && /[."'`/]/.test(before) ? before : undefined;
-      if (!context.explicit && !trigger && (!word || /^\d/.test(word.text))) return null;
-      const r = await request(project, context.pos, trigger).catch(failed);
+      // And after the colon of a name, for its value: in JSON at once, elsewhere after the space.
+      const value = !context.explicit && !word && !!context.matchBefore(/\.json$/i.test(project.file) ? /"\s*: ?/ : /[\w$"'\]]\s*: /);
+      if (!context.explicit && !trigger && !value && (!word || /^\d/.test(word.text))) return null;
+      const r = await request(project, context.pos, { trigger, value }).catch(failed);
       if (!r || !r.options.length || context.aborted) return null;
       // CodeMirror matches the entries with the text up to the cursor. What follows it in a string is replaced as well.
       const rest = r.to - context.pos;
       const apply = (view, option, from, to) =>
         view.dispatch({
-          ...CM.insertCompletionText(view.state, option.label, from, to + rest),
+          ...CM.insertCompletionText(view.state, option.insert ?? option.label, from, to + rest),
           annotations: CM.pickedCompletion.of(option),
         });
       return {
         from: r.from,
-        options: r.options.map(o => ({ ...o, info, ...(rest > 0 && { apply }) })),
+        options: r.options.map(o => ({ ...o, info, ...(/^[{[] /.test(o.label) ? { apply: brackets } : (rest > 0 || o.insert) && { apply }) })),
         validFor: r.string ? /^[^"'`\n]*$/ : /^[\w$]*$/,
       };
     },

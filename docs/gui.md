@@ -89,10 +89,12 @@ WebKitGTK and is built from source for now ([platforms.md](platforms.md#kompou-g
 | Build | **Build** runs the same pipeline as `kompou build` and writes `<entry name>.msi` next to the entry. **ICE validation** adds `--validate`. With **Build on save**, every save rebuilds the package, including changes saved in another editor. After a build, **Show in Previewer** switches to the package and **Show in Explorer** selects it in a folder window. **Log**, closed by default, holds the full output of the build. |
 | Diagnostics | Every error and warning, with its code, location, message and fix. **line N** jumps to the line it is about. For esbuild errors that line comes from the message. For definition errors the app searches the entry file for the keys in the location, such as `directories.BINFOLDER.parent`. |
 
-**Completion.** In TypeScript files (`.ts`, `.mts`, `.cts`) the Code pane offers names while you type, and with
-Ctrl+Space: the keys an object can have, with the required ones first, the values of a string such as `directory` or
+**Completion.** The Code pane offers names while you type, and with Ctrl+Space, in TypeScript, JavaScript and JSON
+definitions: the keys an object can have, with the required ones first, the values of a string such as `directory` or
 `feature`, with the directories and features of your definition, the `session` of a custom action, and the names of the
-project files you import. The type and the comment of the selected entry are shown next to the list. Enter or Tab takes
+project files you import. After the colon of a key it offers what the value can be: the strings its type names, `true`
+and `false`, and the brackets of an object or a list, which open the list again for what goes between them. A value
+that is free text, such as a name or a path, has no suggestions. In JSON, names are inserted in quotes. The type and the comment of the selected entry are shown next to the list. Enter or Tab takes
 the entry, Esc closes the list. The names come from TypeScript's own language service and the `msi.d.ts` of this
 kompou-gui, so completion needs no Node.js, no `npm install` and no `msi.d.ts` in the project. npm packages and files
 outside the project's folder are not read: names imported from them have no completion. On macOS, where Ctrl+Space

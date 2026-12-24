@@ -29,18 +29,18 @@ const check = (name, ok, got) => {
   if (!ok) ++failures;
 };
 
-/// Completes `source` at its "|" in installer.ts; `others` are the project's other files, sent only when asked for.
-function complete(source, { others = {}, trigger, project = "a" } = {}) {
+/// Completes `source` at its "|" in `file`; `others` are the project's other files, sent only when asked for.
+function complete(source, { others = {}, trigger, value, project = "a", file = "installer.ts" } = {}) {
   const pos = source.indexOf("|");
   const text = source.slice(0, pos) + source.slice(pos + 1);
   const ask = (files) =>
-    send({ type: "complete", project, sources: ["installer.ts", ...Object.keys(others)], file: "installer.ts", files, pos, trigger });
-  let r = ask({ "installer.ts": text });
+    send({ type: "complete", project, sources: [file, ...Object.keys(others)], file, files, pos, trigger, value });
+  let r = ask({ [file]: text });
   const asked = r.missing;
   for (let i = 0; i < 5 && r.missing.length; ++i) r = ask(Object.fromEntries(r.missing.map((f) => [f, others[f]])));
   // As CodeMirror lists them before anything is typed: by boost, then by name.
   const options = [...r.options].sort((a, b) => b.boost - a.boost || a.label.localeCompare(b.label));
-  return { ...r, asked, labels: options.map((o) => o.label), replaced: text.slice(r.from, r.to), before: text.slice(0, r.from) };
+  return { ...r, asked, labels: options.map((o) => o.displayLabel ?? o.label), replaced: text.slice(r.from, r.to), before: text.slice(0, r.from) };
 }
 
 const definition = (component, directories = `INSTALLFOLDER: { parent: "ProgramFiles64Folder", name: "My App" }`) => `
@@ -75,6 +75,26 @@ check("nothing in a comment", r.labels.length === 0, r.labels);
 r = complete(definition(`directory: "INSTALLFOLDER", feature: "Main", ser|`).replace(/ser\|[\s\S]*/, "ser|"));
 check("in code that is not finished", r.labels.includes("services") && r.replaced === "ser", r.labels);
 
+// Values: what the type of the key allows, before the names in scope; `value` (after a colon) asks for them alone.
+const values = (component, more) => complete(definition(component), { value: true, ...more }).labels.join(" ");
+let v;
+check("value: the features, or a list of them", (v = values(`feature: |`)).startsWith('"Docs" "Main"'), v);
+check("value: true and false", (v = values(`permanent: |`)) === "false true", v);
+check("value: a list", (v = values(`registry: |`)) === "[ ]", v);
+check("value: an object in a list", (v = values(`registry: [|]`)) === "{ }", v);
+check("value: nothing for a free text", (v = values(`condition: |`)) === "", v);
+check("value: nothing in a comment", (v = values(`// note: |`)) === "", v);
+check("value: nothing in a string", (v = values(`condition: "note: |"`)) === "", v);
+check("value: nothing for a key", (v = values(`|`)) === "", v);
+r = complete(definition(`feature: |`));
+check("with the other names, the values first", r.labels[0] === '"Docs"' && r.labels.includes("defineProduct"), r.labels.slice(0, 4));
+r = complete(definition(`feature: M|`));
+check("a string is found without its quote", r.options.some((o) => o.label === "Main" && o.insert === '"Main"') && r.replaced === "M", r.options.slice(0, 3));
+r = complete(`const a: | = 1;`, { value: true });
+check("value: nothing for a type", r.labels.length === 0, r.labels);
+r = complete(definition(`feature: "Main", |`));
+check("the text is as it was after a question for a value", r.labels[0] === "directory", r.labels.slice(0, 4));
+
 // Another file of the project: asked for when it is imported, and only then.
 const others = { "shared/folders.ts": `export const folders = { dataFolder: 1, logFolder: 2 };`, "unused.ts": `export const x = 1;` };
 r = complete(`import { folders } from "./shared/folders";\nfolders.|`, { others, trigger: "." });
@@ -87,6 +107,66 @@ r = complete(`import { defineCustomAction } from "kompou";\nexport default defin
 check("the session of a custom action", r.labels.length > 3, r.labels);
 r = complete(`doc|`);
 check("no names of the browser", !r.labels.includes("document") && r.labels.includes("Math"), r.labels.length);
+
+// JavaScript, as docs/samples/08-plain.js.
+const js = { file: "installer.js", project: "js" };
+const commonJs = (component) => `const { defineProduct } = require("kompou");
+module.exports = defineProduct({
+  directories: { INSTALLFOLDER: { parent: "ProgramFiles64Folder", name: "My App" } },
+  features: { Main: {} },
+  components: { App: { ${component} } },
+});
+`;
+r = complete(commonJs(`|`), js);
+check(".js: the keys, required first", r.labels[0] === "directory" && r.labels.includes("services"), r.labels.slice(0, 4));
+r = complete(commonJs(`feature: "|"`), { ...js, trigger: '"' });
+check(".js: the project's features", r.labels.join() === "Main", r.labels);
+r = complete(`export const words = [1];\nunknownThing.|`, { ...js, trigger: "." });
+check(".js: no guesses where the type is not known", r.labels.length === 0, r.labels);
+r = complete(`import { folders } from "./folders.js";\nfolders.|`, { ...js, project: "js2", trigger: ".", others: { "folders.js": `export const folders = { dataFolder: 1 };` } });
+check(".js: the names of an imported file", r.labels.join() === "dataFolder", r.labels);
+
+// JSON: the object defineProduct() takes. What is inserted must be JSON.
+const json = { file: "installer.json", project: "json" };
+const jsonDefinition = (component, more = "") => `{
+  "directories": { "INSTALLFOLDER": { "parent": "ProgramFiles64Folder", "name": "My App" } },
+  "features": { "Main": { "title": "My App" } },
+  "components": { "App": { ${component} } }${more}
+}
+`;
+r = complete(jsonDefinition(`"feature": "Main", "|"`), { ...json, trigger: '"' });
+check(".json: the keys in quotes, required first, without those there", r.labels[0] === "directory" && r.labels.includes("files") && !r.labels.includes("feature"), r.labels.slice(0, 4));
+check(".json: only the name is replaced", r.replaced === "" && r.before.endsWith('"') && !r.options.some((o) => o.insert), r);
+d = send({ type: "details", name: "classes" });
+check(".json: details", /classes\?/.test(d?.signature) && d.documentation.length > 0, d);
+r = complete(jsonDefinition(`"fi|les": []`), json);
+check(".json: a name that has a value", r.replaced === "files" && r.labels.includes("files"), [r.replaced, r.labels]);
+r = complete(jsonDefinition(`"fi|`), json);
+check(".json: quotes that are not closed", r.labels.includes("files") && r.replaced === "fi", [r.replaced, r.labels]);
+r = complete(jsonDefinition(`fi|`), json);
+check(".json: a name without quotes gets them", r.options.find((o) => o.label === "files")?.insert === '"files"' && r.replaced === "fi", r);
+r = complete(jsonDefinition(`"directory": "|"`), { ...json, trigger: '"' });
+check(".json: directory", r.labels.indexOf("INSTALLFOLDER") < 2 && r.labels.includes("CommonAppDataFolder"), r.labels.slice(0, 4));
+r = complete(jsonDefinition(`"feature": "Ma|xx"`), json);
+check(".json: a string is replaced whole", r.labels.join() === "Main" && r.replaced === "Maxx", r);
+r = complete(jsonDefinition(`"feature": |`), json);
+check(".json: a value without quotes", r.labels.join() === '"Main",[ ]', r.labels);
+r = complete(jsonDefinition(`"permanent": |`), json);
+check(".json: true and false", r.labels.join() === "false,true", r.labels);
+r = complete(jsonDefinition(`"permanent": t|`), json);
+check(".json: true and false while typing", r.labels.join() === "false,true" && r.replaced === "t", r.labels);
+r = complete(jsonDefinition(`"condition": |`), json);
+check(".json: no names of JavaScript", r.labels.length === 0, r.labels);
+r = complete(jsonDefinition(``, `, "customActions": { "Go": { "|" } }`), json);
+check(".json: code, which only JSON has", r.labels.includes("code") && r.labels.includes("script"), r.labels);
+r = complete(jsonDefinition(``, `, "directories": { "|" }`), json);
+check(".json: no empty names", r.labels.every((l) => l), r.labels);
+r = complete(`{ "|" }`, json);
+check(".json: the keys of a definition", r.labels[0] === "product" && r.labels.includes("components"), r.labels.slice(0, 3));
+r = complete(`{|`, json);
+check(".json: a file just begun", r.labels[0] === "product", r.labels.slice(0, 3));
+r = complete(`import { defineCustomAction } from "kompou";\nexport default defineProduct({ customActions: { Go: { | } } });`.replace("defineCustomAction", "defineProduct"), { project: "ts2" });
+check(".ts has no code", r.labels.includes("script") && !r.labels.includes("code"), r.labels);
 
 if (failures) {
   console.error(`completion: ${failures} check(s) failed`);

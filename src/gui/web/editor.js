@@ -75,9 +75,9 @@
     return [];
   }
 
-  /// The project for completion.js, or null when the file shown has no completion: TypeScript files have.
+  /// The project for completion.js, or null when no file of the project is shown.
   function completionProject() {
-    if (!E.entry || !/\.(ts|mts|cts)$/i.test(E.current || "") || !E.current.startsWith(E.root + "\\")) return null;
+    if (!E.entry || !/\.([mc]?[jt]s|json)$/i.test(E.current || "") || !E.current.startsWith(E.root + "\\")) return null;
     const slashes = rel => rel.replace(/\\/g, "/");
     return {
       id: E.entry,
