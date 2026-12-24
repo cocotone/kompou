@@ -21,9 +21,10 @@
   <text class="name" x="50" y="104">hello</text>
   <rect x="230" y="90" width="76" height="20" rx="10" fill="#e7f0fa"/><text class="pill" x="241" y="104" fill="#2f6fb3">per machine</text>
   <text class="n" x="50" y="130">The smallest useful package</text>
-  <text class="s" x="50" y="150">One file, hello.txt, into Program Files.</text>
-  <text class="s" x="50" y="168">product, directories, one component:</text>
-  <text class="s" x="50" y="186">start here to see the shape of installer.ts.</text>
+  <text class="s" x="50" y="150">One file into Program Files, or into</text>
+  <text class="s" x="50" y="168">/Library/Application Support on macOS</text>
+  <text class="s" x="50" y="186">(.msi, .pkg, .dmg). Start here to see the</text>
+  <text class="s" x="50" y="204">shape of installer.ts.</text>
   <rect class="cmd" x="44" y="228" width="262" height="24" rx="5"/>
   <text class="c" x="52" y="244">kompou build hello/installer.ts</text>
 
