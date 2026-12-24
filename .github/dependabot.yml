@@ -1,0 +1,14 @@
+# The actions of the workflows: once a month, one pull request with every update and its entries in
+# .github/workflows/actions.lock (docs/releasing.md, "The actions of the workflows").
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    # A version that has just been released waits: a bad one is usually found within days.
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns: ["*"]
