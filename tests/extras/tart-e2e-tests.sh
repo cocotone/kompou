@@ -1,5 +1,5 @@
 #!/bin/sh
-# extras/tart-e2e without a VM: the scripts parse, and wrong input ends with exit code 2 and a message before a VM starts.
+# extras/tart-e2e without a VM: the scripts parse, the comparison of two versions works, and wrong input ends with exit code 2 and a message before a VM starts.
 # A stand-in for tart, first on the PATH, has no image and fails the test when it is asked for a VM.
 #
 #   tests/extras/tart-e2e-tests.sh <work folder>
@@ -28,6 +28,19 @@ export PATH
 : > "$work/app.pkg"
 : > "$work/app.txt"
 
+# only_in of guest.sh: what the previous version alone has.
+eval "$(sed -n '/^only_in() {/p' "$root/extras/tart-e2e/guest/guest.sh")"
+printf '/a/Readme.txt\n/a/old.txt\n' > "$work/previous"
+printf '/a/README.txt\n/a/new.txt\n' > "$work/package"
+: > "$work/empty"
+only() {
+  actual=$(only_in "$work/$1" "$work/$2" | tr '\n' ' ')
+  [ "$actual" = "$3" ] || { echo "FAILED: only_in $1 $2: \"$actual\", expected \"$3\""; failed=1; }
+}
+only previous package "/a/old.txt "
+only previous empty "/a/Readme.txt /a/old.txt "
+only empty package ""
+
 # expect <exit code> <text of the output> <arguments>...
 expect() {
   code=$1 text=$2
@@ -48,6 +61,8 @@ expect 2 "missing.pkg not found" "$work/missing.pkg"
 expect 2 "is not a .pkg or a .dmg" "$work/app.txt"
 expect 2 "one package at a time" "$work/app.pkg" "$work/app.pkg"
 expect 2 "missing.pkg not found" --uninstaller "$work/missing.pkg" "$work/app.pkg"
+expect 2 "missing.dmg not found" --previous "$work/missing.dmg" "$work/app.pkg"
+expect 2 "app.txt is not a .pkg or a .dmg" --previous "$work/app.txt" "$work/app.pkg"
 # An Intel Mac stops one check earlier.
 if [ "$(sysctl -n hw.optional.arm64 2> /dev/null)" = 1 ]; then
   expect 2 "tart pull some/image" --image some/image "$work/app.pkg"

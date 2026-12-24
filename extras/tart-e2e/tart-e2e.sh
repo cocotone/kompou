@@ -1,6 +1,6 @@
 #!/bin/sh
 # Installs a .pkg, or the .pkg of a .dmg, in a disposable macOS VM of Tart (https://tart.run), checks what it
-# installed, uninstalls it and lists what it left behind. Nothing is installed on this Mac. README.md describes it.
+# installed, uninstalls it and lists what it left behind; with --previous, as an upgrade. Nothing is installed on this Mac. README.md describes it.
 #
 #   extras/tart-e2e/tart-e2e.sh [options] <package.pkg | image.dmg>
 #
@@ -12,6 +12,7 @@ usage() {
   cat << 'END'
 usage: tart-e2e.sh [options] <package.pkg | image.dmg>
 
+  --previous <file>    a .pkg or .dmg of an earlier version: install it first, and the package over it
   --uninstaller <pkg>  the package that uninstalls it (default: "Uninstall <name>.pkg" next to the .pkg, or in the .dmg)
   --image <name>       the VM image (default: ghcr.io/cirruslabs/macos-tahoe-base:latest)
   --out <folder>       where the results go (default: a new folder in ~/Library/Logs/kompou-e2e)
@@ -46,15 +47,16 @@ image=${KOMPOU_TART_IMAGE:-ghcr.io/cirruslabs/macos-tahoe-base:latest}
 user=${KOMPOU_TART_USER:-admin}
 KOMPOU_TART_PASSWORD=${KOMPOU_TART_PASSWORD:-admin}
 export KOMPOU_TART_PASSWORD
-package="" uninstaller="" out="" keep="" graphics=--no-graphics
+package="" previous="" uninstaller="" out="" keep="" graphics=--no-graphics
 while [ $# -gt 0 ]; do
   case $1 in
     --help | -h) usage; exit 0 ;;
     --keep) keep=yes ;;
     --window) graphics="" ;;
-    --uninstaller | --image | --out)
+    --previous | --uninstaller | --image | --out)
       [ $# -ge 2 ] || problem "$1 needs a value"
       case $1 in
+        --previous) previous=$2 ;;
         --uninstaller) uninstaller=$2 ;;
         --image) image=$2 ;;
         --out) out=$2 ;;
@@ -84,6 +86,11 @@ case $package in
     ;;
   *.dmg) kind=dmg ;;
   *) problem "$package is not a .pkg or a .dmg" ;;
+esac
+case $previous in
+  "") ;;
+  *.pkg | *.dmg) [ -f "$previous" ] || problem "$previous not found" ;;
+  *) problem "$previous is not a .pkg or a .dmg" ;;
 esac
 [ -z "$uninstaller" ] || [ -f "$uninstaller" ] || problem "$uninstaller not found"
 
@@ -121,9 +128,10 @@ step "[2/5] Preparing the package"
 mkdir -p "$work/e2e/in"
 cp "$here"/guest/* "$work/e2e/" && cp "$package" "$work/e2e/in/package.$kind" || problem "cannot copy $package"
 [ -z "$uninstaller" ] || cp "$uninstaller" "$work/e2e/in/uninstall.pkg" || problem "cannot copy $uninstaller"
+[ -z "$previous" ] || cp "$previous" "$work/e2e/in/previous.${previous##*.}" || problem "cannot copy $previous"
 [ -n "$out" ] || out="$HOME/Library/Logs/kompou-e2e/$(date +%Y%m%d-%H%M%S)"
 mkdir -p "$out" && out=$(cd "$out" && pwd) || problem "cannot write to $out"
-done_step "$(basename "$package")${uninstaller:+, $(basename "$uninstaller")}"
+done_step "$(basename "$package")${uninstaller:+, $(basename "$uninstaller")}${previous:+; previous: $(basename "$previous")}"
 
 # The password for ssh, without sshpass: OpenSSH asks this script for it.
 printf '#!/bin/sh\nprintf "%%s\\n" "$KOMPOU_TART_PASSWORD"\n' > "$work/askpass"

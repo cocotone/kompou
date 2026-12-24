@@ -158,6 +158,7 @@ What follows from this:
 ## Limits
 
 - `previousFeatures` is kept by hand. An entry that is missing leaves the files of that feature, and a build does not warn about it.
+  [extras/tart-e2e](../extras/tart-e2e/README.md#upgrades) finds it: it installs an earlier `.pkg` and the new one over it in a VM.
   Compare the features with those of your last releases before you ship.
 - A file that `postinstall` or the program wrote is in no receipt. An upgrade does not remove it; nor does the uninstaller without
   `uninstaller.script`.

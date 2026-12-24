@@ -1,6 +1,7 @@
 #!/bin/bash
 # The part of tart-e2e.sh that runs in the VM: installs e2e/in/package.pkg (or the package of package.dmg), checks it,
-# uninstalls it, and writes what it found to e2e/results. Runs with the bash 3.2 and the tools of macOS alone.
+# uninstalls it, and writes what it found to e2e/results. With e2e/in/previous.pkg (or .dmg), installs that one first and the
+# package over it. Runs with the bash 3.2 and the tools of macOS alone.
 # Exit code: 0 passed, 1 a check failed, 2 the package cannot be tested.
 set -u
 cd "$(dirname "$0")" || exit 2
@@ -27,38 +28,64 @@ show() {
 }
 count() { echo $(($(wc -l < "$1"))); }
 
-# ---- the package
-if [ -f in/package.dmg ]; then
-  step "open the disk image"
-  hdiutil verify -quiet in/package.dmg || problem "hdiutil verify refuses the image"
+# ---- the packages
+# open_image <name>: in/<name>.pkg from in/<name>.dmg, and the uninstaller of the package to test.
+open_image() {
+  hdiutil verify -quiet "in/$1.dmg" || problem "hdiutil verify refuses the image"
   mkdir -p mnt
-  hdiutil attach -quiet -readonly -nobrowse -mountpoint "$PWD/mnt" in/package.dmg < /dev/null || problem "the image cannot be attached"
-  found=()
+  hdiutil attach -quiet -readonly -nobrowse -mountpoint "$PWD/mnt" "in/$1.dmg" < /dev/null || problem "the image cannot be attached"
+  local p found=()
   for p in mnt/*.pkg; do
     case $(basename "$p") in
       "*.pkg") ;;
-      "Uninstall "*) [ -f in/uninstall.pkg ] || cp "$p" in/uninstall.pkg ;;
+      "Uninstall "*) [ "$1" != package ] || [ -f in/uninstall.pkg ] || cp "$p" in/uninstall.pkg ;;
       *) found+=("$p") ;;
     esac
   done
   [ ${#found[@]} -eq 1 ] || problem "the image must have one package besides the uninstaller, it has ${#found[@]}"
-  name=$(basename "${found[0]}")
-  cp "${found[0]}" in/package.pkg
+  image_package=$(basename "${found[0]}")
+  cp "${found[0]}" "in/$1.pkg"
   hdiutil detach -quiet "$PWD/mnt"
-  echo "ok ($name)"
+}
+attribute() { xmllint --xpath "string($2)" "$1" 2> /dev/null; }
+# read_package <name>: expands in/<name>.pkg to expanded.<name>, and sets where it installs. A package for the home folder
+# alone (product.scope "perUser") installs there without root, any other for the computer.
+read_package() {
+  local log
+  log=$(pkgutil --expand-full "in/$1.pkg" "expanded.$1" 2>&1) || problem "pkgutil cannot expand the package: $log"
+  root="" target=/ as_root=sudo
+  if [ -f "expanded.$1/Distribution" ] && [ "$(attribute "expanded.$1/Distribution" '//domains/@enable_localSystem')" = false ] \
+    && [ "$(attribute "expanded.$1/Distribution" '//domains/@enable_currentUserHome')" = true ]; then
+    root=$HOME target=CurrentUserHomeDirectory as_root=""
+  fi
+  local signature
+  signature=$(pkgutil --check-signature "in/$1.pkg" | sed -n 's/^ *Status: //p')
+  about="${root:+for one user, }${signature:-signature unknown}"
+}
+
+previous=""
+if [ -f in/previous.dmg ]; then
+  step "open the previous image"
+  open_image previous
+  echo "ok ($image_package)"
+fi
+if [ -f in/package.dmg ]; then
+  step "open the disk image"
+  open_image package
+  echo "ok ($image_package)"
+fi
+if [ -f in/previous.pkg ]; then
+  previous=yes
+  step "read the previous version"
+  read_package previous
+  echo "ok ($about)"
+  previous_root=$root
 fi
 step "read the package"
-pkgutil --expand-full in/package.pkg expanded > "$results/expand.txt" 2>&1 || problem "pkgutil cannot expand the package: $(cat "$results/expand.txt")"
-rm -f "$results/expand.txt"
-attribute() { xmllint --xpath "string($2)" "$1" 2> /dev/null; }
-# A package for the home folder alone (product.scope "perUser") installs there without root, any other for the computer.
-root="" target=/ as_root=sudo
-if [ -f expanded/Distribution ] && [ "$(attribute expanded/Distribution '//domains/@enable_localSystem')" = false ] \
-  && [ "$(attribute expanded/Distribution '//domains/@enable_currentUserHome')" = true ]; then
-  root=$HOME target=CurrentUserHomeDirectory as_root=""
-fi
-signature=$(pkgutil --check-signature in/package.pkg | sed -n 's/^ *Status: //p')
-echo "ok (${root:+for one user, }${signature:-signature unknown})"
+read_package package
+[ -z "$previous" ] || [ "$root" = "$previous_root" ] \
+  || problem "the previous version and the package must both install for the computer, or both for one user"
+echo "ok ($about)"
 
 receipts() { pkgutil --volume "${root:-/}" --pkgs 2> /dev/null | LC_ALL=C sort; }
 # The files and folders in the places where packages install, without what macOS writes there on its own (noise.txt).
@@ -81,61 +108,119 @@ grep -Ev '^(#|$)' noise.txt > noise.tmp && mv noise.tmp noise.txt
 receipts > receipts.before
 snapshot > files.before
 
+# installed_version <id>: the version of its receipt, or nothing.
+installed_version() { pkgutil --volume "${root:-/}" --pkg-info "$1" 2> /dev/null | sed -n 's/^version: //p'; }
+save_log() { sudo cp /var/log/install.log "$results/install.log" && sudo chown "$(id -un)" "$results/install.log"; }
+
+# list_installed <name>: writes <name>.ids (the packages of expanded.<name>), <name>.paths (the files and links of those that
+# have a receipt of that version) and <name>.jobs (the jobs of launchd among them). For the package to test it also
+# compares them with the disk: results/problems.txt, results/installed.txt.
+list_installed() {
+  local info id version payload location entry from to label
+  : > "$1.ids"
+  : > "$1.paths"
+  : > "$1.jobs"
+  while IFS= read -r -d '' info; do
+    id=$(attribute "$info" /pkg-info/@identifier)
+    version=$(attribute "$info" /pkg-info/@version)
+    printf '%s\n' "$id" >> "$1.ids"
+    grep -Fxq "$id" receipts.new || continue
+    if [ "$(installed_version "$id")" != "$version" ]; then
+      [ "$1" != package ] || echo "receipt not updated: $id is $(installed_version "$id"), the package has $version" >> "$results/problems.txt"
+      continue
+    fi
+    [ "$1" != package ] || echo "receipt $id $version" >> "$results/installed.txt"
+    payload=$(dirname "$info")/Payload
+    [ -d "$payload" ] || continue
+    location=$(attribute "$info" /pkg-info/@install-location)
+    location=${location%/}
+    while IFS= read -r -d '' entry; do
+      from=$payload/${entry#./}
+      to=$root$location/${entry#./}
+      printf '%s\n' "$to" >> "$1.paths"
+      case $to in
+        */Library/LaunchDaemons/*.plist) printf 'system/%s\n' "$(/usr/libexec/PlistBuddy -c 'Print :Label' "$from" 2> /dev/null)" >> "$1.jobs" ;;
+        */Library/LaunchAgents/*.plist)
+          label=$(/usr/libexec/PlistBuddy -c 'Print :Label' "$from" 2> /dev/null)
+          printf 'gui/%s/%s\nuser/%s/%s\n' "$UID" "$label" "$UID" "$label" >> "$1.jobs"
+          ;;
+      esac
+      [ "$1" = package ] || continue
+      if [ -L "$from" ]; then
+        if [ ! -L "$to" ]; then echo "missing: $to"
+        elif [ "$(readlink "$from")" != "$(readlink "$to")" ]; then echo "another target: $to"; fi
+      elif ! sudo test -f "$to"; then echo "missing: $to"
+      elif ! sudo cmp -s "$from" "$to"; then echo "other content: $to"; fi >> "$results/problems.txt"
+      sudo stat -f '%Sp %Su:%Sg %N' "$to" 2> /dev/null >> "$results/installed.txt"
+    done < <(cd "$payload" && find . \( -type f -o -type l \) -print0)
+  done < <(find "expanded.$1" -name PackageInfo -print0)
+}
+# still_there <paths> <receipts> <jobs>: what of these lists exists.
+still_there() {
+  local entry
+  while IFS= read -r entry; do
+    if sudo test -e "$entry" || sudo test -L "$entry"; then printf 'file: %s\n' "$entry"; fi
+  done < "$1"
+  receipts | LC_ALL=C comm -12 "$2" - | sed 's/^/receipt: /'
+  while IFS= read -r entry; do
+    if sudo launchctl print "$entry" > /dev/null 2>&1; then echo "job of launchd: $entry"; fi
+  done < "$3"
+}
+# only_in <list> <other list>: the lines of the first that the second does not have. Upper and lower case are the same, as
+# on the disk of a Mac. (Not NR == FNR: the other list can be empty.)
+only_in() { awk 'FILENAME == ARGV[1] { other[tolower($0)]; next } !(tolower($0) in other)' "$2" "$1" | LC_ALL=C sort -u; }
+
+: > "$results/problems.txt"
+: > "$results/installed.txt"
+: > previous.ids
+: > previous.paths
+: > previous.jobs
+
 # ---- install
-step "install"
+if [ -n "$previous" ]; then
+  step "install the previous one"
+  start=$SECONDS
+  if ! $as_root installer -pkg in/previous.pkg -target "$target" > "$results/install-previous.txt" 2>&1; then
+    echo "failed"
+    show "$results/install-previous.txt"
+    echo "error: the previous version cannot be installed"
+    save_log
+    exit 2
+  fi
+  receipts | LC_ALL=C comm -13 receipts.before - > receipts.new
+  list_installed previous
+  echo "ok ($(count previous.paths) files, $((SECONDS - start)) s)"
+  step "install over it"
+else
+  step "install"
+fi
 start=$SECONDS
 if ! $as_root installer -pkg in/package.pkg -target "$target" > "$results/install.txt" 2>&1; then
   echo "failed"
   show "$results/install.txt"
-  sudo cp /var/log/install.log "$results/install.log" && sudo chown "$(id -un)" "$results/install.log"
+  save_log
   exit 1
 fi
 receipts | LC_ALL=C comm -13 receipts.before - > receipts.new
 echo "ok ($((SECONDS - start)) s)"
 
-# ---- check: the files of every package that has a new receipt
+# ---- check: the files of every package that has a receipt now, and that nothing of the previous version alone is there
 step "check"
-: > "$results/problems.txt"
-: > "$results/installed.txt"
-: > paths
-: > jobs.txt
-while IFS= read -r -d '' info; do
-  id=$(attribute "$info" /pkg-info/@identifier)
-  grep -Fxq "$id" receipts.new || continue
-  echo "receipt $id $(attribute "$info" /pkg-info/@version)" >> "$results/installed.txt"
-  payload=$(dirname "$info")/Payload
-  [ -d "$payload" ] || continue
-  location=$(attribute "$info" /pkg-info/@install-location)
-  location=${location%/}
-  while IFS= read -r -d '' entry; do
-    from=$payload/${entry#./}
-    to=$root$location/${entry#./}
-    if [ -L "$from" ]; then
-      if [ ! -L "$to" ]; then echo "missing: $to"
-      elif [ "$(readlink "$from")" != "$(readlink "$to")" ]; then echo "another target: $to"; fi >> "$results/problems.txt"
-    elif ! sudo test -f "$to"; then
-      echo "missing: $to" >> "$results/problems.txt"
-    elif ! sudo cmp -s "$from" "$to"; then
-      echo "other content: $to" >> "$results/problems.txt"
-    fi
-    printf '%s\n' "$to" >> paths
-    sudo stat -f '%Sp %Su:%Sg %N' "$to" >> "$results/installed.txt" 2> /dev/null
-    case $to in
-      */Library/LaunchDaemons/*.plist) printf 'system/%s\n' "$(/usr/libexec/PlistBuddy -c 'Print :Label' "$from" 2> /dev/null)" >> jobs.txt ;;
-      */Library/LaunchAgents/*.plist)
-        label=$(/usr/libexec/PlistBuddy -c 'Print :Label' "$from" 2> /dev/null)
-        printf 'gui/%s/%s\nuser/%s/%s\n' "$UID" "$label" "$UID" "$label" >> jobs.txt
-        ;;
-    esac
-  done < <(cd "$payload" && find . \( -type f -o -type l \) -print0)
-done < <(find expanded -name PackageInfo -print0)
+list_installed package
 [ -s receipts.new ] || echo "no receipt: nothing was installed" >> "$results/problems.txt"
+if [ -n "$previous" ]; then
+  # package.paths has the files of the features that are installed.
+  only_in previous.paths package.paths > old.paths
+  only_in previous.ids package.ids > old.ids
+  only_in previous.jobs package.jobs > old.jobs
+  still_there old.paths old.ids old.jobs | sed 's/^/of the previous version, /' >> "$results/problems.txt"
+fi
 if [ -s "$results/problems.txt" ]; then
   failed=yes
-  echo "failed ($(count "$results/problems.txt") of $(count paths) files)"
+  echo "failed ($(count "$results/problems.txt") problems, $(count package.paths) files)"
   show "$results/problems.txt"
 else
-  echo "ok ($(count paths) files, $(count receipts.new) receipts)"
+  echo "ok ($(count package.paths) files, $(count receipts.new) receipts)"
 fi
 
 # ---- uninstall
@@ -149,15 +234,9 @@ else
     echo "failed"
     show "$results/uninstall.txt"
   else
-    {
-      while IFS= read -r path; do
-        if sudo test -e "$path" || sudo test -L "$path"; then printf 'file: %s\n' "$path"; fi
-      done < paths
-      receipts | LC_ALL=C comm -12 receipts.new - | sed 's/^/receipt: /'
-      while IFS= read -r job; do
-        if sudo launchctl print "$job" > /dev/null 2>&1; then echo "job of launchd: $job"; fi
-      done < jobs.txt
-    } > "$results/remaining.txt"
+    LC_ALL=C sort -u package.paths previous.paths > all.paths
+    LC_ALL=C sort -u package.jobs previous.jobs > all.jobs
+    still_there all.paths receipts.new all.jobs > "$results/remaining.txt"
     if [ -s "$results/remaining.txt" ]; then
       failed=yes
       echo "failed ($(count "$results/remaining.txt") still there)"
@@ -178,6 +257,6 @@ else
     echo "ok (none)"
   fi
 fi
-sudo cp /var/log/install.log "$results/install.log" && sudo chown "$(id -un)" "$results/install.log"
+save_log
 find "$results" -type f -size 0 -delete
 [ -z "$failed" ] || exit 1

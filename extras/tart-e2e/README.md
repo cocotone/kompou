@@ -37,18 +37,21 @@ Another image works too when it has SSH turned on and a user with `sudo` (`--ima
 ```console
 $ kompou build examples/desktop-app/installer.ts --target pkg -o out/app.pkg
 $ extras/tart-e2e/tart-e2e.sh out/app.pkg
+$ extras/tart-e2e/tart-e2e.sh --previous app-1.0.pkg out/app.pkg      # as an upgrade from 1.0
 ```
 
 | Option | Meaning |
 | ------ | ------- |
 | `<package.pkg \| image.dmg>` | the package, or a disk image with one package and its uninstaller |
+| `--previous <file>` | a `.pkg` or `.dmg` of an earlier version: installed first, and the package over it ([Upgrades](#upgrades)) |
 | `--uninstaller <pkg>` | the package that uninstalls it. Default: `Uninstall <name>.pkg` next to the `.pkg` or in the `.dmg`, as `kompou build` writes it. Without one, the test ends after the check of the installation |
 | `--image <name>` | the VM image, also `KOMPOU_TART_IMAGE` |
 | `--out <folder>` | where the results go. Default: a new folder in `~/Library/Logs/kompou-e2e` |
 | `--window` | show the screen of the VM |
 | `--keep` | leave the VM running at the end, to look into it. The test prints how to connect to it and how to delete it |
 
-Exit code: `0` passed, `1` a check failed, `2` a problem of the Mac, of the input or of the VM; the message says which.
+Exit code: `0` passed, `1` a check failed, `2` a problem of the Mac, of the input or of the VM, or a
+previous version that cannot be installed; the message says which.
 Ctrl+C stops the test and deletes the VM.
 
 ## What is checked
@@ -63,12 +66,40 @@ Ctrl+C stops the test and deletes the VM.
   `/private/etc`, `/Users/Shared` and the folders of the home folder that packages use. This is a warning and does not
   fail the test. Only the topmost new folder is shown.
 
+### Upgrades
+
+With `--previous`, the test installs the earlier version, with its default choices, and then the package over it. In addition
+to the above:
+
+- the installer accepts the package: it refuses one that is older than the previous version, which fails the test;
+- the receipts of the package have its version;
+- the files, the receipts and the running jobs of launchd that only the previous version had are gone;
+- the uninstaller of the package removes what is left of both versions.
+
+A failure such as this one means that the new release does not say what became of a feature: add it to
+[`previousFeatures`](../../docs/macos.md#renamed-and-removed-features). `kompou build` cannot know the earlier release, so it does not
+warn about it.
+
+```
+      check ........................ failed (4 problems, 4 files)
+          of the previous version, file: /Library/Application Support/App/legacy.txt
+          of the previous version, file: /Library/LaunchDaemons/com.example.app.legacy.plist
+          of the previous version, receipt: com.example.app.legacy
+          of the previous version, job of launchd: system/com.example.app.legacy
+```
+
+Both versions must install for the computer, or both for one user.
+
+### Folders and files of macOS
+
 Kompou's uninstaller keeps the folders of macOS itself, even empty ones ([macos.md](../../docs/macos.md#uninstalling)).
 On a fresh Mac some of them do not exist before the installation, so a package for audio plug-ins leaves
 `/Library/Audio/Plug-Ins/VST3`, for example. macOS also writes files in the background: add a regular expression to
 [guest/noise.txt](guest/noise.txt) for a leftover that is clearly not the package's.
 
-Not checked: upgrades, choices other than the default ones, the pages of the installer, whether a job of launchd runs after
+### Not checked
+
+Choices other than the default ones, the pages of the installer, whether a job of launchd runs after
 the installation, and Gatekeeper. The signature of the package is shown, but a package without one passes: macOS refuses to open such a
 package when it was downloaded ([signing.md](../../docs/signing.md)).
 
@@ -81,7 +112,7 @@ The VM has network access, and the package runs its scripts as root in it.
 | `installed.txt` | the receipts, and the mode, the owner and the path of every installed file |
 | `problems.txt`, `remaining.txt` | what failed in the check, and what was still there after the uninstallation. Only when there is something |
 | `leftovers.txt` | all the leftovers. Only when there are any |
-| `install.txt`, `uninstall.txt` | what `installer` printed |
+| `install.txt`, `install-previous.txt`, `uninstall.txt` | what `installer` printed |
 | `install.log` | `/var/log/install.log` of the VM, with the output of the package's scripts |
 
 ## How it works
