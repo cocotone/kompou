@@ -114,9 +114,9 @@ jobs:
           git config --global core.autocrlf false
           git config --global core.eol lf
 
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@v7.2.0
         with:
           node-version: 22
           cache: npm
@@ -156,8 +156,11 @@ jobs:
       - uses: ./.github/actions/wait-artifact
         with:
           name: cahost
-          path: cahost
           job: "cahosts / CA hosts and tables"
+      - uses: actions/download-artifact@v7.0.0
+        with:
+          name: cahost
+          path: cahost
 
       # minimum: x64 with the three CA hosts, ctest -L minimum; full: build-release.bat (x64, x86, ARM64, all the tests
       # of x64 and x86) and the zips. Then the install round trips (the runner is elevated).
@@ -176,8 +179,11 @@ jobs:
       - uses: ./.github/actions/wait-artifact
         with:
           name: sample-bin
-          path: sample-bin
           job: "cahosts / CA hosts and tables"
+      - uses: actions/download-artifact@v7.0.0
+        with:
+          name: sample-bin
+          path: sample-bin
 
       - name: Produce windows-x64 (cross test)
         shell: cmd
@@ -191,14 +197,14 @@ jobs:
           scripts\test.bat produce --level full --name windows-x86 --kompou build\x86\src\Release\kompou.exe
           --sample-bin sample-bin
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@v7.0.2
         with:
           name: cross-windows-x64
           path: .out/cross/windows-x64/
           if-no-files-found: error
           include-hidden-files: true
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@v7.0.2
         if: inputs.level == 'full'
         with:
           name: cross-windows-x86
@@ -207,7 +213,7 @@ jobs:
           include-hidden-files: true
 
       # For the jobs lifecycle and ui-walk.
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@v7.0.2
         if: inputs.level == 'full'
         with:
           name: windows-x64-build
@@ -219,7 +225,7 @@ jobs:
             build/x64/tests/out/*.tables.json
           if-no-files-found: error
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@v7.0.2
         if: inputs.level == 'full'
         with:
           name: windows-release
@@ -230,7 +236,7 @@ jobs:
           include-hidden-files: true
 
       # docs/samples/09-*, 17-* and some docs/cookbook recipes install real programs; windows-arm64 builds them with these.
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@v7.0.2
         if: inputs.level == 'full'
         with:
           name: sample-bin-arm64
@@ -240,14 +246,14 @@ jobs:
             build/arm64/tests/Release/sample-com-server.dll
           if-no-files-found: error
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@v7.0.2
         if: always()
         with:
           name: ui-previews
           path: build/x64/tests/out/preview-*/
           if-no-files-found: ignore
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@v7.0.2
         if: always()
         with:
           name: test-log-windows
@@ -269,7 +275,7 @@ jobs:
       matrix:
         include: ${{ fromJSON(needs.plan.outputs.porting) }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
 
       # The toolchain of rust-toolchain.toml. The channel is passed explicitly: rustup before 1.28 needs it.
       - name: Rust toolchain
@@ -292,7 +298,7 @@ jobs:
           sudo apt-get install -y -qq --no-install-recommends "$@"
           bsdtar --version
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@v7.2.0
         with:
           node-version: 22
           cache: npm
@@ -310,7 +316,7 @@ jobs:
           echo "$RUNNER_TEMP/gnome-tools/bin" >> "$GITHUB_PATH"
           echo "KOMPOU_GNOME_DEPS_PREFIX=$GITHUB_WORKSPACE/build/gnome-deps" >> "$GITHUB_ENV"
 
-      - uses: actions/cache@v6
+      - uses: actions/cache@v6.1.0
         if: contains(matrix.preset, 'gnome')
         with:
           path: build/gnome-deps
@@ -322,14 +328,20 @@ jobs:
       - uses: ./.github/actions/wait-artifact
         with:
           name: cahost
-          path: cahost
           job: "cahosts / CA hosts and tables"
+      - uses: actions/download-artifact@v7.0.0
+        with:
+          name: cahost
+          path: cahost
 
       - uses: ./.github/actions/wait-artifact
         with:
           name: sample-bin
-          path: sample-bin
           job: "cahosts / CA hosts and tables"
+      - uses: actions/download-artifact@v7.0.0
+        with:
+          name: sample-bin
+          path: sample-bin
 
       - name: Build with the CA hosts and test
         run: sh scripts/test.sh build --level ${{ inputs.level }} --preset ${{ matrix.preset }} --cahost-dir cahost
@@ -348,14 +360,14 @@ jobs:
           sh scripts/test.sh produce --level ${{ inputs.level }} --name ${{ matrix.slice }} --kompou "$RUNNER_TEMP/kompou-x86_64" \
             --sample-bin sample-bin
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@v7.0.2
         with:
           name: cross-${{ matrix.name }}
           path: .out/cross/${{ matrix.name }}/
           if-no-files-found: error
           include-hidden-files: true
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@v7.0.2
         if: matrix.slice
         with:
           name: cross-${{ matrix.slice }}
@@ -364,14 +376,14 @@ jobs:
           include-hidden-files: true
 
       # The table the converter needs, to commit as porting/common/data/codepages-<converter>.tsv (full).
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@v7.0.2
         if: failure()
         with:
           name: codepages-${{ matrix.name }}
           path: build/codepages/
           if-no-files-found: ignore
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@v7.0.2
         if: always()
         with:
           name: test-log-${{ matrix.name }}
@@ -392,20 +404,20 @@ jobs:
           git config --global core.autocrlf false
           git config --global core.eol lf
 
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
 
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@v7.0.0
         with:
           name: windows-release
           path: dist
 
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@v7.0.0
         with:
           name: sample-bin-arm64
           path: sample-bin-arm64
 
       # The sample programs of the other producers (cahosts.yml), for the cross test.
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@v7.0.0
         with:
           name: sample-bin
           path: sample-bin
@@ -420,7 +432,7 @@ jobs:
         shell: pwsh
         run: ./tests/smoke/arm64-zip.ps1 -Zip kompou-arm64 -SampleBin sample-bin-arm64 -Out smoke-out -LogDir smoke-logs
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@v7.2.0
         with:
           node-version: 22
           cache: npm
@@ -432,14 +444,14 @@ jobs:
         shell: cmd
         run: scripts\test.bat produce --level full --name windows-arm64 --kompou kompou-arm64\kompou.exe --sample-bin sample-bin
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@v7.0.2
         with:
           name: cross-windows-arm64
           path: .out/cross/windows-arm64/
           if-no-files-found: error
           include-hidden-files: true
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@v7.0.2
         if: always()
         with:
           name: smoke-windows-arm64
@@ -453,9 +465,9 @@ jobs:
     if: inputs.level == 'full'
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@v7.2.0
         with:
           node-version: 22
           cache: npm
@@ -488,9 +500,9 @@ jobs:
           - { os: windows-11-arm, platform: arm64 }
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@v7.2.0
         with:
           node-version: 22
           cache: npm
@@ -499,13 +511,13 @@ jobs:
       - name: Install esbuild
         run: npm ci
 
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@v7.0.0
         if: matrix.platform != 'arm64'
         with:
           name: windows-x64-build
           path: bin/build/x64
 
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@v7.0.0
         if: matrix.platform == 'arm64'
         with:
           name: windows-release
@@ -525,7 +537,7 @@ jobs:
       - name: Lifecycles (${{ matrix.platform }})
         run: node tests/smoke/lifecycle-all.mjs --kompou ${{ steps.kompou.outputs.kompou }} --platform ${{ matrix.platform }} --out lifecycle-out
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@v7.0.2
         if: always()
         with:
           name: lifecycle-${{ matrix.os }}-${{ matrix.platform }}
@@ -541,9 +553,9 @@ jobs:
     if: inputs.level == 'full'
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
 
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@v7.0.0
         with:
           name: windows-x64-build
           path: artifact/build/x64
@@ -560,7 +572,7 @@ jobs:
           python tests/tools/compare-preview.py --build artifact/build/x64 --out preview-compare --max 2.5
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@v7.0.2
         if: always()
         with:
           name: ui-screenshots
@@ -583,14 +595,14 @@ jobs:
     if: inputs.level == 'full'
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
 
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@v7.0.0
         with:
           name: cahost
           path: cahost
 
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@v7.0.0
         if: inputs.font-tables
         with:
           name: windows-tables
@@ -631,7 +643,7 @@ jobs:
           build/windows-compare/Release/gdi_compare.exe $tables porting/common/tests/windows/gdi-strings.txt
           exit $LASTEXITCODE
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@v7.0.2
         if: always()
         with:
           name: pe-compare
@@ -651,19 +663,25 @@ jobs:
           - { arch: x64, runner: ubuntu-24.04, rust_target: x86_64-unknown-linux-musl }
           - { arch: arm64, runner: ubuntu-24.04-arm, rust_target: aarch64-unknown-linux-musl }
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
 
       - uses: ./.github/actions/wait-artifact
         with:
           name: cahost
-          path: cahost
           job: "cahosts / CA hosts and tables"
+      - uses: actions/download-artifact@v7.0.0
+        with:
+          name: cahost
+          path: cahost
 
       - uses: ./.github/actions/wait-artifact
         with:
           name: sample-bin
-          path: sample-bin
           job: "cahosts / CA hosts and tables"
+      - uses: actions/download-artifact@v7.0.0
+        with:
+          name: sample-bin
+          path: sample-bin
 
       - name: Build, test and package in Alpine
         run: >
@@ -680,7 +698,7 @@ jobs:
           tar -xzf dist/kompou-*-linux-*.tar.gz -C "$RUNNER_TEMP/package" --strip-components=1
           sh porting/linux/common/check-static.sh "$RUNNER_TEMP/package/bin" "$RUNNER_TEMP/package/examples/hello"
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@v7.2.0
         with:
           node-version: 22
 
@@ -689,7 +707,7 @@ jobs:
           sh scripts/test.sh produce --level full --name linux-${{ matrix.arch }}-musl
           --kompou "$RUNNER_TEMP/package/bin/kompou" --sample-bin sample-bin
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@v7.0.2
         with:
           name: cross-linux-${{ matrix.arch }}-musl
           path: .out/cross/linux-${{ matrix.arch }}-musl/
@@ -722,9 +740,9 @@ jobs:
           git config --global core.autocrlf false
           git config --global core.eol lf
 
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@v7.2.0
         with:
           node-version: 22
           cache: npm
@@ -732,7 +750,7 @@ jobs:
       - name: Install esbuild
         run: npm ci
 
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@v7.0.0
         with:
           pattern: cross-*
           path: .out/cross
@@ -746,7 +764,7 @@ jobs:
         if: matrix.os != 'windows'
         run: sh scripts/test.sh check --level ${{ inputs.level }} --name ${{ matrix.name }}
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@v7.0.2
         if: always()
         with:
           name: check-${{ matrix.name }}
@@ -764,13 +782,13 @@ jobs:
     if: ${{ !cancelled() && needs.check.result != 'skipped' }}
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@v7.2.0
         with:
           node-version: 22
 
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@v7.0.0
         with:
           pattern: check-*
           path: checks
@@ -781,7 +799,7 @@ jobs:
           find checks -name 'check-*.json' -exec cp {} .out/cross/ \;
           node scripts/test/main.mjs report --level ${{ inputs.level }} --cross-dir .out/cross
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@v7.0.2
         with:
           name: test-report
           path: .out/cross/report.md

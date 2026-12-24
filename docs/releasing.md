@@ -7,6 +7,7 @@ to the workflows. To make the same packages on your own machine, see
 - [The workflows](#the-workflows)
 - [Making a release](#making-a-release)
 - [The jobs](#the-jobs)
+- [The actions of the workflows](#the-actions-of-the-workflows)
 - [How signing works](#how-signing-works)
 - [Without secrets](#without-secrets)
 - [The signing environments](#the-signing-environments)
@@ -52,8 +53,9 @@ The release workflows:
   the run started on is built.
   Either way the commit's `CMakeLists.txt` must say `project(kompou VERSION <version>)`. Commits from
   before these workflows (without `scripts/workflow-*`, `.github/actions/wait-artifact` or
-  `tests/smoke/arm64-zip.ps1`, or whose `tools/package-release.ps1` still writes `SHA256SUMS.txt`)
-  cannot be released with them.
+  `tests/smoke/arm64-zip.ps1`, or whose `tools/package-release.ps1` still writes `SHA256SUMS.txt`, or
+  whose `wait-artifact` still downloads the artifact itself: 1.3.3 and earlier) cannot be released with
+  them, nor built again without `publish`.
 - **The tests.** The input `tests` is `smoke` by default: the builds run no ctest, and the run
   requires a successful run of test.yml at the level `full` on the same commit. release-macos.yml
   requires **Test (full)** with the macOS jobs; release-windows.yml and release-linux.yml also accept
@@ -162,6 +164,35 @@ The macOS and Linux jobs wait for the custom action hosts with
 [.github/actions/wait-artifact](../.github/actions/wait-artifact/action.yml) rather than `needs:`, so
 that they do not wait for the whole cahosts job. No build cache is used: what is released is built
 from the commit alone.
+
+## The actions of the workflows
+
+The workflows name each action by its full version (`actions/checkout@v7.0.1`), and
+[.github/workflows/actions.lock](../.github/workflows/actions.lock), a
+[workflow lockfile](https://docs.github.com/en/actions/concepts/security/workflow-dependency-lockfiles),
+holds the commit of each, and of the actions that these use themselves. GitHub runs the locked commits, so
+moving a tag to other code does not change what the workflows run.
+
+- **Updates.** Once a month Dependabot ([.github/dependabot.yml](../.github/dependabot.yml)) opens one
+  pull request with the new versions and their entries in `actions.lock`. A version waits 7 days after
+  its release. No test starts by itself: run **Test (full)** on the branch of the pull request, or on
+  main before the next release. The release workflows run only from main, so when an action they use
+  has changed, run release.yml with `publish` off once before the release.
+- **Changing a workflow.** After adding, removing or changing a `uses:`, update the lockfile with the
+  [GitHub CLI](https://cli.github.com/) and its extension, and commit it with the workflow. Do not edit
+  the lockfile by hand.
+
+  ```console
+  $ gh extension install github/gh-actions-lock
+  $ gh actions-lock
+  $ gh actions-lock --verify
+  ```
+
+  The message `Cannot follow … workspace-local actions` is expected: it names the actions of
+  `.github/actions`.
+- **Local actions.** The actions of `.github/actions` must not use other actions: the lockfile cannot
+  cover those, and the job would fail at that step. The job uses them itself, as it does
+  `actions/download-artifact` after `wait-artifact`.
 
 ## How signing works
 

@@ -71,7 +71,7 @@ jobs:
       version: ${{ steps.prepare.outputs.version }}
       sha: ${{ steps.prepare.outputs.sha }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
 
       # The tests are checked by each OS's workflow.
       - uses: ./.github/actions/release-prepare
