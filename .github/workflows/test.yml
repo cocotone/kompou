@@ -156,8 +156,11 @@ jobs:
       - uses: ./.github/actions/wait-artifact
         with:
           name: cahost
-          path: cahost
           job: "cahosts / CA hosts and tables"
+      - uses: actions/download-artifact@v7
+        with:
+          name: cahost
+          path: cahost
 
       # minimum: x64 with the three CA hosts, ctest -L minimum; full: build-release.bat (x64, x86, ARM64, all the tests
       # of x64 and x86) and the zips. Then the install round trips (the runner is elevated).
@@ -176,8 +179,11 @@ jobs:
       - uses: ./.github/actions/wait-artifact
         with:
           name: sample-bin
-          path: sample-bin
           job: "cahosts / CA hosts and tables"
+      - uses: actions/download-artifact@v7
+        with:
+          name: sample-bin
+          path: sample-bin
 
       - name: Produce windows-x64 (cross test)
         shell: cmd
@@ -322,14 +328,20 @@ jobs:
       - uses: ./.github/actions/wait-artifact
         with:
           name: cahost
-          path: cahost
           job: "cahosts / CA hosts and tables"
+      - uses: actions/download-artifact@v7
+        with:
+          name: cahost
+          path: cahost
 
       - uses: ./.github/actions/wait-artifact
         with:
           name: sample-bin
-          path: sample-bin
           job: "cahosts / CA hosts and tables"
+      - uses: actions/download-artifact@v7
+        with:
+          name: sample-bin
+          path: sample-bin
 
       - name: Build with the CA hosts and test
         run: sh scripts/test.sh build --level ${{ inputs.level }} --preset ${{ matrix.preset }} --cahost-dir cahost
@@ -656,14 +668,20 @@ jobs:
       - uses: ./.github/actions/wait-artifact
         with:
           name: cahost
-          path: cahost
           job: "cahosts / CA hosts and tables"
+      - uses: actions/download-artifact@v7
+        with:
+          name: cahost
+          path: cahost
 
       - uses: ./.github/actions/wait-artifact
         with:
           name: sample-bin
-          path: sample-bin
           job: "cahosts / CA hosts and tables"
+      - uses: actions/download-artifact@v7
+        with:
+          name: sample-bin
+          path: sample-bin
 
       - name: Build, test and package in Alpine
         run: >

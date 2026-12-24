@@ -140,8 +140,11 @@ jobs:
       - uses: ./.github/actions/wait-artifact
         with:
           name: cahost
-          path: cahost
           job: ${{ inputs.called && 'cahosts / CA hosts and tables' || 'cahosts-linux / CA hosts and tables' }}
+      - uses: actions/download-artifact@v7
+        with:
+          name: cahost
+          path: cahost
 
       - name: Build and package in Alpine (tests ${{ needs.prepare.outputs.tests }})
         run: >
@@ -212,8 +215,11 @@ jobs:
       - uses: ./.github/actions/wait-artifact
         with:
           name: cahost
-          path: cahost
           job: ${{ inputs.called && 'cahosts / CA hosts and tables' || 'cahosts-linux / CA hosts and tables' }}
+      - uses: actions/download-artifact@v7
+        with:
+          name: cahost
+          path: cahost
 
       - name: Build with the CA hosts (tests ${{ needs.prepare.outputs.tests }})
         env:
@@ -344,30 +350,42 @@ jobs:
       - uses: ./.github/actions/wait-artifact
         with:
           name: package-linux-x64
-          path: dist
           job: linux / x64
           timeout-minutes: "150"
+      - uses: actions/download-artifact@v7
+        with:
+          name: package-linux-x64
+          path: dist
 
       - uses: ./.github/actions/wait-artifact
         with:
           name: package-linux-arm64
-          path: dist
           job: linux / arm64
           timeout-minutes: "150"
+      - uses: actions/download-artifact@v7
+        with:
+          name: package-linux-arm64
+          path: dist
 
       - uses: ./.github/actions/wait-artifact
         with:
           name: package-linux-gui-x64
-          path: dist
           job: linux / x64 / gui
           timeout-minutes: "150"
+      - uses: actions/download-artifact@v7
+        with:
+          name: package-linux-gui-x64
+          path: dist
 
       - uses: ./.github/actions/wait-artifact
         with:
           name: package-linux-gui-arm64
-          path: dist
           job: linux / arm64 / gui
           timeout-minutes: "150"
+      - uses: actions/download-artifact@v7
+        with:
+          name: package-linux-gui-arm64
+          path: dist
 
       # The key is imported into a keyring of this job only, and removed after.
       - name: SHA256SUMS-linux.txt and the GPG signatures
@@ -426,8 +444,11 @@ jobs:
       - uses: ./.github/actions/wait-artifact
         with:
           name: tables-checked
-          path: tables-checked
           job: ${{ inputs.called && 'cahosts / CA hosts and tables' || 'cahosts-linux / CA hosts and tables' }}
+      - uses: actions/download-artifact@v7
+        with:
+          name: tables-checked
+          path: tables-checked
 
       - uses: actions/download-artifact@v7
         with:

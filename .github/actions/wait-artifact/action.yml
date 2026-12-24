@@ -1,16 +1,15 @@
 name: Wait for an artifact of this run
 description: >
-  Waits until another job of the same run has uploaded the artifact, then downloads it. A job that needs the artifact
-  only at its end uses this instead of `needs:`, so that it starts at once (test.yml and the release workflows: the macOS and
-  Linux builds wait for the CA hosts of cahosts.yml only before they embed them). Gives up when the job that uploads it
-  has ended without it. The job needs the permission actions: read.
+  Waits until another job of the same run has uploaded the artifact; the job then downloads it with
+  actions/download-artifact. A job that needs the artifact only at its end uses this instead of `needs:`, so that it
+  starts at once (test.yml and the release workflows: the macOS and Linux builds wait for the CA hosts of cahosts.yml
+  only before they embed them). Gives up when the job that uploads it has ended without it. The job needs the permission
+  actions: read. It does not download the artifact itself: a local action (./) that uses another action cannot be
+  covered by a workflow lockfile (gh actions-lock).
 
 inputs:
   name:
     description: The artifact's name
-    required: true
-  path:
-    description: Where to download it
     required: true
   job:
     description: >
@@ -60,8 +59,3 @@ runs:
           fi
           sleep 15
         done
-
-    - uses: actions/download-artifact@v7
-      with:
-        name: ${{ inputs.name }}
-        path: ${{ inputs.path }}

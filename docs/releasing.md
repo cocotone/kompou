@@ -52,8 +52,9 @@ The release workflows:
   the run started on is built.
   Either way the commit's `CMakeLists.txt` must say `project(kompou VERSION <version>)`. Commits from
   before these workflows (without `scripts/workflow-*`, `.github/actions/wait-artifact` or
-  `tests/smoke/arm64-zip.ps1`, or whose `tools/package-release.ps1` still writes `SHA256SUMS.txt`)
-  cannot be released with them.
+  `tests/smoke/arm64-zip.ps1`, or whose `tools/package-release.ps1` still writes `SHA256SUMS.txt`, or
+  whose `wait-artifact` still downloads the artifact itself: 1.3.3 and earlier) cannot be released with
+  them, nor built again without `publish`.
 - **The tests.** The input `tests` is `smoke` by default: the builds run no ctest, and the run
   requires a successful run of test.yml at the level `full` on the same commit. release-macos.yml
   requires **Test (full)** with the macOS jobs; release-windows.yml and release-linux.yml also accept

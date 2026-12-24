@@ -161,8 +161,11 @@ jobs:
       - uses: ./.github/actions/wait-artifact
         with:
           name: cahost
-          path: cahost
           job: ${{ inputs.called && 'cahosts / CA hosts and tables' || 'cahosts-macos / CA hosts and tables' }}
+      - uses: actions/download-artifact@v7
+        with:
+          name: cahost
+          path: cahost
 
       - name: Build with the CA hosts (tests ${{ needs.prepare.outputs.tests }})
         env:
@@ -284,8 +287,11 @@ jobs:
       - uses: ./.github/actions/wait-artifact
         with:
           name: tables-checked
-          path: tables-checked
           job: ${{ inputs.called && 'cahosts / CA hosts and tables' || 'cahosts-macos / CA hosts and tables' }}
+      - uses: actions/download-artifact@v7
+        with:
+          name: tables-checked
+          path: tables-checked
 
       - uses: actions/download-artifact@v7
         with:

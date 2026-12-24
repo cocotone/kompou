@@ -108,8 +108,8 @@
   <text class="s" x="44" y="512">and kompou-gui when it is built; nothing else is compiled again</text>
   <rect class="warn" x="552" y="342" width="518" height="182" rx="10"/>
   <text class="n" x="564" y="363">wait-artifact</text>
-  <text class="s" x="564" y="381">• polls the artifacts of this run every 15 seconds, and downloads</text>
-  <text class="s" x="564" y="397">   the artifact once it is there</text>
+  <text class="s" x="564" y="381">• polls the artifacts of this run every 15 seconds, and ends once</text>
+  <text class="s" x="564" y="397">   it is there: actions/download-artifact downloads it next</text>
   <text class="s" x="564" y="413">• stops with an error when the job that uploads it has ended</text>
   <text class="s" x="564" y="429">   without it: the job is found by its name, or by a name that ends</text>
   <text class="s" x="564" y="445">   with " / &lt;name&gt;" when another workflow calls this one</text>
