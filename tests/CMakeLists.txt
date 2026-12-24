@@ -86,8 +86,10 @@ add_test(NAME m1_hardcoded.validate COMMAND kompou validate "${_out}/m1.msi")
 set_tests_properties(m1_hardcoded.validate PROPERTIES DEPENDS m1_hardcoded)
 
 # Every sample and example must build and pass ICE validation with 0 errors and 0 warnings.
-# Each build writes its evaluated definition to ${_out}/ir (--dump-ir) for definition.keys below.
+# Each build writes its evaluated definition to ${_out}/ir (--dump-ir) for definition.keys below. _imports: the packages
+# for the import.* tests below, "<name>|<package>|<the test that builds it>".
 set(_key_definitions "")
+set(_imports "")
 file(GLOB _samples "${PROJECT_SOURCE_DIR}/docs/samples/*.ts" "${PROJECT_SOURCE_DIR}/docs/samples/*.js")
 file(GLOB _integration "${CMAKE_CURRENT_SOURCE_DIR}/integration/*.ts")
 # docs/cookbook: files starting with "_" are shared modules, not packages.
@@ -115,6 +117,7 @@ foreach(_entry IN LISTS _entries)
            COMMAND kompou build "${_entry}" -o "${_out}/${_stem}.msi" --validate --dump-tables "${_out}/${_stem}.tables.json"
                    --dump-ir "${_out}/ir/${_stem}.json")
   list(APPEND _key_definitions build.${_stem})
+  list(APPEND _imports "${_stem}|${_out}/${_stem}.msi|build.${_stem}")
   set_tests_properties(build.${_stem} PROPERTIES
                        FAIL_REGULAR_EXPRESSION "[1-9][0-9]* warning\\(s\\)"
                        ENVIRONMENT "SAMPLE_BIN_DIR=$<TARGET_FILE_DIR:kompou_sample_service>")
@@ -267,16 +270,6 @@ set_tests_properties(media.uncompressed-layout PROPERTIES DEPENDS build.15-media
 # `kompou import`: every package built above becomes a definition again, which must build into a
 # package with the same rows (tests/import-roundtrip.cmake). Covers external cabinets and the
 # uncompressed layout (15-media), script custom actions, native actions, dialogs and raw tables.
-set(_imports)
-foreach(_entry IN LISTS _entries)
-  get_filename_component(_stem "${_entry}" NAME_WE)
-  get_filename_component(_dir "${_entry}" DIRECTORY)
-  get_filename_component(_dirname "${_dir}" NAME)
-  if(_stem STREQUAL "installer")
-    set(_stem "${_dirname}")
-  endif()
-  list(APPEND _imports "${_stem}|${_out}/${_stem}.msi|build.${_stem}")
-endforeach()
 foreach(_entry IN LISTS _showcase)
   get_filename_component(_stem "${_entry}" NAME_WE)
   if(NOT _stem MATCHES "^_")
