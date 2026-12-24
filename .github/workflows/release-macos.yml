@@ -162,7 +162,7 @@ jobs:
         with:
           name: cahost
           job: ${{ inputs.called && 'cahosts / CA hosts and tables' || 'cahosts-macos / CA hosts and tables' }}
-      - uses: actions/download-artifact@v7.0.0
+      - uses: actions/download-artifact@v8.0.2
         with:
           name: cahost
           path: cahost
@@ -288,12 +288,12 @@ jobs:
         with:
           name: tables-checked
           job: ${{ inputs.called && 'cahosts / CA hosts and tables' || 'cahosts-macos / CA hosts and tables' }}
-      - uses: actions/download-artifact@v7.0.0
+      - uses: actions/download-artifact@v8.0.2
         with:
           name: tables-checked
           path: tables-checked
 
-      - uses: actions/download-artifact@v7.0.0
+      - uses: actions/download-artifact@v8.0.2
         with:
           name: release-macos
           path: dist
