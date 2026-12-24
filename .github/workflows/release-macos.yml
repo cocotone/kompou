@@ -101,7 +101,7 @@ jobs:
       tag-exists: ${{ steps.prepare.outputs.tag-exists }}
       tests: ${{ steps.prepare.outputs.tests }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
 
       - uses: ./.github/actions/release-prepare
         id: prepare
@@ -139,11 +139,11 @@ jobs:
             exit 1
           fi
 
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
         with:
           ref: ${{ needs.prepare.outputs.sha }}
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@v7.2.0
         with:
           node-version: 22
           cache: npm
@@ -162,7 +162,7 @@ jobs:
         with:
           name: cahost
           job: ${{ inputs.called && 'cahosts / CA hosts and tables' || 'cahosts-macos / CA hosts and tables' }}
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@v7.0.0
         with:
           name: cahost
           path: cahost
@@ -253,7 +253,7 @@ jobs:
           security delete-keychain "$RUNNER_TEMP/kompou-sign.keychain-db" 2>/dev/null || true
           rm -rf .secrets
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@v7.0.2
         with:
           name: release-macos
           path: |
@@ -261,7 +261,7 @@ jobs:
             .out/porting/SHA256SUMS-macos.txt
           if-no-files-found: error
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@v7.0.2
         if: always()
         with:
           name: workflow-log-macos
@@ -279,7 +279,7 @@ jobs:
       id-token: write       # actions/attest: the identity of this workflow, for the signature of the attestation
       attestations: write
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
         with:
           sparse-checkout: .github/actions
 
@@ -288,19 +288,19 @@ jobs:
         with:
           name: tables-checked
           job: ${{ inputs.called && 'cahosts / CA hosts and tables' || 'cahosts-macos / CA hosts and tables' }}
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@v7.0.0
         with:
           name: tables-checked
           path: tables-checked
 
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@v7.0.0
         with:
           name: release-macos
           path: dist
 
       # Before the upload, so that no file is on the release without its attestation: that this workflow made it
       # (docs/releasing.md#checking-a-release).
-      - uses: actions/attest@v4
+      - uses: actions/attest@v4.2.2
         with:
           subject-path: dist/*
 
