@@ -13,6 +13,7 @@ usage() {
 usage: tart-e2e.sh [options] <package.pkg | image.dmg>
 
   --previous <file>    a .pkg or .dmg of an earlier version: install it first, and the package over it
+  --home               install into the home folder of the user, when the package can (product.scope "perUserOrMachine")
   --uninstaller <pkg>  the package that uninstalls it (default: "Uninstall <name>.pkg" next to the .pkg, or in the .dmg)
   --image <name>       the VM image (default: ghcr.io/cirruslabs/macos-tahoe-base:latest)
   --out <folder>       where the results go (default: a new folder in ~/Library/Logs/kompou-e2e)
@@ -47,11 +48,12 @@ image=${KOMPOU_TART_IMAGE:-ghcr.io/cirruslabs/macos-tahoe-base:latest}
 user=${KOMPOU_TART_USER:-admin}
 KOMPOU_TART_PASSWORD=${KOMPOU_TART_PASSWORD:-admin}
 export KOMPOU_TART_PASSWORD
-package="" previous="" uninstaller="" out="" keep="" graphics=--no-graphics
+package="" previous="" uninstaller="" out="" keep="" home="" graphics=--no-graphics
 while [ $# -gt 0 ]; do
   case $1 in
     --help | -h) usage; exit 0 ;;
     --keep) keep=yes ;;
+    --home) home=--home ;;
     --window) graphics="" ;;
     --previous | --uninstaller | --image | --out)
       [ $# -ge 2 ] || problem "$1 needs a value"
@@ -162,7 +164,7 @@ COPYFILE_DISABLE=1 tar -C "$work" -cf - e2e | in_vm 'tar -xf -' || problem "cann
 done_step "macOS $(in_vm sw_vers -productVersion < /dev/null), $(seconds)"
 
 echo "[4/5] Testing the package"
-in_vm 'bash e2e/guest.sh' < /dev/null
+in_vm "bash e2e/guest.sh $home" < /dev/null
 status=$?
 in_vm 'cd e2e/results && tar -cf - .' < /dev/null 2> /dev/null | tar -C "$out" -xf - 2> /dev/null || echo "warning: the results could not be copied from the VM" >&2
 

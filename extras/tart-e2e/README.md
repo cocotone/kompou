@@ -44,6 +44,7 @@ $ extras/tart-e2e/tart-e2e.sh --previous app-1.0.pkg out/app.pkg      # as an up
 | ------ | ------- |
 | `<package.pkg \| image.dmg>` | the package, or a disk image with one package and its uninstaller |
 | `--previous <file>` | a `.pkg` or `.dmg` of an earlier version: installed first, and the package over it ([Upgrades](#upgrades)) |
+| `--home` | install into the home folder instead of for the whole computer, for a package that can do both (`product.scope` `"perUserOrMachine"`) |
 | `--uninstaller <pkg>` | the package that uninstalls it. Default: `Uninstall <name>.pkg` next to the `.pkg` or in the `.dmg`, as `kompou build` writes it. Without one, the test ends after the check of the installation |
 | `--image <name>` | the VM image, also `KOMPOU_TART_IMAGE` |
 | `--out <folder>` | where the results go. Default: a new folder in `~/Library/Logs/kompou-e2e` |
@@ -57,7 +58,7 @@ Ctrl+C stops the test and deletes the VM.
 ## What is checked
 
 - **install**: `installer` installs the package with its default choices: for the whole computer, or in the home folder
-  when the package is for one user only (`product.scope` `"perUser"`).
+  when the package is for one user only (`product.scope` `"perUser"`) or with `--home`.
 - **check**: every file and symbolic link of the packages that have a receipt now is in its place, with the content or
   the target that it has in the package. A `postinstall` that changes or deletes an installed file fails this check.
 - **uninstall**: the uninstaller succeeds; these files, the receipts, and the jobs of launchd whose `.plist` the package
@@ -88,7 +89,8 @@ warn about it.
           of the previous version, job of launchd: system/com.example.app.legacy
 ```
 
-Both versions must install for the computer, or both for one user.
+Both versions must install for the computer, or both for one user. A package with `"perUserOrMachine"` has two
+installations that are upgraded on their own: test it twice, with and without `--home`.
 
 ### Folders and files of macOS
 

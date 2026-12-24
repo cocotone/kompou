@@ -62,6 +62,7 @@ expect 2 "is not a .pkg or a .dmg" "$work/app.txt"
 expect 2 "one package at a time" "$work/app.pkg" "$work/app.pkg"
 expect 2 "missing.pkg not found" --uninstaller "$work/missing.pkg" "$work/app.pkg"
 expect 2 "missing.dmg not found" --previous "$work/missing.dmg" "$work/app.pkg"
+expect 2 "missing.pkg not found" --home "$work/missing.pkg"
 expect 2 "app.txt is not a .pkg or a .dmg" --previous "$work/app.txt" "$work/app.pkg"
 # An Intel Mac stops one check earlier.
 if [ "$(sysctl -n hw.optional.arm64 2> /dev/null)" = 1 ]; then

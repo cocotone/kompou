@@ -1,13 +1,13 @@
 #!/bin/bash
 # The part of tart-e2e.sh that runs in the VM: installs e2e/in/package.pkg (or the package of package.dmg), checks it,
 # uninstalls it, and writes what it found to e2e/results. With e2e/in/previous.pkg (or .dmg), installs that one first and the
-# package over it. Runs with the bash 3.2 and the tools of macOS alone.
+# package over it. With --home, installs into the home folder. Runs with the bash 3.2 and the tools of macOS alone.
 # Exit code: 0 passed, 1 a check failed, 2 the package cannot be tested.
 set -u
 cd "$(dirname "$0")" || exit 2
 results=$PWD/results
 mkdir -p "$results"
-failed=""
+failed="" home=${1:-}
 
 step() {
   line="      $1 "
@@ -48,19 +48,21 @@ open_image() {
   hdiutil detach -quiet "$PWD/mnt"
 }
 attribute() { xmllint --xpath "string($2)" "$1" 2> /dev/null; }
-# read_package <name>: expands in/<name>.pkg to expanded.<name>, and sets where it installs. A package for the home folder
-# alone (product.scope "perUser") installs there without root, any other for the computer.
+# read_package <name>: expands in/<name>.pkg to expanded.<name>, and sets where it installs: in the home folder, without root, a
+# package for one user alone (product.scope "perUser"), and with --home one that can do both ("perUserOrMachine"); any
+# other for the computer.
 read_package() {
-  local log
+  local log can_home=""
   log=$(pkgutil --expand-full "in/$1.pkg" "expanded.$1" 2>&1) || problem "pkgutil cannot expand the package: $log"
   root="" target=/ as_root=sudo
-  if [ -f "expanded.$1/Distribution" ] && [ "$(attribute "expanded.$1/Distribution" '//domains/@enable_localSystem')" = false ] \
-    && [ "$(attribute "expanded.$1/Distribution" '//domains/@enable_currentUserHome')" = true ]; then
-    root=$HOME target=CurrentUserHomeDirectory as_root=""
+  [ "$(attribute "expanded.$1/Distribution" '//domains/@enable_currentUserHome')" != true ] || can_home=yes
+  [ -z "$home" ] || [ -n "$can_home" ] || problem "--home: the package installs for the computer only"
+  if [ -n "$home" ] || { [ -n "$can_home" ] && [ "$(attribute "expanded.$1/Distribution" '//domains/@enable_localSystem')" = false ]; }; then
+    root=$HOME target=CurrentUserHomeDirectory as_root="" can_home=""
   fi
   local signature
   signature=$(pkgutil --check-signature "in/$1.pkg" | sed -n 's/^ *Status: //p')
-  about="${root:+for one user, }${signature:-signature unknown}"
+  about="${root:+for one user, }${can_home:+for the computer; --home tests the home folder; }${signature:-signature unknown}"
 }
 
 previous=""
