@@ -90,6 +90,9 @@ inline std::string toMsiIdentifier(std::string_view s) {
     return out;
 }
 
+/// How many characters to add, remove or replace to get from one text to the other, ignoring case: for "did you mean".
+size_t editDistance(const std::string& a, const std::string& b);
+
 /// Quotes a string for JSON output.
 std::string jsonQuote(std::string_view s);
 

@@ -215,9 +215,45 @@ void printQuestions(const practice::Form& f) {
     }
 }
 
+/// `kompou init --practice`.
+int initFromPractice(const ParsedArgs& a) {
+    std::string practiceArg = a.get("--practice"), lang = a.get("--lang", "en");
+    if (practiceArg.empty()) return usageError("init", "--set and --lang go with --practice");
+    for (const char* option : {"--target", "--types-only"})
+        if (a.has(option)) return usageError("init", std::string(option) + " does not go with --practice");
+    if (lang != "en" && lang != "ja") return usageError("init", "--lang takes en or ja, not '" + lang + "'");
+    std::map<std::string, std::string> answers;
+    for (const auto& set : a.all("--set")) {
+        size_t eq = set.find('=');
+        if (eq == std::string::npos || eq == 0) return usageError("init", "--set takes <parameter>=<value>, not '" + set + "'");
+        answers[set.substr(0, eq)] = set.substr(eq + 1);
+    }
+    std::string error;
+    std::string file = practice::findPractice(practiceArg, error);
+    if (file.empty()) {
+        fprintf(stderr, "kompou init: %s\n", error.c_str());
+        return 1;
+    }
+    auto g = practice::generate(file, answers, lang);
+    if (!g.errors.empty()) {
+        for (const auto& e : g.errors) fprintf(stderr, "kompou init: %s\n", e.c_str());
+        printQuestions(practice::readForm(file));
+        fprintf(stderr, "\n%s", kPracticeUsage);
+        return 2;
+    }
+    fs::path dir = a.positional.empty() ? fs::current_path() : fs::u8path(a.positional[0]);
+    std::error_code ec;
+    fs::create_directories(dir, ec);
+    fprintf(stderr, "practice: %s\n", file.c_str());
+    // A practice for macOS makes a definition for the macOS targets.
+    bool mac = practice::readForm(file).platform == "macos";
+    return scaffold(dir, g.installerTs, false, a.has("--force"), buildCommand(mac ? Target::Pkg : Target::Msi));
+}
+
 } // namespace
 
 int cmdInit(const ParsedArgs& a) {
+    if (a.has("--practice") || a.has("--set") || a.has("--lang")) return initFromPractice(a);
     std::optional<Target> target;
     if (a.has("--target")) {
         target = pipeline::parseTarget(a.get("--target"));
@@ -246,62 +282,6 @@ int cmdInit(const ParsedArgs& a) {
         also = hostTarget() == Target::Msi ? "kompou build --target pkg (the macOS package, from the same installer.ts)"
                                            : "kompou build (the Windows Installer package, from the same installer.ts)";
     return scaffold(dir, exampleInstaller(target), true, force, buildCommand(hostTarget()), also);
-}
-
-int cmdInitFromPractice(const std::vector<std::string>& in) {
-    // in[0] is "init".
-    std::string practiceArg, lang = "en", dirArg;
-    std::map<std::string, std::string> answers;
-    bool force = false;
-    for (size_t i = 1; i < in.size(); ++i) {
-        std::string arg = in[i], value;
-        auto valued = [&](const char* name) {
-            std::string n = name;
-            if (arg == n && i + 1 < in.size()) return value = in[++i], true;
-            if (startsWith(arg, n + "=")) return value = arg.substr(n.size() + 1), true;
-            return false;
-        };
-        if (valued("--practice")) {
-            practiceArg = value;
-        } else if (valued("--lang")) {
-            lang = value;
-        } else if (valued("--set")) {
-            size_t eq = value.find('=');
-            if (eq == std::string::npos || eq == 0) {
-                fprintf(stderr, "kompou init: --set takes <parameter>=<value>, not '%s'\n%s", value.c_str(), kPracticeUsage);
-                return 2;
-            }
-            answers[value.substr(0, eq)] = value.substr(eq + 1);
-        } else if (arg == "--force") {
-            force = true;
-        } else if (startsWith(arg, "-") || !dirArg.empty()) {
-            fprintf(stderr, "kompou init: unknown argument '%s'\n%s", arg.c_str(), kPracticeUsage);
-            return 2;
-        } else {
-            dirArg = arg;
-        }
-    }
-    if (practiceArg.empty() || (lang != "en" && lang != "ja")) return fputs(kPracticeUsage, stderr), 2;
-    std::string error;
-    std::string file = practice::findPractice(practiceArg, error);
-    if (file.empty()) {
-        fprintf(stderr, "kompou init: %s\n", error.c_str());
-        return 1;
-    }
-    auto g = practice::generate(file, answers, lang);
-    if (!g.errors.empty()) {
-        for (const auto& e : g.errors) fprintf(stderr, "kompou init: %s\n", e.c_str());
-        printQuestions(practice::readForm(file));
-        fprintf(stderr, "\n%s", kPracticeUsage);
-        return 2;
-    }
-    fs::path dir = dirArg.empty() ? fs::current_path() : fs::u8path(dirArg);
-    std::error_code ec;
-    fs::create_directories(dir, ec);
-    fprintf(stderr, "practice: %s\n", file.c_str());
-    // A practice for macOS makes a definition for the macOS targets.
-    bool mac = practice::readForm(file).platform == "macos";
-    return scaffold(dir, g.installerTs, false, force, buildCommand(mac ? Target::Pkg : Target::Msi));
 }
 
 } // namespace kompou::cli

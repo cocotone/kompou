@@ -24,146 +24,13 @@ namespace kompou::cli {
 
 namespace {
 
-const char* kUsage = R"(kompou - build Windows Installer (.msi) packages from TypeScript (and macOS packages, --target)
-
-usage:
-  kompou init [dir] [--target msi|pkg|dmg] [--force] [--types-only]
-                                                       scaffold installer.ts, msi.d.ts, tsconfig.json, package.json;
-                                                       installer.ts builds as every target, or as the one given
-  kompou init [dir] --practice <id|file> [--set <parameter>=<value>]... [--lang en|ja]
-                                                       the same, with an installer.ts made from a practice
-  kompou build [installer.ts] [-o out.msi] [options]   build a package
-  kompou stage [installer.ts] -o <dir>                 copy the files to sign into a staging folder
-  kompou sign --stage payload <dir> --signing <file>   sign the staged files
-  kompou sign --stage msi <package.msi> --signing <file> [--payload <dir>]
-                                                       sign the external cabinets and the package
-  kompou sign --stage pkg <package.pkg> --signing <file>
-                                                       sign the macOS package and notarize it
-  kompou strings <culture> [-o file]                   write (or complete) a strings file for a culture
-  kompou validate <package.msi> [--cub darice.cub]     run ICE validation
-  kompou dump <package.msi> [-o tables.json] [--all]   dump all tables as JSON
-  kompou diff <old.msi> <new.msi> [--all]              compare two packages and check the upgrade
-  kompou preview <package.msi> [-o dir] [options]      render the installer dialogs as SVG
-  kompou inspect <package.msi> [-o report.json] [...]  report what the package does to the system
-  kompou import <package.msi> [-o installer.ts]        turn a package into a definition and its files
-  kompou practices [add|remove <path>] [--json]        list the practices (how a kind of product is installed),
-                                                       or use your own from a file or folder (see practices options)
-  kompou targets [--json]                              list what build --target takes and whether this kompou
-                                                       can build it
-  kompou guid [count]                                  print new GUIDs
-  kompou --version
-
-build options:
-  -o, --out <file>          output package (default: <entry name>.msi, .pkg or .dmg next to the entry)
-  --target msi|pkg|dmg      what to build: a Windows Installer package (msi, the default), a macOS
-                            installer package (pkg) or a macOS disk image with it (dmg); docs/macos.md
-  --culture <name>[,...]    build for these cultures, e.g. ja-JP or en-US,de-DE (default: from
-                            product.language, else en-US); {culture} in paths is replaced
-  --strings <dir>           strings files <culture>.json (default: strings/ next to the entry)
-  --dump-tables [file]      also write every table as JSON (default: <out>.tables.json)
-  --dump-ir [file]          write the evaluated definition (IR) as JSON
-  --validate                run ICE validation after building (errors fail the build)
-  --cub <file>              ICE rules file (default: darice.cub from the Windows SDK)
-  --esbuild <exe>           esbuild executable (default: node_modules or PATH)
-  --cahost <dll>            custom action host DLL (default: embedded in kompou.exe)
-  --baseline <old.msi>      check that the package upgrades the previous release cleanly
-  --signing <file>          sign with signing.json: the files of the package, then the external
-                            cabinets, then the package (see docs/signing.md)
-  --staging <dir>           keep the signed copies of the files in this folder
-  --payload <dir>           build from a staging folder signed by `kompou sign --stage payload`
-  --dry-run                 print which files would be signed and why the others are not
-  --json-diagnostics        print diagnostics as JSON lines
-
-preview options:
-  -o, --out <dir>           output directory (default: <package>-preview next to the package)
-  --dialog <name>           render only this dialog (repeatable)
-  --state <state>           install (default), change, repair, remove or resume
-  --set <Property=Value>    override a property before evaluating conditions (repeatable)
-  --dpi <dpi>               lay the dialogs out for a display scale: 96 (100%, default), 120 (125%),
-                            144 (150%) or 192 (200%); the pictures keep the 100% size
-
-inspect options:
-  -o, --out <file>          write the JSON report to a file (default: stdout)
-  --scope <machine|user>    resolve paths for a per-machine or per-user installation
-                            (default: what the package asks for)
-  --set <Property=Value>    set a property, like msiexec PROPERTY=value (repeatable)
-
-diff options:
-  --all                     include _Validation and volatile summary fields
-  --no-upgrade-check        only list differences
-
-stage options:
-  -o, --out <dir>           the staging folder (required); also --culture, --strings, --esbuild, --cahost
-  --target msi|pkg          the payload of a Windows Installer package (default) or of a macOS package
-
-sign options:
-  --stage payload|msi|pkg   payload: sign the files of a staging folder; msi, pkg: sign a built package
-                            (pkg: and notarize it when signing.json has "notarization")
-  --signing <file>          signing.json: the signing tool, the key and the timestamp servers
-  --payload <dir>           (msi) the staging folder the package was built from: also check the files
-                            inside the package
-  --dry-run                 print what would be signed
-
-practices options:
-  --path <file|folder>      also read these practices, before all others (repeatable)
-  --json                    print the list as JSON
-  Kompou's own practices come with it (practices/ next to the program). Yours are read first and take the place
-  of one with the same id: --path, then KOMPOU_PRACTICE_PATH (paths separated by ; on Windows, : elsewhere),
-  then the paths added with `kompou practices add`, then "Kompou Practices" in your Documents folder.
-
-import options:
-  -o, --out <file>          definition to write (default: <package name>/installer.ts); the files
-                            go into files/, binary/, icons/ and streams/ next to it
-  --force                   overwrite an existing definition
-)";
-
 using Args = ParsedArgs;
-
-// Options that take a value; for --dump-tables/--dump-ir the value is optional.
-const std::map<std::string, std::string> kAliases = {{"-o", "--out"}};
-const std::vector<std::string> kValued = {"--out",     "--cub",     "--esbuild", "--cahost",  "--baseline", "--culture",
-                                          "--strings", "--signing", "--staging", "--payload", "--stage",    "--target"};
-const std::vector<std::string> kOptionalValued = {"--dump-tables", "--dump-ir"};
-
-Args parse(const std::vector<std::string>& in, size_t start) {
-    Args a;
-    for (size_t i = start; i < in.size(); ++i) {
-        std::string arg = in[i];
-        if (auto al = kAliases.find(arg); al != kAliases.end()) arg = al->second;
-        if (startsWith(arg, "--")) {
-            std::string key = arg, value;
-            bool hasValue = false;
-            if (auto eq = arg.find('='); eq != std::string::npos) {
-                key = arg.substr(0, eq);
-                value = arg.substr(eq + 1);
-                hasValue = true;
-            }
-            bool valued = std::find(kValued.begin(), kValued.end(), key) != kValued.end();
-            bool optValued = std::find(kOptionalValued.begin(), kOptionalValued.end(), key) != kOptionalValued.end();
-            if (!hasValue && valued && i + 1 < in.size()) {
-                value = in[++i];
-                hasValue = true;
-            } else if (!hasValue && optValued && i + 1 < in.size() && !startsWith(in[i + 1], "-") &&
-                       endsWith(toLowerAscii(in[i + 1]), ".json")) {
-                value = in[++i];
-                hasValue = true;
-            }
-            a.options[key] = hasValue ? std::optional<std::string>(value) : std::nullopt;
-        } else {
-            a.positional.push_back(arg);
-        }
-    }
-    return a;
-}
 
 int finish(const Diagnostics& d, bool json) { return finishDiagnostics(d, json); }
 
 int cmdValidate(const Args& a) {
     bool json = a.has("--json-diagnostics");
-    if (a.positional.empty()) {
-        fprintf(stderr, "usage: kompou validate <package.msi> [--cub darice.cub]\n");
-        return 2;
-    }
+    if (a.positional.empty()) return usageError("validate", "give the package to validate");
     Diagnostics d;
     auto cub = msi::locateDariceCub(a.get("--cub"), d);
     if (cub.empty()) return finish(d, json);
@@ -184,10 +51,7 @@ int cmdValidate(const Args& a) {
 }
 
 int cmdDump(const Args& a) {
-    if (a.positional.empty()) {
-        fprintf(stderr, "usage: kompou dump <package.msi> [-o tables.json] [--all]\n");
-        return 2;
-    }
+    if (a.positional.empty()) return usageError("dump", "give the package to dump");
     try {
         msi::DumpOptions opt;
         opt.includeValidation = a.has("--all");
@@ -202,16 +66,13 @@ int cmdDump(const Args& a) {
     } catch (const FatalError& e) {
         Diagnostics d;
         d.add(e.diag);
-        return finish(d, false);
+        return finish(d, a.has("--json-diagnostics"));
     }
     return 0;
 }
 
 int cmdDiff(const Args& a) {
-    if (a.positional.size() != 2) {
-        fprintf(stderr, "usage: kompou diff <old.msi> <new.msi> [--all] [--no-upgrade-check]\n");
-        return 2;
-    }
+    if (a.positional.size() != 2) return usageError("diff", "give the two packages to compare");
     Diagnostics d;
     try {
         msi::DumpOptions opt;
@@ -230,10 +91,7 @@ int cmdDiff(const Args& a) {
 
 int cmdImport(const Args& a) {
     bool json = a.has("--json-diagnostics");
-    if (a.positional.size() != 1) {
-        fprintf(stderr, "usage: kompou import <package.msi> [-o installer.ts] [--force]\n");
-        return 2;
-    }
+    if (a.positional.empty()) return usageError("import", "give the package to import");
     msi::ImportOptions opt;
     opt.msiPath = a.positional[0];
     opt.outPath = a.has("--out") ? a.get("--out") : (fs::u8path(a.positional[0]).stem() / "installer.ts").u8string();
@@ -261,58 +119,29 @@ int cmdImport(const Args& a) {
     return finish(d, json);
 }
 
-int cmdPreview(const std::vector<std::string>& in) {
-    const char* usage =
-        "usage: kompou preview <package.msi> [-o dir] [--dialog Name]... [--state install|change|repair|remove|resume]\n"
-        "                     [--set Property=Value]... [--dpi 96|120|144|192]\n";
-    std::string package, outDir, state = "install";
-    msi::PreviewOptions opt;
-    for (size_t i = 1; i < in.size(); ++i) {
-        std::string arg = in[i], value;
-        auto take = [&]() -> bool {
-            if (auto eq = arg.find('='); eq != std::string::npos && startsWith(arg, "--")) {
-                value = arg.substr(eq + 1);
-                arg = arg.substr(0, eq);
-                return true;
-            }
-            if (i + 1 >= in.size()) return false;
-            value = in[++i];
-            return true;
-        };
-        if (arg == "-o" || startsWith(arg, "--out")) {
-            if (!take()) return fputs(usage, stderr), 2;
-            outDir = value;
-        } else if (startsWith(arg, "--dialog")) {
-            if (!take()) return fputs(usage, stderr), 2;
-            opt.dialogs.push_back(value);
-        } else if (startsWith(arg, "--state")) {
-            if (!take()) return fputs(usage, stderr), 2;
-            state = toLowerAscii(value);
-        } else if (startsWith(arg, "--dpi")) {
-            if (!take()) return fputs(usage, stderr), 2;
-            opt.dpi = std::atoi(value.c_str());
-        } else if (arg == "--set") {
-            if (i + 1 >= in.size()) return fputs(usage, stderr), 2;
-            std::string kv = in[++i];
-            auto eq = kv.find('=');
-            if (eq == std::string::npos || eq == 0) return fputs(usage, stderr), 2;
-            opt.properties[kv.substr(0, eq)] = kv.substr(eq + 1);
-        } else if (startsWith(arg, "-")) {
-            fprintf(stderr, "kompou preview: unknown option '%s'\n%s", arg.c_str(), usage);
-            return 2;
-        } else if (package.empty()) {
-            package = arg;
-        } else {
-            return fputs(usage, stderr), 2;
-        }
+/// The --set Property=Value options of preview and inspect, into `properties`; false when one is not of that form.
+bool readProperties(const Args& a, std::map<std::string, std::string>& properties, std::string& bad) {
+    for (const auto& kv : a.all("--set")) {
+        auto eq = kv.find('=');
+        if (eq == std::string::npos || eq == 0) return bad = kv, false;
+        properties[kv.substr(0, eq)] = kv.substr(eq + 1);
     }
-    if (package.empty()) return fputs(usage, stderr), 2;
+    return true;
+}
+
+int cmdPreview(const Args& a) {
+    if (a.positional.empty()) return usageError("preview", "give the package to preview");
+    const std::string& package = a.positional[0];
+    std::string outDir = a.get("--out"), state = toLowerAscii(a.get("--state", "install")), bad;
+    msi::PreviewOptions opt;
+    opt.dialogs = a.all("--dialog");
+    if (a.has("--dpi")) opt.dpi = std::atoi(a.get("--dpi").c_str());
+    if (!readProperties(a, opt.properties, bad)) return usageError("preview", "--set takes <Property=Value>, not '" + bad + "'");
 
     // The state sets the properties the dialog conditions look at; --set wins.
     std::map<std::string, std::string> stateProps;
     if (!msi::previewStateProperties(state, stateProps)) {
-        fprintf(stderr, "kompou preview: unknown state '%s'\n%s", state.c_str(), usage);
-        return 2;
+        return usageError("preview", "unknown state '" + state + "'");
     }
     for (auto& [k, v] : stateProps) opt.properties.emplace(k, v);
 
@@ -336,48 +165,16 @@ int cmdPreview(const std::vector<std::string>& in) {
     return 0;
 }
 
-int cmdInspect(const std::vector<std::string>& in) {
-    const char* usage = "usage: kompou inspect <package.msi> [-o report.json] [--scope machine|user] [--set Property=Value]...\n";
-    std::string package, out;
+int cmdInspect(const Args& a) {
+    if (a.positional.empty()) return usageError("inspect", "give the package to inspect");
+    const std::string& package = a.positional[0];
+    std::string out = a.get("--out"), bad;
     msi::InspectOptions opt;
-    for (size_t i = 1; i < in.size(); ++i) {
-        std::string arg = in[i], value;
-        auto take = [&]() -> bool {
-            if (auto eq = arg.find('='); eq != std::string::npos && startsWith(arg, "--")) {
-                value = arg.substr(eq + 1);
-                arg = arg.substr(0, eq);
-                return true;
-            }
-            if (i + 1 >= in.size()) return false;
-            value = in[++i];
-            return true;
-        };
-        if (arg == "-o" || startsWith(arg, "--out")) {
-            if (!take()) return fputs(usage, stderr), 2;
-            out = value;
-        } else if (startsWith(arg, "--scope")) {
-            if (!take()) return fputs(usage, stderr), 2;
-            opt.scope = toLowerAscii(value);
-            if (opt.scope != "machine" && opt.scope != "user") {
-                fprintf(stderr, "kompou inspect: unknown scope '%s'\n%s", value.c_str(), usage);
-                return 2;
-            }
-        } else if (arg == "--set") {
-            if (i + 1 >= in.size()) return fputs(usage, stderr), 2;
-            std::string kv = in[++i];
-            auto eq = kv.find('=');
-            if (eq == std::string::npos || eq == 0) return fputs(usage, stderr), 2;
-            opt.properties[kv.substr(0, eq)] = kv.substr(eq + 1);
-        } else if (startsWith(arg, "-")) {
-            fprintf(stderr, "kompou inspect: unknown option '%s'\n%s", arg.c_str(), usage);
-            return 2;
-        } else if (package.empty()) {
-            package = arg;
-        } else {
-            return fputs(usage, stderr), 2;
-        }
+    if (a.has("--scope")) {
+        opt.scope = toLowerAscii(a.get("--scope"));
+        if (opt.scope != "machine" && opt.scope != "user") return usageError("inspect", "unknown scope '" + a.get("--scope") + "'");
     }
-    if (package.empty()) return fputs(usage, stderr), 2;
+    if (!readProperties(a, opt.properties, bad)) return usageError("inspect", "--set takes <Property=Value>, not '" + bad + "'");
     try {
         std::error_code ec;
         auto json = msi::inspectPackageJson(fs::absolute(fs::u8path(package), ec).u8string(), opt) + "\n";
@@ -413,40 +210,264 @@ int finishDiagnostics(const Diagnostics& d, bool json) {
 
 namespace {
 
-int dispatch(const std::vector<std::string>& args) {
-    if (args.empty() || args[0] == "help" || args[0] == "--help" || args[0] == "-h") {
-        fputs(kUsage, stdout);
-        return args.empty() ? 2 : 0;
+/// A command: how it is run, its help (`kompou <command> --help`; all of them make up `kompou --help`) and what it
+/// takes. Everything else on its command line is an error, so that a misspelled --validate does not skip a check.
+struct Command {
+    const char* name;
+    int (*run)(const Args&);
+    size_t arguments;                         // how many arguments it takes besides options
+    std::vector<std::string> flags;           // options without a value
+    std::vector<std::string> valued;          // options with one
+    std::vector<std::string> optionalValued;  // options with an optional one: the next argument when it is a .json file
+    const char* usage;
+    const char* options;
+};
+
+constexpr size_t kAnyNumber = size_t(-1);
+
+const std::vector<Command>& commands() {
+    static const std::vector<Command> kCommands = {
+        {"init", cmdInit, 1, {"--force", "--types-only"}, {"--target", "--practice", "--set", "--lang"}, {},
+         R"(  kompou init [dir] [--target msi|pkg|dmg] [--force] [--types-only]
+                                                       scaffold installer.ts, msi.d.ts, tsconfig.json, package.json;
+                                                       installer.ts builds as every target, or as the one given
+  kompou init [dir] --practice <id|file> [--set <parameter>=<value>]... [--lang en|ja] [--force]
+                                                       the same, with an installer.ts made from a practice
+)",
+         R"(  --target msi|pkg|dmg      write an installer.ts for this target alone
+  --force                   overwrite files that exist (msi.d.ts is always written)
+  --types-only              write msi.d.ts only, e.g. after an upgrade of kompou
+  --practice <id|file>      make installer.ts from this practice (`kompou practices` lists them)
+  --set <param>=<value>     answer a parameter of the practice (repeatable); several values: --set formats=vst3,clap
+  --lang en|ja              the language of the practice's comments (default: en)
+)"},
+        {"build", cmdBuild, 1, {"--validate", "--dry-run", "--json-diagnostics"},
+         {"--out", "--target", "--culture", "--strings", "--cub", "--esbuild", "--cahost", "--baseline", "--signing", "--staging",
+          "--payload"},
+         {"--dump-tables", "--dump-ir"},
+         R"(  kompou build [installer.ts] [-o out.msi] [options]   build a package
+)",
+         R"(  -o, --out <file>          output package (default: <entry name>.msi, .pkg or .dmg next to the entry)
+  --target msi|pkg|dmg      what to build: a Windows Installer package (msi, the default), a macOS
+                            installer package (pkg) or a macOS disk image with it (dmg); docs/macos.md
+  --culture <name>[,...]    build for these cultures, e.g. ja-JP or en-US,de-DE (default: from
+                            product.language, else en-US); {culture} in paths is replaced
+  --strings <dir>           strings files <culture>.json (default: strings/ next to the entry)
+  --dump-tables [file.json] also write every table as JSON (default: <out>.tables.json)
+  --dump-ir [file.json]     write the evaluated definition (IR) as JSON
+  --validate                run ICE validation after building (errors fail the build)
+  --cub <file>              ICE rules file (default: darice.cub from the Windows SDK)
+  --esbuild <exe>           esbuild executable (default: node_modules or PATH)
+  --cahost <dll>            custom action host DLL (default: embedded in kompou.exe)
+  --baseline <old.msi>      check that the package upgrades the previous release cleanly
+  --signing <file>          sign with signing.json: the files of the package, then the external
+                            cabinets, then the package (see docs/signing.md)
+  --staging <dir>           keep the signed copies of the files in this folder
+  --payload <dir>           build from a staging folder signed by `kompou sign --stage payload`
+  --dry-run                 print which files would be signed and why the others are not
+  --json-diagnostics        print diagnostics as JSON lines
+)"},
+        {"stage", cmdStage, 1, {"--json-diagnostics"}, {"--out", "--target", "--culture", "--strings", "--esbuild", "--cahost"}, {},
+         R"(  kompou stage [installer.ts] -o <dir>                 copy the files to sign into a staging folder
+)",
+         R"(  -o, --out <dir>           the staging folder (required)
+  --target msi|pkg          the payload of a Windows Installer package (default) or of a macOS package
+  --culture, --strings, --esbuild, --cahost, --json-diagnostics    as for build
+)"},
+        {"sign", cmdSign, 1, {"--dry-run", "--json-diagnostics"}, {"--stage", "--signing", "--payload"}, {},
+         R"(  kompou sign --stage payload <dir> --signing <file>   sign the staged files
+  kompou sign --stage msi <package.msi> --signing <file> [--payload <dir>]
+                                                       sign the external cabinets and the package
+  kompou sign --stage pkg <package.pkg> --signing <file>
+                                                       sign the macOS package and notarize it
+)",
+         R"(  --stage payload|msi|pkg   payload: sign the files of a staging folder; msi, pkg: sign a built package
+                            (pkg: and notarize it when signing.json has "notarization")
+  --signing <file>          signing.json: the signing tool, the key and the timestamp servers
+  --payload <dir>           (msi) the staging folder the package was built from: also check the files
+                            inside the package
+  --dry-run                 print what would be signed
+  --json-diagnostics        print diagnostics as JSON lines
+)"},
+        {"strings", cmdStrings, 1, {"--json-diagnostics"}, {"--out"}, {},
+         R"(  kompou strings <culture> [-o file]                   write (or complete) a strings file for a culture
+)",
+         R"(  -o, --out <file>          the strings file; texts it has are kept (default: print to stdout)
+  --json-diagnostics        print diagnostics as JSON lines
+)"},
+        {"validate", cmdValidate, 1, {"--verbose", "--json-diagnostics"}, {"--cub"}, {},
+         R"(  kompou validate <package.msi> [--cub darice.cub]     run ICE validation
+)",
+         R"(  --cub <file>              ICE rules file (default: darice.cub from the Windows SDK)
+  --verbose                 also print the informational messages
+  --json-diagnostics        print diagnostics as JSON lines
+)"},
+        {"dump", cmdDump, 1, {"--all", "--json-diagnostics"}, {"--out"}, {},
+         R"(  kompou dump <package.msi> [-o tables.json] [--all]   dump all tables as JSON
+)",
+         R"(  -o, --out <file>          write to this file (default: stdout)
+  --all                     include _Validation and the fields that change on every build
+  --json-diagnostics        print diagnostics as JSON lines
+)"},
+        {"diff", cmdDiff, 2, {"--all", "--no-upgrade-check", "--json-diagnostics"}, {}, {},
+         R"(  kompou diff <old.msi> <new.msi> [--all]              compare two packages and check the upgrade
+)",
+         R"(  --all                     include _Validation and volatile summary fields
+  --no-upgrade-check        only list differences
+  --json-diagnostics        print diagnostics as JSON lines
+)"},
+        {"preview", cmdPreview, 1, {}, {"--out", "--dialog", "--state", "--set", "--dpi"}, {},
+         R"(  kompou preview <package.msi> [-o dir] [options]      render the installer dialogs as SVG
+)",
+         R"(  -o, --out <dir>           output directory (default: <package>-preview next to the package)
+  --dialog <name>           render only this dialog (repeatable)
+  --state <state>           install (default), change, repair, remove or resume
+  --set <Property=Value>    override a property before evaluating conditions (repeatable)
+  --dpi <dpi>               lay the dialogs out for a display scale: 96 (100%, default), 120 (125%),
+                            144 (150%) or 192 (200%); the pictures keep the 100% size
+)"},
+        {"inspect", cmdInspect, 1, {}, {"--out", "--scope", "--set"}, {},
+         R"(  kompou inspect <package.msi> [-o report.json] [...]  report what the package does to the system
+)",
+         R"(  -o, --out <file>          write the JSON report to a file (default: stdout)
+  --scope <machine|user>    resolve paths for a per-machine or per-user installation
+                            (default: what the package asks for)
+  --set <Property=Value>    set a property, like msiexec PROPERTY=value (repeatable)
+)"
+#if !defined(_WIN32)
+         // Read by the entry point of the ports (porting/common/src/cli/PosixMain.cpp).
+         R"(  --target <name>           the Windows to resolve for: win11-x64 (default) or win11-arm64
+)"
+#endif
+        },
+        {"import", cmdImport, 1, {"--force", "--json-diagnostics"}, {"--out"}, {},
+         R"(  kompou import <package.msi> [-o installer.ts]        turn a package into a definition and its files
+)",
+         R"(  -o, --out <file>          definition to write (default: <package name>/installer.ts); the files
+                            go into files/, binary/, icons/ and streams/ next to it
+  --force                   overwrite an existing definition
+  --json-diagnostics        print diagnostics as JSON lines
+)"},
+        {"practices", cmdPractices, kAnyNumber, {"--json"}, {"--path"}, {},
+         R"(  kompou practices [--path <file|folder>]... [--json]  list the practices (how a kind of product is installed)
+  kompou practices add|remove <file|folder>...         use your own from these paths too, or stop using them
+)",
+         R"(  --path <file|folder>      also read these practices, before all others (repeatable)
+  --json                    print the list as JSON
+  Kompou's own practices come with it (practices/ next to the program). Yours are read first and take the place
+  of one with the same id: --path, then KOMPOU_PRACTICE_PATH (paths separated by ; on Windows, : elsewhere),
+  then the paths added with `kompou practices add`, then "Kompou Practices" in your Documents folder.
+)"},
+        {"targets", cmdTargets, 0, {"--json"}, {}, {},
+         R"(  kompou targets [--json]                              list what build --target takes and whether this kompou
+                                                       can build it
+)",
+         R"(  --json                    print the list as JSON
+)"},
+        {"guid", cmdGuid, 1, {}, {}, {},
+         R"(  kompou guid [count]                                  print new GUIDs
+)",
+         ""},
+    };
+    return kCommands;
+}
+
+const Command* findCommand(const std::string& name) {
+    for (const auto& c : commands())
+        if (name == c.name) return &c;
+    return nullptr;
+}
+
+void printHelp(FILE* out) {
+    fputs("kompou - build Windows Installer (.msi) packages from TypeScript (and macOS packages, --target)\n\nusage:\n", out);
+    for (const auto& c : commands()) fputs(c.usage, out);
+    fputs("  kompou <command> --help                              the help of one command\n  kompou --version\n", out);
+    for (const auto& c : commands())
+        if (*c.options) fprintf(out, "\n%s options:\n%s", c.name, c.options);
+}
+
+void printHelp(const Command& c, FILE* out) {
+    fprintf(out, "usage:\n%s", c.usage);
+    if (*c.options) fprintf(out, "\noptions:\n%s", c.options);
+}
+
+bool contains(const std::vector<std::string>& list, const std::string& s) {
+    return std::find(list.begin(), list.end(), s) != list.end();
+}
+
+/// ", did you mean '--validate'?" for an option close to one of the command's, else nothing.
+std::string suggestion(const Command& c, const std::string& option) {
+    std::string best;
+    size_t bestDistance = std::max<size_t>(1, option.size() / 4) + 1;  // closer than this
+    for (const auto* list : {&c.flags, &c.valued, &c.optionalValued})
+        for (const auto& known : *list)
+            if (size_t distance = editDistance(option, known); distance < bestDistance) bestDistance = distance, best = known;
+    return best.empty() ? "" : ", did you mean '" + best + "'?";
+}
+
+/// Reads the arguments of the command (args[0] is its name) into `a`; what is wrong with them, or an empty text.
+std::string parse(const Command& c, const std::vector<std::string>& args, Args& a) {
+    for (size_t i = 1; i < args.size(); ++i) {
+        const std::string& arg = args[i];
+        if (arg.size() < 2 || arg[0] != '-') {
+            if (a.positional.size() == c.arguments) return "unexpected argument '" + arg + "'";
+            a.positional.push_back(arg);
+            continue;
+        }
+        const size_t eq = startsWith(arg, "--") ? arg.find('=') : std::string::npos;
+        const std::string name = arg == "-o" ? "--out" : arg.substr(0, eq);
+        const bool more = i + 1 < args.size();
+        std::optional<std::string> value;
+        if (eq != std::string::npos) value = arg.substr(eq + 1);
+        if (contains(c.valued, name)) {
+            // "--out --validate" lacks the file; a value that starts with "-" is given as --out=-file.
+            if (!value) {
+                if (!more || (args[i + 1].size() > 1 && args[i + 1][0] == '-')) return arg + " needs a value";
+                value = args[++i];
+            }
+        } else if (contains(c.optionalValued, name)) {
+            if (!value && more && !startsWith(args[i + 1], "-") && endsWith(toLowerAscii(args[i + 1]), ".json")) value = args[++i];
+        } else if (!contains(c.flags, name)) {
+            return "unknown option '" + (arg == "-o" ? arg : name) + "'" + suggestion(c, name);
+        } else if (value) {
+            return name + " takes no value";
+        }
+        a.options[name] = value;
+        if (value) a.values[name].push_back(*value);
     }
+    return {};
+}
+
+int dispatch(const std::vector<std::string>& args) {
+    auto isHelp = [](const std::string& s) { return s == "--help" || s == "-h"; };
+    if (args.empty()) return printHelp(stdout), 2;
     if (args[0] == "--version" || args[0] == "-v") {
         printf("kompou %s\n", KOMPOU_VERSION);
         return 0;
     }
-    const std::string& cmd = args[0];
-    if (cmd == "build") return cmdBuild(parse(args, 1));
-    if (cmd == "init") {
-        // From a practice: --set is given once per parameter, which parse() does not keep.
-        for (const auto& arg : args)
-            if (arg == "--practice" || startsWith(arg, "--practice=")) return cmdInitFromPractice(args);
-        return cmdInit(parse(args, 1));
+    const bool help = args[0] == "help" || isHelp(args[0]);
+    if (help && args.size() == 1) return printHelp(stdout), 0;
+    const std::string& name = help ? args[1] : args[0];
+    const Command* c = findCommand(name);
+    if (!c) {
+        fprintf(stderr, "kompou: unknown command '%s'\n\n", name.c_str());
+        printHelp(stderr);
+        return 2;
     }
-    if (cmd == "strings") return cmdStrings(parse(args, 1));
-    if (cmd == "stage") return cmdStage(parse(args, 1));
-    if (cmd == "sign") return cmdSign(parse(args, 1));
-    if (cmd == "validate") return cmdValidate(parse(args, 1));
-    if (cmd == "dump") return cmdDump(parse(args, 1));
-    if (cmd == "diff") return cmdDiff(parse(args, 1));
-    if (cmd == "guid") return cmdGuid(parse(args, 1));
-    if (cmd == "preview") return cmdPreview(args);
-    if (cmd == "inspect") return cmdInspect(args);
-    if (cmd == "import") return cmdImport(parse(args, 1));
-    if (cmd == "practices") return cmdPractices(args);
-    if (cmd == "targets") return cmdTargets(args);
-    fprintf(stderr, "kompou: unknown command '%s'\n\n%s", cmd.c_str(), kUsage);
-    return 2;
+    if (help || std::any_of(args.begin() + 1, args.end(), isHelp)) return printHelp(*c, stdout), 0;
+    Args a;
+    if (std::string error = parse(*c, args, a); !error.empty()) return usageError(c->name, error);
+    return c->run(a);
 }
 
 } // namespace
+
+int usageError(const std::string& command, const std::string& message) {
+    const Command* c = findCommand(command);
+    fprintf(stderr, "kompou %s: %s\nusage:\n%s", command.c_str(), message.c_str(), c->usage);
+    if (*c->options) fprintf(stderr, "`kompou %s --help` lists the options.\n", command.c_str());
+    return 2;
+}
 
 int run(const std::vector<std::string>& args) {
     // Commands report their errors as diagnostics; an exception that escapes them is a bug, but it

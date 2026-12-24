@@ -16,7 +16,7 @@ same definition upgrade each other. Breaking changes come only with a major vers
 | macOS packages, from v1.3.0 ([macos.md](macos.md)) | The ids of the packages (`<identifier>.<feature id in lowercase>`), which are also those of [the features' choices](macos.md#the-ids-of-the-choices), the paths of the `MacFolder` ids and the file name `Uninstall <name>.pkg` stay. Packages built by different 1.x versions upgrade each other, and an uninstaller removes what any of them installed. The packages work on [macOS 13 and later](macos.md#supported-versions-of-macos). | unit test `mac_package_ids_are_frozen`; macos-pkg.yml installs, upgrades and uninstalls |
 | signing.json ([signing.md](signing.md#who-signs-signingjson)) | The keys, their values and defaults keep their meaning. New ones may be added. | ctest `sign.unit` |
 | Diagnostic codes | A code keeps its meaning and severity; see [diagnostics.md](diagnostics.md#stability). | ctest `diagnostics.coverage` |
-| Command line | The commands and options in [cli.md](cli.md) keep their meaning; the exit codes stay (`0` success, `1` errors; warnings never fail a command). | the `cli.*` tests |
+| Command line | The commands and options in [cli.md](cli.md) keep their meaning; the exit codes stay (`0` success, `1` errors, `2` a wrong command line; warnings never fail a command). What cli.md does not list is an error and may get a meaning later. | the `cli.*` tests |
 | Machine-readable output | `kompou inspect` (`"format": "kompou-inspect/1"`), `--json-diagnostics`, `kompou dump`, `--dump-tables` and `kompou targets --json` keep their fields; new fields may be added. | |
 
 Not covered, and free to improve in a minor version:

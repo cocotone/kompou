@@ -17,10 +17,25 @@ kompou import <package.msi> [-o installer.ts] [--force]
 kompou practices [add|remove <path>] [--path <file|folder>]... [--json]
 kompou targets [--json]
 kompou guid [count]
+kompou <command> --help
 kompou --version
 ```
 
-Exit code: `0` on success, `1` when there are errors (warnings do not fail a command).
+Exit code: `0` on success, `1` when there are errors (warnings do not fail a command), `2` when the command
+line is wrong: an unknown command, a missing argument, or an option or argument that the command does not take.
+
+`kompou <command> --help` (or `-h`, or `kompou help <command>`) prints the usage and the options of a command and does
+nothing else; `kompou --help` prints those of all commands. An option takes its value after a space or `=`
+(`--out app.msi`, `--out=app.msi`); a value that starts with `-` needs the `=`. A command stops at the first option it does
+not know, before it writes anything, and names the closest one:
+
+```console
+> kompou build --validat
+kompou build: unknown option '--validat', did you mean '--validate'?
+```
+
+Up to v1.3.3, most commands ignored what they did not know: `--validat` built without the validation, `--validate=false`
+validated, and `kompou init --help` wrote a project.
 
 ![The kompou commands and what they read and write](images/commands.svg)
 

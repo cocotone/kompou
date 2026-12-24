@@ -49,10 +49,7 @@ void warnNoTimestamp(const sign::Config& c, Diagnostics& d) {
 
 int cmdStage(const ParsedArgs& a) {
     bool json = a.has("--json-diagnostics");
-    if (a.get("--out").empty()) {
-        fprintf(stderr, "usage: kompou stage [installer.ts] -o <staging folder> [--target msi|pkg]\n");
-        return 2;
-    }
+    if (a.get("--out").empty()) return usageError("stage", "give the staging folder with -o");
     std::error_code ec;
     pipeline::BuildRequest req;
     if (a.has("--target")) {
@@ -85,13 +82,9 @@ int cmdSign(const ParsedArgs& a) {
     bool json = a.has("--json-diagnostics");
     std::string stage = a.get("--stage");
     bool dryRun = a.has("--dry-run");
-    if ((stage != "payload" && stage != "msi" && stage != "pkg") || a.positional.empty() || (a.get("--signing").empty() && !dryRun)) {
-        fprintf(stderr,
-                "usage: kompou sign --stage payload <staging folder> --signing <signing.json> [--dry-run]\n"
-                "       kompou sign --stage msi <package.msi> --signing <signing.json> [--payload <staging folder>] [--dry-run]\n"
-                "       kompou sign --stage pkg <package.pkg> --signing <signing.json> [--dry-run]\n");
-        return 2;
-    }
+    if (stage != "payload" && stage != "msi" && stage != "pkg") return usageError("sign", "give --stage payload, msi or pkg");
+    if (a.positional.empty()) return usageError("sign", stage == "payload" ? "give the staging folder" : "give the package to sign");
+    if (a.get("--signing").empty() && !dryRun) return usageError("sign", "give signing.json with --signing (or --dry-run)");
     Diagnostics d;
     if (stage == "pkg" && !pipeline::kMacosTargets) {
         pipeline::refuseMacosTargets("--stage pkg", d);

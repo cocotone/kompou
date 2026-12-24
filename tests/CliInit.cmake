@@ -104,10 +104,10 @@ foreach(target msi pkg dmg)
     endif()
 endforeach()
 
-# An unknown target: nothing is written (KOMPOU0003; on macOS and Linux the program's entry refuses it first).
+# An unknown target: nothing is written.
 execute_process(COMMAND "${KOMPOU}" init "${WORK}/unknown" --target appx RESULT_VARIABLE rc ERROR_VARIABLE err OUTPUT_QUIET)
 if(rc EQUAL 0 OR EXISTS "${WORK}/unknown")
     message(FATAL_ERROR "init --target appx: exit code ${rc}\n${err}")
 endif()
-expect("${err}" "appx.*msi, pkg or dmg" "init --target appx")
+expect("${err}" "error KOMPOU0003 at --target" "init --target appx")
 message(STATUS "cli-init: ok")

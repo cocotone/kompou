@@ -13,11 +13,6 @@ namespace kompou::cli {
 
 namespace {
 
-const char* kPracticesUsage =
-    "usage: kompou practices [--path <file|folder>]... [--json]   list the practices and where they come from\n"
-    "       kompou practices add <file|folder>...                 use your own practices from these paths too\n"
-    "       kompou practices remove <file|folder>...              stop using paths added before\n";
-
 int listPractices(const std::vector<std::string>& paths, bool json) {
     auto c = practice::load(paths);
     if (json) {
@@ -58,15 +53,15 @@ int listPractices(const std::vector<std::string>& paths, bool json) {
 
 } // namespace
 
-int cmdPractices(const std::vector<std::string>& in) {
-    // in[0] is "practices".
-    std::string action = in.size() > 1 && !startsWith(in[1], "-") ? in[1] : "list";
-    size_t first = in.size() > 1 && !startsWith(in[1], "-") ? 2 : 1;
+int cmdPractices(const ParsedArgs& a) {
+    const std::string action = a.positional.empty() ? "list" : a.positional[0];
     if (action == "add" || action == "remove") {
-        if (first >= in.size()) return fputs(kPracticesUsage, stderr), 2;
+        if (a.positional.size() < 2) return usageError("practices", "give the file or folder to " + action);
+        if (!a.options.empty()) return usageError("practices", action + " takes no options");
         int status = 0;
-        for (size_t i = first; i < in.size(); ++i) {
-            std::string error = action == "add" ? practice::addPath(in[i]) : practice::removePath(in[i]);
+        for (size_t i = 1; i < a.positional.size(); ++i) {
+            const std::string& path = a.positional[i];
+            std::string error = action == "add" ? practice::addPath(path) : practice::removePath(path);
             if (!error.empty()) {
                 fprintf(stderr, "kompou practices %s: %s\n", action.c_str(), error.c_str());
                 status = 1;
@@ -75,27 +70,9 @@ int cmdPractices(const std::vector<std::string>& in) {
         if (status == 0) printf("The added paths are kept in %s.\n", practice::addedPathsFile().c_str());
         return status;
     }
-    if (action != "list") {
-        fprintf(stderr, "kompou practices: unknown action '%s'\n%s", action.c_str(), kPracticesUsage);
-        return 2;
-    }
-    std::vector<std::string> paths;
-    bool json = false;
-    for (size_t i = first; i < in.size(); ++i) {
-        const std::string& arg = in[i];
-        if (arg == "--json") {
-            json = true;
-        } else if (arg == "--path") {
-            if (i + 1 >= in.size()) return fputs(kPracticesUsage, stderr), 2;
-            paths.push_back(in[++i]);
-        } else if (startsWith(arg, "--path=")) {
-            paths.push_back(arg.substr(7));
-        } else {
-            fprintf(stderr, "kompou practices: unknown argument '%s'\n%s", arg.c_str(), kPracticesUsage);
-            return 2;
-        }
-    }
-    return listPractices(paths, json);
+    if (action != "list") return usageError("practices", "unknown action '" + action + "'");
+    if (a.positional.size() > 1) return usageError("practices", "unexpected argument '" + a.positional[1] + "'");
+    return listPractices(a.all("--path"), a.has("--json"));
 }
 
 } // namespace kompou::cli

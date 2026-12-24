@@ -49,18 +49,8 @@ std::string targetsJson() {
 
 } // namespace
 
-int cmdTargets(const std::vector<std::string>& args) {
-    // args[0] is "targets".
-    bool json = false;
-    for (size_t i = 1; i < args.size(); ++i) {
-        if (args[i] == "--json") {
-            json = true;
-        } else {
-            fprintf(stderr, "kompou targets: unknown argument '%s'\nusage: kompou targets [--json]\n", args[i].c_str());
-            return 2;
-        }
-    }
-    if (json) {
+int cmdTargets(const ParsedArgs& a) {
+    if (a.has("--json")) {
         printf("%s\n", targetsJson().c_str());
         return 0;
     }
