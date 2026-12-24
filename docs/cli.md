@@ -34,7 +34,7 @@ not know, before it writes anything, and names the closest one:
 kompou build: unknown option '--validat', did you mean '--validate'?
 ```
 
-Up to v1.3.3, most commands ignored what they did not know: `--validat` built without the validation, `--validate=false`
+Before v1.4.0, most commands ignored what they did not know: `--validat` built without the validation, `--validate=false`
 validated, and `kompou init --help` wrote a project.
 
 ![The kompou commands and what they read and write](images/commands.svg)
