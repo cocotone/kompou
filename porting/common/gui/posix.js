@@ -50,6 +50,7 @@
     return out;
   });
   wrap("listSources", (original, entry) => original(toHost(entry)));
+  wrap("listFolder", (original, entry, folder) => original(toHost(entry), folder));
   wrap("findEsbuild", (original, entry, explicitPath) => original(toHost(entry), toHost(explicitPath)));
   wrap("openExternal", (original, target) => original(isUrl(target) ? target : toHost(target)));
   wrap("reveal", (original, path) => original(toHost(path)));

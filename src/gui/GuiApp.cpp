@@ -187,6 +187,25 @@ bool isDefinitionFile(const fs::path& p) {
     return false;
 }
 
+/// The names in `folder` below `root` (or outside, with ".."), folders with "/" at the end; at most 2000, and none if it
+/// cannot be read. Not of an absolute path: a definition being typed must not reach for another computer (\\server\...).
+std::vector<std::string> namesInFolder(const fs::path& root, const fs::path& folder) {
+    std::vector<std::string> names;
+    if (folder.has_root_path()) return names;
+    std::error_code ec;
+    for (auto it = fs::directory_iterator(root / folder, fs::directory_options::skip_permission_denied, ec);
+         !ec && it != fs::directory_iterator() && names.size() < 2000; it.increment(ec)) {
+        std::error_code unknown;  // a broken link is listed as a file
+        try {
+            names.push_back(it->path().filename().u8string() + (it->is_directory(unknown) ? "/" : ""));
+        } catch (const std::exception&) {
+            // a name that is not valid Unicode cannot be written in a definition
+        }
+    }
+    std::sort(names.begin(), names.end());
+    return names;
+}
+
 /// The nearest folder of `dir` that exists: the folder itself, else its parent, and so on. Empty if none does.
 std::string existingFolder(const std::string& dir) {
     if (dir.empty()) return {};
@@ -558,6 +577,15 @@ struct App::Impl {
             }
             std::sort(found.begin(), found.end());
             for (auto& f : found) list.addArrayElement(choc::value::createString(f));
+            return list;
+        });
+
+        // The names in a folder for the completion of a file's path, folders with "/" at the end. `folder` is as the
+        // definition writes it, relative to the entry's folder.
+        wv.bind("kompou_listFolder", [](const ValueView& args) -> Value {
+            auto list = choc::value::createEmptyArray();
+            for (auto& name : namesInFolder(fs::u8path(argString(args, 0)).parent_path(), fs::u8path(argString(args, 1))))
+                list.addArrayElement(choc::value::createString(name));
             return list;
         });
 

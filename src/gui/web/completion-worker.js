@@ -6,7 +6,9 @@
 //                                                            files: { path: text }, those new or changed since the last
 //                                                            request; the answer's `missing` names imported files whose
 //                                                            text the page has not sent yet;
-//                                                            value: only what the value at pos can be, not other names
+//                                                            value: only what the value at pos can be, not other names.
+//                                                            In the path of a file, the answer has `path` (see pathAt)
+//                                                            in place of options: the page lists the folder
 //   { type: "details", id, name }                            of an entry of the last completion
 //
 // Paths are relative to the project's folder, with "/". The worker reads nothing itself.
@@ -25,6 +27,36 @@
   const JSON_TYPES = "/kompou/json.d.ts";
   const JSON_BEFORE = `import { defineProduct } from "kompou"; defineProduct(`;
   const JSON_AFTER = "\n);";
+
+  // The strings that are paths of files, relative to the definition's folder (src/ir/FromJson.cpp, resolve()), as
+  // <the type in msi.d.ts>.<key>, or a function's first argument: the extensions they usually have ([]: any), or null for
+  // a folder. The values of icons and binaries are paths; the cells of raw tables, { file }, are found by their form.
+  const PAGES = [".rtf", ".txt", ".html"];
+  const PATHS = new Map(
+    Object.entries({
+      "ComponentSpec.file": [],
+      "ComponentSpec.files": [],
+      "FileSpec.source": [],
+      "ProductDefinition.icons": [".ico", ".exe", ".dll"],
+      "ProductDefinition.binaries": [],
+      "ScriptCustomActionSpec.script": [".ts", ".mts", ".cts", ".js", ".mjs", ".cjs"],
+      "UiSpec.license": [".rtf", ".txt", ".md"],
+      "UiSpec.bannerBitmap": [".bmp"],
+      "UiSpec.dialogBitmap": [".bmp"],
+      "MacPkgSpec.welcome": PAGES,
+      "MacPkgSpec.readme": PAGES,
+      "MacPkgSpec.license": PAGES,
+      "MacPkgSpec.conclusion": PAGES,
+      "MacPkgSpec.background": [],
+      "MacPkgSpec.preinstall": [],
+      "MacPkgSpec.postinstall": [],
+      "MacUninstallerSpec.script": [],
+      "MacDmgSpec.background": [],
+      "importDirectory()": null,
+      "harvestDirectory()": null,
+      "importRegFile()": [".reg"],
+    }),
+  );
 
   const texts = new Map(); // absolute path -> { text, version }
   let project = null; // the entry's path: another one starts afresh
@@ -107,6 +139,8 @@ declare module "kompou" {
 
   function completeScript(m) {
     current = PROJECT + m.file;
+    const path = !m.value && pathAt(m.pos);
+    if (path) return { options: [], path };
     const found = ask(m.pos, m.trigger);
     const r = entries(found, m.pos);
     if (!found || found.isMemberCompletion || r.string) return m.value ? { options: [] } : r;
@@ -123,6 +157,8 @@ declare module "kompou" {
     const set = text => setText(current, JSON_BEFORE + text + JSON_AFTER);
     current = PROJECT + m.file + ".ts";
     set(json);
+    const path = !m.value && pathAt(pos);
+    if (path) return { options: [], path: { ...path, from: path.from - JSON_BEFORE.length, to: path.to - JSON_BEFORE.length } };
     const found = ask(pos, m.trigger);
     if (!found) return { options: [] };
     let r = entries(found, pos);
@@ -144,9 +180,66 @@ declare module "kompou" {
     return { ...r, from: r.from - JSON_BEFORE.length, to: r.to - JSON_BEFORE.length };
   }
 
+  /// The innermost node of the current file at `at`.
+  function nodeAt(at) {
+    const find = node => ts.forEachChild(node, c => (c.pos <= at && at <= c.end ? (find(c) ?? c) : undefined));
+    return find(service.getProgram().getSourceFile(current));
+  }
+
+  /// The part between two "/" of a file's path that `at` is in: { folder: what is before it, from, to: the part and the
+  /// rest of the string, quote, extensions: as in PATHS }. Undefined anywhere else.
+  function pathAt(at) {
+    const node = nodeAt(at);
+    if (!node || !ts.isStringLiteralLike(node)) return undefined;
+    const text = texts.get(current).text;
+    const start = node.getStart();
+    const quote = text[start];
+    const closed = node.end - start > 1 && text[node.end - 1] === quote;
+    if (at <= start || (closed && at === node.end)) return undefined;
+    const extensions = pathExtensions(node);
+    if (extensions === undefined) return undefined;
+    const typed = text.slice(start + 1, at);
+    if (typed.includes("\\")) return undefined;
+    const from = start + 1 + typed.lastIndexOf("/") + 1;
+    return { folder: text.slice(start + 1, from), from, to: closed ? node.end - 1 : at, quote, extensions };
+  }
+
+  /// PATHS' extensions of the path that the expression `node` stands for, or undefined if it is not one.
+  function pathExtensions(node) {
+    let { parent } = node;
+    if (ts.isCallExpression(parent))
+      return parent.arguments[0] === node && ts.isIdentifier(parent.expression) ? PATHS.get(parent.expression.text + "()") : undefined;
+    let value = node;
+    if (ts.isArrayLiteralExpression(parent)) (value = parent), (parent = parent.parent);
+    if (!ts.isPropertyAssignment(parent) || parent.initializer !== value) return undefined;
+    const key = declaredAs(parent);
+    if (key) {
+      if (/^(Cell|\w+Row)\.file$/.test(key)) return [];
+      return (value !== node) === (key === "ComponentSpec.files") ? PATHS.get(key) : undefined;
+    }
+    // An id of icons or binaries.
+    const map = parent.parent.parent;
+    const of = value === node && ts.isPropertyAssignment(map) && declaredAs(map);
+    return /\.(icons|binaries)$/.test(of) ? PATHS.get(of) : undefined;
+  }
+
+  /// Where msi.d.ts declares the key of a property: "<type>.<key>". Undefined for an id.
+  function declaredAs(property) {
+    const type = service.getProgram().getTypeChecker().getContextualType(property.parent);
+    const name = ts.isStringLiteralLike(property.name) || ts.isIdentifier(property.name) ? property.name.text : "";
+    for (const t of !type ? [] : type.isUnion() ? type.types : [type]) {
+      const declaration = t.getProperty(name)?.declarations?.find(ts.isPropertySignature);
+      if (!declaration) continue;
+      let owner = declaration.parent;
+      while (owner && !ts.isInterfaceDeclaration(owner) && !ts.isTypeAliasDeclaration(owner)) owner = owner.parent;
+      return `${owner?.name.text}.${name}`;
+    }
+    return undefined;
+  }
+
   /// Puts what the value at `pos` of `text` can be, from the type expected there, before the names in scope: the strings
-  /// (already in r.options, in quotes), true, false and null, and the brackets of an object or an array. They are marked
-  /// `value`. `set` stores a changed text.
+  /// (already in r.options, in quotes), true, false and null, the quotes of a file's path, and the brackets of an object or an
+  /// array. They are marked `value`. `set` stores a changed text.
   function addValues(r, text, pos, set) {
     for (const o of r.options) {
       if (o.type !== ts.ScriptElementKind.string) continue;
@@ -155,18 +248,17 @@ declare module "kompou" {
     }
     // The type is that of a name in the value's place.
     if (!/[\w$]/.test(text[pos - 1] ?? "")) set(text.slice(0, pos) + "x" + text.slice(pos));
-    const program = service.getProgram();
-    const at = pos + (current.endsWith(".json.ts") ? JSON_BEFORE.length : 0);
-    const find = node => ts.forEachChild(node, c => (c.pos <= at && at <= c.end ? (find(c) ?? c) : undefined));
-    const node = find(program.getSourceFile(current));
+    const node = nodeAt(pos + (current.endsWith(".json.ts") ? JSON_BEFORE.length : 0));
     if (!node || !ts.isIdentifier(node)) return;
+    const isPath = pathExtensions(node) !== undefined;
     const isValue = (ts.isPropertyAssignment(node.parent) && node.parent.initializer === node) || ts.isArrayLiteralExpression(node.parent);
-    const checker = program.getTypeChecker();
+    const checker = service.getProgram().getTypeChecker();
     const type = isValue && checker.getContextualType(node);
-    if (!type) return;
+    if (!type && !isPath) return;
     const isObject = t => !!(t.flags & ts.TypeFlags.Object) || (t.isIntersection() && t.types.every(isObject));
     const values = new Set();
-    for (const t of type.isUnion() ? type.types : [type]) {
+    if (isPath) values.add('" "');
+    for (const t of !type ? [] : type.isUnion() ? type.types : [type]) {
       const name = checker.typeToString(t);
       if (name === "boolean") values.add("true").add("false");
       else if (/^(true|false|null)$/.test(name)) values.add(name);
@@ -174,7 +266,7 @@ declare module "kompou" {
       else if (isObject(t) && !t.getCallSignatures().length) values.add("{ }");
     }
     r.options = r.options.filter(o => !values.has(o.label));
-    for (const label of values) r.options.push({ label, type: "value", value: true, boost: 20 });
+    for (const label of values) r.options.push({ label, type: "value", value: true, boost: label === '" "' ? 21 : 20 });
   }
 
   function entries(found, pos) {

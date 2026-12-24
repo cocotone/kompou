@@ -94,8 +94,15 @@ definitions: the keys an object can have, with the required ones first, the valu
 `feature`, with the directories and features of your definition, the `session` of a custom action, and the names of the
 project files you import. After the colon of a key it offers what the value can be: the strings its type names, `true`
 and `false`, and the brackets of an object or a list, which open the list again for what goes between them. A value
-that is free text, such as a name or a path, has no suggestions. In JSON, names are inserted in quotes. The type and the comment of the selected entry are shown next to the list. Enter or Tab takes
-the entry, Esc closes the list. The names come from TypeScript's own language service and the `msi.d.ts` of this
+that is free text, such as a name, has no suggestions. In JSON, names are inserted in quotes. The type and the comment of
+the selected entry are shown next to the list. Enter or Tab takes the entry, Esc closes the list.
+
+In the path of a file (`file`, `files`, `source`, `icons`, `binaries`, `script`, the pictures and texts of `ui` and
+`macos`, `importDirectory()` and `importRegFile()`), the list shows the folder typed so far, from the definition's folder,
+one level at a time; taking a folder goes into it, and `../` leaves the project. Files of the usual type come first, such
+as `.ico` for an icon. Absolute paths and paths written with `\` are not completed.
+
+The names come from TypeScript's own language service and the `msi.d.ts` of this
 kompou-gui, so completion needs no Node.js, no `npm install` and no `msi.d.ts` in the project. npm packages and files
 outside the project's folder are not read: names imported from them have no completion. On macOS, where Ctrl+Space
 can be the shortcut that switches the input source, Option+I opens the list too.

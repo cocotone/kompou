@@ -95,6 +95,51 @@ check("value: nothing for a type", r.labels.length === 0, r.labels);
 r = complete(definition(`feature: "Main", |`));
 check("the text is as it was after a question for a value", r.labels[0] === "directory", r.labels.slice(0, 4));
 
+// Paths of files: which folder to list, for the strings that are paths and no others.
+const path = (source, more) => complete(source, more).path;
+let p = path(definition(`file: "payload/bin/my|old.exe"`));
+check("path: file", p?.folder === "payload/bin/" && p.quote === '"' && p.extensions.length === 0, p);
+{
+  const source = definition(`file: "payload/bin/my|old.exe"`);
+  const at = source.indexOf("|");
+  check("path: the part after the last / is replaced, to the end of the string", p?.from === at - 2 && p.to === at + 7, [p, at]);
+}
+const isPath = (name, source, extension, more) => {
+  p = path(source, more);
+  check(`path: ${name}`, p && p.folder === "" && (extension === undefined || p.extensions.includes(extension)), p);
+};
+const notPath = (name, source, more) => check(`not a path: ${name}`, !(p = path(source, more)), p);
+const top = (more) => `import { defineProduct, importDirectory, importRegFile } from "kompou";\nexport default defineProduct({ ${more} });`;
+isPath("files", definition(`files: ["|"]`));
+isPath("files, the second", definition(`files: ["a.txt", "|"]`));
+isPath("files, an object", definition(`files: [{ source: "|" }]`));
+isPath("file, an object", definition(`file: { source: '|' }`));
+isPath("a string that is not closed", definition(`file: "|`).split("\n").slice(0, 7).join("\n"));
+isPath("icons", top(`icons: { "app.ico": "|" }`), ".ico");
+isPath("binaries", top(`binaries: { Data: "|" }`));
+isPath("the script of an action", top(`customActions: { Go: { script: "|" } }`), ".ts");
+isPath("ui", top(`ui: { dialogs: "folder", bannerBitmap: "|" }`), ".bmp");
+isPath("macos.pkg", top(`macos: { pkg: { welcome: "|" } }`), ".html");
+isPath("macos.pkg.uninstaller", top(`macos: { pkg: { uninstaller: { script: "|" } } }`));
+isPath("macos.dmg", top(`macos: { dmg: { background: "|" } }`));
+isPath("a cell of a raw table", top(`tables: { Binary: [{ Name: "x", Data: { file: "|" } }] }`));
+isPath("importRegFile()", top(`components: { A: { directory: "TARGETDIR", ...importRegFile("|") } }`), ".reg");
+p = path(top(`components: importDirectory("|", { directory: "D", feature: "F" }).components`));
+check("path: importDirectory() takes a folder", p?.extensions === null, p);
+notPath("the file id of a shortcut", definition(`shortcuts: [{ target: { file: "|" } }]`));
+notPath("the file of an .ini entry", definition(`iniFiles: [{ file: "|" }]`));
+isPath("a cell of a custom table", top(`tables: { Mine: { columns: { Id: "s72*", Data: "v0" }, rows: [{ Id: "a", Data: { file: "|" } }] } }`));
+notPath("a name", definition(`file: { source: "a", name: "|" }`));
+notPath("a directory", definition(`directory: "|"`));
+notPath("a condition", definition(`condition: "|"`));
+notPath("the id of an icon", top(`icons: { "|": "a.ico" }`));
+notPath("the file of a search", top(`searches: { X: { file: { name: "|", path: "" } } }`));
+notPath("a glob", top(`signing: { exclude: ["|"] }`));
+notPath("after the string", definition(`file: "a.txt"|`));
+notPath("a path with \\\\", definition(`file: "payload\\\\|"`));
+check("value: quotes for a path, then an object", (v = values(`file: |`)) === '" " { }', v);
+check("value: quotes in a list of files", (v = values(`files: [|]`)) === '" " { }', v);
+
 // Another file of the project: asked for when it is imported, and only then.
 const others = { "shared/folders.ts": `export const folders = { dataFolder: 1, logFolder: 2 };`, "unused.ts": `export const x = 1;` };
 r = complete(`import { folders } from "./shared/folders";\nfolders.|`, { others, trigger: "." });
@@ -167,6 +212,13 @@ r = complete(`{|`, json);
 check(".json: a file just begun", r.labels[0] === "product", r.labels.slice(0, 3));
 r = complete(`import { defineCustomAction } from "kompou";\nexport default defineProduct({ customActions: { Go: { | } } });`.replace("defineCustomAction", "defineProduct"), { project: "ts2" });
 check(".ts has no code", r.labels.includes("script") && !r.labels.includes("code"), r.labels);
+
+isPath(".json: file", jsonDefinition(`"file": "|"`), undefined, json);
+isPath(".json: icons", `{ "icons": { "app.ico": "|" } }`, ".ico", json);
+p = path(jsonDefinition(`"file": "payload/|x"`), json);
+check(".json: the place in the file", p?.folder === "payload/" && jsonDefinition(`"file": "payload/x"`).slice(p.from, p.to) === "x", p);
+notPath(".json: a name", jsonDefinition(`"|": 1`), json);
+isPath(".js: file", commonJs(`file: "|"`), undefined, js);
 
 if (failures) {
   console.error(`completion: ${failures} check(s) failed`);

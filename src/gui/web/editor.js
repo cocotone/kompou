@@ -88,6 +88,7 @@
         const doc = docOf(abs(rel));
         return doc ? doc.toString() : ((await host.call("readText", abs(rel))).text ?? "");
       },
+      list: folder => host.call("listFolder", E.entry, folder),
     };
   }
 

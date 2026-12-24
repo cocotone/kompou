@@ -54,6 +54,7 @@ const completion = (() => {
   ///   sources  the project's files, likewise
   ///   stamp    path => a value that changes with the file's text
   ///   text     async path => its text, with the editor's changes
+  ///   list     async folder => the names in a folder, given relative to the entry's folder; folders end in "/"
   const sent = { id: null, stamps: new Map() };
   async function request(project, pos, how = {}) {
     if (sent.id !== project.id) {
@@ -90,7 +91,34 @@ const completion = (() => {
     return dom;
   }
 
-  // The brackets of an object or an array: the cursor goes between them, and the list opens for what they can hold.
+  // The names in the folder of a file's path (the worker's `path`), as completions. The files with an extension the key
+  // usually has come first, then folders; ".." and names that start with a dot last. Taking a folder lists what is in it.
+  async function filesOf(project, { folder, from, to, quote, extensions }, pos) {
+    const names = await project.list(folder).catch(failed);
+    if (!names) return null;
+    if (/^(\.\.\/)*$/.test(folder)) names.push("../");
+    const usual = name => !!extensions?.some(e => name.toLowerCase().endsWith(e));
+    const rest = to - pos;
+    const apply = (view, option, start, end) => {
+      view.dispatch({
+        ...CM.insertCompletionText(view.state, option.insert, start, end + rest),
+        annotations: CM.pickedCompletion.of(option),
+      });
+      if (option.label.endsWith("/")) CM.startCompletion(view);
+    };
+    const options = names
+      .filter(name => extensions || name.endsWith("/"))
+      .map(label => ({
+        label,
+        insert: label.replace(/\\/g, "\\\\").replaceAll(quote, "\\" + quote),
+        boost: label.startsWith(".") ? -20 : usual(label) ? 20 : label.endsWith("/") ? 10 : 0,
+        apply,
+      }));
+    return options.length ? { from, options, validFor: /^[^"'`/\n]*$/ } : null;
+  }
+
+  // The brackets of an object or an array, or the quotes of a path: the cursor goes between them, and the list opens for
+  // what they can hold.
   function brackets(view, option, from, to) {
     const [open, close] = option.label.split(" ");
     const inside = open === "{" ? "  " : "";
@@ -119,6 +147,10 @@ const completion = (() => {
       const value = !context.explicit && !word && !!context.matchBefore(/\.json$/i.test(project.file) ? /"\s*: ?/ : /[\w$"'\]]\s*: /);
       if (!context.explicit && !trigger && !value && (!word || /^\d/.test(word.text))) return null;
       const r = await request(project, context.pos, { trigger, value }).catch(failed);
+      if (r?.path) {
+        const files = await filesOf(project, r.path, context.pos);
+        return context.aborted ? null : files;
+      }
       if (!r || !r.options.length || context.aborted) return null;
       // CodeMirror matches the entries with the text up to the cursor. What follows it in a string is replaced as well.
       const rest = r.to - context.pos;
@@ -129,7 +161,7 @@ const completion = (() => {
         });
       return {
         from: r.from,
-        options: r.options.map(o => ({ ...o, info, ...(/^[{[] /.test(o.label) ? { apply: brackets } : (rest > 0 || o.insert) && { apply }) })),
+        options: r.options.map(o => ({ ...o, info, ...(/^[{["] /.test(o.label) ? { apply: brackets } : (rest > 0 || o.insert) && { apply }) })),
         validFor: r.string ? /^[^"'`\n]*$/ : /^[\w$]*$/,
       };
     },
