@@ -283,12 +283,12 @@ jobs:
         with:
           ref: ${{ needs.prepare.outputs.sha }}
 
-      - uses: actions/download-artifact@v7.0.0
+      - uses: actions/download-artifact@v8.0.2
         with:
           name: release-windows
           path: dist
 
-      - uses: actions/download-artifact@v7.0.0
+      - uses: actions/download-artifact@v8.0.2
         with:
           name: sample-bin-arm64
           path: sample-bin
@@ -321,7 +321,7 @@ jobs:
         with:
           sparse-checkout: .github/actions
 
-      - uses: actions/download-artifact@v7.0.0
+      - uses: actions/download-artifact@v8.0.2
         with:
           name: release-windows
           path: dist

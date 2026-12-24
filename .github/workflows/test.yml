@@ -157,7 +157,7 @@ jobs:
         with:
           name: cahost
           job: "cahosts / CA hosts and tables"
-      - uses: actions/download-artifact@v7.0.0
+      - uses: actions/download-artifact@v8.0.2
         with:
           name: cahost
           path: cahost
@@ -180,7 +180,7 @@ jobs:
         with:
           name: sample-bin
           job: "cahosts / CA hosts and tables"
-      - uses: actions/download-artifact@v7.0.0
+      - uses: actions/download-artifact@v8.0.2
         with:
           name: sample-bin
           path: sample-bin
@@ -329,7 +329,7 @@ jobs:
         with:
           name: cahost
           job: "cahosts / CA hosts and tables"
-      - uses: actions/download-artifact@v7.0.0
+      - uses: actions/download-artifact@v8.0.2
         with:
           name: cahost
           path: cahost
@@ -338,7 +338,7 @@ jobs:
         with:
           name: sample-bin
           job: "cahosts / CA hosts and tables"
-      - uses: actions/download-artifact@v7.0.0
+      - uses: actions/download-artifact@v8.0.2
         with:
           name: sample-bin
           path: sample-bin
@@ -406,18 +406,18 @@ jobs:
 
       - uses: actions/checkout@v7.0.1
 
-      - uses: actions/download-artifact@v7.0.0
+      - uses: actions/download-artifact@v8.0.2
         with:
           name: windows-release
           path: dist
 
-      - uses: actions/download-artifact@v7.0.0
+      - uses: actions/download-artifact@v8.0.2
         with:
           name: sample-bin-arm64
           path: sample-bin-arm64
 
       # The sample programs of the other producers (cahosts.yml), for the cross test.
-      - uses: actions/download-artifact@v7.0.0
+      - uses: actions/download-artifact@v8.0.2
         with:
           name: sample-bin
           path: sample-bin
@@ -511,13 +511,13 @@ jobs:
       - name: Install esbuild
         run: npm ci
 
-      - uses: actions/download-artifact@v7.0.0
+      - uses: actions/download-artifact@v8.0.2
         if: matrix.platform != 'arm64'
         with:
           name: windows-x64-build
           path: bin/build/x64
 
-      - uses: actions/download-artifact@v7.0.0
+      - uses: actions/download-artifact@v8.0.2
         if: matrix.platform == 'arm64'
         with:
           name: windows-release
@@ -555,7 +555,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7.0.1
 
-      - uses: actions/download-artifact@v7.0.0
+      - uses: actions/download-artifact@v8.0.2
         with:
           name: windows-x64-build
           path: artifact/build/x64
@@ -597,12 +597,12 @@ jobs:
     steps:
       - uses: actions/checkout@v7.0.1
 
-      - uses: actions/download-artifact@v7.0.0
+      - uses: actions/download-artifact@v8.0.2
         with:
           name: cahost
           path: cahost
 
-      - uses: actions/download-artifact@v7.0.0
+      - uses: actions/download-artifact@v8.0.2
         if: inputs.font-tables
         with:
           name: windows-tables
@@ -669,7 +669,7 @@ jobs:
         with:
           name: cahost
           job: "cahosts / CA hosts and tables"
-      - uses: actions/download-artifact@v7.0.0
+      - uses: actions/download-artifact@v8.0.2
         with:
           name: cahost
           path: cahost
@@ -678,7 +678,7 @@ jobs:
         with:
           name: sample-bin
           job: "cahosts / CA hosts and tables"
-      - uses: actions/download-artifact@v7.0.0
+      - uses: actions/download-artifact@v8.0.2
         with:
           name: sample-bin
           path: sample-bin
@@ -750,7 +750,7 @@ jobs:
       - name: Install esbuild
         run: npm ci
 
-      - uses: actions/download-artifact@v7.0.0
+      - uses: actions/download-artifact@v8.0.2
         with:
           pattern: cross-*
           path: .out/cross
@@ -788,7 +788,7 @@ jobs:
         with:
           node-version: 22
 
-      - uses: actions/download-artifact@v7.0.0
+      - uses: actions/download-artifact@v8.0.2
         with:
           pattern: check-*
           path: checks

@@ -141,7 +141,7 @@ jobs:
         with:
           name: cahost
           job: ${{ inputs.called && 'cahosts / CA hosts and tables' || 'cahosts-linux / CA hosts and tables' }}
-      - uses: actions/download-artifact@v7.0.0
+      - uses: actions/download-artifact@v8.0.2
         with:
           name: cahost
           path: cahost
@@ -216,7 +216,7 @@ jobs:
         with:
           name: cahost
           job: ${{ inputs.called && 'cahosts / CA hosts and tables' || 'cahosts-linux / CA hosts and tables' }}
-      - uses: actions/download-artifact@v7.0.0
+      - uses: actions/download-artifact@v8.0.2
         with:
           name: cahost
           path: cahost
@@ -293,7 +293,7 @@ jobs:
         with:
           ref: ${{ needs.prepare.outputs.sha }}
 
-      - uses: actions/download-artifact@v7.0.0
+      - uses: actions/download-artifact@v8.0.2
         with:
           name: package-linux-gui-${{ matrix.arch }}
           path: dist
@@ -352,7 +352,7 @@ jobs:
           name: package-linux-x64
           job: linux / x64
           timeout-minutes: "150"
-      - uses: actions/download-artifact@v7.0.0
+      - uses: actions/download-artifact@v8.0.2
         with:
           name: package-linux-x64
           path: dist
@@ -362,7 +362,7 @@ jobs:
           name: package-linux-arm64
           job: linux / arm64
           timeout-minutes: "150"
-      - uses: actions/download-artifact@v7.0.0
+      - uses: actions/download-artifact@v8.0.2
         with:
           name: package-linux-arm64
           path: dist
@@ -372,7 +372,7 @@ jobs:
           name: package-linux-gui-x64
           job: linux / x64 / gui
           timeout-minutes: "150"
-      - uses: actions/download-artifact@v7.0.0
+      - uses: actions/download-artifact@v8.0.2
         with:
           name: package-linux-gui-x64
           path: dist
@@ -382,7 +382,7 @@ jobs:
           name: package-linux-gui-arm64
           job: linux / arm64 / gui
           timeout-minutes: "150"
-      - uses: actions/download-artifact@v7.0.0
+      - uses: actions/download-artifact@v8.0.2
         with:
           name: package-linux-gui-arm64
           path: dist
@@ -445,12 +445,12 @@ jobs:
         with:
           name: tables-checked
           job: ${{ inputs.called && 'cahosts / CA hosts and tables' || 'cahosts-linux / CA hosts and tables' }}
-      - uses: actions/download-artifact@v7.0.0
+      - uses: actions/download-artifact@v8.0.2
         with:
           name: tables-checked
           path: tables-checked
 
-      - uses: actions/download-artifact@v7.0.0
+      - uses: actions/download-artifact@v8.0.2
         with:
           name: release-linux
           path: dist
