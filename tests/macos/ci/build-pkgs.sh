@@ -20,6 +20,8 @@
 #                 tests/macos/previous.ts: two releases, 1.1 with features of 1.0 removed, renamed and split
 #   jobs-1.0.pkg, jobs-1.1.pkg
 #                 tests/macos/jobs.ts: two releases, 1.1 with features of 1.0 removed and renamed that have jobs of launchd
+#   either-1.0.pkg, either-1.1.pkg
+#                 tests/macos/either.ts: two releases for the home folder or the computer, 1.1 without the agent of 1.0
 #   framework-1.0.pkg, framework-1.1.pkg
 #                 tests/macos/framework.ts: two releases of a bundle with a framework and symbolic links
 #   uninstall-a.pkg, uninstall-b.pkg
@@ -43,6 +45,7 @@ for release in 1.0 1.1; do
   KOMPOU_TEST_RELEASE=$release "$kompou" build "$tests/macos/features.ts" --target pkg -o "$out/features-$release.pkg"
   KOMPOU_TEST_RELEASE=$release "$kompou" build "$tests/macos/previous.ts" --target pkg -o "$out/previous-$release.pkg"
   KOMPOU_TEST_RELEASE=$release "$kompou" build "$tests/macos/jobs.ts" --target pkg -o "$out/jobs-$release.pkg"
+  KOMPOU_TEST_RELEASE=$release "$kompou" build "$tests/macos/either.ts" --target pkg -o "$out/either-$release.pkg"
 done
 KOMPOU_TEST_DOWNGRADES=1 "$kompou" build "$tests/macos/upgrade.ts" --target pkg -o "$out/upgrade-1.0-downgrades.pkg"
 bundles=$(mktemp -d)

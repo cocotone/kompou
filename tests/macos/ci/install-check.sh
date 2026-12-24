@@ -1,8 +1,9 @@
 #!/bin/sh
 # Installs the .pkg files of build-pkgs.sh with Apple's installer, on macOS (the macOS job of
-# .github/workflows/macos-pkg.yml), and checks where the files went, their modes and owners, the choices
-# and the scripts, the features an upgrade selects and removes, those that are cleared, the jobs of launchd it stops, symbolic links, then an upgrade and the older package over the newer one, refused and allowed; then
-# removes what it installed. Uses sudo for the packages of the whole computer.
+# .github/workflows/macos-pkg.yml), and checks where the files went, their modes and owners, the choices and the scripts,
+# the features an upgrade selects and removes, those that are cleared, the jobs of launchd it stops, also with the
+# product in the home folder and for the computer, symbolic links, then an upgrade and the older package over the newer
+# one, refused and allowed; then removes what it installed. Uses sudo for the packages of the whole computer.
 #
 #   tests/macos/ci/install-check.sh <folder of build-pkgs.sh>
 set -eu
@@ -63,7 +64,7 @@ write_choices() {
 }
 
 echo "== unsigned"
-for p in keys plugin plugin-1.1 per-user upgrade-1.0 upgrade-1.0-downgrades upgrade-1.1 features-1.0 features-1.1 previous-1.0 previous-1.1 jobs-1.0 jobs-1.1 framework-1.0 framework-1.1; do
+for p in keys plugin plugin-1.1 per-user upgrade-1.0 upgrade-1.0-downgrades upgrade-1.1 features-1.0 features-1.1 previous-1.0 previous-1.1 jobs-1.0 jobs-1.1 either-1.0 either-1.1 framework-1.0 framework-1.1; do
   # pkgutil fails on a package without a signature; the text says which it is.
   out=$(pkgutil --check-signature "$pkgs/$p.pkg" 2>&1 || true)
   echo "$out"
@@ -412,6 +413,77 @@ expect_job_files share.plist helper.plist main share assistant
 echo helper-job | diff -u - "$jobs_note" || fail "postinstall found other jobs (- expected, + found)"
 if [ "$screen" = 0 ]; then expect_jobs 1.1 helper-job; else expect_jobs 1.1 sync-job helper-job; fi
 remove_jobs
+
+# A product in the home folder and for the computer: two installations with an agent of the same label, of which launchd runs
+# one. An upgrade to 1.1, which does not have the agent, and the uninstaller stop it only at the destination it came from.
+either_id=com.example.kompou.either
+either_plist=Library/LaunchAgents/$either_id.agent.plist
+either_job=gui/$(id -u)/$either_id.agent-job
+# The .plist of the agent that runs, or "none".
+either_running() {
+  launchctl print "$either_job" > "$work/job.txt" 2> /dev/null || { echo none; return; }
+  sed -n 's/^[[:space:]]*path = //p' "$work/job.txt" | head -n 1
+}
+expect_either_running() {
+  running=$(either_running)
+  [ "$running" = "$1" ] || fail "the agent that runs is that of $running, expected $1"
+  echo "ok: the agent that runs: $1"
+}
+# <"" | $HOME> <file>
+install_either() {
+  if [ -n "$1" ]; then target=CurrentUserHomeDirectory; else target=/; fi
+  in_domain "$1" installer -pkg "$pkgs/$2" -target "$target"
+}
+# <"" | $HOME> <1.0 | 1.1 | none>: the receipts and the files, and no others.
+expect_either() {
+  case $2 in 1.0) expected="agent hello legacy=1.0.0 main=1.0.0" ;; 1.1) expected="hello main=1.1.0" ;; *) expected= ;; esac
+  installed=$(
+    if [ -e "$1/$either_plist" ]; then echo agent; fi
+    if [ -e "$1/Library/Application Support/Kompou Either/hello.txt" ]; then echo hello; fi
+    for f in legacy main; do
+      pkgutil --volume "${1:-/}" --pkg-info "$either_id.$f" 2> /dev/null | sed -n "s/^version: /$f=/p"
+    done
+  )
+  installed=$(echo "$installed" | tr '\n' ' ' | sed 's/ *$//')
+  [ "$installed" = "$expected" ] || fail "${1:-/} has '$installed', expected '$expected'"
+  echo "ok: ${1:-/}: ${expected:-nothing}"
+}
+remove_either() {
+  launchctl bootout "$either_job" 2> /dev/null || true
+  for root in "" "$HOME"; do
+    in_domain "$root" rm -rf "$root/Library/Application Support/Kompou Either" "$root/$either_plist"
+    for f in main legacy; do
+      in_domain "$root" pkgutil --volume "${root:-/}" --forget "$either_id.$f" > /dev/null 2>&1 || true
+    done
+  done
+}
+if [ "$screen" != "$(id -u)" ]; then
+  echo "this user is not logged in at the screen: either.pkg is not checked"
+else
+  for with in "either-1.1.pkg" "Uninstall either-1.0.pkg"; do
+    case $with in Uninstall*) after=none ;; *) after=1.1 ;; esac
+    for started in "" "$HOME"; do
+      if [ -n "$started" ]; then other=; else other=$HOME; fi
+      echo "== $with over either-1.0.pkg in ${other:-/}, then in ${started:-/}, whose agent runs"
+      remove_either
+      install_either "" either-1.0.pkg
+      install_either "$HOME" either-1.0.pkg
+      expect_either "" 1.0
+      expect_either "$HOME" 1.0
+      launchctl bootstrap "gui/$screen" "$started/$either_plist"
+      expect_either_running "$started/$either_plist"
+      install_either "$other" "$with"
+      expect_either "$other" "$after"
+      expect_either "$started" 1.0
+      expect_either_running "$started/$either_plist"
+      install_either "$started" "$with"
+      expect_either "$other" "$after"
+      expect_either "$started" "$after"
+      expect_either_running none
+    done
+  done
+  remove_either
+fi
 
 echo "== upgrade-1.1.pkg over upgrade-1.0.pkg"
 upgrade="/Library/Application Support/Kompou Upgrade"
