@@ -30,7 +30,7 @@ $entries += Get-ChildItem (Join-Path $root "docs\samples") -File | Where-Object 
 $entries += Get-ChildItem (Join-Path $root "tests\integration") -File -Filter *.ts
 # docs/cookbook: files starting with "_" are shared modules, not packages.
 $entries += Get-ChildItem (Join-Path $root "docs\cookbook") -File -Filter *.ts | Where-Object { $_.Name -notlike "_*" }
-foreach ($e in "hello", "full", "start-menu", "multi-folder", "localized", "audio-plugin") {
+foreach ($e in "hello", "full", "start-menu", "multi-folder", "desktop-app", "localized", "audio-plugin") {
     $entries += Get-Item (Join-Path $root "examples\$e\installer.ts")
 }
 
@@ -38,6 +38,8 @@ foreach ($e in "hello", "full", "start-menu", "multi-folder", "localized", "audi
 # script custom actions with each embedded CA host.
 $jobs = @($entries | ForEach-Object {
     $stem = if ($_.BaseName -eq "installer") { $_.Directory.Name } else { $_.BaseName }
+    # docs/cookbook has a desktop-app too.
+    if ($_.BaseName -eq "installer" -and $stem -eq "desktop-app") { $stem = "desktop-app-example" }
     [pscustomobject]@{ Stem = $stem; Path = $_.FullName; Platform = ""; Target = "msi" }
 })
 foreach ($p in "x64", "x86", "arm64") {

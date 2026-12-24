@@ -187,7 +187,7 @@ for (const dir of readdirSync(join(stage, "examples"))) {
   if (!text.includes("../../types/msi.d.ts")) fail(`${tsconfig} does not include ../../types/msi.d.ts`);
   writeFileSync(tsconfig, text.replaceAll("../../types/msi.d.ts", "../../msi.d.ts"));
 }
-// Windows' batch files of the examples do not run here.
+// Windows' batch files of the examples do not run here: build-all.sh is the one for macOS and Linux.
 for (const f of readdirSync(join(stage, "examples"))) if (f.endsWith(".bat")) rmSync(join(stage, "examples", f));
 // macOS: kompou-gui lists the examples in its Examples menu and is often used on its own (moved to /Applications), so
 // the app has them too, with the msi.d.ts beside them as at the package's root: Contents/Resources/examples and
@@ -196,6 +196,8 @@ for (const f of readdirSync(join(stage, "examples"))) if (f.endsWith(".bat")) rm
 if (gui && m.os === "macos") {
   const resources = join(app, "Contents", "Resources");
   cpSync(join(stage, "examples"), join(resources, "examples"), { recursive: true });
+  // The app has no kompou for it.
+  rmSync(join(resources, "examples", "build-all.sh"));
   copyFileSync(join(stage, "msi.d.ts"), join(resources, "msi.d.ts"));
   cpSync(join(stage, "practices"), join(resources, "practices"), { recursive: true });
 }

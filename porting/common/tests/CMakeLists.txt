@@ -151,6 +151,12 @@ if(_esbuild)
         COMMAND ${CMAKE_COMMAND} -DKOMPOU=$<TARGET_FILE:kompou> "-DMACOS_TARGETS=${KOMPOU_MACOS_TARGETS}"
                 "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/init-targets" ${_practice_tsc} -P "${KOMPOU_ROOT}/tests/CliInit.cmake")
     set_tests_properties(cli.init-targets PROPERTIES ENVIRONMENT "KOMPOU_ESBUILD=${_esbuild}")
+    # Every example with the script of the macOS and Linux packages.
+    if(KOMPOU_MACOS_TARGETS)
+        add_test(NAME porting.examples-build-all COMMAND sh "${KOMPOU_ROOT}/examples/build-all.sh")
+        set_tests_properties(porting.examples-build-all PROPERTIES
+            ENVIRONMENT "KOMPOU=$<TARGET_FILE:kompou>;OUT=${CMAKE_CURRENT_BINARY_DIR}/examples;KOMPOU_ESBUILD=${_esbuild}")
+    endif()
     # Without KOMPOU_MACOS_TARGETS, `kompou build` refuses the macOS targets (KOMPOU0005).
     if(NOT KOMPOU_MACOS_TARGETS)
         add_test(NAME macos.not-built-pkg

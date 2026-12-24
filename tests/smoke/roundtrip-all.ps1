@@ -77,6 +77,14 @@ if ($Level -eq "full") {
 }
 
 if ($Level -eq "full") {
+    # examples/desktop-app: the program and a shortcut directly in the Start menu of all users.
+    $de = "$env:ProgramFiles\Kompou Desktop Example"
+    ./tests/smoke/roundtrip.ps1 -Msi "$out/desktop-app-example.msi" -LogDir $LogDir `
+      -Paths "$de\app.cmd", "$de", "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\Kompou Desktop Example.lnk" `
+      -RegistryKeys "HKCU:\Software\Kompou examples\Desktop"
+}
+
+if ($Level -eq "full") {
     # One package, three folders: Program Files, Common Files (shared DLL) and ProgramData (assets).
     $mf = "$env:ProgramFiles\Kompou Multi-Folder Example"
     $mfShared = "$env:CommonProgramFiles\Kompou examples"

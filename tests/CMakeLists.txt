@@ -97,6 +97,7 @@ set(_entries ${_samples} ${_integration} ${_cookbook}
     "${PROJECT_SOURCE_DIR}/examples/full/installer.ts"
     "${PROJECT_SOURCE_DIR}/examples/start-menu/installer.ts"
     "${PROJECT_SOURCE_DIR}/examples/multi-folder/installer.ts"
+    "${PROJECT_SOURCE_DIR}/examples/desktop-app/installer.ts"
     "${PROJECT_SOURCE_DIR}/examples/localized/installer.ts"
     "${PROJECT_SOURCE_DIR}/examples/audio-plugin/installer.ts")
 foreach(_entry IN LISTS _entries)
@@ -105,6 +106,10 @@ foreach(_entry IN LISTS _entries)
   get_filename_component(_dirname "${_dir}" NAME)
   if(_stem STREQUAL "installer")
     set(_stem "${_dirname}")
+  endif()
+  # docs/cookbook has a desktop-app too.
+  if(_entry MATCHES "/examples/desktop-app/")
+    set(_stem "desktop-app-example")
   endif()
   add_test(NAME build.${_stem}
            COMMAND kompou build "${_entry}" -o "${_out}/${_stem}.msi" --validate --dump-tables "${_out}/${_stem}.tables.json"

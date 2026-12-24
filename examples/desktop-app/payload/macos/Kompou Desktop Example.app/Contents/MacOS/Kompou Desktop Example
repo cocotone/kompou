@@ -1,0 +1,6 @@
+#!/bin/sh
+# A stand-in for a program: your build puts its universal binary here.
+app=$(cd "$(dirname "$0")/../.." && pwd)
+exec osascript -e 'on run argv' \
+  -e 'display dialog "Hello from Kompou (desktop example)" & return & "Installed in " & item 1 of argv with title "Kompou Desktop Example" buttons {"OK"} default button 1' \
+  -e 'end run' "$app"

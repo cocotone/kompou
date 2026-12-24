@@ -190,5 +190,6 @@ Key facts for writing definitions:
 ## Optional
 
 - [examples/full](../examples/full/installer.ts): a complete per-user product with every feature
-- [examples/hello](../examples/hello/installer.ts): the smallest project layout
+- [examples/hello](../examples/hello/installer.ts): the smallest project layout, for Windows and macOS
+- [examples/desktop-app](../examples/desktop-app/installer.ts): a program with a Start menu shortcut on Windows, an .app on macOS, from one definition
 - [examples/](../examples/README.md): all the examples and what each one shows
