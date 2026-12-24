@@ -430,7 +430,7 @@ node porting/common/tools/package.mjs --build build/linux-rust --out dist --deb
   tools/verify-npm-tarball.mjs で integrity を確かめる。macOS のユニバーサルは arm64 と x64 を lipo でまとめる）を
   bin/esbuild と kompou-gui.app/Contents/MacOS/esbuild に（kompou-gui は自分の横の esbuild を探し、.app は単体で
   /Applications に移されるので、2 つ持つ）、msi.d.ts・LICENSE・README.md・docs/・examples/（Windows の zip と同じく
-  tsconfig.json の msi.d.ts の場所を直し、.bat は外す。代わりの build-all.sh は Windows の zip に入れない。macOS / Linux の説明は docs/platforms.md）、licenses/ と
+  tsconfig.json の msi.d.ts の場所を直し、.bat は外す。代わりの build-all.sh は Windows の zip に入れない。macOS には extras/ の README.md と tart-e2e も入れる。macOS / Linux の説明は docs/platforms.md）、licenses/ と
   sbom.spdx.json（third-party.mjs に esbuild と、kompou と kompou-gui の 2 つを渡す）。`<arch>` は x64・arm64・
   universal。配布するのは rust（2026-12-09 に決めた）で、gnome のビルドを作ると名前の `<arch>` の後に
   `-gnome` が付く（手元で確かめるとき）。

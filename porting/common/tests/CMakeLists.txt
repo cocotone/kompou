@@ -138,6 +138,10 @@ add_test(NAME porting.install
     COMMAND ${CMAKE_COMMAND} -DBUILD=${CMAKE_BINARY_DIR} -DCMAKE_COMMAND=${CMAKE_COMMAND}
             -DFIXTURES=${KOMPOU_ROOT}/tests/fixtures -DWORK=${CMAKE_CURRENT_BINARY_DIR}/install ${_deps}
             -DGUI=$<TARGET_EXISTS:kompou-gui> -P "${CMAKE_CURRENT_SOURCE_DIR}/Install.cmake")
+# extras/tart-e2e: its scripts parse, and it refuses wrong input before it starts a VM. (With a VM it is run by hand.)
+if(APPLE)
+    add_test(NAME extras.tart-e2e COMMAND sh "${KOMPOU_ROOT}/tests/extras/tart-e2e-tests.sh" "${CMAKE_CURRENT_BINARY_DIR}/tart-e2e")
+endif()
 # The CLI on a TypeScript definition: esbuild and the .reg files (needs `npm ci` in the root for esbuild).
 file(GLOB _esbuild "${KOMPOU_ROOT}/node_modules/@esbuild/*/bin/esbuild")
 if(_esbuild)

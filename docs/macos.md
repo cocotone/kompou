@@ -549,6 +549,9 @@ on its own, so a `.dmg` can be built on Windows and Linux; `hdiutil` is not need
 
 ### How the packages are checked
 
+To test a package of your own, [extras/tart-e2e](../extras/tart-e2e/README.md) installs, checks and uninstalls it in a
+disposable macOS VM. This is how Kompou's own packages are checked:
+
 The tests of every build (`ctest -R macos`) build test packages and disk images twice, compare them,
 and read them back: the packages with libarchive (`bsdtar`), the disk images with 7-Zip where it is
 installed (the image's checksums, its volume, and the `.pkg` on it, which must be the `.pkg` of

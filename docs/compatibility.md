@@ -30,7 +30,7 @@ Not covered, and free to improve in a minor version:
 - The bytes of a `.pkg` or `.dmg` beyond what it installs and the ids above: compression, the layout of the Finder
   window, the texts of the uninstaller, the scripts that Kompou adds, and the ids of choices with a `$`.
 - `tables` and `product.table()` write raw rows; what they mean is Windows Installer's business.
-- `extras\` of the release zip (the Windows Sandbox E2E test and the Visual C++ runtime tools): their
+- `extras\` of the releases (the Windows Sandbox and Tart E2E tests and the Visual C++ runtime tools): their
   scripts, options and output. Their files carry their own version in `format`
   (`kompou-sandbox-scenario/1`, `kompou-sandbox-result/1`, `kompou-vcrt-deps/1`,
   `kompou-vcredist-knowledge/1`), which changes when their shape does. The helpers of

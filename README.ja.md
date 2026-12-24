@@ -122,6 +122,7 @@ Node.js があれば、プロジェクトで `npm install` も実行できます
 - [docs/samples/](docs/samples/): ビルドできる短いサンプル
 - [examples/](examples/README.md): 完全なサンプルプロジェクトと、それぞれが示すもの（[ダイアログのショーケース](examples/ui-showcase/README.md)を含む）
 - [extras/sandbox-e2e](extras/sandbox-e2e/README.md): Windows サンドボックスでパッケージをインストール、確認、アンインストールする
+- [extras/tart-e2e](extras/tart-e2e/README.md): macOS の VM で `.pkg`・`.dmg` をインストール、確認、アンインストールする
 - [extras/vcredist](extras/vcredist/README.md): プログラムに必要な Visual C++ ランタイムを調べ、それを届ける
 
 ## サンプルやプラクティスから始める

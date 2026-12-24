@@ -30,6 +30,7 @@
 | [../examples/](../examples/README.md) | complete sample projects and what each one shows, with [build-all.bat](../examples/build-all.bat) and [build-all.sh](../examples/build-all.sh); the [dialog showcase](../examples/ui-showcase/README.md) |
 | [../practices/](../practices/README.md) | Kompou's practices and their format (`kompou-practice/1`) |
 | [../extras/sandbox-e2e/](../extras/sandbox-e2e/README.md) | install, check and uninstall a package in Windows Sandbox, and list what stays |
+| [../extras/tart-e2e/](../extras/tart-e2e/README.md) | install, check and uninstall a `.pkg` or `.dmg` in a macOS VM, and list what stays |
 | [../extras/vcredist/](../extras/vcredist/README.md) | which Visual C++ runtime a program needs, and five ways to deliver it |
 | [../porting/](../porting/README.md) | the macOS and Linux builds: how the Windows-only parts are replaced (in Japanese) |
 
