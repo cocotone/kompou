@@ -38,7 +38,7 @@ jobs:
     outputs:
       version: ${{ steps.version.outputs.version }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
         with:
           ref: ${{ inputs.ref }}
 
@@ -82,13 +82,13 @@ jobs:
           Copy-Item build/x64/tests/Release/sample-service.exe, build/x64/tests/Release/sample-app.exe, `
             build/x64/tests/Release/sample-com-server.dll sample-bin/
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@v7.0.2
         with:
           name: cahost
           path: cahost/
           if-no-files-found: error
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@v7.0.2
         with:
           name: sample-bin
           path: sample-bin/
@@ -114,7 +114,7 @@ jobs:
           cmake --build build/windows-compare --config Release --target gen_font_widths; if ($LASTEXITCODE -ne 0) { exit 1 }
           build/windows-compare/Release/gen_font_widths.exe tables/fonts; if ($LASTEXITCODE -ne 0) { exit 1 }
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@v7.0.2
         if: always()
         with:
           name: windows-tables
@@ -144,7 +144,7 @@ jobs:
           New-Item -ItemType Directory -Force tables-checked | Out-Null
           "porting/common/data agrees with Windows ($(git rev-parse HEAD))" | Set-Content tables-checked/tables-checked.txt
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@v7.0.2
         with:
           name: tables-checked
           path: tables-checked/

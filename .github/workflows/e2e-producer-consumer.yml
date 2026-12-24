@@ -102,9 +102,9 @@ jobs:
           git config --global core.autocrlf false
           git config --global core.eol lf
 
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
 
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
         with:
           ref: v${{ needs.plan.outputs.version }}
           path: content
@@ -144,7 +144,7 @@ jobs:
           python${{ matrix.os != 'windows' && '3' || '' }} tests/e2e/author.py --author ${{ matrix.name }}
           --content content --out installers --version ${{ needs.plan.outputs.version }}
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@v7.0.2
         if: always()
         with:
           name: installers-${{ matrix.name }}
@@ -163,14 +163,14 @@ jobs:
         include: ${{ fromJSON(needs.plan.outputs.windows) }}
     steps:
       # The scripts of the checks only: no setup-node, no npm ci, no kompou.
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
 
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
         with:
           ref: v${{ needs.plan.outputs.version }}
           path: content
 
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@v7.0.0
         with:
           name: installers-${{ matrix.author }}
           path: installers
@@ -181,7 +181,7 @@ jobs:
           ./tests/e2e/windows.ps1 -Installers installers -Content content -Runner ${{ matrix.runner }}
           -Result e2e-result/e2e-windows-${{ matrix.runner }}-${{ matrix.author }}.json -LogDir e2e-result/logs
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@v7.0.2
         if: always()
         with:
           name: e2e-result-windows-${{ matrix.runner }}-${{ matrix.author }}
@@ -200,14 +200,14 @@ jobs:
       matrix:
         runner: ${{ fromJSON(needs.plan.outputs.macos) }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
 
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
         with:
           ref: v${{ needs.plan.outputs.version }}
           path: content
 
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@v7.0.0
         with:
           pattern: installers-*
           path: installers
@@ -233,7 +233,7 @@ jobs:
           sudo cp /var/log/install.log e2e-result/logs/
           sudo chmod 644 e2e-result/logs/install.log
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@v7.0.2
         if: always()
         with:
           name: e2e-result-macos-${{ matrix.runner }}
@@ -246,14 +246,14 @@ jobs:
     if: ${{ !cancelled() && needs.plan.result == 'success' }}
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
 
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@v7.0.0
         with:
           pattern: installers-*
           path: installers
 
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@v7.0.0
         with:
           pattern: e2e-result-*
           path: e2e-result
@@ -266,7 +266,7 @@ jobs:
           python3 tests/e2e/report.py --title "End-to-end test of Kompou $VERSION" --authors installers
           --results e2e-result --expect "$EXPECT" --out e2e-report.md
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@v7.0.2
         if: always()
         with:
           name: e2e-report

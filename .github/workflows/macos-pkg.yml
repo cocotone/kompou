@@ -87,9 +87,9 @@ jobs:
     steps:
       # The files of the packages are LF in every checkout (.gitattributes), so that Windows writes the bytes
       # Linux writes.
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@v7.2.0
         with:
           node-version: 22
           cache: npm
@@ -125,7 +125,7 @@ jobs:
         shell: bash
         run: sh tests/macos/ci/build-pkgs.sh build/x64/src/Release/kompou.exe build/pkgs
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@v7.0.2
         if: ${{ !inputs.only-signing }}
         with:
           name: pkgs-windows
@@ -146,7 +146,7 @@ jobs:
           cp build/x64/src/Release/kompou.exe node_modules/@esbuild/win32-x64/esbuild.exe \
             "$LOCALAPPDATA/kompou-test-tools/rcodesign/rcodesign.exe" build/sign-tools/
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@v7.0.2
         with:
           name: sign-tools-windows
           path: build/sign-tools/
@@ -170,7 +170,7 @@ jobs:
         shell: bash
         run: sh tests/macos/ci/build-pkgs.sh build/x86/src/Release/kompou.exe build/pkgs-x86
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@v7.0.2
         if: ${{ !inputs.only-signing }}
         with:
           name: pkgs-windows-x86
@@ -181,7 +181,7 @@ jobs:
         shell: bash
         run: sh tests/macos/ci/large-pkgs.sh build/x86/src/Release/kompou.exe build/x64/src/Release/kompou.exe
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@v7.0.2
         if: ${{ !inputs.only-signing }}
         with:
           name: kompou-arm64
@@ -195,9 +195,9 @@ jobs:
     needs: windows
     runs-on: windows-11-arm
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@v7.2.0
         with:
           node-version: 22
           cache: npm
@@ -205,7 +205,7 @@ jobs:
       - name: Install esbuild
         run: npm ci
 
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@v7.0.0
         with:
           name: kompou-arm64
           path: build/arm64
@@ -214,7 +214,7 @@ jobs:
         shell: bash
         run: sh tests/macos/ci/build-pkgs.sh build/arm64/kompou.exe build/pkgs
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@v7.0.2
         with:
           name: pkgs-windows-arm64
           path: build/pkgs/
@@ -224,7 +224,7 @@ jobs:
     if: ${{ !inputs.only-signing }}
     runs-on: ubuntu-24.04-arm
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
 
       - name: Rust toolchain
         working-directory: porting/common/rust
@@ -235,7 +235,7 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq --no-install-recommends libarchive-tools
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@v7.2.0
         with:
           node-version: 22
           cache: npm
@@ -251,7 +251,7 @@ jobs:
       - name: Build the packages
         run: sh tests/macos/ci/build-pkgs.sh build/linux-rust/kompou build/pkgs
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@v7.0.2
         with:
           name: pkgs-linux-arm64
           path: build/pkgs/
@@ -269,7 +269,7 @@ jobs:
           - { arch: x64, runner: ubuntu-24.04, rust_target: x86_64-unknown-linux-musl }
           - { arch: arm64, runner: ubuntu-24.04-arm, rust_target: aarch64-unknown-linux-musl }
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
 
       - name: Build, test and package in Alpine
         run: >
@@ -283,7 +283,7 @@ jobs:
           sh porting/linux/common/check-static.sh "$RUNNER_TEMP/package/bin" "$RUNNER_TEMP/package/examples/hello"
           sh tests/macos/ci/build-pkgs.sh "$RUNNER_TEMP/package/bin/kompou" build/pkgs
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@v7.0.2
         with:
           name: pkgs-linux-musl-${{ matrix.arch }}
           path: build/pkgs/
@@ -293,13 +293,13 @@ jobs:
     name: macos / build the packages (arm64, x86_64)
     runs-on: macos-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
 
       - name: Rust toolchain
         working-directory: porting/common/rust
         run: rustup toolchain install "$(sed -n 's/^channel *= *"\(.*\)"/\1/p' rust-toolchain.toml)" --profile minimal
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@v7.2.0
         with:
           node-version: 22
           cache: npm
@@ -321,12 +321,12 @@ jobs:
             sh tests/macos/ci/build-pkgs.sh build/kompou-$arch build/pkgs-$arch
           done
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@v7.0.2
         with:
           name: pkgs-macos-arm64
           path: build/pkgs-arm64/
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@v7.0.2
         with:
           name: pkgs-macos-x86_64
           path: build/pkgs-x86_64/
@@ -338,7 +338,7 @@ jobs:
           cp build/macos-universal/kompou node_modules/@esbuild/darwin-arm64/bin/esbuild build/sign-tools/
           tar -cf build/sign-tools.tar -C build/sign-tools .
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@v7.0.2
         with:
           name: sign-tools-macos
           path: build/sign-tools.tar
@@ -348,9 +348,9 @@ jobs:
     needs: [windows, windows-arm64, linux, linux-arm64, linux-musl, macos-universal]
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
 
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@v7.0.0
         with:
           pattern: pkgs-*
           path: pkgs
@@ -366,7 +366,7 @@ jobs:
     name: linux / build and read the packages
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
 
       # As test.yml: the toolchain of porting/common/rust/rust-toolchain.toml for kompou. kompou-pkg-reader
       # and stuckliste build with the runner's default toolchain.
@@ -384,7 +384,7 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq --no-install-recommends libgtk-3-dev libwebkit2gtk-4.1-dev libarchive-tools 7zip hfsprogs
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@v7.2.0
         with:
           node-version: 22
           cache: npm
@@ -401,7 +401,7 @@ jobs:
       - name: Build the packages
         run: sh tests/macos/ci/build-pkgs.sh build/linux-rust/kompou build/pkgs
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@v7.0.2
         with:
           name: pkgs-linux
           path: build/pkgs/
@@ -419,7 +419,7 @@ jobs:
       - name: Build the signed packages (throwaway certificates)
         run: sh tests/macos/ci/sign-pkgs.sh build/linux-rust/kompou "$RUNNER_TEMP/rcodesign/rcodesign" build/signed
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@v7.0.2
         with:
           name: pkgs-signed
           path: build/signed/
@@ -432,7 +432,7 @@ jobs:
           cp build/linux-rust/kompou node_modules/@esbuild/linux-x64/bin/esbuild "$RUNNER_TEMP/rcodesign/rcodesign" build/sign-tools/
           tar -cf build/sign-tools.tar -C build/sign-tools .
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@v7.0.2
         with:
           name: sign-tools
           path: build/sign-tools.tar
@@ -459,7 +459,7 @@ jobs:
 
       # What the reader found (the parsed Distribution and PackageInfo files, the Payloads and the Boms as
       # lsbom lists them), for the macOS job to compare with Apple's lsbom.
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@v7.0.2
         if: always()
         with:
           name: listings-linux
@@ -480,24 +480,24 @@ jobs:
     # runner) is stopped here, not at the six hours of GitHub's limit.
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
 
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@v7.0.0
         with:
           name: pkgs-windows
           path: pkgs/windows
 
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@v7.0.0
         with:
           name: pkgs-linux
           path: pkgs/linux
 
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@v7.0.0
         with:
           name: listings-linux
           path: listings
 
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@v7.0.0
         with:
           name: pkgs-signed
           path: pkgs/signed
@@ -552,7 +552,7 @@ jobs:
           sudo cp /var/log/install.log logs/
           sudo chmod 644 logs/install.log
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@v7.0.2
         if: failure() || cancelled()
         with:
           name: macos-install-log-${{ matrix.os }}
@@ -572,9 +572,9 @@ jobs:
     runs-on: ubuntu-24.04
     environment: signing-macos
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
 
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@v7.0.0
         with:
           name: sign-tools
           path: build
@@ -602,7 +602,7 @@ jobs:
           [ "$kind" != self-signed ] || { echo "::error::the environment signing-macos lacks KOMPOU_MACOS_CERTIFICATE or KOMPOU_MACOS_INSTALLER_CERTIFICATE"; exit 1; }
           [ "$kind" = notarized ] || echo "::warning::not notarized: KOMPOU_NOTARY_KEY, KOMPOU_NOTARY_KEY_ID or KOMPOU_NOTARY_ISSUER is not set"
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@v7.0.2
         with:
           name: pkgs-developer-id
           path: build/signed/
@@ -619,9 +619,9 @@ jobs:
     environment: signing-macos
     timeout-minutes: 120
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
 
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@v7.0.0
         with:
           name: sign-tools-windows
           path: build/sign-tools
@@ -648,7 +648,7 @@ jobs:
           [ "$kind" != self-signed ] || { echo "::error::the environment signing-macos lacks KOMPOU_MACOS_CERTIFICATE or KOMPOU_MACOS_INSTALLER_CERTIFICATE"; exit 1; }
           [ "$kind" = notarized ] || echo "::warning::not notarized: KOMPOU_NOTARY_KEY, KOMPOU_NOTARY_KEY_ID or KOMPOU_NOTARY_ISSUER is not set"
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@v7.0.2
         with:
           name: pkgs-developer-id-windows
           path: build/signed/
@@ -666,9 +666,9 @@ jobs:
     environment: signing-macos
     timeout-minutes: 120
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
 
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@v7.0.0
         with:
           name: sign-tools-macos
           path: build
@@ -697,7 +697,7 @@ jobs:
           echo "$kind"
           [ "$kind" = notarized ] || echo "::warning::not notarized: neither the API key (KOMPOU_NOTARY_KEY, _KEY_ID, _ISSUER) nor the Apple ID (KOMPOU_NOTARY_APPLE_ID, _TEAM_ID, _PASSWORD) is set"
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@v7.0.2
         with:
           name: pkgs-developer-id-apple
           path: build/signed/
@@ -715,9 +715,9 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
 
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@v7.0.0
         with:
           name: ${{ matrix.packages }}
           path: pkgs/signed
@@ -732,7 +732,7 @@ jobs:
           sudo cp /var/log/install.log logs/
           sudo chmod 644 logs/install.log
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@v7.0.2
         if: failure() || cancelled()
         with:
           name: macos-signed-install-log-${{ matrix.os }}-${{ matrix.packages }}
