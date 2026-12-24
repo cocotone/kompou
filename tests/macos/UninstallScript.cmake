@@ -60,10 +60,10 @@ case $1 in
   *) exit 2 ;;
 esac
 ]=])
-# A job that is loaded is a file $JOBS/<domain>/<label>.
+# A job that is loaded is a file $JOBS/<domain>/<label>, with what launchctl prints about it.
 file(WRITE "${WORK}/bin/launchctl" [=[#!/bin/sh
 case $1 in
-  print) [ -e "$JOBS/$2" ] ;;
+  print) cat "$JOBS/$2" 2> /dev/null ;;
   bootout) rm "$JOBS/$2" ;;
   *) exit 2 ;;
 esac
@@ -296,4 +296,49 @@ if(EXISTS /usr/libexec/PlistBuddy)
   expect_gone("${agents}/old.plist" "${agents}/background.plist")
   expect_there("${agents}/kept.plist")
   expect_jobs("gui/${uid}/com.example.kept-job")
+
+  # The product in the home folder and for the computer: launchd has one job for a label, from the .plist of one of the two.
+  # That of the other destination goes on. One whose .plist is this one, by another name too (a symbolic link), or is gone
+  # is stopped.
+  foreach(_script uninstall upgrade)
+    foreach(_from here link gone elsewhere)
+      start(${_script}-job-${_from})
+      if(_script STREQUAL "upgrade")
+        install(${old} "" "${agents}/old.plist")
+      else()
+        install(${id} "" "${agents}/old.plist")
+      endif()
+      set(_other "${WORK}/${case}/other disk")
+      file(MAKE_DIRECTORY "${_other}")
+      file(WRITE "${disk}/${agents}/old.plist" "<plist version=\"1.0\"><dict><key>Label</key><string>com.example.old-job</string></dict></plist>\n")
+      if(_from STREQUAL "here")
+        set(_path "${disk}/${agents}/old.plist")
+      elseif(_from STREQUAL "link")
+        file(CREATE_LINK "${disk}" "${_other}/link" SYMBOLIC)
+        set(_path "${_other}/link/${agents}/old.plist")
+      else()
+        set(_path "${_other}/old.plist")
+      endif()
+      if(_from STREQUAL "elsewhere")
+        file(COPY "${disk}/${agents}/old.plist" DESTINATION "${_other}")
+      endif()
+      # As launchctl prints it on macOS 26, with other lines that end with a path.
+      file(WRITE "${WORK}/${case}/jobs/gui/${uid}/com.example.old-job"
+           "gui/${uid}/com.example.old-job = {\n\tactive count = 1\n\tpath = ${_path}\n\ttype = LaunchAgent\n\n\tstdout path = /dev/null\n}\n")
+      if(_from STREQUAL "elsewhere")
+        set(_message "${_script}: not stopped, gui/${uid}/com\\.example\\.old-job is the job of [^\n]*/other disk/old\\.plist\n")
+        set(_left_jobs "gui/${uid}/com.example.old-job")
+      else()
+        set(_message "${_script}: stopping gui/${uid}/com\\.example\\.old-job\n")
+        set(_left_jobs "")
+      endif()
+      if(_script STREQUAL "upgrade")
+        run(upgrade 0 "${_message}")
+      else()
+        uninstall(0 "${_message}")
+      endif()
+      expect_gone("${agents}/old.plist")
+      expect_jobs(${_left_jobs})
+    endforeach()
+  endforeach()
 endif()

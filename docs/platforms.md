@@ -30,7 +30,8 @@ Every platform also builds the macOS installer package and disk image of a defin
 
 Each package also has `msi.d.ts`, `README.md`, `LICENSE`, `docs/`, `examples/`, `licenses/` and `sbom.spdx.json`,
 as the Windows zips do, and `SHA256SUMS-macos.txt` / `SHA256SUMS-linux.txt` of the release list their SHA-256. The Windows-only parts
-of the Windows zips, `extras/` and `examples/build-all.bat`, are left out; `examples/build-all.sh` builds every example here. The `kompou` of the plain Linux packages
+of the Windows zips, the Windows tools of `extras/` and `examples/build-all.bat`, are left out; `examples/build-all.sh` builds every example
+here, and the macOS package has [extras/tart-e2e](../extras/tart-e2e/README.md), which tests a `.pkg` or `.dmg` in a macOS VM. The `kompou` of the plain Linux packages
 is linked statically (musl), so it needs no libraries of the system; the `-gui` packages and the `.deb` packages
 are built with glibc for kompou-gui, which uses the system's GTK and WebKitGTK ([below](#kompou-gui-on-linux)). Node.js is not needed: Kompou runs the `esbuild` next to
 it to compile `.ts` definitions. Each `kompou` embeds the custom action host for x64, x86 and ARM64 packages, like

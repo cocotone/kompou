@@ -122,6 +122,7 @@ curl -fsSL https://raw.githubusercontent.com/cocotone/kompou/main/install.sh | s
 - [docs/samples/](docs/samples/)：可构建的简短示例
 - [examples/](examples/README.md)：完整的示例项目及各自展示的内容，包括[对话框展示](examples/ui-showcase/README.md)
 - [extras/sandbox-e2e](extras/sandbox-e2e/README.md)：在 Windows 沙盒中安装、检查并卸载安装包
+- [extras/tart-e2e](extras/tart-e2e/README.md)：在 macOS 虚拟机中安装、检查并卸载 `.pkg` 或 `.dmg`
 - [extras/vcredist](extras/vcredist/README.md)：找出程序需要哪个 Visual C++ 运行库，并随安装包提供
 
 ## 从示例或实践开始

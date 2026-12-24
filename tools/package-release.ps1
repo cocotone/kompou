@@ -24,7 +24,7 @@
 # the macOS and Linux packages.
 # practices\ is copied as it is: Kompou's own practices (practices\README.md), which kompou.exe and
 # kompou-gui.exe find next to themselves.
-# extras\ is copied as it is: tools that run next to the zip's kompou.exe but are not part of it (the
+# extras\ is copied as it is, without tart-e2e, which runs on macOS: tools that run next to the zip's kompou.exe but are not part of it (the
 # Windows Sandbox E2E test, extras\sandbox-e2e; the VC++ runtime tools, extras\vcredist), with the
 # same tsconfig.json change, and with the demo programs of extras\vcredist (vcrt-demo-md.exe, -mt and
 # -omp of the zip's architecture, from <BuildDir>\<arch>\tests\Release) in extras\vcredist\demo\bin.
@@ -111,6 +111,7 @@ foreach ($a in $Arch) {
   Remove-Item (Join-Path $stage "examples\build-all.sh")
   Copy-Item -Recurse practices (Join-Path $stage "practices")
   Copy-Item -Recurse extras (Join-Path $stage "extras")
+  Remove-Item -Recurse (Join-Path $stage "extras\tart-e2e")
   $demoBin = Join-Path $stage "extras\vcredist\demo\bin"
   New-Item -ItemType Directory -Force $demoBin | Out-Null
   foreach ($f in $vcrtDemos) { Copy-Item (Join-Path (DemoDir $a) $f) $demoBin }

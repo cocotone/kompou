@@ -346,6 +346,9 @@ launchctl bootstrap system "$plist"
 An agent runs in `gui/<uid>` instead of `system`, with the uid of a user who is logged in, and in `user/<uid>` when its
 `.plist` has the `LimitLoadToSessionType` `Background`. The uninstaller and `previousFeatures` stop the jobs in all of these.
 
+With `perUserOrMachine` the product can be in the home folder and on the computer, and launchd runs one job for a label in a
+domain. An upgrade or the uninstaller at one destination leaves a job alone that was started from the `.plist` of the other.
+
 ## What a macOS package cannot install
 
 A `.pkg` installs files and runs its two scripts. The declarations that only Windows Installer
@@ -381,6 +384,8 @@ An MDM, or another tool that runs as root, installs a package with `installer -p
   installed. `installer -applyChoiceChangesXML` changes [the choices](#the-ids-of-the-choices).
 - `perUserOrMachine` is installed for the computer. Features in the home folder of a user are another installation of the product
   and stay as they are: root does not see their receipts, so they do not count in the choices either.
+  The installer looks in the home folder that `HOME` names, and `sudo` on macOS keeps that of the user: with plain `sudo installer`
+  the features in your home folder do count. Test with `sudo -H installer`, which sets `HOME` to that of root.
 - Do not use `perUser`. `installer -target /` does not refuse such a package: it installs the files into `/Library`, with
   receipts for the computer, and root has no session to install into a home folder from (seen on macOS 26).
 
@@ -433,7 +438,7 @@ the product (with the same package ids, also one that another tool built), or an
 features. In this order, it
 
 1. stops the [jobs of the product](#jobs-of-launchd) in `MacLaunchDaemonsFolder` and `MacLaunchAgentsFolder`, those of
-   agents for every user;
+   agents for every user, except a job started from the other destination of `perUserOrMachine`;
 2. runs `macos.pkg.uninstaller.script`;
 3. deletes the files in the receipts of the product, except those that the receipt of another product has
    too;
@@ -548,6 +553,9 @@ Kompou writes the volume (HFS+, Apple's Technical Note TN1150), the `.DS_Store` 
 on its own, so a `.dmg` can be built on Windows and Linux; `hdiutil` is not needed.
 
 ### How the packages are checked
+
+To test a package of your own, [extras/tart-e2e](../extras/tart-e2e/README.md) installs, checks and uninstalls it in a
+disposable macOS VM. This is how Kompou's own packages are checked:
 
 The tests of every build (`ctest -R macos`) build test packages and disk images twice, compare them,
 and read them back: the packages with libarchive (`bsdtar`), the disk images with 7-Zip where it is

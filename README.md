@@ -188,6 +188,7 @@ few other things differ: see [docs/platforms.md](docs/platforms.md).
 - [examples/](examples/README.md): complete sample projects and what each one shows, including the
   [dialog showcase](examples/ui-showcase/README.md)
 - [extras/sandbox-e2e](extras/sandbox-e2e/README.md): install, check and uninstall a package in Windows Sandbox
+- [extras/tart-e2e](extras/tart-e2e/README.md): install, check and uninstall a `.pkg` or `.dmg` in a macOS VM
 - [extras/vcredist](extras/vcredist/README.md): find which Visual C++ runtime a program needs, and deliver it
 
 ## Start from an example or a practice
