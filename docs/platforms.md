@@ -47,8 +47,9 @@ $ bin/kompou inspect examples/hello/installer.msi -o report.json
 ```
 
 Put `bin/` on your `PATH`, or call `kompou` with its path; keep `esbuild` next to it. `kompou init`, the definition
-and the rest of [getting-started.md](getting-started.md) are the same, except that the package is validated and
-installed on Windows.
+and the rest of [getting-started.md](getting-started.md) are the same, except that a `.msi` is validated and
+installed on Windows. The next step that `kompou init` prints is `kompou build --target pkg` on macOS and
+`kompou build` on Linux.
 
 The macOS release workflow (release-macos.yml) signs the macOS package with a Developer ID and notarizes it when the
 project's signing secrets are set ([releasing.md](releasing.md)); without them the package is signed ad hoc and not

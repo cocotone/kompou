@@ -56,7 +56,8 @@ copy or to make a new one (`hello 2`, …).
 
 ## Start your own
 
-- `kompou init my-installer` writes a project like `hello` ([getting-started.md](../docs/getting-started.md)).
+- `kompou init my-installer` writes a project like `hello`, for Windows and macOS
+  ([getting-started.md](../docs/getting-started.md)).
 - `kompou init my-plugin --practice audio-plugin --set …` writes one for a kind of product, from a
   practice ([practices.md](../docs/practices.md)); `--practice audio-plugin-macos` one for macOS.
 - Short samples of single features are in [docs/samples](../docs/samples/).

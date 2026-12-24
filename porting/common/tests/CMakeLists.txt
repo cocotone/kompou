@@ -146,6 +146,11 @@ if(_esbuild)
         COMMAND ${CMAKE_COMMAND} -DKOMPOU=$<TARGET_FILE:kompou> -DESBUILD=${_esbuild}
                 -DREG=${CMAKE_CURRENT_SOURCE_DIR}/fixtures -DWORK=${CMAKE_CURRENT_BINARY_DIR}/cli-typescript
                 -P "${CMAKE_CURRENT_SOURCE_DIR}/CliTypeScript.cmake")
+    # `kompou init` for every target and for one alone, built (the root's tests/CliInit.cmake).
+    add_test(NAME cli.init-targets
+        COMMAND ${CMAKE_COMMAND} -DKOMPOU=$<TARGET_FILE:kompou> "-DMACOS_TARGETS=${KOMPOU_MACOS_TARGETS}"
+                "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/init-targets" ${_practice_tsc} -P "${KOMPOU_ROOT}/tests/CliInit.cmake")
+    set_tests_properties(cli.init-targets PROPERTIES ENVIRONMENT "KOMPOU_ESBUILD=${_esbuild}")
     # Without KOMPOU_MACOS_TARGETS, `kompou build` refuses the macOS targets (KOMPOU0005).
     if(NOT KOMPOU_MACOS_TARGETS)
         add_test(NAME macos.not-built-pkg
@@ -154,7 +159,7 @@ if(_esbuild)
         set_tests_properties(macos.not-built-pkg PROPERTIES PASS_REGULAR_EXPRESSION "error KOMPOU0005")
     endif()
 else()
-    message(STATUS "porting: no esbuild in ${KOMPOU_ROOT}/node_modules (npm ci): no test cli.typescript, and few of macos.* and sign.*")
+    message(STATUS "porting: no esbuild in ${KOMPOU_ROOT}/node_modules (npm ci): no tests cli.typescript and cli.init-targets, and few of macos.* and sign.*")
 endif()
 # Building and signing macOS packages: the root's tests (tests/macos/PkgTests.cmake, SignTests.cmake). 7-Zip does not read the
 # disk images back here: the root's tests on Windows and tests/macos/ci/check-dmgs.sh do.

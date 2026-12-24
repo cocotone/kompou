@@ -7,7 +7,7 @@
 // `--target <profile>` (or `--target=<profile>`), anywhere in the arguments, selects the target environment profile
 // the layer answers the system questions of `inspect` from (kompou_target.h) and is taken out before
 // wmain() sees the arguments: the root's parser does not know it. win11-x64 is the default.
-// `--target` with a target of the root (msi, pkg or dmg: what `kompou build` and `kompou stage` write) stays in the
+// `--target` with a target of the root (msi, pkg or dmg: what `kompou build` and `kompou stage` write, and `kompou init` writes a definition for) stays in the
 // arguments for wmain(); no profile has one of those names.
 #include "core/Text.h"
 #include "pipeline/BuildPipeline.h"
@@ -28,7 +28,7 @@ int unknownTarget(const char* name) {
     auto names = winapi_target_profiles(&count);
     std::string list;
     for (size_t i = 0; i < count; ++i) list += std::string(i ? ", " : "") + names[i];
-    std::fprintf(stderr, "kompou: --target: %s (the profiles: %s); kompou build takes msi, pkg or dmg\n",
+    std::fprintf(stderr, "kompou: --target: %s (the profiles: %s); kompou build and init take msi, pkg or dmg\n",
                  name ? (std::string("unknown profile '") + name + "'").c_str() : "a profile name is needed", list.c_str());
     return 2;
 }

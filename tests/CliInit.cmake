@@ -1,0 +1,113 @@
+# `kompou init`: the example installer.ts, type-checked (when NODE and TSC are given) and built as every target; with
+# --target, an installer.ts for that target alone. The next step that init prints is a command that works on this
+# system. An unknown target writes nothing. The root's tests (Windows) and the porting's (macOS, Linux) run it.
+#
+#   cmake -DKOMPOU=<kompou> -DMACOS_TARGETS=<ON|OFF> -DWORK=<dir> [-DNODE=<node> -DTSC=<tsc.js>] -P CliInit.cmake
+cmake_minimum_required(VERSION 3.25)
+
+file(REMOVE_RECURSE "${WORK}")
+file(MAKE_DIRECTORY "${WORK}")
+
+# run(<out var> <command>...): stdout + stderr of a command that must succeed.
+function(run out_var)
+    execute_process(COMMAND ${ARGN} RESULT_VARIABLE rc OUTPUT_VARIABLE out ERROR_VARIABLE err)
+    if(NOT rc EQUAL 0)
+        string(REPLACE ";" " " command "${ARGN}")
+        message(FATAL_ERROR "${command}: exit code ${rc}\n${out}${err}")
+    endif()
+    set(${out_var} "${out}${err}" PARENT_SCOPE)
+endfunction()
+
+function(expect text regex what)
+    if(NOT text MATCHES "${regex}")
+        message(FATAL_ERROR "${what}: no match for ${regex} in\n${text}")
+    endif()
+endfunction()
+
+function(reject text regex what)
+    if(text MATCHES "${regex}")
+        message(FATAL_ERROR "${what}: a match for ${regex} in\n${text}")
+    endif()
+endfunction()
+
+function(typecheck dir)
+    if(NODE AND TSC)
+        run(out "${NODE}" "${TSC}" -p "${dir}")
+    endif()
+endfunction()
+
+# The next step for a definition of the target on this system.
+if(CMAKE_HOST_WIN32)
+    set(next_msi "kompou build --validate")
+else()
+    set(next_msi "kompou build")
+endif()
+set(targets msi)
+if(MACOS_TARGETS)
+    list(APPEND targets pkg dmg)
+    set(next_end "\r?\n")
+else()
+    set(next_end ", with a kompou that has the macOS targets")
+endif()
+set(next_pkg "kompou build --target pkg")
+set(next_dmg "kompou build --target dmg")
+
+# One definition for every target.
+set(dir "${WORK}/all")
+run(out "${KOMPOU}" init "${dir}")
+if(CMAKE_HOST_APPLE AND MACOS_TARGETS)
+    expect("${out}" "next: ${next_pkg}\r?\nalso: kompou build [(]" "init: the next step")
+elseif(MACOS_TARGETS)
+    expect("${out}" "next: ${next_msi}\r?\nalso: kompou build --target pkg [(]" "init: the next step")
+else()
+    expect("${out}" "next: ${next_msi}\r?\n" "init: the next step")
+    reject("${out}" "also:" "init without the macOS targets")
+endif()
+typecheck("${dir}")
+foreach(target IN LISTS targets)
+    run(out "${KOMPOU}" build "${dir}/installer.ts" --target ${target} -o "${dir}/out.${target}")
+    expect("${out}" "built [^\n]*out\\.${target} " "init, build --target ${target}")
+    reject("${out}" "(error|warning) KOMPOU" "init, build --target ${target}")
+endforeach()
+
+# An installer.ts that is there is kept, and the next step says nothing about targets it may not have.
+file(WRITE "${WORK}/kept/installer.ts" "// kept\n")
+run(out "${KOMPOU}" init "${WORK}/kept")
+expect("${out}" "skip [^\n]*installer\\.ts.*next: ${next_msi}\r?\n" "init with an installer.ts")
+reject("${out}" "also:" "init with an installer.ts")
+file(READ "${WORK}/kept/installer.ts" ts)
+if(NOT ts STREQUAL "// kept\n")
+    message(FATAL_ERROR "init changed the installer.ts that was there:\n${ts}")
+endif()
+
+# One target alone. The definition is written in a kompou without the macOS targets too.
+foreach(target msi pkg dmg)
+    set(dir "${WORK}/${target}")
+    run(out "${KOMPOU}" init "${dir}" --target ${target})
+    if(target STREQUAL "msi")
+        expect("${out}" "next: ${next_msi}\r?\n" "init --target msi")
+    else()
+        expect("${out}" "next: ${next_${target}}${next_end}" "init --target ${target}")
+    endif()
+    reject("${out}" "also:" "init --target ${target}")
+    file(READ "${dir}/installer.ts" ts)
+    reject("${ts}" "target\\(\\)|@[A-Z_]+@" "init --target ${target}")
+    if(target STREQUAL "msi")
+        reject("${ts}" "macos:|Mac[A-Z]" "init --target msi")
+    else()
+        reject("${ts}" "ProgramFiles" "init --target ${target}")
+    endif()
+    typecheck("${dir}")
+    if(target IN_LIST targets)
+        run(out "${KOMPOU}" build "${dir}/installer.ts" --target ${target} -o "${dir}/out.${target}")
+        reject("${out}" "(error|warning) KOMPOU" "init --target ${target}, build")
+    endif()
+endforeach()
+
+# An unknown target: nothing is written (KOMPOU0003; on macOS and Linux the program's entry refuses it first).
+execute_process(COMMAND "${KOMPOU}" init "${WORK}/unknown" --target appx RESULT_VARIABLE rc ERROR_VARIABLE err OUTPUT_QUIET)
+if(rc EQUAL 0 OR EXISTS "${WORK}/unknown")
+    message(FATAL_ERROR "init --target appx: exit code ${rc}\n${err}")
+endif()
+expect("${err}" "appx.*msi, pkg or dmg" "init --target appx")
+message(STATUS "cli-init: ok")

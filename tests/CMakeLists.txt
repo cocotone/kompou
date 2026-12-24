@@ -344,6 +344,12 @@ add_test(NAME init.practice
          COMMAND ${CMAKE_COMMAND} -DKOMPOU=$<TARGET_FILE:kompou> "-DPRACTICE=${PROJECT_SOURCE_DIR}/practices/audio-plugin.json"
                  "-DWORK=${_out}/init-practice" ${_practice_tsc} -P "${CMAKE_CURRENT_SOURCE_DIR}/CliPractice.cmake")
 
+# `kompou init`: one installer.ts that builds as every target, and --target for one alone (tests/CliInit.cmake; the
+# porting's tests run it too). Named cli.* for the minimum level (minimum-tests.txt).
+add_test(NAME cli.init-targets
+         COMMAND ${CMAKE_COMMAND} -DKOMPOU=$<TARGET_FILE:kompou> "-DMACOS_TARGETS=${KOMPOU_MACOS_TARGETS}"
+                 "-DWORK=${_out}/init-targets" ${_practice_tsc} -P "${CMAKE_CURRENT_SOURCE_DIR}/CliInit.cmake")
+
 # Script custom actions for every platform whose CA host is embedded in kompou.exe
 # (x86 / arm64: configure with KOMPOU_CAHOST_X86 / KOMPOU_CAHOST_ARM64, see CMakePresets.json).
 foreach(_arch x64 x86 arm64)

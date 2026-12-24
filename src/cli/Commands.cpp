@@ -27,7 +27,9 @@ namespace {
 const char* kUsage = R"(kompou - build Windows Installer (.msi) packages from TypeScript (and macOS packages, --target)
 
 usage:
-  kompou init [dir] [--force] [--types-only]           scaffold installer.ts, msi.d.ts, tsconfig.json, package.json
+  kompou init [dir] [--target msi|pkg|dmg] [--force] [--types-only]
+                                                       scaffold installer.ts, msi.d.ts, tsconfig.json, package.json;
+                                                       installer.ts builds as every target, or as the one given
   kompou init [dir] --practice <id|file> [--set <parameter>=<value>]... [--lang en|ja]
                                                        the same, with an installer.ts made from a practice
   kompou build [installer.ts] [-o out.msi] [options]   build a package

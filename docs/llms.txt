@@ -9,7 +9,8 @@
 Key facts for writing definitions:
 
 - File: `installer.ts`, ending in `export default defineProduct({...})`, with `import { defineProduct } from "kompou"`.
-  The types are in `types/msi.d.ts` (`kompou init` copies them as `msi.d.ts`). Unknown keys are build errors.
+  `kompou init <dir>` writes one that builds as .msi, .pkg and .dmg (`target()` chooses the folder);
+  `--target msi|pkg|dmg` one for that target alone. The types are in `types/msi.d.ts` (`kompou init` copies them as `msi.d.ts`). Unknown keys are build errors.
 - Required: `product: { name, manufacturer, version: "1.2.3", upgradeCode: "{GUID}" }`. Generate
   upgradeCode once with `kompou guid` and never change it. Do NOT set productCode: it is derived per
   version, and every version is a major upgrade of the previous one.
