@@ -309,6 +309,21 @@ void xmlTests() {
     CHECK(error.find("line") != std::string::npos);
 }
 
+// The owners a task and its folders may have before a per-machine installation registers its task there.
+void ownerTests() {
+    std::string who;
+    CHECK(ownedByAdministrators(L"O:SYG:SYD:(A;;FA;;;SY)", who));
+    CHECK(ownedByAdministrators(L"O:BA", who));
+    CHECK(ownedByAdministrators(L"O:S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464", who));
+    CHECK(!ownedByAdministrators(L"O:S-1-5-21-1-2-3-1001G:SYD:(A;;FA;;;SY)", who));
+    CHECK(who == "S-1-5-21-1-2-3-1001");
+    CHECK(!ownedByAdministrators(L"O:BU", who));
+    CHECK(!ownedByAdministrators(L"O:LS", who));
+    CHECK(!ownedByAdministrators(L"D:(A;;FA;;;SY)", who));  // no owner
+    CHECK(!ownedByAdministrators(L"", who));
+    CHECK(!ownedByAdministrators(L"not SDDL", who));
+}
+
 } // namespace
 
 int main() {
@@ -320,6 +335,7 @@ int main() {
     xmlTests();
     systemFileTests();
     openFileTests();
+    ownerTests();
     std::error_code ec;
     fs::remove_all(g_dir, ec);
     std::printf("%d checks, %d failures\n", g_checks, g_failures);

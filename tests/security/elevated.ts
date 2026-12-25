@@ -1,6 +1,7 @@
 // A per-machine package whose native actions run as LocalSystem, for tests/security/elevated.ps1: configuration edits of
 // files the package does not install, one of them with the value of a password field, a firewall rule whose remote
-// addresses come from a property, and a scheduled task. FAIL=1 makes the installation fail after them.
+// addresses come from a property, and a scheduled task. FAIL=1 makes the installation, or the
+// uninstallation, fail after them.
 import { defineProduct } from "kompou";
 
 const folder = "[CommonAppDataFolder]kompou-elevated-test\\";
@@ -46,12 +47,12 @@ export default defineProduct({
     FailRollback: {
       script: "../integration/ca/fail.ts",
       execute: "rollback",
-      sequence: { after: "RegisterUser", condition: "FAIL=1 AND NOT REMOVE" },
+      sequence: { after: "RegisterUser", condition: "FAIL=1" },
     },
     Fail: {
       script: "../integration/ca/fail.ts",
       execute: "deferred",
-      sequence: { after: "FailRollback", condition: "FAIL=1 AND NOT REMOVE" },
+      sequence: { after: "FailRollback", condition: "FAIL=1" },
     },
   },
 });

@@ -79,6 +79,17 @@ LocalSystem in per-machine installations.
 - **Windows's own rules and tasks are left alone.** A firewall rule name that a rule of Windows
   has (a group that is an `@` resource string) fails the installation instead of replacing that
   rule; task folders under `\Microsoft` and names with `\`, `.` or `..` are refused.
+- **A task is never registered over a user's.** Users can make tasks and folders in the Task
+  Scheduler, and the owner of a task stays its owner when an installation registers it again: they
+  could then change what runs as LocalSystem. In a per-machine installation, a task that is there
+  already and every existing folder of its path must belong to SYSTEM, Administrators or
+  TrustedInstaller; otherwise the installation fails and the log names the owner. A user can block an
+  installation this way (an administrator deletes the task or the folder), but not take it over.
+- **A rollback puts back what was there.** Before a firewall rule or a task is replaced or removed,
+  a copy is kept with the records of the configuration edits. When the installation, repair or
+  uninstallation fails, that copy is restored; what a step refused before it changed anything is left
+  alone. A firewall rule that is limited to some network interfaces cannot be copied, so replacing one
+  fails the installation.
 - **An empty value does not widen a rule.** A firewall `program` or `port`, or a task `program`,
   that the definition gives but that resolves to nothing fails the installation, instead of a rule
   for every program or port.
@@ -194,5 +205,8 @@ install time, possibly as LocalSystem. Pin them with a lockfile and keep them fe
 - **Same-name rules and tasks are replaced.** A firewall rule or a scheduled task with the name of
   one that another product made is replaced on install and removed on uninstall. Use names that
   are clearly yours, such as the product name.
+- **Values that a repair needs.** Windows Installer does not remember property values. When a rule's
+  `port` or `remoteAddresses` comes from a property without a default, a repair finds it empty and
+  fails (the rule stays as it was). Store the value in the registry and read it back with a search.
 - **Scripts as LocalSystem** run what you wrote, with the data the installation gives them; review
   them like any service code.

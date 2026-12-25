@@ -1817,7 +1817,7 @@ private:
         for (auto& t : pkg.msi.tables) services = services || t.name == "ServiceInstall" || t.name == "ServiceControl";
         std::string installAnchor = services ? "InstallServices" : "RegisterUser";
         std::vector<std::string> removeChain, installChain;
-        bool configEdits = false;
+        bool records = false;  // something is kept for a rollback until the commit
         int counter = 0;
 
         auto chain = [&](std::vector<std::string>& c, const std::string& action, const std::string& cond, const std::string& where) {
@@ -1880,7 +1880,6 @@ private:
                     }
                 }
                 hasRemove = text("onUninstall") != "keep";
-                configEdits = true;
             } else if (e.kind == "scheduledTask") {
                 std::string runAs = text("runAs");
                 bool privileged = runAs != "installingUser";
@@ -1955,20 +1954,21 @@ private:
                 add(removeChain, base + "_R", Dll | InScript | elevated, "remove", removeCond);
             }
             std::string installCond = both(cond + ">2", extra);
+            records = true;
             add(installChain, base + "_IR", Dll | InScript | elevated | Rollback, "install", installCond);
             add(installChain, base + "_I", Dll | InScript | elevated, "install", installCond);
         }
 
-        // Commit: the backups of the edited files are deleted when the installation succeeds (the
-        // edits name them in their records).
-        if (configEdits) {
+        // Commit: what the actions kept for a rollback (the backups of the edited files, the replaced firewall rules and
+        // tasks) is deleted when the installation succeeds.
+        if (records) {
             std::string t = std::string("commit") + sep + "commit" + sep + "[RollbackDisabled]" + sep + "[UpgradeCode]";
             tCA.add({{"Action", std::string("KompouNativeCommit_D")}, {"Type", SetProperty}, {"Source", std::string("KompouNativeCommit")},
                      {"Target", t}});
             tCA.add({{"Action", std::string("KompouNativeCommit")}, {"Type", Dll | InScript | elevated | Commit},
                      {"Source", std::string("KompouCaHost")}, {"Target", std::string("RunNative")}});
-            chain(installChain, "KompouNativeCommit_D", "", "configEdits");
-            chain(installChain, "KompouNativeCommit", "", "configEdits");
+            chain(installChain, "KompouNativeCommit_D", "", "native actions");
+            chain(installChain, "KompouNativeCommit", "", "native actions");
         }
 
         // Anchor the chains. After an anchor: each action after the one before it. Before an

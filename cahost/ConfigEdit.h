@@ -79,4 +79,8 @@ bool checkFileForSystem(const std::wstring& file, std::wstring& full, std::strin
 /// the path meanwhile leads to, it has no other name, and it belongs to the administrators.
 bool checkOpenFile(void* handle, const std::wstring& full, std::string& error);
 
+/// Whether the owner in the security descriptor `sddl` ("O:SYG:SY...") is SYSTEM, Administrators or TrustedInstaller.
+/// Otherwise (also without a readable owner) `who` names it.
+bool ownedByAdministrators(const std::wstring& sddl, std::string& who);
+
 } // namespace kompou::cahost

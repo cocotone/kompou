@@ -1201,6 +1201,21 @@ bool administrativeOwner(PSID owner) {
 
 } // namespace
 
+bool ownedByAdministrators(const std::wstring& sddl, std::string& who) {
+    who = "an unknown account";
+    PSECURITY_DESCRIPTOR sd = nullptr;
+    if (!ConvertStringSecurityDescriptorToSecurityDescriptorW(sddl.c_str(), SDDL_REVISION_1, &sd, nullptr)) return false;
+    PSID owner = nullptr;
+    BOOL defaulted = FALSE;
+    bool trusted = false;
+    if (GetSecurityDescriptorOwner(sd, &owner, &defaulted) && owner) {
+        trusted = administrativeOwner(owner);
+        who = accountOf(owner);
+    }
+    LocalFree(sd);
+    return trusted;
+}
+
 bool checkFileForSystem(const std::wstring& file, std::wstring& full, std::string& error) {
     error.clear();
     DWORD n = GetFullPathNameW(file.c_str(), 0, nullptr, nullptr);
