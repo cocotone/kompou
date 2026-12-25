@@ -52,6 +52,12 @@ bool previewStateProperties(const std::string& state, std::map<std::string, std:
 std::string previewIndexHtml(const std::string& packageName, const std::string& state,
                              const std::vector<DialogPreview>& previews);
 
+/// Writes <name>.svg of every preview and index.html into `dir`, which is created. The package can be of anyone: throws
+/// FatalError (KOMPOU7004) before anything is written when the name of a dialog is not one of a file in `dir`, and when a
+/// file cannot be written.
+void writePreviews(const std::string& dir, const std::string& packageName, const std::string& state,
+                   const std::vector<DialogPreview>& previews);
+
 /// Evaluates a Windows Installer condition against `props` (exposed for tests).
 bool evaluateCondition(const std::string& condition, const std::map<std::string, std::string>& props);
 

@@ -1354,12 +1354,10 @@ struct MsiImport {
     std::string definition;  // the installer.ts written
 };
 
-/// Builds `json` into `package`, with its tables changed by `change` as another tool could write them, and imports it into
-/// `out`/installer.ts.
-MsiImport importChangedMsi(const std::string& json, const std::filesystem::path& package, const std::filesystem::path& out,
-                           const std::function<void(msi::LowerResult&)>& change) {
-    MsiImport r;
-    auto work = scratch("import-msi-work");
+/// Builds `json` into `package`, with its tables changed by `change` as another tool could write them.
+bool buildChangedMsi(const std::string& json, const std::filesystem::path& package, const std::function<void(msi::LowerResult&)>& change) {
+    bool built = false;
+    auto work = scratch("changed-msi-work");
     ir::Package pkg;
     msi::LowerOptions lo;
     lo.workDir = work.u8string();
@@ -1375,13 +1373,21 @@ MsiImport importChangedMsi(const std::string& json, const std::filesystem::path&
             change(l);
             std::filesystem::create_directories(package.parent_path());
             msi::writeDatabase(l.db, package.u8string(), d);
-            r.built = !d.hasErrors();
+            built = !d.hasErrors();
         }
     } catch (const FatalError& e) {
         d.add(e.diag);
     }
     for (auto& i : d.items) std::fprintf(stderr, "  %s\n", formatDiagnostic(i).c_str());
-    CHECK(r.built);
+    CHECK(built);
+    return built;
+}
+
+/// Imports the package of buildChangedMsi() into `out`/installer.ts.
+MsiImport importChangedMsi(const std::string& json, const std::filesystem::path& package, const std::filesystem::path& out,
+                           const std::function<void(msi::LowerResult&)>& change) {
+    MsiImport r;
+    r.built = buildChangedMsi(json, package, change);
     if (!r.built) return r;
     msi::ImportOptions opt;
     opt.msiPath = package.u8string();
@@ -1473,6 +1479,48 @@ TEST(msi_import_stays_in_its_folder) {
         CHECK(r.ok && std::filesystem::exists(out / "files" / "INSTALLFOLDER" / "..\\..\\..\\evil.txt"));
         CHECK(filesOutside(dir, out).empty());
     }
+}
+
+// `kompou preview` names its files after the dialogs of the package: none is written outside of the output folder either.
+TEST(preview_stays_in_its_folder) {
+    auto dir = scratch("preview-stays");
+    auto out = dir / "a" / "b" / "out";
+    auto package = dir / "unit.msi";
+    // The code of the error for a package with a dialog of this name, or "".
+    auto preview = [&](const std::string& name) -> std::string {
+        std::error_code ec;
+        std::filesystem::remove_all(dir / "a", ec);
+        if (!buildChangedMsi(definition("1.0.0"), package, [&](msi::LowerResult& l) {
+                for (auto& n : {std::string("FirstDlg"), name})
+                    l.db.table("Dialog").add({{"Dialog", n}, {"HCentering", 50}, {"VCentering", 50}, {"Width", 100}, {"Height", 50},
+                                              {"Attributes", 3}, {"Title", std::string("Unit")}, {"Control_First", std::string("OK")}});
+            }))
+            return "<not built>";
+        try {
+            msi::writePreviews(out.u8string(), "unit.msi", "install", msi::renderDialogPreviews(package.u8string(), {}));
+        } catch (const FatalError& e) {
+            return e.diag.code;
+        }
+        return {};
+    };
+    CHECK_EQ(preview("Second.Dlg_2"), std::string());
+    for (auto* file : {"FirstDlg.svg", "Second.Dlg_2.svg", "index.html"}) CHECK(std::filesystem::is_regular_file(out / file));
+    CHECK(filesOutside(dir, out).empty());
+    // Nothing is written at all, not even the dialogs before it.
+    for (std::string name : {"../../evil", "..\\..\\evil", "C:evil", "/evil", "folder/evil", "..", "http:/example.com/evil"}) {
+        CHECK_EQ(preview(name), std::string("KOMPOU7004"));
+        CHECK(!std::filesystem::exists(dir / "a"));
+    }
+    // A file that cannot be written is reported.
+    writeBytes(dir / "file", "not a folder");
+    bool reported = false;
+    try {
+        msi::writePreviews((dir / "file").u8string(), "unit.msi", "install", {{"FirstDlg", "<svg/>"}});
+    } catch (const FatalError& e) {
+        reported = e.diag.code == "KOMPOU7004";
+    }
+    CHECK(reported);
+    CHECK_EQ(readBytes(dir / "file"), std::string("not a folder"));
 }
 
 // Nor does it bring in files of this computer that are not in its folder: they would be among those of the definition.

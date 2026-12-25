@@ -12,9 +12,13 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <filesystem>
+#include <fstream>
 #include <functional>
 #include <map>
 #include <set>
+
+namespace fs = std::filesystem;
 
 namespace kompou::msi {
 
@@ -812,24 +816,24 @@ public:
             bool visible, enabled;
         };
         std::vector<C> ctls;
-        auto ct = snap.table("Control");
-        for (auto& [key, cells] : ct->rows) {
-            if (ct->get(key, "Dialog_") != dialog) continue;
-            C c;
-            c.name = ct->get(key, "Control");
-            c.type = ct->get(key, "Type");
-            c.x = du(ct->get(key, "X")) + kFrame;
-            c.y = du(ct->get(key, "Y")) + kTitleBar;
-            c.w = du(ct->get(key, "Width"));
-            c.h = du(ct->get(key, "Height"));
-            c.attrs = std::atoi(ct->get(key, "Attributes").c_str());
-            c.text = ct->get(key, "Text");
-            c.property = ct->get(key, "Property");
-            c.next = ct->get(key, "Control_Next");
-            c.visible = c.attrs & 1;
-            c.enabled = c.attrs & 2;
-            ctls.push_back(c);
-        }
+        if (auto ct = snap.table("Control"))
+            for (auto& [key, cells] : ct->rows) {
+                if (ct->get(key, "Dialog_") != dialog) continue;
+                C c;
+                c.name = ct->get(key, "Control");
+                c.type = ct->get(key, "Type");
+                c.x = du(ct->get(key, "X")) + kFrame;
+                c.y = du(ct->get(key, "Y")) + kTitleBar;
+                c.w = du(ct->get(key, "Width"));
+                c.h = du(ct->get(key, "Height"));
+                c.attrs = std::atoi(ct->get(key, "Attributes").c_str());
+                c.text = ct->get(key, "Text");
+                c.property = ct->get(key, "Property");
+                c.next = ct->get(key, "Control_Next");
+                c.visible = c.attrs & 1;
+                c.enabled = c.attrs & 2;
+                ctls.push_back(c);
+            }
         if (auto cc = snap.table("ControlCondition"))
             for (auto& [key, cells] : cc->rows) {
                 if (cc->get(key, "Dialog_") != dialog) continue;
@@ -1777,6 +1781,28 @@ std::string previewIndexHtml(const std::string& packageName, const std::string& 
              "\"><figcaption><code>" + esc(p.name) + "</code></figcaption></figure>\n";
     h += "</body></html>\n";
     return h;
+}
+
+void writePreviews(const std::string& dir, const std::string& packageName, const std::string& state,
+                   const std::vector<DialogPreview>& previews) {
+    // By the rules of Windows on every system: the name is also a relative URL in index.html.
+    for (auto& p : previews)
+        if (p.name.find('/') != std::string::npos || !isPathBelow(p.name, true))
+            throw FatalError("KOMPOU7004", "cannot write the preview of the dialog '" + p.name + "': this is not the name of a file",
+                             "The package is damaged, or made to write elsewhere: do not trust it if it is not yours. --dialog renders\n"
+                             "only the dialogs it names.");
+    const fs::path folder = fs::u8path(dir);
+    std::error_code ec;
+    fs::create_directories(folder, ec);
+    auto write = [&](const std::string& name, const std::string& text) {
+        const auto path = folder / fs::u8path(name);
+        std::ofstream f(path, std::ios::binary);
+        f << text;
+        f.close();
+        if (!f) throw FatalError("KOMPOU7004", "cannot write " + path.u8string(), "Check the output folder (-o).");
+    };
+    for (auto& p : previews) write(p.name + ".svg", p.svg);
+    write("index.html", previewIndexHtml(packageName, state, previews));
 }
 
 } // namespace kompou::msi

@@ -313,7 +313,7 @@ kompou preview: 22 dialog(s) -> out/app-preview/index.html
 
 Directories are resolved like a fresh install on a typical machine (per-user folders for per-user
 packages). Progress and feature-tree texts are sample values. Text is measured with the
-Windows fonts, so line breaks and sizes match the real dialogs; anti-aliasing differs. `KOMPOU7001` means the package has no dialogs. See [ui.md](ui.md#previewing-dialogs).
+Windows fonts, so line breaks and sizes match the real dialogs; anti-aliasing differs. `KOMPOU7001` means the package has no dialogs, `KOMPOU7004` that a file cannot be written or that a dialog has a name that leads out of the output folder. See [ui.md](ui.md#previewing-dialogs).
 
 ## inspect
 

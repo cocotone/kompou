@@ -529,6 +529,7 @@ needs Windows Installer ([platforms.md](platforms.md)). It is not in the table b
 | `KOMPOU7001` | error | the package has no dialogs |
 | `KOMPOU7002` | error | unknown `--dialog` |
 | `KOMPOU7003` | error | `--dpi` is out of range |
+| `KOMPOU7004` | error | a file of the preview cannot be written, or the name of a dialog is not one of a file (`..`, `/`, `\`, `:`) |
 
 ### `kompou import` (`KOMPOU8000`–`8099`)
 
