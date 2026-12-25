@@ -16,6 +16,7 @@ run-name: Release (Linux) v${{ inputs.version }} (tests ${{ inputs.tests }})
 #   linux-deb      the .deb installed with apt and run on Ubuntu 24.04 (x64, arm64), and in Docker Ubuntu 26.04, Debian 12
 #                  and Debian 13 (x64)
 #   linux-rpm      the .rpm installed with dnf, run and removed in Docker on Fedora 44 (x64) and Fedora 45 (x64, arm64)
+#                  (skipped, with every other .rpm step, for a version before 1.4.0 whose package.mjs makes none)
 #   linux-sign     with the GPG key, the .rpm packages signed (porting/linux/common/sign-rpm.sh) and checked with the
 #                  public key of the repository, kompou.asc; then SHA256SUMS-linux.txt, and with the key a detached
 #                  signature <file>.asc of it and of each package
@@ -106,6 +107,7 @@ jobs:
       sha: ${{ steps.prepare.outputs.sha }}
       tag-exists: ${{ steps.prepare.outputs.tag-exists }}
       tests: ${{ steps.prepare.outputs.tests }}
+      rpm: ${{ steps.prepare.outputs.rpm }}
     steps:
       - uses: actions/checkout@v7.0.1
 
@@ -126,7 +128,8 @@ jobs:
       font-tables: ${{ inputs.font-tables || false }}
 
   # One static program with musl, built and packaged in Alpine (porting/linux/common/build-static.sh). Its build is one
-  # docker run, so it waits for the CA hosts before it starts (but not for the tables of cahosts.yml).
+  # docker run, so it waits for the CA hosts before it starts (but not for the tables of cahosts.yml). The image is named
+  # by its digest, here and in test.yml and macos-pkg.yml: docs/releasing.md, "The actions of the workflows".
   linux:
     name: linux / ${{ matrix.arch }}
     needs: prepare
@@ -153,7 +156,7 @@ jobs:
 
       - name: Build and package in Alpine (tests ${{ needs.prepare.outputs.tests }})
         run: >
-          docker run --rm -v "$PWD:/w" -w /w alpine:3.22
+          docker run --rm -v "$PWD:/w" -w /w alpine:3.22@sha256:49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f
           sh porting/linux/common/build-static.sh ${{ matrix.rust_target }} "$(id -u):$(id -g)" --tests ${{ needs.prepare.outputs.tests }}
           -DKOMPOU_CAHOST_X64=/w/cahost/kompou-cahost-x64.dll -DKOMPOU_CAHOST_X86=/w/cahost/kompou-cahost-x86.dll
           -DKOMPOU_CAHOST_ARM64=/w/cahost/kompou-cahost-arm64.dll
@@ -243,11 +246,14 @@ jobs:
         env:
           KOMPOU_DEB_MAINTAINER: ${{ vars.KOMPOU_DEB_MAINTAINER }}
           KOMPOU_RPM_PACKAGER: ${{ vars.KOMPOU_RPM_PACKAGER }}
+          RPM: ${{ needs.prepare.outputs.rpm }}
         run: |
-          node porting/common/tools/package.mjs --build build/linux-rust --out dist --deb --rpm
+          formats=(--deb)
+          if [ "$RPM" = true ]; then formats+=(--rpm); fi
+          node porting/common/tools/package.mjs --build build/linux-rust --out dist "${formats[@]}"
           rm -rf dist/kompou-*/
           dpkg-deb --info dist/kompou_*.deb
-          rpm -qip dist/kompou-*.rpm
+          if [ "$RPM" = true ]; then rpm -qip dist/kompou-*.rpm; fi
 
       # The tar.gz unpacked, and the .deb installed with apt (which installs what its Depends name), each with
       # check-gui.sh; then kompou from /usr/bin (a link: esbuild is found next to the real program), and the removal.
@@ -338,6 +344,7 @@ jobs:
   linux-rpm:
     name: linux / ${{ matrix.arch }} / .rpm on fedora-${{ matrix.fedora }}
     needs: [prepare, linux-gui]
+    if: needs.prepare.outputs.rpm == 'true'
     runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
@@ -409,6 +416,7 @@ jobs:
             porting/linux/common
 
       - name: rpmsign
+        if: needs.prepare.outputs.rpm == 'true'
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq --no-install-recommends rpm
@@ -460,8 +468,10 @@ jobs:
         env:
           GPG_KEY: ${{ secrets.KOMPOU_GPG_PRIVATE_KEY }}
           GPG_PASSPHRASE: ${{ secrets.KOMPOU_GPG_PASSPHRASE }}
+          RPM: ${{ needs.prepare.outputs.rpm }}
         run: |
           rm -f SHA256SUMS-linux.txt
+          [ "$RPM" = true ] || echo "::notice::this version has no .rpm packages (its package.mjs makes none)"
           checksums() {
             sha256sum kompou-* kompou_*.deb > SHA256SUMS-linux.txt
             cat SHA256SUMS-linux.txt
@@ -479,8 +489,10 @@ jobs:
           fpr=$(gpg --batch --list-secret-keys --with-colons | awk -F: '/^fpr/ { print $10; exit }')
           [ -n "$fpr" ] || { echo "::error::KOMPOU_GPG_PRIVATE_KEY holds no secret key"; exit 1; }
           echo "signing with $fpr"
-          printf '%s\n' "$GPG_PASSPHRASE" |
-            sh "$GITHUB_WORKSPACE/porting/linux/common/sign-rpm.sh" "$fpr" "$GITHUB_WORKSPACE/kompou.asc" kompou-*.rpm
+          if [ "$RPM" = true ]; then
+            printf '%s\n' "$GPG_PASSPHRASE" |
+              sh "$GITHUB_WORKSPACE/porting/linux/common/sign-rpm.sh" "$fpr" "$GITHUB_WORKSPACE/kompou.asc" kompou-*.rpm
+          fi
           checksums
           for f in SHA256SUMS-linux.txt kompou-* kompou_*.deb; do
             if [ -n "$GPG_PASSPHRASE" ]; then
@@ -498,10 +510,17 @@ jobs:
           path: dist/
           if-no-files-found: error
 
+  # Every job before it must have passed. linux-rpm alone may have been skipped, and only for a version without .rpm: a
+  # skipped job would skip this one too, so the condition names each result.
   publish:
     name: linux / publish
     needs: [prepare, linux, linux-gui, linux-deb, linux-rpm, linux-sign]
-    if: inputs.publish
+    if: >-
+      ${{ !cancelled() && inputs.publish
+      && needs.prepare.result == 'success' && needs.linux.result == 'success' && needs.linux-gui.result == 'success'
+      && needs.linux-deb.result == 'success' && needs.linux-sign.result == 'success'
+      && (needs.linux-rpm.result == 'success'
+      || (needs.linux-rpm.result == 'skipped' && needs.prepare.outputs.rpm == 'false')) }}
     runs-on: ubuntu-latest
     permissions:
       contents: write       # the GitHub release

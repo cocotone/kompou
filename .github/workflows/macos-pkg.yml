@@ -273,7 +273,7 @@ jobs:
 
       - name: Build, test and package in Alpine
         run: >
-          docker run --rm -v "$PWD:/w" -w /w alpine:3.22
+          docker run --rm -v "$PWD:/w" -w /w alpine:3.22@sha256:49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f
           sh porting/linux/common/build-static.sh ${{ matrix.rust_target }} "$(id -u):$(id -g)" --incomplete
 
       - name: Build the packages

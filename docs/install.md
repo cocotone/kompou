@@ -135,7 +135,7 @@ Settings > System > About > Advanced system settings > Environment Variables.
 
 They have `kompou` and `kompou-gui`, for every user of the computer. Download the package of your system from the
 [release](https://github.com/cocotone/kompou/releases); [platforms.md](platforms.md#requirements-and-packages) lists
-the systems. The `.rpm` packages come with the releases after 1.3.4.
+the systems. The `.rpm` packages come with the releases from 1.4.0 on.
 
 | | Ubuntu, Debian | Fedora |
 | --- | --- | --- |
@@ -198,7 +198,7 @@ package from the release and run the [GitHub CLI](https://cli.github.com/) (sign
 
 ```console
 $ gh attestation verify kompou-<version>-linux-x64.tar.gz --repo cocotone/kompou \
-    --signer-workflow cocotone/kompou/.github/workflows/release-linux.yml
+    --signer-workflow cocotone/kompou/.github/workflows/release-linux.yml --source-ref refs/heads/main
 ```
 
 The workflow is `release-windows.yml` for the `.zip` files and `release-macos.yml` for the `.dmg`. The attestation says

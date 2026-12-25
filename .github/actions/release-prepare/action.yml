@@ -38,6 +38,9 @@ outputs:
   tests:
     description: The --tests of the build scripts (none for smoke, minimum, full)
     value: ${{ steps.prepare.outputs.tests }}
+  rpm:
+    description: true when the commit makes .rpm packages; false for a version before 1.4.0 without them
+    value: ${{ steps.prepare.outputs.rpm }}
 
 runs:
   using: composite
@@ -95,7 +98,7 @@ runs:
         cmake_version=$(git show "$sha:CMakeLists.txt" | sh "$GITHUB_ACTION_PATH/cmake-version.sh")
         [ "$cmake_version" = "$version" ] || { echo "::error::$sha has project(VERSION $cmake_version), not $version"; exit 1; }
         # The jobs run the commit's own scripts and local actions (.github/actions/wait-artifact, tests/smoke/arm64-zip.ps1).
-        for f in scripts/workflow/main.mjs .github/actions/wait-artifact/action.yml tests/smoke/arm64-zip.ps1; do
+        for f in scripts/workflow/main.mjs porting/common/tools/package.mjs .github/actions/wait-artifact/action.yml tests/smoke/arm64-zip.ps1; do
           git cat-file -e "$sha:$f" 2> /dev/null || { echo "::error::$sha has no $f: it predates these release workflows and cannot be released with them"; exit 1; }
         done
         # The workflows download the artifact themselves, and actions.lock has no entry for an action that a local action uses.
@@ -106,9 +109,17 @@ runs:
         # The Windows checksums are SHA256SUMS-windows.txt, which release-windows.yml uploads and publish waits for.
         git show "$sha:tools/package-release.ps1" | grep -F SHA256SUMS-windows.txt > /dev/null ||
           { echo "::error::$sha writes SHA256SUMS.txt, not SHA256SUMS-windows.txt: it predates these release workflows and cannot be released with them"; exit 1; }
-        # linux-gui makes the .rpm with the commit's package.mjs, and linux-rpm and linux-sign wait for it.
-        git grep -qF -e --rpm "$sha" -- porting/common/tools/package.mjs ||
-          { echo "::error::$sha has a package.mjs without --rpm: it predates these release workflows and cannot be released with them"; exit 1; }
+        # linux-gui makes the .rpm with the commit's package.mjs. The versions before 1.4.0 may have none (release-linux.yml
+        # leaves its .rpm steps out); a later one without it is a mistake.
+        if git show "$sha:porting/common/tools/package.mjs" | grep -F -e --rpm > /dev/null; then
+          rpm=true
+        elif grep -Eq '^(0|1\.[0-3])\.' <<< "$version"; then
+          rpm=false
+          echo "$sha has a package.mjs without --rpm: no .rpm packages"
+        else
+          echo "::error::$sha has a package.mjs without --rpm: a release from 1.4.0 on has .rpm packages"
+          exit 1
+        fi
 
         # tests smoke: the tests ran before, on this commit.
         if [ "$TESTS" = smoke ] && [ "$GATE" != none ]; then
@@ -133,4 +144,5 @@ runs:
           echo "sha=$sha"
           echo "tag-exists=$tag_exists"
           echo "tests=$tests"
+          echo "rpm=$rpm"
         } >> "$GITHUB_OUTPUT"

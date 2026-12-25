@@ -197,6 +197,9 @@ jobs:
           fi
           [ -n "$PASSWORD" ] || missing KOMPOU_MACOS_CERTIFICATE KOMPOU_MACOS_CERTIFICATE_PASSWORD
           [ -n "$IDENTITY" ] || missing KOMPOU_MACOS_CERTIFICATE KOMPOU_MACOS_SIGN_IDENTITY
+          # The files with keys are the user's alone, and the .p12 goes with the step, also when the import fails.
+          umask 077
+          trap 'rm -f "$RUNNER_TEMP/cert.p12"' EXIT
           keychain="$RUNNER_TEMP/kompou-sign.keychain-db"
           kpass=$(uuidgen)
           security create-keychain -p "$kpass" "$keychain"
@@ -204,7 +207,6 @@ jobs:
           security unlock-keychain -p "$kpass" "$keychain"
           echo "$CERTIFICATE" | base64 --decode > "$RUNNER_TEMP/cert.p12"
           security import "$RUNNER_TEMP/cert.p12" -k "$keychain" -P "$PASSWORD" -T /usr/bin/codesign
-          rm "$RUNNER_TEMP/cert.p12"
           security set-key-partition-list -S apple-tool:,apple: -s -k "$kpass" "$keychain" > /dev/null
           # The search list: this keychain first, then the ones already there (one a line, in quotes, indented).
           keychains=("$keychain")
@@ -251,7 +253,7 @@ jobs:
         if: always()
         run: |
           security delete-keychain "$RUNNER_TEMP/kompou-sign.keychain-db" 2>/dev/null || true
-          rm -rf .secrets
+          rm -rf .secrets "$RUNNER_TEMP/cert.p12"
 
       - uses: actions/upload-artifact@v7.0.2
         with:
