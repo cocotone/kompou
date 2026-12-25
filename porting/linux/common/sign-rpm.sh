@@ -10,7 +10,8 @@
 #
 # The signature is in the package, so the file changes: make its checksum and its .asc after this.
 # The passphrase goes to gpg through a file that only the user can read, in a temporary folder removed on exit: rpmsign
-# runs gpg itself, and gives it the package on the standard input. Needs rpmsign and rpmkeys (Debian / Ubuntu: rpm).
+# runs gpg itself, and gives it the package on the standard input. Needs gpg, and rpmsign and rpmkeys (Debian / Ubuntu:
+# rpm).
 set -eu
 if [ $# -lt 3 ]; then
     echo "usage: sign-rpm.sh <key> <public key file> <file.rpm>...   (the passphrase on the standard input)" >&2
@@ -22,6 +23,9 @@ shift 2
 for f in "$public" "$@"; do
     [ -f "$f" ] || { echo "sign-rpm: $f not found" >&2; exit 1; }
 done
+
+# rpm runs /usr/bin/gpg2 by default, which Debian and Ubuntu do not have.
+gpg=$(command -v gpg) || { echo "sign-rpm: gpg not found" >&2; exit 1; }
 
 passphrase=
 [ -t 0 ] || IFS= read -r passphrase || true
@@ -36,7 +40,8 @@ if [ -n "$passphrase" ]; then
     printf '%s\n' "$passphrase" > "$work/passphrase"
     extra="--batch --pinentry-mode loopback --passphrase-file $work/passphrase"
 fi
-rpmsign --define "_gpg_name $key" --define "_gpg_digest_algo sha256" --define "_gpg_sign_cmd_extra_args $extra" --addsign "$@"
+rpmsign --define "__gpg $gpg" --define "_gpg_name $key" --define "_gpg_digest_algo sha256" \
+    --define "_gpg_sign_cmd_extra_args $extra" --addsign "$@"
 rm -f "$work/passphrase"
 
 # An RPM database with this public key alone. The level "signature" makes a package without a signature fail; rpmkeys

@@ -179,8 +179,9 @@ $ sudo rpm --import kompou.asc
 $ rpm --checksig kompou-<version>-1.x86_64.rpm
 ```
 
-The answer must be `digests signatures OK`; `digests OK` alone is a package without a signature. `rpm -i` and `rpm -U`
-of Fedora 45 and later refuse a package whose key was not imported.
+The answer must be `digests signatures OK`. For a package without a signature it is `digests OK` alone on Fedora 44, and
+`digests SIGNATURES NOT OK` on Fedora 45, as for a package whose key was not imported. `rpm -i` and `rpm -U` of Fedora 45
+and later refuse both.
 
 ## Trust
 
