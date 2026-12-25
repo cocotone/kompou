@@ -188,6 +188,8 @@ macos-universal、macos-gnome）は、push の前に Mac でビルドしてテ�
 | cli.* | `--version`、`--help`、`guid`、`init` |
 | cli.package | .json の定義（esbuild が要らない）から `build`、その .msi の `dump`・`diff`・`import`、`validate`（KOMPOU5003）、LZX（KOMPOU4004）、コードページの補正（KOMPOU3001）、2 つのプロファイルでの `inspect`（`--target`。未知の名前は終了コード 2）（CliPackage.cmake） |
 | porting.install | `cmake --install` で一時的なフォルダーに入れ、入れた kompou で cli.package を回す（Install.cmake）。gnome では、入れた kompou がライブラリを <dir>/lib から読み、ビルドの prefix から何も読まないことも確かめる。kompou-gui があれば、macOS では kompou-gui.app の中身・署名・ライブラリの参照を、Linux では kompou-gui のライブラリが全部見つかり WebKitGTK 4.1 を読むこと、デスクトップファイル（`desktop-file-validate` があればそれも）、6 つの大きさのアイコンが PNG であることを確かめる（ウィンドウは開かない） |
+| cli.options | 全コマンドの `--help` と、知らないオプション・余分な引数・値の過不足が終了コード 2 になり、何も書かないこと（ルートの tests/CliOptions.cmake） |
+| cli.init-targets | `init` のひな形（ルートの tests/CliInit.cmake）。1 つの installer.ts から msi・pkg・dmg をビルドし、`--target` で 1 つだけの定義も作る。型チェックと、この OS に合った「next:」の表示も確かめる。ルートで `npm ci` をしてあるときだけ足す |
 | cli.typescript | TypeScript の定義の `build`（CliTypeScript.cmake）。定義のフォルダーの node_modules から esbuild を見つけて起動し、`importRegFile` で UTF-16LE・UTF-8 の .reg を読む。Shift_JIS の .reg は KOMPOU0202、TypeScript の誤りは esbuild の出力つきの KOMPOU0201。ルートで `npm ci` をしてあるときだけ足す |
 | macos.*・init.practice-macos | `.pkg` と `.dmg` の `build`。KOMPOU_MACOS_TARGETS のビルドだけ。ルートと同じテスト（tests/macos/PkgTests.cmake をルートの tests/CMakeLists.txt とここの両方が読む）と、ここだけの macos.uninstall-script（アンインストーラーのスクリプトを、pkgutil の代わりを置いて実行する。bsdtar があるときだけ）。`.dmg` を 7-Zip で読み戻すのはルートの方だけ。多くは `npm ci` をしてあるときだけ足す |
 | sign.* | 署名。sign.unit（ルートの tests/sign_tests.cpp）と、KOMPOU_MACOS_TARGETS のビルドでは macOS のパッケージの署名（ルートと同じ tests/macos/SignTests.cmake）。sign.pkg-apple は `codesign` を使うので Mac だけ |
@@ -265,8 +267,8 @@ docs/platforms.md に英語で書いています（ここを変えたら、そ�
 - **コードページ**（互換層の Text.cpp）: 変換器（rust は encoding_rs、gnome は iconv）が表せて Windows が表せない
   文字があると、Windows と同じく KOMPOU3001 で止まる（下の「rust バックエンドの範囲」「gnome バックエンドの範囲」）。
 - **`inspect` のシステムの情報**（互換層の System.cpp）: 動いている OS ではなく、ターゲット環境の
-  プロファイルから答える。`--target <名前>`（`--target=<名前>` も。どの位置でもよく、main がルートに渡す前に
-  取り除く。ルートの `kompou build` と `kompou stage` のターゲット `msi`・`pkg`・`dmg` は取り除かずに渡す）で
+  プロファイルから答える。`kompou inspect --target <名前>`（`--target=<名前>` も。`inspect` のどの引数の位置でもよく、
+  main がルートに渡す前に取り除く。ほかのコマンドの `--target` はルートのもので、そのまま渡す）で
   選び、既定は `win11-x64`。プロファイルは `win11-x64` と `win11-arm64` で、どちらも Windows 11
   （10.0.26100、ワークステーション）、言語 0x0409（en-US）、ユーザー名 `User`、コンピューター名はプロファイルの
   名前の大文字（`WIN11-X64` など。レポートを見てどのプロファイルで解いたかわかるように）。既知のフォルダー
@@ -428,7 +430,7 @@ node porting/common/tools/package.mjs --build build/linux-rust --out dist --deb
   tools/verify-npm-tarball.mjs で integrity を確かめる。macOS のユニバーサルは arm64 と x64 を lipo でまとめる）を
   bin/esbuild と kompou-gui.app/Contents/MacOS/esbuild に（kompou-gui は自分の横の esbuild を探し、.app は単体で
   /Applications に移されるので、2 つ持つ）、msi.d.ts・LICENSE・README.md・docs/・examples/（Windows の zip と同じく
-  tsconfig.json の msi.d.ts の場所を直し、.bat は外す。macOS / Linux の説明は docs/platforms.md）、licenses/ と
+  tsconfig.json の msi.d.ts の場所を直し、.bat は外す。代わりの build-all.sh は Windows の zip に入れない。macOS には extras/ の README.md と tart-e2e も入れる。macOS / Linux の説明は docs/platforms.md）、licenses/ と
   sbom.spdx.json（third-party.mjs に esbuild と、kompou と kompou-gui の 2 つを渡す）。`<arch>` は x64・arm64・
   universal。配布するのは rust（2026-12-09 に決めた）で、gnome のビルドを作ると名前の `<arch>` の後に
   `-gnome` が付く（手元で確かめるとき）。

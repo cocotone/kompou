@@ -52,7 +52,7 @@ ICE validation: 0 error(s), 0 warning(s)
 - **安装程序对话框。** `ui: { dialogs: "setupType" }` 会加入一套完整的向导（欢迎、许可协议、文件夹或功能选择、进度、完成、更改/修复/删除），语言为英文或日文，可使用你自己的位图和文字，还可以加入自定义页面（`ui.pages`：编辑框、复选框、选项）。其他语言来自字符串文件：用 `--culture` 为每种语言构建一个安装包（[本地化](docs/localization.md)）。`kompou preview` 无需安装任何东西即可把对话框绘制为 SVG。
 - **同一个定义也能生成 macOS 安装包。** `kompou build --target pkg` 写出 macOS 安装包（每个功能对应一个包和一个选项）及其卸载程序，`--target dmg` 写出同时包含两者的磁盘映像；不同之处用 `target()` 区分。两者都由 Kompou 自己写出，因此在 Windows、macOS 和 Linux 上得到相同的字节；`--signing` 可以对它们签名并公证（[macOS 安装包](docs/macos.md)）。从 v1.3.0 起的发布版本包含此功能。
 - **桌面应用。** `kompou-gui.exe` 包含编辑器（编辑、构建、跳转到诊断位置）和预览器。预览器显示任意 `.msi` 会对这台电脑做什么：文件、注册表、快捷方式、服务、自定义操作、序列、对话框，以及卸载后残留的内容，而无需安装。`kompou inspect` 以 JSON 输出同样的报告。
-- **从示例和实践开始。** 有 7 个完整的[示例项目](examples/README.md)。实践（practice）说明某类产品如何安装，每条事实都注明出处。`kompou init --practice audio-plugin` 根据你的回答写出音频插件（VST3、CLAP、AAX、LV2）的 `installer.ts`，`--practice audio-plugin-macos` 则写出 macOS 版（VST3、Audio Unit、CLAP、AAX、LV2）（[实践](docs/practices.md)）。
+- **从示例和实践开始。** 有 8 个完整的[示例项目](examples/README.md)。实践（practice）说明某类产品如何安装，每条事实都注明出处。`kompou init --practice audio-plugin` 根据你的回答写出音频插件（VST3、CLAP、AAX、LV2）的 `installer.ts`，`--practice audio-plugin-macos` 则写出 macOS 版（VST3、Audio Unit、CLAP、AAX、LV2）（[实践](docs/practices.md)）。
 
 不在范围内：捆绑包（引导程序）、合并模块、补丁、转换和嵌入式 UI 处理程序（[替代做法](docs/cookbook.md#what-kompou-does-not-build)）。
 
@@ -93,7 +93,7 @@ curl -fsSL https://raw.githubusercontent.com/cocotone/kompou/main/install.sh | s
 
 如果有 Node.js，也可以在项目中运行 `npm install`：`kompou init` 生成的 `package.json` 会在项目中固定 esbuild 的版本，并加入类型检查（`npm run typecheck`）。
 
-**macOS 和 Linux**（次要平台）：`kompou` 也能在 macOS 11 或更高版本（Apple 芯片和 Intel，附带 `kompou-gui.app`）以及 x64 和 Arm64 的 Linux 上运行，使用 `kompou-<version>-macos-universal.dmg`、`kompou-<version>-linux-x64.tar.gz` 和 `kompou-<version>-linux-arm64.tar.gz`；要在 Linux 上使用 `kompou-gui`，请使用 `-gui` 包或面向 Debian 和 Ubuntu 的 `.deb` 包。它从相同的定义构建相同的安装包。ICE 验证（`--validate`）和安装需要 Windows，另外还有少数差异：见 [docs/platforms.md](docs/platforms.md)。
+**macOS 和 Linux**（次要平台）：`kompou` 也能在 macOS 11 或更高版本（Apple 芯片和 Intel，附带 `kompou-gui.app`）以及 x64 和 Arm64 的 Linux 上运行，使用 `kompou-<version>-macos-universal.dmg`、`kompou-<version>-linux-x64.tar.gz` 和 `kompou-<version>-linux-arm64.tar.gz`；要在 Linux 上使用 `kompou-gui`，请使用 `-gui` 包或面向 Debian 和 Ubuntu 的 `.deb` 包。它从相同的定义构建相同的安装包。在 macOS 上，用 `kompou build --target pkg` 构建 `kompou init` 生成的项目。ICE 验证（`--validate`）和安装需要 Windows，另外还有少数差异：见 [docs/platforms.md](docs/platforms.md)。
 
 ![kompou 的命令及其读写的内容](docs/images/commands.svg)
 
@@ -122,11 +122,12 @@ curl -fsSL https://raw.githubusercontent.com/cocotone/kompou/main/install.sh | s
 - [docs/samples/](docs/samples/)：可构建的简短示例
 - [examples/](examples/README.md)：完整的示例项目及各自展示的内容，包括[对话框展示](examples/ui-showcase/README.md)
 - [extras/sandbox-e2e](extras/sandbox-e2e/README.md)：在 Windows 沙盒中安装、检查并卸载安装包
+- [extras/tart-e2e](extras/tart-e2e/README.md)：在 macOS 虚拟机中安装、检查并卸载 `.pkg` 或 `.dmg`
 - [extras/vcredist](extras/vcredist/README.md)：找出程序需要哪个 Visual C++ 运行库，并随安装包提供
 
 ## 从示例或实践开始
 
-**示例。** [examples/](examples/README.md) 中有 7 个完整的项目：从只有一个文件的 `hello`，到使用大多数功能的 `full`、每种语言一个安装包的 `localized`、展示所有对话框集的 `ui-showcase`，以及用一个定义生成 `.msi`、`.pkg` 和 `.dmg` 的 `audio-plugin`。可以直接构建，也可以复制一个再修改。在 kompou-gui 中，**Examples** 菜单会把示例复制到 `Documents\Kompou Examples` 并打开。
+**示例。** [examples/](examples/README.md) 中有 8 个完整的项目：从只有一个文件的 `hello`，到使用大多数功能的 `full`、每种语言一个安装包的 `localized`，以及展示所有对话框集的 `ui-showcase`。`hello`、`desktop-app` 和 `audio-plugin` 用一个定义生成 `.msi`、`.pkg` 和 `.dmg`。可以直接构建，也可以复制一个再修改。在 kompou-gui 中，**Examples** 菜单会把示例复制到 `Documents\Kompou Examples` 并打开。
 
 ![示例及各自展示的内容](docs/images/examples-catalog.svg)
 

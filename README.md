@@ -90,7 +90,7 @@ ICE validation: 0 error(s), 0 warning(s)
   Previewer that shows what any `.msi` would do to this PC: files, registry, shortcuts, services,
   custom actions, sequences, dialogs and what stays after uninstall, without installing it.
   `kompou inspect` writes the same report as JSON.
-- **Examples and practices to start from.** Seven complete [example projects](examples/README.md), and
+- **Examples and practices to start from.** Eight complete [example projects](examples/README.md), and
   practices: how a kind of product is installed, with the source of every fact. `kompou init --practice
   audio-plugin` writes the `installer.ts` of an audio plug-in (VST3, CLAP, AAX, LV2) from your
   answers, and `--practice audio-plugin-macos` one for macOS (VST3, Audio Unit, CLAP, AAX, LV2)
@@ -154,7 +154,8 @@ writes pins esbuild in the project and adds a type check (`npm run typecheck`).
 Intel, with `kompou-gui.app`) and on Linux x64 and Arm64, from `kompou-<version>-macos-universal.dmg`,
 `kompou-<version>-linux-x64.tar.gz` and `kompou-<version>-linux-arm64.tar.gz`; with `kompou-gui` on Linux, from the
 `-gui` packages or the `.deb` packages for Debian and Ubuntu. It builds the same
-packages from the same definitions. ICE validation (`--validate`) and installing need Windows, and a
+packages from the same definitions. On macOS, build the project of `kompou init` with
+`kompou build --target pkg`. ICE validation (`--validate`) and installing need Windows, and a
 few other things differ: see [docs/platforms.md](docs/platforms.md).
 
 ![The kompou commands and what they read and write](docs/images/commands.svg)
@@ -187,13 +188,14 @@ few other things differ: see [docs/platforms.md](docs/platforms.md).
 - [examples/](examples/README.md): complete sample projects and what each one shows, including the
   [dialog showcase](examples/ui-showcase/README.md)
 - [extras/sandbox-e2e](extras/sandbox-e2e/README.md): install, check and uninstall a package in Windows Sandbox
+- [extras/tart-e2e](extras/tart-e2e/README.md): install, check and uninstall a `.pkg` or `.dmg` in a macOS VM
 - [extras/vcredist](extras/vcredist/README.md): find which Visual C++ runtime a program needs, and deliver it
 
 ## Start from an example or a practice
 
-**Examples.** [examples/](examples/README.md) has seven complete projects, from `hello` (one file) to
-`full` (most features), `localized` (one package per language), `ui-showcase` (every dialog set) and
-`audio-plugin` (one definition for a `.msi`, a `.pkg` and a `.dmg`).
+**Examples.** [examples/](examples/README.md) has eight complete projects, from `hello` (one file) to
+`full` (most features), `localized` (one package per language) and `ui-showcase` (every dialog set).
+`hello`, `desktop-app` and `audio-plugin` build a `.msi`, a `.pkg` and a `.dmg` from one definition.
 Build them as they are, or copy one and change it. In kompou-gui, the **Examples** menu copies one to
 `Documents\Kompou Examples` and opens it.
 

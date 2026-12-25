@@ -86,8 +86,10 @@ add_test(NAME m1_hardcoded.validate COMMAND kompou validate "${_out}/m1.msi")
 set_tests_properties(m1_hardcoded.validate PROPERTIES DEPENDS m1_hardcoded)
 
 # Every sample and example must build and pass ICE validation with 0 errors and 0 warnings.
-# Each build writes its evaluated definition to ${_out}/ir (--dump-ir) for definition.keys below.
+# Each build writes its evaluated definition to ${_out}/ir (--dump-ir) for definition.keys below. _imports: the packages
+# for the import.* tests below, "<name>|<package>|<the test that builds it>".
 set(_key_definitions "")
+set(_imports "")
 file(GLOB _samples "${PROJECT_SOURCE_DIR}/docs/samples/*.ts" "${PROJECT_SOURCE_DIR}/docs/samples/*.js")
 file(GLOB _integration "${CMAKE_CURRENT_SOURCE_DIR}/integration/*.ts")
 # docs/cookbook: files starting with "_" are shared modules, not packages.
@@ -97,6 +99,7 @@ set(_entries ${_samples} ${_integration} ${_cookbook}
     "${PROJECT_SOURCE_DIR}/examples/full/installer.ts"
     "${PROJECT_SOURCE_DIR}/examples/start-menu/installer.ts"
     "${PROJECT_SOURCE_DIR}/examples/multi-folder/installer.ts"
+    "${PROJECT_SOURCE_DIR}/examples/desktop-app/installer.ts"
     "${PROJECT_SOURCE_DIR}/examples/localized/installer.ts"
     "${PROJECT_SOURCE_DIR}/examples/audio-plugin/installer.ts")
 foreach(_entry IN LISTS _entries)
@@ -106,10 +109,15 @@ foreach(_entry IN LISTS _entries)
   if(_stem STREQUAL "installer")
     set(_stem "${_dirname}")
   endif()
+  # docs/cookbook has a desktop-app too.
+  if(_entry MATCHES "/examples/desktop-app/")
+    set(_stem "desktop-app-example")
+  endif()
   add_test(NAME build.${_stem}
            COMMAND kompou build "${_entry}" -o "${_out}/${_stem}.msi" --validate --dump-tables "${_out}/${_stem}.tables.json"
                    --dump-ir "${_out}/ir/${_stem}.json")
   list(APPEND _key_definitions build.${_stem})
+  list(APPEND _imports "${_stem}|${_out}/${_stem}.msi|build.${_stem}")
   set_tests_properties(build.${_stem} PROPERTIES
                        FAIL_REGULAR_EXPRESSION "[1-9][0-9]* warning\\(s\\)"
                        ENVIRONMENT "SAMPLE_BIN_DIR=$<TARGET_FILE_DIR:kompou_sample_service>")
@@ -262,16 +270,6 @@ set_tests_properties(media.uncompressed-layout PROPERTIES DEPENDS build.15-media
 # `kompou import`: every package built above becomes a definition again, which must build into a
 # package with the same rows (tests/import-roundtrip.cmake). Covers external cabinets and the
 # uncompressed layout (15-media), script custom actions, native actions, dialogs and raw tables.
-set(_imports)
-foreach(_entry IN LISTS _entries)
-  get_filename_component(_stem "${_entry}" NAME_WE)
-  get_filename_component(_dir "${_entry}" DIRECTORY)
-  get_filename_component(_dirname "${_dir}" NAME)
-  if(_stem STREQUAL "installer")
-    set(_stem "${_dirname}")
-  endif()
-  list(APPEND _imports "${_stem}|${_out}/${_stem}.msi|build.${_stem}")
-endforeach()
 foreach(_entry IN LISTS _showcase)
   get_filename_component(_stem "${_entry}" NAME_WE)
   if(NOT _stem MATCHES "^_")
@@ -343,6 +341,12 @@ endif()
 add_test(NAME init.practice
          COMMAND ${CMAKE_COMMAND} -DKOMPOU=$<TARGET_FILE:kompou> "-DPRACTICE=${PROJECT_SOURCE_DIR}/practices/audio-plugin.json"
                  "-DWORK=${_out}/init-practice" ${_practice_tsc} -P "${CMAKE_CURRENT_SOURCE_DIR}/CliPractice.cmake")
+
+# `kompou init`: one installer.ts that builds as every target, and --target for one alone (tests/CliInit.cmake; the
+# porting's tests run it too). Named cli.* for the minimum level (minimum-tests.txt).
+add_test(NAME cli.init-targets
+         COMMAND ${CMAKE_COMMAND} -DKOMPOU=$<TARGET_FILE:kompou> "-DMACOS_TARGETS=${KOMPOU_MACOS_TARGETS}"
+                 "-DWORK=${_out}/init-targets" ${_practice_tsc} -P "${CMAKE_CURRENT_SOURCE_DIR}/CliInit.cmake")
 
 # Script custom actions for every platform whose CA host is embedded in kompou.exe
 # (x86 / arm64: configure with KOMPOU_CAHOST_X86 / KOMPOU_CAHOST_ARM64, see CMakePresets.json).
@@ -559,7 +563,11 @@ add_test(NAME cli.targets-json COMMAND kompou targets --json)
 set_tests_properties(cli.targets-json PROPERTIES PASS_REGULAR_EXPRESSION
   "\"name\":\"msi\"[^}]*\"default\":true,\"experimental\":false,\"available\":true}.*\"name\":\"pkg\"[^}]*\"default\":false,\"experimental\":false,\"available\":${_macos_available}}.*\"name\":\"dmg\"[^}]*\"default\":false,\"experimental\":false,\"available\":${_macos_available}}")
 add_test(NAME cli.targets-unknown-argument COMMAND kompou targets --all)
-set_tests_properties(cli.targets-unknown-argument PROPERTIES PASS_REGULAR_EXPRESSION "unknown argument '--all'")
+set_tests_properties(cli.targets-unknown-argument PROPERTIES PASS_REGULAR_EXPRESSION "unknown option '--all'")
+# --help of every command, and what a command does not take: exit code 2, and nothing is written (tests/CliOptions.cmake;
+# the porting's tests run it too).
+add_test(NAME cli.options
+         COMMAND ${CMAKE_COMMAND} -DKOMPOU=$<TARGET_FILE:kompou> "-DWORK=${_out}/cli-options" -P "${CMAKE_CURRENT_SOURCE_DIR}/CliOptions.cmake")
 add_test(NAME cli.esbuild-missing COMMAND kompou build "${_minimal}" --esbuild "${_cli}/no-such-esbuild.exe" -o "${_out}/cli-esbuild.msi")
 set_tests_properties(cli.esbuild-missing PROPERTIES PASS_REGULAR_EXPRESSION "error KOMPOU0002")
 add_test(NAME cli.cahost-missing

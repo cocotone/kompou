@@ -138,7 +138,7 @@ test (or a reason in `tests/diagnostics-untested.txt`).
 | ---- | -------- | ------- |
 | `KOMPOU0001` | error | a pipe to a child process could not be created (out of system resources) |
 | `KOMPOU0002` | error | a program such as esbuild could not be started |
-| `KOMPOU0003` | error | `--target` is not `msi`, `pkg` or `dmg` |
+| `KOMPOU0003` | error | `--target` (of `build` or `init`) is not `msi`, `pkg` or `dmg` |
 | `KOMPOU0004` | error | an option of Windows Installer packages (`--validate`, `--signing`, …) with `--target pkg` or `dmg` |
 | `KOMPOU0005` | error | `--target pkg` or `dmg`, `stage --target pkg` or `sign --stage pkg` in a kompou built without the macOS targets (`KOMPOU_MACOS_TARGETS=OFF`, [macos.md](macos.md#a-kompou-without-the-macos-targets)) |
 

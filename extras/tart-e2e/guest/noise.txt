@@ -1,0 +1,6 @@
+# What macOS writes on its own in the places that guest.sh lists: extended regular expressions, one per line. A path that
+# matches is never a leftover. Add one when a leftover is clearly not the package's.
+^/Library/(Caches|Logs|Trial)(/|$)
+^/Users/[^/]+/Library/Application Support/(AddressBook|CallHistoryDB|CallHistoryTransactions|CloudDocs|Knowledge|com\.apple\.[^/]+)(/|$)
+^(/Users/[^/]+)?/Library/Preferences/(ByHost/)?(com\.apple\.|\.GlobalPreferences)[^/]*$
+/\.DS_Store$

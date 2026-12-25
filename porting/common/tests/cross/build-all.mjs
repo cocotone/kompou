@@ -48,12 +48,17 @@ console.log(`build-all: ${version.stdout.trim()} (${kompou})`);
 
 const files = (dir, test) => readdirSync(join(root, dir)).filter(test).sort().map((f) => join(root, dir, f));
 const jobs = [];
-const stem = (path) => (basename(path).startsWith("installer.") ? basename(dirname(path)) : basename(path).replace(/\.[jt]s$/, ""));
+// The desktop-app of the examples is desktop-app-example: docs/cookbook has a desktop-app too.
+const stem = (path) => {
+  if (!basename(path).startsWith("installer.")) return basename(path).replace(/\.[jt]s$/, "");
+  const name = basename(dirname(path));
+  return name === "desktop-app" ? "desktop-app-example" : name;
+};
 for (const path of [
   ...files("docs/samples", (f) => /\.(ts|js)$/.test(f)),
   ...files("tests/integration", (f) => f.endsWith(".ts")),
   ...files("docs/cookbook", (f) => f.endsWith(".ts") && !f.startsWith("_")),
-  ...["hello", "full", "start-menu", "multi-folder", "localized", "audio-plugin"].map((e) => join(root, "examples", e, "installer.ts")),
+  ...["hello", "full", "start-menu", "multi-folder", "desktop-app", "localized", "audio-plugin"].map((e) => join(root, "examples", e, "installer.ts")),
 ]) jobs.push({ stem: stem(path), path, platform: "" });
 for (const p of ["x64", "x86", "arm64"]) jobs.push({ stem: `platform-${p}`, path: join(root, "tests/platforms/custom-actions.ts"), platform: p });
 const only = args.only ? new Set(args.only.split(",")) : undefined;

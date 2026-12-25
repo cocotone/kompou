@@ -17,6 +17,7 @@ create my-installer\package.json
 
 esbuild: C:\tools\kompou\esbuild.exe
 next: kompou build --validate
+also: kompou build --target pkg (the macOS package, from the same installer.ts)
 optional, with Node.js: npm install (pins esbuild in the project, adds npm run typecheck)
 > cd my-installer
 ```
@@ -24,6 +25,11 @@ optional, with Node.js: npm install (pins esbuild in the project, adds npm run t
 Kompou compiles `installer.ts` with esbuild. The release zip has `esbuild.exe` next to `kompou.exe`,
 so you do not need Node.js. `msi.d.ts` declares the `"kompou"` module, so editors such as VS Code
 check your definition without any install.
+
+The `installer.ts` of init builds as a `.msi` and as a macOS package (`--target pkg`, `--target dmg`);
+`kompou init my-installer --target msi` writes one for Windows alone, as in this guide. On macOS and
+Linux the next step that init prints is another: ICE validation (`--validate`) needs Windows
+([platforms.md](platforms.md)).
 
 Node.js is optional. With it, `npm install` installs the esbuild version that `package.json` pins
 (the version Kompou is tested with) into the project, so every machine and CI compiles

@@ -7,6 +7,8 @@
 # Copied as they are into the setup folder of extras/vcredist (New-VcRuntimeTemplate.ps1 layout): cmd.exe
 # needs CR LF, whatever the checkout's core.eol.
 extras/vcredist/templates/**/*.cmd text eol=crlf
+# Scripts and lists of the macOS tool of extras.
+extras/tart-e2e/** text eol=lf
 # Scripts and files of the macOS package tests: the same bytes on every system (a .pkg runs its scripts
 # with the shell of macOS, which cannot read CR LF).
 tests/macos/resources/* text eol=lf
@@ -21,6 +23,8 @@ tests/macos/entitled/** -text
 tests/macos/upgrade/** -text
 tests/macos/uninstall/* text eol=lf
 tests/macos/jobs/* text eol=lf
+# The .app of examples/desktop-app: its program is a script, which macOS cannot run with CR LF.
+examples/desktop-app/payload/macos/** -text
 *.ttf binary
 *.tlb binary
 *.reg binary

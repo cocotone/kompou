@@ -177,9 +177,17 @@ comm -12 "$work/files" "$work/others.sorted" | while IFS= read -r f; do
   log "kept, another package has it: $target/$f"
 done
 
-# Stops the job $2 of the launchd domain $1, and waits until it is gone.
+# Stops the job $2 of the launchd domain $1, whose .plist is $3, and waits until it is gone. The product can be installed in
+# the home folder and for the computer, with the same label in both: a job that launchd read from another .plist, one that
+# is still there, is not of this destination and goes on. The output of launchctl print is not a documented format: without
+# a path in it, the job is stopped.
 stop_job() {
-  launchctl print "$1/$2" > /dev/null 2>&1 || return 0
+  launchctl print "$1/$2" > "$work/job" 2> /dev/null || return 0
+  loaded=$(sed -n 's/^[[:space:]]*path = //p' "$work/job" | head -n 1)
+  if [ -e "$loaded" ] && ! [ "$loaded" -ef "$3" ]; then
+    log "not stopped, $1/$2 is the job of $loaded"
+    return 0
+  fi
   log "stopping $1/$2"
   launchctl bootout "$1/$2" > /dev/null 2>&1
   tries=0
@@ -193,14 +201,14 @@ grep -E '^Library/Launch(Daemons|Agents)/[^/]*\.plist$' "$work/remove" > "$work/
 while IFS= read -r f; do
   label=$(/usr/libexec/PlistBuddy -c 'Print :Label' "$target/$f" 2> /dev/null) || continue
   case $f in
-    Library/LaunchDaemons/*) stop_job system "$label" ;;
+    Library/LaunchDaemons/*) stop_job system "$label" "$target/$f" ;;
     *)
       # An agent runs in the session of each user who is logged in (gui). One with the LimitLoadToSessionType Background
       # runs in the domain of each user with a process (user), those of macOS too.
       if [ -n "$target" ]; then uids=$(id -u); else uids=$(ps -axo uid= | sort -un); fi
       for uid in $uids; do
-        stop_job "gui/$uid" "$label"
-        stop_job "user/$uid" "$label"
+        stop_job "gui/$uid" "$label" "$target/$f"
+        stop_job "user/$uid" "$label" "$target/$f"
       done
       ;;
   esac

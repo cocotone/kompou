@@ -22,6 +22,7 @@
 //   msi.d.ts, LICENSE, README.md, docs/, examples/, practices/   as in the Windows zip (each examples/*/tsconfig.json
 //                                    refers to the msi.d.ts at the package's root); docs/platforms.md describes macOS
 //                                    and Linux
+//   extras/                          macOS: README.md and tart-e2e, the tool that runs there (the others need Windows)
 //   licenses/, sbom.spdx.json        porting/common/tools/third-party.mjs, with esbuild and the CA hosts
 // gnome also writes <out>/kompou-<version>-<os>-<arch>-gnome-sources.tar.gz: the sources of the LGPL libraries (the
 // target kompou_gnome_sources), to publish next to the package.
@@ -187,8 +188,14 @@ for (const dir of readdirSync(join(stage, "examples"))) {
   if (!text.includes("../../types/msi.d.ts")) fail(`${tsconfig} does not include ../../types/msi.d.ts`);
   writeFileSync(tsconfig, text.replaceAll("../../types/msi.d.ts", "../../msi.d.ts"));
 }
-// Windows' batch files of the examples do not run here.
+// Windows' batch files of the examples do not run here: build-all.sh is the one for macOS and Linux.
 for (const f of readdirSync(join(stage, "examples"))) if (f.endsWith(".bat")) rmSync(join(stage, "examples", f));
+// The tools of extras/ that run on macOS (extras/README.md); none runs on Linux.
+if (m.os === "macos") {
+  mkdirSync(join(stage, "extras"));
+  copyFileSync(join(root, "extras", "README.md"), join(stage, "extras", "README.md"));
+  cpSync(join(root, "extras", "tart-e2e"), join(stage, "extras", "tart-e2e"), { recursive: true });
+}
 // macOS: kompou-gui lists the examples in its Examples menu and is often used on its own (moved to /Applications), so
 // the app has them too, with the msi.d.ts beside them as at the package's root: Contents/Resources/examples and
 // Contents/Resources/msi.d.ts; and Kompou's practices, Contents/Resources/practices. Before signing: the signature
@@ -196,6 +203,8 @@ for (const f of readdirSync(join(stage, "examples"))) if (f.endsWith(".bat")) rm
 if (gui && m.os === "macos") {
   const resources = join(app, "Contents", "Resources");
   cpSync(join(stage, "examples"), join(resources, "examples"), { recursive: true });
+  // The app has no kompou for it.
+  rmSync(join(resources, "examples", "build-all.sh"));
   copyFileSync(join(stage, "msi.d.ts"), join(resources, "msi.d.ts"));
   cpSync(join(stage, "practices"), join(resources, "practices"), { recursive: true });
 }

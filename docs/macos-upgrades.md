@@ -158,11 +158,13 @@ What follows from this:
 ## Limits
 
 - `previousFeatures` is kept by hand. An entry that is missing leaves the files of that feature, and a build does not warn about it.
+  [extras/tart-e2e](../extras/tart-e2e/README.md#upgrades) finds it: it installs an earlier `.pkg` and the new one over it in a VM.
   Compare the features with those of your last releases before you ship.
 - A file that `postinstall` or the program wrote is in no receipt. An upgrade does not remove it; nor does the uninstaller without
   `uninstaller.script`.
 - A Mac whose receipts were deleted looks like one without the product.
-- The home folder and the computer are two installations. An upgrade changes the one at the destination.
+- The home folder and the computer are two installations. An upgrade changes the one at the destination,
+  and stops only the jobs of launchd that were started from there.
 - A job of launchd that both releases have goes on running with the old program until `postinstall` or the user restarts it
   ([Jobs of launchd](macos.md#jobs-of-launchd)).
 
@@ -173,7 +175,7 @@ What follows from this:
 | which packages and choices there are, and their order | [src/pkg/Lower.cpp](../src/pkg/Lower.cpp) |
 | the JavaScript of the Distribution | [src/pkg/Distribution.cpp](../src/pkg/Distribution.cpp) |
 | the shell script that removes packages | [src/pkg/Uninstaller.cpp](../src/pkg/Uninstaller.cpp) |
-| the products with two releases | `features.ts`, `jobs.ts`, `previous.ts`, `upgrade.ts` in [tests/macos/](../tests/macos/) |
+| the products with two releases | `either.ts`, `features.ts`, `jobs.ts`, `previous.ts`, `upgrade.ts` in [tests/macos/](../tests/macos/) |
 | their upgrades on a Mac: for the computer and in the home folder, with and without choices, jobs, an older package | [tests/macos/ci/install-check.sh](../tests/macos/ci/install-check.sh) |
 | the script without an installation, on macOS and Linux | [tests/macos/UninstallScript.cmake](../tests/macos/UninstallScript.cmake) |
 

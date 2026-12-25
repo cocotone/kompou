@@ -9,7 +9,8 @@
 Key facts for writing definitions:
 
 - File: `installer.ts`, ending in `export default defineProduct({...})`, with `import { defineProduct } from "kompou"`.
-  The types are in `types/msi.d.ts` (`kompou init` copies them as `msi.d.ts`). Unknown keys are build errors.
+  `kompou init <dir>` writes one that builds as .msi, .pkg and .dmg (`target()` chooses the folder);
+  `--target msi|pkg|dmg` one for that target alone. The types are in `types/msi.d.ts` (`kompou init` copies them as `msi.d.ts`). Unknown keys are build errors.
 - Required: `product: { name, manufacturer, version: "1.2.3", upgradeCode: "{GUID}" }`. Generate
   upgradeCode once with `kompou guid` and never change it. Do NOT set productCode: it is derived per
   version, and every version is a major upgrade of the previous one.
@@ -118,6 +119,8 @@ Key facts for writing definitions:
   AAX/LV2 audio plug-ins; Audio Unit is macOS-only). Missing answers: exit 2 and a list of the parameters.
   `--practice audio-plugin-macos --set identifier=com.example.plugin [--set formats=vst3,au,clap,aax,lv2]` writes one for
   `kompou build --target pkg|dmg` (MacVST3Folder, MacComponentsFolder, ...; aaxFolder as a macOS path).
+- `kompou <command> --help` prints the options of a command. An option that a command does not take is an error
+  (exit code 2; releases before v1.4.0 ignored it).
 - `kompou targets --json` lists the targets; `available` is false for them in a kompou built without them (and in releases before v1.3.0).
 - Test: `msiexec /i app.msi /l*v install.log` and `msiexec /x app.msi`. In a clean, disposable Windows
   (Windows 11 Pro/Enterprise/Education with Windows Sandbox): `extras\sandbox-e2e\try-sandbox-e2e.bat app.msi`
@@ -159,6 +162,7 @@ Key facts for writing definitions:
 - [Uninstalling by system](uninstall.md): .msi, .msix, .deb, .rpm, Flatpak and Snap are uninstalled by the system; .pkg and .dmg are not (kompou build writes "Uninstall <name>.pkg" next to a .pkg and into a .dmg); what stays after each
 - [macOS and Linux](platforms.md): the packages for macOS and Linux, and what differs there (no ICE validation, no LZX, `/` in paths, `inspect --target`)
 - [Sandbox E2E test](../extras/sandbox-e2e/README.md): install, check, uninstall and find leftovers in Windows Sandbox; scenarios and results
+- [Tart E2E test](../extras/tart-e2e/README.md): the same for a .pkg or .dmg, in a disposable macOS VM (Apple silicon, Tart): `extras/tart-e2e/tart-e2e.sh app.pkg`; `--previous app-1.0.pkg` tests the upgrade
 - [VC++ runtime tools](../extras/vcredist/README.md): find what programs need; write the check, app-local DLLs or a setup folder; try each way in Windows Sandbox
 - [Type definitions](../types/msi.d.ts): the complete API, with standard table row types
 
@@ -187,5 +191,6 @@ Key facts for writing definitions:
 ## Optional
 
 - [examples/full](../examples/full/installer.ts): a complete per-user product with every feature
-- [examples/hello](../examples/hello/installer.ts): the smallest project layout
+- [examples/hello](../examples/hello/installer.ts): the smallest project layout, for Windows and macOS
+- [examples/desktop-app](../examples/desktop-app/installer.ts): a program with a Start menu shortcut on Windows, an .app on macOS, from one definition
 - [examples/](../examples/README.md): all the examples and what each one shows

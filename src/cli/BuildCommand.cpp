@@ -119,10 +119,7 @@ int cmdBuild(const ParsedArgs& a) {
 
 int cmdStrings(const ParsedArgs& a) {
     bool json = a.has("--json-diagnostics");
-    if (a.positional.empty()) {
-        fprintf(stderr, "usage: kompou strings <culture> [-o strings/<culture>.json]\n");
-        return 2;
-    }
+    if (a.positional.empty()) return usageError("strings", "give a culture, e.g. de-DE");
     std::string out = a.get("--out");
     std::string existing;
     std::error_code ec;
