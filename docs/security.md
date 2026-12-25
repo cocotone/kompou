@@ -85,11 +85,16 @@ LocalSystem in per-machine installations.
   already and every existing folder of its path must belong to SYSTEM, Administrators or
   TrustedInstaller; otherwise the installation fails and the log names the owner. A user can block an
   installation this way (an administrator deletes the task or the folder), but not take it over.
-- **A rollback puts back what was there.** Before a firewall rule or a task is replaced or removed,
-  a copy is kept with the records of the configuration edits. When the installation, repair or
+  Packages of Kompou 1.3.4 and earlier did not check this. An upgrade of such an installation removes
+  a task that a user had taken over; when the folder holds another task of that user, or with
+  `majorUpgrade.schedule` `"afterInstallExecute"` or `"afterInstallFinalize"`, the upgrade fails until
+  an administrator has deleted the user's tasks and folder.
+- **A rollback puts back what was there.** Before a firewall rule or a task (with its permissions) is
+  replaced or removed, a copy is kept with the records of the configuration edits. When the installation, repair or
   uninstallation fails, that copy is restored; what a step refused before it changed anything is left
-  alone. A firewall rule that is limited to some network interfaces cannot be copied, so replacing one
-  fails the installation.
+  alone. What cannot be put back fails the installation before anything changes: a firewall rule that is
+  limited to some network interfaces, and a task that runs whether its user is signed in or not
+  (Windows does not give out the password). An uninstallation goes on, and says so in the log.
 - **An empty value does not widen a rule.** A firewall `program` or `port`, or a task `program`,
   that the definition gives but that resolves to nothing fails the installation, instead of a rule
   for every program or port.

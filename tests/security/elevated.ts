@@ -2,7 +2,10 @@
 // files the package does not install, one of them with the value of a password field, a firewall rule whose remote
 // addresses come from a property, and a scheduled task. FAIL=1 makes the installation, or the
 // uninstallation, fail after them.
-import { defineProduct } from "kompou";
+//
+// KOMPOU_ELEVATED_VERSION (default 1.0.0): 2.0.0 makes the package that the script upgrades to (-Upgrade). The old version
+// is removed in the same transaction (afterInstallInitialize), so a failed upgrade has to bring it back.
+import { defineProduct, env } from "kompou";
 
 const folder = "[CommonAppDataFolder]kompou-elevated-test\\";
 
@@ -10,10 +13,11 @@ export default defineProduct({
   product: {
     name: "Kompou elevated test",
     manufacturer: "Kompou tests",
-    version: "1.0.0",
+    version: env("KOMPOU_ELEVATED_VERSION", "1.0.0"),
     upgradeCode: "{E1B7C5A3-46D2-4F98-9C0E-73A85D1F2B64}",
     scope: "perMachine",
   },
+  majorUpgrade: { schedule: "afterInstallInitialize" },
   directories: { INSTALLFOLDER: { parent: "ProgramFiles64Folder", name: "Kompou elevated test" } },
   features: { Main: {} },
   components: {

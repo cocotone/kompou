@@ -20,13 +20,17 @@
 // firewall rule or a task is changed, what is there under its name (or that nothing is) is kept as
 // "<id>.kept-install" or "<id>.kept-remove" (REG_BINARY, JSON) in the records below; the rollback
 // restores exactly that, and does nothing when nothing was kept, because then nothing was changed.
-// An edited file gets its backup back. Configuration edits
+// For a configuration edit, the same record holds what the records said about it before, and
+// "<id>.copy-install" or "<id>.copy-remove" the content of the file. The direction is in the names
+// because an upgrade can remove the old version's entry and install the new one's, with the same id,
+// in one transaction: its rollback needs both. Configuration edits
 // keep what they replaced under Software\Kompou\ConfigEdits\<UpgradeCode> (HKLM for per-machine
 // installations, readable by SYSTEM and Administrators only; HKCU for per-user ones) to put it back
-// on uninstall; "<id>.state" tells whether the running installation has yet to commit the edit, and
-// "<id>.copy" (REG_BINARY) holds the content of the file before the edit until the commit action
-// deletes it. ("<id>.backup", the name of a file "<file>.kompou-backup" next to the edited file, is
-// what CA hosts before protocol 4 wrote; this host leaves those values to them.)
+// on uninstall; "<id>.state" tells whether the running installation has yet to commit the edit
+// ("pending") or its removal ("removing"). The commit action deletes everything that was kept for a
+// rollback. ("<id>.copy" is the copy of CA hosts before 1.3.5, and "<id>.backup", the name of a file
+// "<file>.kompou-backup" next to the edited file, is what CA hosts before protocol 4 wrote; the old
+// version's own host uses the first during an upgrade.)
 //
 // As LocalSystem, configuration edits only touch files that a user cannot redirect
 // (ConfigFile in ConfigEdit.cpp keeps the checked file open until the edit is done); firewall rules and scheduled tasks refuse settings that
@@ -757,8 +761,12 @@ struct TaskPlace {
         HRESULT h = chain.back()->RegisterTask(Bstr(name).b, Bstr(xml).b, task.p ? TASK_UPDATE : TASK_CREATE, account, empty, logon, empty,
                                                made.put());
         VariantClear(&account);
-        if (FAILED(h)) error = "cannot register the scheduled task " + full + " (" + hr(h) + ")";
-        return SUCCEEDED(h);
+        if (FAILED(h)) {
+            error = "cannot register the scheduled task " + full + " (" + hr(h) + ")";
+            return false;
+        }
+        std::swap(task.p, made.p);
+        return true;
     }
 
     /// Deletes the task, and its folders that are then empty (not the root).
@@ -776,7 +784,17 @@ struct TaskPlace {
         }
     }
 
-    /// A copy of the task for restoreTask: an object, without members when there is no task.
+    /// Who may do what with the task (its DACL, as SDDL).
+    std::string access() {
+        BSTR sddl = nullptr;
+        std::string text;
+        if (task.p && SUCCEEDED(task->GetSecurityDescriptor(DACL_SECURITY_INFORMATION, &sddl))) text = textOf(sddl);
+        SysFreeString(sddl);
+        return text;
+    }
+
+    /// A copy of the task for restoreTask: an object, without members when there is no task. A task that runs with a
+    /// password, or as a user who is not signed in, is refused: Windows gives it back only to somebody with that password.
     bool copy(choc::value::Value& out, std::string& error) {
         out = choc::value::createObject("task");
         if (!task.p) return true;
@@ -797,15 +815,21 @@ struct TaskPlace {
         } else if (serviceAccount(account)) {
             logon = TASK_LOGON_SERVICE_ACCOUNT;
         }
-        if (SUCCEEDED(h)) {
+        std::string rights = access();
+        if (FAILED(h) || rights.empty()) {
+            error = "cannot read the scheduled task " + full + " that is there (" + hr(h) + ")";
+        } else if (logon == TASK_LOGON_PASSWORD || logon == TASK_LOGON_S4U || logon == TASK_LOGON_INTERACTIVE_TOKEN_OR_PASSWORD) {
+            error = "the scheduled task " + full + " is there already and runs as " + account +
+                    " whether the user is signed in or not: a rollback could not put it back without the password. Delete it in the Task "
+                    "Scheduler, or let it run only when the user is signed in";
+        } else {
             out.addMember("xml", textOf(xml));
             out.addMember("user", account);
             out.addMember("logon", int64_t(logon));
-        } else {
-            error = "cannot read the scheduled task " + full + " that is there (" + hr(h) + ")";
+            out.addMember("access", rights);
         }
         for (BSTR b : {xml, user, group}) SysFreeString(b);
-        return SUCCEEDED(h);
+        return error.empty();
     }
 
     static bool serviceAccount(const std::string& name) {
@@ -837,12 +861,21 @@ bool restoreTask(MSIHANDLE install, const Entry& e, const choc::value::ValueView
         place.remove(install);
         return true;
     }
-    if (runningAsSystem() && !place.trusted(error)) return false;
-    if (!place.put(std::string(kept["xml"].getString()), std::string(kept["user"].getString()),
-                   TASK_LOGON_TYPE(kept["logon"].getWithDefault<int64_t>(0)), error))
+    if ((runningAsSystem() && !place.trusted(error)) ||
+        !place.put(std::string(kept["xml"].getString()), std::string(kept["user"].getString()),
+                   TASK_LOGON_TYPE(kept["logon"].getWithDefault<int64_t>(0)), error)) {
+        // Not the task of an installation that failed, either.
+        place.remove(install);
+        error = "could not put back the scheduled task that was there: " + error;
         return false;
+    }
     log(install, "put back scheduled task " + place.full);
-    return true;
+    // A task that had to be made again has the permissions of a new one.
+    std::string access(kept["access"].getString());
+    if (place.access() == access) return true;
+    HRESULT h = place.task->SetSecurityDescriptor(Bstr(access).b, TASK_DONT_ADD_PRINCIPAL_ACE);
+    if (FAILED(h)) error = "could not put back the permissions of the scheduled task " + place.full + " (" + hr(h) + ")";
+    return SUCCEEDED(h);
 }
 
 bool scheduledTask(MSIHANDLE install, const Entry& e, bool add, const Keep& keep, std::string& error) {
@@ -949,9 +982,12 @@ bool ruleOrTaskAction(MSIHANDLE install, const Entry& e, const std::string& op, 
 // copy it over the edited file on rollback.
 constexpr size_t kMaxCopy = 4 * 1024 * 1024;
 
-/// Keeps the content of `file` as "<id>.copy" in the records. A missing file has no copy.
-bool backup(Records& rec, const std::string& id, const ConfigFile& file, std::string& error) {
-    rec.remove(id + ".copy");
+/// The record with the content of the file of edit `id` before direction `op` (install/remove).
+std::string copyName(const std::string& id, const std::string& op) { return id + ".copy-" + op; }
+
+/// Keeps the content of `file` as `name` in the records. A missing file has no copy.
+bool backup(Records& rec, const std::string& name, const ConfigFile& file, std::string& error) {
+    rec.remove(name);
     if (file.missing()) return true;
     std::string data;
     if (!file.read(data, error)) return false;
@@ -959,20 +995,11 @@ bool backup(Records& rec, const std::string& id, const ConfigFile& file, std::st
         error = "the file is larger than 4 MB, too large to back up for a rollback";
         return false;
     }
-    if (!rec.setBinary(id + ".copy", data)) {
+    if (!rec.setBinary(name, data)) {
         error = "cannot back up the file (error " + std::to_string(GetLastError()) + ")";
         return false;
     }
     return true;
-}
-
-/// Writes "<id>.copy" back into `file` (which must still exist) and forgets the copy.
-void restoreBackup(MSIHANDLE install, Records& rec, const std::string& id, ConfigFile& file, const std::string& name) {
-    std::string data, error;
-    if (!rec.getBinary(id + ".copy", data)) return;
-    rec.remove(id + ".copy");
-    if (file.write(data, error)) log(install, "restored " + name);
-    else log(install, "could not restore " + name + " from its backup: " + error);
 }
 
 ConfigEdit configEdit(const Entry& e, const std::string& file) {
@@ -998,9 +1025,42 @@ ConfigEdit configEdit(const Entry& e, const std::string& file) {
     return c;
 }
 
+/// Rollback: the file of the edit, and what the records say about it, are again as before direction `op`.
+bool restoreConfig(MSIHANDLE install, const Entry& e, const std::string& op, Records& rec, std::string& error) {
+    std::string text, data;
+    if (!rec.getBinary(keptName(e.id, op), text)) return true;  // nothing was changed
+    bool copied = rec.getBinary(copyName(e.id, op), data);
+    rec.remove(keptName(e.id, op));
+    rec.remove(copyName(e.id, op));
+    try {
+        auto kept = choc::json::parse(text);
+        for (auto [member, name] : {std::pair{"original", e.id}, std::pair{"state", e.id + ".state"}}) {
+            if (kept.hasObjectMember(member)) rec.set(name, std::string(kept[member].getString()));
+            else rec.remove(name);
+        }
+    } catch (const std::exception& x) {
+        error = std::string("invalid record for the rollback: ") + x.what();
+        return false;
+    }
+    if (!copied) return true;  // there was no file
+    std::string file = e.get("file");
+    ConfigFile target;
+    if (!target.open(widen(file), runningAsSystem(), error) || !target.write(data, error)) {
+        error = "could not restore " + file + " from its backup: " + error;
+        return false;
+    }
+    log(install, "restored " + file);
+    return true;
+}
+
 /// Runs the configuration edit `e` in direction `op` (install/remove), or its rollback.
 bool configEditAction(MSIHANDLE install, const Entry& e, const std::string& op, bool rollback, bool rollbackEnabled,
                       const std::string& upgradeCode, std::string& error) {
+    Records rec(upgradeCode);
+    if (rollback) return restoreConfig(install, e, op, rec, error);
+    // Of an installation that was cut off.
+    rec.remove(keptName(e.id, op));
+    rec.remove(copyName(e.id, op));
     std::string file = e.get("file");
     // As LocalSystem only files that a user cannot redirect: the folders and the file belong to the
     // administrators, and no link leads elsewhere. The file stays open until the end of this
@@ -1011,58 +1071,55 @@ bool configEditAction(MSIHANDLE install, const Entry& e, const std::string& op, 
         return false;
     }
     auto edit = configEdit(e, file);
-    Records rec(upgradeCode);
     std::string original = rec.get(e.id), state = rec.get(e.id + ".state");
-    if (op == "install" && !rollback) {
+    auto keep = [&](std::string& why) {
+        auto kept = choc::value::createObject("edit");
+        if (!original.empty()) kept.addMember("original", original);
+        if (!state.empty()) kept.addMember("state", state);
+        if (!rec.setBinary(keptName(e.id, op), choc::json::toString(kept))) {
+            why = "cannot keep the records of the edit for a rollback";
+            return false;
+        }
+        return backup(rec, copyName(e.id, op), target, why);
+    };
+    if (op == "install") {
         if (target.missing()) {
             error = "the file " + file + " does not exist";
             return false;
         }
-        if (rollbackEnabled && !backup(rec, e.id, target, error)) {
+        if (rollbackEnabled && !keep(error)) {
             error = file + ": " + error;
             return false;
         }
+        // Keep the first original (a repair or an upgrade edits the file again), but not one that was just put back: the
+        // old version's edit was undone earlier in this upgrade, and its record goes with the commit.
+        bool first = original.empty() || state == "removing";
         ConfigOriginal o;
-        // Keep the first original (a repair or an upgrade edits the file again).
-        if (!applyConfigEdit(target, edit, original.empty() ? &o : nullptr, error)) {
+        if (!applyConfigEdit(target, edit, first ? &o : nullptr, error)) {
             error = file + ": " + error;
             return false;
         }
-        if (original.empty()) {
+        if (first) {
             rec.set(e.id, o.toJson());
             rec.set(e.id + ".state", rollbackEnabled ? "pending" : "done");
         }
         log(install, "edited " + file + " (" + edit.action + " " + edit.path + ")");
         return true;
     }
-    if (op == "install" && rollback) {
-        restoreBackup(install, rec, e.id, target, file);
-        if (state == "pending") {
-            rec.remove(e.id);
-            rec.remove(e.id + ".state");
-        }
-        return true;
+    ConfigOriginal o;
+    if (original.empty() || !ConfigOriginal::fromJson(original, o)) return true;  // never applied
+    std::string why;
+    if (rollbackEnabled && !keep(why)) log(install, "no backup of " + file + " for a rollback: " + why);
+    if (!restoreConfigEdit(target, edit, o, why))
+        log(install, "could not undo the edit of " + file + ": " + why);  // an uninstall goes on
+    else
+        log(install, "undid the edit of " + file + " (" + edit.path + ")");
+    if (rollbackEnabled) {
+        rec.set(e.id + ".state", "removing");
+    } else {
+        rec.remove(e.id);
+        rec.remove(e.id + ".state");
     }
-    if (op == "remove" && !rollback) {
-        ConfigOriginal o;
-        if (original.empty() || !ConfigOriginal::fromJson(original, o)) return true;  // never applied
-        std::string why;
-        if (rollbackEnabled && !backup(rec, e.id, target, why)) log(install, "no backup of " + file + " for a rollback: " + why);
-        if (!restoreConfigEdit(target, edit, o, why))
-            log(install, "could not undo the edit of " + file + ": " + why);  // an uninstall goes on
-        else
-            log(install, "undid the edit of " + file + " (" + edit.path + ")");
-        if (rollbackEnabled) rec.set(e.id + ".state", "removing");
-        else {
-            rec.remove(e.id);
-            rec.remove(e.id + ".state");
-            pruneRecords(upgradeCode);
-        }
-        return true;
-    }
-    // remove, rollback
-    restoreBackup(install, rec, e.id, target, file);
-    if (state == "removing") rec.set(e.id + ".state", "done");
     return true;
 }
 
@@ -1074,7 +1131,8 @@ UINT commit(MSIHANDLE, const std::vector<std::string>& data) {
             return s.size() > tail.size() && s.compare(s.size() - tail.size(), tail.size(), tail) == 0;
         };
         for (auto& name : rec.names()) {
-            if (ends(name, ".copy") || ends(name, ".kept-install") || ends(name, ".kept-remove")) {
+            if (ends(name, ".copy") || ends(name, copyName("", "install")) || ends(name, copyName("", "remove")) ||
+                ends(name, keptName("", "install")) || ends(name, keptName("", "remove"))) {
                 rec.remove(name);
             } else if (ends(name, ".state")) {
                 std::string id = name.substr(0, name.size() - 6), state = rec.get(name);

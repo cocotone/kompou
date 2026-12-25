@@ -3,7 +3,10 @@
 # -StandardUser a local user, and removes them again: run it elevated, in a throwaway Windows only.
 #
 #   build\x64\src\Release\kompou.exe build tests\security\elevated.ts -o elevated.msi
-#   powershell -ExecutionPolicy Bypass -File tests\security\elevated.ps1 -Msi elevated.msi -LogDir elevated-logs [-StandardUser]
+#   set KOMPOU_ELEVATED_VERSION=2.0.0
+#   build\x64\src\Release\kompou.exe build tests\security\elevated.ts -o elevated2.msi
+#   powershell -ExecutionPolicy Bypass -File tests\security\elevated.ps1 -Msi elevated.msi [-Upgrade elevated2.msi]
+#       -LogDir elevated-logs [-StandardUser]
 #
 # 1. Installation and uninstallation: the edits are made and undone byte for byte, the rule has its remote address, and
 #    the value of the password field is not in the logs.
@@ -15,12 +18,15 @@
 #    state after a swap.)
 # 6. What fails over an installed product (a repair without the remote addresses, a reinstallation, an uninstallation)
 #    leaves its firewall rule and task as they were, with the changes an administrator made to them; so does a failed
-#    first installation with a rule of the same name that was there before.
+#    first installation with a rule of the same name that was there before. A task that a rollback could not put back (it
+#    runs with a password) makes the installation fail before anything changes. -Upgrade: the same for a failed upgrade,
+#    and the uninstallation after a successful one puts the files back as they were before the first version.
 # 7. -StandardUser: the user cannot change the installed task. A task, or only its folder, that the user made before the
 #    installation makes it fail and stays theirs. A repair by the user leaves the rule and the task as they were; what it
 #    does to the password property is printed as a note.
 param(
     [Parameter(Mandatory)] [string] $Msi,
+    [string] $Upgrade,
     [string] $LogDir = "elevated-logs",
     [int] $Swaps = 8,
     [switch] $StandardUser
@@ -29,6 +35,7 @@ $ErrorActionPreference = "Stop"
 $identity = [Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()
 if (-not $identity.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) { throw "run this from an elevated prompt" }
 $msiFull = (Resolve-Path $Msi).Path
+$upgradeFull = if ($Upgrade) { (Resolve-Path $Upgrade).Path }
 $LogDir = (New-Item -ItemType Directory -Force -Path $LogDir).FullName
 $root = Join-Path $env:ProgramData "kompou-elevated-test"
 if (Test-Path -LiteralPath $root) { throw "$root is there already: look at it, and remove it before running this" }
@@ -43,9 +50,9 @@ $failures = @()
 function Pass([string] $what) { Write-Host "PASS: $what" }
 function Fail([string] $what) { Write-Host "FAIL: $what"; $script:failures += $what }
 function Check([bool] $ok, [string] $what) { if ($ok) { Pass $what } else { Fail $what } }
-function Invoke-Msi([string] $verb, [string] $name, [string[]] $properties = @()) {
+function Invoke-Msi([string] $verb, [string] $name, [string[]] $properties = @(), [string] $package = $msiFull) {
     $log = Join-Path $LogDir "$name.log"
-    $p = Start-Process msiexec.exe -ArgumentList (@($verb, "`"$msiFull`"", "/qn", "/norestart", "/l*v", "`"$log`"") + $properties) -Wait -PassThru
+    $p = Start-Process msiexec.exe -ArgumentList (@($verb, "`"$package`"", "/qn", "/norestart", "/l*v", "`"$log`"") + $properties) -Wait -PassThru
     return $p.ExitCode
 }
 function Read-Log([string] $name) { Get-Content -LiteralPath (Join-Path $LogDir "$name.log") -Raw -Encoding Unicode }
@@ -69,8 +76,13 @@ function Get-Settings {
         "$($_.Enabled) $($_.Direction) $($_.Action) $($_.Profile) '$($_.Description)' '$($_.Group)' $($_.EdgeTraversalPolicy) " +
             "$($a.LocalAddress) $($a.RemoteAddress) $($p.Protocol) $($p.LocalPort) $($p.RemotePort) $($x.Program)"
     }
-    $task = if ($t) { "$($t.State) $($t.Principal.UserId) $($t.Principal.LogonType) $(Export-ScheduledTask -TaskPath $taskPath -TaskName $taskName)" }
+    $task = if ($t) { "$(Get-TaskAccess) $($t.State) $($t.Principal.UserId) $($t.Principal.LogonType) $(Export-ScheduledTask -TaskPath $taskPath -TaskName $taskName)" }
     "rules=$($r.Count): $($rules -join '; ')`ntask: $task"
+}
+function Get-TaskAccess {
+    $service = New-Object -ComObject Schedule.Service
+    $service.Connect()
+    $service.GetFolder($taskPath.TrimEnd("\")).GetTask($taskName).GetSecurityDescriptor(4)
 }
 function Test-Kept([string] $before, [string] $what) {
     $now = Get-Settings
@@ -79,7 +91,7 @@ function Test-Kept([string] $before, [string] $what) {
 }
 function Get-Kept {
     $key = Get-Item -LiteralPath "HKLM:\SOFTWARE\Kompou\ConfigEdits\{E1B7C5A3-46D2-4F98-9C0E-73A85D1F2B64}" -ErrorAction SilentlyContinue
-    if ($key) { @($key.Property | Where-Object { $_ -like "*.kept-*" -or $_ -like "*.copy" }) } else { @() }
+    if ($key) { @($key.Property | Where-Object { $_ -like "*.kept-*" -or $_ -like "*.copy*" }) } else { @() }
 }
 function Get-Task { Get-ScheduledTask -TaskPath $taskPath -TaskName $taskName -ErrorAction SilentlyContinue }
 
@@ -174,6 +186,9 @@ while (-not [IO.File]::Exists('$stop')) {
     Check ((Get-Kept).Count -eq 0) "the successful installation left nothing that was kept for a rollback"
     Get-Rule | Set-NetFirewallRule -Description "changed by an administrator" -Profile Domain, Private
     Get-Task | Disable-ScheduledTask | Out-Null
+    $service = New-Object -ComObject Schedule.Service
+    $service.Connect()
+    $service.GetFolder($taskPath.TrimEnd("\")).GetTask($taskName).SetSecurityDescriptor("D:P(A;;FA;;;SY)(A;;FA;;;BA)", 0x10)
     $settings = Get-Settings
     $code = Invoke-Msi "/fa" "6-repair"
     Check ($code -eq 1603) "a repair without the remote addresses returned $code (expected 1603)"
@@ -188,8 +203,25 @@ while (-not [IO.File]::Exists('$stop')) {
     Test-Kept $settings "the rule and the task are as before the uninstallation"
     Check ((Get-Content -LiteralPath "$conf\settings.json" -Raw | ConvertFrom-Json).key -eq $secret) "settings.json still has the installed value"
     Check ((Get-Kept).Count -eq 0) "the rollbacks left nothing behind that was kept"
-    $code = Invoke-Msi "/x" "6-uninstall"
+    if ($Upgrade) {
+        $installed = Get-Content64 $conf
+        $code = Invoke-Msi "/i" "6-upgrade-fail" @("ACCOUNTKEY=other", "PEERS=192.0.2.9", "FAIL=1") $upgradeFull
+        Check ($code -eq 1603) "a failing upgrade returned $code (expected 1603)"
+        Test-Kept $settings "the rule and the task are as before the upgrade"
+        Check (Test-Same $conf $installed) "the files are as before the upgrade, byte for byte"
+        Check ((Get-Kept).Count -eq 0) "it left nothing behind that was kept"
+        $code = Invoke-Msi "/i" "6-upgrade" @("ACCOUNTKEY=other", "PEERS=192.0.2.9") $upgradeFull
+        Check ($code -eq 0) "the upgrade returned $code"
+        Check ((Get-Content -LiteralPath "$conf\settings.json" -Raw | ConvertFrom-Json).key -eq "other") "settings.json has the new value"
+        Check ((Get-Rule | Get-NetFirewallAddressFilter).RemoteAddress -eq "192.0.2.9") "the rule has the new address"
+        Check ((Get-Kept).Count -eq 0) "the upgrade left nothing that was kept for a rollback"
+    } else {
+        Write-Host "NOTE: no -Upgrade package: the upgrades are not checked"
+    }
+    $code = Invoke-Msi "/x" "6-uninstall" @() $(if ($Upgrade) { $upgradeFull } else { $msiFull })
     Check ($code -eq 0 -and -not (Get-Rule) -and -not (Get-Task)) "the uninstallation returned $code and removed the rule and the task"
+    Check (Test-Same $conf $before) "the files are as before the first installation, byte for byte"
+    Check (-not (Test-Path "HKLM:\SOFTWARE\Kompou\ConfigEdits\{E1B7C5A3-46D2-4F98-9C0E-73A85D1F2B64}")) "no records are left"
 
     if ($StandardUser) {
         Write-Host "== 7. a standard user"
@@ -218,6 +250,24 @@ while (-not [IO.File]::Exists('$stop')) {
         Check ((Read-Log "7-planted-task") -match "is there already and is owned by [^\r\n]*$name") "the log names the owner"
         Test-Kept $settings "the user's task is not changed, and there is no rule"
         Check (Test-Same $conf $before) "the files are as before, byte for byte"
+
+        # An administrator's task that runs with the password of a user.
+        $service = New-Object -ComObject Schedule.Service
+        $service.Connect()
+        $service.GetFolder($taskPath.TrimEnd("\")).DeleteTask($taskName, 0)
+        $service.GetFolder("\").DeleteFolder($taskPath.Trim("\"), 0)
+        $folder = $service.GetFolder("\").CreateFolder($taskPath.Trim("\"))
+        $definition = $service.NewTask(0)
+        $definition.Actions.Create(0).Path = "cmd.exe"
+        $folder.RegisterTaskDefinition($taskName, $definition, 2, "$env:COMPUTERNAME\$name", $credential.GetNetworkCredential().Password, 1) | Out-Null
+        $settings = Get-Settings
+        $code = Invoke-Msi "/i" "7-password-task" @("ACCOUNTKEY=$secret", "PEERS=192.0.2.1")
+        Check ($code -eq 1603) "with a task that runs with a password, the installation returned $code (expected 1603)"
+        Check ((Read-Log "7-password-task") -match "a rollback could not put it back without the password") "the log gives the reason"
+        Test-Kept $settings "that task is not changed, and there is no rule"
+        $folder.DeleteTask($taskName, 0)
+        $service.GetFolder("\").DeleteFolder($taskPath.Trim("\"), 0)
+        $code = & $as "schtasks.exe" $create
 
         # Only the user's folder.
         $service = New-Object -ComObject Schedule.Service
