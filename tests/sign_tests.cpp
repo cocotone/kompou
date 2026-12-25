@@ -11,6 +11,7 @@
 #include "core/Text.h"
 #include "ir/Model.h"
 #include "msi/Tables.h"
+#include "msi/Writer.h"
 #include "sign/Config.h"
 #include "sign/Detect.h"
 #include "sign/Glob.h"
@@ -731,6 +732,26 @@ void test_command_arguments() {
         for (auto& line : log) CHECK(line.find("key-value") == std::string::npos);
     }
     {
+        // What comes from the definition or the files is passed on as it is: only signing.json reads the environment.
+        Recorder rec;
+        Secrets secrets;
+        Diagnostics d;
+        std::vector<std::string> log;
+        setEnv("KOMPOU_T_QUOTED", "first\"second");
+        auto s = signer(R"({"signer": "command",
+            "command": { "sign": ["mysign", "--desc", "{description}", "--url", "{url}", "--key", "{env:KOMPOU_T_QUOTED}", "{file}"] },
+            "timestamp": "none"})", rec, secrets, d, &log);
+        CHECK(s != nullptr);
+        if (!s) return;
+        CHECK(s->sign({"{env:KOMPOU_T_KEY}.exe"}, {Kind::Pe, "{env:KOMPOU_T_KEY} {file}", "{description}", false, false}, d));
+        CHECK_EQ(rec.calls.size(), size_t(1));
+        CHECK(rec.calls[0].args == (std::vector<std::string>{"--desc", "{env:KOMPOU_T_KEY} {file}", "--url", "{description}", "--key",
+                                                             "first\"second", "{env:KOMPOU_T_KEY}.exe"}));
+        // A secret with a quote is masked too, although the log shows the arguments quoted.
+        CHECK(!log.empty());
+        for (auto& line : log) CHECK(line.find("second") == std::string::npos && line.find("key-value") == std::string::npos);
+    }
+    {
         // {file}: one run per file; {timestampUrl} in the sign command: the next server reruns it.
         Recorder rec;
         Secrets secrets;
@@ -887,6 +908,43 @@ void test_stage() {
     CHECK(pkg1.components[0].files[2].source == pkg.components[0].files[2].source);  // skipped: the input itself
     CHECK(hasSignature(pkg1.components[0].files[3].source, Kind::Script));
 
+    // Links in a staging folder that somebody else made: nothing outside it is read, signed or overwritten (KOMPOU0417).
+    write(g_work / "outside/app.exe", before);
+    auto refusedWithLink = [&](const fs::path& at, const fs::path& to) {
+        auto linked = g_work / "staging-linked";
+        std::error_code ec;
+        fs::remove_all(linked, ec);
+        fs::copy(dir, linked, fs::copy_options::recursive);
+        fs::remove_all(linked / at, ec);
+        if (fs::is_directory(to)) fs::create_directory_symlink(to, linked / at, ec);
+        else fs::create_symlink(to, linked / at, ec);
+        if (ec) return true;  // Windows needs a right for symbolic links
+        Stage s1;
+        Diagnostics dl;
+        return !readStage(linked.u8string(), s1, dl) && hasCode(dl, "KOMPOU0417");
+    };
+    for (auto& e : back.entries) {
+        if (e.action != Action::Sign) continue;
+        auto staged = fs::u8path(e.staged);
+        CHECK(refusedWithLink(staged, g_work / "outside/app.exe"));
+        CHECK(refusedWithLink(*staged.begin(), g_work / "outside"));
+    }
+    CHECK(refusedWithLink(kStageFile, dir / kStageFile));
+    {
+        // A copy of an entry that is not signed would put a file of the plan's choice into the package.
+        auto edited = g_work / "staging-edited";
+        fs::copy(dir, edited, fs::copy_options::recursive);
+        std::string json = read((edited / kStageFile).u8string());
+        auto at = json.find('"', json.find(':', json.find("\"duplicateOf\"")));
+        CHECK(at != std::string::npos);
+        json.insert(at + 1, "no-such-entry-");
+        write(edited / kStageFile, json);
+        Stage s1;
+        Diagnostics de;
+        CHECK(!readStage(edited.u8string(), s1, de));
+        CHECK(hasCode(de, "KOMPOU0417"));
+    }
+
     // A source rebuilt after staging, and a definition with a new file: KOMPOU0418.
     write(base / "payload/app.exe", makePe({false, false, false, true}));
     auto pkg2 = pkg;
@@ -959,6 +1017,39 @@ void test_cabinet_rows() {
     Diagnostics d3;
     CHECK(!signCabinetsBeforeWrite({cabs[0]}, db2, certless, policy, dir.u8string(), d3, [](const std::string&) {}));
     CHECK(hasCode(d3, "KOMPOU0420"));
+}
+
+// A package that somebody else built names its external cabinets: they are files in its folder, or signing stops.
+void test_cabinet_names() {
+    auto dir = g_work / "cabinet-names";
+    auto outside = write(dir / "outside.cab", "x");
+    auto packageWith = [&](const std::string& cabinet) {
+        msi::Database db;
+        db.table("Media").add({{"DiskId", 1}, {"LastSequence", 1}, {"Cabinet", cabinet}});
+        auto path = (dir / "package" / "unit.msi").u8string();
+        fs::create_directories(dir / "package");
+        Diagnostics d;
+        msi::writeDatabase(db, path, d);
+        dump(d);
+        return path;
+    };
+    auto code = [&](const std::string& cabinet) {
+        try {
+            packageCabinets(packageWith(cabinet));
+        } catch (const FatalError& e) {
+            return e.diag.code;
+        }
+        return std::string();
+    };
+    write(dir / "package/beside.cab", "x");
+    CHECK_EQ(code("beside.cab"), std::string());
+    CHECK_EQ(packageCabinets(packageWith("beside.cab")).size(), size_t(1));
+    for (std::string name : {std::string("../outside.cab"), std::string("..\\outside.cab"), outside, std::string("C:\\outside.cab"),
+                             std::string("\\\\server\\share\\outside.cab")})
+        CHECK_EQ(code(name), std::string("KOMPOU0427"));
+    std::error_code ec;
+    fs::create_symlink(fs::u8path(outside), dir / "package/link.cab", ec);
+    if (!ec) CHECK_EQ(code("link.cab"), std::string("KOMPOU0427"));
 }
 
 // ---- macOS: Mach-O files, bundles, .pkg archives
@@ -2077,6 +2168,7 @@ int main(int argc, char** argv) {
         {"environment_of_child", test_environment_of_child},
         {"stage", test_stage},
         {"cabinet_rows", test_cabinet_rows},
+        {"cabinet_names", test_cabinet_names},
         {"apple_detection", test_apple_detection},
         {"apple_config", test_apple_config},
         {"rcodesign_arguments", test_rcodesign_arguments},

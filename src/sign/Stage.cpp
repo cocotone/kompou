@@ -1,5 +1,6 @@
 #include "sign/Stage.h"
 
+#include "core/Paths.h"
 #include "core/Process.h"
 #include "core/Text.h"
 #include "sign/Sha256.h"
@@ -178,6 +179,12 @@ bool readStage(const std::string& dir, Stage& s, Diagnostics& d) {
     std::error_code ec;
     s.dir = fs::absolute(fs::u8path(dir), ec).lexically_normal().u8string();
     auto path = fs::u8path(s.dir) / kStageFile;
+    // The job that signs did not make this folder: a link in it would have any file of this computer read, signed or
+    // overwritten. The links of macOS bundles are fine, they stay in their bundle.
+    if (hasLinkBelow(fs::u8path(s.dir), kStageFile)) {
+        folderError(d, s.dir, path.u8string() + " is a link");
+        return false;
+    }
     std::ifstream f(path, std::ios::binary);
     if (!f) {
         folderError(d, s.dir, s.dir + " is not a staging folder (no " + kStageFile + ")");
@@ -241,10 +248,18 @@ bool readStage(const std::string& dir, Stage& s, Diagnostics& d) {
                 auto rel = fs::u8path(e.staged).lexically_normal();
                 if (rel.is_absolute() || rel.has_root_name() || (!rel.empty() && rel.begin()->u8string() == ".."))
                     throw std::runtime_error("an entry points outside the staging folder");
+                if (hasLinkBelow(fs::u8path(s.dir), rel)) throw std::runtime_error("the path " + e.staged + " has a link in it");
+                if (auto link = linkOutOf(fs::u8path(s.dir) / rel); !link.empty())
+                    throw std::runtime_error("the link " + e.staged + "/" + link + " leads out of its folder");
                 e.item.source = (fs::u8path(s.dir) / rel).make_preferred().u8string();
             }
             s.entries.push_back(std::move(e));
         }
+        for (auto& e : s.entries)
+            if (e.action == Action::Copy &&
+                std::none_of(s.entries.begin(), s.entries.end(),
+                             [&](const PlanEntry& x) { return x.action == Action::Sign && x.item.id == e.duplicateOf; }))
+                throw std::runtime_error("the entry " + e.item.id + " is a copy of " + e.duplicateOf + ", which is not an entry to sign");
     } catch (const std::exception& e) {
         folderError(d, s.dir, path.u8string() + " cannot be read: " + e.what());
         return false;
@@ -328,7 +343,8 @@ bool signPayload(Stage& stage, Signer& signer, const Config& config, const Secre
 
     // Verify the signed files, then give the duplicates a copy.
     std::map<std::string, size_t> byId;
-    for (size_t i = 0; i < stage.entries.size(); ++i) byId[stage.entries[i].item.id] = i;
+    for (size_t i = 0; i < stage.entries.size(); ++i)
+        if (stage.entries[i].action == Action::Sign) byId[stage.entries[i].item.id] = i;
     for (size_t i = 0; i < stage.entries.size(); ++i) {
         auto& e = stage.entries[i];
         if (e.action != Action::Sign) continue;

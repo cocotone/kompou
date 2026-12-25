@@ -119,6 +119,10 @@ bool readFile(LPCWSTR fileName, std::string& out) {
     return true;
 }
 
+constexpr size_t kVersionHeader = 6;  // wLength, wValueLength and wType of VS_VERSIONINFO
+
+size_t versionLength(const char* block) { return size_t(uint8_t(block[0]) | uint8_t(block[1]) << 8); }
+
 /// The version resource of a file (RT_VERSION, the first name and language), or false with the last error set.
 bool versionResource(LPCWSTR fileName, std::string& block) {
     std::string image;
@@ -136,6 +140,12 @@ bool versionResource(LPCWSTR fileName, std::string& block) {
     for (auto& r : resources)
         if (r.type.isId && r.type.id == kRtVersion) {
             block = std::move(r.data);
+            // VerQueryValueW gets no size: it reads as far as wLength, the first two bytes, says.
+            if (block.size() < kVersionHeader || versionLength(block.data()) < kVersionHeader ||
+                versionLength(block.data()) > block.size()) {
+                SetLastError(ERROR_RESOURCE_DATA_NOT_FOUND);
+                return false;
+            }
             return true;
         }
     SetLastError(ERROR_RESOURCE_TYPE_NOT_FOUND);
@@ -318,6 +328,10 @@ BOOL WINAPI GetFileVersionInfoW(LPCWSTR fileName, DWORD handle, DWORD size, LPVO
     }
     std::string block;
     if (!versionResource(fileName, block)) return FALSE;
+    if (size < versionLength(block.data())) {  // the file changed since GetFileVersionInfoSizeW
+        SetLastError(ERROR_INSUFFICIENT_BUFFER);
+        return FALSE;
+    }
     std::copy_n(block.data(), std::min<size_t>(size, block.size()), static_cast<char*>(data));
     return TRUE;
 }
@@ -328,7 +342,7 @@ BOOL WINAPI VerQueryValueW(LPCVOID block, LPCWSTR subBlock, LPVOID* buffer, UINT
         return FALSE;
     }
     auto* bytes = static_cast<const char*>(block);
-    size_t total = size_t(uint8_t(bytes[0]) | uint8_t(bytes[1]) << 8);  // wLength of VS_VERSIONINFO
+    size_t total = versionLength(bytes);  // checked against the size of the resource by GetFileVersionInfoW
     std::u16string path;
     for (const wchar_t* p = subBlock; *p; ++p) path += char16_t(*p);
     size_t offset = 0, len = 0;

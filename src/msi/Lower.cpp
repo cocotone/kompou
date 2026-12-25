@@ -176,6 +176,7 @@ private:
     std::vector<std::pair<std::string, std::string>> props;  // ordered Property table
     std::vector<std::string> secureProps;
     std::vector<std::string> hiddenProps;  // MsiHiddenProperties
+    std::vector<std::string> secretProps;  // the properties of the definition whose values stay out of the log
     std::map<std::string, const ir::Directory*> userDirs;
     std::set<std::string> referencedStdDirs;
     std::map<std::string, ShortNameScope> scopes;  // per directory id
@@ -294,6 +295,11 @@ private:
         }
         for (auto& h : pkg.msi.hiddenProperties)
             if (std::find(hiddenProps.begin(), hiddenProps.end(), h) == hiddenProps.end()) hiddenProps.push_back(h);
+        // The actions are made before the dialogs, which add the password fields to hiddenProps: collect them here.
+        secretProps = hiddenProps;
+        for (auto& page : pkg.ui.pages)
+            for (auto& c : page.controls)
+                if (c.password && !c.property.empty()) secretProps.push_back(c.property);
     }
 
     void finishProperties() {
@@ -1602,7 +1608,7 @@ private:
                 // X_Schedule sets, and listing the action in MsiHiddenProperties hides that property
                 // (reference: "Custom Action Hidden Target Option", "MsiHiddenProperties property").
                 hide = ca.hideData;
-                for (auto& h : pkg.msi.hiddenProperties)
+                for (auto& h : secretProps)
                     if (ca.data.find("[" + h + "]") != std::string::npos) hide = true;
                 if (hide) {
                     type |= HideTarget;
@@ -1838,7 +1844,7 @@ private:
             auto text = [&](const char* k) { return spec.hasObjectMember(k) ? std::string(spec[k].getString()) : std::string(); };
             bool hidden = false;
             for (auto& [k, v] : e.fields)
-                for (auto& h : pkg.msi.hiddenProperties)
+                for (auto& h : secretProps)
                     if (v.find("[" + h + "]") != std::string::npos) hidden = true;
 
             if (e.kind == "closeApplication") {

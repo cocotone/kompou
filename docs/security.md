@@ -67,8 +67,10 @@ LocalSystem in per-machine installations.
   must be on a local fixed drive, with no junction or symbolic link on its path, no second hard
   link, and SYSTEM, Administrators or TrustedInstaller as the owner of the file and of every folder
   above it. Otherwise the installation fails. Without these checks, a user who owns a folder on the
-  path could swap the file for a link between the check and the edit, and LocalSystem would edit,
-  or restore a backup over, a file of the user's choice.
+  path could swap the file for a link, and LocalSystem would edit, or restore a backup over, a file
+  of the user's choice. The checks are repeated on the open file, which stays open until the edit is
+  done, also for its backup and restore: what was checked is what is edited, even in a folder where
+  users may rename or replace files.
 - **Backups stay out of the user's reach.** The copy of an edited file that a rollback restores is
   kept in the registry (`Software\Kompou\ConfigEdits\<UpgradeCode>`, with the records of what each
   edit replaced), not next to the file. For per-machine installations the key is readable by SYSTEM
@@ -111,7 +113,10 @@ What Kompou does and does not do with signing credentials:
   take a PFX password on its command line, which Kompou warns about (`KOMPOU0425`).
 - No certificate store is changed, and the input files are never changed (Kompou signs copies).
 - `kompou stage` and `kompou sign` let a CI job that holds the credentials run nothing but the
-  signing: no definition, esbuild or custom action code runs there.
+  signing: no definition, esbuild or custom action code runs there. What the build job hands over is
+  not trusted with more than being signed: a staging folder or a package that leads to files outside
+  itself is refused (`KOMPOU0417`, `KOMPOU0427`), and the placeholders of `signing.json`
+  (`{env:NAME}`) are not replaced in texts that come from the definition.
 
 `kompou.exe` and `kompou-gui.exe` in the release zips are Authenticode-signed when release-windows.yml has the
 project's certificate, and unsigned otherwise (the zips of test.yml are never signed, and never published). Check a download against
@@ -180,7 +185,7 @@ install time, possibly as LocalSystem. Pin them with a lockfile and keep them fe
   listed as secure (`secureProperties`) also from a standard user's repair of a per-machine
   product. Before a referenced value decides a firewall port, a task's program or the file to edit,
   make sure that whoever can set the property may decide that.
-- **Configuration edits in shared folders.** The owner checks keep users from redirecting an edit,
+- **Configuration edits in shared folders.** The checks keep users from redirecting an edit,
   but a folder that administrators own and that grants users write access (some applications set
   that up) lets users change the file's content before the edit. Edit files in folders that only
   administrators can change.

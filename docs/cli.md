@@ -216,6 +216,10 @@ Each ICE message is printed with an explanation and a fix when Kompou knows the 
 also prints informational ICE messages. Set `KOMPOU_ICE_DEBUG=1` to print the raw messages that
 msi.dll returns.
 
+The ICE rules are custom actions: Windows Installer runs those of the `.cub` file on this PC. A package that
+brings actions of its own for this step is refused (`KOMPOU5004`), so validating a package does not run its
+code. A `.cub` file does run: use only one that you trust.
+
 ## dump
 
 Writes every table as JSON, sorted by primary key. Binary cells are shown as `{ bytes, sha1 }`; a PE image (a DLL or
@@ -301,7 +305,9 @@ The report has these top-level fields:
 Directories are resolved with this PC's known folders. A dual-purpose package installed per-user
 goes to `%LOCALAPPDATA%\Programs`. Type 51 and type 35 custom actions that run before CostFinalize
 are applied. Conditions are evaluated with this PC's properties (`VersionNT`, `VersionNT64`, …).
-Properties found by AppSearch are unknown.
+Properties found by AppSearch are unknown. A reference to an environment variable (`[%NAME]`) is
+resolved only when it names a folder of Windows or of the user, such as `[%ProgramFiles]`: the report can be
+passed on, and a package does not get to put other variables into it.
 
 ```console
 > kompou inspect out/app.msi --scope machine -o app-report.json

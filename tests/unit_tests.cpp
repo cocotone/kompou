@@ -2,6 +2,7 @@
 // parsing and lowering. A tiny self-contained harness keeps the dependency list
 // at choc + QuickJS.
 #include "core/Json.h"
+#include "core/Paths.h"
 #include "core/Process.h"
 #include "core/Text.h"
 #include "core/Uuid.h"
@@ -10,6 +11,7 @@
 #include "js/QuickJS.h"
 #include "msi/Cabinet.h"
 #include "msi/Import.h"
+#include "msi/Inspect.h"
 #include "msi/Lower.h"
 #include "msi/PeMeaning.h"
 #include "msi/Sequences.h"
@@ -45,6 +47,7 @@
 #include <functional>
 #include <iterator>
 #include <map>
+#include <memory>
 #include <set>
 #include <string>
 #include <vector>
@@ -498,7 +501,7 @@ struct Lowered {
     msi::LowerResult result;
 };
 
-Lowered lowerJson(const std::string& json) {
+Lowered lowerJson(const std::string& json, const std::string& caHostDll = {}) {
     Lowered l;
     ir::Package pkg;
     if (!ir::packageFromJson(json, fixtures(), pkg, l.diags)) return l;
@@ -506,6 +509,7 @@ Lowered lowerJson(const std::string& json) {
     std::filesystem::create_directories(work);
     msi::LowerOptions opt;
     opt.workDir = work.u8string();
+    opt.caHostDll = caHostDll;
     try {
         l.ok = msi::lower(pkg, opt, l.result, l.diags);
     } catch (const FatalError& e) {
@@ -1397,6 +1401,125 @@ TEST(msi_import_comments) {
     }
 }
 
+// Nor do the strings of a practice, which may come from somebody else.
+TEST(practice_strings_stay_comments) {
+    namespace practice = kompou::practice;
+    auto dir = scratch("practice-strings");
+    const std::string original = readBytes(std::filesystem::u8path(KOMPOU_TEST_FIXTURES) / "../../practices/audio-plugin.json");
+    CHECK(!original.empty());
+    auto generated = [&](const std::string& from, const std::string& to) {
+        CHECK(original.find(from) != std::string::npos);
+        writeBytes(dir / "audio-plugin.json", replaceAll(original, from, to));
+        return practice::generate((dir / "audio-plugin.json").u8string(), {{"vendor", "Kompou tests"}, {"plugin", "Synth"}});
+    };
+    // The title of a target is in a // line and in a /** */ comment.
+    for (std::string end : {"\\n", "\\r", "\\u2028", "\\u2029", "*/"}) {
+        auto g = generated("\"title\": \"VST3\"", "\"title\": \"VST3" + end + "globalThis.injected = 1; //\"");
+        CHECK(g.errors.empty() && !g.installerTs.empty());
+        int found = 0;
+        for (auto& line : split(replaceAll(g.installerTs, "\r", "\n"), '\n')) {
+            if (line.find("globalThis.injected") == std::string::npos) continue;
+            ++found;
+            if (line.find("title: \"") != std::string::npos) continue;  // a string, which may hold U+2028 and U+2029
+            CHECK(startsWith(line, "//") || startsWith(line, "/** ") || startsWith(line, " * "));
+            CHECK(line.find("\xE2\x80\xA8") == std::string::npos && line.find("\xE2\x80\xA9") == std::string::npos);
+            if (!startsWith(line, "//")) CHECK(line.find("*/") == std::string::npos || line.find("*/") + 2 == line.size());
+        }
+        CHECK(found >= 3);  // the title of the feature, a // line and a /** */ comment
+    }
+    // An attribute of a bundle's file becomes a key of the definition.
+    auto g = generated("\"readOnly\"", "\"hidden: true }, x: { y\"");
+    CHECK(g.installerTs.empty());
+    CHECK(join(g.errors, "|").find("it can be readOnly, hidden or system") != std::string::npos);
+}
+
+// The value of a password field stays out of the log of the actions that use it, like that of a property listed in
+// hiddenProperties.
+TEST(password_fields_hide_action_data) {
+    auto lowered = [](const std::string& password) {
+        // A configuration edit with the value, and a custom action with it in its data.
+        auto with = [](const std::string& json) {
+            return replaceAll(json, R"("file": "hello.txt" })", R"("file": "hello.txt",
+                "configEdits": [{ "id": "KeyEdit", "file": "[INSTALLFOLDER]app.json", "path": "/key", "value": "[ACCOUNTKEY]" }] })");
+        };
+        auto l = std::make_unique<Lowered>(lowerJson(with(definition("1.0.0", R"(,
+            "ui": { "dialogs": "folder", "pages": { "Account": { "title": "Account", "controls": [
+                { "type": "edit", "property": "ACCOUNTKEY", "label": "Key:", "password": )" + password + R"( } ] } } },
+            "customActions": { "UseKey": { "code": "session.log('x');", "execute": "deferred", "data": "key=[ACCOUNTKEY]",
+                "sequence": { "after": "InstallFiles" } } })")),
+                                          (std::filesystem::u8path(fixtures()) / "hello.txt").u8string()));  // for the host DLL
+        for (auto& i : l->diags.items) std::fprintf(stderr, "  %s\n", formatDiagnostic(i).c_str());
+        return l;
+    };
+    auto type = [](msi::LowerResult& l, const std::string& action) {
+        auto& t = l.db.table("CustomAction");
+        for (auto& row : t.rows)
+            if (auto* id = std::get_if<std::string>(&row[0]); id && *id == action)
+                return int(std::get<int>(row[1]));
+        return -1;
+    };
+    // The actions of the edit (Kompou_KeyEdit...) that the CA host runs: all of them hide their data, or none.
+    auto edits = [](msi::LowerResult& l, bool hidden) {
+        int n = 0;
+        for (auto& row : l.db.table("CustomAction").rows)
+            if (startsWith(std::get<std::string>(row[0]), "Kompou_KeyEdit") && msi::cellToString(row[3]) == "RunNative") {
+                CHECK(((std::get<int>(row[1]) & 8192) != 0) == hidden);
+                ++n;
+            }
+        return n;
+    };
+    const int hideTarget = 8192;
+    auto secret = lowered("true"), plain = lowered("false");
+    CHECK(type(secret->result, "UseKey") > 0 && (type(secret->result, "UseKey") & hideTarget));
+    CHECK(type(secret->result, "UseKey_Schedule") > 0 && (type(secret->result, "UseKey_Schedule") & hideTarget));
+    CHECK(edits(secret->result, true) > 0 && edits(plain->result, false) > 0);
+    CHECK(type(plain->result, "UseKey") > 0 && !(type(plain->result, "UseKey") & hideTarget));
+}
+
+TEST(work_folders_are_new) {
+    std::filesystem::path first;
+    {
+        PrivateFolder a("unit"), b("unit");
+        first = a.path;
+        CHECK(a.path != b.path);
+        CHECK(std::filesystem::is_directory(a.path) && std::filesystem::is_empty(a.path));
+#if !defined(_WIN32)
+        CHECK((std::filesystem::status(a.path).permissions() & std::filesystem::perms::all) == std::filesystem::perms::owner_all);
+#endif
+    }
+    CHECK(!std::filesystem::exists(first));
+}
+
+// Programs are looked for in the folders of PATH, not in the current folder.
+TEST(programs_come_from_path) {
+    auto dir = scratch("path");
+    const std::string name = kWindows ? "kompou-unit-tool.exe" : "kompou-unit-tool";
+    for (auto* folder : {"current", "tools"}) {
+        writeBytes(dir / folder / name, "x");
+        std::filesystem::permissions(dir / folder / name, std::filesystem::perms::owner_all);
+    }
+    auto savedPath = environmentVariable("PATH");
+    auto savedFolder = std::filesystem::current_path();
+    auto setPath = [](const std::string& value) {
+#if defined(_WIN32)
+        _wputenv_s(L"PATH", widen(value).c_str());
+#else
+        setenv("PATH", value.c_str(), 1);
+#endif
+    };
+    const std::string sep = kWindows ? ";" : ":", tools = (dir / "tools").u8string();
+    std::filesystem::current_path(dir / "current");
+    for (std::string entry : {"", ".", "../current"}) {
+        setPath(entry + sep + (dir / "none").u8string() + sep + entry);
+        CHECK_EQ(findOnPath(name), std::string());
+        setPath(entry + sep + tools);
+        auto found = findOnPath(name);
+        CHECK(!found.empty() && std::filesystem::u8path(found).parent_path() == dir / "tools");
+    }
+    std::filesystem::current_path(savedFolder);
+    setPath(savedPath);
+}
+
 TEST(paths_below_a_folder) {
     for (bool windows : {false, true}) {
         for (auto* path : {"a", "files/INSTALLFOLDER/a.txt", ".hidden", "a b/c..d", "a.", "\xE6\x97\xA5\xE6\x9C\xAC"}) CHECK(isPathBelow(path, windows));
@@ -1416,6 +1539,39 @@ void setCell(msi::LowerResult& l, const std::string& table, const std::string& k
             found = true;
         }
     CHECK(found);
+}
+
+// `kompou inspect` of a package that somebody else made: what of this computer goes into the report.
+TEST(inspect_keeps_to_the_package) {
+#if defined(_WIN32)
+    _putenv_s("KOMPOU_UNIT_TOKEN", "token-of-this-job");
+#else
+    setenv("KOMPOU_UNIT_TOKEN", "token-of-this-job", 1);
+#endif
+    auto dir = scratch("inspect-stays");
+    auto package = dir / "package" / "unit.msi";
+    writeBytes(dir / "outside.cab", "x");
+    writeBytes(dir / "package" / "beside.cab", "x");
+    auto report = [&](const std::string& cabinet) {
+        if (!buildChangedMsi(definition("1.0.0", R"(, "properties": { "SEEN": "x" })"), package, [&](msi::LowerResult& l) {
+                setCell(l, "Media", "1", "Cabinet", cabinet);
+                auto& registry = l.db.tables.at("Registry");
+                registry.rows.at(0)[size_t(registry.def.columnIndex("Value"))] = std::string("[%KOMPOU_UNIT_TOKEN]");
+            }))
+            return std::string();
+        return msi::inspectPackageJson(package.u8string());
+    };
+    auto present = [](const std::string& json) { return replaceAll(json, " ", "").find("\"present\":true") != std::string::npos; };
+    auto beside = report("beside.cab");
+    CHECK(present(beside));
+    CHECK(beside.find("token-of-this-job") == std::string::npos);
+    CHECK(beside.find("[%KOMPOU_UNIT_TOKEN]") != std::string::npos);
+    CHECK(!present(report("../outside.cab")));
+    CHECK(!present(report("..\\outside.cab")));
+    CHECK(!present(report((dir / "outside.cab").u8string())));
+    std::error_code ec;
+    std::filesystem::create_symlink(dir / "outside.cab", dir / "package" / "link.cab", ec);
+    if (!ec) CHECK(!present(report("link.cab")));  // Windows needs a right for symbolic links
 }
 
 /// The files below `dir`, but for the package and what is in `out`.

@@ -26,7 +26,7 @@
 // what CA hosts before protocol 4 wrote; this host leaves those values to them.)
 //
 // As LocalSystem, configuration edits only touch files that a user cannot redirect
-// (checkFileForSystem in ConfigEdit.cpp); firewall rules and scheduled tasks refuse settings that
+// (ConfigFile in ConfigEdit.cpp keeps the checked file open until the edit is done); firewall rules and scheduled tasks refuse settings that
 // resolved to nothing where the definition gave a value, and names that would replace what Windows
 // owns (firewall rules of Windows, tasks under \Microsoft).
 #include <windows.h>
@@ -221,16 +221,18 @@ bool firewall(MSIHANDLE install, const Entry& e, bool add, std::string& error) {
         error = "'" + name + "' is the name of a firewall rule of Windows; it is left as it is";
         return false;
     }
+    // Before the old rule goes. An empty setting of a rule means every program, port or address.
+    if (add)
+        for (auto [key, every] : {std::pair{"program", "program"}, std::pair{"port", "port"}, std::pair{"remoteAddresses", "address"}})
+            if (resolvedEmpty(e, key)) {
+                error = std::string("`") + key + "` resolved to an empty value; the rule would apply to every " + every;
+                return false;
+            }
     removeRules(rules.p, name);
     if (!add) {
         log(install, "removed firewall rule '" + name + "'");
         return true;
     }
-    for (const char* key : {"program", "port"})
-        if (resolvedEmpty(e, key)) {
-            error = std::string("`") + key + "` resolved to an empty value; the rule would apply to every " + (key[1] == 'r' ? "program" : "port");
-            return false;
-        }
     Com<INetFwRule> rule;
     h = CoCreateInstance(__uuidof(NetFwRule), nullptr, CLSCTX_INPROC_SERVER, __uuidof(INetFwRule), reinterpret_cast<void**>(rule.put()));
     if (FAILED(h)) {
@@ -587,30 +589,16 @@ void pruneRecords(const std::string& upgradeCode) {
 constexpr size_t kMaxCopy = 4 * 1024 * 1024;
 
 /// Keeps the content of `file` as "<id>.copy" in the records. A missing file has no copy.
-bool backup(Records& rec, const std::string& id, const std::wstring& file, std::string& error) {
+bool backup(Records& rec, const std::string& id, const ConfigFile& file, std::string& error) {
     rec.remove(id + ".copy");
-    HANDLE h = CreateFileW(file.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
-    if (h == INVALID_HANDLE_VALUE) {
-        DWORD e = GetLastError();
-        if (e == ERROR_FILE_NOT_FOUND || e == ERROR_PATH_NOT_FOUND) return true;
-        error = "cannot read the file for its backup (error " + std::to_string(e) + ")";
-        return false;
-    }
-    LARGE_INTEGER size{};
+    if (file.missing()) return true;
     std::string data;
-    bool ok = GetFileSizeEx(h, &size) != FALSE;
-    if (ok && size.QuadPart > LONGLONG(kMaxCopy)) {
-        CloseHandle(h);
+    if (!file.read(data, error)) return false;
+    if (data.size() > kMaxCopy) {
         error = "the file is larger than 4 MB, too large to back up for a rollback";
         return false;
     }
-    if (ok) {
-        data.resize(size_t(size.QuadPart));
-        DWORD got = 0;
-        ok = data.empty() || (ReadFile(h, data.data(), DWORD(data.size()), &got, nullptr) && got == data.size());
-    }
-    CloseHandle(h);
-    if (!ok || !rec.setBinary(id + ".copy", data)) {
+    if (!rec.setBinary(id + ".copy", data)) {
         error = "cannot back up the file (error " + std::to_string(GetLastError()) + ")";
         return false;
     }
@@ -618,17 +606,12 @@ bool backup(Records& rec, const std::string& id, const std::wstring& file, std::
 }
 
 /// Writes "<id>.copy" back into `file` (which must still exist) and forgets the copy.
-void restoreBackup(MSIHANDLE install, Records& rec, const std::string& id, const std::wstring& file) {
-    std::string data;
+void restoreBackup(MSIHANDLE install, Records& rec, const std::string& id, ConfigFile& file, const std::string& name) {
+    std::string data, error;
     if (!rec.getBinary(id + ".copy", data)) return;
     rec.remove(id + ".copy");
-    HANDLE h = CreateFileW(file.c_str(), GENERIC_WRITE, 0, nullptr, TRUNCATE_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
-    DWORD written = 0;
-    bool ok = h != INVALID_HANDLE_VALUE && (data.empty() || (WriteFile(h, data.data(), DWORD(data.size()), &written, nullptr) && written == data.size()));
-    DWORD error = GetLastError();
-    if (h != INVALID_HANDLE_VALUE) CloseHandle(h);
-    if (ok) log(install, "restored " + narrow(file));
-    else log(install, "could not restore " + narrow(file) + " from its backup (error " + std::to_string(error) + ")");
+    if (file.write(data, error)) log(install, "restored " + name);
+    else log(install, "could not restore " + name + " from its backup: " + error);
 }
 
 ConfigEdit configEdit(const Entry& e, const std::string& file) {
@@ -658,32 +641,29 @@ ConfigEdit configEdit(const Entry& e, const std::string& file) {
 bool configEditAction(MSIHANDLE install, const Entry& e, const std::string& op, bool rollback, bool rollbackEnabled,
                       const std::string& upgradeCode, std::string& error) {
     std::string file = e.get("file");
-    std::wstring path = widen(file);
     // As LocalSystem only files that a user cannot redirect: the folders and the file belong to the
-    // administrators, and no link leads elsewhere (checkFileForSystem).
-    if (runningAsSystem()) {
-        std::wstring full;
-        if (!checkFileForSystem(path, full, error)) {
-            error = "the file " + file + " " + error + "; per-machine installations only edit files that only administrators can change";
-            return false;
-        }
-        path = full;
+    // administrators, and no link leads elsewhere. The file stays open until the end of this
+    // function, and everything below goes through it: its path could lead elsewhere by then.
+    ConfigFile target;
+    if (!target.open(widen(file), runningAsSystem(), error)) {
+        error = "the file " + file + " " + error + "; per-machine installations only edit files that only administrators can change";
+        return false;
     }
     auto edit = configEdit(e, file);
     Records rec(upgradeCode);
     std::string original = rec.get(e.id), state = rec.get(e.id + ".state");
     if (op == "install" && !rollback) {
-        if (GetFileAttributesW(path.c_str()) == INVALID_FILE_ATTRIBUTES) {
+        if (target.missing()) {
             error = "the file " + file + " does not exist";
             return false;
         }
-        if (rollbackEnabled && !backup(rec, e.id, path, error)) {
+        if (rollbackEnabled && !backup(rec, e.id, target, error)) {
             error = file + ": " + error;
             return false;
         }
         ConfigOriginal o;
         // Keep the first original (a repair or an upgrade edits the file again).
-        if (!applyConfigEdit(path, edit, original.empty() ? &o : nullptr, error)) {
+        if (!applyConfigEdit(target, edit, original.empty() ? &o : nullptr, error)) {
             error = file + ": " + error;
             return false;
         }
@@ -695,7 +675,7 @@ bool configEditAction(MSIHANDLE install, const Entry& e, const std::string& op, 
         return true;
     }
     if (op == "install" && rollback) {
-        restoreBackup(install, rec, e.id, path);
+        restoreBackup(install, rec, e.id, target, file);
         if (state == "pending") {
             rec.remove(e.id);
             rec.remove(e.id + ".state");
@@ -706,8 +686,8 @@ bool configEditAction(MSIHANDLE install, const Entry& e, const std::string& op, 
         ConfigOriginal o;
         if (original.empty() || !ConfigOriginal::fromJson(original, o)) return true;  // never applied
         std::string why;
-        if (rollbackEnabled && !backup(rec, e.id, path, why)) log(install, "no backup of " + file + " for a rollback: " + why);
-        if (!restoreConfigEdit(path, edit, o, why))
+        if (rollbackEnabled && !backup(rec, e.id, target, why)) log(install, "no backup of " + file + " for a rollback: " + why);
+        if (!restoreConfigEdit(target, edit, o, why))
             log(install, "could not undo the edit of " + file + ": " + why);  // an uninstall goes on
         else
             log(install, "undid the edit of " + file + " (" + edit.path + ")");
@@ -720,7 +700,7 @@ bool configEditAction(MSIHANDLE install, const Entry& e, const std::string& op, 
         return true;
     }
     // remove, rollback
-    restoreBackup(install, rec, e.id, path);
+    restoreBackup(install, rec, e.id, target, file);
     if (state == "removing") rec.set(e.id + ".state", "done");
     return true;
 }

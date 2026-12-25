@@ -32,12 +32,39 @@ struct ConfigOriginal {
     static bool fromJson(const std::string& json, ConfigOriginal& out);
 };
 
+/// A configuration file that stays open from its check to the end of the edit. Its backup, the edit and a restore all go
+/// through the one handle, and nobody else can write, rename or delete the file meanwhile: what was checked is what is
+/// edited, whatever happens to the folders and names on its path.
+class ConfigFile {
+public:
+    ConfigFile() = default;
+    ConfigFile(const ConfigFile&) = delete;
+    ConfigFile& operator=(const ConfigFile&) = delete;
+    ~ConfigFile();
+
+    /// Opens `file`; `asSystem` for an edit that runs as LocalSystem: checkFileForSystem first, then the same checks on
+    /// the open file. False when they refuse it. A file that is missing or cannot be opened is no refusal: missing()
+    /// tells the first, and read() and write() fail with the reason.
+    bool open(const std::wstring& file, bool asSystem, std::string& error);
+
+    bool missing() const;
+    bool read(std::string& out, std::string& error) const;
+    bool write(const std::string& text, std::string& error);
+
+private:
+    void* handle_ = nullptr;
+    bool writable_ = false;
+    unsigned long openError_ = 0;  // why there is no handle, or no right to write
+};
+
 /// Applies `e` to `file`. When `original` is given it receives what was there before.
 /// Removing something that is not there succeeds and changes nothing.
+bool applyConfigEdit(ConfigFile& file, const ConfigEdit& e, ConfigOriginal* original, std::string& error);
 bool applyConfigEdit(const std::wstring& file, const ConfigEdit& e, ConfigOriginal* original, std::string& error);
 
 /// Puts back what `applyConfigEdit` changed: the old value, the removed node, or removes the nodes
 /// the edit created. A missing file or node is not an error (it may have been removed meanwhile).
+bool restoreConfigEdit(ConfigFile& file, const ConfigEdit& e, const ConfigOriginal& original, std::string& error);
 bool restoreConfigEdit(const std::wstring& file, const ConfigEdit& e, const ConfigOriginal& original, std::string& error);
 
 /// For an edit that runs as LocalSystem (a per-machine installation): `file` must be a file on a
@@ -45,6 +72,11 @@ bool restoreConfigEdit(const std::wstring& file, const ConfigEdit& e, const Conf
 /// SYSTEM, Administrators or TrustedInstaller as the owners of it and of every folder above it.
 /// Otherwise a user could point the edit, or the restore of its backup, at a file of their choice.
 /// A missing file passes (its folders are checked). `full` receives the full path to use.
+/// The path can change after this: ConfigFile::open repeats the checks on the open file (checkOpenFile).
 bool checkFileForSystem(const std::wstring& file, std::wstring& full, std::string& error);
+
+/// The checks of checkFileForSystem on an open file (a HANDLE): it is the file at `full`, and not one that a link put on
+/// the path meanwhile leads to, it has no other name, and it belongs to the administrators.
+bool checkOpenFile(void* handle, const std::wstring& full, std::string& error);
 
 } // namespace kompou::cahost

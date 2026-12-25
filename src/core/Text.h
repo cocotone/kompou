@@ -67,6 +67,25 @@ inline std::string replaceAll(std::string s, std::string_view from, std::string_
     return s;
 }
 
+/// `s` as the text of a `//` comment: what ends a line in JavaScript (LF, CR, U+2028, U+2029), and any other control
+/// character, becomes a space. A string of a package or a practice in a comment must
+/// not go on as code.
+inline std::string commentText(std::string_view s) {
+    std::string o;
+    for (size_t i = 0; i < s.size(); ++i) {
+        auto c = static_cast<unsigned char>(s[i]);
+        if (c < 0x20 || c == 0x7F) {
+            o += ' ';
+        } else if (auto three = s.substr(i, 3); three == "\xE2\x80\xA8" || three == "\xE2\x80\xA9") {  // U+2028, U+2029
+            o += ' ';
+            i += 2;
+        } else {
+            o += s[i];
+        }
+    }
+    return o;
+}
+
 #if defined(_WIN32)
 constexpr bool kWindows = true;
 #else

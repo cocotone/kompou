@@ -17,6 +17,7 @@
 #include "cli/Commands.h"
 
 #include "core/Diagnostics.h"
+#include "core/Paths.h"
 #include "pipeline/BuildPipeline.h"
 #include "sign/Config.h"
 #include "sign/Detect.h"
@@ -106,7 +107,8 @@ int cmdSign(const ParsedArgs& a) {
         }
         sign::SignerOptions so;
         so.log = logLine;
-        so.workDir = fs::temp_directory_path().u8string();
+        PrivateFolder work("sign");
+        so.workDir = work.path.u8string();
 
         if (stage == "payload") {
             sign::Stage st;
