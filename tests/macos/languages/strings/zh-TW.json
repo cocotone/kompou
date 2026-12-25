@@ -1,0 +1,13 @@
+{
+  "culture": "zh-TW",
+  "strings": {
+    "Name": "色彩",
+    "Main": "主程式",
+    "MainText": "產品的色彩",
+    "Group": "群組",
+    "Newer": "已安裝較新的 [ProductName]。\n請先移除。",
+    "Readme": "pages/readme-zh-TW.html",
+    "License": "pages/license-zh-TW.txt",
+    "Dark": "../../../docs/images/logo/png/kompou-icon.png"
+  }
+}

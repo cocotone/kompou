@@ -24,6 +24,7 @@
 
 #include <map>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace kompou::ir {
@@ -87,5 +88,8 @@ void applyCulture(Package& pkg, const Culture& c, const StringFile& sf, const st
 /// (English for other languages), merged with `existing` (kept as they are). `added` counts the
 /// texts that were not in `existing`.
 std::string stringFileTemplate(const std::string& culture, const std::string& existing, int& added, Diagnostics& d);
+
+/// A strings file for `culture` with these texts for loc(), id and text, in this order.
+std::string stringFileOf(const std::string& culture, const std::vector<std::pair<std::string, std::string>>& strings);
 
 } // namespace kompou::ir

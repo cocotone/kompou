@@ -408,8 +408,7 @@ lists the differences that remain and why.
 ### A .pkg or a .dmg
 
 `kompou import` reads the `.pkg` and `.dmg` files that `kompou build --target pkg|dmg` writes, and gives a
-definition that builds them again with the same bytes, except for [what it leaves out and lists](macos.md#what-the-import-does-not-keep),
-such as the other languages of a package with several. The file kind is found from its content, not its
+definition that builds them again with the same bytes. The file kind is found from its content, not its
 name. What comes back and what does not is in [macos.md](macos.md#importing-a-pkg-or-a-dmg).
 
 | Option | Meaning |

@@ -434,4 +434,11 @@ std::string stringFileTemplate(const std::string& cultureName, const std::string
     return out + "}\n";
 }
 
+std::string stringFileOf(const std::string& culture, const std::vector<std::pair<std::string, std::string>>& strings) {
+    std::string out = "{\n  \"culture\": " + jsonText(culture) + ",\n  \"strings\": {";
+    for (size_t i = 0; i < strings.size(); ++i)
+        out += (i ? ",\n    " : "\n    ") + jsonText(strings[i].first) + ": " + jsonText(strings[i].second);
+    return out + "\n  }\n}\n";
+}
+
 }  // namespace kompou::ir

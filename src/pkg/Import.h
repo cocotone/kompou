@@ -11,8 +11,8 @@
 // time of the original (SOURCE_DATE_EPOCH, ImportReport::time), the definition gives the same bytes; the ctest
 // import.pkg-* and import.dmg-* check that.
 //
-// Of a package with several languages (macos.pkg.cultures) only the texts in the first one come back; the notes list what is
-// left out: the texts in the others, and the pages that differ. So do they for a page that is an .rtfd folder.
+// The texts of a package with several languages go into strings/<culture>.json (loc()), and the pages that differ into
+// macos/<language>/. A .pkg has the languages without a region: the cultures are the usual ones (pkg::culturesOf).
 //
 // Packages of other tools (pkgbuild, productbuild, ...) are refused for now (KOMPOU8005).
 #pragma once

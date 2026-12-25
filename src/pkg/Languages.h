@@ -31,6 +31,11 @@ void localize(Product& p, const ir::Package& pkg, const std::vector<ir::LocUse>&
 /// `taken` has that already, the culture itself ("en-GB" after "en").
 std::string languageName(const std::string& culture, const std::vector<Language>& taken);
 
+/// The other way: a culture for each .lproj of a package, in their order, that languageName gives these names. A name has no
+/// region ("en"), so it is the usual one ("en-US"), or another when the package has that one too. Throws std::runtime_error
+/// for a name that no culture gives.
+std::vector<std::string> culturesOf(const std::vector<std::string>& names);
+
 /// The text of a Localizable.strings.
 std::string stringsFile(const Language& language);
 

@@ -48,6 +48,28 @@ std::string languageName(const std::string& culture, const std::vector<Language>
     return used ? culture : name;
 }
 
+std::vector<std::string> culturesOf(const std::vector<std::string>& names) {
+    // Where the first sublanguage of Windows is not the usual region.
+    static const std::map<std::string, std::string> kUsual = {{"es", "es-ES"}, {"sr-Cyrl", "sr-Cyrl-RS"}, {"sr-Latn", "sr-Latn-RS"}};
+    std::vector<Language> taken;
+    std::vector<std::string> out;
+    for (auto& name : names) {
+        ir::Culture c;
+        auto fits = [&] {
+            const bool other = c.name != name && std::find(names.begin(), names.end(), c.name) != names.end();
+            return !other && c.name.find('_') == std::string::npos && languageName(c.name, taken) == name;  // not es-ES_tradnl
+        };
+        bool found = ir::cultureFromName(name, c) && fits();
+        if (auto it = kUsual.find(name); !found && it != kUsual.end()) found = ir::cultureFromName(it->second, c) && fits();
+        for (int sub = 1; sub < 0x40 && !found; ++sub)
+            for (int primary = 1; primary < 0x100 && !found; ++primary) found = ir::cultureFromLcid(sub << 10 | primary, c) && fits();
+        if (!found) throw std::runtime_error("no culture is known for the language " + name);
+        taken.push_back({name, c.name, {}});
+        out.push_back(c.name);
+    }
+    return out;
+}
+
 std::string stringsFile(const Language& language) {
     auto quoted = [](const std::string& s) {
         std::string out = "\"";

@@ -1664,6 +1664,21 @@ TEST(mac_languages) {
     CHECK(pkg::readStringsFile(pkg::stringsFile({"en", "en-US", texts})) == texts);
     CHECK(pkg::readStringsFile("").empty());
 
+    // The cultures of the .lproj of a package: the usual regions, another one when the package has the usual one too.
+    using Names = std::vector<std::string>;
+    CHECK((pkg::culturesOf({"en", "ja", "de", "fr", "es", "zh-Hans", "zh-Hant", "sr-Latn"}) ==
+           Names{"en-US", "ja-JP", "de-DE", "fr-FR", "es-ES", "zh-CN", "zh-TW", "sr-Latn-RS"}));
+    CHECK((pkg::culturesOf({"en", "de", "en-GB"}) == Names{"en-US", "de-DE", "en-GB"}));
+    CHECK((pkg::culturesOf({"en", "en-US"}) == Names{"en-GB", "en-US"}));
+    CHECK(pkg::culturesOf({}).empty());
+    ir::StringFile file;
+    Diagnostics df0;
+    auto folder = scratch("strings-file");
+    writeBytes(folder / "ja-JP.json", ir::stringFileOf("ja-JP", {{"A", "一\n\"二\" \\"}, {"B", ""}}));
+    ir::Culture ja_;
+    CHECK(ir::cultureFromName("ja-JP", ja_) && ir::loadStringFile(folder.u8string(), ja_, file, df0));
+    CHECK((file.strings == std::map<std::string, std::string>{{"A", "一\n\"二\" \\"}, {"B", ""}}));
+
     std::vector<ir::Culture> cultures;
     Diagnostics dc;
     CHECK(ir::packageCultures(R"({ "macos": { "pkg": { "cultures": ["en-US", "hi-IN"] } } })", cultures, dc));
@@ -2960,6 +2975,7 @@ TEST(dmg_reader) {
 }
 
 TEST(pkg_read_strings_file_refusals) {
+    for (auto* bad : {"xx", "en-US", "../en"}) CHECK(throws([&] { pkg::culturesOf({bad}); }));
     for (auto* bad : {"\"a\"", "\"a\" = \"b", "\"a\" = \"b\"", "/* a comment */"}) CHECK(throws([&] { pkg::readStringsFile(bad); }));
 }
 
