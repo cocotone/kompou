@@ -38,6 +38,7 @@ Another image works too when it has SSH turned on and a user with `sudo` (`--ima
 $ kompou build examples/desktop-app/installer.ts --target pkg -o out/app.pkg
 $ extras/tart-e2e/tart-e2e.sh out/app.pkg
 $ extras/tart-e2e/tart-e2e.sh --previous app-1.0.pkg out/app.pkg      # as an upgrade from 1.0
+$ extras/tart-e2e/tart-e2e.sh --hand out/app.pkg                      # by hand, with the mouse
 ```
 
 | Option | Meaning |
@@ -45,6 +46,7 @@ $ extras/tart-e2e/tart-e2e.sh --previous app-1.0.pkg out/app.pkg      # as an up
 | `<package.pkg \| image.dmg>` | the package, or a disk image with one package and its uninstaller |
 | `--previous <file>` | a `.pkg` or `.dmg` of an earlier version: installed first, and the package over it ([Upgrades](#upgrades)) |
 | `--home` | install into the home folder instead of for the whole computer, for a package that can do both (`product.scope` `"perUserOrMachine"`) |
+| `--hand` | install and uninstall by hand, in the window of the VM ([By hand](#by-hand)). Not together with `--home` |
 | `--uninstaller <pkg>` | the package that uninstalls it. Default: `Uninstall <name>.pkg` next to the `.pkg` or in the `.dmg`, as `kompou build` writes it. Without one, the test ends after the check of the installation |
 | `--image <name>` | the VM image, also `KOMPOU_TART_IMAGE` |
 | `--out <folder>` | where the results go. Default: a new folder in `~/Library/Logs/kompou-e2e` |
@@ -92,6 +94,34 @@ warn about it.
 Both versions must install for the computer, or both for one user. A package with `"perUserOrMachine"` has two
 installations that are upgraded on their own: test it twice, with and without `--home`.
 
+### By hand
+
+With `--hand`, the test puts the package and its uninstaller into the folder Downloads of the VM, as after a download, and
+shows the folder in the window of the VM. The rest is yours, with the mouse:
+
+1. Double-click the package, or the `.dmg` and the package in it, go through Installer and close it. The test then checks what is
+   installed.
+2. Try the program, for as long as you like.
+3. Double-click the uninstaller, go through it and close it. The test checks what is left and deletes the VM.
+
+```
+      When Installer asks: user admin, password admin
+      read the package ............. ok (no signature)
+      install ...................... in the VM, open app.pkg in Downloads and install it
+                                     ok (16 s)
+      check ........................ ok (2 files, 1 receipts)
+      uninstall .................... in the VM, open Uninstall app.pkg in Downloads
+                                     ok (7 s)
+```
+
+- With `--previous`, Downloads has the earlier version first, and the package in its place once that is installed.
+- The test goes on when Installer has shown its last page and is closed. Closed before that, you can open the package again.
+- Only the features that you select are checked.
+- For a package with `"perUserOrMachine"`, Installer asks where to install. Choose the same place each time: the test
+  follows the first choice, and an upgrade in the other place fails the check.
+- The files do not have the mark of a download (`com.apple.quarantine`), so Gatekeeper does not check them.
+- The user must be logged in at the screen of the VM, as in the default image.
+
 ### Folders and files of macOS
 
 Kompou's uninstaller keeps the folders of macOS itself, even empty ones ([macos.md](../../docs/macos.md#uninstalling)).
@@ -101,7 +131,7 @@ On a fresh Mac some of them do not exist before the installation, so a package f
 
 ### Not checked
 
-Choices other than the default ones, the pages of the installer, whether a job of launchd runs after
+Choices other than the default ones and the pages of the installer (go through them yourself with `--hand`), whether a job of launchd runs after
 the installation, and Gatekeeper. The signature of the package is shown, but a package without one passes: macOS refuses to open such a
 package when it was downloaded ([signing.md](../../docs/signing.md)).
 
@@ -114,10 +144,10 @@ The VM has network access, and the package runs its scripts as root in it.
 | `installed.txt` | the receipts, and the mode, the owner and the path of every installed file |
 | `problems.txt`, `remaining.txt` | what failed in the check, and what was still there after the uninstallation. Only when there is something |
 | `leftovers.txt` | all the leftovers. Only when there are any |
-| `install.txt`, `install-previous.txt`, `uninstall.txt` | what `installer` printed |
+| `install.txt`, `install-previous.txt`, `uninstall.txt` | what `installer` printed. Not with `--hand` |
 | `install.log` | `/var/log/install.log` of the VM, with the output of the package's scripts |
 
 ## How it works
 
 `tart-e2e.sh` clones the image, starts the clone without a window, copies the package and [guest/](guest/) into it over SSH, runs
-`guest/guest.sh` there, copies the results back, and deletes the clone. The image itself stays as it is.
+`guest/guest.sh` there (with `--hand`, the clone has a window), copies the results back, and deletes the clone. The image itself stays as it is.
