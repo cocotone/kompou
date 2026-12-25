@@ -2,10 +2,12 @@
 // macOS and Linux packages embed, from the artifact "cahost" of cahosts.yml (called by test.yml and the release workflows),
 // instead of building them on a Windows PC.
 //
-// The artifacts are tried from the newest; the first whose three DLLs are of this repository's version (their
-// VERSIONINFO, from project(VERSION) of the commit they were built from) is taken. Each DLL is also checked to be a PE
-// file of its own CPU. Artifact downloads need a token, even for a public repository: GH_TOKEN or GITHUB_TOKEN (a
-// fine-grained token with "Actions: read" is enough), or else the token of the GitHub CLI (gh auth token).
+// Only the artifacts of runs on the repository's own branches count: a pull request from a fork runs the fork's code, and
+// its artifacts are listed with the others. They are tried from the newest; the first whose three DLLs are of this
+// repository's version (their VERSIONINFO, from project(VERSION) of the commit they were built from) is taken. Each DLL
+// is also checked to be a PE file of its own CPU. Artifact downloads need a token, even for a public repository: GH_TOKEN
+// or GITHUB_TOKEN (a fine-grained token with "Actions: read" is enough), or else the token of the GitHub CLI (gh auth
+// token).
 // No npm dependencies: the zip is read here, with node:zlib.
 import { spawnSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -29,11 +31,9 @@ export async function fetchCahosts({ repo, version, dir, shownDir }) {
 
   const listUrl = `${API}/repos/${slug}/actions/artifacts?name=cahost&per_page=100`;
   const list = await request(listUrl, headers, "the list of artifacts");
-  const artifacts = (await list.json()).artifacts
-    .filter((a) => !a.expired)
-    .sort((a, b) => b.created_at.localeCompare(a.created_at));
+  const artifacts = ownArtifacts((await list.json()).artifacts);
   if (artifacts.length === 0) {
-    fail(`${slug} has no artifact "cahost" that has not expired: run test.yml or a release workflow ` +
+    fail(`${slug} has no artifact "cahost" of its own branches that has not expired: run test.yml or a release workflow ` +
       `(Actions tab), or build the CA hosts on a Windows PC (docs/build.md#build-environments)`);
   }
 
@@ -57,6 +57,15 @@ export async function fetchCahosts({ repo, version, dir, shownDir }) {
   }
   fail(`no artifact "cahost" of version ${version} among the ${seen.length} newest:\n  ${seen.join("\n  ")}\n` +
     `run test.yml on a commit of version ${version}, or build the CA hosts on a Windows PC`);
+}
+
+// The artifacts that have not expired, of runs whose commit is in the repository itself (not in a fork), newest first. An
+// artifact that does not say where its commit is from is left out.
+export function ownArtifacts(artifacts) {
+  return artifacts
+    .filter((a) => !a.expired && a.workflow_run?.repository_id != null &&
+      a.workflow_run.head_repository_id === a.workflow_run.repository_id)
+    .sort((a, b) => b.created_at.localeCompare(a.created_at));
 }
 
 // owner/name of the GitHub repository of the remote "origin".

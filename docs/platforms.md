@@ -27,8 +27,8 @@ Every platform also builds the macOS installer package and disk image of a defin
 | `kompou-<version>-linux-arm64-gui.tar.gz` | Linux on Arm64, as above | as above |
 | `kompou_<version>_amd64.deb` | Ubuntu 22.04, Debian 12 or later, on x64 | the `-gui` package's programs, installed with `apt` |
 | `kompou_<version>_arm64.deb` | Ubuntu 22.04, Debian 12 or later, on Arm64 | as above |
-| `kompou-<version>-1.x86_64.rpm` (after 1.3.4) | the supported Fedora releases (44 and 45), on x64 | the `-gui` package's programs, installed with `dnf` |
-| `kompou-<version>-1.aarch64.rpm` (after 1.3.4) | the supported Fedora releases (44 and 45), on Arm64 | as above |
+| `kompou-<version>-1.x86_64.rpm` (from 1.4.0) | the supported Fedora releases (44 and 45), on x64 | the `-gui` package's programs, installed with `dnf` |
+| `kompou-<version>-1.aarch64.rpm` (from 1.4.0) | the supported Fedora releases (44 and 45), on Arm64 | as above |
 
 Each package also has `msi.d.ts`, `README.md`, `LICENSE`, `docs/`, `examples/`, `licenses/` and `sbom.spdx.json`,
 as the Windows zips do, and `SHA256SUMS-macos.txt` / `SHA256SUMS-linux.txt` of the release list their SHA-256. The Windows-only parts

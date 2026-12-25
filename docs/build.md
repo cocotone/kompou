@@ -171,7 +171,8 @@ cross test then embeds the same hosts. A release with the tests `smoke` (the def
 the release workflows) needs a passed run of test.yml at the level `full` on its commit; the macOS release needs
 it with the macOS jobs ([releasing.md](releasing.md#the-workflows)). At both levels the Windows job also checks
 that the release workflows read the version of `CMakeLists.txt` as CMake does
-([tests/workflow/cmake-version-test.sh](../tests/workflow/cmake-version-test.sh), against `build\x64`).
+([tests/workflow/cmake-version-test.sh](../tests/workflow/cmake-version-test.sh), against `build\x64`), and that
+`--fetch-cahosts` takes no artifact of a fork ([tests/workflow/cahosts-test.mjs](../tests/workflow/cahosts-test.mjs)).
 
 ### The cross test
 
@@ -498,8 +499,9 @@ The Windows block, for example:
   `"rpm": false` or `"deb": false` leaves one out. `rpmPackager` and `debMaintainer` are the contact in each.
 - macOS and Linux need the three custom action hosts of a Windows build (`cahostDir`, or `--cahost-dir`). Without a
   Windows PC, `--fetch-cahosts` downloads them from the artifact `cahost` of the last run of test.yml or a
-  release workflow whose hosts are of this version, into `cahostDir` (default `.secrets/cahost/`), and stops. It
-  needs a token: `GH_TOKEN` (a fine-grained token with "Actions: read" is enough), or the GitHub CLI signed in.
+  release workflow, on a branch of the repository itself, whose hosts are of this version, into `cahostDir`
+  (default `.secrets/cahost/`), and stops. It needs a token: `GH_TOKEN` (a fine-grained token with
+  "Actions: read" is enough), or the GitHub CLI signed in.
 
 ```console
 > scripts\workflow-windows.bat --doctor             checks the tools, the certificate and its password, and stops

@@ -54,8 +54,10 @@ The release workflows:
   Either way the commit's `CMakeLists.txt` must say `project(kompou VERSION <version>)`. Commits from
   before these workflows (without `scripts/workflow-*`, `.github/actions/wait-artifact` or
   `tests/smoke/arm64-zip.ps1`, or whose `tools/package-release.ps1` still writes `SHA256SUMS.txt`, or
-  whose `wait-artifact` still downloads the artifact itself, or whose `package.mjs` has no `--rpm`: 1.3.4
-  and earlier) cannot be released with them, nor built again without `publish`.
+  whose `wait-artifact` still downloads the artifact itself) cannot be released with them, nor built again
+  without `publish`. A version before 1.4.0 whose `package.mjs` has no `--rpm` is released without `.rpm`
+  packages: `linux-rpm` is skipped, and the other jobs leave the `.rpm` out. From 1.4.0 on, a commit without it
+  stops the run.
 - **The tests.** The input `tests` is `smoke` by default: the builds run no ctest, and the run
   requires a successful run of test.yml at the level `full` on the same commit. release-macos.yml
   requires **Test (full)** with the macOS jobs; release-windows.yml and release-linux.yml also accept
@@ -195,6 +197,17 @@ moving a tag to other code does not change what the workflows run.
 
   The message `Cannot follow … workspace-local actions` is expected: it names the actions of
   `.github/actions`.
+- **The Alpine image.** The static Linux programs are built in the Docker image `alpine`, which
+  release-linux.yml, test.yml and macos-pkg.yml name by its digest (`alpine:3.22@sha256:…`), so that the
+  tests and the release use the same image. Dependabot does not read it there. To take a newer one, put the
+  first `Digest:` that this prints (the one of all CPUs) into the three files, and run **Test (full)**:
+
+  ```console
+  $ docker buildx imagetools inspect alpine:3.22
+  ```
+
+  The packages that `build-static.sh` installs in it come from Alpine's repository at the time of the run. The
+  other images (Ubuntu, Debian, Fedora) only install and run the packages, and are used by their tags.
 - **Local actions.** The actions of `.github/actions` must not use other actions: the lockfile cannot
   cover those, and the job would fail at that step. The job uses them itself, as it does
   `actions/download-artifact` after `wait-artifact`.
@@ -497,12 +510,13 @@ $ xcrun stapler validate kompou-gui.app
 $ gpg --verify SHA256SUMS-linux.txt.asc SHA256SUMS-linux.txt
 $ sha256sum --check --ignore-missing SHA256SUMS-linux.txt
 $ rpm --checksig kompou-<version>-1.x86_64.rpm        # "digests signatures OK", after: sudo rpm --import kompou.asc
-$ gh attestation verify <file> --repo cocotone/kompou --signer-workflow cocotone/kompou/.github/workflows/release-<os>.yml
+$ gh attestation verify <file> --repo cocotone/kompou --signer-workflow cocotone/kompou/.github/workflows/release-<os>.yml --source-ref refs/heads/main
 ```
 
 The last one works for every file of the releases after 1.3.2, the checksum files included. `<os>` is
 the OS of the file, also when release.yml made the release: the workflow that signs is the one it
-calls. The attestation names the commit of main that the run started on. That is not the commit that was
+calls. `--source-ref` requires that the workflow file was main's: without it, a run of a changed copy on another
+branch passes too. The attestation names the commit of main that the run started on. That is not the commit that was
 built when the run built a tag's or a draft's commit after main had moved; `prepare` shows that one in its log.
 
 Each workflow checks its own packages the same way before it uploads them (the `verify` step of the
