@@ -75,8 +75,9 @@
     return [];
   }
 
-  /// The project for completion.js, or null when no file of the project is shown.
+  /// The project for completion.js, or null when no file of the project is shown or completion is turned off.
   function completionProject() {
+    if (!completion.enabled()) return null;
     if (!E.entry || !/\.([mc]?[jt]s|json)$/i.test(E.current || "") || !E.current.startsWith(E.root + "\\")) return null;
     const slashes = rel => rel.replace(/\\/g, "/");
     return {
@@ -90,6 +91,12 @@
       },
       list: folder => host.call("listFolder", E.entry, folder),
     };
+  }
+
+  /// Loads what the first completion in the file shown needs.
+  function prepareCompletion() {
+    const project = completionProject();
+    if (project) completion.prepare(project);
   }
 
   const whitespaceShown = () => settings.get("showWhitespace", true);
@@ -356,8 +363,7 @@
     renderSources();
     updateDirty();
     cursorStatus();
-    const project = completionProject();
-    if (project) completion.prepare(project);
+    prepareCompletion();
   }
 
   function updateDirty() {
@@ -639,6 +645,7 @@
         view.focus();
       };
       darkQuery.addEventListener("change", applySettings);
+      $("#completion-settings").onclick = () => completion.showSettings(prepareCompletion, () => view.focus());
 
       $("#save-file").onclick = () => save();
       $("#open-in-editor").onclick = () => host.call("openInEditor", E.current, cursorStatus());

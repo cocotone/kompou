@@ -98,7 +98,10 @@ function toast(text, ms = 3500) {
   toastTimer = setTimeout(() => (t.hidden = true), ms);
 }
 
-function showModal(title, html) {
+/// Opens the dialog; `closed()` is called once when the user closes it.
+let modalClosed = null;
+function showModal(title, html, closed = null) {
+  modalClosed = closed;
   $("#modal-title").textContent = title;
   $("#modal-body").innerHTML = html;
   $("#modal").hidden = false;
@@ -106,6 +109,9 @@ function showModal(title, html) {
 function closeModal() {
   $("#modal").hidden = true;
   $("#modal-body").innerHTML = "";
+  const closed = modalClosed;
+  modalClosed = null;
+  closed?.();
 }
 
 // The menus of the top bar (Examples, Help): one is open at a time, under its button; a click elsewhere or Esc closes it.

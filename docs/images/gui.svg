@@ -44,6 +44,8 @@
   <text class="s" x="58" y="273">and two levels below</text>
   <rect x="226" y="122" width="450" height="340" rx="10" fill="#e7f0fa" stroke="#2f6fb3" stroke-width="1.4"/>
   <text class="n" x="240" y="148">Code (CodeMirror 6)</text>
+  <text class="s" x="638" y="147" text-anchor="end">code completion settings</text>
+  <g transform="translate(646 135)" fill="none" stroke="#2f6fb3" stroke-width="1.25" stroke-linejoin="round"><path d="M12.81 6.62L14.67 6.94L14.67 9.06L12.81 9.38L12.37 10.42L13.46 11.97L11.97 13.46L10.42 12.37L9.38 12.81L9.06 14.67L6.94 14.67L6.62 12.81L5.58 12.37L4.03 13.46L2.54 11.97L3.63 10.42L3.19 9.38L1.33 9.06L1.33 6.94L3.19 6.62L3.63 5.58L2.54 4.03L4.03 2.54L5.58 3.63L6.62 3.19L6.94 1.33L9.06 1.33L9.38 3.19L10.42 3.63L11.97 2.54L13.46 4.03L12.37 5.58Z"/><circle cx="8" cy="8" r="2"/></g>
   <text class="s" x="240" y="168">TypeScript, JavaScript, JSON; search and replace,</text>
   <text class="s" x="240" y="183">folding, multiple cursors, Whitespace</text>
   <text class="s" x="240" y="198"></text>

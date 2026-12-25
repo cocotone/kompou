@@ -2,13 +2,14 @@
 // definition being edited. completion.js starts it, with typescript.js before this file, and sends:
 //
 //   { type: "init", types }                                  types/msi.d.ts of this kompou-gui, for "kompou"
-//   { type: "complete", id, project, sources, files, file, pos, trigger, value }
+//   { type: "complete", id, project, sources, files, file, pos, trigger, value, skip }
 //                                                            files: { path: text }, those new or changed since the last
 //                                                            request; the answer's `missing` names imported files whose
 //                                                            text the page has not sent yet;
 //                                                            value: only what the value at pos can be, not other names.
 //                                                            In the path of a file, the answer has `path` (see pathAt)
-//                                                            in place of options: the page lists the folder
+//                                                            in place of options: the page lists the folder;
+//                                                            skip: what the user turned off, of "paths" and "guids"
 //   { type: "details", id, name }                            of an entry of the last completion
 //
 // Paths are relative to the project's folder, with "/". The worker reads nothing itself.
@@ -63,6 +64,7 @@
   let sources = new Set();
   let current = ""; // the file being completed
   let missing = new Set();
+  let skip = new Set(); // of the request being answered
   let version = 0;
   let last = null; // { file, pos } of the last completion, for the details of its entries
 
@@ -128,6 +130,7 @@ declare module "kompou" {
     sources = new Set(m.sources);
     for (const [path, text] of Object.entries(m.files)) setText(PROJECT + path, text);
     missing = new Set();
+    skip = new Set(m.skip);
     const r = /\.json$/i.test(m.file) ? completeJson(m) : completeScript(m);
     return { ...r, missing: [...missing] };
   }
@@ -193,6 +196,7 @@ declare module "kompou" {
   /// The part between two "/" of a file's path that `at` is in: { folder: what is before it, from, to: the part and the
   /// rest of the string, quote, extensions: as in PATHS }. Undefined anywhere else.
   function pathAt(at) {
+    if (skip.has("paths")) return undefined;
     const node = nodeAt(at);
     if (!node || !ts.isStringLiteralLike(node)) return undefined;
     const text = texts.get(current).text;
@@ -211,6 +215,7 @@ declare module "kompou" {
   /// A new GUID as an entry for the string that `at` is in, when a GUID goes there and the string is still empty: one that
   /// has a GUID keeps it (an upgradeCode must never change). Undefined anywhere else.
   function guidAt(at) {
+    if (skip.has("guids")) return undefined;
     const node = nodeAt(at);
     if (!node || !ts.isStringLiteralLike(node) || at <= node.getStart()) return undefined;
     const from = node.getStart() + 1;
@@ -290,6 +295,7 @@ declare module "kompou" {
     for (const t of !type ? [] : type.isUnion() ? type.types : [type]) {
       const name = checker.typeToString(t);
       if (isGuid(t)) {
+        if (skip.has("guids")) continue;
         const label = newGuid();
         r.options.push({ label, displayLabel: `"${label}"`, insert: `"${label}"`, detail: "new GUID", type: "value", value: true, boost: 21 });
       } else if (name === "boolean") values.add("true").add("false");

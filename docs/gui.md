@@ -102,6 +102,10 @@ In the path of a file (`file`, `files`, `source`, `icons`, `binaries`, `script`,
 one level at a time; taking a folder goes into it, and `../` leaves the project. Files of the usual type come first, such
 as `.ico` for an icon. Absolute paths and paths written with `\` are not completed.
 
+The gear button above the code turns completion off, or parts of it: opening the list while you type (when off, only Ctrl+Space
+opens it), opening it after a colon, the files and folders in paths, new GUIDs, and the description next to the list.
+Everything is on at first. A change applies at once, to every definition, and is kept for the next start.
+
 The names come from TypeScript's own language service and the `msi.d.ts` of this
 kompou-gui, so completion needs no Node.js, no `npm install` and no `msi.d.ts` in the project. npm packages and files
 outside the project's folder are not read: names imported from them have no completion. On macOS, where Ctrl+Space

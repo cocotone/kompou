@@ -30,11 +30,11 @@ const check = (name, ok, got) => {
 };
 
 /// Completes `source` at its "|" in `file`; `others` are the project's other files, sent only when asked for.
-function complete(source, { others = {}, trigger, value, project = "a", file = "installer.ts" } = {}) {
+function complete(source, { others = {}, trigger, value, skip, project = "a", file = "installer.ts" } = {}) {
   const pos = source.indexOf("|");
   const text = source.slice(0, pos) + source.slice(pos + 1);
   const ask = (files) =>
-    send({ type: "complete", project, sources: [file, ...Object.keys(others)], file, files, pos, trigger, value });
+    send({ type: "complete", project, sources: [file, ...Object.keys(others)], file, files, pos, trigger, value, skip });
   let r = ask({ [file]: text });
   const asked = r.missing;
   for (let i = 0; i < 5 && r.missing.length; ++i) r = ask(Object.fromEntries(r.missing.map((f) => [f, others[f]])));
@@ -161,6 +161,22 @@ notPath("after the string", definition(`file: "a.txt"|`));
 notPath("a path with \\\\", definition(`file: "payload\\\\|"`));
 check("value: quotes for a path, then an object", (v = values(`file: |`)) === '" " { }', v);
 check("value: quotes in a list of files", (v = values(`files: [|]`)) === '" " { }', v);
+
+// What the user turned off (the gear button of the Code pane), and nothing else with it.
+r = complete(product(`upgradeCode: |`), { value: true, skip: ["guids"] });
+check("GUIDs off: after the colon", r.options.length === 0, r.options);
+r = complete(product(`upgradeCode: "|"`), { trigger: '"', skip: ["guids"] });
+check("GUIDs off: in empty quotes", r.options.length === 0, r.options);
+check("GUIDs off: null is still offered", (v = values(`guid: |`, { skip: ["guids"] })) === "null", v);
+r = complete(`{ "product": { "upgradeCode": | } }`, { file: "installer.json", project: "json", value: true, skip: ["guids"] });
+check("GUIDs off: .json", r.options.length === 0, r.options);
+isPath("with GUIDs off", definition(`file: "|"`), undefined, { skip: ["guids"] });
+r = complete(definition(`file: "|"`), { trigger: '"', skip: ["paths"] });
+check("paths off: nothing in a path", !r.path && r.options.length === 0, r);
+r = complete(definition(`directory: "|"`), { trigger: '"', skip: ["paths", "guids"] });
+check("paths and GUIDs off: directory", r.labels.includes("INSTALLFOLDER"), r.labels.slice(0, 4));
+r = complete(product(`upgradeCode: |`), { value: true });
+check("on again at the next request", r.options.length === 1 && GUID.test(r.options[0].label), r.options);
 
 // Another file of the project: asked for when it is imported, and only then.
 const others = { "shared/folders.ts": `export const folders = { dataFolder: 1, logFolder: 2 };`, "unused.ts": `export const x = 1;` };

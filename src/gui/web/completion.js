@@ -2,6 +2,19 @@
 "use strict";
 
 const completion = (() => {
+  // What the user can turn off (the gear button of the Code pane), all on at first: [name, title, what it does,
+  // the settings it needs]. Read at every request, so a change applies at once.
+  const openKeys = () => (App.info.os === "macOS" ? "Ctrl+Space or Option+I" : "Ctrl+Space");
+  const SETTINGS = [
+    ["enabled", "Code completion", () => "Offers names and values in definitions. When off, the editor offers nothing.", []],
+    ["typing", "Open the list while typing", () => `When off, only ${openKeys()} opens it.`, ["enabled"]],
+    ["values", "Open the list after a colon", () => "Offers what the value of a key can be, before you type any of it.", ["enabled", "typing"]],
+    ["paths", "File paths", () => "Lists the files and folders on disk in the path of a file.", ["enabled"]],
+    ["guids", "New GUIDs", () => "Offers a new GUID for an empty value that takes one, such as upgradeCode.", ["enabled"]],
+    ["details", "Description of the selected entry", () => "Shows its type and comment next to the list.", ["enabled"]],
+  ];
+  const on = name => settings.get("completion." + name, true);
+
   const pending = new Map();
   let nextId = 1;
   let worker = null; // a promise of the Worker, from the first use
@@ -132,23 +145,55 @@ const completion = (() => {
   }
 
   return {
+    /// Whether completion is turned on at all.
+    enabled: () => on("enabled"),
+
+    /// The dialog with the settings; `changed()` is called after each change, `closed()` when it is closed.
+    showSettings(changed, closed) {
+      showModal(
+        "Code completion",
+        `<div class="completion-settings">${SETTINGS.map(
+          ([name, title, text, needs]) =>
+            `<div class="completion-setting${needs.length > 1 ? " nested" : ""}"><label><input type="checkbox" data-setting="${name}" ` +
+            `aria-describedby="completion-${name}">${title}</label><div class="hint" id="completion-${name}">${text()}</div></div>`,
+        ).join("")}</div>`,
+        closed,
+      );
+      const boxes = $$("#modal-body input[data-setting]");
+      const update = () => {
+        for (const [i, [name, , , needs]] of SETTINGS.entries()) {
+          boxes[i].checked = on(name);
+          boxes[i].disabled = !needs.every(on);
+        }
+      };
+      for (const box of boxes)
+        box.onchange = () => {
+          settings.set("completion." + box.dataset.setting, box.checked);
+          update();
+          changed();
+        };
+      update();
+      boxes[0].focus();
+    },
+
     /// Loads the language service and the project ahead of the first completion.
     prepare: project => request(project, 0).then(() => {}, failed),
 
     /// A CodeMirror completion source; `current()` gives the project (see request), or null for a file without completion.
     source: current => async context => {
       const project = current();
-      if (!project) return null;
+      if (!project || !(context.explicit || on("typing"))) return null;
       const before = context.state.sliceDoc(Math.max(0, context.pos - 1), context.pos);
       const word = context.matchBefore(/[\w$]+/);
       // While typing: in a name, and after the characters that start a member, a string or a path.
       const trigger = !context.explicit && /[."'`/]/.test(before) ? before : undefined;
       // And after the colon of a name, for its value: in JSON at once, elsewhere after the space.
-      const value = !context.explicit && !word && !!context.matchBefore(/\.json$/i.test(project.file) ? /"\s*: ?/ : /[\w$"'\]]\s*: /);
+      const value = on("values") && !context.explicit && !word && !!context.matchBefore(/\.json$/i.test(project.file) ? /"\s*: ?/ : /[\w$"'\]]\s*: /);
       // And after the "{ that begins a GUID.
       const brace = !!context.matchBefore(/["'`]\{/);
       if (!context.explicit && !trigger && !value && !brace && (!word || /^\d/.test(word.text))) return null;
-      const r = await request(project, context.pos, { trigger, value }).catch(failed);
+      const skip = ["paths", "guids"].filter(name => !on(name));
+      const r = await request(project, context.pos, { trigger, value, skip }).catch(failed);
       if (r?.path) {
         const files = await filesOf(project, r.path, context.pos);
         return context.aborted ? null : files;
@@ -164,7 +209,7 @@ const completion = (() => {
       };
       return {
         from: r.from,
-        options: r.options.map(o => ({ ...o, info, ...(/^[{["] /.test(o.label) ? { apply: brackets } : (rest > 0 || o.insert || o.detail) && { apply }) })),
+        options: r.options.map(o => ({ ...o, ...(on("details") && { info }), ...(/^[{["] /.test(o.label) ? { apply: brackets } : (rest > 0 || o.insert || o.detail) && { apply }) })),
         validFor: r.string ? /^[^"'`\n]*$/ : /^[\w$]*$/,
       };
     },
