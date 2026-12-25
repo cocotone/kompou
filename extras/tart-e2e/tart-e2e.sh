@@ -14,6 +14,8 @@ usage: tart-e2e.sh [options] <package.pkg | image.dmg>
 
   --previous <file>    a .pkg or .dmg of an earlier version: install it first, and the package over it
   --home               install into the home folder of the user, when the package can (product.scope "perUserOrMachine")
+  --hand               install and uninstall by hand: the files are in Downloads in the window of the VM
+  --quarantine         with --hand: mark the files as downloaded, so that Gatekeeper checks them
   --uninstaller <pkg>  the package that uninstalls it (default: "Uninstall <name>.pkg" next to the .pkg, or in the .dmg)
   --image <name>       the VM image (default: ghcr.io/cirruslabs/macos-tahoe-base:latest)
   --out <folder>       where the results go (default: a new folder in ~/Library/Logs/kompou-e2e)
@@ -48,12 +50,14 @@ image=${KOMPOU_TART_IMAGE:-ghcr.io/cirruslabs/macos-tahoe-base:latest}
 user=${KOMPOU_TART_USER:-admin}
 KOMPOU_TART_PASSWORD=${KOMPOU_TART_PASSWORD:-admin}
 export KOMPOU_TART_PASSWORD
-package="" previous="" uninstaller="" out="" keep="" home="" graphics=--no-graphics
+package="" previous="" uninstaller="" out="" keep="" home="" hand="" quarantine="" graphics=--no-graphics
 while [ $# -gt 0 ]; do
   case $1 in
     --help | -h) usage; exit 0 ;;
     --keep) keep=yes ;;
     --home) home=--home ;;
+    --hand) hand=--hand graphics="" ;;
+    --quarantine) quarantine=--quarantine ;;
     --window) graphics="" ;;
     --previous | --uninstaller | --image | --out)
       [ $# -ge 2 ] || problem "$1 needs a value"
@@ -77,6 +81,8 @@ if [ -z "$package" ]; then
   usage >&2
   exit 2
 fi
+[ -z "$home" ] || [ -z "$hand" ] || problem "--home and --hand do not go together: with --hand, Installer asks where to install"
+[ -z "$quarantine" ] || [ -n "$hand" ] || problem "--quarantine needs --hand: without it, nothing asks Gatekeeper"
 [ -f "$package" ] || problem "$package not found"
 case $package in
   *.pkg)
@@ -131,6 +137,10 @@ mkdir -p "$work/e2e/in"
 cp "$here"/guest/* "$work/e2e/" && cp "$package" "$work/e2e/in/package.$kind" || problem "cannot copy $package"
 [ -z "$uninstaller" ] || cp "$uninstaller" "$work/e2e/in/uninstall.pkg" || problem "cannot copy $uninstaller"
 [ -z "$previous" ] || cp "$previous" "$work/e2e/in/previous.${previous##*.}" || problem "cannot copy $previous"
+# The names of the files, for --hand.
+basename "$package" > "$work/e2e/in/package.name"
+[ -z "$uninstaller" ] || basename "$uninstaller" > "$work/e2e/in/uninstall.name"
+[ -z "$previous" ] || basename "$previous" > "$work/e2e/in/previous.name"
 [ -n "$out" ] || out="$HOME/Library/Logs/kompou-e2e/$(date +%Y%m%d-%H%M%S)"
 mkdir -p "$out" && out=$(cd "$out" && pwd) || problem "cannot write to $out"
 done_step "$(basename "$package")${uninstaller:+, $(basename "$uninstaller")}${previous:+; previous: $(basename "$previous")}"
@@ -164,7 +174,11 @@ COPYFILE_DISABLE=1 tar -C "$work" -cf - e2e | in_vm 'tar -xf -' || problem "cann
 done_step "macOS $(in_vm sw_vers -productVersion < /dev/null), $(seconds)"
 
 echo "[4/5] Testing the package"
-in_vm "bash e2e/guest.sh $home" < /dev/null
+if [ -n "$hand" ]; then
+  if [ "$KOMPOU_TART_PASSWORD" = admin ]; then password=admin; else password="the one of KOMPOU_TART_PASSWORD"; fi
+  echo "      When Installer asks: user $user, password $password"
+fi
+in_vm "bash e2e/guest.sh $home $hand $quarantine" < /dev/null
 status=$?
 in_vm 'cd e2e/results && tar -cf - .' < /dev/null 2> /dev/null | tar -C "$out" -xf - 2> /dev/null || echo "warning: the results could not be copied from the VM" >&2
 

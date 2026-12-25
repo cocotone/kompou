@@ -1,13 +1,21 @@
 #!/bin/bash
 # The part of tart-e2e.sh that runs in the VM: installs e2e/in/package.pkg (or the package of package.dmg), checks it,
 # uninstalls it, and writes what it found to e2e/results. With e2e/in/previous.pkg (or .dmg), installs that one first and the
-# package over it. With --home, installs into the home folder. Runs with the bash 3.2 and the tools of macOS alone.
+# package over it. With --home, installs into the home folder. With --hand, puts the files into the folder Downloads and
+# waits until somebody has installed them with the mouse; with --quarantine too, as files that were downloaded. Runs with the bash 3.2 and the tools of macOS alone.
 # Exit code: 0 passed, 1 a check failed, 2 the package cannot be tested.
 set -u
 cd "$(dirname "$0")" || exit 2
 results=$PWD/results
 mkdir -p "$results"
-failed="" home=${1:-}
+failed="" home="" hand="" quarantine=""
+for option; do
+  case $option in
+    --home) home=yes ;;
+    --hand) hand=yes ;;
+    --quarantine) quarantine=yes ;;
+  esac
+done
 
 step() {
   line="      $1 "
@@ -50,7 +58,7 @@ open_image() {
 attribute() { xmllint --xpath "string($2)" "$1" 2> /dev/null; }
 # read_package <name>: expands in/<name>.pkg to expanded.<name>, and sets where it installs: in the home folder, without root, a
 # package for one user alone (product.scope "perUser"), and with --home one that can do both ("perUserOrMachine"); any
-# other for the computer.
+# other for the computer. With --hand, Installer asks where the one that can do both goes (either=yes).
 read_package() {
   local log can_home=""
   log=$(pkgutil --expand-full "in/$1.pkg" "expanded.$1" 2>&1) || problem "pkgutil cannot expand the package: $log"
@@ -62,7 +70,9 @@ read_package() {
   fi
   local signature
   signature=$(pkgutil --check-signature "in/$1.pkg" | sed -n 's/^ *Status: //p')
-  about="${root:+for one user, }${can_home:+for the computer; --home tests the home folder; }${signature:-signature unknown}"
+  either=$can_home
+  if [ -n "$hand" ]; then can_home=${either:+Installer asks where}; else can_home=${either:+for the computer; --home tests the home folder}; fi
+  about="${root:+for one user, }${can_home:+$can_home; }${signature:-signature unknown}"
 }
 
 previous=""
@@ -89,7 +99,8 @@ read_package package
   || problem "the previous version and the package must both install for the computer, or both for one user"
 echo "ok ($about)"
 
-receipts() { pkgutil --volume "${root:-/}" --pkgs 2> /dev/null | LC_ALL=C sort; }
+receipts_of() { pkgutil --volume "${1:-/}" --pkgs 2> /dev/null | LC_ALL=C sort; }
+receipts() { receipts_of "$root"; }
 # The files and folders in the places where packages install, without what macOS writes there on its own (noise.txt).
 # Of the home folder only what packages use: macOS writes to the rest of ~/Library all the time.
 snapshot() {
@@ -108,7 +119,95 @@ new_entries() {
 grep -Ev '^(#|$)' noise.txt > noise.tmp && mv noise.tmp noise.txt
 
 receipts > receipts.before
+receipts_of "$HOME" > receipts.home
 snapshot > files.before
+
+# Finder shows the folder to the user who is logged in at the screen: the VM may still be logging in.
+if [ -n "$hand" ]; then
+  tries=0
+  until [ "$(stat -f %Su /dev/console)" = "$(id -un)" ] && pgrep -qx Dock; do
+    tries=$((tries + 1))
+    [ "$tries" -lt 60 ] || { echo "error: --hand: $(id -un) is not logged in at the screen of the VM"; exit 2; }
+    sleep 1
+  done
+fi
+# Images for tests have Gatekeeper turned off. Turned on again, it allows the App Store alone; a new Mac also allows known
+# developers. spctl does not change that since macOS 15, so this writes to its rules, all of which are enabled on a new Mac. That
+# works in an image with System Integrity Protection turned off, or whose Gatekeeper is as on a new Mac.
+gatekeeper_is_on() {
+  local status
+  status=$(spctl --status --verbose 2>&1)
+  case $status in *"assessments enabled"*"developer id enabled"*) ;; *) return 1 ;; esac
+}
+if [ -n "$quarantine" ]; then
+  step "turn on Gatekeeper"
+  if ! gatekeeper_is_on; then
+    sudo spctl --global-enable > /dev/null 2>&1
+    sudo sqlite3 /var/db/SystemPolicyConfiguration/SystemPolicy "UPDATE authority SET disabled = 0" 2> /dev/null
+    sudo killall syspolicyd 2> /dev/null
+    sleep 2
+    gatekeeper_is_on || problem "Gatekeeper does not allow known developers as on a new Mac: $(spctl --status --verbose 2>&1 | tr '\n' ' ')"
+  fi
+  echo "ok"
+fi
+# run_installer <name> <file>: installs in/<name>.pkg; what installer prints goes to the file. With --hand, somebody does it with
+# the mouse.
+run_installer() {
+  if [ -z "$hand" ]; then
+    $as_root installer -pkg "in/$1.pkg" -target "$target" > "$2" 2>&1
+  else
+    by_hand "$1"
+  fi
+}
+# put <name>: the file with the name it has on the Mac of the user, into Downloads. With --quarantine, it gets the mark that
+# Safari gives a download.
+put() {
+  local file=in/$1.pkg to
+  to=$HOME/Downloads/$(cat "in/$1.name")
+  [ ! -f "in/$1.dmg" ] || file=in/$1.dmg
+  cp "$file" "$to" || problem "cannot copy to the folder Downloads of the VM"
+  [ -z "$quarantine" ] || xattr -w com.apple.quarantine "0081;$(printf %x "$(date +%s)");Safari;$(uuidgen)" "$to" \
+    || problem "cannot mark $to as a download"
+}
+# by_hand <name>: puts the files into Downloads, shows the folder, and waits until Installer has shown its last page and is
+# closed. Closed before that, it can be opened again. Fails when the last page says that the installation failed.
+by_hand() {
+  local log=/var/log/install.log last="Displaying 'Install [A-Z][a-z]*' UI" pages what
+  pages=$(grep -c "$last" "$log")
+  case $1 in
+    previous) put previous ;;
+    package)
+      [ -z "$previous" ] || rm -f "$HOME/Downloads/$(cat in/previous.name)"
+      put package
+      [ ! -f in/uninstall.name ] || put uninstall
+      ;;
+  esac
+  if [ "$1" != uninstall ]; then
+    what="open $(cat "in/$1.name") in Downloads and install it"
+    open "$HOME/Downloads"
+  elif [ -f in/uninstall.name ]; then what="open $(cat in/uninstall.name) in Downloads"
+  else what="open the uninstaller in $(cat in/package.name)"; fi
+  echo "in the VM, $what"
+  until [ "$(grep -c "$last" "$log")" -gt "$pages" ] && ! pgrep -qx Installer; do sleep 1; done
+  printf '%37s' ""
+  grep "$last" "$log" | tail -n 1 | grep -q Succeeded
+}
+# The place that was chosen in Installer: the home folder when it has a new receipt.
+find_root() {
+  [ -n "$hand" ] && [ -n "$either" ] || return 0
+  cp receipts.before receipts.other
+  if [ -n "$(receipts_of "$HOME" | LC_ALL=C comm -13 receipts.home -)" ]; then
+    root=$HOME other_root=""
+    cp receipts.home receipts.before
+  else
+    other_root=$HOME
+    cp receipts.home receipts.other
+  fi
+}
+# Something was installed in the place that was not chosen the first time: an installation of its own, not an upgrade.
+other_place() {
+  [ -f receipts.other ] && [ -n "$(receipts_of "$other_root" | LC_ALL=C comm -13 receipts.other -)" ]
+}
 
 # installed_version <id>: the version of its receipt, or nothing.
 installed_version() { pkgutil --volume "${root:-/}" --pkg-info "$1" 2> /dev/null | sed -n 's/^version: //p'; }
@@ -182,14 +281,21 @@ only_in() { awk 'FILENAME == ARGV[1] { other[tolower($0)]; next } !(tolower($0) 
 if [ -n "$previous" ]; then
   step "install the previous one"
   start=$SECONDS
-  if ! $as_root installer -pkg in/previous.pkg -target "$target" > "$results/install-previous.txt" 2>&1; then
+  if ! run_installer previous "$results/install-previous.txt"; then
     echo "failed"
     show "$results/install-previous.txt"
     echo "error: the previous version cannot be installed"
     save_log
     exit 2
   fi
+  find_root
   receipts | LC_ALL=C comm -13 receipts.before - > receipts.new
+  if [ ! -s receipts.new ]; then
+    echo "failed"
+    echo "error: the previous version was not installed"
+    save_log
+    exit 2
+  fi
   list_installed previous
   echo "ok ($(count previous.paths) files, $((SECONDS - start)) s)"
   step "install over it"
@@ -197,12 +303,13 @@ else
   step "install"
 fi
 start=$SECONDS
-if ! $as_root installer -pkg in/package.pkg -target "$target" > "$results/install.txt" 2>&1; then
+if ! run_installer package "$results/install.txt"; then
   echo "failed"
   show "$results/install.txt"
   save_log
   exit 1
 fi
+[ -n "$previous" ] || find_root
 receipts | LC_ALL=C comm -13 receipts.before - > receipts.new
 echo "ok ($((SECONDS - start)) s)"
 
@@ -210,6 +317,9 @@ echo "ok ($((SECONDS - start)) s)"
 step "check"
 list_installed package
 [ -s receipts.new ] || echo "no receipt: nothing was installed" >> "$results/problems.txt"
+if other_place; then
+  echo "installed ${other_root:+in the home folder}${root:+for the computer}, the previous version is not there: choose the same place in Installer" >> "$results/problems.txt"
+fi
 if [ -n "$previous" ]; then
   # package.paths has the files of the features that are installed.
   only_in previous.paths package.paths > old.paths
@@ -231,7 +341,7 @@ if [ ! -f in/uninstall.pkg ]; then
   echo "skipped (no uninstaller)"
 else
   start=$SECONDS
-  if ! $as_root installer -pkg in/uninstall.pkg -target "$target" > "$results/uninstall.txt" 2>&1; then
+  if ! run_installer uninstall "$results/uninstall.txt"; then
     failed=yes
     echo "failed"
     show "$results/uninstall.txt"
