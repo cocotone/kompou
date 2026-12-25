@@ -5,7 +5,7 @@
 //
 // KOMPOU_ELEVATED_VERSION (default 1.0.0): 2.0.0 makes the package that the script upgrades to (-Upgrade). The old version
 // is removed in the same transaction (afterInstallInitialize), so a failed upgrade has to bring it back.
-import { defineProduct, env } from "kompou";
+import { defineProduct, env, type ProductVersion } from "kompou";
 
 const folder = "[CommonAppDataFolder]kompou-elevated-test\\";
 
@@ -13,7 +13,7 @@ export default defineProduct({
   product: {
     name: "Kompou elevated test",
     manufacturer: "Kompou tests",
-    version: env("KOMPOU_ELEVATED_VERSION", "1.0.0"),
+    version: env("KOMPOU_ELEVATED_VERSION", "1.0.0") as ProductVersion,
     upgradeCode: "{E1B7C5A3-46D2-4F98-9C0E-73A85D1F2B64}",
     scope: "perMachine",
   },
