@@ -147,6 +147,15 @@ fs::path makeWorkFolder() {
     throw std::runtime_error("cannot make a work folder in " + fs::temp_directory_path().u8string());
 }
 
+#if defined(_WIN32)
+constexpr bool kWindows = true;
+#else
+constexpr bool kWindows = false;
+#endif
+
+/// Thrown after the error is reported: a file of the package would be written outside of the output folder.
+struct Refused {};
+
 /// A text that Installer shows, in each language of the package; one text when it has no languages.
 using Texts = std::vector<std::string>;
 
@@ -238,6 +247,8 @@ public:
             folders();
             if (!payloads()) return false;
             components();
+        } catch (const Refused&) {
+            return false;
         } catch (const std::exception& e) {
             diags.error("KOMPOU8001", opt.packagePath, std::string("cannot read the package: ") + e.what(),
                         "The package is damaged, or it is not one that Kompou built.");
@@ -326,10 +337,41 @@ private:
         for (auto& f : volume.files)
             if (startsWith(f.path, ".background/") && !f.directory && f.path.find('/', 12) == std::string::npos) {
                 backgroundName = f.path.substr(12);
+                if (!isPlainName(backgroundName, kWindows)) {
+                    refuseName(f.path);
+                    return false;
+                }
                 backgroundBytesPath = (work / "background").u8string();
                 dmg::extractFile(raw, volume, f, backgroundBytesPath);
             }
         return true;
+    }
+
+    void refuseName(const std::string& path) {
+        diags.error("KOMPOU8004", opt.packagePath,
+                    "cannot write " + path + ": " + (kWindows ? "Windows does not allow this name" : "this is not the name of a file"),
+                    kWindows ? "Import the package on macOS or Linux." : "The package is damaged, or it is not one that Kompou built.");
+    }
+
+    /// Refuses a path of a Payload, below `root`, that would be written elsewhere: through its name, or through a symbolic link
+    /// that the Payload, or an earlier import, made. It looks at the disk, which knows the names that are equal there.
+    void checkWritable(const fs::path& root, const std::string& path) {
+        const auto parts = split(path, '/');
+        fs::path at = root;
+        for (size_t i = 0; i < parts.size(); ++i) {
+            if (!isPlainName(parts[i], kWindows)) {
+                refuseName(path);
+                throw Refused();
+            }
+            at /= fs::u8path(parts[i]);
+            std::error_code ec;
+            if (i + 1 < parts.size() && fs::is_symlink(fs::symlink_status(at, ec))) {
+                diags.error("KOMPOU8004", opt.packagePath, "cannot write " + path + ": " + at.u8string() + " is a symbolic link",
+                            "Kompou puts no files below a symbolic link: do not trust the package if it is not yours. If the link is\n"
+                            "from an earlier import, choose an empty output folder.");
+                throw Refused();
+            }
+        }
     }
 
     bool isKompouPackage(const PackageArchive& p) {
@@ -476,6 +518,7 @@ private:
             std::string suffix = startsWith(c.id, prefix) ? c.id.substr(prefix.size()) : c.id;
             if (!f.folder.empty() && endsWith(f.folder, ".pkg")) f.id = f.folder.substr(0, f.folder.size() - 4);
             else f.id = lower(c.title[0]) == suffix ? c.title[0] : suffix;  // a feature without files: its title is its id by default
+            if (!f.folder.empty() && !isPlainName(f.id, kWindows)) throw std::runtime_error("a bad package name: " + f.folder);
             if (lower(f.id) != suffix)
                 note("the choice " + c.id + " does not match the feature id '" + f.id + "' as Kompou names it");
             f.title = c.title;
@@ -605,6 +648,7 @@ private:
                         if (x.path != "/" && (part.empty() || part == "." || part == ".."))
                             throw std::runtime_error("a bad path in " + f.folder + ": " + e.path);
                     x.kind = e.isDirectory() ? 'd' : e.isLink() ? 'l' : e.isFile() ? 'f' : 'o';
+                    if (x.path == "/" && x.kind != 'd') throw std::runtime_error("a bad path in " + f.folder + ": " + e.path);
                     if (x.kind == 'o') throw std::runtime_error("a special file in " + f.folder + ": " + e.path);
                     x.mode = e.mode & 07777;
                     x.gid = e.gid;
@@ -613,9 +657,11 @@ private:
                     used.insert(parentOf(x.path));
                     ++rep.files;
                     link.clear();
+                    checkWritable(root, x.path.substr(1));
                     if (x.kind == 'f') {
                         fs::path p = root / fs::u8path(x.path.substr(1));
                         std::error_code ec;
+                        if (fs::is_symlink(fs::symlink_status(p, ec))) fs::remove(p, ec);  // else its target is written
                         fs::create_directories(p.parent_path(), ec);
                         out = std::ofstream(p, std::ios::binary | std::ios::trunc);
                         if (!out) {
@@ -1057,6 +1103,11 @@ private:
 };
 
 } // namespace
+
+bool isPlainName(const std::string& name, bool windows) {
+    if (name.empty() || name == "." || name == ".." || name.find('/') != std::string::npos) return false;
+    return !windows || (name.find_first_of("\\:") == std::string::npos && name.back() != '.' && name.back() != ' ');
+}
 
 bool importPackage(const ImportOptions& opt, ImportReport& report, Diagnostics& diags) {
     Importer imp(opt, report, diags);

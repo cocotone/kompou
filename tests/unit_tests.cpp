@@ -3025,6 +3025,110 @@ TEST(pkg_import_page_names) {
     CHECK(definition.find("welcome:") == std::string::npos && definition.find("readme:") == std::string::npos);
 }
 
+// A package or disk image of anyone writes nothing outside of the output folder: not through a symbolic link, and not through
+// a name that is a path on Windows, which is an ordinary name on a Mac.
+TEST(pkg_import_stays_in_its_folder) {
+    for (bool windows : {false, true}) {
+        for (auto* name : {"a.txt", ".hidden", "a b", "..."}) CHECK(pkg::isPlainName(name, windows) == (!windows || std::string(name) != "..."));
+        for (auto* name : {"", ".", "..", "a/b"}) CHECK(!pkg::isPlainName(name, windows));
+        for (auto* name : {"..\\a", "a\\b", "C:", "C:a", "a.", "a "}) CHECK(pkg::isPlainName(name, windows) == !windows);
+    }
+#if defined(_WIN32)
+    const bool windows = true;
+#else
+    const bool windows = false;
+#endif
+    auto dir = scratch("import-stays");
+    auto outside = dir / "outside";
+    std::filesystem::create_directories(outside);
+    const auto target = outside / "target.txt";
+    writeBytes(target, "kept");
+    std::error_code ec;
+    std::filesystem::create_directory_symlink(outside, dir / "probe", ec);
+    const bool links = !ec;  // Windows without the right to make them: the import cannot either
+    std::filesystem::remove(dir / "probe", ec);
+
+    struct Entry {
+        std::string path, data;
+        bool link = false;
+    };
+    // A package whose feature has these entries below /Library.
+    auto package = [&](const std::filesystem::path& path, const std::vector<Entry>& entries, const std::string& folder = "Main.pkg") {
+        std::string payload;
+        pkg::CpioWriter cpio([&](const char* p, size_t n) { payload.append(p, n); });
+        for (auto& e : entries) cpio.file("./Library/" + e.path, e.link ? 0120755 : 0100644, 0, 0, 0, e.data);
+        cpio.finish();
+        std::vector<pkg::XarFile> files(3);
+        files[0].path = "Distribution";
+        files[0].data = R"(<installer-gui-script minSpecVersion="2"><title>Unit</title>
+            <choices-outline><line choice="com.example.unit.main"/></choices-outline>
+            <choice id="com.example.unit.main" title="Main"><pkg-ref id="com.example.unit.main"/></choice>
+            <pkg-ref id="com.example.unit.main">#)" + folder + R"(</pkg-ref>
+            <product id="com.example.unit" version="1.0.0"/></installer-gui-script>)";
+        files[1].path = folder + "/PackageInfo";
+        files[1].data = R"(<pkg-info identifier="com.example.unit.main" generator-version="Kompou 9.9.9"/>)";
+        files[2].path = folder + "/Payload";
+        files[2].data = payload;
+        pkg::writeXar(files, path.u8string(), 0);
+    };
+    // Imports into dir/<out>: the code of the error, or "". Nothing outside may change.
+    auto import = [&](const std::filesystem::path& path, const std::string& out) {
+        pkg::ImportOptions opt;
+        opt.packagePath = path.u8string();
+        opt.outPath = (dir / out / "installer.ts").u8string();
+        opt.force = true;
+        pkg::ImportReport report;
+        Diagnostics d;
+        const bool ok = pkg::importPackage(opt, report, d);
+        std::string code;
+        for (auto& i : d.items)
+            if (i.severity == Severity::Error) code = i.code;
+        CHECK(ok == code.empty());
+        size_t there = 0;
+        for (auto& e : std::filesystem::directory_iterator(outside)) there += !e.path().empty();
+        CHECK_EQ(there, size_t(1));
+        CHECK_EQ(readBytes(target), std::string("kept"));
+        return code;
+    };
+    auto refused = [&](const std::string& name, const std::vector<Entry>& entries) {
+        package(dir / (name + ".pkg"), entries);
+        return import(dir / (name + ".pkg"), name);
+    };
+
+    CHECK_EQ(refused("plain", {{"Unit/a.txt", "a"}, {"Unit/link", "a.txt", true}}), std::string());
+    if (links) {
+        // A file, a link and a folder below a link.
+        CHECK_EQ(refused("below", {{"a", outside.u8string(), true}, {"a/evil.txt", "evil"}}), std::string("KOMPOU8004"));
+        CHECK_EQ(refused("link-below", {{"a", outside.u8string(), true}, {"a/evil", "x", true}}), std::string("KOMPOU8004"));
+        CHECK_EQ(refused("deep", {{"a", outside.u8string(), true}, {"a/b/evil.txt", "evil"}}), std::string("KOMPOU8004"));
+        // Names that are equal on most Macs: refused there, another folder elsewhere.
+        refused("case", {{"a", outside.u8string(), true}, {"A/evil.txt", "evil"}});
+        // A file in the place of a link to a file.
+        refused("same", {{"a", target.u8string(), true}, {"a", "evil"}});
+        // A link of an earlier import.
+        package(dir / "again.pkg", {{"a", outside.u8string(), true}});
+        CHECK_EQ(import(dir / "again.pkg", "again"), std::string());
+        package(dir / "again.pkg", {{"a/evil.txt", "evil"}});
+        CHECK_EQ(import(dir / "again.pkg", "again"), std::string("KOMPOU8004"));
+    }
+    // From files/Main/Library, four times "..\" leads to dir.
+    const std::string up = "..\\..\\..\\..\\outside\\evil.txt";
+    CHECK_EQ(refused("name", {{up, "evil"}}), std::string(windows ? "KOMPOU8004" : ""));
+    // The folder of a package is the name of a feature, and of its folder in files/.
+    package(dir / "folder.pkg", {{"a.txt", "a"}}, "...pkg");
+    CHECK_EQ(import(dir / "folder.pkg", "folder"), std::string("KOMPOU8001"));
+
+    // The picture of a disk image.
+    dmg::HfsVolume v;
+    v.name = "Unit";
+    v.items = {{"Unit.pkg", false, 0644, (dir / "plain.pkg").u8string()}, {".background", true, 0755},
+               {".background/..\\..\\outside\\evil.png", false, 0644, "", "evil"}};
+    Diagnostics d;
+    CHECK(dmg::writeHfs(v, (dir / "picture.img").u8string(), d));
+    CHECK(dmg::writeUdzo((dir / "picture.img").u8string(), (dir / "picture.dmg").u8string(), d));
+    CHECK_EQ(import(dir / "picture.dmg", "picture"), std::string(windows ? "KOMPOU8004" : ""));
+}
+
 TEST(pkg_import_refusals) {
     auto dir = scratch("import-refusals");
     auto import = [&](const std::filesystem::path& package, const std::string& code, bool force = false) {

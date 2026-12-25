@@ -40,6 +40,10 @@ struct ImportReport {
     std::vector<std::string> notes;  // what the definition does not carry over exactly (one line each)
 };
 
+/// Whether a file or folder of a package can have this name in the output folder: "." and ".." lead elsewhere, and on
+/// Windows so do "\" and "C:", and a "." or space at the end is dropped.
+bool isPlainName(const std::string& name, bool windows);
+
 /// Writes opt.outPath and the folders next to it. Returns false with diagnostics on errors.
 bool importPackage(const ImportOptions& opt, ImportReport& report, Diagnostics& diags);
 
