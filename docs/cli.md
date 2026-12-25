@@ -268,7 +268,7 @@ kompou preview: 22 dialog(s) -> out/app-preview/index.html
 
 Directories are resolved like a fresh install on a typical machine (per-user folders for per-user
 packages). Progress and feature-tree texts are sample values. Text is measured with the
-Windows fonts, so line breaks and sizes match the real dialogs; anti-aliasing differs. `KOMPOU7001` means the package has no dialogs. See [ui.md](ui.md#previewing-dialogs).
+Windows fonts, so line breaks and sizes match the real dialogs; anti-aliasing differs. `KOMPOU7001` means the package has no dialogs, `KOMPOU7004` that a file cannot be written or that a dialog has a name that leads out of the output folder. See [ui.md](ui.md#previewing-dialogs).
 
 ## inspect
 
@@ -356,8 +356,8 @@ lists the differences that remain and why.
 | ---- | -------- | ------- |
 | `KOMPOU8001` | error | the file is not a Windows Installer package |
 | `KOMPOU8002` | error | the definition already exists (pass `--force`) |
-| `KOMPOU8003` | warning | files could not be extracted (no cabinet next to the package, a cached package from `C:\Windows\Installer`); the definition is written, with each `source` where the file should be |
-| `KOMPOU8004` | error | a file cannot be written |
+| `KOMPOU8003` | warning | files could not be extracted (no cabinet next to the package, a cached package from `C:\Windows\Installer`), or the package names files outside of its own folder, which are not read; the definition is written, with each `source` where the file should be |
+| `KOMPOU8004` | error | a file cannot be written, or the package has one that would go outside of the output folder: through `..` in a name, or with a name that is a path on Windows (`\`, `:`) |
 
 ## practices
 

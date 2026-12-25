@@ -32,7 +32,8 @@ struct ImportReport {
     std::vector<std::string> notes;
 };
 
-/// Writes opt.outPath and the payload folders next to it. Returns false with diagnostics on errors.
+/// Writes opt.outPath and the payload folders next to it. Returns false with diagnostics on errors. The package can be of
+/// anyone: nothing is written outside of the folder of opt.outPath, and no file is read outside of the package's folder.
 bool importPackage(const ImportOptions& opt, ImportReport& report, Diagnostics& diags);
 
 } // namespace kompou::msi

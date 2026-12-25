@@ -523,6 +523,7 @@ needs Windows Installer ([platforms.md](platforms.md)). It is not in the table b
 | `KOMPOU7001` | error | the package has no dialogs |
 | `KOMPOU7002` | error | unknown `--dialog` |
 | `KOMPOU7003` | error | `--dpi` is out of range |
+| `KOMPOU7004` | error | a file of the preview cannot be written, or the name of a dialog is not one of a file (`..`, `/`, `\`, `:`) |
 
 ### `kompou import` (`KOMPOU8000`–`8099`)
 
@@ -532,8 +533,8 @@ See also [cli.md](cli.md#import).
 | ---- | -------- | ------- |
 | `KOMPOU8001` | error | the file cannot be read as a package |
 | `KOMPOU8002` | error | the definition exists (use `--force`) |
-| `KOMPOU8003` | warning | files could not be extracted |
-| `KOMPOU8004` | error | a file or folder of the output cannot be written |
+| `KOMPOU8003` | warning | files could not be extracted, or the package names files outside of its own folder, which are not read |
+| `KOMPOU8004` | error | a file or folder of the output cannot be written, or would be outside of the output folder (through `..` in a name, or with a name that Windows takes as a path) |
 
 ### Internal errors (`KOMPOU9000`–`9099`)
 

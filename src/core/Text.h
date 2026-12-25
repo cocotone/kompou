@@ -67,6 +67,23 @@ inline std::string replaceAll(std::string s, std::string_view from, std::string_
     return s;
 }
 
+#if defined(_WIN32)
+constexpr bool kWindows = true;
+#else
+constexpr bool kWindows = false;
+#endif
+
+/// Whether `path`, with "/" between its parts and made of names of a package, is below the folder it is joined to: no part
+/// is empty (so it is not absolute), "." or "..". On Windows, also no part has a "\" or ":", or only dots and spaces, which
+/// are dropped there.
+inline bool isPathBelow(std::string_view path, bool windows) {
+    for (auto& part : split(path, '/')) {
+        if (part.empty() || part == "." || part == "..") return false;
+        if (windows && (part.find_first_of("\\:") != std::string::npos || part.find_first_not_of(". ") == std::string::npos)) return false;
+    }
+    return true;
+}
+
 /// Identifier rules from the Windows Installer "Identifier" column data type:
 /// letters, digits, underscores and periods; must start with a letter or underscore.
 inline bool isMsiIdentifier(std::string_view s) {

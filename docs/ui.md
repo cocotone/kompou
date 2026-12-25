@@ -427,3 +427,4 @@ uploads the screenshots. It installs software on the machine, so run it on a tes
 | `KOMPOU7001` | `kompou preview`: the package has no dialogs |
 | `KOMPOU7002` | `kompou preview --dialog`: no such dialog |
 | `KOMPOU7003` | `kompou preview --dpi`: not a number from 72 to 480 |
+| `KOMPOU7004` | `kompou preview`: a file cannot be written, or the name of a dialog is not one of a file (`..`, `/`, `\`, `:`) |
