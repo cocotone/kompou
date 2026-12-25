@@ -13,14 +13,18 @@ shows and how to build it.
 | [start-menu](start-menu/installer.ts) | a Start menu folder with two shortcuts, to the program and to its README | per machine | `msi` |
 | [multi-folder](multi-folder/installer.ts) | one package, three folders (Program Files, Common Files, ProgramData) recorded in HKLM | per machine | `msi` |
 | [desktop-app](desktop-app/installer.ts) | one definition for Windows and macOS: a program in Program Files with a Start menu shortcut, or an `.app` in `/Applications`; major upgrades | per machine | `msi`, `pkg`, `dmg` |
-| [localized](localized/installer.ts) | one package per language from `strings/<culture>.json` and `loc()`: en-US, ja-JP, de-DE | per machine | `msi` |
-| [localized-pkg](localized-pkg/installer.ts) | one `.pkg` in three languages: the installer follows the language of the Mac, with a picture in a page (`.rtfd`) and a background for the light and the dark appearance; an `.msi` per language | per machine | `msi`, `pkg`, `dmg` |
+| [localized-msi](localized-msi/installer.ts) | one `.msi` per language from `strings/<culture>.json` and `loc()`: en-US, ja-JP, de-DE | per machine | `msi` |
+| [localized-pkg](localized-pkg/installer.ts) | one `.pkg` in three languages: the installer follows the language of the Mac, with a picture in a page (`.rtfd`) and a background for the light and the dark appearance | per machine | `pkg`, `dmg` |
 | [ui-showcase](ui-showcase/README.md) | eight packages, one per dialog set and three customisations, to compare the installer dialogs | various | `msi` |
 | [audio-plugin](audio-plugin/installer.ts) | one definition for Windows and macOS: an audio plug-in as a `.msi` (VST3, CLAP), a `.pkg` and a `.dmg` (VST3, Audio Unit, CLAP), with `target()` choosing the folders | per machine | `msi`, `pkg`, `dmg` |
 
 **Targets** are the values of `--target` that the example builds with. The ones with `msi` alone install into
 Windows folders, and most show features that only Windows Installer has; with `--target pkg` or `dmg` they stop
-with an error.
+with an error. `localized-pkg` is for macOS alone: it stops without `--target pkg` or `dmg`, and in kompou-gui, which builds
+`.msi` files.
+
+Languages have an example per format, because the formats differ: an `.msi` has one language, so there is one for each, and
+its files and folders can differ too; a `.pkg` has all of them and installs the same in each.
 
 ## Build them
 
@@ -28,7 +32,7 @@ From the repository (after `npm ci` at its root, for esbuild) or from the releas
 
 ```console
 > kompou build examples/hello/installer.ts --validate
-> kompou build examples/localized/installer.ts --culture en-US,ja-JP,de-DE
+> kompou build examples/localized-msi/installer.ts --culture en-US,ja-JP,de-DE
 > kompou build examples/ui-showcase/setup-type.ts -o out/setup-type.msi
 > kompou preview out/setup-type.msi -o out/setup-type-preview
 > kompou build examples/hello/installer.ts --target pkg

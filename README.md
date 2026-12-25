@@ -194,8 +194,8 @@ few other things differ: see [docs/platforms.md](docs/platforms.md).
 ## Start from an example or a practice
 
 **Examples.** [examples/](examples/README.md) has nine complete projects, from `hello` (one file) to
-`full` (most features), `localized` (one package per language), `localized-pkg` (one `.pkg` in three languages) and `ui-showcase` (every dialog set).
-`hello`, `desktop-app`, `audio-plugin` and `localized-pkg` build a `.msi`, a `.pkg` and a `.dmg` from one definition.
+`full` (most features), `localized-msi` (one `.msi` per language), `localized-pkg` (one `.pkg` in three languages) and `ui-showcase` (every dialog set).
+`hello`, `desktop-app` and `audio-plugin` build a `.msi`, a `.pkg` and a `.dmg` from one definition.
 Build them as they are, or copy one and change it. In kompou-gui, the **Examples** menu copies one to
 `Documents\Kompou Examples` and opens it.
 

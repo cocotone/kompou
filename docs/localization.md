@@ -16,7 +16,7 @@ kompou build installer.ts --culture de-DE                 -> installer.msi (Germ
 kompou build installer.ts --culture en-US,ja-JP,de-DE     -> installer-en-US.msi, installer-ja-JP.msi, installer-de-DE.msi
 ```
 
-[examples/localized](../examples/localized) is a complete example with an English, a Japanese and
+[examples/localized-msi](../examples/localized-msi) is a complete example with an English, a Japanese and
 a German build.
 
 A macOS package (`--target pkg`, `dmg`) can have all languages in one file: `macos.pkg.cultures`, with the same strings files

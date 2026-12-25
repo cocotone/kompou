@@ -43,7 +43,7 @@ const KNOWN = `${CROSS}/known-differences.txt`;
 const SAMPLE_PROGRAMS = ["sample-service.exe", "sample-app.exe", "sample-com-server.dll"];
 // The packages ICE-validated at the minimum level: one of each kind, as tests/minimum-tests.txt chooses them.
 const ICE_MINIMUM = ["01-minimal", "02-per-user-shortcut", "03-registry-env", "06-custom-actions", "07-upgrade", "hello", "full",
-  "localized", "audio-plugin", "platform-x64"];
+  "localized-msi", "audio-plugin", "platform-x64"];
 
 const node = process.execPath;
 const ARCH = { x64: "x64", arm64: "arm64", ia32: "x86" };

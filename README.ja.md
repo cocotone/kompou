@@ -127,7 +127,7 @@ Node.js があれば、プロジェクトで `npm install` も実行できます
 
 ## サンプルやプラクティスから始める
 
-**サンプル。** [examples/](examples/README.md) には完全なプロジェクトが 9 つあります。1 ファイルだけの `hello` から、ほとんどの機能を使う `full`、言語ごとにパッケージを作る `localized`、1 つの `.pkg` に 3 言語を入れる `localized-pkg`、すべてのダイアログセットを並べた `ui-showcase` まであります。`hello`・`desktop-app`・`audio-plugin`・`localized-pkg` は、1 つの定義から `.msi`・`.pkg`・`.dmg` を作ります。そのままビルドすることも、コピーして書き換えることもできます。kompou-gui では、**Examples** メニューがサンプルを `Documents\Kompou Examples` にコピーして開きます。
+**サンプル。** [examples/](examples/README.md) には完全なプロジェクトが 9 つあります。1 ファイルだけの `hello` から、ほとんどの機能を使う `full`、言語ごとに `.msi` を作る `localized-msi`、1 つの `.pkg` に 3 言語を入れる `localized-pkg`、すべてのダイアログセットを並べた `ui-showcase` まであります。`hello`・`desktop-app`・`audio-plugin` は、1 つの定義から `.msi`・`.pkg`・`.dmg` を作ります。そのままビルドすることも、コピーして書き換えることもできます。kompou-gui では、**Examples** メニューがサンプルを `Documents\Kompou Examples` にコピーして開きます。
 
 ![サンプルと、それぞれが示すもの](docs/images/examples-catalog.svg)
 

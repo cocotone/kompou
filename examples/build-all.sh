@@ -1,8 +1,8 @@
 #!/bin/sh
 # Builds every package in this folder into out/ next to this file:
-#   hello.msi, full.msi, start-menu.msi, multi-folder.msi, desktop-app.msi, localized-pkg.msi,
+#   hello.msi, full.msi, start-menu.msi, multi-folder.msi, desktop-app.msi,
 #   ui-<name>.msi (one per ui-showcase/*.ts),
-#   localized-en-US.msi, localized-ja-JP.msi, localized-de-DE.msi,
+#   localized-msi-en-US.msi, localized-msi-ja-JP.msi, localized-msi-de-DE.msi,
 #   audio-plugin.msi, and the .pkg and .dmg of hello, desktop-app, audio-plugin and localized-pkg for macOS
 #
 #   examples/build-all.sh [kompou build options]
@@ -46,11 +46,11 @@ build() {
   "$kompou" build "$entry" -o "$out/$package" "$@" || failed=$((failed + 1))
 }
 
-for name in hello full start-menu multi-folder desktop-app audio-plugin localized-pkg; do
+for name in hello full start-menu multi-folder desktop-app audio-plugin; do
   build "$name/installer.ts" "$name.msi" "$@"
 done
-rm -f "$out/localized-en-US.msi" "$out/localized-ja-JP.msi" "$out/localized-de-DE.msi"
-build localized/installer.ts localized.msi --culture=en-US,ja-JP,de-DE "$@"
+rm -f "$out/localized-msi-en-US.msi" "$out/localized-msi-ja-JP.msi" "$out/localized-msi-de-DE.msi"
+build localized-msi/installer.ts localized-msi.msi --culture=en-US,ja-JP,de-DE "$@"
 for name in hello desktop-app audio-plugin localized-pkg; do
   build "$name/installer.ts" "$name.pkg" --target pkg
   build "$name/installer.ts" "$name.dmg" --target dmg

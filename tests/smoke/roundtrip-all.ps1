@@ -267,9 +267,9 @@ if ($Level -eq "full") {
 }
 
 if ($Level -eq "full") {
-    # The German build of examples/localized (--culture de-DE): names from strings/de-DE.json.
+    # The German build of examples/localized-msi (--culture de-DE): names from strings/de-DE.json.
     $de = "$env:ProgramFiles\Kompou Lokalisierungsbeispiel"
-    ./tests/smoke/roundtrip.ps1 -Msi "$out/localized-de-DE.msi" -LogDir $LogDir `
+    ./tests/smoke/roundtrip.ps1 -Msi "$out/localized-msi-de-DE.msi" -LogDir $LogDir `
       -Paths "$de\Übersicht\LIESMICH.txt", "$de\Übersicht", "$de\app.cmd", "$de"
 }
 

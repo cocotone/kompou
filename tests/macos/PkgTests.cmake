@@ -92,7 +92,7 @@ set_tests_properties(macos.example-desktop-pkg PROPERTIES PASS_REGULAR_EXPRESSIO
 add_test(NAME macos.example-desktop-dmg
          COMMAND kompou build "${_mac_root}/examples/desktop-app/installer.ts" --target dmg -o "${_mac_out}/example-desktop.dmg")
 set_tests_properties(macos.example-desktop-dmg PROPERTIES PASS_REGULAR_EXPRESSION "the volume \"Kompou Desktop Example\" with Kompou Desktop Example\\.pkg and Uninstall Kompou Desktop Example\\.pkg\\)")
-# examples/localized-pkg for macOS: one package in three languages, with pictures in its pages (build.localized-pkg is the .msi).
+# examples/localized-pkg for macOS: one package in three languages, with pictures in its pages.
 add_test(NAME macos.example-localized-pkg
          COMMAND ${CMAKE_COMMAND} -DKOMPOU=$<TARGET_FILE:kompou> "-DENTRY=${_mac_root}/examples/localized-pkg/installer.ts"
                  -DCHECKS=languages "-DWORK=${_mac_out}/example-localized-pkg" "-DBSDTAR=${KOMPOU_BSDTAR}"

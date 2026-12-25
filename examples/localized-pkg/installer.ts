@@ -1,20 +1,19 @@
-import { defineProduct, importDirectory, loc, target } from "kompou";
+import { defineProduct, importDirectory, loc } from "kompou";
 
-// One .pkg in three languages, with pictures in its pages: Installer shows the language that the Mac prefers. (An .msi has
-// one language, so there it is a package per language, as in examples/localized.)
+// One .pkg in three languages, with pictures in its pages (macOS only: build it with --target pkg or dmg)
+//
+// Installer shows the language that the Mac prefers. Build it on the command line: kompou-gui builds .msi files only.
+// An .msi has one language, so examples/localized-msi builds one for each.
 //
 //   kompou build examples/localized-pkg/installer.ts --target pkg     a .pkg in English, Japanese and German, and its uninstaller
 //   kompou build examples/localized-pkg/installer.ts --target dmg     a disk image with both
-//   kompou build examples/localized-pkg/installer.ts --target pkg --culture ja-JP              a .pkg in Japanese alone
-//   kompou build examples/localized-pkg/installer.ts --culture en-US,ja-JP,de-DE               three .msi files
+//   kompou build examples/localized-pkg/installer.ts --target pkg --culture ja-JP     a .pkg in Japanese alone
 //
 // The texts come from strings/<culture>.json through loc("Id"), and so do the paths of the pages:
 //   pages/<language>/welcome.rtfd      a page with a picture. An .rtfd is a folder with the text and its pictures; TextEdit
 //                                      opens and saves it. Installer does not show the pictures of an .html page.
 //   pages/<language>/readme.html, license.txt, conclusion.html
 //   pages/background.png, background-dark.png      the picture behind the pages, in the light and the dark appearance
-
-const mac = target() !== "msi";
 
 const samples = importDirectory("payload/samples", { directory: "SAMPLESFOLDER", feature: "Samples", prefix: "Sample" });
 
@@ -28,7 +27,7 @@ export default defineProduct({
   majorUpgrade: { downgradeErrorMessage: loc("Newer") },
   directories: {
     // Not loc(): a .pkg installs the same files into the same folders in every language.
-    INSTALLFOLDER: { parent: mac ? "MacApplicationSupportFolder" : "ProgramFiles64Folder", name: "Kompou Languages Example" },
+    INSTALLFOLDER: { parent: "MacApplicationSupportFolder", name: "Kompou Languages Example" },
     SAMPLESFOLDER: { parent: "INSTALLFOLDER", name: "samples" },
   },
   features: {
@@ -40,7 +39,6 @@ export default defineProduct({
     Languages: { directory: "INSTALLFOLDER", feature: "Main", file: "payload/languages.txt" },
     ...samples.components,
   },
-  // Read by the macOS targets only.
   macos: {
     pkg: {
       identifier: "com.example.kompou.languages",

@@ -178,7 +178,7 @@ Key facts for writing definitions:
 - [08-plain.js](samples/08-plain.js): CommonJS definition without esbuild
 - [09-service-file-types.ts](samples/09-service-file-types.ts): Windows service, file association, COM class
 - [examples/ui-showcase](../examples/ui-showcase/README.md): one package per dialog set, Japanese and branded dialogs
-- [examples/localized](../examples/localized/installer.ts): one package per language (en-US, ja-JP, de-DE) with strings files and loc()
+- [examples/localized-msi](../examples/localized-msi/installer.ts): one .msi per language (en-US, ja-JP, de-DE) with strings files and loc()
 - [10-ini-search.ts](samples/10-ini-search.ts): AppSearch (registry, folder, file) and .ini entries
 - [11-conditions.ts](samples/11-conditions.ts): feature conditions, component conditions, transitive, neverOverwrite, permanent
 - [12-permissions.ts](samples/12-permissions.ts): permissions (SDDL) of a folder, a file and a registry key
@@ -193,5 +193,5 @@ Key facts for writing definitions:
 - [examples/full](../examples/full/installer.ts): a complete per-user product with every feature
 - [examples/hello](../examples/hello/installer.ts): the smallest project layout, for Windows and macOS
 - [examples/desktop-app](../examples/desktop-app/installer.ts): a program with a Start menu shortcut on Windows, an .app on macOS, from one definition
-- [examples/localized-pkg](../examples/localized-pkg/installer.ts): one .pkg in three languages, with pictures in its pages
+- [examples/localized-pkg](../examples/localized-pkg/installer.ts): one .pkg in three languages, with pictures in its pages (--target pkg or dmg only)
 - [examples/](../examples/README.md): all the examples and what each one shows

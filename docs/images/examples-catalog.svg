@@ -67,12 +67,12 @@
   <rect class="cmd" x="44" y="428" width="262" height="24" rx="5"/>
   <text class="c" x="52" y="444">kompou build multi-folder/installer.ts</text>
 
-  <!-- localized -->
+  <!-- localized-msi -->
   <rect class="card" x="335" y="278" width="290" height="186" rx="10"/>
   <rect x="335" y="278" width="6" height="186" rx="3" fill="#6b4fa3"/>
-  <text class="name" x="355" y="304">localized</text>
+  <text class="name" x="355" y="304">localized-msi</text>
   <rect x="525" y="290" width="86" height="20" rx="10" fill="#efeaf8"/><text class="pill" x="536" y="304" fill="#6b4fa3">3 languages</text>
-  <text class="n" x="355" y="330">One package per language</text>
+  <text class="n" x="355" y="330">One .msi per language</text>
   <text class="s" x="355" y="350">Texts come from strings/&lt;culture&gt;.json</text>
   <text class="s" x="355" y="368">through loc("Id"); the culture also sets</text>
   <text class="s" x="355" y="386">ProductLanguage and the code page.</text>

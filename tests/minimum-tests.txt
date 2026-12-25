@@ -23,7 +23,7 @@ porting\.(check-root|check-root-selftest|install|third-party)
 
 # packages (Windows: with ICE validation), and one read back, inspected, imported and previewed
 m1_hardcoded.*
-build\.(01-minimal|02-per-user-shortcut|03-registry-env|06-custom-actions|07-upgrade|hello|full|localized|audio-plugin)
+build\.(01-minimal|02-per-user-shortcut|03-registry-env|06-custom-actions|07-upgrade|hello|full|localized-msi|audio-plugin)
 platform\..*
 inspect\.per-user
 import\.01-minimal

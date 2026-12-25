@@ -127,7 +127,7 @@ curl -fsSL https://raw.githubusercontent.com/cocotone/kompou/main/install.sh | s
 
 ## 从示例或实践开始
 
-**示例。** [examples/](examples/README.md) 中有 9 个完整的项目：从只有一个文件的 `hello`，到使用大多数功能的 `full`、每种语言一个安装包的 `localized`，一个 `.pkg` 包含三种语言的 `localized-pkg`，以及展示所有对话框集的 `ui-showcase`。`hello`、`desktop-app`、`audio-plugin` 和 `localized-pkg` 用一个定义生成 `.msi`、`.pkg` 和 `.dmg`。可以直接构建，也可以复制一个再修改。在 kompou-gui 中，**Examples** 菜单会把示例复制到 `Documents\Kompou Examples` 并打开。
+**示例。** [examples/](examples/README.md) 中有 9 个完整的项目：从只有一个文件的 `hello`，到使用大多数功能的 `full`、每种语言一个 `.msi` 的 `localized-msi`，一个 `.pkg` 包含三种语言的 `localized-pkg`，以及展示所有对话框集的 `ui-showcase`。`hello`、`desktop-app` 和 `audio-plugin` 用一个定义生成 `.msi`、`.pkg` 和 `.dmg`。可以直接构建，也可以复制一个再修改。在 kompou-gui 中，**Examples** 菜单会把示例复制到 `Documents\Kompou Examples` 并打开。
 
 ![示例及各自展示的内容](docs/images/examples-catalog.svg)
 

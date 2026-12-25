@@ -1,19 +1,21 @@
 import { defineProduct, loc } from "kompou";
 
-// One package per language. The texts of the definition come from strings/<culture>.json
-// through loc("Id"); the dialog texts are built in for English and Japanese and come from the
-// strings file for other languages (strings/de-DE.json translates all of them).
+// One .msi per language: an .msi has one language. (A .pkg can have several: examples/localized-pkg.)
 //
-//   kompou build examples/localized/installer.ts                       en-US (the default)
-//   kompou build examples/localized/installer.ts --culture ja-JP       Japanese, code page 932
-//   kompou build examples/localized/installer.ts --culture en-US,ja-JP,de-DE
+// The texts of the definition come from strings/<culture>.json through loc("Id"); the dialog texts
+// are built in for English and Japanese and come from the strings file for other languages
+// (strings/de-DE.json translates all of them).
+//
+//   kompou build examples/localized-msi/installer.ts                       en-US (the default)
+//   kompou build examples/localized-msi/installer.ts --culture ja-JP       Japanese, code page 932
+//   kompou build examples/localized-msi/installer.ts --culture en-US,ja-JP,de-DE
 //                                         -> installer-en-US.msi, installer-ja-JP.msi, installer-de-DE.msi
 //
 // The culture also sets ProductLanguage (1033, 1041, 1031) and the database code page
 // (1252, 932, 1252), so product.language and product.codepage are left out. All languages
 // share the upgrade code: each package upgrades the earlier version of any language.
 //
-// To start a new language: kompou strings fr-FR -o examples/localized/strings/fr-FR.json
+// To start a new language: kompou strings fr-FR -o examples/localized-msi/strings/fr-FR.json
 // writes every dialog text in English, to translate, next to the "strings" of this package.
 export default defineProduct({
   product: {
