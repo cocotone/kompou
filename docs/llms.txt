@@ -162,7 +162,7 @@ Key facts for writing definitions:
 - [Uninstalling by system](uninstall.md): .msi, .msix, .deb, .rpm, Flatpak and Snap are uninstalled by the system; .pkg and .dmg are not (kompou build writes "Uninstall <name>.pkg" next to a .pkg and into a .dmg); what stays after each
 - [macOS and Linux](platforms.md): the packages for macOS and Linux, and what differs there (no ICE validation, no LZX, `/` in paths, `inspect --target`)
 - [Sandbox E2E test](../extras/sandbox-e2e/README.md): install, check, uninstall and find leftovers in Windows Sandbox; scenarios and results
-- [Tart E2E test](../extras/tart-e2e/README.md): the same for a .pkg or .dmg, in a disposable macOS VM (Apple silicon, Tart): `extras/tart-e2e/tart-e2e.sh app.pkg`; `--previous app-1.0.pkg` tests the upgrade, `--hand` puts the files into Downloads of the VM to install them with the mouse
+- [Tart E2E test](../extras/tart-e2e/README.md): the same for a .pkg or .dmg, in a disposable macOS VM (Apple silicon, Tart): `extras/tart-e2e/tart-e2e.sh app.pkg`; `--previous app-1.0.pkg` tests the upgrade, `--hand` puts the files into Downloads of the VM to install them with the mouse (`--quarantine`: as downloads, checked by Gatekeeper)
 - [VC++ runtime tools](../extras/vcredist/README.md): find what programs need; write the check, app-local DLLs or a setup folder; try each way in Windows Sandbox
 - [Type definitions](../types/msi.d.ts): the complete API, with standard table row types
 

@@ -2,17 +2,20 @@
 # The part of tart-e2e.sh that runs in the VM: installs e2e/in/package.pkg (or the package of package.dmg), checks it,
 # uninstalls it, and writes what it found to e2e/results. With e2e/in/previous.pkg (or .dmg), installs that one first and the
 # package over it. With --home, installs into the home folder. With --hand, puts the files into the folder Downloads and
-# waits until somebody has installed them with the mouse. Runs with the bash 3.2 and the tools of macOS alone.
+# waits until somebody has installed them with the mouse; with --quarantine too, as files that were downloaded. Runs with the bash 3.2 and the tools of macOS alone.
 # Exit code: 0 passed, 1 a check failed, 2 the package cannot be tested.
 set -u
 cd "$(dirname "$0")" || exit 2
 results=$PWD/results
 mkdir -p "$results"
-failed="" home="" hand=""
-case ${1:-} in
-  --home) home=yes ;;
-  --hand) hand=yes ;;
-esac
+failed="" home="" hand="" quarantine=""
+for option; do
+  case $option in
+    --home) home=yes ;;
+    --hand) hand=yes ;;
+    --quarantine) quarantine=yes ;;
+  esac
+done
 
 step() {
   line="      $1 "
@@ -128,6 +131,25 @@ if [ -n "$hand" ]; then
     sleep 1
   done
 fi
+# Images for tests have Gatekeeper turned off. Turned on again, it allows the App Store alone; a new Mac also allows known
+# developers. spctl does not change that since macOS 15, so this writes to its rules, all of which are enabled on a new Mac. That
+# works in an image with System Integrity Protection turned off, or whose Gatekeeper is as on a new Mac.
+gatekeeper_is_on() {
+  local status
+  status=$(spctl --status --verbose 2>&1)
+  case $status in *"assessments enabled"*"developer id enabled"*) ;; *) return 1 ;; esac
+}
+if [ -n "$quarantine" ]; then
+  step "turn on Gatekeeper"
+  if ! gatekeeper_is_on; then
+    sudo spctl --global-enable > /dev/null 2>&1
+    sudo sqlite3 /var/db/SystemPolicyConfiguration/SystemPolicy "UPDATE authority SET disabled = 0" 2> /dev/null
+    sudo killall syspolicyd 2> /dev/null
+    sleep 2
+    gatekeeper_is_on || problem "Gatekeeper does not allow known developers as on a new Mac: $(spctl --status --verbose 2>&1 | tr '\n' ' ')"
+  fi
+  echo "ok"
+fi
 # run_installer <name> <file>: installs in/<name>.pkg; what installer prints goes to the file. With --hand, somebody does it with
 # the mouse.
 run_installer() {
@@ -137,11 +159,15 @@ run_installer() {
     by_hand "$1"
   fi
 }
-# put <name>: the file with the name it has on the Mac of the user, into Downloads.
+# put <name>: the file with the name it has on the Mac of the user, into Downloads. With --quarantine, it gets the mark that
+# Safari gives a download.
 put() {
-  local file=in/$1.pkg
+  local file=in/$1.pkg to
+  to=$HOME/Downloads/$(cat "in/$1.name")
   [ ! -f "in/$1.dmg" ] || file=in/$1.dmg
-  cp "$file" "$HOME/Downloads/$(cat "in/$1.name")" || problem "cannot copy to the folder Downloads of the VM"
+  cp "$file" "$to" || problem "cannot copy to the folder Downloads of the VM"
+  [ -z "$quarantine" ] || xattr -w com.apple.quarantine "0081;$(printf %x "$(date +%s)");Safari;$(uuidgen)" "$to" \
+    || problem "cannot mark $to as a download"
 }
 # by_hand <name>: puts the files into Downloads, shows the folder, and waits until Installer has shown its last page and is
 # closed. Closed before that, it can be opened again. Fails when the last page says that the installation failed.

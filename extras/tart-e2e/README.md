@@ -47,6 +47,7 @@ $ extras/tart-e2e/tart-e2e.sh --hand out/app.pkg                      # by hand,
 | `--previous <file>` | a `.pkg` or `.dmg` of an earlier version: installed first, and the package over it ([Upgrades](#upgrades)) |
 | `--home` | install into the home folder instead of for the whole computer, for a package that can do both (`product.scope` `"perUserOrMachine"`) |
 | `--hand` | install and uninstall by hand, in the window of the VM ([By hand](#by-hand)). Not together with `--home` |
+| `--quarantine` | with `--hand`: mark the files as downloaded, so that Gatekeeper checks them ([Gatekeeper](#gatekeeper)) |
 | `--uninstaller <pkg>` | the package that uninstalls it. Default: `Uninstall <name>.pkg` next to the `.pkg` or in the `.dmg`, as `kompou build` writes it. Without one, the test ends after the check of the installation |
 | `--image <name>` | the VM image, also `KOMPOU_TART_IMAGE` |
 | `--out <folder>` | where the results go. Default: a new folder in `~/Library/Logs/kompou-e2e` |
@@ -119,8 +120,19 @@ shows the folder in the window of the VM. The rest is yours, with the mouse:
 - Only the features that you select are checked.
 - For a package with `"perUserOrMachine"`, Installer asks where to install. Choose the same place each time: the test
   follows the first choice, and an upgrade in the other place fails the check.
-- The files do not have the mark of a download (`com.apple.quarantine`), so Gatekeeper does not check them.
+- Gatekeeper does not check the files, unless `--quarantine` is given.
 - The user must be logged in at the screen of the VM, as in the default image.
+
+#### Gatekeeper
+
+`--hand --quarantine` shows what somebody sees who downloaded the files with a browser. The test turns on Gatekeeper in the VM (it is
+off in the default image), with the setting of a new Mac, "App Store & Known Developers", and gives the files the mark of a download (`com.apple.quarantine`).
+
+- A package that is signed and notarized ([signing.md](../../docs/signing.md)) opens as usual.
+- For any other, macOS says that it was not opened. The test waits: allow it in System Settings, Privacy & Security, "Open
+  Anyway", as a user would have to, or stop the test with Ctrl+C.
+
+Gatekeeper can ask Apple's servers about a package, so the VM needs its network access.
 
 ### Folders and files of macOS
 
@@ -132,7 +144,7 @@ On a fresh Mac some of them do not exist before the installation, so a package f
 ### Not checked
 
 Choices other than the default ones and the pages of the installer (go through them yourself with `--hand`), whether a job of launchd runs after
-the installation, and Gatekeeper. The signature of the package is shown, but a package without one passes: macOS refuses to open such a
+the installation, and Gatekeeper (try it with `--hand --quarantine`). The signature of the package is shown, but a package without one passes: macOS refuses to open such a
 package when it was downloaded ([signing.md](../../docs/signing.md)).
 
 The VM has network access, and the package runs its scripts as root in it.
