@@ -634,7 +634,8 @@ installed (the image's checksums, its volume, and the `.pkg` on it, which must b
 `--target pkg`). The workflow
 [.github/workflows/macos-pkg.yml](../.github/workflows/macos-pkg.yml), started by hand, goes
 further with the packages of [tests/macos/ci/build-pkgs.sh](../tests/macos/ci/build-pkgs.sh) (the key test, an audio
-plug-in in three formats, a package for one user, two releases of five products, one with a framework):
+plug-in in three formats, a package for one user, two releases of five products, one with a framework, and a package in three
+languages):
 
 ![macos-pkg.yml: the packages built by every kompou, compared, read and installed on macOS, then signed with the Developer ID](images/macos-pkg.svg)
 
@@ -655,7 +656,8 @@ plug-in in three formats, a package for one user, two releases of five products,
   another one, for the whole computer and in the home folder, must remove those that are cleared, and must remove, rename and
   split the features of `previousFeatures` and stop their jobs of launchd. It also installs a release over an older one, and the
   older one over it, which is refused unless the definition allows it: the files of the other release must be gone, in folders and in bundles, and a file of the user's
-  kept. The same for a bundle with a framework, whose links, files and folders must be those of the release.
+  kept. The same for a bundle with a framework, whose links, files and folders must be those of the release. For users of
+  several languages, the title, the names of the features and the message of an older package must be in the right one.
 - The uninstallers ([tests/macos/ci/uninstall-check.sh](../tests/macos/ci/uninstall-check.sh)), on macOS: what goes
   and what stays (files of the user and of other products, the folders of macOS), daemons and agents, the home
   folder, a product for either destination, symbolic links, the receipts, a script or a deletion that fails, a release that `pkgbuild` built, and a

@@ -102,6 +102,13 @@ expect_there "$support/Kompou Kept/user.txt"
 expect_no_receipts framework
 sudo rm -rf "$support/Kompou Kept"
 
+echo "== languages: a package in several languages"
+install languages
+expect_there "$support/Kompou Languages Example/languages.txt" "$support/Kompou Languages Example/samples/ja.txt"
+uninstall languages
+expect_gone "$support/Kompou Languages Example"
+expect_no_receipts languages
+
 echo "== uninstall-a: an app, a daemon, two agents, and a file that uninstall-b has too"
 folder="$support/Kompou Uninstall"
 daemon=system/com.example.kompou.uninstall.daemon-job

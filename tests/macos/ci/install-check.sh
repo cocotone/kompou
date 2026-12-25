@@ -2,8 +2,9 @@
 # Installs the .pkg files of build-pkgs.sh with Apple's installer, on macOS (the macOS job of
 # .github/workflows/macos-pkg.yml), and checks where the files went, their modes and owners, the choices and the scripts,
 # the features an upgrade selects and removes, those that are cleared, the jobs of launchd it stops, also with the
-# product in the home folder and for the computer, symbolic links, then an upgrade and the older package over the newer
-# one, refused and allowed; then removes what it installed. Uses sudo for the packages of the whole computer.
+# product in the home folder and for the computer, symbolic links, an upgrade and the older package over the newer
+# one, refused and allowed, then the texts of a package in several languages; then removes what it installed. Uses sudo for
+# the packages of the whole computer, and changes the languages of the user for a moment.
 #
 #   tests/macos/ci/install-check.sh <folder of build-pkgs.sh>
 set -eu
@@ -64,7 +65,7 @@ write_choices() {
 }
 
 echo "== unsigned"
-for p in keys plugin plugin-1.1 per-user upgrade-1.0 upgrade-1.0-downgrades upgrade-1.1 features-1.0 features-1.1 previous-1.0 previous-1.1 jobs-1.0 jobs-1.1 either-1.0 either-1.1 framework-1.0 framework-1.1; do
+for p in keys plugin plugin-1.1 per-user upgrade-1.0 upgrade-1.0-downgrades upgrade-1.1 features-1.0 features-1.1 previous-1.0 previous-1.1 jobs-1.0 jobs-1.1 either-1.0 either-1.1 framework-1.0 framework-1.1 languages; do
   # pkgutil fails on a package without a signature; the text says which it is.
   out=$(pkgutil --check-signature "$pkgs/$p.pkg" 2>&1 || true)
   echo "$out"
@@ -581,5 +582,72 @@ echo "== framework-1.0.pkg over framework-1.1.pkg"
 sudo installer -pkg "$pkgs/framework-1.0.pkg" -target /
 expect_framework 1.0
 remove_framework
+
+# examples/localized-pkg: the same files in every language, and the texts in the one that the user prefers.
+echo "== languages.pkg: the files of all languages"
+example=$tests/../examples/localized-pkg
+languages="/Library/Application Support/Kompou Languages Example"
+languages_id=com.example.kompou.languages
+remove_languages() {
+  sudo rm -rf "$languages"
+  forget "$languages_id.main" "$languages_id.samples"
+}
+remove_languages
+sudo installer -pkg "$pkgs/languages.pkg" -target /
+expect_mode "$languages/languages.txt" "-rw-r--r-- root:wheel"
+(cd "$example/payload" && find . -type f | LC_ALL=C sort) > "$work/expected.txt"
+(cd "$languages" && find . -type f | LC_ALL=C sort) | diff -u "$work/expected.txt" - || fail "not the files of the example (- expected, + installed)"
+while IFS= read -r f; do expect_same "$languages/$f" "$example/payload/$f"; done < "$work/expected.txt"
+for f in main samples; do
+  pkgutil --pkg-info "$languages_id.$f" | grep -q "^version: 1.0.0$" || fail "the receipt of $f is not version 1.0.0"
+done
+echo "ok: the files and receipts of languages.pkg"
+remove_languages
+
+# installer takes the language from the settings of the user who runs it: with sudo, those of root. Here it runs without sudo.
+if user_languages=$(defaults read -g AppleLanguages 2> /dev/null); then :; else user_languages=; fi
+restore_languages() {
+  if [ -n "$user_languages" ]; then
+    defaults write -g AppleLanguages "$user_languages"
+  else
+    defaults delete -g AppleLanguages || echo "the user had no languages set, and has some now: $(defaults read -g AppleLanguages)"
+  fi
+}
+trap 'restore_languages; rm -rf "$work"' EXIT
+# <culture> <id>: a text of the example.
+text() { plutil -extract "strings.$2" raw "$example/strings/$1.json"; }
+# <culture of the texts> <what the uninstaller adds to the title> <language of the user>...
+expect_language() {
+  culture=$1
+  removal=$2
+  shift 2
+  defaults write -g AppleLanguages -array "$@"
+  title=$(text "$culture" ProductName)
+  # The title, and the names of the features.
+  { echo "$title"; text "$culture" MainFeature; text "$culture" SamplesFeature; } > "$work/expected.txt"
+  installer -pkginfo -pkg "$pkgs/languages.pkg" | diff -u "$work/expected.txt" - || fail "languages.pkg for $*: not the texts of $culture (- expected, + shown)"
+  shown=$(installer -pkginfo -pkg "$pkgs/Uninstall languages.pkg" | head -n 1)
+  [ "$shown" = "$title ($removal)" ] || fail "Uninstall languages.pkg for $*: $shown, expected $title ($removal)"
+  # Refused before installer asks for root.
+  newer=$(text "$culture" Newer | sed "s/\[ProductName\]/$title/")
+  if out=$(installer -pkg "$pkgs/languages.pkg" -target / 2>&1); then fail "languages.pkg was installed over 2.0.0: $out"; fi
+  echo "$out" | grep -qF "$newer" || fail "languages.pkg for $*: $out, expected $newer"
+  echo "ok: $*: $title; $shown; $newer"
+}
+echo "== languages.pkg over a newer release, for users of several languages"
+mkdir -p "$work/newer$languages"
+echo newer > "$work/newer$languages/languages.txt"
+pkgbuild --quiet --root "$work/newer" --identifier "$languages_id.main" --version 2.0.0 "$work/newer.pkg"
+sudo installer -pkg "$work/newer.pkg" -target / > /dev/null
+expect_language en-US Uninstall en-US
+expect_language ja-JP アンインストール ja-JP
+expect_language de-DE Uninstall de-DE
+expect_language de-DE Uninstall de-AT en-US   # another region
+expect_language de-DE Uninstall fr-FR de-DE   # the second choice of the user
+expect_language en-US Uninstall fr-FR         # none that the package has
+[ "$(cat "$languages/languages.txt")" = newer ] || fail "languages.pkg was installed over 2.0.0"
+remove_languages
+restore_languages
+trap 'rm -rf "$work"' EXIT
 
 echo "the packages in $pkgs install as expected"
