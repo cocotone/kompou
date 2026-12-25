@@ -26,6 +26,7 @@
 #                 tests/macos/framework.ts: two releases of a bundle with a framework and symbolic links
 #   uninstall-a.pkg, uninstall-b.pkg
 #                 tests/macos/uninstall.ts: two products with a file in common, one with an app, a daemon and two agents
+#   languages.pkg examples/localized-pkg: English, Japanese and German, with pages and pictures for each
 #   Uninstall <name>.pkg
 #                 the uninstaller that kompou writes next to each .pkg
 #   keys.dmg      keys.pkg and its uninstaller in a disk image, with a picture in the Finder window
@@ -59,6 +60,7 @@ done
 for product in a b; do
   KOMPOU_TEST_PRODUCT=$product "$kompou" build "$tests/macos/uninstall.ts" --target pkg -o "$out/uninstall-$product.pkg"
 done
+"$kompou" build "$tests/../examples/localized-pkg/installer.ts" --target pkg -o "$out/languages.pkg"
 "$kompou" build "$tests/integration/keys-macos.ts" --target dmg -o "$out/keys.dmg"
 "$kompou" build "$tests/macos/audio-plugin.ts" --target dmg -o "$out/plugin.dmg"
 cd "$out"
