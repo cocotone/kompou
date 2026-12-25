@@ -157,12 +157,15 @@ that contains it, as resources of the DLL (`LICENSE_KOMPOU_RUNTIME`, `LICENSE_QU
   `package-lock.json`. [tools/bundle-codemirror.mjs](../tools/bundle-codemirror.mjs) bundles them into
   `src/gui/web/codemirror.js`, which is committed and embedded in `kompou-gui.exe`; the test
   `gui.codemirror` fails when the committed bundle is not what the lockfile gives.
+- **TypeScript** (Apache-2.0), the code completion of `kompou-gui.exe`, is pinned, bundled
+  ([tools/bundle-typescript.mjs](../tools/bundle-typescript.mjs), `src/gui/web/typescript.js`) and checked (the test
+  `gui.typescript`) in the same way. It reads the definition as text and does not run it.
 - **The actions of the GitHub workflows** are GitHub's own (`actions/*`) and, to sign on Windows, Microsoft's
   `azure/login`. [.github/workflows/actions.lock](../.github/workflows/actions.lock) pins each of them to a commit
   ([releasing.md](releasing.md#the-actions-of-the-workflows)).
 - **The SBOM.** Each release zip contains `sbom.spdx.json` (SPDX 2.3, written by
   [tools/make-sbom.mjs](../tools/make-sbom.mjs)): Kompou, the custom action host, choc, QuickJS,
-  miniz, the Unicode data, WebView2Loader, the CodeMirror packages inside `kompou-gui.exe` and esbuild, with versions,
+  miniz, the Unicode data, WebView2Loader, the CodeMirror packages and TypeScript inside `kompou-gui.exe` and esbuild, with versions,
   licenses, download locations and checksums, and the SHA-1 and SHA-256 of `kompou.exe`,
   `kompou-gui.exe` and `esbuild.exe`.
 

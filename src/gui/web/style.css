@@ -320,6 +320,7 @@ input[type=checkbox]:hover { background-color: var(--subtle-hover); }
 input[type=checkbox]:checked { background-color: var(--accent); border-color: var(--accent); background-image: var(--check); }
 input[type=checkbox]:checked:hover { background-color: color-mix(in srgb, var(--accent) 90%, transparent); }
 input[type=checkbox]:disabled { border-color: var(--disabled); }
+input[type=checkbox]:disabled:checked { background-color: var(--disabled); border-color: transparent; }
 
 label:has(> input[type=checkbox]) { display: inline-flex; align-items: center; gap: 8px; }
 
@@ -889,6 +890,12 @@ pre.script {
   border-top: 1px solid var(--stroke-card);
 }
 .modal-body .dialog-commands button { min-width: 120px; }
+
+/* The settings of code completion (completion.js): what each does under its name, in line with it. */
+.completion-settings { display: flex; flex-direction: column; gap: 12px; max-width: 480px; }
+.completion-setting.nested { padding-left: 28px; }
+.completion-setting .hint { padding-left: 28px; color: var(--muted); }
+.completion-setting:has(input:disabled) label { color: var(--disabled); }
 
 /* A transient notification: a flyout surface at the bottom of the window. */
 .toast {

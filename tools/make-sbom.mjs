@@ -1,6 +1,6 @@
 // Writes the SBOM of a release zip (SPDX 2.3 JSON, sbom.spdx.json): kompou.exe and kompou-gui.exe,
 // what they contain (the custom action host, choc, QuickJS, WebView2Loader, miniz and Unicode data in a build with the
-// macOS targets, and the CodeMirror packages of
+// macOS targets, and the CodeMirror packages and TypeScript of
 // kompou-gui.exe's code editor: tools/codemirror-packages.mjs) and the esbuild.exe that
 // ships next to them, with versions, licenses, download locations and checksums. The versions and
 // hashes come from where the build pins them: cmake/Dependencies.cmake, package-lock.json and the
@@ -16,7 +16,7 @@ import { readFileSync, writeFileSync, existsSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { codemirrorPackages } from "./codemirror-packages.mjs";
+import { codemirrorPackages, typescriptPackages } from "./codemirror-packages.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const args = {};
@@ -132,11 +132,16 @@ const packages = [
     comment: arch === "x86" ? "WebView2Loader.dll from the NuGet package, embedded in kompou-gui.exe." : "WebView2Loader.dll as choc embeds it, inside kompou-gui.exe.",
   }),
 ];
-// kompou-gui.exe's code editor: the npm packages bundled in src/gui/web/codemirror.js (tools/bundle-codemirror.mjs).
+// kompou-gui.exe's code editor: the npm packages bundled in src/gui/web/codemirror.js (tools/bundle-codemirror.mjs), and
+// TypeScript for its completion in src/gui/web/typescript.js (tools/bundle-typescript.mjs).
 let editor = [];
 if (shipped.includes("kompou-gui.exe")) {
   try {
-    editor = codemirrorPackages(root);
+    const part = "bundled into kompou-gui.exe";
+    editor = [
+      ...codemirrorPackages(root).map((p) => ({ ...p, comment: `Part of the code editor (CodeMirror 6) ${part} (src/gui/web/codemirror.js).` })),
+      ...typescriptPackages(root).map((p) => ({ ...p, comment: `The code completion of the code editor, ${part} (src/gui/web/typescript.js).` })),
+    ];
   } catch (e) {
     fail(e.message);
   }
@@ -149,7 +154,7 @@ for (const p of editor) {
       downloadLocation: p.resolved,
       checksums: [{ algorithm: "SHA512", checksumValue: p.sha512 }],
       externalRefs: [{ referenceCategory: "PACKAGE-MANAGER", referenceType: "purl", referenceLocator: p.purl }],
-      comment: "Part of the code editor (CodeMirror 6) bundled into kompou-gui.exe (src/gui/web/codemirror.js).",
+      comment: p.comment,
     })
   );
 }

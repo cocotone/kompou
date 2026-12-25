@@ -209,7 +209,7 @@ cmake --build build/macos-rust --target kompou_third_party
 - 入るもの: kompou（ルートの LICENSE）、choc と QuickJS、KOMPOU_MACOS_TARGETS のビルドでは miniz（ルートの third_party/licenses と cmake/Dependencies.cmake の
   固定）と src/dmg、src/pkg の Unicode のデータ（third_party/licenses/Unicode.txt）。kompou-gui を `--binary` に渡したときは、そのコードエディターの CodeMirror の npm パッケージ（ルートの
   tools/codemirror-packages.mjs が src/gui/web/codemirror.js の一覧と package-lock.json から挙げる。ライセンス文は
-  third_party/licenses/CodeMirror.txt）。rust の入口では、ターゲットごとの `cargo metadata --filter-platform` からリンクされる crate（normal の依存
+  third_party/licenses/CodeMirror.txt）と、補完の TypeScript（typescript.js、third_party/licenses/TypeScript.txt）。rust の入口では、ターゲットごとの `cargo metadata --filter-platform` からリンクされる crate（normal の依存
   だけ）を、各 crate のライセンスのファイルと Cargo.lock のチェックサムとともに入れる。msi crate は固定したコミットと
   パッチの一覧。Rust の標準ライブラリはツールチェーンの COPYRIGHT-library.html とライセンス文。
 - gnome の入口では、kompou が動的にリンクするライブラリ（libmsi・libgcab・GLib・libgsf・libxml2・libffi・
@@ -334,7 +334,7 @@ Windows との違いは次のとおりです。
   □ になる。common/gui/posix.js がページの使う文字ごとに 16 px の線画の SVG を持ち、`.icon` の要素の中身をそれに替え、
   スタイルシートの `::before` の文字は SVG のマスクに替える（色は文字の色）。ページが新しい文字を使うと、
   porting.gui-icons（common/gui/CheckIcons.cmake）が描画のない文字を挙げて失敗する（ページ自身のファイルだけ。
-  codemirror.js はアイコンのフォントを使わないので見ない）。
+  codemirror.js と typescript.js はアイコンのフォントを使わないので見ない）。
 - **フォント**: ページ（style.css）は Windows のフォント（Segoe UI、Cascadia Mono など）しか挙げないので、そのままでは
   コードが BIZ UDゴシック、画面の文字が Helvetica になる。gui/macos.js の設定で、posix.js がルートの要素の `--sans`・`--display` を
   システムフォント（`-apple-system`、日本語はヒラギノ角ゴ）に、`--mono` を `ui-monospace`（SF Mono）・Menlo に替える。
@@ -342,6 +342,9 @@ Windows との違いは次のとおりです。
   macOS では CodeMirror が ⌘ を自分のキー（⌘F、⌘Z など）に使い、Ctrl+O・Ctrl+B などを Emacs 風の移動に使う。
   そのため gui/macos.js は ⌘O などを Ctrl に読み替えたキーを、押された要素でなく document に送る（ページは
   document で受ける）。
+- **補完**: ルートのページのもの（completion.js、completion-worker.js、typescript.js）をそのまま埋め込む。Worker は
+  Blob から起動するので、WKWebView と WebKitGTK が choc の独自スキームから Worker を読めるかどうかに左右されない。
+  Ctrl+Space は入力ソースの切り替えに使われることがあるので、macOS では Option+I でも一覧が開く（CodeMirror の既定のキー）。
 - **外のアプリケーション**: 「Explorer で表示」は Finder でファイルを選んで開く。エディターで開くのは VS Code の
   `code -g`（PATH か Visual Studio Code.app の中のもの）、なければ既定のテキストエディター（行は渡らない）。
   ファイルや URL を開くのは既定のアプリケーション（NSWorkspace）。

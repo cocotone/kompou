@@ -44,11 +44,17 @@ extern const unsigned char kompou_gui_app_js[];
 extern const unsigned long long kompou_gui_app_js_size;
 extern const unsigned char kompou_gui_codemirror_js[];
 extern const unsigned long long kompou_gui_codemirror_js_size;
+extern const unsigned char kompou_gui_completion_js[];
+extern const unsigned long long kompou_gui_completion_js_size;
+extern const unsigned char kompou_gui_completion_worker_js[];
+extern const unsigned long long kompou_gui_completion_worker_js_size;
+extern const unsigned long long kompou_gui_typescript_js[];  // embedded with WORDS
+extern const unsigned long long kompou_gui_typescript_js_size;
 extern const unsigned char kompou_gui_editor_js[];
 extern const unsigned long long kompou_gui_editor_js_size;
 extern const unsigned char kompou_gui_previewer_js[];
 extern const unsigned long long kompou_gui_previewer_js_size;
-// types/msi.d.ts (kompou_lib), written next to the copies of the examples.
+// types/msi.d.ts (kompou_lib), written next to the copies of the examples, and read by the code completion.
 extern const unsigned char kompou_types_dts[];
 extern const unsigned long long kompou_types_dts_size;
 
@@ -62,6 +68,10 @@ namespace {
 
 std::string_view embedded(const unsigned char* data, unsigned long long size) {
     return {reinterpret_cast<const char*>(data), size_t(size)};
+}
+
+std::string_view embedded(const unsigned long long* words, unsigned long long size) {
+    return {reinterpret_cast<const char*>(words), size_t(size)};
 }
 
 std::string argString(const ValueView& args, uint32_t i) {
@@ -175,6 +185,25 @@ bool isDefinitionFile(const fs::path& p) {
     for (auto ext : {".ts", ".mts", ".cts", ".js", ".mjs", ".cjs"})
         if (endsWith(name, ext)) return true;
     return false;
+}
+
+/// The names in `folder` below `root` (or outside, with ".."), folders with "/" at the end; at most 2000, and none if it
+/// cannot be read. Not of an absolute path: a definition being typed must not reach for another computer (\\server\...).
+std::vector<std::string> namesInFolder(const fs::path& root, const fs::path& folder) {
+    std::vector<std::string> names;
+    if (folder.has_root_path()) return names;
+    std::error_code ec;
+    for (auto it = fs::directory_iterator(root / folder, fs::directory_options::skip_permission_denied, ec);
+         !ec && it != fs::directory_iterator() && names.size() < 2000; it.increment(ec)) {
+        std::error_code unknown;  // a broken link is listed as a file
+        try {
+            names.push_back(it->path().filename().u8string() + (it->is_directory(unknown) ? "/" : ""));
+        } catch (const std::exception&) {
+            // a name that is not valid Unicode cannot be written in a definition
+        }
+    }
+    std::sort(names.begin(), names.end());
+    return names;
 }
 
 /// The nearest folder of `dir` that exists: the folder itself, else its parent, and so on. Empty if none does.
@@ -424,6 +453,13 @@ struct App::Impl {
         if (path == "/app.js") return R(embedded(kompou_gui_app_js, kompou_gui_app_js_size), "text/javascript");
         if (path == "/codemirror.js")
             return R(embedded(kompou_gui_codemirror_js, kompou_gui_codemirror_js_size), "text/javascript");
+        if (path == "/completion.js")
+            return R(embedded(kompou_gui_completion_js, kompou_gui_completion_js_size), "text/javascript");
+        if (path == "/completion-worker.js")
+            return R(embedded(kompou_gui_completion_worker_js, kompou_gui_completion_worker_js_size), "text/javascript");
+        if (path == "/typescript.js")
+            return R(embedded(kompou_gui_typescript_js, kompou_gui_typescript_js_size), "text/javascript");
+        if (path == "/msi.d.ts") return R(embedded(kompou_types_dts, kompou_types_dts_size), "text/plain; charset=utf-8");
         if (path == "/editor.js") return R(embedded(kompou_gui_editor_js, kompou_gui_editor_js_size), "text/javascript");
         if (path == "/previewer.js")
             return R(embedded(kompou_gui_previewer_js, kompou_gui_previewer_js_size), "text/javascript");
@@ -541,6 +577,15 @@ struct App::Impl {
             }
             std::sort(found.begin(), found.end());
             for (auto& f : found) list.addArrayElement(choc::value::createString(f));
+            return list;
+        });
+
+        // The names in a folder for the completion of a file's path, folders with "/" at the end. `folder` is as the
+        // definition writes it, relative to the entry's folder.
+        wv.bind("kompou_listFolder", [](const ValueView& args) -> Value {
+            auto list = choc::value::createEmptyArray();
+            for (auto& name : namesInFolder(fs::u8path(argString(args, 0)).parent_path(), fs::u8path(argString(args, 1))))
+                list.addArrayElement(choc::value::createString(name));
             return list;
         });
 

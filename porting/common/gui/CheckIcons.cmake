@@ -12,9 +12,10 @@ if(drawn_count EQUAL 0)
 endif()
 
 # (The entity's ";" is left out of the match: CMake would take it for a list separator.)
-# The page's own files: codemirror.js (CodeMirror, bundled by tools/bundle-codemirror.mjs) draws no icons with the font.
+# The page's own files: codemirror.js and typescript.js (bundled by tools/bundle-codemirror.mjs and
+# tools/bundle-typescript.mjs) draw no icons with the font.
 file(GLOB sources "${WEB}/*.html" "${WEB}/*.js" "${WEB}/*.css")
-list(FILTER sources EXCLUDE REGEX "/codemirror\\.js$")
+list(FILTER sources EXCLUDE REGEX "/(codemirror|typescript)\\.js$")
 set(missing "")
 set(used "")
 foreach(source IN LISTS sources)

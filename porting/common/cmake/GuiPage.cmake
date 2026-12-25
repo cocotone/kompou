@@ -21,7 +21,7 @@ function(kompou_porting_gui_page target os_js)
     if(NOT old STREQUAL "${app_text}${os_text}${posix_text}")
         file(WRITE "${app}" "${app_text}${os_text}${posix_text}")
     endif()
-    foreach(asset index.html style.css app.js codemirror.js editor.js previewer.js)
+    foreach(asset index.html style.css app.js codemirror.js completion.js completion-worker.js editor.js previewer.js)
         string(MAKE_C_IDENTIFIER "kompou_gui_${asset}" symbol)
         if(asset STREQUAL "app.js")
             kompou_porting_embed_text(${target} ${symbol} "${app}")
@@ -29,6 +29,7 @@ function(kompou_porting_gui_page target os_js)
             kompou_porting_embed_text(${target} ${symbol} "${KOMPOU_ROOT}/src/gui/web/${asset}")
         endif()
     endforeach()
+    kompou_porting_embed_text(${target} kompou_gui_typescript_js "${KOMPOU_ROOT}/src/gui/web/typescript.js" WORDS)
 
     # The page's icons are glyphs of a Windows font: each needs its drawing in posix.js.
     add_test(NAME porting.gui-icons COMMAND ${CMAKE_COMMAND} -DWEB=${KOMPOU_ROOT}/src/gui/web -DPOSIX_JS=${posix_js}

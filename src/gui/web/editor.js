@@ -44,6 +44,14 @@
     ".cm-panels.cm-panels-bottom": { borderTop: "1px solid var(--stroke-divider)" },
     ".cm-panels.cm-panels-top": { borderBottom: "1px solid var(--stroke-divider)" },
     ".cm-tooltip": { backgroundColor: "var(--flyout)", color: "var(--text)", border: "1px solid var(--stroke-card)" },
+    ".cm-tooltip.cm-tooltip-autocomplete > ul": { fontFamily: "var(--mono)", maxHeight: "16em" },
+    ".cm-tooltip.cm-tooltip-autocomplete > ul > li": { padding: "2px 8px" },
+    ".cm-tooltip.cm-tooltip-autocomplete > ul > li[aria-selected]": { backgroundColor: "var(--accent-soft)", color: "var(--text)" },
+    ".cm-completionMatchedText": { textDecoration: "none", fontWeight: "600" },
+    ".cm-tooltip.cm-completionInfo": { padding: "8px 12px", maxWidth: "420px" },
+    ".completion-signature": { fontFamily: "var(--mono)", fontSize: "12px", overflowWrap: "anywhere" },
+    ".completion-doc": { fontFamily: "var(--sans)", whiteSpace: "pre-wrap" },
+    ".completion-signature + .completion-doc, .completion-doc + .completion-doc": { marginTop: "8px" },
     ".cm-foldPlaceholder": { backgroundColor: "var(--accent-soft)", border: "none", color: "var(--muted)" },
   }, { dark });
 
@@ -65,6 +73,30 @@
     if (/\.(js|mjs|cjs)$/i.test(path)) return CM.javascript();
     if (/\.json$/i.test(path)) return CM.json();
     return [];
+  }
+
+  /// The project for completion.js, or null when no file of the project is shown or completion is turned off.
+  function completionProject() {
+    if (!completion.enabled()) return null;
+    if (!E.entry || !/\.([mc]?[jt]s|json)$/i.test(E.current || "") || !E.current.startsWith(E.root + "\\")) return null;
+    const slashes = rel => rel.replace(/\\/g, "/");
+    return {
+      id: E.entry,
+      file: slashes(E.current.slice(E.root.length + 1)),
+      sources: E.sources.map(slashes),
+      stamp: rel => docOf(abs(rel)) ?? E.times[abs(rel)],
+      async text(rel) {
+        const doc = docOf(abs(rel));
+        return doc ? doc.toString() : ((await host.call("readText", abs(rel))).text ?? "");
+      },
+      list: folder => host.call("listFolder", E.entry, folder),
+    };
+  }
+
+  /// Loads what the first completion in the file shown needs.
+  function prepareCompletion() {
+    const project = completionProject();
+    if (project) completion.prepare(project);
   }
 
   const whitespaceShown = () => settings.get("showWhitespace", true);
@@ -89,6 +121,7 @@
         CM.syntaxHighlighting(highlightStyle),
         CM.bracketMatching(),
         CM.closeBrackets(),
+        CM.autocompletion({ override: [completion.source(completionProject)], icons: false }),
         CM.rectangularSelection(),
         CM.crosshairCursor(),
         CM.highlightActiveLine(),
@@ -100,6 +133,7 @@
           ...CM.historyKeymap,
           ...CM.foldKeymap,
           ...CM.lintKeymap,
+          { key: "Tab", run: CM.acceptCompletion },
           CM.indentWithTab,
         ]),
         language.of(languageFor(path)),
@@ -329,6 +363,7 @@
     renderSources();
     updateDirty();
     cursorStatus();
+    prepareCompletion();
   }
 
   function updateDirty() {
@@ -610,6 +645,7 @@
         view.focus();
       };
       darkQuery.addEventListener("change", applySettings);
+      $("#completion-settings").onclick = () => completion.showSettings(prepareCompletion, () => view.focus());
 
       $("#save-file").onclick = () => save();
       $("#open-in-editor").onclick = () => host.call("openInEditor", E.current, cursorStatus());

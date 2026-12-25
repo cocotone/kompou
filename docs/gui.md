@@ -89,6 +89,28 @@ WebKitGTK and is built from source for now ([platforms.md](platforms.md#kompou-g
 | Build | **Build** runs the same pipeline as `kompou build` and writes `<entry name>.msi` next to the entry. **ICE validation** adds `--validate`. With **Build on save**, every save rebuilds the package, including changes saved in another editor. After a build, **Show in Previewer** switches to the package and **Show in Explorer** selects it in a folder window. **Log**, closed by default, holds the full output of the build. |
 | Diagnostics | Every error and warning, with its code, location, message and fix. **line N** jumps to the line it is about. For esbuild errors that line comes from the message. For definition errors the app searches the entry file for the keys in the location, such as `directories.BINFOLDER.parent`. |
 
+**Completion.** The Code pane offers names while you type, and with Ctrl+Space, in TypeScript, JavaScript and JSON
+definitions: the keys an object can have, with the required ones first, the values of a string such as `directory` or
+`feature`, with the directories and features of your definition, the `session` of a custom action, and the names of the
+project files you import. After the colon of a key it offers what the value can be: the strings its type names, `true`
+and `false`, and the brackets of an object or a list, which open the list again for what goes between them. For a
+GUID, such as `upgradeCode`, it offers a new one, as long as the value is empty. A value that is free text, such as a name, has no suggestions. In JSON, names are inserted in quotes. The type and the comment of
+the selected entry are shown next to the list. Enter or Tab takes the entry, Esc closes the list.
+
+In the path of a file (`file`, `files`, `source`, `icons`, `binaries`, `script`, the pictures and texts of `ui` and
+`macos`, `importDirectory()` and `importRegFile()`), the list shows the folder typed so far, from the definition's folder,
+one level at a time; taking a folder goes into it, and `../` leaves the project. Files of the usual type come first, such
+as `.ico` for an icon. Absolute paths and paths written with `\` are not completed.
+
+The gear button above the code turns completion off, or parts of it: opening the list while you type (when off, only Ctrl+Space
+opens it), opening it after a colon, the files and folders in paths, new GUIDs, and the description next to the list.
+Everything is on at first. A change applies at once, to every definition, and is kept for the next start.
+
+The names come from TypeScript's own language service and the `msi.d.ts` of this
+kompou-gui, so completion needs no Node.js, no `npm install` and no `msi.d.ts` in the project. npm packages and files
+outside the project's folder are not read: names imported from them have no completion. On macOS, where Ctrl+Space
+can be the shortcut that switches the input source, Option+I opens the list too.
+
 Unsaved edits are kept per file while you switch files. A build saves every changed file first. If
 a file changes on disk while you have unsaved edits in it, a banner offers **Reload** or **Keep my
 changes**. Files you have not edited are reloaded silently.
@@ -153,15 +175,18 @@ on an ARM64 PC the x64 `esbuild.exe` is downloaded, see `tools/resolve-esbuild.b
 rest of the tree (`cmake --build --preset x64-release`). To skip it, configure with
 `-DKOMPOU_BUILD_GUI=OFF`.
 
-The page is in `src/gui/web` (`index.html`, `style.css`, `app.js`, `editor.js`, `previewer.js`,
-and `codemirror.js`), and it is embedded in the executable. `codemirror.js` is the code editor,
-bundled from the CodeMirror packages that `package-lock.json` pins by `node tools/bundle-codemirror.mjs`,
-which also writes their license texts to `third_party/licenses/CodeMirror.txt`. Both files are
-committed, so building kompou-gui needs no Node.js; after changing the CodeMirror packages (or what
-`editor.js` takes from them, listed in the script), run it again and commit both. The C++ side is in `src/gui`. `GuiApp.cpp` is the bridge
-between the page and Kompou: short calls are answered directly, and builds, reports, dialogs and
-table dumps run on a worker thread. Setting `KOMPOU_GUI_DEVTOOLS=1` turns on the WebView2 developer
-tools in a Release build.
+The page is in `src/gui/web` (`index.html`, `style.css`, `app.js`, `editor.js`, `completion.js`,
+`completion-worker.js`, `previewer.js`, `codemirror.js` and `typescript.js`), and it is embedded in the
+executable. `codemirror.js` is the code editor, bundled from the CodeMirror packages that `package-lock.json`
+pins by `node tools/bundle-codemirror.mjs`, which also writes their license texts to
+`third_party/licenses/CodeMirror.txt`. Both files are committed, so building kompou-gui needs no Node.js; after
+changing the CodeMirror packages (or what `editor.js` takes from them, listed in the script), run it again and
+commit both. `typescript.js`, the TypeScript language service with the type definitions of ES2020 (4 MB), is
+made the same way by `node tools/bundle-typescript.mjs`, with `third_party/licenses/TypeScript.txt`; run it
+after changing the version of TypeScript. It runs in a worker (`completion-worker.js`), so the editor does not
+wait for it. The C++ side is in `src/gui`. `GuiApp.cpp` is the bridge between the page and Kompou: short calls
+are answered directly, and builds, reports, dialogs and table dumps run on a worker thread. Setting
+`KOMPOU_GUI_DEVTOOLS=1` turns on the WebView2 developer tools in a Release build.
 
 The look follows the [Windows 11 design guidelines](https://learn.microsoft.com/windows/apps/design/)
 (Fluent): Segoe UI Variable and its type ramp, 4px corners for controls and 8px for the content

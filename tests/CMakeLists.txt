@@ -416,11 +416,13 @@ if(KOMPOU_NODE AND EXISTS "${PROJECT_SOURCE_DIR}/node_modules/typescript")
            COMMAND "${KOMPOU_NODE}" "${PROJECT_SOURCE_DIR}/tools/make-sbom.mjs" --version ${PROJECT_VERSION} --arch ${KOMPOU_ARCH}
                    --stage $<TARGET_FILE_DIR:kompou> --choc-dir "${KOMPOU_CHOC_DIR}"
                    --macos-targets $<IF:$<BOOL:${KOMPOU_MACOS_TARGETS}>,ON,OFF> -o "${_out}/sbom.spdx.json")
-  # 5 packages for kompou.exe alone; with kompou-gui.exe, also the CodeMirror packages of its code editor.
+  # 5 packages for kompou.exe alone; with kompou-gui.exe, also the CodeMirror packages and TypeScript of its code editor.
   set_tests_properties(release.sbom PROPERTIES PASS_REGULAR_EXPRESSION "make-sbom: .*sbom\\.spdx\\.json \\([0-9]+ packages, [12] files\\)")
   # kompou-gui's code editor (src/gui/web/codemirror.js) and its license texts are what package-lock.json gives.
   if(EXISTS "${PROJECT_SOURCE_DIR}/node_modules/@codemirror/view")
     add_test(NAME gui.codemirror COMMAND "${KOMPOU_NODE}" "${PROJECT_SOURCE_DIR}/tools/bundle-codemirror.mjs" --check)
+    # So is the TypeScript of its completion (src/gui/web/typescript.js).
+    add_test(NAME gui.typescript COMMAND "${KOMPOU_NODE}" "${PROJECT_SOURCE_DIR}/tools/bundle-typescript.mjs" --check)
   endif()
 else()
   message(STATUS "api.surface test skipped: needs node and `npm ci` (node_modules/typescript)")
@@ -429,6 +431,8 @@ endif()
 # The practices (practices/*.json) against their schema, their sources and facts, and msi.d.ts. Needs Node.js only.
 if(KOMPOU_NODE)
   add_test(NAME practices.check COMMAND "${KOMPOU_NODE}" "${PROJECT_SOURCE_DIR}/tools/check-practices.mjs")
+  # The code completion of kompou-gui, without the app: its worker with the committed typescript.js.
+  add_test(NAME gui.completion COMMAND "${KOMPOU_NODE}" "${CMAKE_CURRENT_SOURCE_DIR}/gui/completion.mjs")
 endif()
 
 # Definitions that must be rejected; the expected code is on the first line: `// expect: CODE`.
