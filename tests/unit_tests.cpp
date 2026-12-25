@@ -1408,6 +1408,121 @@ TEST(msi_import_comments) {
     }
 }
 
+TEST(paths_below_a_folder) {
+    for (bool windows : {false, true}) {
+        for (auto* path : {"a", "files/INSTALLFOLDER/a.txt", ".hidden", "a b/c..d", "a.", "\xE6\x97\xA5\xE6\x9C\xAC"}) CHECK(isPathBelow(path, windows));
+        for (auto* path : {"", ".", "..", "/a", "a/", "a//b", "a/../b", "a/./b", "../a", "//server/share"}) CHECK(!isPathBelow(path, windows));
+        for (auto* path : {"..\\a", "a\\b", "C:", "C:/a", "a:b", "...", ".. ", "a/ /b"}) CHECK(isPathBelow(path, windows) == !windows);
+    }
+}
+
+/// Sets a cell of the row with this key.
+void setCell(msi::LowerResult& l, const std::string& table, const std::string& key, const std::string& column, const std::string& value) {
+    auto& t = l.db.tables.at(table);
+    auto k = size_t(t.def.columnIndex(t.def.columns[0].name)), c = size_t(t.def.columnIndex(column));
+    bool found = false;
+    for (auto& r : t.rows)
+        if (msi::cellToString(r[k]) == key) {
+            r[c] = value;
+            found = true;
+        }
+    CHECK(found);
+}
+
+/// The files below `dir`, but for the package and what is in `out`.
+std::set<std::string> filesOutside(const std::filesystem::path& dir, const std::filesystem::path& out) {
+    std::set<std::string> found;
+    for (auto& e : std::filesystem::recursive_directory_iterator(dir)) {
+        auto path = e.path().lexically_relative(dir).generic_u8string();
+        if (!e.is_directory() && !startsWith(path, out.lexically_relative(dir).generic_u8string() + "/") && !endsWith(path, ".msi")) found.insert(path);
+    }
+    return found;
+}
+
+// A package of anyone writes nothing outside of the output folder, whatever its files, folders and cabinet are called.
+TEST(msi_import_stays_in_its_folder) {
+    auto dir = scratch("import-msi-stays");
+    auto out = dir / "a" / "b" / "c";
+    auto refused = [&](const char* name, const std::function<void(msi::LowerResult&)>& change) {
+        auto r = importChangedMsi(definition("1.0.0"), dir / "unit.msi", out, change);
+        bool good = !r.ok && hasCode(r.diags, "KOMPOU8004") && filesOutside(dir, out).empty() && !std::filesystem::exists(out);
+        if (!good) {
+            std::fprintf(stderr, "  %s\n", name);
+            for (auto& i : r.diags.items) std::fprintf(stderr, "  %s\n", formatDiagnostic(i).c_str());
+            for (auto& f : filesOutside(dir, out)) std::fprintf(stderr, "  written: %s\n", f.c_str());
+        }
+        std::error_code ec;
+        std::filesystem::remove_all(dir / "a", ec);
+        return good;
+    };
+    auto file = [](const std::string& name) { return [name](msi::LowerResult& l) { setCell(l, "File", "App", "FileName", name); }; };
+    CHECK(refused("file", file("HELLO.TXT|../../../evil.txt")));
+    CHECK(refused("file without a short name", file("../../../../evil.txt")));
+    CHECK(refused("no file name", file("HELLO.TXT|..")));
+    CHECK(refused("folder", [](msi::LowerResult& l) {
+        const std::string id = "../../../folder";
+        setCell(l, "Directory", "INSTALLFOLDER", "Directory", id);
+        for (auto* component : {"App", "Reg"}) setCell(l, "Component", component, "Directory_", id);
+    }));
+    // On Windows a "\" is a separator too; elsewhere it is a character of the name.
+    if (kWindows) {
+        CHECK(refused("file with \\", file("HELLO.TXT|..\\..\\..\\evil.txt")));
+        CHECK(refused("file with a drive", file("HELLO.TXT|C:evil.txt")));
+    } else {
+        auto r = importChangedMsi(definition("1.0.0"), dir / "unit.msi", out, file("HELLO.TXT|..\\..\\..\\evil.txt"));
+        CHECK(r.ok && std::filesystem::exists(out / "files" / "INSTALLFOLDER" / "..\\..\\..\\evil.txt"));
+        CHECK(filesOutside(dir, out).empty());
+    }
+}
+
+// Nor does it bring in files of this computer that are not in its folder: they would be among those of the definition.
+TEST(msi_import_reads_its_folder_only) {
+    auto dir = scratch("import-msi-reads");
+    writeBytes(dir / "private" / "secret.txt", "my secret");
+    auto package = dir / "package" / "unit.msi";
+    auto out = dir / "out";
+    auto imported = [&](const std::string& layout, const std::function<void(msi::LowerResult&)>& change) {
+        std::error_code ec;
+        std::filesystem::remove_all(out, ec);
+        return importChangedMsi(definition("1.0.0", R"(, "media": { "layout": ")" + layout + "\" }"), package, out, change);
+    };
+    auto unread = [&](const MsiImport& r) {
+        bool said = std::any_of(r.diags.items.begin(), r.diags.items.end(), [](auto& i) {
+            return i.code == "KOMPOU8003" && i.message.find("outside of the folder of the package") != std::string::npos;
+        });
+        bool copied = false;
+        for (auto& e : std::filesystem::recursive_directory_iterator(out)) copied = copied || (e.is_regular_file() && e.path().filename() != "installer.ts");
+        return r.ok && said && !copied && r.report.missingFiles == 1;
+    };
+    // Uncompressed: the path is made of the names of the folders and of the file (the short ones, or the long ones).
+    auto folder = [](const std::string& name) { return [name](msi::LowerResult& l) { setCell(l, "Directory", "INSTALLFOLDER", "DefaultDir", name); }; };
+    for (std::string up : {"../../private", "..\\..\\private"}) {
+        CHECK(unread(imported("uncompressed", [&](msi::LowerResult& l) {
+            folder("UNIT|Unit:" + up)(l);
+            setCell(l, "File", "App", "FileName", "secret.txt");
+        })));
+    }
+    // A cabinet next to the package: with a path to another one.
+    std::string cabinet;
+    auto good = imported("external", [&](msi::LowerResult& l) {
+        cabinet = l.cabinets.at(0).name;
+        msi::buildCabinet((dir / "private" / "other.cab").u8string(), l.cabinets[0].entries, "mszip");
+        std::filesystem::create_directories(package.parent_path());
+        std::filesystem::copy_file(dir / "private" / "other.cab", package.parent_path() / cabinet);
+    });
+    CHECK(good.ok && good.report.missingFiles == 0);
+    CHECK(std::filesystem::exists(out / "files" / "INSTALLFOLDER" / "hello.txt"));
+    const auto other = replaceAll((dir / "private" / "other.cab").u8string(), "\\", "/");
+    for (std::string name : {std::string("../private/other.cab"), std::string("..\\private\\other.cab"), other})
+        CHECK(unread(imported("external", [&](msi::LowerResult& l) { setCell(l, "Media", "1", "Cabinet", name); })));
+    // The files that are below the folder of the package come along.
+    auto loose = imported("uncompressed", [&](msi::LowerResult& l) {
+        for (auto& f : l.layoutFiles) writeBytes(package.parent_path() / std::filesystem::u8path(replaceAll(f.relativePath, "\\", "/")), "loose");
+    });
+    CHECK(loose.ok && loose.report.missingFiles == 0);
+    CHECK_EQ(readBytes(out / "files" / "INSTALLFOLDER" / "hello.txt"), std::string("loose"));
+}
+
 #if KOMPOU_MACOS_TARGETS
 // ---------------------------------------------------------------------------
 // Writing .pkg files (src/pkg): the formats, then the whole product archive. Down to the end of the file, the

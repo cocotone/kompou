@@ -147,12 +147,6 @@ fs::path makeWorkFolder() {
     throw std::runtime_error("cannot make a work folder in " + fs::temp_directory_path().u8string());
 }
 
-#if defined(_WIN32)
-constexpr bool kWindows = true;
-#else
-constexpr bool kWindows = false;
-#endif
-
 /// Thrown after the error is reported: a file of the package would be written outside of the output folder.
 struct Refused {};
 

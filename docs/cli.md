@@ -402,8 +402,8 @@ lists the differences that remain and why.
 | ---- | -------- | ------- |
 | `KOMPOU8001` | error | the file is not a package (`.msi`, `.pkg`, `.dmg`), or it is damaged |
 | `KOMPOU8002` | error | the definition already exists (pass `--force`) |
-| `KOMPOU8003` | warning | files could not be extracted (no cabinet next to the package, a cached package from `C:\Windows\Installer`); the definition is written, with each `source` where the file should be |
-| `KOMPOU8004` | error | a file cannot be written, or a `.pkg` or `.dmg` has one that would go outside of the output folder: below a symbolic link, or with a name that is a path on Windows (`\`, `:`) |
+| `KOMPOU8003` | warning | files could not be extracted (no cabinet next to the package, a cached package from `C:\Windows\Installer`), or the package names files outside of its own folder, which are not read; the definition is written, with each `source` where the file should be |
+| `KOMPOU8004` | error | a file cannot be written, or the package has one that would go outside of the output folder: through `..` in a name of a `.msi`, below a symbolic link of a `.pkg` or `.dmg`, or with a name that is a path on Windows (`\`, `:`) |
 
 ### A .pkg or a .dmg
 

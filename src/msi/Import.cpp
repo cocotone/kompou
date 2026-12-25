@@ -188,9 +188,11 @@ public:
         directories();
         features();
         components();
+        if (diags.hasErrors()) return false;  // a file outside of the output folder: nothing is written
         properties();
         launchConditions();
         iconsAndBinaries();
+        if (diags.hasErrors()) return false;
         media();
         if (diags.hasErrors()) return false;
         sequences();
@@ -752,6 +754,7 @@ private:
                     rel = "files/" + dir + "/" + f.key + "/" + longName;
                     usedPaths.insert(toLowerAscii(rel));
                 }
+                checkPath(rel);
                 fileRel[f.key] = rel;
                 Js x = Js::object();
                 x.set("source", Js::text(rel));
@@ -1019,7 +1022,16 @@ private:
         }
     }
 
+    /// Reports a path in the output folder, made of names of the package, that would be elsewhere.
+    bool checkPath(const std::string& rel) {
+        if (isPathBelow(rel, kWindows)) return true;
+        diags.error("KOMPOU8004", opt.msiPath, "cannot write " + rel + ": the names in the package lead out of the output folder",
+                    "The package is damaged, or made to write elsewhere: do not trust it if it is not yours.");
+        return false;
+    }
+
     bool save(const std::string& rel, const std::string& bytes) {
+        if (!checkPath(rel)) return false;
         if (writeFile(outDir / fs::u8path(rel), bytes)) return true;
         diags.error("KOMPOU8004", rel, "cannot write " + (outDir / fs::u8path(rel)).u8string(), "Check the output folder.");
         return false;
@@ -1149,6 +1161,13 @@ private:
             if (!ok) diags.error("KOMPOU8004", dir.u8string(), "cannot create the folder " + dir.u8string(), "Check the output folder.");
             return folders[dir] = ok;
         };
+        // Files are read from below the package's folder only: a package of anyone could name any other file of this
+        // computer, to have it copied among the files of the definition. Its paths are Windows paths on every system.
+        auto besidePackage = [&](const std::string& path) -> std::optional<fs::path> {
+            auto p = replaceAll(path, "\\", "/");
+            if (!isPathBelow(p, true)) return std::nullopt;
+            return (msiPath.parent_path() / fs::u8path(p)).make_preferred();
+        };
         auto tmp = outDir / ".kompou-import";
         for (auto& [name, want] : perCab) {
             bool writable = true;
@@ -1157,13 +1176,18 @@ private:
             fs::path cabPath;
             if (cabEmbedded[name]) {
                 auto bytes = readCabinetStream(name);
-                cabPath = tmp / fs::u8path(name);
+                cabPath = tmp / "embedded.cab";  // not `name`, which can be any path
                 if (bytes.empty() || !writeFile(cabPath, bytes)) {
                     missing(want.size(), "the embedded cabinet '" + name + "' cannot be read");
                     continue;
                 }
             } else {
-                cabPath = msiPath.parent_path() / fs::u8path(name);
+                auto beside = besidePackage(name);
+                if (!beside) {
+                    missing(want.size(), "the cabinet " + name + " is outside of the folder of the package");
+                    continue;
+                }
+                cabPath = *beside;
                 if (!fs::is_regular_file(cabPath, ec)) {
                     missing(want.size(), "the cabinet " + cabPath.u8string() + " is missing");
                     continue;
@@ -1191,19 +1215,28 @@ private:
             auto colon = dd.find(':');
             std::string name = pick(colon == std::string::npos ? dd : dd.substr(colon + 1));
             std::string p = sourceDir(parent, depth + 1);
-            if (name != "." && !name.empty()) p += name + "\\";
+            if (name != "." && !name.empty()) p += name + "/";
             return cache[id] = p;
         };
         auto comp = snap.table("Component");
+        size_t looseOutside = 0;
+        std::string firstOutside;
         for (auto f : loose) {
             std::string dir = comp ? comp->get((*f)["Component_"], "Directory_") : std::string();
-            auto src = msiPath.parent_path() / fs::u8path(sourceDir(dir, 0) + pick((*f)["FileName"]));
+            auto path = sourceDir(dir, 0) + pick((*f)["FileName"]);
+            auto src = besidePackage(path);
+            if (!src) {
+                if (!looseOutside++) firstOutside = path;
+                continue;
+            }
             auto dest = outDir / fs::u8path(fileRel[f->key]);
             if (!makeFolder(dest.parent_path())) continue;
-            if (!fs::copy_file(src, dest, fs::copy_options::overwrite_existing, ec)) {
-                if (!looseMissing++) firstLoose = src.u8string();
+            if (!fs::copy_file(*src, dest, fs::copy_options::overwrite_existing, ec)) {
+                if (!looseMissing++) firstLoose = src->u8string();
             }
         }
+        if (looseOutside)
+            missing(looseOutside, "their uncompressed source files are outside of the folder of the package (e.g. " + firstOutside + ")");
         if (looseMissing) missing(looseMissing, "the uncompressed source files are not next to the package (e.g. " + firstLoose + ")");
 
         // media: layout, cabinet name, compression and how the cabinets were split.

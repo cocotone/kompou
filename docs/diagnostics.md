@@ -538,8 +538,8 @@ See also [cli.md](cli.md#import).
 | ---- | -------- | ------- |
 | `KOMPOU8001` | error | the file cannot be read as a package |
 | `KOMPOU8002` | error | the definition exists (use `--force`) |
-| `KOMPOU8003` | warning | files could not be extracted |
-| `KOMPOU8004` | error | a file or folder of the output cannot be written, or would be outside of the output folder (below a symbolic link of the package, or with a name that Windows takes as a path) |
+| `KOMPOU8003` | warning | files could not be extracted, or the package names files outside of its own folder, which are not read |
+| `KOMPOU8004` | error | a file or folder of the output cannot be written, or would be outside of the output folder (through `..` in a name, below a symbolic link of the package, or with a name that Windows takes as a path) |
 | `KOMPOU8005` | error | the `.pkg` was not built by Kompou (its PackageInfo has no `generator-version="Kompou …"`) |
 | `KOMPOU8006` | error | the `.dmg` holds no installer package (an application to drag into a folder, for one) |
 | `KOMPOU8007` | warning | the uninstaller next to the `.pkg` was not found or cannot be read: the definition gets the default one |
