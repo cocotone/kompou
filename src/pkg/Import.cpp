@@ -1023,7 +1023,7 @@ private:
             note("built by Kompou " + generatorVersion + ": a rebuild by this Kompou (" + std::string(KOMPOU_VERSION) +
                  ") differs in generator-version and in what the versions changed");
 
-        std::string fileName = sourcePath.filename().u8string();
+        std::string fileName = ts::commentText(sourcePath.filename().u8string());
         std::string target = rep.diskImage ? "dmg" : "pkg";
         std::string ts = "// Imported from " + fileName + " by `kompou import` (Kompou " + KOMPOU_VERSION + ").\n"
                          "//\n"
@@ -1034,7 +1034,7 @@ private:
                                         : "//   kompou diff \"" + fileName + "\" rebuilt.pkg\n");
         if (!rep.notes.empty()) {
             ts += "//\n// Not carried over exactly:\n";
-            for (auto& n : rep.notes) ts += "//   - " + replaceAll(n, "\n", " ") + "\n";
+            for (auto& n : rep.notes) ts += "//   - " + ts::commentText(n) + "\n";
         }
         for (size_t i = 0; i < languages.size() && !strings.empty(); ++i) {
             std::vector<std::pair<std::string, std::string>> texts;

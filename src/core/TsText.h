@@ -15,6 +15,10 @@ std::string q(std::string_view s);
 /// `s` as the key of an object: bare when it is an identifier, else quoted.
 std::string jsKey(std::string_view s);
 
+/// `s` as the text of a `//` comment: what ends a line in JavaScript (LF, CR, U+2028, U+2029), and any other control
+/// character, becomes a space. A string of a package in a comment must not go on as code.
+std::string commentText(std::string_view s);
+
 /// A JavaScript value to print: raw text, an object or an array.
 struct Js {
     enum class Kind { Raw, Object, Array } kind = Kind::Raw;

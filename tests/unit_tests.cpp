@@ -4,14 +4,18 @@
 #include "core/Json.h"
 #include "core/Process.h"
 #include "core/Text.h"
+#include "core/TsText.h"
 #include "core/Uuid.h"
 #include "ir/FromJson.h"
 #include "ir/Localization.h"
 #include "js/QuickJS.h"
+#include "msi/Cabinet.h"
+#include "msi/Import.h"
 #include "msi/Lower.h"
 #include "msi/PeMeaning.h"
 #include "msi/Sequences.h"
 #include "msi/ShortNames.h"
+#include "msi/Writer.h"
 #include "pkg/Check.h"
 #include "pkg/Folders.h"
 #include "practice/Generate.h"
@@ -1300,6 +1304,110 @@ TEST(mac_scope_files_and_features) {
         "file": "hello.txt" } })")).diags, "KOMPOU1035"));
 }
 
+// ---------------------------------------------------------------------------
+// Reading packages of anyone back (kompou import)
+
+std::string readBytes(const std::filesystem::path& p) {
+    std::ifstream in(p, std::ios::binary);
+    return std::string(std::istreambuf_iterator<char>(in), {});
+}
+
+void writeBytes(const std::filesystem::path& p, const std::string& bytes) {
+    std::filesystem::create_directories(p.parent_path());
+    std::ofstream(p, std::ios::binary) << bytes;
+}
+
+/// A folder of its own for a test, empty.
+std::filesystem::path scratch(const std::string& name) {
+    auto dir = std::filesystem::temp_directory_path() / ("kompou-unit-" + name);
+    std::error_code ec;
+    std::filesystem::remove_all(dir, ec);
+    std::filesystem::create_directories(dir);
+    return dir;
+}
+
+/// The lines of a definition up to its import that are not a `//` comment, by what ends a line in JavaScript.
+std::vector<std::string> codeBeforeImport(std::string text) {
+    for (auto* end : {"\r", "\xE2\x80\xA8", "\xE2\x80\xA9"}) text = replaceAll(text, end, "\n");
+    std::vector<std::string> out;
+    for (auto& line : split(text, '\n')) {
+        if (startsWith(line, "import ")) return out;
+        if (!startsWith(line, "//")) out.push_back(line);
+    }
+    out.push_back("<no import>");
+    return out;
+}
+
+TEST(comments_of_a_definition) {
+    CHECK_EQ(ts::commentText("a\nb\rc\r\nd\te\x7F" "f"), std::string("a b c  d e f"));
+    CHECK_EQ(ts::commentText("a\xE2\x80\xA8" "b\xE2\x80\xA9" "c"), std::string("a b c"));  // U+2028, U+2029
+    CHECK_EQ(ts::commentText("\xE2\x80\xA6 \xE6\x97\xA5\xE6\x9C\xAC \xE2\x80"), std::string("\xE2\x80\xA6 \xE6\x97\xA5\xE6\x9C\xAC \xE2\x80"));
+    auto js = ts::Js::object(true);
+    js.set("a", ts::Js::number(1), "one\ntwo\rthree");
+    CHECK_EQ(ts::renderJs(js, 0, 0), std::string("{\n  // one\n  // two three\n  a: 1,\n}"));
+}
+
+struct MsiImport {
+    bool built = false, ok = false;
+    msi::ImportReport report;
+    Diagnostics diags;
+    std::string definition;  // the installer.ts written
+};
+
+/// Builds `json` into `package`, with its tables changed by `change` as another tool could write them, and imports it into
+/// `out`/installer.ts.
+MsiImport importChangedMsi(const std::string& json, const std::filesystem::path& package, const std::filesystem::path& out,
+                           const std::function<void(msi::LowerResult&)>& change) {
+    MsiImport r;
+    auto work = scratch("import-msi-work");
+    ir::Package pkg;
+    msi::LowerOptions lo;
+    lo.workDir = work.u8string();
+    msi::LowerResult l;
+    Diagnostics d;
+    try {
+        if (ir::packageFromJson(json, fixtures(), pkg, d) && msi::lower(pkg, lo, l, d)) {
+            for (auto& cab : l.cabinets) {
+                auto path = (work / std::filesystem::u8path(cab.name)).u8string();
+                msi::buildCabinet(path, cab.entries, "mszip");
+                if (l.embedCabinets) l.db.streams.emplace_back(cab.name, path);
+            }
+            change(l);
+            std::filesystem::create_directories(package.parent_path());
+            msi::writeDatabase(l.db, package.u8string(), d);
+            r.built = !d.hasErrors();
+        }
+    } catch (const FatalError& e) {
+        d.add(e.diag);
+    }
+    for (auto& i : d.items) std::fprintf(stderr, "  %s\n", formatDiagnostic(i).c_str());
+    CHECK(r.built);
+    if (!r.built) return r;
+    msi::ImportOptions opt;
+    opt.msiPath = package.u8string();
+    opt.outPath = (out / "installer.ts").u8string();
+    r.ok = msi::importPackage(opt, r.report, r.diags);
+    r.definition = readBytes(out / "installer.ts");
+    return r;
+}
+
+// The strings of a package that go into comments of the definition do not become code, which a build would run.
+TEST(msi_import_comments) {
+    auto dir = scratch("import-msi-comments");
+    for (std::string end : {"\r", "\n", "\xE2\x80\xA8", "\xE2\x80\xA9"}) {
+        auto r = importChangedMsi(definition("1.0.0"), dir / std::filesystem::u8path("a\xE2\x80\xA8throw 1; b.msi"), dir / "out",
+                                  [&](msi::LowerResult& l) {
+                                      l.db.codepage = l.db.summary.codepage = 65001;  // 1252 has no U+2028
+                                      l.db.summary.subject = "Unit" + end + "throw new Error('code ran'); //";
+                                  });
+        CHECK(r.ok);
+        CHECK(r.definition.find("Subject 'Unit throw new Error('code ran'); //'") != std::string::npos);
+        CHECK_EQ(join(codeBeforeImport(r.definition), "|"), std::string());
+        std::error_code ec;
+        std::filesystem::remove_all(dir / "out", ec);
+    }
+}
+
 #if KOMPOU_MACOS_TARGETS
 // ---------------------------------------------------------------------------
 // Writing .pkg files (src/pkg): the formats, then the whole product archive. Down to the end of the file, the
@@ -1489,25 +1597,6 @@ TEST(pkg_bom) {
         threw = true;
     }
     CHECK(threw);
-}
-
-std::string readBytes(const std::filesystem::path& p) {
-    std::ifstream in(p, std::ios::binary);
-    return std::string(std::istreambuf_iterator<char>(in), {});
-}
-
-void writeBytes(const std::filesystem::path& p, const std::string& bytes) {
-    std::filesystem::create_directories(p.parent_path());
-    std::ofstream(p, std::ios::binary) << bytes;
-}
-
-/// A folder of its own for a test, empty.
-std::filesystem::path scratch(const std::string& name) {
-    auto dir = std::filesystem::temp_directory_path() / ("kompou-unit-" + name);
-    std::error_code ec;
-    std::filesystem::remove_all(dir, ec);
-    std::filesystem::create_directories(dir);
-    return dir;
 }
 
 TEST(pkg_xar) {
@@ -3023,6 +3112,33 @@ TEST(pkg_import_page_names) {
     auto definition = readBytes(dir / "a" / "b" / "installer.ts");
     CHECK(definition.find("license: \"macos/license.txt\"") != std::string::npos);
     CHECK(definition.find("welcome:") == std::string::npos && definition.find("readme:") == std::string::npos);
+}
+
+// The strings of a package that go into comments of the definition do not become code, which a build would run.
+TEST(pkg_import_comments) {
+    auto dir = scratch("import-comments");
+    for (std::string end : {"&#13;", "&#10;", "\xE2\x80\xA8", "\xE2\x80\xA9"}) {
+        std::vector<pkg::XarFile> files(2);
+        files[0].path = "Distribution";
+        files[0].data = R"(<installer-gui-script minSpecVersion="2"><title>Unit</title>
+            <choices-outline><line choice="com.example.unit.main"/></choices-outline>
+            <choice id="com.example.unit.main" title="Main"/>
+            <product id="com.example.unit" version="1.0.0"/></installer-gui-script>)";
+        files[1].path = "Main.pkg/PackageInfo";
+        files[1].data = "<pkg-info identifier=\"com.example.unit.main\" generator-version=\"Kompou 9.9.9" + end + "throw 1; //\"/>";
+        auto package = dir / std::filesystem::u8path("a\xE2\x80\xA8throw 1; b.pkg");
+        pkg::writeXar(files, package.u8string(), 0);
+        pkg::ImportOptions opt;
+        opt.packagePath = package.u8string();
+        opt.outPath = (dir / "out" / "installer.ts").u8string();
+        opt.force = true;
+        pkg::ImportReport report;
+        Diagnostics d;
+        CHECK(pkg::importPackage(opt, report, d));
+        auto text = readBytes(dir / "out" / "installer.ts");
+        CHECK(text.find("built by Kompou 9.9.9 throw 1; //") != std::string::npos);
+        CHECK_EQ(join(codeBeforeImport(text), "|"), std::string());
+    }
 }
 
 // A package or disk image of anyone writes nothing outside of the output folder: not through a symbolic link, and not through

@@ -1455,7 +1455,7 @@ private:
         if (!jTables.empty())
             root.set("tables", jTables, "Rows that have no declarative form in Kompou, as they were in the package.");
 
-        std::string msiName = msiPath.filename().u8string();
+        std::string msiName = ts::commentText(msiPath.filename().u8string());
         std::string ts = "// Imported from " + msiName + " by `kompou import` (Kompou " + KOMPOU_VERSION + ").\n"
                          "//\n"
                          "// Rebuild it and compare the result with the original:\n"
@@ -1463,7 +1463,7 @@ private:
                          "//   kompou diff \"" + msiName + "\" rebuilt.msi\n";
         if (!rep.notes.empty()) {
             ts += "//\n// Not carried over exactly:\n";
-            for (auto& n : rep.notes) ts += "//   - " + replaceAll(n, "\n", " ") + "\n";
+            for (auto& n : rep.notes) ts += "//   - " + ts::commentText(n) + "\n";
         }
         ts += "import { defineProduct } from \"kompou\";\n\nexport default defineProduct(" + renderJs(root, 0, 30) + ");\n";
         std::error_code ec;

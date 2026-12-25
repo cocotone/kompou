@@ -35,6 +35,22 @@ std::string jsKey(std::string_view s) {
     return ok ? std::string(s) : q(s);
 }
 
+std::string commentText(std::string_view s) {
+    std::string o;
+    for (size_t i = 0; i < s.size(); ++i) {
+        auto c = static_cast<unsigned char>(s[i]);
+        if (c < 0x20 || c == 0x7F) {
+            o += ' ';
+        } else if (auto three = s.substr(i, 3); three == "\xE2\x80\xA8" || three == "\xE2\x80\xA9") {  // U+2028, U+2029
+            o += ' ';
+            i += 2;
+        } else {
+            o += s[i];
+        }
+    }
+    return o;
+}
+
 std::string inlineJs(const Js& v) {
     switch (v.kind) {
     case Js::Kind::Raw: return v.raw;
@@ -76,7 +92,7 @@ std::string renderJs(const Js& v, int indent, size_t column) {
     if (v.kind == Js::Kind::Object) {
         for (size_t i = 0; i < v.members.size(); ++i) {
             if (!v.comments[i].empty())
-                for (auto& line : split(v.comments[i], '\n')) s += pad2 + "// " + line + "\n";
+                for (auto& line : split(v.comments[i], '\n')) s += pad2 + "// " + commentText(line) + "\n";
             auto k = jsKey(v.members[i].first);
             s += pad2 + k + ": " + renderJs(v.members[i].second, indent + 2, size_t(indent) + 4 + k.size()) + ",\n";
         }
