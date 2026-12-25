@@ -17,6 +17,7 @@
 #include "ir/Localization.h"
 #include "pkg/Lower.h"
 
+#include <map>
 #include <string>
 #include <vector>
 
@@ -32,5 +33,8 @@ std::string languageName(const std::string& culture, const std::vector<Language>
 
 /// The text of a Localizable.strings.
 std::string stringsFile(const Language& language);
+
+/// The texts of a Localizable.strings that stringsFile wrote. Throws std::runtime_error.
+std::map<std::string, std::string> readStringsFile(const std::string& text);
 
 } // namespace kompou::pkg

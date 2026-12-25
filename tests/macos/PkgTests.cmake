@@ -144,6 +144,10 @@ foreach(_import IN ITEMS "pkg-keys|pkg|${_mac_root}/tests/integration/keys-macos
                    "-DWORK=${_mac_out}/import-${_name}" -P "${CMAKE_CURRENT_LIST_DIR}/ImportRoundtrip.cmake")
   list(APPEND _mac_tests import.${_name})
 endforeach()
+# What the import of a package with several languages leaves out, it lists (ImportLanguages.cmake).
+add_test(NAME macos.import-languages
+         COMMAND ${CMAKE_COMMAND} -DKOMPOU=$<TARGET_FILE:kompou> "-DENTRY=${_mac_root}/examples/localized-pkg/installer.ts"
+                 "-DWORK=${_mac_out}/import-languages" -P "${CMAKE_CURRENT_LIST_DIR}/ImportLanguages.cmake")
 # `kompou diff` of two .pkg files, and of files that are not both packages (DiffPkg.cmake).
 add_test(NAME macos.diff-pkg
          COMMAND ${CMAKE_COMMAND} -DKOMPOU=$<TARGET_FILE:kompou> "-DENTRY=${_mac_root}/tests/integration/keys-macos.ts"

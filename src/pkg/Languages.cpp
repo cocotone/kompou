@@ -6,6 +6,8 @@
 #include <algorithm>
 #include <functional>
 #include <map>
+#include <stdexcept>
+#include <string_view>
 
 namespace kompou::pkg {
 
@@ -62,6 +64,32 @@ std::string stringsFile(const Language& language) {
     };
     std::string out;
     for (auto& [key, text] : language.texts) out += quoted(key) + " = " + quoted(text) + ";\n";
+    return out;
+}
+
+std::map<std::string, std::string> readStringsFile(const std::string& text) {
+    size_t i = 0;
+    auto expect = [&](std::string_view s) {
+        if (text.compare(i, s.size(), s) != 0) throw std::runtime_error("a Localizable.strings is not as Kompou writes it");
+        i += s.size();
+    };
+    auto quoted = [&] {
+        expect("\"");
+        std::string out;
+        for (; i < text.size() && text[i] != '"'; ++i) {
+            if (text[i] == '\\' && i + 1 < text.size()) out += text[++i] == 'n' ? '\n' : text[i];
+            else out += text[i];
+        }
+        expect("\"");
+        return out;
+    };
+    std::map<std::string, std::string> out;
+    while (i < text.size()) {
+        auto key = quoted();
+        expect(" = ");
+        out[key] = quoted();
+        expect(";\n");
+    }
     return out;
 }
 

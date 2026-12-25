@@ -9,6 +9,7 @@
 #include "dmg/Hfs.h"
 #include "dmg/Read.h"
 #include "pkg/Folders.h"
+#include "pkg/Languages.h"
 #include "pkg/Read.h"
 #include "pkg/Uninstaller.h"
 
@@ -222,6 +223,7 @@ public:
         }
         try {
             distribution = xml::parse(main.distribution);
+            readLanguages();
             product();
             choices();
             features();
@@ -366,8 +368,22 @@ private:
 
     // ------------------------------------------------------------------ the Distribution
 
+    /// The languages of a package with several (pkg/Languages.h), the first culture of the build first.
+    void readLanguages() {
+        const std::string file = ".lproj/Localizable.strings";
+        for (auto& [path, data] : main.resources)
+            if (endsWith(path, file)) languages.push_back({path.substr(0, path.size() - file.size()), {}, readStringsFile(data)});
+    }
+
+    /// A text of the Distribution: in a package with several languages it is a key, and this gives the text in the first one.
+    std::string shown(const std::string& text) const {
+        if (languages.empty()) return text;
+        auto it = languages[0].texts.find(text);
+        return it == languages[0].texts.end() ? text : it->second;
+    }
+
     void product() {
-        if (auto* t = distribution.child("title")) name = t->text;
+        if (auto* t = distribution.child("title")) name = shown(t->text);
         auto* prod = distribution.child("product");
         if (!prod) throw std::runtime_error("the Distribution has no <product>");
         identifier = prod->attributeOr("id");
@@ -402,8 +418,8 @@ private:
             if (e.name != "choice") continue;
             ChoiceNode c;
             c.id = e.attributeOr("id");
-            c.title = e.attributeOr("title");
-            c.description = e.attributeOr("description");
+            c.title = shown(e.attributeOr("title"));
+            c.description = shown(e.attributeOr("description"));
             c.visible = e.attributeOr("start_visible", "true") != "false";
             c.enabled = e.attributeOr("start_enabled", "true") != "false";
             c.selected = e.attributeOr("start_selected", "true").find("true") != std::string::npos;
@@ -486,7 +502,8 @@ private:
             if (endsWith(c.name, "-leftout.pkg")) sharedFrom(scriptOf(main, c.name, "./preinstall"));
         }
         // The message about a newer release (majorUpgrade).
-        if (auto message = jsStringAfter(script, "my.result.message = ")) newerMessage = *message;
+        for (auto* marker : {"my.result.message = ", "my.result.message = system.localizedString("})
+            if (auto message = jsStringAfter(script, marker)) newerMessage = shown(*message);
     }
 
     void sharedFrom(const std::string& text) {
@@ -733,6 +750,34 @@ private:
         if (std::find(rep.notes.begin(), rep.notes.end(), n) == rep.notes.end()) rep.notes.push_back(n);
     }
 
+    /// Notes what the definition does not have of the other languages.
+    void noteLanguages() {
+        if (languages.empty()) return;
+        std::string all = languages[0].name, others;
+        for (size_t i = 1; i < languages.size(); ++i) {
+            all += ", " + languages[i].name;
+            others += (others.empty() ? "" : ", ") + languages[i].name + " (" + std::to_string(languages[i].texts.size()) + ")";
+        }
+        note("the package has several languages (" + all + "): the definition has the texts in " + languages[0].name +
+             " only, and no macos.pkg.cultures");
+        if (!others.empty()) note("left out: the texts in " + others + ", from Resources/<language>.lproj/Localizable.strings");
+    }
+
+    /// Notes a page or picture that the definition does not have; `file` is its name in the Distribution.
+    void notePage(const std::string& element, const std::string& file) {
+        const std::string key = "left out: macos.pkg." + (element == "background-darkAqua" ? "background.dark" : element);
+        auto has = [&](const std::string& path) {
+            return std::any_of(main.resources.begin(), main.resources.end(),
+                               [&](auto& r) { return r.first == path || startsWith(r.first, path + "/"); });
+        };
+        if (std::any_of(languages.begin(), languages.end(), [&](auto& l) { return has(l.name + ".lproj/" + file); }))
+            note(key + ", which differs between the languages: Resources/<language>.lproj/" + file);
+        else if (endsWith(file, ".rtfd") && has(file))
+            note(key + ", a folder, which the import does not read yet: Resources/" + file);
+        else
+            note(key + ": Resources/" + file);
+    }
+
     bool save(const std::string& rel, const std::string& bytes, bool executable = false) {
         if (writeBytes(outDir / fs::u8path(rel), bytes, executable)) return true;
         diags.error("KOMPOU8004", rel, "cannot write " + (outDir / fs::u8path(rel)).u8string(), "Check the output folder.");
@@ -757,6 +802,7 @@ private:
         if (japanese) prod.set("language", Js::number(1041), "The uninstaller speaks Japanese.");
         root.set("product", prod);
         note("product.manufacturer and product.upgradeCode are not in a .pkg: the definition has made-up values");
+        noteLanguages();
 
         bool receipts = std::any_of(featureList.begin(), featureList.end(), [](auto& f) { return !f.folder.empty(); });
         if (!newerMessage.empty()) {
@@ -803,7 +849,12 @@ private:
             if (!e) continue;
             std::string file = e->attributeOr("file");
             auto it = std::find_if(main.resources.begin(), main.resources.end(), [&](auto& r) { return r.first == file; });
-            if (it == main.resources.end() || file.find('/') != std::string::npos) continue;
+            // The dark picture has no place in the definition without the other one.
+            const bool alone = std::string_view(element) == "background-darkAqua" && !pages.count("background");
+            if (it == main.resources.end() || file.find('/') != std::string::npos || alone) {
+                notePage(element, file);
+                continue;
+            }
             if (!save("macos/" + file, it->second)) return false;
             pages[element] = "macos/" + file;
         }
@@ -935,6 +986,7 @@ private:
     bool hasUninstaller = false;
     std::string mainPackage, generatorVersion;
     xml::Node distribution;
+    std::vector<Language> languages;  // of a package with several; else empty
 
     // The disk image.
     std::string volumeName, packageNameOnVolume, uninstallerOnVolume, backgroundName, backgroundBytesPath;

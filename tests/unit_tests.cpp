@@ -1660,6 +1660,9 @@ TEST(mac_languages) {
     CHECK_EQ(pkg::languageName("zh-TW", {}), std::string("zh-Hant"));
     CHECK_EQ(pkg::languageName("sr-Latn-RS", {}), std::string("sr-Latn"));
     CHECK_EQ(pkg::stringsFile({"en", "en-US", {{"a \"b\" \\", "c\nd"}}}), std::string("\"a \\\"b\\\" \\\\\" = \"c\\nd\";\n"));
+    const std::map<std::string, std::string> texts{{"a \"b\" \\", "c\nd"}, {"e", ""}, {"f = \"g\";", "\\n"}};
+    CHECK(pkg::readStringsFile(pkg::stringsFile({"en", "en-US", texts})) == texts);
+    CHECK(pkg::readStringsFile("").empty());
 
     std::vector<ir::Culture> cultures;
     Diagnostics dc;
@@ -2954,6 +2957,10 @@ TEST(dmg_reader) {
     // Not a disk image.
     writeBytes(dir / "text.dmg", std::string(1024, 't'));
     CHECK(throws([&] { dmg::readUdif((dir / "text.dmg").u8string(), (dir / "t.img").u8string()); }));
+}
+
+TEST(pkg_read_strings_file_refusals) {
+    for (auto* bad : {"\"a\"", "\"a\" = \"b", "\"a\" = \"b\"", "/* a comment */"}) CHECK(throws([&] { pkg::readStringsFile(bad); }));
 }
 
 TEST(pkg_import_refusals) {

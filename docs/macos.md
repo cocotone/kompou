@@ -729,7 +729,7 @@ job has no local counterpart.
 `kompou import` turns a `.pkg` or `.dmg` that Kompou built back into a definition, with the files it installs
 ([cli.md](cli.md#a-pkg-or-a-dmg)). Built again with the time of the original (`SOURCE_DATE_EPOCH`, which the import
 prints) and the same version of Kompou, the definition gives the same bytes: the package, its uninstaller and the
-disk image. A product whose definition is lost can be built again from its release this way, and a release can be
+disk image. The exceptions are under [What is not kept](#what-the-import-does-not-keep). A product whose definition is lost can be built again from its release this way, and a release can be
 checked against its definition.
 
 ```console
@@ -760,8 +760,14 @@ What a package does not hold is made up, and listed at the top of `installer.ts`
 - The components: one per folder of a feature, named after the folder. A `.pkg` has no components, and they do not change it.
 - The ids of the directories, and of the macOS folders of `installLocations`: any id gives the same package.
 
-What is not kept:
+### What the import does not keep
 
+The import lists what of this applies to the package, and so does the top of `installer.ts`:
+
+- The other languages of a package with [several](#several-languages). The definition has the texts in the first culture and no
+  `macos.pkg.cultures`. Left out are the texts in the others, and the pages and pictures that differ between the languages, those
+  of the first one too. Copy them out of the package (`pkgutil --expand <package> <folder>`, then `Resources/<language>.lproj`).
+- A page that is an `.rtfd` folder, also in a package with one language.
 - The signature. Build with `--signing` to sign the rebuilt package ([signing.md](signing.md#macos-packages)).
 - What a later version of Kompou writes differently. The version that built the package is in its PackageInfo
   (`generator-version`), and the import names it when it is not the running one.

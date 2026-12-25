@@ -114,7 +114,8 @@ Key facts for writing definitions:
   `kompou build installer.ts -o rebuilt.msi` + `kompou diff old.msi rebuilt.msi --no-upgrade-check`. Moving a product:
   docs/migration.md (keep upgradeCode, scope and component GUIDs; drop productCode for the next version).
 - `kompou import app.pkg|app.dmg -o installer.ts` reads back only a .pkg/.dmg that Kompou built (KOMPOU8005 otherwise);
-  `SOURCE_DATE_EPOCH=<time it prints> kompou build installer.ts --target pkg|dmg` gives the same bytes. `kompou diff a.pkg b.pkg`
+  `SOURCE_DATE_EPOCH=<time it prints> kompou build installer.ts --target pkg|dmg` gives the same bytes, except for
+  a package with several languages (only the texts of the first come back) or .rtfd pages; the import lists what it leaves out. `kompou diff a.pkg b.pkg`
   compares two .pkg files (docs/macos.md#importing-a-pkg-or-a-dmg).
 - Practices (practices.md): JSON files (`kompou-practice/1`) saying how a kind of product is installed, every fact with
   its source. `kompou practices` lists them; `kompou init <dir> --practice audio-plugin --set vendor=... --set plugin=...
