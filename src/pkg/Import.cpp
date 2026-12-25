@@ -782,14 +782,14 @@ private:
         const std::string file = e->attributeOr("file");
         bool written = true;
         auto copy = [&](const std::string& from, const std::string& to) {
-            bool found = false;
-            for (auto& [path, data] : main.resources) {
-                if (path != from && !startsWith(path, from + "/")) continue;
-                if (path.find('\\') != std::string::npos) return false;  // on Windows, the name would be a path
-                found = true;
-                written = written && save(to + path.substr(from.size()), data);
+            std::vector<const std::pair<std::string, std::string>*> files;
+            for (auto& r : main.resources) {
+                if (r.first != from && !startsWith(r.first, from + "/")) continue;
+                if (r.first.find('\\') != std::string::npos) return false;  // on Windows, the name would be a path
+                files.push_back(&r);
             }
-            return found;
+            for (auto* f : files) written = written && save(to + f->first.substr(from.size()), f->second);
+            return !files.empty();
         };
         if (!file.empty() && file.find_first_of("/\\") == std::string::npos) {
             Texts paths;

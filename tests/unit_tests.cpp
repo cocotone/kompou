@@ -40,6 +40,7 @@
 
 #include <choc/text/choc_JSON.h>
 
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -2977,6 +2978,51 @@ TEST(dmg_reader) {
 TEST(pkg_read_strings_file_refusals) {
     for (auto* bad : {"xx", "en-US", "../en"}) CHECK(throws([&] { pkg::culturesOf({bad}); }));
     for (auto* bad : {"\"a\"", "\"a\" = \"b", "\"a\" = \"b\"", "/* a comment */"}) CHECK(throws([&] { pkg::readStringsFile(bad); }));
+}
+
+// A "\" in the name of a page is a folder on Windows: such a page, or an .rtfd with such a file, is left out and listed, and
+// nothing of it is written.
+TEST(pkg_import_page_names) {
+    auto dir = scratch("import-page-names");
+    auto file = [](const std::string& path, const std::string& data) {
+        pkg::XarFile f;
+        f.path = path;
+        f.data = data;
+        return f;
+    };
+    std::vector<pkg::XarFile> files{
+        file("Distribution", R"(<installer-gui-script minSpecVersion="2"><title>Unit</title>
+            <welcome file="..\..\welcome.txt"/><readme file="readme.rtfd"/><license file="license.txt"/>
+            <choices-outline><line choice="com.example.unit.main"/></choices-outline>
+            <choice id="com.example.unit.main" title="Main"/>
+            <product id="com.example.unit" version="1.0.0"/></installer-gui-script>)"),
+        file(R"(Resources/..\..\welcome.txt)", "welcome"),
+        file("Resources/readme.rtfd/TXT.rtf", "readme"),
+        file(R"(Resources/readme.rtfd/..\..\picture.png)", "picture"),
+        file("Resources/license.txt", "license"),
+        file("Main.pkg/PackageInfo", R"(<pkg-info identifier="com.example.unit.main" generator-version="Kompou 9.9.9"/>)")};
+    pkg::writeXar(files, (dir / "unit.pkg").u8string(), 0);
+    pkg::ImportOptions opt;
+    opt.packagePath = (dir / "unit.pkg").u8string();
+    opt.outPath = (dir / "a" / "b" / "installer.ts").u8string();
+    pkg::ImportReport report;
+    Diagnostics d;
+    CHECK(pkg::importPackage(opt, report, d));
+    for (auto& i : d.items)
+        if (i.severity == Severity::Error) std::fprintf(stderr, "  %s: %s\n", i.code.c_str(), i.message.c_str());
+    auto noted = [&](const std::string& text) {
+        return std::any_of(report.notes.begin(), report.notes.end(), [&](auto& n) { return n.find(text) != std::string::npos; });
+    };
+    CHECK(noted(R"(left out: macos.pkg.welcome, whose file cannot be read back: Resources/..\..\welcome.txt)"));
+    CHECK(noted("left out: macos.pkg.readme, whose file cannot be read back: Resources/readme.rtfd"));
+    CHECK(!noted("macos.pkg.license"));
+    std::set<std::string> written;
+    for (auto& e : std::filesystem::recursive_directory_iterator(dir))
+        if (e.is_regular_file()) written.insert(e.path().lexically_relative(dir).generic_u8string());
+    CHECK((written == std::set<std::string>{"unit.pkg", "a/b/installer.ts", "a/b/macos/license.txt"}));
+    auto definition = readBytes(dir / "a" / "b" / "installer.ts");
+    CHECK(definition.find("license: \"macos/license.txt\"") != std::string::npos);
+    CHECK(definition.find("welcome:") == std::string::npos && definition.find("readme:") == std::string::npos);
 }
 
 TEST(pkg_import_refusals) {
