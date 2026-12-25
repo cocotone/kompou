@@ -90,7 +90,7 @@ ICE validation: 0 error(s), 0 warning(s)
   Previewer that shows what any `.msi` would do to this PC: files, registry, shortcuts, services,
   custom actions, sequences, dialogs and what stays after uninstall, without installing it.
   `kompou inspect` writes the same report as JSON.
-- **Examples and practices to start from.** Eight complete [example projects](examples/README.md), and
+- **Examples and practices to start from.** Nine complete [example projects](examples/README.md), and
   practices: how a kind of product is installed, with the source of every fact. `kompou init --practice
   audio-plugin` writes the `installer.ts` of an audio plug-in (VST3, CLAP, AAX, LV2) from your
   answers, and `--practice audio-plugin-macos` one for macOS (VST3, Audio Unit, CLAP, AAX, LV2)
@@ -193,8 +193,8 @@ few other things differ: see [docs/platforms.md](docs/platforms.md).
 
 ## Start from an example or a practice
 
-**Examples.** [examples/](examples/README.md) has eight complete projects, from `hello` (one file) to
-`full` (most features), `localized` (one package per language) and `ui-showcase` (every dialog set).
+**Examples.** [examples/](examples/README.md) has nine complete projects, from `hello` (one file) to
+`full` (most features), `localized-msi` (one `.msi` per language), `localized-pkg` (one `.pkg` in three languages) and `ui-showcase` (every dialog set).
 `hello`, `desktop-app` and `audio-plugin` build a `.msi`, a `.pkg` and a `.dmg` from one definition.
 Build them as they are, or copy one and change it. In kompou-gui, the **Examples** menu copies one to
 `Documents\Kompou Examples` and opens it.

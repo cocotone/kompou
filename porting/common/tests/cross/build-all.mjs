@@ -58,7 +58,7 @@ for (const path of [
   ...files("docs/samples", (f) => /\.(ts|js)$/.test(f)),
   ...files("tests/integration", (f) => f.endsWith(".ts")),
   ...files("docs/cookbook", (f) => f.endsWith(".ts") && !f.startsWith("_")),
-  ...["hello", "full", "start-menu", "multi-folder", "desktop-app", "localized", "audio-plugin"].map((e) => join(root, "examples", e, "installer.ts")),
+  ...["hello", "full", "start-menu", "multi-folder", "desktop-app", "localized-msi", "audio-plugin"].map((e) => join(root, "examples", e, "installer.ts")),
 ]) jobs.push({ stem: stem(path), path, platform: "" });
 for (const p of ["x64", "x86", "arm64"]) jobs.push({ stem: `platform-${p}`, path: join(root, "tests/platforms/custom-actions.ts"), platform: p });
 const only = args.only ? new Set(args.only.split(",")) : undefined;

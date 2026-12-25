@@ -1,9 +1,9 @@
 # A .pkg built twice is the same file, and a xar reader of its own (bsdtar, libarchive) reads it: the
 # product archive, then the Payload and Scripts (cpio, gzip) of its packages, with the files' modes.
-#   cmake -DKOMPOU=<kompou> -DENTRY=<installer.ts> -DCHECKS=keys|plugin|peruser -DWORK=<folder> [-DBSDTAR=<bsdtar>]
+#   cmake -DKOMPOU=<kompou> -DENTRY=<installer.ts> -DCHECKS=keys|plugin|peruser|languages -DWORK=<folder> [-DBSDTAR=<bsdtar>]
 #         -P PkgArchive.cmake
-# CHECKS says what to look for: keys (tests/integration/keys-macos.ts), plugin (tests/macos/audio-plugin.ts)
-# or peruser (tests/macos/per-user.ts).
+# CHECKS says what to look for: keys (tests/integration/keys-macos.ts), plugin (tests/macos/audio-plugin.ts),
+# peruser (tests/macos/per-user.ts) or languages (examples/localized-pkg).
 # The time in the packages comes from SOURCE_DATE_EPOCH, which this script sets.
 cmake_minimum_required(VERSION 3.25)
 
@@ -64,7 +64,15 @@ execute_process(COMMAND "${BSDTAR}" -xf "${WORK}/Uninstall 1.pkg" -C "${WORK}/u"
 if(NOT _rc EQUAL 0)
   message(FATAL_ERROR "bsdtar cannot extract the uninstaller:\n${_err}")
 endif()
-foreach(_file Distribution Resources/welcome.html Resources/conclusion.html uninstaller.pkg/PackageInfo)
+set(_pages Resources/welcome.html Resources/conclusion.html)
+if(CHECKS STREQUAL "languages")
+  set(_pages "")
+  foreach(_language en ja de)
+    list(APPEND _pages Resources/${_language}.lproj/welcome.html Resources/${_language}.lproj/conclusion.html
+                       Resources/${_language}.lproj/Localizable.strings)
+  endforeach()
+endif()
+foreach(_file Distribution ${_pages} uninstaller.pkg/PackageInfo)
   if(NOT EXISTS "${WORK}/u/${_file}")
     message(FATAL_ERROR "the uninstaller has no ${_file}")
   endif()
@@ -138,6 +146,28 @@ elseif(CHECKS STREQUAL "peruser")
   expect("${_info}" " auth=\"none\"" "the PackageInfo of the uninstaller")
   list_archive("${WORK}/x/Main.pkg/Payload" _payload)
   expect("${_payload}" "-rw-r--r-- +[^\n]* \\./Library/Application Support/Kompou Per User/hello.txt\n" "the Payload")
+elseif(CHECKS STREQUAL "languages")
+  # The pages of each language in its .lproj, the pictures of all in Resources itself.
+  foreach(_language en ja de)
+    foreach(_file welcome.rtfd/TXT.rtf welcome.rtfd/greeting.png readme.html license.txt conclusion.html Localizable.strings)
+      if(NOT EXISTS "${WORK}/x/Resources/${_language}.lproj/${_file}")
+        message(FATAL_ERROR "the package has no ${_language}.lproj/${_file}")
+      endif()
+    endforeach()
+  endforeach()
+  foreach(_file background.png background-dark.png)
+    if(NOT EXISTS "${WORK}/x/Resources/${_file}")
+      message(FATAL_ERROR "the package has no Resources/${_file}")
+    endif()
+  endforeach()
+  expect("${_distribution}" "<title>Kompou Languages Example</title>" "Distribution")
+  expect("${_distribution}" "<welcome file=\"welcome.rtfd\"/>\n    <readme file=\"readme.html\"/>" "Distribution")
+  expect("${_distribution}" "<background-darkAqua file=\"background-dark.png\" alignment=\"bottomleft\" scaling=\"none\"/>" "Distribution")
+  file(READ "${WORK}/x/Resources/ja.lproj/Localizable.strings" _strings)
+  expect("${_strings}" "\"Kompou Languages Example\" = \"Kompou 多言語サンプル\"" "Localizable.strings")
+  expect("${_strings}" "\"Sample texts\" = \"サンプルテキスト\"" "Localizable.strings")
+  file(READ "${WORK}/u/Resources/ja.lproj/Localizable.strings" _strings)
+  expect("${_strings}" "\"Kompou Languages Example .Uninstall.\" = \"Kompou 多言語サンプル .アンインストール.\"" "the uninstaller")
 else()
-  message(FATAL_ERROR "CHECKS must be keys, plugin or peruser")
+  message(FATAL_ERROR "CHECKS must be keys, plugin, peruser or languages")
 endif()

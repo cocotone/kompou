@@ -665,7 +665,7 @@ macos: { pkg: { identifier: "com.example.synth", minimumSystemVersion: "13.0" },
 ```
 
 Read only by `kompou build --target pkg` and `--target dmg`; a Windows Installer build ignores it.
-`pkg` names the packages (`identifier`, required for the macOS targets), sets the pages and scripts of
+`pkg` names the packages (`identifier`, required for the macOS targets), sets the languages, pages and scripts of
 the installer and can move a macOS folder (`installLocations`); `dmg` sets the volume and its Finder
 window. The definition says per target what to install with `target()`: directories below `Mac...`
 folders for macOS, and the Windows-only declarations (`registry`, `services`, custom actions, ...)

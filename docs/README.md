@@ -21,7 +21,7 @@
 | [architecture.md](architecture.md) | how it works, design decisions, limitations |
 | [build.md](build.md) | build and user environments, presets, release files of the three OSes, the tests and the cross test, local release scripts |
 | [releasing.md](releasing.md) | how Kompou is released: the release workflows, and the signing secrets for Windows, macOS and Linux |
-| [macos.md](macos.md) | macOS installer packages and disk images from the same definition: `--target pkg`/`dmg`, `target()`, the `macos` section, macOS folders, what a `.pkg` cannot install, what is inside a `.pkg` and a `.dmg`, how they are checked |
+| [macos.md](macos.md) | macOS installer packages and disk images from the same definition: `--target pkg`/`dmg`, `target()`, the `macos` section, pages with pictures, several languages in one `.pkg`, macOS folders, what a `.pkg` cannot install, what is inside a `.pkg` and a `.dmg`, how they are checked |
 | [macos-upgrades.md](macos-upgrades.md) | what happens when a `.pkg` is installed over another release: features and files that are kept, moved and removed, how it is implemented, compared with `.msi` and `.deb` |
 | [uninstall.md](uninstall.md) | which package formats Windows, macOS and Linux can uninstall themselves, and what stays, with sources |
 | [platforms.md](platforms.md) | Kompou on macOS and Linux: packages, what differs from Windows, building from source |
@@ -64,6 +64,7 @@ The API itself is documented in [types/msi.d.ts](../types/msi.d.ts).
 | [install-layout.svg](images/install-layout.svg) | what the install scripts put where, and the PATH entry, per system |
 | [install-flow.svg](images/install-flow.svg) | how install.sh and install.ps1 work, step by step, and where they stop |
 | [upgrades.svg](images/upgrades.svg) | product codes, major upgrades and component GUIDs |
+| [macos-languages.png](images/macos-languages.png) | macOS Installer with one `.pkg` in Japanese and in English (examples/localized-pkg) |
 | [macos-upgrade.svg](images/macos-upgrade.svg) | an upgrade of a `.pkg`: what becomes of each feature and file |
 | [macos-upgrade-steps.svg](images/macos-upgrade-steps.svg) | the steps of an upgrade of a `.pkg`, in order |
 | [macos-upgrade-choices.svg](images/macos-upgrade-choices.svg) | how a `.pkg` selects the features in an upgrade |

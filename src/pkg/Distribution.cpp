@@ -1,5 +1,7 @@
 #include "pkg/Distribution.h"
 
+#include "core/Text.h"
+
 #include <functional>
 #include <set>
 #include <utility>
@@ -122,6 +124,11 @@ std::string jsString(const std::string& s) {
     return out + "\"";
 }
 
+/// A text of `p` in a script: in a package with several languages, it is the key of the one that Installer shows.
+std::string shown(const Product& p, const std::string& text) {
+    return p.languages.empty() ? jsString(text) : "system.localizedString(" + jsString(text) + ")";
+}
+
 /// The script of the check before the installation, isNotOlder(): whether no package of `p` is on the Mac in a newer version.
 /// No script knows yet whether the user will install for the computer or into the home folder, so it looks into both.
 std::string versionScript(const Product& p, const std::set<std::string>& receipts) {
@@ -140,8 +147,8 @@ std::string versionScript(const Product& p, const std::set<std::string>& receipt
            "                if (!receipt || system.compareVersions(receipt.PackageVersion, " + jsString(p.version) + ") <= 0) continue;\n"
            "                system.log(ids[i] + \" is installed in version \" + receipt.PackageVersion);\n"
            "                my.result.type = \"Fatal\";\n"
-           "                my.result.title = " + jsString(p.title) + " + \" \" + receipt.PackageVersion;\n"
-           "                my.result.message = " + jsString(p.newerMessage) + ";\n"
+           "                my.result.title = " + shown(p, p.title) + " + \" \" + receipt.PackageVersion;\n"
+           "                my.result.message = " + shown(p, p.newerMessage) + ";\n"
            "                return false;\n"
            "            }\n"
            "    } catch (e) {\n"
@@ -169,8 +176,8 @@ std::string foundScript(const Product& p) {
            "    }\n"
            "    if (!home) return true;\n"
            "    my.result.type = \"Warn\";\n"
-           "    my.result.title = " + jsString(p.title) + ";\n"
-           "    my.result.message = computer ? " + jsString(p.inBothMessage) + " : " + jsString(p.inHomeMessage) + ";\n"
+           "    my.result.title = " + shown(p, p.title) + ";\n"
+           "    my.result.message = computer ? " + shown(p, p.inBothMessage) + " : " + shown(p, p.inHomeMessage) + ";\n"
            "    return false;\n"
            "}\n";
 }
@@ -239,9 +246,12 @@ std::string distribution(const Product& p) {
     if (!p.minimumSystemVersion.empty())
         x += "    <volume-check>\n        <allowed-os-versions>\n            <os-version min=\"" + esc(p.minimumSystemVersion) +
              "\"/>\n        </allowed-os-versions>\n    </volume-check>\n";
+    std::set<std::string> elements;
     for (auto& r : p.resources) {
+        if (!elements.insert(r.element).second) continue;  // the same file name in another language
         x += "    <" + r.element + " file=\"" + esc(r.name) + "\"";
-        if (r.element == "background") x += " alignment=\"bottomleft\" scaling=\"proportional\"";
+        if (startsWith(r.element, "background"))
+            x += " alignment=\"" + esc(p.backgroundAlignment) + "\" scaling=\"" + esc(p.backgroundScaling) + "\"";
         x += "/>\n";
     }
 

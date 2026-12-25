@@ -432,7 +432,7 @@ keep their codes there: `KOMPOU1011` (a macOS folder is redefined), `KOMPOU1013`
 | `KOMPOU1706` | error | a declaration that the macOS targets do not support yet (`duplicateFiles`, `configurableDirectory`) |
 | `KOMPOU1707` | error | `macos.pkg.minimumSystemVersion` is not a macOS version |
 | `KOMPOU1708` | error | a folder of the whole computer (`MacLaunchDaemonsFolder`, `MacUsrLocalBinFolder`) in a per-user package |
-| `KOMPOU1709` | error | a file of `macos.pkg` or `macos.dmg` (a page, a picture, a script) was not found |
+| `KOMPOU1709` | error | a file of `macos.pkg` or `macos.dmg` (a page, a picture, a script) was not found, or an `.rtfd` page has no `TXT.rtf` |
 | `KOMPOU1710` | error | two features (or a feature and a script of `macos.pkg`) would have the same package identifier: ids that differ only in case, or `preinstall` / `postinstall` / `uninstaller`. Also two features whose ids differ only in `.` and `_`, which the installer of macOS takes for one choice |
 | `KOMPOU1711` | error | a symbolic link points to something that the package of its feature does not install or that has another name there in upper and lower case, has an absolute path, or points to a folder that it is in; or a framework has a file in the place of its link `Versions/Current` ([macos.md](macos.md#features-components-and-files)) |
 | `KOMPOU1712` | error | `macos.pkg.preinstall`, `postinstall` or `uninstaller.script` has Windows line endings (CR LF) |
@@ -440,6 +440,10 @@ keep their codes there: `KOMPOU1011` (a macOS folder is redefined), `KOMPOU1013`
 | `KOMPOU1714` | error | an entry of `macos.pkg.previousFeatures` is not a feature id, is a feature of this definition or is listed twice, or it names a feature that does not exist or has no components |
 | `KOMPOU1715` | warning | a file is in the place of a symbolic link: a text file that Git wrote instead of the link (a `.dylib`, or in a framework), or a folder `Versions/Current` of a framework, which a tool copied without its links ([macos.md](macos.md#features-components-and-files)) |
 | `KOMPOU1716` | error | the version of a macOS package (`macos.pkg.version`, else `product.version`) is not one to four numbers separated by `.` |
+| `KOMPOU1717` | error | a culture is listed twice in `macos.pkg.cultures` |
+| `KOMPOU1718` | error | a `loc()` text changes what a package with several languages installs: a directory, a component, an identifier or a script ([macos.md](macos.md#several-languages)) |
+| `KOMPOU1719` | error | a page of the installer or its background has files of different types in the languages of `macos.pkg.cultures`, or none in some |
+| `KOMPOU1720` | warning | an `.html` page of the installer has an `<img>`, which Installer does not show ([macos.md](macos.md#pages-and-pictures)) |
 
 ### Table rows (`KOMPOU2000`–`2099`)
 

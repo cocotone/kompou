@@ -25,6 +25,9 @@ tests/macos/uninstall/* text eol=lf
 tests/macos/jobs/* text eol=lf
 # The .app of examples/desktop-app: its program is a script, which macOS cannot run with CR LF.
 examples/desktop-app/payload/macos/** -text
+# The pages and files of a .pkg, whose bytes every system must write alike.
+examples/localized-pkg/pages/** -text
+examples/localized-pkg/payload/** -text
 *.ttf binary
 *.tlb binary
 *.reg binary

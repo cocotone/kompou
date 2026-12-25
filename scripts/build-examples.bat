@@ -2,8 +2,8 @@
 rem Builds every package in examples\ with ICE validation into build\examples\, then copies them
 rem to .out\examples\<platform>\ (x64, x86 or arm64, read from each package):
 rem   hello.msi, full.msi, start-menu.msi, multi-folder.msi, desktop-app.msi, ui-<name>.msi (one per examples\ui-showcase\*.ts),
-rem   localized-en-US.msi, localized-ja-JP.msi, localized-de-DE.msi, audio-plugin.msi;
-rem and the macOS packages and disk images of hello, desktop-app and audio-plugin to .out\examples\macos\.
+rem   localized-msi-en-US.msi, localized-msi-ja-JP.msi, localized-msi-de-DE.msi, audio-plugin.msi;
+rem and the macOS packages and disk images of hello, desktop-app, audio-plugin and localized-pkg to .out\examples\macos\.
 rem Uses a kompou.exe that is already built, whichever architecture that is: build\<arch>\src\Release\kompou.exe
 rem for an <arch> this PC runs, this PC's own first (ARM64 PC: arm64, x64, x86; x64 PC: x64, x86;
 rem x86 PC: x86). build-cli.bat builds the x64 one, build-release.bat all three. It does not rebuild
@@ -44,7 +44,7 @@ call :build examples\full\installer.ts full
 call :build examples\start-menu\installer.ts start-menu
 call :build examples\multi-folder\installer.ts multi-folder
 call :build examples\desktop-app\installer.ts desktop-app
-call :build examples\localized\installer.ts localized "--culture=en-US,ja-JP,de-DE"
+call :build examples\localized-msi\installer.ts localized-msi "--culture=en-US,ja-JP,de-DE"
 call :build examples\audio-plugin\installer.ts audio-plugin
 call :mac examples\hello\installer.ts hello pkg
 call :mac examples\hello\installer.ts hello dmg
@@ -52,6 +52,8 @@ call :mac examples\desktop-app\installer.ts desktop-app pkg
 call :mac examples\desktop-app\installer.ts desktop-app dmg
 call :mac examples\audio-plugin\installer.ts audio-plugin pkg
 call :mac examples\audio-plugin\installer.ts audio-plugin dmg
+call :mac examples\localized-pkg\installer.ts localized-pkg pkg
+call :mac examples\localized-pkg\installer.ts localized-pkg dmg
 for %%f in (examples\ui-showcase\*.ts) do (
   set "NAME=%%~nf"
   rem Files starting with "_" are shared modules, not packages.

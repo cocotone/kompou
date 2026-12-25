@@ -31,6 +31,10 @@ struct Layout {
 /// are errors.
 bool check(const ir::Package& pkg, const std::string& target, Layout& out, Diagnostics& d);
 
+/// Checks the pages and pictures of the installer: a missing file (KOMPOU1709), a picture that Installer does not show
+/// (KOMPOU1720). Those that `checked` has too were checked with it.
+void checkPages(const ir::Package& pkg, const ir::Package* checked, Diagnostics& d);
+
 /// True for "com.example.app": two or more parts of letters, digits and "-", separated by ".".
 bool isReverseDnsIdentifier(const std::string& id);
 

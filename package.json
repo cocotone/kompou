@@ -5,7 +5,7 @@
   "license": "MIT",
   "scripts": {
     "api": "node tools/api-surface.mjs",
-    "typecheck": "tsc -p examples/hello && tsc -p examples/full && tsc -p examples/start-menu && tsc -p examples/multi-folder && tsc -p examples/desktop-app && tsc -p examples/localized && tsc -p examples/audio-plugin && tsc -p docs/samples && tsc -p docs/cookbook && tsc -p tests/types && tsc -p tests/integration && tsc -p tests/platforms && tsc -p tests/lifecycle && tsc -p tests/signing && tsc -p tests/security && tsc -p tests/lint && tsc -p examples/ui-showcase && tsc -p extras/vcredist"
+    "typecheck": "tsc -p examples/hello && tsc -p examples/full && tsc -p examples/start-menu && tsc -p examples/multi-folder && tsc -p examples/desktop-app && tsc -p examples/localized-msi && tsc -p examples/localized-pkg && tsc -p examples/audio-plugin && tsc -p docs/samples && tsc -p docs/cookbook && tsc -p tests/types && tsc -p tests/integration && tsc -p tests/platforms && tsc -p tests/lifecycle && tsc -p tests/signing && tsc -p tests/security && tsc -p tests/lint && tsc -p examples/ui-showcase && tsc -p extras/vcredist"
   },
   "devDependencies": {
     "@codemirror/autocomplete": "6.20.4",

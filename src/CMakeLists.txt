@@ -55,6 +55,7 @@ set(KOMPOU_MACOS_SOURCES
     pkg/Build.cpp
     pkg/Cpio.cpp
     pkg/Distribution.cpp
+    pkg/Languages.cpp
     pkg/Lower.cpp
     pkg/Names.cpp
     pkg/Uninstaller.cpp

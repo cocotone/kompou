@@ -144,6 +144,39 @@ bool resolveCulture(const std::string& requested, const std::string& definitionJ
     return true;
 }
 
+bool packageCultures(const std::string& definitionJson, std::vector<Culture>& out, Diagnostics& d) {
+    std::vector<std::string> names;
+    try {
+        auto root = json::parse(definitionJson);
+        json::View v = root;
+        for (auto key : {"macos", "pkg", "cultures"}) {
+            if (!v.isObject() || !v.hasObjectMember(key)) return true;
+            v = v[key];
+        }
+        if (!v.isArray()) return true;  // reported by the definition reader, as are items that are not strings
+        for (uint32_t i = 0; i < v.size(); ++i) names.push_back(v[i].isString() ? std::string(v[i].getString()) : std::string());
+    } catch (...) {
+        return true;
+    }
+    bool ok = true;
+    for (size_t i = 0; i < names.size(); ++i) {
+        if (names[i].empty()) continue;
+        const auto where = "macos.pkg.cultures[" + std::to_string(i) + "]";
+        Culture c;
+        if (!cultureFromName(names[i], c)) {
+            d.error("KOMPOU0303", where, "unknown culture '" + names[i] + "'",
+                    "Use a Windows locale name with a region, e.g. en-US, ja-JP, de-DE, fr-FR, zh-CN.");
+            ok = false;
+        } else if (std::any_of(out.begin(), out.end(), [&](auto& o) { return o.name == c.name; })) {
+            d.error("KOMPOU1717", where, "'" + c.name + "' is listed twice", "List each language of the installer once.");
+            ok = false;
+        } else {
+            out.push_back(c);
+        }
+    }
+    return ok;
+}
+
 bool loadStringFile(const std::string& dir, const Culture& c, StringFile& out, Diagnostics& d) {
     std::error_code ec;
     fs::path base = fs::u8path(dir);
@@ -288,7 +321,8 @@ bool substituteLoc(std::string& definitionJson, const Culture& c, const StringFi
     return ok;
 }
 
-void applyCulture(Package& pkg, const Culture& c, const StringFile& sf, const std::vector<LocUse>& uses, Diagnostics& d) {
+void applyCulture(Package& pkg, const Culture& c, const StringFile& sf, const std::vector<LocUse>& uses, Diagnostics& d,
+                  bool database) {
     auto& p = pkg.product;
     p.culture = c.name;
     if (!p.languageSet) p.language = c.lcid;
@@ -297,11 +331,11 @@ void applyCulture(Package& pkg, const Culture& c, const StringFile& sf, const st
                   "product.language " + std::to_string(p.language) + " is not the LCID of " + c.name + " (" + std::to_string(c.lcid) + ")",
                   "Leave product.language out: it follows the culture.");
     if (!p.codepageSet) {
-        if (c.codepage == 0)
+        if (c.codepage == 0 && database)
             d.error("KOMPOU0304", "product.codepage", c.name + " has no ANSI code page, which the package database needs",
                     "Set product.codepage, e.g. 1252 when the texts are English only.");
-        else p.codepage = c.codepage;
-    } else if (c.requested && c.codepage != 0 && p.codepage != c.codepage)
+        else if (c.codepage != 0) p.codepage = c.codepage;
+    } else if (database && c.requested && c.codepage != 0 && p.codepage != c.codepage)
         d.warning("KOMPOU0307", "product.codepage",
                   "product.codepage " + std::to_string(p.codepage) + " is not the code page of " + c.name + " (" + std::to_string(c.codepage) + ")",
                   "Leave product.codepage out: it follows the culture.");
@@ -310,7 +344,7 @@ void applyCulture(Package& pkg, const Culture& c, const StringFile& sf, const st
     // strings file and id, before the writer would report the table cell).
     std::set<std::string> reported;
     for (auto& u : uses)
-        if (!representable(u.text, p.codepage) && reported.insert(u.id).second)
+        if (database && !representable(u.text, p.codepage) && reported.insert(u.id).second)
             d.error("KOMPOU0305", u.where, "'" + u.id + "' of " + sf.path + " cannot be written in code page " + std::to_string(p.codepage),
                     "Use the code page of the culture (leave product.codepage out) or change the text.");
 

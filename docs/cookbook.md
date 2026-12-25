@@ -251,6 +251,6 @@ Kompou builds one .msi per product. These are out of scope for v1.0.0
 | Bundles / bootstrappers (a setup.exe that installs prerequisites and several packages) | [VC++ runtime](#vc-runtime): static linking, app-local DLLs or a prerequisite check; deployment tools (Intune, Configuration Manager, winget) install prerequisites |
 | Consuming merge modules (.msm) | Install the files as your own components; for shared files see [Shared components](#shared-components) |
 | Patches (.msp) | Major upgrades: a new version replaces the old one ([samples/07-upgrade.ts](samples/07-upgrade.ts)) |
-| Transforms (.mst), multi-language packages | One package per language: `kompou build --culture en-US,de-DE` with strings files ([localization.md](localization.md)) |
+| Transforms (.mst), multi-language `.msi` packages | One package per language: `kompou build --culture en-US,de-DE` with strings files ([localization.md](localization.md)). A `.pkg` can have several ([macos.md](macos.md#several-languages)) |
 | Embedded UI handlers | The built-in dialog sets ([ui.md](ui.md)) or a silent install |
 | MSIX | A separate backend later (the IR is shared) |

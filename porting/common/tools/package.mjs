@@ -262,7 +262,7 @@ files.unshift(archive);
 // The disk image holds the package's folder (<name>/bin/kompou, ..., as the zip of earlier versions did), so that it is
 // copied out as a whole: kompou finds esbuild next to itself. Compressed (UDZO: macOS 10.11 and later). APFS, not HFS+:
 // HFS+ stores file names decomposed (NFD), so a name codesign sealed precomposed (NFC, as APFS keeps it), such as
-// examples/localized/payload/ja/はじめにお読みください.txt in kompou-gui.app, is missing from the image and the app's
+// examples/localized-msi/payload/ja/はじめにお読みください.txt in kompou-gui.app, is missing from the image and the app's
 // signature is invalid there (notarization rejects the .dmg). APFS keeps names as written (macOS 10.13 and later).
 function makeDmg(dmg) {
   rmSync(dmg, { force: true });

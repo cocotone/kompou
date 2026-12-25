@@ -30,6 +30,7 @@
 #include "pkg/Check.h"
 
 #include <cstdint>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -79,10 +80,18 @@ struct Choice {
 };
 
 struct Resource {
-    std::string element;  // welcome | readme | license | conclusion | background
-    std::string source;   // the file on the build machine
-    std::string name;     // its name under Resources/ ("license.rtf")
-    std::string data;     // the text of a page that Kompou writes, instead of `source`
+    std::string element;   // welcome | readme | license | conclusion | background | background-darkAqua
+    std::string source;    // the file on the build machine, or the folder of an .rtfd
+    std::string name;      // its name under Resources/ ("license.rtf")
+    std::string data;      // the text of a page that Kompou writes, instead of `source`
+    std::string language;  // the Language it is for: in its .lproj; "" = all, in Resources/ itself
+};
+
+/// A language of a package with several (pkg/Languages.h).
+struct Language {
+    std::string name;     // of its .lproj: "ja", "zh-Hans"
+    std::string culture;  // "ja-JP"
+    std::map<std::string, std::string> texts;  // Localizable.strings: key -> text
 };
 
 struct Product {
@@ -98,6 +107,10 @@ struct Product {
     std::vector<std::string> removes;
     std::string inHomeMessage, inBothMessage;
     std::vector<Resource> resources;
+    std::string backgroundAlignment, backgroundScaling;
+    // The languages of a package with several, the culture of the build first; else empty. The title, those of the choices, their
+    // descriptions and the messages are then keys of `texts`.
+    std::vector<Language> languages;
     std::vector<ComponentPackage> packages;  // in the order they install
     std::vector<Choice> choices;             // the outline
     std::vector<std::string> sharedFolders;  // folders that no script deletes (pkg/Uninstaller.h)
@@ -107,6 +120,19 @@ struct Product {
 /// The product of a definition that pkg::check accepted (`layout` is its result). Reports files
 /// that a .pkg cannot carry (KOMPOU4101).
 Product lower(const ir::Package& pkg, const Layout& layout, Diagnostics& d);
+
+/// What the installer says when a newer release is installed, with the properties of an .msi in it filled in; "" = no check.
+std::string newerMessage(const ir::Package& pkg);
+
+/// A page or picture of the installer; `source` is "" when the definition has none.
+struct Page {
+    std::string element;   // as in Resource
+    std::string key;       // where the definition has it: "macos.pkg.welcome"
+    std::string source;
+    std::string resource;  // its name under Resources/
+};
+/// All pages and pictures, always the same ones in the same order.
+std::vector<Page> pages(const ir::Package& pkg);
 
 /// Sets followsInstalled of the choices of features.
 void followInstalled(std::vector<Choice>& features);

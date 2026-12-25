@@ -1,0 +1,15 @@
+{
+  "culture": "de-DE",
+  "strings": {
+    "ProductName": "Kompou Sprachbeispiel",
+    "MainFeature": "Programm",
+    "MainDescription": "Die Dateien, die das Produkt braucht.",
+    "SamplesFeature": "Beispieltexte",
+    "SamplesDescription": "Ein Gruß in jeder Sprache dieses Pakets.",
+    "Newer": "Eine neuere Version von [ProductName] ist bereits installiert.",
+    "Welcome": "pages/de/welcome.rtfd",
+    "Readme": "pages/de/readme.html",
+    "License": "pages/de/license.txt",
+    "Conclusion": "pages/de/conclusion.html"
+  }
+}

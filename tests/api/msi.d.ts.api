@@ -535,11 +535,12 @@ declare module "kompou" {
         version?: string;
         hostArchitectures?: ("arm64" | "x86_64")[];
         minimumSystemVersion?: string;
+        cultures?: string[];
         welcome?: string;
         readme?: string;
         license?: string;
         conclusion?: string;
-        background?: string;
+        background?: string | MacBackgroundSpec;
         preinstall?: string;
         postinstall?: string;
         installLocations?: {
@@ -549,6 +550,12 @@ declare module "kompou" {
             [id: string]: F[];
         };
         uninstaller?: false | MacUninstallerSpec;
+    }
+    export interface MacBackgroundSpec {
+        file: string;
+        dark?: string;
+        alignment?: "center" | "left" | "right" | "top" | "bottom" | "topleft" | "topright" | "bottomleft" | "bottomright";
+        scaling?: "none" | "proportional" | "tofit";
     }
     export interface MacUninstallerSpec {
         script?: string;

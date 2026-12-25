@@ -1,0 +1,15 @@
+{
+  "culture": "ja-JP",
+  "strings": {
+    "ProductName": "Kompou 多言語サンプル",
+    "MainFeature": "プログラム",
+    "MainDescription": "製品に必要なファイルです。",
+    "SamplesFeature": "サンプルテキスト",
+    "SamplesDescription": "このパッケージの各言語のあいさつ文です。",
+    "Newer": "新しいバージョンの[ProductName]がすでにインストールされています。",
+    "Welcome": "pages/ja/welcome.rtfd",
+    "Readme": "pages/ja/readme.html",
+    "License": "pages/ja/license.txt",
+    "Conclusion": "pages/ja/conclusion.html"
+  }
+}

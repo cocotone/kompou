@@ -1,0 +1,4 @@
+License of the Kompou Languages Example
+
+This is a sample text. You may use, copy and change this example for any purpose.
+It comes without a warranty.

@@ -4,6 +4,7 @@
 #include "pkg/Bom.h"
 #include "pkg/Cpio.h"
 #include "pkg/Distribution.h"
+#include "pkg/Languages.h"
 #include "pkg/Uninstaller.h"
 #include "pkg/Xar.h"
 
@@ -104,6 +105,22 @@ XarFile inMemory(std::string path, std::string data) {
     return f;
 }
 
+/// Adds a page or picture: a file, or the files of an .rtfd folder, without hidden ones such as .DS_Store.
+void addResource(std::vector<XarFile>& files, const Resource& r) {
+    const std::string path = "Resources/" + (r.language.empty() ? std::string() : r.language + ".lproj/") + r.name;
+    const auto source = fs::u8path(r.source);
+    if (!r.data.empty() || !fs::is_directory(source)) {
+        files.push_back(inMemory(path, r.data.empty() ? readAll(r.source) : r.data));
+        return;
+    }
+    std::vector<std::string> names;
+    for (auto& entry : fs::recursive_directory_iterator(source))
+        if (entry.is_regular_file() && entry.path().filename().u8string()[0] != '.')
+            names.push_back(entry.path().lexically_relative(source).generic_u8string());
+    std::sort(names.begin(), names.end());  // the order of a folder differs between systems
+    for (auto& name : names) files.push_back(inMemory(path + "/" + name, readAll((source / fs::u8path(name)).u8string())));
+}
+
 fs::path makeWorkFolder() {
     std::random_device rd;
     for (int attempt = 0; attempt < 16; ++attempt) {
@@ -137,7 +154,8 @@ bool build(const Product& p, const std::string& outPath, int64_t time, Diagnosti
         uint32_t mtime = uint32_t(std::clamp<int64_t>(time, 0, 0xFFFFFFFFll));
         std::vector<XarFile> files;
         files.push_back(inMemory("Distribution", distribution(p)));
-        for (auto& r : p.resources) files.push_back(inMemory("Resources/" + r.name, r.data.empty() ? readAll(r.source) : r.data));
+        for (auto& r : p.resources) addResource(files, r);
+        for (auto& l : p.languages) files.push_back(inMemory("Resources/" + l.name + ".lproj/Localizable.strings", stringsFile(l)));
         int n = 0;
         for (auto& c : p.packages) {
             if (!c.payload.empty()) {

@@ -27,7 +27,7 @@
   <text class="c" x="62" y="170">full/</text>
   <text class="c" x="62" y="188">start-menu/</text>
   <text class="c" x="62" y="206">multi-folder/</text>
-  <text class="c" x="62" y="224">localized/</text>
+  <text class="c" x="62" y="224">localized-msi/</text>
   <text class="c" x="62" y="242">ui-showcase/</text>
   <text class="c" x="46" y="268">msi.d.ts</text>
   <text class="s" x="112" y="268">(types/ in the repository)</text>

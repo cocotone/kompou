@@ -100,7 +100,7 @@ set(_entries ${_samples} ${_integration} ${_cookbook}
     "${PROJECT_SOURCE_DIR}/examples/start-menu/installer.ts"
     "${PROJECT_SOURCE_DIR}/examples/multi-folder/installer.ts"
     "${PROJECT_SOURCE_DIR}/examples/desktop-app/installer.ts"
-    "${PROJECT_SOURCE_DIR}/examples/localized/installer.ts"
+    "${PROJECT_SOURCE_DIR}/examples/localized-msi/installer.ts"
     "${PROJECT_SOURCE_DIR}/examples/audio-plugin/installer.ts")
 foreach(_entry IN LISTS _entries)
   get_filename_component(_stem "${_entry}" NAME_WE)
@@ -123,26 +123,26 @@ foreach(_entry IN LISTS _entries)
                        ENVIRONMENT "SAMPLE_BIN_DIR=$<TARGET_FILE_DIR:kompou_sample_service>")
 endforeach()
 
-# Localization: one package per culture (examples/localized; build.localized above is en-US).
-set(_localized "${PROJECT_SOURCE_DIR}/examples/localized/installer.ts")
+# Localization: one package per culture (examples/localized-msi; build.localized-msi above is en-US).
+set(_localized "${PROJECT_SOURCE_DIR}/examples/localized-msi/installer.ts")
 foreach(_culture ja-JP de-DE)
-  add_test(NAME build.localized-${_culture}
-           COMMAND kompou build "${_localized}" --culture ${_culture} -o "${_out}/localized-{culture}.msi" --validate
-                   --dump-tables "${_out}/localized-${_culture}.tables.json")
-  set_tests_properties(build.localized-${_culture} PROPERTIES FAIL_REGULAR_EXPRESSION "[1-9][0-9]* warning\\(s\\)")
+  add_test(NAME build.localized-msi-${_culture}
+           COMMAND kompou build "${_localized}" --culture ${_culture} -o "${_out}/localized-msi-{culture}.msi" --validate
+                   --dump-tables "${_out}/localized-msi-${_culture}.tables.json")
+  set_tests_properties(build.localized-msi-${_culture} PROPERTIES FAIL_REGULAR_EXPRESSION "[1-9][0-9]* warning\\(s\\)")
 endforeach()
 # German: ProductLanguage 1031, code page 1252, every dialog text from strings/de-DE.json.
-add_test(NAME localized.de-DE-tables COMMAND kompou dump "${_out}/localized-de-DE.msi")
-set_tests_properties(localized.de-DE-tables PROPERTIES DEPENDS build.localized-de-DE
+add_test(NAME localized-msi.de-DE-tables COMMAND kompou dump "${_out}/localized-msi-de-DE.msi")
+set_tests_properties(localized-msi.de-DE-tables PROPERTIES DEPENDS build.localized-msi-de-DE
                      PASS_REGULAR_EXPRESSION "\"Codepage\": 1252.*\"Template\": \"x64.1031\".*Dieser Assistent bringt.*\"Text\": \"Gr[^\"]+e\"")
 # Several cultures in one call: "-<culture>" is added to the output name.
-add_test(NAME build.localized-all
-         COMMAND kompou build "${_localized}" --culture en-US,ja-JP,de-DE -o "${_out}/localized-all.msi")
-set_tests_properties(build.localized-all PROPERTIES
-                     PASS_REGULAR_EXPRESSION "localized-all-en-US.msi.*localized-all-ja-JP.msi.*localized-all-de-DE.msi")
-add_test(NAME preview.localized-de-DE
-         COMMAND kompou preview "${_out}/localized-de-DE.msi" -o "${_out}/preview-localized-de-DE")
-set_tests_properties(preview.localized-de-DE PROPERTIES DEPENDS build.localized-de-DE)
+add_test(NAME build.localized-msi-all
+         COMMAND kompou build "${_localized}" --culture en-US,ja-JP,de-DE -o "${_out}/localized-msi-all.msi")
+set_tests_properties(build.localized-msi-all PROPERTIES
+                     PASS_REGULAR_EXPRESSION "localized-msi-all-en-US.msi.*localized-msi-all-ja-JP.msi.*localized-msi-all-de-DE.msi")
+add_test(NAME preview.localized-msi-de-DE
+         COMMAND kompou preview "${_out}/localized-msi-de-DE.msi" -o "${_out}/preview-localized-msi-de-DE")
+set_tests_properties(preview.localized-msi-de-DE PROPERTIES DEPENDS build.localized-msi-de-DE)
 add_test(NAME culture.unknown
          COMMAND kompou build "${PROJECT_SOURCE_DIR}/docs/samples/01-minimal.ts" --culture xx-YY -o "${_out}/culture-unknown.msi")
 set_tests_properties(culture.unknown PROPERTIES PASS_REGULAR_EXPRESSION "KOMPOU0303")
@@ -155,7 +155,7 @@ add_test(NAME strings.template COMMAND kompou strings fr-FR)
 set_tests_properties(strings.template PROPERTIES
                      PASS_REGULAR_EXPRESSION "\"culture\": \"fr-FR\".*\"WelcomeTitle\": \"Setting up.*\"uiText\"")
 add_test(NAME strings.merge
-         COMMAND ${CMAKE_COMMAND} -DKOMPOU=$<TARGET_FILE:kompou> -DSRC=${PROJECT_SOURCE_DIR}/examples/localized/strings/de-DE.json
+         COMMAND ${CMAKE_COMMAND} -DKOMPOU=$<TARGET_FILE:kompou> -DSRC=${PROJECT_SOURCE_DIR}/examples/localized-msi/strings/de-DE.json
                  -DOUT=${_out}/strings-merge.json -P "${CMAKE_CURRENT_SOURCE_DIR}/strings-merge.cmake")
 add_test(NAME strings.unknown-culture COMMAND kompou strings xx)
 set_tests_properties(strings.unknown-culture PROPERTIES PASS_REGULAR_EXPRESSION "KOMPOU0303")
@@ -277,7 +277,7 @@ foreach(_entry IN LISTS _showcase)
   endif()
 endforeach()
 list(APPEND _imports "15-media-uncompressed|${_out}/loose/15-media.msi|build.15-media-uncompressed"
-                     "localized-ja-JP|${_out}/localized-ja-JP.msi|build.localized-ja-JP")
+                     "localized-msi-ja-JP|${_out}/localized-msi-ja-JP.msi|build.localized-msi-ja-JP")
 foreach(_import IN LISTS _imports)
   string(REPLACE "|" ";" _parts "${_import}")
   list(GET _parts 0 _name)

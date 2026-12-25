@@ -19,6 +19,8 @@ signatures, mounts the disk images and installs the packages with macOS Installe
 - [One definition, three targets](#one-definition-three-targets)
 - [The macos section](#the-macos-section)
 - [Folders](#folders)
+- [Pages and pictures](#pages-and-pictures)
+- [Several languages](#several-languages)
 - [Features, components and files](#features-components-and-files)
 - [What a macOS package cannot install](#what-a-macos-package-cannot-install)
 - [Deployment with a management tool](#deployment-with-a-management-tool)
@@ -123,7 +125,7 @@ formats document ([practices.md](practices.md#audio-plug-ins-for-macos)).
 
 ```ts
 macos: {
-  pkg: { identifier, version, hostArchitectures, minimumSystemVersion,
+  pkg: { identifier, version, hostArchitectures, minimumSystemVersion, cultures,
          welcome, readme, license, conclusion, background, preinstall, postinstall, installLocations,
          previousFeatures, uninstaller: { script } },
   dmg: { volumeName, background, window: { width, height }, iconSize },
@@ -140,9 +142,10 @@ Paths are relative to installer.ts, like every path of the definition.
 | `version` | the version of the packages: one to four numbers separated by `.` (`KOMPOU1716`), which an upgrade compares to refuse [an older package](#an-older-package-over-a-newer-one). Default: `product.version` |
 | `hostArchitectures` | `["arm64", "x86_64"]` or one of them: the processors the product runs on. Default: both |
 | `minimumSystemVersion` | the oldest macOS the product installs on, `major[.minor[.patch]]`, e.g. `"13.0"`. Default: not checked. The packages are made for [macOS 13 and later](#supported-versions-of-macos) |
-| `welcome`, `readme`, `conclusion` | pages of the installer: `.txt` (UTF-8), `.rtf` or `.html` files, one for all languages |
+| `cultures` | the languages of the installer, e.g. `["en-US", "ja-JP"]`: [one package with all of them](#several-languages). Default: the culture of the build |
+| `welcome`, `readme`, `conclusion` | pages of the installer: `.txt` (UTF-8), `.rtf` or `.html` files, or `.rtfd` folders for [pages with pictures](#pages-and-pictures) |
 | `license` | the license the user accepts, a file of the same types. Default: `ui.license`; Installer shows a `.md` file as plain text |
-| `background` | a picture shown behind the pages of the installer |
+| `background` | a picture shown behind the pages of the installer, or `{ file, dark, alignment, scaling }` ([Pages and pictures](#pages-and-pictures)) |
 | `preinstall`, `postinstall` | scripts run before and after the files are installed. The file must be executable (mode 755) |
 | `installLocations` | replaces the path of a [macOS folder](#folders): `{ MacVST3Folder: "/Library/Audio/Plug-Ins/VST3" }`. Keys are MacFolder ids, values absolute paths |
 | `previousFeatures` | the features that only earlier releases had, and what became of them: `{ Presets: ["Sounds"], Legacy: [] }` ([Renamed and removed features](#renamed-and-removed-features)) |
@@ -209,6 +212,73 @@ there is an error (`KOMPOU1704`). A directory named `"."` is its parent folder i
 
 A framework in `MacFrameworksFolder`, outside a bundle, is not signed as a whole with `--signing`, only its Mach-O files. Sign it
 before the build ([signing.md](signing.md#macos-packages)). A framework inside a bundle is signed with the bundle.
+
+## Pages and pictures
+
+A page with pictures is an `.rtfd`: a folder with the text, `TXT.rtf`, and the pictures. TextEdit makes one: choose Format, Make
+Rich Text, drag the pictures into the text and save. Every platform can put it into a package.
+
+Installer does not show the pictures of an `.html` page, neither files next to it nor `data:` URLs (seen on macOS 26), so the
+build warns about an `<img>` (`KOMPOU1720`). In the dark appearance, the text of an `.html` page needs a color of its own:
+
+```html
+<style>@media (prefers-color-scheme: dark) { body { color: #fff; } }</style>
+```
+
+`background` is a picture behind all pages:
+
+```ts
+background: { file: "pages/background.png", dark: "pages/background-dark.png", alignment: "bottomleft", scaling: "none" },
+```
+
+| Key | |
+| --- | - |
+| `file` | the picture. `background: "pages/background.png"` is short for this key alone |
+| `dark` | the picture in the dark appearance. Without it, Installer shows none there |
+| `alignment` | `center`, `left`, `right`, `top`, `bottom`, `topleft`, `topright`, `bottomleft` (the default) or `bottomright` |
+| `scaling` | `none`: the size of the picture. `proportional` (the default): as large as fits into the window. `tofit`: stretched to it |
+
+The window is about 620 × 418 points. The steps on its left leave some 170 × 130 points free below them, for a picture with
+`scaling: "none"`. A PNG with twice the pixels and 144 dpi is sharp on a Retina display.
+
+## Several languages
+
+An `.msi` has one language. A `.pkg` can have several, and Installer shows the one that the Mac prefers:
+
+```ts
+product: { name: loc("ProductName"), /* ... */ },
+macos: {
+  pkg: {
+    identifier: "com.example.synth",
+    cultures: ["en-US", "ja-JP", "de-DE"],
+    welcome: loc("Welcome"),   // "pages/ja/welcome.rtfd" in strings/ja-JP.json
+  },
+},
+```
+
+![The same package on a Mac in Japanese and, in the dark appearance, on one in English](images/macos-languages.png)
+
+The texts are those of [`loc()`](localization.md#loc) in `strings/<culture>.json`, as for an `.msi`. The build reads the definition
+once for each culture. These can differ between the languages:
+
+- `product.name`, the title of the installer;
+- `title` and `description` of the features, which Customize shows;
+- `majorUpgrade.downgradeErrorMessage`;
+- the files of `welcome`, `readme`, `license`, `conclusion` and `background`. Each page is of the same type in every language, and
+  there in all or in none (`KOMPOU1719`). With a license per language, Installer lets the user choose one of them.
+
+What is installed is the same for all: a `loc()` that gives a directory, a component, an identifier or a script another value in
+another language is an error (`KOMPOU1718`). Install the files of every language under names of their own, or build a package per
+language.
+
+- A Mac with none of the languages gets English when the package has it, else one of the others, whatever the order in `cultures`
+  (seen on macOS 26). Include English in a package for everybody.
+- The first culture names what the build writes: the volume of a disk image, and the packages in it.
+- `--culture ja-JP` builds a package in this language alone, and `--culture en-US,ja-JP` one for each.
+- The [uninstaller](#uninstalling) has the same languages. Its own texts are Japanese in Japanese, and English in the others.
+
+[examples/localized-pkg](../examples/localized-pkg/installer.ts) is a package in three languages with a picture in a page and a
+background.
 
 ## Features, components and files
 
@@ -508,6 +578,7 @@ A `.pkg` is a product archive (xar), the format of Apple's `productbuild`:
 ```text
 Distribution                the title, pages, choices and packages (installer-gui-script)
 Resources/                  welcome, readme, license, conclusion and background, renamed after their key
+Resources/<language>.lproj/ with several cultures: the pages that differ, and the texts (Localizable.strings)
 <Feature>.pkg/PackageInfo   the identifier, version and install location ("/") of a component package
 <Feature>.pkg/Bom           the files of the package, with modes, sizes and checksums
 <Feature>.pkg/Payload       the files (cpio, gzip)
@@ -662,6 +733,7 @@ deleted afterwards, as `tests/macos/local/run.sh` does. Builds and `ctest` insta
 | errors and warnings about the definition | `src/pkg/Check.cpp` |
 | from the definition to packages, choices and payloads | `src/pkg/Lower.cpp` |
 | the Distribution and its JavaScript | `src/pkg/Distribution.cpp` |
+| the languages of a package | `src/pkg/Languages.cpp` |
 | the uninstaller, the removal of features, and their shell script | `src/pkg/Uninstaller.cpp` |
 | signing | `src/sign/Signer.cpp`, `src/sign/MacStage.cpp` |
 | the packages for the checks; the checks | `tests/macos/ci/build-pkgs.sh`; `tests/macos/ci/*-check.sh` |
