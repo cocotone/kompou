@@ -96,7 +96,7 @@
   <text class="s" x="44" y="530">aarch64, arm64</text><text class="c" x="160" y="530">kompou-&lt;v&gt;-linux-arm64.tar.gz</text>
   <text class="s" x="44" y="556">static with musl: runs on any distribution,</text>
   <text class="s" x="44" y="572">with no library to install. No kompou-gui:</text>
-  <text class="s" x="44" y="588">it comes with the -gui.tar.gz and the .deb</text>
+  <text class="s" x="44" y="588">it is in the -gui.tar.gz, .deb and .rpm</text>
 
   <rect class="tree" x="400" y="462" width="380" height="150" rx="10"/>
   <text class="cb" x="416" y="486">~/.kompou/</text>
@@ -123,5 +123,5 @@
     <path d="M628 505 H800 V537 H818"/>
   </g>
 
-  <text class="s" x="30" y="636">Not installed by the scripts: the -gui.tar.gz and .deb packages (kompou-gui on Linux; see platforms.md). The scripts never write outside the folder, except the PATH entry.</text>
+  <text class="s" x="30" y="636">Not installed by the scripts: the -gui.tar.gz, .deb and .rpm packages (kompou-gui on Linux; see platforms.md). The scripts never write outside the folder, except the PATH entry.</text>
 </svg>

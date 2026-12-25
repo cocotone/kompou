@@ -33,7 +33,7 @@
   <text class="s" x="112" y="268">(types/ in the repository)</text>
   <text class="s" x="30" y="326">Windows zip, Linux tar.gz: next to the program</text>
   <text class="s" x="30" y="344">macOS: kompou-gui.app/Contents/Resources</text>
-  <text class="s" x="30" y="362">.deb: /usr/share/kompou/examples</text>
+  <text class="s" x="30" y="362">.deb, .rpm: /usr/share/kompou/examples</text>
   <text class="s" x="30" y="380">KOMPOU_EXAMPLES: another folder</text>
 
   <!-- column 2: where to open -->

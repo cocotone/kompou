@@ -136,23 +136,25 @@
   <text class="s" x="272" y="473">without the CA hosts</text>
   <path class="l" d="M217 395 L217 450 L260 450" marker-end="url(#a)"/>
   <rect class="li" x="498" y="422" width="216" height="56" rx="10"/>
-  <text class="n" x="510" y="441">with them: -gui tar.gz, .deb</text>
-  <text class="s" x="510" y="458">run there: the libraries, esbuild,</text>
-  <text class="s" x="510" y="473">kompou-gui under Xvfb</text>
+  <text class="n" x="510" y="441">-gui tar.gz, .deb and .rpm</text>
+  <text class="s" x="510" y="458">with them; the first two run there:</text>
+  <text class="s" x="510" y="473">libraries, esbuild, kompou-gui</text>
   <path class="l" d="M458 450 L498 450" marker-end="url(#a)"/>
   <path class="d" d="M482 436 L498 436" marker-end="url(#ad)"/>
   <rect class="li" x="498" y="494" width="216" height="56" rx="10"/>
-  <text class="n" x="510" y="513">linux-deb</text>
-  <text class="s" x="510" y="530">the .deb with apt: Ubuntu 24.04 (x64,</text>
-  <text class="s" x="510" y="545">arm64) and 26.04, Debian 12 and 13</text>
+  <text class="n" x="510" y="513">linux-deb, linux-rpm</text>
+  <text class="s" x="510" y="530">.deb: Ubuntu 24.04, 26.04, Debian</text>
+  <text class="s" x="510" y="545">12, 13; .rpm: Fedora 44, 45</text>
   <path class="d" d="M606 478 L606 494" marker-end="url(#ad)"/>
   <rect class="li" x="730" y="350" width="164" height="200" rx="10"/>
   <text class="n" x="742" y="369">linux-sign</text>
-  <text class="s" x="742" y="386">waits for the four</text>
-  <text class="s" x="742" y="401">packages, writes</text>
-  <text class="s" x="742" y="416">SHA256SUMS-linux.txt</text>
-  <text class="s" x="742" y="431">and, with the GPG key,</text>
-  <text class="s" x="742" y="446">the .asc signatures</text>
+  <text class="s" x="742" y="386">waits for the packages</text>
+  <text class="s" x="742" y="401">of the four builds;</text>
+  <text class="s" x="742" y="416">with the GPG key, signs</text>
+  <text class="s" x="742" y="431">the .rpm; writes</text>
+  <text class="s" x="742" y="446">SHA256SUMS-linux.txt</text>
+  <text class="s" x="742" y="461">and, with the key, the</text>
+  <text class="s" x="742" y="476">.asc signatures</text>
   <path class="d" d="M714 378 L730 378" marker-end="url(#ad)"/>
   <path class="d" d="M714 450 L730 450" marker-end="url(#ad)"/>
   <path class="l" d="M201 395 L201 564 L754 564 L754 550" marker-end="url(#a)"/>
@@ -211,14 +213,10 @@
   <text class="cs" x="454.9" y="768.5">*-macos-universal.dmg</text>
   <rect class="wh" x="600.2" y="756" width="140" height="18" rx="4"/>
   <text class="cs" x="607.2" y="768.5">SHA256SUMS-macos.txt</text>
-  <rect class="wh" x="746.2" y="756" width="64.4" height="18" rx="4"/>
-  <text class="cs" x="753.2" y="768.5">*.tar.gz</text>
-  <rect class="wh" x="816.6" y="756" width="45.5" height="18" rx="4"/>
-  <text class="cs" x="823.6" y="768.5">*.deb</text>
-  <rect class="wh" x="868.1" y="756" width="45.5" height="18" rx="4"/>
-  <text class="cs" x="875.1" y="768.5">*.asc</text>
-  <rect class="wh" x="919.6" y="756" width="140" height="18" rx="4"/>
-  <text class="cs" x="926.6" y="768.5">SHA256SUMS-linux.txt</text>
+  <rect class="wh" x="746.2" y="756" width="177.8" height="18" rx="4"/>
+  <text class="cs" x="753.2" y="768.5">*.tar.gz *.deb *.rpm *.asc</text>
+  <rect class="wh" x="930" y="756" width="140" height="18" rx="4"/>
+  <text class="cs" x="937" y="768.5">SHA256SUMS-linux.txt</text>
   <path class="l" d="M30 812 L64 812" marker-end="url(#a)"/>
   <text class="s" x="72" y="816">the next step</text>
   <path class="d" d="M161.1 812 L195.1 812" marker-end="url(#ad)"/>

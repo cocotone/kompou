@@ -3,7 +3,7 @@
 // Kompou finds them in two kinds of places:
 //   vendor   the practices that come with Kompou, as files next to the program: practices/ in the Windows zip and the
 //            Linux tar.gz, kompou-gui.app/Contents/Resources/practices (macOS), /usr/share/kompou/practices (the
-//            Debian package), <source>/practices in a build of the source tree. KOMPOU_PRACTICES_DIRECTORY names
+//            .deb and .rpm packages), <source>/practices in a build of the source tree. KOMPOU_PRACTICES_DIRECTORY names
 //            another folder.
 //   user     the user's own, which take the place of a vendor practice with the same id:
 //              --practice paths of a command                    (kind "command line")

@@ -687,7 +687,11 @@ const updates = {
     const { os, arch } = App.info;
     if (os === "Windows") return [`kompou-${version}-win-${arch}.zip`];
     if (os === "macOS") return [`kompou-${version}-macos-universal.dmg`];
-    return [`kompou_${version}_${arch === "x64" ? "amd64" : arch}.deb`, `kompou-${version}-linux-${arch}-gui.tar.gz`];
+    return [
+      `kompou_${version}_${arch === "x64" ? "amd64" : arch}.deb`,
+      `kompou-${version}-1.${arch === "x64" ? "x86_64" : "aarch64"}.rpm`,
+      `kompou-${version}-linux-${arch}-gui.tar.gz`,
+    ];
   },
 
   /// Below 0 when version a ("1.2.3") is older than b, 0 when they are the same.

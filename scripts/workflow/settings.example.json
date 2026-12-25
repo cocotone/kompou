@@ -43,8 +43,10 @@
     "cahostDir": "cahost",
     "gpgKey": "0x0123456789ABCDEF",
     "debMaintainer": "Example, Inc. <packages@example.com>",
+    "rpmPackager": "Example, Inc. <packages@example.com>",
 
     "$gpgPassphrase": "the key's passphrase; leave it out to let gpg-agent ask for it",
-    "$deb": "false: no .deb (then dpkg-dev is not needed)"
+    "$deb": "false: no .deb (then dpkg-dev is not needed)",
+    "$rpm": "false: no .rpm (then the package rpm is not needed)"
   }
 }

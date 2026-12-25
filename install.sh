@@ -20,7 +20,7 @@
 #      exists and was not made by it is left alone: the script stops)
 #   4. adds <folder>/bin to PATH: in GitHub Actions through $GITHUB_PATH, elsewhere in the startup file of
 #      your shell (~/.zshrc, ~/.bashrc or ~/.bash_profile on macOS, fish's conf.d, else ~/.profile)
-# On Linux, kompou-gui comes with the -gui packages or the .deb (docs/install.md).
+# On Linux, kompou-gui comes with the -gui packages, the .deb or the .rpm (docs/install.md).
 # To uninstall: remove the folder, and the line this script added to the startup file.
 set -eu
 

@@ -64,7 +64,7 @@
   <text class="cs" x="623" y="215.5">SHA256SUMS-macos.txt</text>
   <rect class="li" x="356" y="238" width="408" height="40" rx="8"/>
   <text class="bb" x="368" y="255">release-linux.yml</text>
-  <text class="s" x="368" y="270">.tar.gz, -gui.tar.gz, .deb, .asc (with the key)</text>
+  <text class="s" x="368" y="270">.tar.gz, -gui.tar.gz, .deb, .rpm, .asc</text>
   <rect class="wh" x="616" y="249" width="140" height="18" rx="4"/>
   <text class="cs" x="623" y="261.5">SHA256SUMS-linux.txt</text>
   <rect class="ok" x="876" y="112" width="194" height="132" rx="10"/>

@@ -98,7 +98,7 @@ porting/build.sh はこの 3 つを 1 度に実行します（`sh porting/build.
 esbuild がなければ `npm ci` を実行し、gnome のプリセットで meson・ninja・pkg-config が PATH になければ pip で
 build/gnome-tools に入れます。`--cahost-dir` には windows-tables の成果物の cahost-out/ のようなフォルダーを渡し、
 そこにある kompou-cahost-<arch>.dll を埋め込みます。`--package` は下の「配布物」を .out/porting/ に作ります（macOS は
-既定で ad-hoc の署名。Linux は `--deb` で .deb も作る）。
+既定で ad-hoc の署名。Linux は `--deb` で .deb、`--rpm` で .rpm も作る）。
 
 CA ホスト DLL（Windows でビルドするもの）を埋め込むときは、configure に `-DKOMPOU_CAHOST_X64=<dll>`（`_X86`・
 `_ARM64` も）を渡します。渡した DLL は、ルートが kompou.exe に埋め込むのと同じ RCDATA の名前で互換層の自分のリソースになり、
@@ -422,8 +422,9 @@ Windows・macOS との違いは次のとおりです。
 ```sh
 node porting/common/tools/package.mjs --build build/macos-universal --out dist [--sign <identity>] [--notarize]
 # dist/kompou-<版>-<os>-<arch>.dmg（macOS）か .tar.gz（Linux）と SHA256SUMS-<os>.txt
-node porting/common/tools/package.mjs --build build/linux-rust --out dist --deb
-# kompou-gui を入れた Linux のビルドから: dist/kompou-<版>-linux-<arch>-gui.tar.gz と kompou_<版>_<amd64|arm64>.deb
+node porting/common/tools/package.mjs --build build/linux-rust --out dist --deb --rpm
+# kompou-gui を入れた Linux のビルドから: dist/kompou-<版>-linux-<arch>-gui.tar.gz、kompou_<版>_<amd64|arm64>.deb、
+# kompou-<版>-1.<x86_64|aarch64>.rpm
 ```
 
 - 中身: `cmake --install` したもの（bin/kompou、gnome の lib/、macOS の kompou-gui.app。Linux は `--strip` で、Rust の
@@ -452,6 +453,15 @@ node porting/common/tools/package.mjs --build build/linux-rust --out dist --deb
   版になるので、対象のうち一番古いもの（Ubuntu 22.04）でビルドする。Maintainer は環境変数 `KOMPOU_DEB_MAINTAINER`
   （「名前 <アドレス>」。なければ `Kompou <https://github.com/cocotone/kompou>`）。`--incomplete` の版は
   `<版>~incomplete`（リリースの版より小さい）。
+- `--rpm`（Linux、kompou-gui を入れたビルドだけ）: 同じものを Fedora 向けの `kompou-<版>-1.<x86_64|aarch64>.rpm` にもする。
+  ファイルの配置は .deb と共通（package.mjs の makeTree）で、ライセンスの文だけは /usr/share/licenses/kompou/ に置く
+  （Fedora のコンテナのイメージは文書を入れない設定なので、/usr/share/doc に置くと残らない）。`rpmbuild`（Debian / Ubuntu の
+  パッケージ rpm）で作り、debug パッケージ・build-id のリンク・strip のやり直しはしない。Requires は rpmbuild が
+  プログラムから拾う soname とシンボルの版（`libwebkit2gtk-4.1.so.0()(64bit)`、`libc.so.6(GLIBC_2.35)(64bit)` など）で、
+  /usr/share の下からは拾わない。パッケージ名ではないので、Ubuntu 22.04 でビルドしたものが Fedora で解決する。Release は
+  1 のままで、`%{?dist}` は付けない（1 つの .rpm を対象の Fedora すべてで使う）。Packager は環境変数
+  `KOMPOU_RPM_PACKAGER`（なければ付けない）。署名は linux/common/sign-rpm.sh が後から付ける（ファイルが変わるので、
+  SHA256SUMS と .asc はその後に作る）。
 - gnome では LGPL のソースの添付物（kompou_gnome_sources）を `<名前>-sources.tar.gz` として隣に置く。
 - リリースに要るもの（Windows のジョブが作るもの）: 3 つの CA ホストの埋め込みと、common/data の lcid.tsv と
   fonts/*.txt。なければ失敗する。`--incomplete` を付けると、それでも作る（名前に `-incomplete` が付く。手元で形を確かめる
@@ -483,15 +493,18 @@ node porting/common/tools/package.mjs --build build/linux-rust --out dist --deb
   Test (full, without macOS) でもよい。`minimum` は `ctest -L minimum`、`full` は全部）。Linux は作った tar.gz を Alpine の外のランナーの Ubuntu で展開し、bin/kompou が
   インタープリターも共有ライブラリも求めないこと、隣の bin/esbuild で examples/hello をビルドできることを確かめる
   （linux/common/check-static.sh。strip してあることも）。linux-gui のジョブは kompou-gui を入れた x64 と arm64 を
-  Ubuntu 22.04 のランナーの glibc（g++ 12）でビルド・テストし、`--deb` で -gui の tar.gz と .deb を作って、どちらも
+  Ubuntu 22.04 のランナーの glibc（g++ 12）でビルド・テストし、`--deb --rpm` で -gui の tar.gz と .deb と .rpm を作って、tar.gz と .deb を
   その場で動かす（linux/common/check-gui.sh: ライブラリの解決、隣の esbuild での examples/hello のビルド、Xvfb での
   kompou-gui の起動とウィンドウの画素。.deb は apt で入れて、/usr/bin の kompou でのビルドと削除も確かめる）。
   linux-deb のジョブは、その .deb を Ubuntu 24.04（x64・arm64）と、Docker の Ubuntu 26.04・Debian 12・Debian 13（x64）に
-  apt で入れて同じく動かす。キャプチャー（PPM）は成果物 capture-* に上げる。.deb の Maintainer はリポジトリの変数
-  `KOMPOU_DEB_MAINTAINER`（Settings → Secrets and variables → Actions → Variables）。gnome は test.yml の full でビルドとテストを続ける（クロステストの相手、予備）。
+  apt で入れて同じく動かす。linux-rpm のジョブは、.rpm を Docker の Fedora 44（x64）と Fedora 45（x64・arm64）に dnf で
+  入れて同じく動かし、削除も確かめる。キャプチャー（PPM）は成果物 capture-* に上げる。.deb の Maintainer と .rpm の Packager は
+  リポジトリの変数 `KOMPOU_DEB_MAINTAINER` と `KOMPOU_RPM_PACKAGER`（Settings → Secrets and variables → Actions → Variables。
+  どちらも省ける。フォークには引き継がれない）。gnome は test.yml の full でビルドとテストを続ける（クロステストの相手、予備）。
   - macOS の署名と公証は、シークレット（docs/releasing.md）があるときだけ行う。なければ ad-hoc の署名にして警告を出す。
     macOS の署名と公証は scripts/workflow-macos.sh が行う（手元と同じスクリプト）。
-  - Linux は、linux-sign のジョブが SHA256SUMS-linux.txt を作る。GPG の鍵があれば、それと各パッケージの .asc も作る。
+  - Linux は、linux-sign のジョブが SHA256SUMS-linux.txt を作る。GPG の鍵があれば、その前に .rpm に署名して
+    ルートの公開鍵 kompou.asc で確かめ（違う鍵なら止まる）、後で SHA256SUMS-linux.txt と各パッケージの .asc も作る。
   - macOS は package.mjs が SHA256SUMS-macos.txt を作る（手元の build.sh `--package` でも同じ名前。Linux は
     SHA256SUMS-linux.txt）。Windows の zip の SHA256SUMS-windows.txt と並ぶ名前。
   - その OS のジョブが通ったら、publish のジョブがタグの GitHub リリースに上げる（なければ下書きのリリースを作る）。

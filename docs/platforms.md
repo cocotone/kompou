@@ -27,12 +27,14 @@ Every platform also builds the macOS installer package and disk image of a defin
 | `kompou-<version>-linux-arm64-gui.tar.gz` | Linux on Arm64, as above | as above |
 | `kompou_<version>_amd64.deb` | Ubuntu 22.04, Debian 12 or later, on x64 | the `-gui` package's programs, installed with `apt` |
 | `kompou_<version>_arm64.deb` | Ubuntu 22.04, Debian 12 or later, on Arm64 | as above |
+| `kompou-<version>-1.x86_64.rpm` (after 1.3.4) | the supported Fedora releases (44 and 45), on x64 | the `-gui` package's programs, installed with `dnf` |
+| `kompou-<version>-1.aarch64.rpm` (after 1.3.4) | the supported Fedora releases (44 and 45), on Arm64 | as above |
 
 Each package also has `msi.d.ts`, `README.md`, `LICENSE`, `docs/`, `examples/`, `licenses/` and `sbom.spdx.json`,
 as the Windows zips do, and `SHA256SUMS-macos.txt` / `SHA256SUMS-linux.txt` of the release list their SHA-256. The Windows-only parts
 of the Windows zips, the Windows tools of `extras/` and `examples/build-all.bat`, are left out; `examples/build-all.sh` builds every example
 here, and the macOS package has [extras/tart-e2e](../extras/tart-e2e/README.md), which tests a `.pkg` or `.dmg` in a macOS VM. The `kompou` of the plain Linux packages
-is linked statically (musl), so it needs no libraries of the system; the `-gui` packages and the `.deb` packages
+is linked statically (musl), so it needs no libraries of the system; the `-gui`, `.deb` and `.rpm` packages
 are built with glibc for kompou-gui, which uses the system's GTK and WebKitGTK ([below](#kompou-gui-on-linux)). Node.js is not needed: Kompou runs the `esbuild` next to
 it to compile `.ts` definitions. Each `kompou` embeds the custom action host for x64, x86 and ARM64 packages, like
 `kompou.exe`.
@@ -131,6 +133,17 @@ documentation folder).
 $ sudo apt install ./kompou_<version>_amd64.deb
 $ kompou-gui installer.ts
 ```
+
+On Fedora, install the `.rpm` in the same way with `dnf`. The files are in the same places, except the license texts, which
+are in `/usr/share/licenses/kompou/`. The `.rpm` is not for RHEL 9 and its rebuilds, whose glibc (2.34) is older than the
+2.35 it needs: use the plain `.tar.gz` there, which has no `kompou-gui`.
+
+```console
+$ sudo dnf install ./kompou-<version>-1.x86_64.rpm
+```
+
+To update, install the package of the newer release the same way; to remove Kompou, `sudo apt remove kompou` or
+`sudo dnf remove kompou`. [install.md](install.md#the-deb-and-rpm-packages) also says how to check the signature.
 
 On other distributions, unpack the `-gui` package and run `bin/kompou-gui`, with GTK 3 and WebKitGTK 4.1
 installed. Its `share/` has the desktop file and the icons: copy them into `~/.local/share/` (and put

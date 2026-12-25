@@ -48,7 +48,7 @@ on:
         type: boolean
         default: false
       linux-allow-unsigned:
-        description: "Publish the Linux packages even without the GPG key (no .asc signatures)"
+        description: "Publish the Linux packages even without the GPG key (unsigned .rpm, no .asc signatures)"
         type: boolean
         default: false
 

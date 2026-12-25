@@ -41,7 +41,7 @@ the release's folder can be read-only and stays as it was shipped. If you copied
 the app asks whether to open that copy (with your changes) or to make a new copy (`<name> 2`, ...).
 The app finds the examples next to the program, or in a folder above it: the Windows zip and the
 Linux `tar.gz`, `kompou-gui.app/Contents/Resources` on macOS, `/usr/share/kompou/examples` for the
-Debian package, and the source tree. `KOMPOU_EXAMPLES` sets another folder. Without examples, the menu
+`.deb` and `.rpm` packages, and the source tree. `KOMPOU_EXAMPLES` sets another folder. Without examples, the menu
 is not shown. What each example shows: [examples/README.md](../examples/README.md).
 
 ![kompou-gui: opening an example copies it to Documents\Kompou Examples first](images/examples-workspace.svg)

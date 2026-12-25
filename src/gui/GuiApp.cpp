@@ -249,8 +249,9 @@ bool isExamplesFolder(const fs::path& dir) {
 /// The examples folder: KOMPOU_EXAMPLES, else examples/ next to the program or a folder above it, which finds
 ///   the Windows zip and the Linux tar.gz   <package>/examples (the program in <package> or <package>/bin)
 ///   kompou-gui.app (macOS)                Contents/Resources/examples (package.mjs copies them in)
-///   the Debian package                    /usr/share/kompou/examples (the program in /usr/lib/kompou), as data:
-///                                         /usr/share/doc can be left out of an installation (dpkg's path-exclude)
+///   the .deb and .rpm packages            /usr/share/kompou/examples (the program in /usr/lib/kompou), as data:
+///                                         /usr/share/doc can be left out of an installation (dpkg's path-exclude,
+///                                         dnf's nodocs)
 ///   a build of the source tree            <source>/examples
 fs::path findExamplesFolder() {
     // environmentVariable, not getenv: UTF-8 on Windows too (getenv gives the ANSI code page there).

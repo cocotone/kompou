@@ -169,6 +169,8 @@ const KEYS = {
     cahostDir: "path",
     deb: "boolean",
     debMaintainer: "string",
+    rpm: "boolean",
+    rpmPackager: "string",
     gpgKey: "string",
     gpgPassphrase: "secret",
   },
