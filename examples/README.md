@@ -14,6 +14,7 @@ shows and how to build it.
 | [multi-folder](multi-folder/installer.ts) | one package, three folders (Program Files, Common Files, ProgramData) recorded in HKLM | per machine | `msi` |
 | [desktop-app](desktop-app/installer.ts) | one definition for Windows and macOS: a program in Program Files with a Start menu shortcut, or an `.app` in `/Applications`; major upgrades | per machine | `msi`, `pkg`, `dmg` |
 | [localized](localized/installer.ts) | one package per language from `strings/<culture>.json` and `loc()`: en-US, ja-JP, de-DE | per machine | `msi` |
+| [localized-pkg](localized-pkg/installer.ts) | one `.pkg` in three languages: the installer follows the language of the Mac, with a picture in a page (`.rtfd`) and a background for the light and the dark appearance; an `.msi` per language | per machine | `msi`, `pkg`, `dmg` |
 | [ui-showcase](ui-showcase/README.md) | eight packages, one per dialog set and three customisations, to compare the installer dialogs | various | `msi` |
 | [audio-plugin](audio-plugin/installer.ts) | one definition for Windows and macOS: an audio plug-in as a `.msi` (VST3, CLAP), a `.pkg` and a `.dmg` (VST3, Audio Unit, CLAP), with `target()` choosing the folders | per machine | `msi`, `pkg`, `dmg` |
 
@@ -32,10 +33,11 @@ From the repository (after `npm ci` at its root, for esbuild) or from the releas
 > kompou preview out/setup-type.msi -o out/setup-type-preview
 > kompou build examples/hello/installer.ts --target pkg
 > kompou build examples/desktop-app/installer.ts --target dmg
+> kompou build examples/localized-pkg/installer.ts --target pkg
 ```
 
 `--target pkg` and `--target dmg` build the macOS installer package and disk image of a definition written for
-macOS too ([macos.md](../docs/macos.md)), here `hello`, `desktop-app` and `audio-plugin`. They work on every platform. The
+macOS too ([macos.md](../docs/macos.md)), here `hello`, `desktop-app`, `audio-plugin` and `localized-pkg`. They work on every platform. The
 releases have them from v1.3.0.
 
 All at once:

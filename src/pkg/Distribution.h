@@ -6,7 +6,7 @@
 // package installs into the home folder only (product.scope perUser: auth "none").
 //
 // Distribution: the title, the pages (welcome, readme, license, conclusion, background; their files
-// are in Resources/), options (customize when there is more than one visible choice,
+// are in Resources/, or in Resources/<language>.lproj/ of a package with several languages, pkg/Languages.h), options (customize when there is more than one visible choice,
 // hostArchitectures), domains from product.scope, the oldest macOS (volume-check), the choices with
 // their outline, and a pkg-ref per component package ("#<file>.pkg").
 //

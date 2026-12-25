@@ -473,7 +473,7 @@ private:
         if (!f.ok()) return;
         if (f.has("pkg")) {
             Fields pf(f.get("pkg"), f.at("pkg"), diags,
-                      {"identifier", "version", "hostArchitectures", "minimumSystemVersion", "welcome", "readme", "license",
+                      {"identifier", "version", "hostArchitectures", "minimumSystemVersion", "cultures", "welcome", "readme", "license",
                        "conclusion", "background", "preinstall", "postinstall", "installLocations", "previousFeatures", "uninstaller"});
             if (pf.ok()) {
                 auto& p = pkg.macos.pkg;
@@ -486,12 +486,22 @@ private:
                         diags.error("KOMPOU0105", pf.at("hostArchitectures") + "[" + std::to_string(i) + "]",
                                     "invalid value '" + p.hostArchitectures[i] + "'", "Use one of: arm64, x86_64");
                 p.minimumSystemVersion = pf.str("minimumSystemVersion");
+                p.cultures = pf.strings("cultures");
                 const std::pair<const char*, std::string*> files[] = {
                     {"welcome", &p.welcome},       {"readme", &p.readme},         {"license", &p.license},
-                    {"conclusion", &p.conclusion}, {"background", &p.background}, {"preinstall", &p.preinstall},
-                    {"postinstall", &p.postinstall}};
+                    {"conclusion", &p.conclusion}, {"preinstall", &p.preinstall}, {"postinstall", &p.postinstall}};
                 for (auto& [key, field] : files)
                     if (pf.has(key)) *field = resolve(pf.str(key));
+                if (pf.has("background") && pf.get("background").isObject()) {
+                    Fields bf(pf.get("background"), pf.at("background"), diags, {"file", "dark", "alignment", "scaling"});
+                    p.background = resolve(bf.str("file", {}, true));
+                    p.backgroundDark = resolve(bf.str("dark"));
+                    p.backgroundAlignment = bf.oneOf("alignment", p.backgroundAlignment,
+                                                     {"center", "left", "right", "top", "bottom", "topleft", "topright", "bottomleft", "bottomright"});
+                    p.backgroundScaling = bf.oneOf("scaling", p.backgroundScaling, {"none", "proportional", "tofit"});
+                } else if (pf.has("background")) {
+                    p.background = resolve(pf.str("background"));
+                }
                 forEachMember(pf, "installLocations", [&](const std::string& id, const ValueView& lv, const std::string& path) {
                     if (!lv.isString()) diags.error("KOMPOU0104", path, "expected a string", "Give the absolute path, e.g. \"/Library/Audio/Plug-Ins/VST3\".");
                     else p.installLocations.emplace_back(id, std::string(lv.getString()));

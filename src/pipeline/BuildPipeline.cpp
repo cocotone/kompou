@@ -21,6 +21,7 @@
 #include "dmg/Build.h"
 #include "pkg/Build.h"
 #include "pkg/Check.h"
+#include "pkg/Languages.h"
 #include "pkg/Lower.h"
 #include "pkg/Uninstaller.h"
 #include "sign/MacStage.h"
@@ -175,6 +176,9 @@ struct Evaluated {
     frontend::Options fo;
     BuildRequest req;
     ir::Package pkg;
+    // A macOS package in several languages: the loc() texts of `pkg`, and the definition in the other cultures.
+    std::vector<ir::LocUse> locUses;
+    std::vector<ir::Translation> translations;
 };
 
 /// installer.ts -> definition JSON -> IR (+ culture, strings, custom action scripts, lint): the part of
@@ -192,16 +196,21 @@ bool evaluate(const BuildRequest& request, Diagnostics& d, const Log& log, Build
     if (!frontend::evaluateDefinition(fo, defJson, d)) return false;
 
     // The culture of this build and its strings file; loc("Id") texts are replaced in the
-    // evaluated definition.
+    // evaluated definition. A macOS package can have several (macos.pkg.cultures): the first one is that of the build, and
+    // --culture builds a package in that one alone.
     ir::Culture culture;
-    if (!ir::resolveCulture(request.culture, defJson, culture, d)) return false;
+    std::vector<ir::Culture> cultures;
+    if (request.target != Target::Msi && request.culture.empty() && !ir::packageCultures(defJson, cultures, d)) return false;
+    if (!cultures.empty()) culture = cultures[0];
+    else if (!ir::resolveCulture(request.culture, defJson, culture, d)) return false;
+    const std::string untranslated = cultures.size() > 1 ? defJson : std::string();
     result.culture = culture.name;
     std::string stringsDir = request.stringsDir.empty()
                                  ? (entryPath.parent_path() / "strings").u8string()
                                  : fs::absolute(fs::u8path(request.stringsDir), ec).u8string();
     ir::StringFile strings;
     if (!ir::loadStringFile(stringsDir, culture, strings, d)) return false;
-    std::vector<ir::LocUse> locUses;
+    auto& locUses = ev.locUses;
     if (!ir::substituteLoc(defJson, culture, strings, stringsDir, locUses, d)) return false;
     if (culture.requested || !strings.path.empty())
         log("culture " + culture.name + (strings.path.empty() ? std::string() : " (" + strings.path + ")"));
@@ -226,7 +235,24 @@ bool evaluate(const BuildRequest& request, Diagnostics& d, const Log& log, Build
 
     auto& pkg = ev.pkg;
     if (!ir::packageFromJson(defJson, entryPath.parent_path().u8string(), pkg, d)) return false;
-    ir::applyCulture(pkg, culture, strings, locUses, d);
+    ir::applyCulture(pkg, culture, strings, locUses, d, request.target == Target::Msi);
+    for (size_t i = 1; i < cultures.size(); ++i) {
+        ir::Translation t;
+        t.culture = cultures[i];
+        std::string json = untranslated;
+        ir::StringFile texts;
+        if (!ir::loadStringFile(stringsDir, t.culture, texts, d) || !ir::substituteLoc(json, t.culture, texts, stringsDir, t.uses, d))
+            return false;
+        Diagnostics again;  // the warnings are those of the first culture
+        if (!ir::packageFromJson(json, entryPath.parent_path().u8string(), t.pkg, again)) {
+            for (auto& x : again.items)
+                if (x.severity == Severity::Error) d.add(x);
+            return false;
+        }
+        t.pkg.product.culture = t.culture.name;
+        log("culture " + t.culture.name + (texts.path.empty() ? std::string() : " (" + texts.path + ")"));
+        ev.translations.push_back(std::move(t));
+    }
     // Script custom actions run in Windows Installer only; for the other targets they are reported
     // (pkg::check) and not compiled.
     if (request.target == Target::Msi && !frontend::bundleCustomActions(pkg, fo, d)) return false;
@@ -257,6 +283,7 @@ void buildMacos(Evaluated& ev, BuildResult& result, Diagnostics& d, const Log& l
         return;
     }
     auto product = pkg::lower(ev.pkg, layout, d);
+    pkg::localize(product, ev.pkg, ev.locUses, ev.translations, d);
     if (d.hasErrors()) return;
 
     // Code signing (sign/MacStage.h): the bundles and Mach-O files, then the .pkg is built from the signed

@@ -303,6 +303,31 @@ uint32_t filePermissions(const std::string& b) {
     }
 }
 
+std::string newerMessage(const ir::Package& pkg) {
+    auto& upgrade = pkg.majorUpgrade;
+    if (!upgrade.enabled || upgrade.allowDowngrades) return {};
+    auto text = replaceAll(upgrade.downgradeErrorMessage, "[ProductName]", pkg.product.name);
+    text = replaceAll(text, "[ProductVersion]", pkg.product.version);
+    return replaceAll(text, "[Manufacturer]", pkg.product.manufacturer);
+}
+
+std::vector<Page> pages(const ir::Package& pkg) {
+    auto& mac = pkg.macos.pkg;
+    std::vector<Page> out;
+    auto add = [&](const char* element, const std::string& key, const std::string& source, const char* name) {
+        out.push_back({element, key, source, source.empty() ? std::string() : name + extensionOf(source)});
+    };
+    const std::string dot = mac.where + ".";
+    add("welcome", dot + "welcome", mac.welcome, "welcome");
+    add("readme", dot + "readme", mac.readme, "readme");
+    if (mac.license.empty()) add("license", "ui.license", pkg.ui.license, "license");
+    else add("license", dot + "license", mac.license, "license");
+    add("conclusion", dot + "conclusion", mac.conclusion, "conclusion");
+    add("background", dot + "background", mac.background, "background");
+    add("background-darkAqua", dot + "background.dark", mac.backgroundDark, "background-dark");
+    return out;
+}
+
 Product lower(const ir::Package& pkg, const Layout& layout, Diagnostics& d) {
     auto& mac = pkg.macos.pkg;
     Product p;
@@ -316,22 +341,11 @@ Product lower(const ir::Package& pkg, const Layout& layout, Diagnostics& d) {
     p.minimumSystemVersion = mac.minimumSystemVersion;
     p.generator = std::string("Kompou ") + KOMPOU_VERSION;
 
-    if (auto& upgrade = pkg.majorUpgrade; upgrade.enabled && !upgrade.allowDowngrades) {
-        p.newerMessage = upgrade.downgradeErrorMessage;
-        // The properties of an .msi that the message may have.
-        for (auto& [property, value] : {std::pair<std::string, std::string>{"[ProductName]", pkg.product.name},
-                                        {"[ProductVersion]", pkg.product.version}, {"[Manufacturer]", pkg.product.manufacturer}})
-            for (size_t at = 0; (at = p.newerMessage.find(property, at)) != std::string::npos; at += value.size())
-                p.newerMessage.replace(at, property.size(), value);
-    }
-
-    const std::pair<const char*, std::string> pages[] = {{"welcome", mac.welcome},
-                                                         {"readme", mac.readme},
-                                                         {"license", mac.license.empty() ? pkg.ui.license : mac.license},
-                                                         {"conclusion", mac.conclusion},
-                                                         {"background", mac.background}};
-    for (auto& [element, source] : pages)
-        if (!source.empty()) p.resources.push_back({element, source, std::string(element) + extensionOf(source)});
+    p.newerMessage = newerMessage(pkg);
+    p.backgroundAlignment = mac.backgroundAlignment;
+    p.backgroundScaling = mac.backgroundScaling;
+    for (auto& page : pages(pkg))
+        if (!page.source.empty()) p.resources.push_back({page.element, page.source, page.resource, {}, {}});
 
     std::set<std::string> ownDirs;
     for (auto& dir : pkg.directories)

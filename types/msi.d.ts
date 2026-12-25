@@ -1036,14 +1036,24 @@ declare module "kompou" {
     hostArchitectures?: ("arm64" | "x86_64")[];
     /** The oldest macOS the product installs on, e.g. "13.0". */
     minimumSystemVersion?: string;
-    /** Pages of the installer: .txt, .rtf or .html files (relative to installer.ts). */
+    /**
+     * The languages of the installer, e.g. ["en-US", "ja-JP"]: one package with the `loc()` texts and pages of each, of which
+     * Installer shows the one that the Mac prefers. The first one names the files that the build writes. `--culture` builds a
+     * package in that culture alone. What is installed is the same in every language (docs/macos.md#several-languages).
+     * Default: the culture of the build.
+     */
+    cultures?: string[];
+    /**
+     * Pages of the installer: .txt, .rtf or .html files, or .rtfd folders for pages with pictures (relative to
+     * installer.ts). Installer does not show the pictures of an .html page.
+     */
     welcome?: string;
     readme?: string;
     /** The license the user accepts. Default: ui.license. */
     license?: string;
     conclusion?: string;
-    /** A picture shown behind the pages. */
-    background?: string;
+    /** A picture shown behind the pages, or its settings. A picture alone is not shown in the dark appearance. */
+    background?: string | MacBackgroundSpec;
     /** Scripts run before and after the files are installed (executable files, relative to installer.ts). */
     preinstall?: string;
     postinstall?: string;
@@ -1060,6 +1070,18 @@ declare module "kompou" {
      * removes what this one installed (docs/macos.md#uninstalling). Default: written. `false`: not written.
      */
     uninstaller?: false | MacUninstallerSpec;
+  }
+
+  /** The picture behind the pages of the installer. */
+  export interface MacBackgroundSpec {
+    /** The picture (relative to installer.ts). */
+    file: string;
+    /** The picture in the dark appearance; it can be the same file. Default: none is shown there. */
+    dark?: string;
+    /** Where the picture is in the window. Default: "bottomleft". */
+    alignment?: "center" | "left" | "right" | "top" | "bottom" | "topleft" | "topright" | "bottomleft" | "bottomright";
+    /** "none": its own size; "proportional": as large as fits into the window; "tofit": stretched to it. Default: "proportional". */
+    scaling?: "none" | "proportional" | "tofit";
   }
 
   /**

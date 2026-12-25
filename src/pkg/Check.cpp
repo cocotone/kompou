@@ -77,6 +77,12 @@ bool hasCrLf(const std::string& path) {
     return text.find("\r\n") != std::string::npos;
 }
 
+void needFile(const std::string& path, const std::string& where, Diagnostics& d) {
+    std::error_code ec;
+    if (!path.empty() && !fs::is_regular_file(fs::u8path(path), ec))
+        d.error("KOMPOU1709", where, "file not found: " + path, "Check the path; it is relative to installer.ts.");
+}
+
 class Checker {
 public:
     Checker(const ir::Package& pkg, const std::string& target, Layout& out, Diagnostics& d)
@@ -117,11 +123,7 @@ private:
                  "Leave it out of the macOS build for now: " + key + ": target() === \"msi\" ? ... : undefined (docs/macos.md).");
     }
 
-    void needFile(const std::string& path, const std::string& where) {
-        std::error_code ec;
-        if (!path.empty() && !fs::is_regular_file(fs::u8path(path), ec))
-            d_.error("KOMPOU1709", where, "file not found: " + path, "Check the path; it is relative to installer.ts.");
-    }
+    void needFile(const std::string& path, const std::string& where) { pkg::needFile(path, where, d_); }
 
     void macosSection() {
         auto& p = pkg_.macos.pkg;
@@ -157,13 +159,10 @@ private:
             folderPaths_[id] = path;
         }
 
-        const std::pair<const char*, const std::string*> files[] = {
-            {"welcome", &p.welcome},       {"readme", &p.readme},         {"license", &p.license},
-            {"conclusion", &p.conclusion}, {"background", &p.background}, {"preinstall", &p.preinstall},
-            {"postinstall", &p.postinstall}, {"uninstaller.script", &p.uninstaller.script}};
-        for (auto& [key, path] : files) needFile(*path, p.where + "." + key);
+        checkPages(pkg_, nullptr, d_);
         const std::pair<const char*, const std::string*> scripts[] = {
             {"preinstall", &p.preinstall}, {"postinstall", &p.postinstall}, {"uninstaller.script", &p.uninstaller.script}};
+        for (auto& [key, path] : scripts) needFile(*path, p.where + "." + key);
         for (auto& [key, path] : scripts)
             if (hasCrLf(*path))
                 d_.error("KOMPOU1712", p.where + "." + key, *path + " has Windows line endings (CRLF), which the shell of macOS cannot run",
@@ -425,6 +424,37 @@ private:
 };
 
 } // namespace
+
+void checkPages(const ir::Package& pkg, const ir::Package* checked, Diagnostics& d) {
+    auto& p = pkg.macos.pkg;
+    auto page = [&](const std::string& key, std::string ir::MacPkg::*field) {
+        const auto& path = p.*field;
+        if (path.empty() || (checked && checked->macos.pkg.*field == path)) return;
+        const auto where = p.where + "." + key;
+        const auto extension = lowercase(fs::u8path(path).extension().u8string());
+        std::error_code ec;
+        if (extension == ".rtfd") {
+            if (!fs::is_regular_file(fs::u8path(path) / "TXT.rtf", ec))
+                d.error("KOMPOU1709", where, "file not found: " + path + "/TXT.rtf",
+                        "An .rtfd page is a folder with the text, TXT.rtf, and its pictures, as TextEdit saves it. Check the path; it\n"
+                        "is relative to installer.ts.");
+            return;
+        }
+        needFile(path, where, d);
+        if (extension != ".html" && extension != ".htm") return;
+        std::ifstream in(fs::u8path(path), std::ios::binary);
+        std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+        if (lowercase(text).find("<img") != std::string::npos)
+            d.warning("KOMPOU1720", where, path + " has a picture (<img>), which Installer does not show in an .html page",
+                      "Make the page an .rtfd, a folder with the text and its pictures, as TextEdit saves it (docs/macos.md#pages-and-pictures).");
+    };
+    page("welcome", &ir::MacPkg::welcome);
+    page("readme", &ir::MacPkg::readme);
+    page("license", &ir::MacPkg::license);
+    page("conclusion", &ir::MacPkg::conclusion);
+    if (!checked || checked->macos.pkg.background != p.background) needFile(p.background, p.where + ".background", d);
+    if (!checked || checked->macos.pkg.backgroundDark != p.backgroundDark) needFile(p.backgroundDark, p.where + ".background.dark", d);
+}
 
 bool isReverseDnsIdentifier(const std::string& id) {
     size_t parts = 0, start = 0;

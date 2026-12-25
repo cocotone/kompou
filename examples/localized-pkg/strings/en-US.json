@@ -1,0 +1,15 @@
+{
+  "culture": "en-US",
+  "strings": {
+    "ProductName": "Kompou Languages Example",
+    "MainFeature": "Program",
+    "MainDescription": "The files that the product needs.",
+    "SamplesFeature": "Sample texts",
+    "SamplesDescription": "A greeting in each language of this package.",
+    "Newer": "A newer version of [ProductName] is already installed.",
+    "Welcome": "pages/en/welcome.rtfd",
+    "Readme": "pages/en/readme.html",
+    "License": "pages/en/license.txt",
+    "Conclusion": "pages/en/conclusion.html"
+  }
+}

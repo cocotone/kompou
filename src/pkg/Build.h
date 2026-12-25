@@ -2,6 +2,7 @@
 //
 //   Distribution
 //   Resources/<page files>
+//   Resources/<language>.lproj/ those that differ between the languages, and Localizable.strings (pkg/Languages.h)
 //   <Feature>.pkg/Bom           the paths of the Payload (pkg/Bom.h)
 //   <Feature>.pkg/Payload       the files and folders: cpio (odc), gzip
 //   <Feature>.pkg/Scripts       preinstall / postinstall: cpio (odc), gzip

@@ -285,6 +285,30 @@ std::string page(const std::string& language, const std::string& text) {
            text + "</p>\n</body>\n</html>\n";
 }
 
+/// What the uninstaller says: in Japanese for a Japanese culture, else in English.
+struct UninstallerTexts {
+    std::string title, welcome, conclusion;  // the pages are HTML
+    std::string inHome, inBoth;              // for a product that can be in either domain
+};
+
+UninstallerTexts uninstallerTexts(const std::string& culture, const std::string& product) {
+    const std::string name = escapeHtml(product);
+    // Installer shows the title as "Install <title>" and "Welcome to the <title> Installer".
+    if (ir::builtinTextLanguage(culture) == "ja")
+        return {product + " (アンインストール)",
+                page("ja", name + " をこの Mac から削除します。「続ける」、「インストール」の順にクリックすると、アンインストールが始まります。"),
+                page("ja", name + " をアンインストールしました。"),
+                product + " は、あなたのホームフォルダにだけインストールされています。インストール先でホームフォルダを選んでください。",
+                product + " は、このコンピュータのすべてのユーザ用と、あなたのホームフォルダの両方にインストールされています。"
+                          "選んだインストール先から削除します。もう一方を削除するには、もう一度実行してください。"};
+    return {product + " (Uninstall)",
+            page("en", "This removes " + name + " from this Mac. Click Continue, then Install, to uninstall it."),
+            page("en", name + " was uninstalled."),
+            product + " is installed in your home folder only. Choose your home folder as the destination.",
+            product + " is installed for all users of this computer and in your home folder. It is removed from the "
+                      "destination that you choose. Run this again to remove the other one."};
+}
+
 } // namespace
 
 std::vector<std::string> sharedFolders(const std::vector<std::pair<std::string, std::string>>& installLocations) {
@@ -328,11 +352,12 @@ Product uninstaller(const ir::Package& pkg, const Product& product) {
     for (auto& c : product.packages)
         if (!c.previous.empty()) identifiers.push_back(c.previous);
 
-    const bool ja = ir::builtinTextLanguage(pkg.product.culture) == "ja";
-    const std::string name = escapeHtml(product.title);
+    // The texts, in each language of the product; the ones of the first language are the keys of the others.
+    std::vector<UninstallerTexts> texts;
+    if (product.languages.empty()) texts.push_back(uninstallerTexts(pkg.product.culture, product.title));
+    for (auto& l : product.languages) texts.push_back(uninstallerTexts(l.culture, l.texts.at(product.title)));
     Product u;
-    // Installer shows it as "Install <title>" and "Welcome to the <title> Installer".
-    u.title = product.title + (ja ? " (アンインストール)" : " (Uninstall)");
+    u.title = texts[0].title;
     u.identifier = product.identifier + ".uninstaller";
     u.version = product.version;
     u.localSystem = product.localSystem;
@@ -342,30 +367,27 @@ Product uninstaller(const ir::Package& pkg, const Product& product) {
     u.generator = product.generator;
     if (identifiers.empty()) return u;
 
-    Resource welcome, conclusion;
-    welcome.element = "welcome";
-    welcome.name = "welcome.html";
-    welcome.data = ja ? page("ja", name + " をこの Mac から削除します。「続ける」、「インストール」の順にクリックすると、アンインストールが始まります。")
-                      : page("en", "This removes " + name + " from this Mac. Click Continue, then Install, to uninstall it.");
-    conclusion.element = "conclusion";
-    conclusion.name = "conclusion.html";
-    conclusion.data = ja ? page("ja", name + " をアンインストールしました。") : page("en", name + " was uninstalled.");
-    u.resources = {welcome, conclusion};
-    if (u.localSystem && u.currentUserHome) {
+    const bool either = u.localSystem && u.currentUserHome;
+    for (size_t i = 0; i < product.languages.size(); ++i) {
+        Language l{product.languages[i].name, product.languages[i].culture, {{texts[0].title, texts[i].title}}};
+        if (either) l.texts.insert({{texts[0].inHome, texts[i].inHome}, {texts[0].inBoth, texts[i].inBoth}});
+        u.languages.push_back(std::move(l));
+    }
+    for (size_t i = 0; i < texts.size(); ++i) {
+        const auto language = u.languages.empty() ? std::string() : u.languages[i].name;
+        u.resources.push_back({"welcome", {}, "welcome.html", texts[i].welcome, language});
+        u.resources.push_back({"conclusion", {}, "conclusion.html", texts[i].conclusion, language});
+    }
+    if (either) {
         u.removes = identifiers;
-        u.inHomeMessage = ja ? product.title + " は、あなたのホームフォルダにだけインストールされています。インストール先でホームフォルダを選んでください。"
-                             : product.title + " is installed in your home folder only. Choose your home folder as the destination.";
-        u.inBothMessage = ja ? product.title + " は、このコンピュータのすべてのユーザ用と、あなたのホームフォルダの両方にインストールされています。"
-                                               "選んだインストール先から削除します。もう一方を削除するには、もう一度実行してください。"
-                             : product.title + " is installed for all users of this computer and in your home folder. It is removed from the "
-                                               "destination that you choose. Run this again to remove the other one.";
+        u.inHomeMessage = texts[0].inHome;
+        u.inBothMessage = texts[0].inBoth;
     }
 
     ComponentPackage c;
     c.identifier = u.identifier;
     c.fileName = "uninstaller.pkg";
-    c.postinstallData = uninstallScript(identifiers, sharedFolders(mac.installLocations), !mac.uninstaller.script.empty(),
-                                        u.localSystem && u.currentUserHome);
+    c.postinstallData = uninstallScript(identifiers, sharedFolders(mac.installLocations), !mac.uninstaller.script.empty(), either);
     c.uninstallHook = mac.uninstaller.script;
     Choice choice;
     choice.id = c.identifier;

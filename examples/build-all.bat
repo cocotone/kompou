@@ -1,8 +1,9 @@
 @echo off
 rem Builds every package in this folder into out\ next to this file:
-rem   hello.msi, full.msi, start-menu.msi, multi-folder.msi, desktop-app.msi, ui-<name>.msi (one per ui-showcase\*.ts),
+rem   hello.msi, full.msi, start-menu.msi, multi-folder.msi, desktop-app.msi, localized-pkg.msi,
+rem   ui-<name>.msi (one per ui-showcase\*.ts),
 rem   localized-en-US.msi, localized-ja-JP.msi, localized-de-DE.msi,
-rem   audio-plugin.msi, and the .pkg and .dmg of hello, desktop-app and audio-plugin for macOS
+rem   audio-plugin.msi, and the .pkg and .dmg of hello, desktop-app, audio-plugin and localized-pkg for macOS
 rem
 rem   examples\build-all.bat [--validate] [other kompou build options]
 rem
@@ -32,12 +33,15 @@ call :build multi-folder\installer.ts multi-folder
 call :build desktop-app\installer.ts desktop-app
 call :build localized\installer.ts localized "--culture=en-US,ja-JP,de-DE"
 call :build audio-plugin\installer.ts audio-plugin
+call :build localized-pkg\installer.ts localized-pkg
 call :mac hello\installer.ts hello pkg
 call :mac hello\installer.ts hello dmg
 call :mac desktop-app\installer.ts desktop-app pkg
 call :mac desktop-app\installer.ts desktop-app dmg
 call :mac audio-plugin\installer.ts audio-plugin pkg
 call :mac audio-plugin\installer.ts audio-plugin dmg
+call :mac localized-pkg\installer.ts localized-pkg pkg
+call :mac localized-pkg\installer.ts localized-pkg dmg
 for %%f in (ui-showcase\*.ts) do call :showcase "%%f"
 
 echo.

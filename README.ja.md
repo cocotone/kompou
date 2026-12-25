@@ -52,7 +52,7 @@ ICE validation: 0 error(s), 0 warning(s)
 - **インストーラーのダイアログ。** `ui: { dialogs: "setupType" }` で、ウィザード一式（ようこそ、ライセンス、フォルダーまたは機能の選択、進行状況、完了、変更・修復・削除）が英語か日本語で付きます。ビットマップと文言は差し替えられ、独自のページ（`ui.pages`: テキストボックス、チェックボックス、選択肢）も追加できます。ほかの言語は文字列ファイルから作り、`--culture` で言語ごとに 1 つのパッケージをビルドします（[ローカライズ](docs/localization.md)）。`kompou preview` は、何もインストールせずにダイアログを SVG で描きます。
 - **同じ定義から macOS のパッケージも。** `kompou build --target pkg` は macOS のインストーラーパッケージ（機能ごとにパッケージと選択肢が 1 つ）とそのアンインストーラーを、`--target dmg` はその両方を入れたディスクイメージを書き出します。違う部分は `target()` で書き分けます。どちらも Kompou が自分で書き出すので、Windows、macOS、Linux のどこでも同じバイト列になります。`--signing` で署名と公証もできます（[macOS のパッケージ](docs/macos.md)）。v1.3.0 からのリリースで使えます。
 - **デスクトップアプリ。** `kompou-gui.exe` には、エディター（編集、ビルド、診断の箇所へのジャンプ）と、任意の `.msi` がこの PC に何をするかを示すプレビューアーがあります。ファイル、レジストリ、ショートカット、サービス、カスタムアクション、シーケンス、ダイアログ、アンインストール後に残るものを、インストールせずに確かめられます。`kompou inspect` は同じレポートを JSON で書き出します。
-- **サンプルとプラクティスから始められる。** 完全な[サンプルプロジェクト](examples/README.md)が 8 つあります。プラクティスは、ある種類の製品をどうインストールするかを、事実ごとの出典つきでまとめたものです。`kompou init --practice audio-plugin` は、質問への答えからオーディオプラグイン（VST3、CLAP、AAX、LV2）の `installer.ts` を書き出します。`--practice audio-plugin-macos` は macOS 用（VST3、Audio Unit、CLAP、AAX、LV2）を書き出します（[プラクティス](docs/practices.md)）。
+- **サンプルとプラクティスから始められる。** 完全な[サンプルプロジェクト](examples/README.md)が 9 つあります。プラクティスは、ある種類の製品をどうインストールするかを、事実ごとの出典つきでまとめたものです。`kompou init --practice audio-plugin` は、質問への答えからオーディオプラグイン（VST3、CLAP、AAX、LV2）の `installer.ts` を書き出します。`--practice audio-plugin-macos` は macOS 用（VST3、Audio Unit、CLAP、AAX、LV2）を書き出します（[プラクティス](docs/practices.md)）。
 
 対象外: バンドル（ブートストラッパー）、マージモジュール、パッチ、トランスフォーム、埋め込み UI ハンドラー（[代わりの方法](docs/cookbook.md#what-kompou-does-not-build)）。
 
@@ -127,7 +127,7 @@ Node.js があれば、プロジェクトで `npm install` も実行できます
 
 ## サンプルやプラクティスから始める
 
-**サンプル。** [examples/](examples/README.md) には完全なプロジェクトが 8 つあります。1 ファイルだけの `hello` から、ほとんどの機能を使う `full`、言語ごとにパッケージを作る `localized`、すべてのダイアログセットを並べた `ui-showcase` まであります。`hello`・`desktop-app`・`audio-plugin` は、1 つの定義から `.msi`・`.pkg`・`.dmg` を作ります。そのままビルドすることも、コピーして書き換えることもできます。kompou-gui では、**Examples** メニューがサンプルを `Documents\Kompou Examples` にコピーして開きます。
+**サンプル。** [examples/](examples/README.md) には完全なプロジェクトが 9 つあります。1 ファイルだけの `hello` から、ほとんどの機能を使う `full`、言語ごとにパッケージを作る `localized`、1 つの `.pkg` に 3 言語を入れる `localized-pkg`、すべてのダイアログセットを並べた `ui-showcase` まであります。`hello`・`desktop-app`・`audio-plugin`・`localized-pkg` は、1 つの定義から `.msi`・`.pkg`・`.dmg` を作ります。そのままビルドすることも、コピーして書き換えることもできます。kompou-gui では、**Examples** メニューがサンプルを `Documents\Kompou Examples` にコピーして開きます。
 
 ![サンプルと、それぞれが示すもの](docs/images/examples-catalog.svg)
 

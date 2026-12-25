@@ -495,9 +495,13 @@ struct MacPkg {
     std::string version;     // default: product.version
     std::vector<std::string> hostArchitectures;  // arm64 | x86_64 (empty: both)
     std::string minimumSystemVersion;            // e.g. "13.0" ("" = no check)
-    // Pages of the installer (absolute paths of .txt, .rtf or .html files; license default: ui.license).
+    /// The languages of the installer ("en-US", "ja-JP"), the culture of the build first; empty: the culture of the build alone.
+    std::vector<std::string> cultures;
+    // Pages of the installer (absolute paths of .txt, .rtf or .html files or .rtfd folders; license default: ui.license).
     std::string welcome, readme, license, conclusion;
-    std::string background;  // picture behind the pages
+    // The picture behind the pages, the one in the dark appearance ("" = none there), and how both are placed.
+    std::string background, backgroundDark;
+    std::string backgroundAlignment = "bottomleft", backgroundScaling = "proportional";
     // Scripts run before and after the files are installed (absolute paths).
     std::string preinstall, postinstall;
     /// macOS folder id -> absolute path, replacing the folder's standard location.

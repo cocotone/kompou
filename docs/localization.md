@@ -19,6 +19,9 @@ kompou build installer.ts --culture en-US,ja-JP,de-DE     -> installer-en-US.msi
 [examples/localized](../examples/localized) is a complete example with an English, a Japanese and
 a German build.
 
+A macOS package (`--target pkg`, `dmg`) can have all languages in one file: `macos.pkg.cultures`, with the same strings files
+([macos.md](macos.md#several-languages), [examples/localized-pkg](../examples/localized-pkg/installer.ts)).
+
 ![One definition, a strings file per culture, one package per language](images/localization.svg)
 
 ## The culture of a build
@@ -39,7 +42,8 @@ The culture gives the defaults of two product settings, so leave them out of the
 
 If the definition sets one of them to something else and `--culture` was given, the build warns
 (`KOMPOU0307`). Cultures without an ANSI code page (Hindi, for example) need an explicit
-`product.codepage` (`KOMPOU0304`); every text must then fit that code page.
+`product.codepage` (`KOMPOU0304`); every text must then fit that code page. The texts of a macOS package are UTF-8: there is no
+code page to set or to fit.
 
 ## Strings files
 
@@ -150,7 +154,7 @@ language of the same version means uninstalling first.
 
 ## Not supported
 
-One package with several languages — a base language plus embedded language transforms
+One `.msi` with several languages — a base language plus embedded language transforms
 (`.mst`) — is not built. Windows Installer does not pick such a transform by itself: a setup
 program or the command line (`msiexec /i app.msi TRANSFORMS=:1031`) has to apply it, every
 language has to be tested through that path, and a transform for a language with another code page

@@ -26,6 +26,7 @@
 #include "pkg/Build.h"
 #include "pkg/Cpio.h"
 #include "pkg/Distribution.h"
+#include "pkg/Languages.h"
 #include "pkg/Lower.h"
 #include "pkg/Names.h"
 #include "pkg/Uninstaller.h"
@@ -1596,6 +1597,143 @@ TEST(pkg_uninstaller) {
     // Nothing installed, nothing to uninstall.
     product.packages.clear();
     CHECK(pkg::uninstaller(p, product).packages.empty());
+}
+
+TEST(mac_pages_and_pictures) {
+    auto dir = scratch("pages");
+    writeBytes(dir / "page.rtfd/TXT.rtf", "{\\rtf1 page}");
+    writeBytes(dir / "page.rtfd/b.png", "b");
+    writeBytes(dir / "page.rtfd/a.png", "a");
+    writeBytes(dir / "page.rtfd/.DS_Store", "x");
+    writeBytes(dir / "empty.rtfd/a.png", "a");
+    writeBytes(dir / "picture.html", "<p><IMG src='a.png'></p>");
+    writeBytes(dir / "text.html", "<p>text</p>");
+    auto with = [&](const std::string& key, const std::string& file) {
+        return macCheck(macDefinition(macComponents(""), R"("pkg": { "identifier": "com.example.unit", ")" + key + "\": \"" +
+                                                             (dir / file).generic_u8string() + "\" }"));
+    };
+    auto m = with("welcome", "page.rtfd");
+    CHECK(m.ok);
+    CHECK(hasCode(with("readme", "empty.rtfd").diags, "KOMPOU1709"));  // no TXT.rtf
+    CHECK(hasCode(with("background", "page.rtfd").diags, "KOMPOU1709"));  // a folder is no picture
+    CHECK(hasCode(with("conclusion", "picture.html").diags, "KOMPOU1720"));
+    CHECK(with("conclusion", "picture.html").ok);  // a warning
+    CHECK(!hasCode(with("conclusion", "text.html").diags, "KOMPOU1720"));
+    // The files of the .rtfd, in one order everywhere, without hidden ones.
+    Diagnostics d;
+    auto product = pkg::lower(m.pkg, m.layout, d);
+    CHECK(pkg::distribution(product).find("<welcome file=\"welcome.rtfd\"/>") != std::string::npos);
+    auto out = (dir / "out.pkg").u8string();
+    CHECK(pkg::build(product, out, 0, d));
+    auto x = readBytes(out);
+    auto toc = zlibDecompress(x.substr(28, size_t(be32At(x, 12))));
+    CHECK(toc.has_value());
+    if (!toc) return;
+    auto at = [&](const std::string& name) { return toc->find("<name>" + name + "</name>"); };
+    CHECK(at("welcome.rtfd") != std::string::npos && at("TXT.rtf") < at("a.png") && at("a.png") < at("b.png") && at("b.png") != std::string::npos);
+    CHECK(at(".DS_Store") == std::string::npos);
+
+    // The background: a file, or its settings.
+    auto background = [](const std::string& value) {
+        return macCheck(macDefinition(macComponents(""), R"("pkg": { "identifier": "com.example.unit", "background": )" + value + " }"));
+    };
+    auto xml = [&](const MacChecked& c) { return pkg::distribution(pkg::lower(c.pkg, c.layout, d)); };
+    CHECK(xml(background("\"hello.txt\"")).find("<background file=\"background.txt\" alignment=\"bottomleft\" scaling=\"proportional\"/>\n") != std::string::npos);
+    CHECK(xml(background("\"hello.txt\"")).find("darkAqua") == std::string::npos);
+    auto both = xml(background(R"({ "file": "hello.txt", "dark": "hello.txt", "alignment": "topleft", "scaling": "none" })"));
+    CHECK(both.find("<background file=\"background.txt\" alignment=\"topleft\" scaling=\"none\"/>\n") != std::string::npos);
+    CHECK(both.find("<background-darkAqua file=\"background-dark.txt\" alignment=\"topleft\" scaling=\"none\"/>\n") != std::string::npos);
+    CHECK(hasCode(background("{}").diags, "KOMPOU0103"));
+    CHECK(hasCode(background(R"({ "file": "hello.txt", "alignment": "middle" })").diags, "KOMPOU0105"));
+    CHECK(hasCode(background(R"({ "file": "hello.txt", "dark": "no-such-file.png" })").diags, "KOMPOU1709"));
+}
+
+TEST(mac_languages) {
+    CHECK_EQ(pkg::languageName("ja-JP", {}), std::string("ja"));
+    CHECK_EQ(pkg::languageName("en-GB", {{"en", "en-US", {}}}), std::string("en-GB"));
+    CHECK_EQ(pkg::languageName("zh-CN", {}), std::string("zh-Hans"));
+    CHECK_EQ(pkg::languageName("zh-TW", {}), std::string("zh-Hant"));
+    CHECK_EQ(pkg::languageName("sr-Latn-RS", {}), std::string("sr-Latn"));
+    CHECK_EQ(pkg::stringsFile({"en", "en-US", {{"a \"b\" \\", "c\nd"}}}), std::string("\"a \\\"b\\\" \\\\\" = \"c\\nd\";\n"));
+
+    std::vector<ir::Culture> cultures;
+    Diagnostics dc;
+    CHECK(ir::packageCultures(R"({ "macos": { "pkg": { "cultures": ["en-US", "hi-IN"] } } })", cultures, dc));
+    CHECK_EQ(cultures.size(), size_t(2));
+    CHECK(!ir::packageCultures(R"({ "macos": { "pkg": { "cultures": ["de-DE", "de-DE"] } } })", cultures, dc));
+    CHECK(hasCode(dc, "KOMPOU1717"));
+
+    // The title, a feature with the same name but another translation, and its description, which is empty in one language.
+    auto definition = [](const std::string& name, const std::string& feature, const std::string& description, const std::string& readme) {
+        return R"({ "product": { "name": ")" + name + R"(", "manufacturer": "Kompou tests", "version": "1.0.0", "scope": "perUserOrMachine",
+            "upgradeCode": "{2FA96AF0-60F3-47A9-9B86-62996CE2215B}" },
+          "majorUpgrade": { "downgradeErrorMessage": "[ProductName] < new" },
+          "features": { "Main": { "title": ")" + feature + R"(", "description": ")" + description + R"(" } },
+          "components": { "C": { "directory": "MacLibraryFolder", "feature": "Main", "file": "hello.txt" } },
+          "macos": { "pkg": { "identifier": "com.example.unit", "welcome": "hello.txt", "readme": ")" + readme + R"(" } } })";
+    };
+    auto dir = scratch("languages");
+    writeBytes(dir / "ja.txt", "ja");
+    writeBytes(dir / "ja.html", "ja");
+    auto m = macCheck(definition("Unit", "Unit", "", "hello.txt"));
+    CHECK(m.ok);
+    m.pkg.product.culture = "en-US";
+    auto japanese = [&](const std::string& readme, std::vector<ir::LocUse> uses = {}) {
+        ir::Translation t;
+        ir::cultureFromName("ja-JP", t.culture);
+        Diagnostics d;
+        CHECK(ir::packageFromJson(definition("ユニット", "本体", "説明", (dir / readme).generic_u8string()), fixtures(), t.pkg, d));
+        t.pkg.product.culture = t.culture.name;
+        t.uses = std::move(uses);
+        return t;
+    };
+    Diagnostics d;
+    auto product = pkg::lower(m.pkg, m.layout, d);
+    auto alone = pkg::distribution(product);
+    pkg::localize(product, m.pkg, {}, {}, d);
+    CHECK(pkg::distribution(product) == alone);  // one language: nothing changes
+    pkg::localize(product, m.pkg, {}, {japanese("ja.txt")}, d);
+    CHECK(!d.hasErrors());
+    CHECK_EQ(product.languages.size(), size_t(2));
+    if (product.languages.size() != 2) return;
+    auto& en = product.languages[0].texts;
+    auto& ja = product.languages[1].texts;
+    CHECK_EQ(ja["Unit"], std::string("ユニット"));
+    CHECK_EQ(ja["com.example.unit.main.title"], std::string("本体"));
+    CHECK_EQ(en["com.example.unit.main.title"], std::string("Unit"));
+    CHECK_EQ(ja["com.example.unit.main.description"], std::string("説明"));
+    CHECK_EQ(en["com.example.unit.main.description"], std::string());
+    CHECK_EQ(ja["Unit < new"], std::string("ユニット < new"));
+    auto xml = pkg::distribution(product);
+    CHECK(xml.find("<title>Unit</title>") != std::string::npos);
+    CHECK(xml.find("title=\"com.example.unit.main.title\" description=\"com.example.unit.main.description\"") != std::string::npos);
+    CHECK(xml.find("my.result.message = system.localizedString(\"Unit < new\");") != std::string::npos);
+    CHECK(xml.find("<readme file=\"readme.txt\"/>") == xml.rfind("<readme "));  // once for all languages
+    // The page that is the same in both languages is there once, the other one per language.
+    std::vector<std::string> pages;
+    for (auto& r : product.resources) pages.push_back(r.language + ":" + r.name);
+    CHECK((pages == std::vector<std::string>{":welcome.txt", "en:readme.txt", "ja:readme.txt"}));
+
+    auto u = pkg::uninstaller(m.pkg, product);
+    CHECK_EQ(u.title, std::string("Unit (Uninstall)"));
+    CHECK_EQ(u.languages.size(), size_t(2));
+    if (u.languages.size() == 2) CHECK_EQ(u.languages[1].texts[u.title], std::string("ユニット (アンインストール)"));
+    CHECK(pkg::distribution(u).find("computer ? system.localizedString(\"Unit is installed for all users") != std::string::npos);
+
+    // What is installed and the type of a page must be the same.
+    Diagnostics de;
+    auto other = pkg::lower(m.pkg, m.layout, de);
+    pkg::localize(other, m.pkg, {{"Folder", "definition.directories.A.name", "Unit"}, {"Name", "definition.product.name", "Unit"}},
+                  {japanese("ja.html", {{"Folder", "definition.directories.A.name", "ユニット"}, {"Name", "definition.product.name", "ユニット"}})}, de);
+    size_t installed = 0;
+    for (auto& i : de.items) installed += i.code == "KOMPOU1718";
+    CHECK_EQ(installed, size_t(1));
+    CHECK(hasCode(de, "KOMPOU1719"));
+    // A file of another language that is missing.
+    Diagnostics df;
+    auto missing = pkg::lower(m.pkg, m.layout, df);
+    pkg::localize(missing, m.pkg, {}, {japanese("no-such-file.txt")}, df);
+    CHECK(hasCode(df, "KOMPOU1709"));
 }
 
 // An upgrade and the uninstaller find what is installed by these ids, and others use the choices of the features with

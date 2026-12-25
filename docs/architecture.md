@@ -373,4 +373,4 @@ every platform builds the same bytes. Signing and notarization go through the ma
 - Install/uninstall round trips in CI cover the x64 runner (x64 and x86 packages) and, on the
   Arm64 runner, one ARM64 package with script custom actions (tests/platforms); the other ARM64
   packages are built and ICE-validated but not installed.
-- Localisation: one package per language; multi-language packages (transforms) are not supported.
+- Localisation: one `.msi` per language; multi-language packages (transforms) are not supported. A `.pkg` can have several languages (`macos.pkg.cultures`).

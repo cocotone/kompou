@@ -101,6 +101,7 @@ set(_entries ${_samples} ${_integration} ${_cookbook}
     "${PROJECT_SOURCE_DIR}/examples/multi-folder/installer.ts"
     "${PROJECT_SOURCE_DIR}/examples/desktop-app/installer.ts"
     "${PROJECT_SOURCE_DIR}/examples/localized/installer.ts"
+    "${PROJECT_SOURCE_DIR}/examples/localized-pkg/installer.ts"
     "${PROJECT_SOURCE_DIR}/examples/audio-plugin/installer.ts")
 foreach(_entry IN LISTS _entries)
   get_filename_component(_stem "${_entry}" NAME_WE)
