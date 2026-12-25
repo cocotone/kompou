@@ -2,8 +2,8 @@
 # Builds, packages and signs Kompou on this Linux system, with the GPG key of .secrets/workflow.json
 # (docs/build.md, "Local signed releases"):
 #   build    sh porting/build.sh linux-rust --cahost-dir <dir> (kompou, kompou-gui, tests)
-#   package  porting/common/tools/package.mjs --deb: the -gui tar.gz and the .deb in .out/porting/
-#   sign     gpg --detach-sign: <file>.asc for SHA256SUMS-linux.txt and each package
+#   package  porting/common/tools/package.mjs --deb --rpm: the -gui tar.gz, the .deb and the .rpm in .out/porting/
+#   sign     rpmsign: the .rpm; gpg --detach-sign: <file>.asc for SHA256SUMS-linux.txt and each package
 #   verify   SHA256SUMS-linux.txt and the .asc signatures
 #
 #   sh scripts/workflow-linux.sh [--doctor] [--only <steps>] [--skip <steps>] [--no-sign]

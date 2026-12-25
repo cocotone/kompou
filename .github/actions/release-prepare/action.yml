@@ -106,6 +106,9 @@ runs:
         # The Windows checksums are SHA256SUMS-windows.txt, which release-windows.yml uploads and publish waits for.
         git show "$sha:tools/package-release.ps1" | grep -F SHA256SUMS-windows.txt > /dev/null ||
           { echo "::error::$sha writes SHA256SUMS.txt, not SHA256SUMS-windows.txt: it predates these release workflows and cannot be released with them"; exit 1; }
+        # linux-gui makes the .rpm with the commit's package.mjs, and linux-rpm and linux-sign wait for it.
+        git grep -qF -e --rpm "$sha" -- porting/common/tools/package.mjs ||
+          { echo "::error::$sha has a package.mjs without --rpm: it predates these release workflows and cannot be released with them"; exit 1; }
 
         # tests smoke: the tests ran before, on this commit.
         if [ "$TESTS" = smoke ] && [ "$GATE" != none ]; then

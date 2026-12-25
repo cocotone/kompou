@@ -14,13 +14,15 @@ irm https://raw.githubusercontent.com/cocotone/kompou/main/install.ps1 | iex
 ```
 
 To install by hand instead, download the package from the release yourself (see
-[Getting started](../README.md#getting-started)).
+[Getting started](../README.md#getting-started)). For `kompou-gui` on Linux, there are packages for apt
+and dnf ([The .deb and .rpm packages](#the-deb-and-rpm-packages)).
 
 - [What the scripts install](#what-the-scripts-install)
 - [How the scripts work](#how-the-scripts-work)
 - [Options](#options)
 - [In CI](#in-ci)
 - [Updating and uninstalling](#updating-and-uninstalling)
+- [The .deb and .rpm packages](#the-deb-and-rpm-packages)
 - [Trust](#trust)
 
 ## What the scripts install
@@ -36,7 +38,7 @@ To install by hand instead, download the package from the release yourself (see
 The package is unpacked whole, as it is in the release: kompou finds esbuild next to itself, and the docs
 and examples come with it. On Windows, `esbuild.exe` sits next to `kompou.exe` and is on PATH with it;
 Kompou uses that copy whatever else is on PATH. On macOS, open `kompou-gui.app` from the folder, or move
-it to `/Applications`. On Linux, `kompou-gui` comes with the `-gui` packages and the `.deb` packages of
+it to `/Applications`. On Linux, `kompou-gui` comes with the `-gui`, `.deb` and `.rpm` packages of
 the release ([platforms.md](platforms.md)), which the scripts do not install.
 
 ## How the scripts work
@@ -129,13 +131,64 @@ To uninstall, remove the folder. Then remove the PATH entry the script added: on
 `# Kompou (install.sh)` in the startup file. On Windows, remove the folder from the user `Path` under
 Settings > System > About > Advanced system settings > Environment Variables.
 
+## The .deb and .rpm packages
+
+They have `kompou` and `kompou-gui`, for every user of the computer. Download the package of your system from the
+[release](https://github.com/cocotone/kompou/releases); [platforms.md](platforms.md#requirements-and-packages) lists
+the systems. The `.rpm` packages come with the releases after 1.3.4.
+
+| | Ubuntu, Debian | Fedora |
+| --- | --- | --- |
+| Package | `kompou_<version>_amd64.deb` (Arm64: `_arm64.deb`) | `kompou-<version>-1.x86_64.rpm` (Arm64: `.aarch64.rpm`) |
+| Install | `sudo apt install ./kompou_<version>_amd64.deb` | `sudo dnf install ./kompou-<version>-1.x86_64.rpm` |
+| Update | the same, with the package of the newer release | the same, with the package of the newer release |
+| Remove | `sudo apt remove kompou` | `sudo dnf remove kompou` |
+
+`apt` and `dnf` also install the libraries the package needs. `apt upgrade` and `dnf upgrade` do not find newer
+versions of Kompou: it is not in a repository they read. **Check for updates…** in the Help menu of kompou-gui says
+whether there is one.
+
+The packages put `kompou` and `kompou-gui` into `/usr/bin`. A Kompou of `install.sh` in `~/.kompou` stays as it is, and
+the one that comes first on `PATH` runs.
+
+### Checking the signature
+
+The packages of the releases after 1.3.4 are signed with the project's GPG key. Neither `apt` nor `dnf` checks a package
+installed from a file by default. To check it yourself, get the public key once, and compare its fingerprint with the one in
+[SECURITY.md](../SECURITY.md#the-signing-key-of-the-linux-packages):
+
+```console
+$ curl -fsSLO https://raw.githubusercontent.com/cocotone/kompou/main/kompou.asc
+$ gpg --show-keys --with-fingerprint kompou.asc
+```
+
+Each package (`.deb`, `.rpm` and `.tar.gz`) has a detached signature in the release, `<file>.asc`:
+
+```console
+$ gpg --import kompou.asc
+$ gpg --verify kompou_<version>_amd64.deb.asc kompou_<version>_amd64.deb
+```
+
+`gpg` must say `Good signature from "Kompou Release Signing <company@cocotone.jp>"`. Its warning that the key is not
+certified with a trusted signature means that you have not signed the key with your own.
+
+An `.rpm` also holds a signature, which `rpm` checks once it knows the key:
+
+```console
+$ sudo rpm --import kompou.asc
+$ rpm --checksig kompou-<version>-1.x86_64.rpm
+```
+
+The answer must be `digests signatures OK`; `digests OK` alone is a package without a signature. `rpm -i` and `rpm -U`
+of Fedora 45 and later refuse a package whose key was not imported.
+
 ## Trust
 
 The checksums come from the same release as the package. They catch a broken or incomplete download, but not a
 release that was replaced on GitHub. To check further: on Windows, the signature of `kompou.exe` (shown by the
 script); on macOS, the Developer ID signature and notarization of the package (`codesign --verify`,
-`spctl --assess`); on Linux, the GPG signature `SHA256SUMS-linux.txt.asc` of the release
-([releasing.md](releasing.md#checking-a-release)). If you would rather read a script before it runs, download it
+`spctl --assess`); on Linux, the GPG signature of the package, `<file>.asc`, in the releases
+after 1.3.4 ([above](#checking-the-signature)). If you would rather read a script before it runs, download it
 first and run the file.
 
 The files of the releases after 1.3.2 also have an attestation: a signed record, kept by GitHub outside the release,

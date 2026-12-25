@@ -19,6 +19,8 @@
 #                       -incomplete; for a look at the layout)
 #   --sign <identity>   macOS: sign the package with this identity (default "-": ad hoc)
 #   --deb               Linux: also make the .deb (implies --package; dpkg-dev is needed for dpkg-shlibdeps)
+#   --rpm               Linux: also make the .rpm for Fedora (implies --package; needs kompou-gui, and rpmbuild: Debian /
+#                       Ubuntu: rpm)
 #   --strict            configure with KOMPOU_PORTING_STRICT (as CI: a changed replacement source, a missing bsdtar or
 #                       table is an error)
 #
@@ -55,6 +57,7 @@ package=0
 incomplete=0
 identity="-"
 deb=0
+rpm=0
 strict=0
 while [ $# -gt 0 ]; do
     case "$1" in
@@ -66,6 +69,7 @@ while [ $# -gt 0 ]; do
         --incomplete) incomplete=1 ;;
         --sign) [ $# -ge 2 ] || fail "--sign needs an identity"; identity=$2; shift ;;
         --deb) deb=1 ;;
+        --rpm) rpm=1 ;;
         --strict) strict=1 ;;
         -h|--help) sed -n '2,/^set -eu/p' "$0" | grep '^#' | sed 's/^# \{0,1\}//'; exit 0 ;;
         -*) fail "unknown option $1 (--help lists them)" ;;
@@ -85,6 +89,8 @@ esac
 [ "${entry%%/*}" = "$os" ] || fail "$preset is a preset for ${entry%%/*}, and this is $os"
 [ "$deb" = 0 ] || [ "$os" = linux ] || fail "--deb is for Linux"
 [ "$deb" = 0 ] || package=1
+[ "$rpm" = 0 ] || [ "$os" = linux ] || fail "--rpm is for Linux"
+[ "$rpm" = 0 ] || package=1
 backend=${entry#*/}
 build="build/$preset"
 if [ -n "$cahost_dir" ]; then
@@ -164,6 +170,7 @@ if [ "$package" = 1 ]; then
     [ "$incomplete" = 0 ] || set -- "$@" --incomplete
     [ "$os" != macos ] || set -- "$@" --sign "$identity"
     [ "$deb" = 0 ] || set -- "$@" --deb
+    [ "$rpm" = 0 ] || set -- "$@" --rpm
     echo "build.sh: package"
     node porting/common/tools/package.mjs "$@"
 fi

@@ -34,7 +34,7 @@ and the install scripts read from it.
 | [release.yml](../.github/workflows/release.yml) | main, the version and the tests | the release of every OS in one run: calls the three workflows below at the same time, and builds the custom action hosts once for macOS and Linux | (in the three) |
 | [release-windows.yml](../.github/workflows/release-windows.yml) | main, the version and the tests (or release.yml) | the Windows zips and `SHA256SUMS-windows.txt`, signed and checked, to the release of the tag `v<version>` | Authenticode |
 | [release-macos.yml](../.github/workflows/release-macos.yml) | the same | the `.dmg` and `SHA256SUMS-macos.txt` | Developer ID and notarization |
-| [release-linux.yml](../.github/workflows/release-linux.yml) | the same | the `.tar.gz` and `.deb` packages, `SHA256SUMS-linux.txt` | GPG (`.asc`) |
+| [release-linux.yml](../.github/workflows/release-linux.yml) | the same | the `.tar.gz`, `.deb` and `.rpm` packages, `SHA256SUMS-linux.txt` | GPG (the `.rpm`, and `.asc`) |
 | [e2e-producer-consumer.yml](../.github/workflows/e2e-producer-consumer.yml) | the version (default: the latest release) | the end-to-end test of a published release: kompou installed by the install scripts builds installers on Windows, macOS and Linux, which runners without kompou install and remove ([build.md](build.md#the-end-to-end-test)) | checks that kompou is signed |
 | [cahosts.yml](../.github/workflows/cahosts.yml) | (called by test.yml, release.yml, release-macos.yml and release-linux.yml) | builds the three custom action hosts that the macOS and Linux builds embed, and checks the tables of `porting/common/data` against Windows (the font widths, tens of minutes, only with the input `font-tables`) | |
 | [pages.yml](../.github/workflows/pages.yml) | a push to main that changes `site/`, or by hand | publishes `site/` to GitHub Pages | none |
@@ -54,8 +54,8 @@ The release workflows:
   Either way the commit's `CMakeLists.txt` must say `project(kompou VERSION <version>)`. Commits from
   before these workflows (without `scripts/workflow-*`, `.github/actions/wait-artifact` or
   `tests/smoke/arm64-zip.ps1`, or whose `tools/package-release.ps1` still writes `SHA256SUMS.txt`, or
-  whose `wait-artifact` still downloads the artifact itself: 1.3.3 and earlier) cannot be released with
-  them, nor built again without `publish`.
+  whose `wait-artifact` still downloads the artifact itself, or whose `package.mjs` has no `--rpm`: 1.3.4
+  and earlier) cannot be released with them, nor built again without `publish`.
 - **The tests.** The input `tests` is `smoke` by default: the builds run no ctest, and the run
   requires a successful run of test.yml at the level `full` on the same commit. release-macos.yml
   requires **Test (full)** with the macOS jobs; release-windows.yml and release-linux.yml also accept
@@ -63,7 +63,8 @@ The release workflows:
   uploaded to the draft while no macOS runner can be had. A run with `large-packages` off (**Test (full, without
   large packages)**, without the large package test of macos-pkg.yml) is not accepted. The checks of
   the packages themselves still run: the ARM64 zip on an Arm64 runner, the signatures, the static
-  Linux programs outside Alpine, the `.deb` on five systems. `minimum` runs `ctest -L minimum` in each build
+  Linux programs outside Alpine, the `.deb` on five systems, the `.rpm` on two Fedora releases.
+  `minimum` runs `ctest -L minimum` in each build
   ([tests/minimum-tests.txt](../tests/minimum-tests.txt)), and `full` every test; both take longer
   and need no earlier run of test.yml.
 - **The approvals.** The jobs that sign name an environment (`signing-windows`, `signing-macos`,
@@ -129,7 +130,7 @@ release-macos.yml has passed: files cannot be added to a published release.
 ![The jobs of release.yml: the custom action hosts built once, the jobs of each OS, and what each publish job uploads to the draft](images/release-flow.svg)
 
 The jobs of each workflow start right after its `prepare`, at the same time; only `windows-arm64`,
-`linux-deb`, `linux-sign` (for its files, not its approval) and `publish` wait for others. A release
+`linux-deb`, `linux-rpm`, `linux-sign` (for its files, not its approval) and `publish` wait for others. A release
 takes as long as its longest job, not the sum of them.
 
 - **prepare** ([.github/actions/release-prepare](../.github/actions/release-prepare/action.yml)) checks
@@ -150,10 +151,14 @@ takes as long as its longest job, not the sum of them.
   built, then again with them (only what embeds them is built again), then
   `scripts/workflow-macos.sh --skip build` signs, notarizes, staples and verifies.
 - **linux** (release-linux.yml) builds the static packages in Alpine and runs them on Ubuntu.
-  **linux-gui** builds the `-gui` tar.gz and the `.deb` on Ubuntu 22.04, the oldest system they are
-  for, the same way as macos: first without the custom action hosts. **linux-deb** installs the `.deb`
-  with apt on Ubuntu 24.04 (x64, Arm64), Ubuntu 26.04, Debian 12 and Debian 13. **linux-sign** writes
-  `SHA256SUMS-linux.txt` and the `.asc` signatures when the four packages are there.
+  **linux-gui** builds the `-gui` tar.gz, the `.deb` and the `.rpm` on Ubuntu 22.04, the oldest system
+  they are for, the same way as macos: first without the custom action hosts. **linux-deb** installs the
+  `.deb` with apt on Ubuntu 24.04 (x64, Arm64), Ubuntu 26.04, Debian 12 and Debian 13. **linux-rpm**
+  installs the `.rpm` with dnf in Docker on Fedora 44 (x64) and Fedora 45 (x64, Arm64), runs it and
+  removes it; it takes the package before it is signed. Change its Fedora releases, and those that
+  [platforms.md](platforms.md#requirements-and-packages) names, when Fedora's support of one ends or a
+  new one comes out. **linux-sign** signs the `.rpm` packages, then writes `SHA256SUMS-linux.txt` and the
+  `.asc` signatures, when the packages of the four builds are there.
 - **publish** ([.github/actions/release-publish](../.github/actions/release-publish/action.yml))
   uploads that OS's files, and publishes the draft when the other OSes' are there. Before the upload,
   `actions/attest` makes an [attestation](https://docs.github.com/en/actions/concepts/security/artifact-attestations)
@@ -217,7 +222,7 @@ there is no GPG key). With it, or without `publish`, the workflow goes on with w
 | the Azure Artifact Signing set and `KOMPOU_WINDOWS_CERTIFICATE` | the zips are made unsigned (Windows has no ad hoc signature): a warning. SmartScreen shows "Unknown publisher" |
 | `KOMPOU_MACOS_CERTIFICATE` | signed ad hoc, not notarized: a warning. macOS asks before opening a downloaded copy ([platforms.md](platforms.md)) |
 | the notarization secrets (with the certificate) | signed with the Developer ID, not notarized: a warning |
-| `KOMPOU_GPG_PRIVATE_KEY` | no `.asc` signatures: a warning |
+| `KOMPOU_GPG_PRIVATE_KEY` | the `.rpm` packages are not signed, and there are no `.asc` signatures: a warning. `rpm -i` of Fedora 45 and later refuses such a package; `dnf install ./<file>` installs it |
 
 Half a set is an error, not a quiet fallback. This covers a certificate without its password or its
 identity, half of a notarization pair, and part of the Azure Artifact Signing set: the run stops and
@@ -232,7 +237,7 @@ names the missing secret or variable. Both Windows sets at once is an error too.
 | | `sign`, `sign-windows` and `sign-apple` of macos-pkg.yml, a test of the macOS packages, when it is started on its own (wait after the checks when started from main, or after the builds with the input `only-signing`; not when test.yml calls it) | also `KOMPOU_MACOS_INSTALLER_CERTIFICATE` and its `_PASSWORD`, the "Developer ID Installer" certificate |
 | `signing-linux` | `linux-sign` of release-linux.yml (asks at the start of its workflow, then waits for the packages) | `KOMPOU_GPG_*` |
 
-![Which job reads which secret and variable: the three signing environments, the repository variable, and the jobs and steps that read them](images/signing-references.svg)
+![Which job reads which secret and variable: the three signing environments, the repository variables, and the jobs and steps that read them](images/signing-references.svg)
 
 Make them before the first release, in **Settings → Environments → New environment**. GitHub makes an
 environment that a workflow names and that does not exist, without any protection. In each one:
@@ -422,28 +427,49 @@ The job imports the certificate into a keychain of its own and writes the notary
 
 | Variable (not secret) | Value |
 | --------------------- | ----- |
-| `KOMPOU_DEB_MAINTAINER` | the `.deb`'s Maintainer field, `Name <address>` (Settings → Secrets and variables → Actions → Variables) |
+| `KOMPOU_DEB_MAINTAINER` | the `.deb`'s Maintainer field, `Name <address>`; without it, the default of `package.mjs`, which names the project |
+| `KOMPOU_RPM_PACKAGER` | the `.rpm`'s Packager field, `Name <address>`; without it, the package has none |
+
+The two variables are optional, and are variables of the repository (Settings → Secrets and variables → Actions →
+Variables), not of the environment: `linux-gui`, which makes the packages, names no environment. A fork does not get
+them, so the packages of a fork do not name this project's contact.
 
 ```console
+$ gh variable set KOMPOU_DEB_MAINTAINER --body "Example, Inc. <packages@example.com>"
+$ gh variable set KOMPOU_RPM_PACKAGER --body "Example, Inc. <packages@example.com>"
 $ gpg --armor --export-secret-keys 0123456789ABCDEF0123456789ABCDEF01234567 | gh secret set KOMPOU_GPG_PRIVATE_KEY --env signing-linux
 ```
 
 A key made for signing releases only (or a signing subkey, exported with
-`--export-secret-subkeys <subkey>!`) limits what a leaked secret can do. Publish the public key where
-users can find it apart from the release, for example in [SECURITY.md](../SECURITY.md): a key that
-comes with the files it signs proves nothing.
+`--export-secret-subkeys <subkey>!`) limits what a leaked secret can do. The public key is
+[kompou.asc](../kompou.asc) in the root of the repository, and
+[SECURITY.md](../SECURITY.md#the-signing-key-of-the-linux-packages) names its fingerprint: users find it
+apart from the release, as a key that comes with the files it signs proves nothing.
 
-The job signs `SHA256SUMS-linux.txt` and each package (`<file>.asc`, detached and armored), and checks
-each signature. The `.deb` itself carries no signature: apt checks the signatures of repositories,
-not of a `.deb` installed from a file.
+The job signs in this order:
+
+1. **The `.rpm` packages**, with `rpmsign` ([sign-rpm.sh](../porting/linux/common/sign-rpm.sh)). The signature
+   goes into the file, so this comes before the checksums. Each one is then checked with `kompou.asc` alone: when
+   `KOMPOU_GPG_PRIVATE_KEY` is another key, the job stops, and nothing is published.
+2. **`SHA256SUMS-linux.txt`**, of the packages as they are published.
+3. **`<file>.asc`**, detached and armored, of `SHA256SUMS-linux.txt` and of each package, the `.rpm` too. Each
+   one is checked.
+
+The `.deb` itself carries no signature: apt checks the signatures of repositories, not of a `.deb` installed from a
+file.
+
+To sign with another key (a new one, or a fork's own), replace `kompou.asc` with its public key
+(`gpg --armor --export <fingerprint> > kompou.asc`) and change the fingerprint and the user ID in SECURITY.md and
+[install.md](install.md#checking-the-signature), before the release that uses it.
 
 ## How the secrets are handled
 
 - A secret is given only to the step that needs it, through that step's environment variables. No
   `run:` script contains `${{ secrets.* }}`, so a value is never pasted into a script's text.
 - Certificates and keys are written to `.secrets/` (ignored by git), to a keychain made for the job,
-  or to a GnuPG home in the runner's temporary folder. All of them are removed when the job ends,
-  even when it fails.
+  or to a GnuPG home in the runner's temporary folder. The passphrase of the GPG key is also in a file while
+  `rpmsign` runs, which starts `gpg` itself: only the user can read it, in a temporary folder. All of them are
+  removed when the job ends, even when it fails.
 - With Azure Artifact Signing, no key or password reaches GitHub or the runner. The job gets a
   short-lived token from GitHub, `azure/login` exchanges it for an Azure sign-in, and that sign-in
   works only for a job of the environment `signing-windows` (the federated credential's subject). The
@@ -470,6 +496,7 @@ $ spctl --assess --type execute --verbose=2 kompou-gui.app        # "source=Nota
 $ xcrun stapler validate kompou-gui.app
 $ gpg --verify SHA256SUMS-linux.txt.asc SHA256SUMS-linux.txt
 $ sha256sum --check --ignore-missing SHA256SUMS-linux.txt
+$ rpm --checksig kompou-<version>-1.x86_64.rpm        # "digests signatures OK", after: sudo rpm --import kompou.asc
 $ gh attestation verify <file> --repo cocotone/kompou --signer-workflow cocotone/kompou/.github/workflows/release-<os>.yml
 ```
 
@@ -479,4 +506,4 @@ calls. The attestation names the commit of main that the run started on. That is
 built when the run built a tag's or a draft's commit after main had moved; `prepare` shows that one in its log.
 
 Each workflow checks its own packages the same way before it uploads them (the `verify` step of the
-scripts, and the `gpg --verify` of release-linux.yml).
+scripts, and the `rpmkeys --checksig` and `gpg --verify` of release-linux.yml).

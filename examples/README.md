@@ -52,7 +52,7 @@ All at once:
 | the macOS and Linux packages | `examples/build-all.sh` | `examples/out/`, or the folder in `OUT` |
 | the repository, on Windows | `scripts\build-examples.bat` (always with `--validate`) | `.out\examples\<platform>\`, the macOS ones in `.out\examples\macos\` |
 
-The examples are read-only in the macOS disk image and in the `.deb`: give another folder, as in
+The examples are read-only in the macOS disk image and in the `.deb` and `.rpm`: give another folder, as in
 `OUT=~/kompou-examples examples/build-all.sh`. In the repository on macOS and Linux, `KOMPOU` says which `kompou` to
 use: `KOMPOU=build/macos-rust/kompou OUT=.out/examples examples/build-all.sh`.
 

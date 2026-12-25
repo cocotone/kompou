@@ -11,10 +11,14 @@ run-name: Release (Linux) v${{ inputs.version }} (tests ${{ inputs.tests }})
 #                  without kompou-gui
 #   linux-gui      x64 and arm64 with kompou-gui, built with glibc on Ubuntu 22.04 (the oldest system the packages are
 #                  for), linking the system's GTK 3 and WebKitGTK 4.1: kompou-<version>-linux-<arch>-gui.tar.gz and
-#                  kompou_<version>_<amd64|arm64>.deb, both run there (check-gui.sh, kompou-gui under Xvfb)
+#                  kompou_<version>_<amd64|arm64>.deb, both run there (check-gui.sh, kompou-gui under Xvfb), and
+#                  kompou-<version>-1.<x86_64|aarch64>.rpm
 #   linux-deb      the .deb installed with apt and run on Ubuntu 24.04 (x64, arm64), and in Docker Ubuntu 26.04, Debian 12
 #                  and Debian 13 (x64)
-#   linux-sign     SHA256SUMS-linux.txt, and with the GPG key a detached signature <file>.asc of it and of each package
+#   linux-rpm      the .rpm installed with dnf, run and removed in Docker on Fedora 44 (x64) and Fedora 45 (x64, arm64)
+#   linux-sign     with the GPG key, the .rpm packages signed (porting/linux/common/sign-rpm.sh) and checked with the
+#                  public key of the repository, kompou.asc; then SHA256SUMS-linux.txt, and with the key a detached
+#                  signature <file>.asc of it and of each package
 #   publish        once the tables agree with Windows: the packages, SHA256SUMS-linux.txt and the .asc files to the
 #                  release
 # The first job (.github/actions/release-prepare) checks that the run started from main and finds the commit: the tag
@@ -32,11 +36,12 @@ run-name: Release (Linux) v${{ inputs.version }} (tests ${{ inputs.tests }})
 # signing-linux (optional; docs/releasing.md says how to make them):
 #   KOMPOU_GPG_PRIVATE_KEY   the signing key, ASCII-armored (gpg --armor --export-secret-keys <key>)
 #   KOMPOU_GPG_PASSPHRASE    its passphrase (leave it out for a key without one)
-#   Without KOMPOU_GPG_PRIVATE_KEY the packages have no .asc signatures, with a warning; a run that publishes stops in
-#   linux-sign, right after its approval, unless allow-unsigned is on. The packages themselves are not signed either
-#   way.
-# Variable (optional): KOMPOU_DEB_MAINTAINER, the .deb's Maintainer field ("Name <address>"; package.mjs has a default).
-
+#   Without KOMPOU_GPG_PRIVATE_KEY the .rpm packages are not signed and no package has an .asc signature, with a
+#   warning; a run that publishes stops in linux-sign, right after its approval, unless allow-unsigned is on. The
+#   .deb itself is not signed either way.
+# Variables of the repository (optional; a fork does not get them), each "Name <address>":
+#   KOMPOU_DEB_MAINTAINER    the .deb's Maintainer field (package.mjs has a default)
+#   KOMPOU_RPM_PACKAGER      the .rpm's Packager field (without it the package has none)
 
 on:
   workflow_dispatch:
@@ -55,7 +60,7 @@ on:
         type: boolean
         default: true
       allow-unsigned:
-        description: "Publish even without the GPG key: no .asc signatures"
+        description: "Publish even without the GPG key: unsigned .rpm, no .asc signatures"
         type: boolean
         default: false
       font-tables:
@@ -186,12 +191,12 @@ jobs:
           ref: ${{ needs.prepare.outputs.sha }}
 
       # libarchive-tools (bsdtar) for the tests of the macOS packages; desktop-file-utils for porting.install; dpkg-dev
-      # for dpkg-shlibdeps; xvfb and xauth for check-gui.sh.
+      # for dpkg-shlibdeps; rpm for rpmbuild; xvfb and xauth for check-gui.sh.
       - name: GTK, WebKitGTK and the tools
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq --no-install-recommends g++-12 libgtk-3-dev libwebkit2gtk-4.1-dev \
-            libarchive-tools desktop-file-utils dpkg-dev xvfb xauth python3
+            libarchive-tools desktop-file-utils dpkg-dev rpm xvfb xauth python3
 
       - uses: actions/setup-node@v7.2.0
         with:
@@ -237,10 +242,12 @@ jobs:
       - name: Package
         env:
           KOMPOU_DEB_MAINTAINER: ${{ vars.KOMPOU_DEB_MAINTAINER }}
+          KOMPOU_RPM_PACKAGER: ${{ vars.KOMPOU_RPM_PACKAGER }}
         run: |
-          node porting/common/tools/package.mjs --build build/linux-rust --out dist --deb
+          node porting/common/tools/package.mjs --build build/linux-rust --out dist --deb --rpm
           rm -rf dist/kompou-*/
           dpkg-deb --info dist/kompou_*.deb
+          rpm -qip dist/kompou-*.rpm
 
       # The tar.gz unpacked, and the .deb installed with apt (which installs what its Depends name), each with
       # check-gui.sh; then kompou from /usr/bin (a link: esbuild is found next to the real program), and the removal.
@@ -323,8 +330,59 @@ jobs:
           path: capture/
           if-no-files-found: ignore
 
+  # The .rpm of linux-gui on the supported Fedora releases, installed with dnf: its Requires (the sonames of the programs
+  # built on Ubuntu 22.04) must be met there. Then kompou from /usr/bin, and the removal. The package as linux-gui made
+  # it: linux-sign adds the signature and checks it. So dnf is told not to ask for the signature of a local file (its
+  # default, written here; the packages of Fedora's repositories are checked). Fedora's images leave /usr/share/doc out
+  # as the others do.
+  linux-rpm:
+    name: linux / ${{ matrix.arch }} / .rpm on fedora-${{ matrix.fedora }}
+    needs: [prepare, linux-gui]
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: x64, runner: ubuntu-24.04, fedora: "44" }
+          - { arch: x64, runner: ubuntu-24.04, fedora: "45" }
+          - { arch: arm64, runner: ubuntu-24.04-arm, fedora: "45" }
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ needs.prepare.outputs.sha }}
+
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          name: package-linux-gui-${{ matrix.arch }}
+          path: dist
+
+      - name: Install, run and remove
+        env:
+          IMAGE: fedora:${{ matrix.fedora }}
+          CAPTURE: capture/rpm-fedora-${{ matrix.fedora }}-${{ matrix.arch }}.ppm
+        run: |
+          mkdir -p capture
+          docker run --rm -v "$PWD:/w" -w /w "$IMAGE" sh -euc '
+            dnf install -y -q --setopt=localpkg_gpgcheck=0 ./dist/kompou-*.rpm /usr/bin/xvfb-run /usr/bin/xauth python3
+            rpm -q --requires kompou
+            sh porting/linux/common/check-gui.sh /usr/lib/kompou examples/hello "$0"
+            chown -R "$1" capture
+            cp -R examples/hello /tmp/hello
+            (cd /tmp/hello && kompou build installer.ts -o hello.msi)
+            dnf remove -y -q kompou
+            for f in /usr/bin/kompou /usr/bin/kompou-gui /usr/lib/kompou /usr/share/kompou /usr/share/licenses/kompou; do
+              if [ -e "$f" ] || [ -L "$f" ]; then echo "::error::$f remains after the removal of kompou"; exit 1; fi
+            done' "$CAPTURE" "$(id -u):$(id -g)"
+
+      - uses: actions/upload-artifact@v7.0.2
+        if: always()
+        with:
+          name: capture-linux-rpm-fedora-${{ matrix.fedora }}-${{ matrix.arch }}
+          path: capture/
+          if-no-files-found: ignore
+
   # Starts at once, so that its approval is asked for with those of the other jobs (and, called by release.yml, of the
-  # other OSes), and waits for the four packages.
+  # other OSes), and waits for the four artifacts with the packages.
   linux-sign:
     name: linux / SHA256SUMS-linux.txt and signatures
     needs: prepare
@@ -339,13 +397,21 @@ jobs:
           GPG_KEY: ${{ secrets.KOMPOU_GPG_PRIVATE_KEY }}
         run: |
           if [ -z "$GPG_KEY" ]; then
-            echo "::error::No GPG key (secret KOMPOU_GPG_PRIVATE_KEY) in the environment signing-linux: the packages would be published without .asc signatures. Set the secret (docs/releasing.md), or run with allow-unsigned (release.yml: linux-allow-unsigned)."
+            echo "::error::No GPG key (secret KOMPOU_GPG_PRIVATE_KEY) in the environment signing-linux: the packages would be published without signatures. Set the secret (docs/releasing.md), or run with allow-unsigned (release.yml: linux-allow-unsigned)."
             exit 1
           fi
 
+      # main's commit, as the workflow itself: sign-rpm.sh, and in the root (always checked out) the public key kompou.asc.
       - uses: actions/checkout@v7.0.1
         with:
-          sparse-checkout: .github/actions
+          sparse-checkout: |
+            .github/actions
+            porting/linux/common
+
+      - name: rpmsign
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends rpm
 
       - uses: ./.github/actions/wait-artifact
         with:
@@ -387,7 +453,8 @@ jobs:
           name: package-linux-gui-arm64
           path: dist
 
-      # The key is imported into a keyring of this job only, and removed after.
+      # The key is imported into a keyring of this job only, and removed after. The .rpm packages first: their signature is
+      # in the file, so the checksums and the .asc signatures are made after it.
       - name: SHA256SUMS-linux.txt and the GPG signatures
         working-directory: dist
         env:
@@ -395,10 +462,13 @@ jobs:
           GPG_PASSPHRASE: ${{ secrets.KOMPOU_GPG_PASSPHRASE }}
         run: |
           rm -f SHA256SUMS-linux.txt
-          sha256sum kompou-* kompou_*.deb > SHA256SUMS-linux.txt
-          cat SHA256SUMS-linux.txt
+          checksums() {
+            sha256sum kompou-* kompou_*.deb > SHA256SUMS-linux.txt
+            cat SHA256SUMS-linux.txt
+          }
           if [ -z "$GPG_KEY" ]; then
-            echo "::warning::No GPG key (secret KOMPOU_GPG_PRIVATE_KEY): the packages have no .asc signatures. docs/releasing.md says how to add it."
+            echo "::warning::No GPG key (secret KOMPOU_GPG_PRIVATE_KEY): the .rpm packages are not signed, and no package has an .asc signature. docs/releasing.md says how to add it."
+            checksums
             exit 0
           fi
           export GNUPGHOME="$RUNNER_TEMP/gnupg"
@@ -409,6 +479,9 @@ jobs:
           fpr=$(gpg --batch --list-secret-keys --with-colons | awk -F: '/^fpr/ { print $10; exit }')
           [ -n "$fpr" ] || { echo "::error::KOMPOU_GPG_PRIVATE_KEY holds no secret key"; exit 1; }
           echo "signing with $fpr"
+          printf '%s\n' "$GPG_PASSPHRASE" |
+            sh "$GITHUB_WORKSPACE/porting/linux/common/sign-rpm.sh" "$fpr" "$GITHUB_WORKSPACE/kompou.asc" kompou-*.rpm
+          checksums
           for f in SHA256SUMS-linux.txt kompou-* kompou_*.deb; do
             if [ -n "$GPG_PASSPHRASE" ]; then
               printf '%s\n' "$GPG_PASSPHRASE" | gpg --batch --yes --pinentry-mode loopback --passphrase-fd 0 \
@@ -427,7 +500,7 @@ jobs:
 
   publish:
     name: linux / publish
-    needs: [prepare, linux, linux-gui, linux-deb, linux-sign]
+    needs: [prepare, linux, linux-gui, linux-deb, linux-rpm, linux-sign]
     if: inputs.publish
     runs-on: ubuntu-latest
     permissions:

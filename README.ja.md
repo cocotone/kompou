@@ -93,7 +93,7 @@ GitHub のリリースから `kompou.exe` を自分でダウンロードする�
 
 Node.js があれば、プロジェクトで `npm install` も実行できます。`kompou init` が書き出す `package.json` は、esbuild のバージョンをプロジェクトで固定し、型チェック（`npm run typecheck`）を追加します。
 
-**macOS と Linux**（サブのプラットフォーム）: `kompou` は macOS 11 以降（Apple シリコンと Intel、`kompou-gui.app` 付き）と、x64 と Arm64 の Linux でも動きます。パッケージは `kompou-<version>-macos-universal.dmg`、`kompou-<version>-linux-x64.tar.gz`、`kompou-<version>-linux-arm64.tar.gz` です。Linux で `kompou-gui` も使うなら、`-gui` パッケージか、Debian と Ubuntu 向けの `.deb` パッケージを使います。同じ定義から同じパッケージをビルドします。macOS では、`kompou init` のプロジェクトを `kompou build --target pkg` でビルドします。ICE 検証（`--validate`）とインストールには Windows が必要で、ほかにもいくつか違いがあります。[docs/platforms.md](docs/platforms.md) を参照してください。
+**macOS と Linux**（サブのプラットフォーム）: `kompou` は macOS 11 以降（Apple シリコンと Intel、`kompou-gui.app` 付き）と、x64 と Arm64 の Linux でも動きます。パッケージは `kompou-<version>-macos-universal.dmg`、`kompou-<version>-linux-x64.tar.gz`、`kompou-<version>-linux-arm64.tar.gz` です。Linux で `kompou-gui` も使うなら、`-gui` パッケージ、Debian と Ubuntu 向けの `.deb` パッケージ、Fedora 向けの `.rpm` パッケージのどれかを使います。同じ定義から同じパッケージをビルドします。macOS では、`kompou init` のプロジェクトを `kompou build --target pkg` でビルドします。ICE 検証（`--validate`）とインストールには Windows が必要で、ほかにもいくつか違いがあります。[docs/platforms.md](docs/platforms.md) を参照してください。
 
 ![kompou のコマンドと、それぞれが読み書きするもの](docs/images/commands.svg)
 

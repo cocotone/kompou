@@ -426,6 +426,7 @@ makes (`-DKOMPOU_CAHOST_X64`, `_X86`, `_ARM64`), so the hosts in every package c
 | `kompou-<version>-linux-arm64.tar.gz` | the same for Arm64 |
 | `kompou-<version>-linux-x64-gui.tar.gz`, `-linux-arm64-gui.tar.gz` | `bin/kompou`, `bin/kompou-gui` and `bin/esbuild` built with glibc, linking the system's GTK 3 and WebKitGTK 4.1; `share/` with the desktop file and the icons, and the same files |
 | `kompou_<version>_amd64.deb`, `_arm64.deb` | the same programs for Debian and Ubuntu: `/usr/lib/kompou/`, `kompou` and `kompou-gui` in `/usr/bin`, the documentation in `/usr/share/doc/kompou/` |
+| `kompou-<version>-1.x86_64.rpm`, `-1.aarch64.rpm` | the same for Fedora, with the license texts in `/usr/share/licenses/kompou/` (with a GPG signature inside when the key is set) |
 | `SHA256SUMS-macos.txt`, `SHA256SUMS-linux.txt` | SHA-256 of these packages (with `.asc` GPG signatures of the Linux ones when the key is set) |
 
 [.github/workflows/release-macos.yml](../.github/workflows/release-macos.yml) and
@@ -435,9 +436,9 @@ builds the three custom action hosts on `windows-latest` and checks the tables t
 against Windows, while the other jobs build:
 
 - `macos` (release-macos.yml) builds, signs and notarizes on macOS.
-- `linux`, `linux-gui`, `linux-deb` and `linux-sign` (release-linux.yml) build and package on Linux x64 and Arm64: in Alpine, and the
-  `-gui` and `.deb` packages on Ubuntu 22.04, the oldest system they are for. They install and run the `.deb` on newer
-  Ubuntu and Debian, and sign with GPG.
+- `linux`, `linux-gui`, `linux-deb`, `linux-rpm` and `linux-sign` (release-linux.yml) build and package on Linux x64 and
+  Arm64: in Alpine, and the `-gui`, `.deb` and `.rpm` packages on Ubuntu 22.04, the oldest system they are for. They install
+  and run the `.deb` on newer Ubuntu and Debian and the `.rpm` on Fedora, and sign with GPG.
 
 Both package with [porting/common/tools/package.mjs](../porting/common/tools/package.mjs), which also writes
 `SHA256SUMS-macos.txt` or `SHA256SUMS-linux.txt` (the names of the release, locally too). The esbuild of each package
@@ -457,7 +458,7 @@ with your own certificate, there is one script per OS:
 | ------ | ----- | ------ |
 | [scripts/workflow-windows.bat](../scripts/workflow-windows.bat) | `build` ([build-release.bat](../scripts/build-release.bat) `--no-package`), `sign` (signtool on copies of `kompou.exe` and `kompou-gui.exe` in `.out\workflow\signed\<arch>\`; the build tree keeps the unsigned ones), `package` ([package-release.ps1](../tools/package-release.ps1) `-SignedDir`), `verify` (the signatures inside each zip, `SHA256SUMS-windows.txt`) | `.out\release\` |
 | [scripts/workflow-macos.sh](../scripts/workflow-macos.sh) | `build` (`porting/build.sh macos-universal`), `package` (package.mjs: Developer ID signature, notarization, stapled ticket, then the same for the `.dmg`), `verify` (codesign, stapler, spctl) | `.out/porting/` |
-| [scripts/workflow-linux.sh](../scripts/workflow-linux.sh) | `build` (`porting/build.sh linux-rust`), `package` (the `-gui` tar.gz and the `.deb`), `sign` (GPG: `<file>.asc` for `SHA256SUMS-linux.txt` and each package), `verify` | `.out/porting/` |
+| [scripts/workflow-linux.sh](../scripts/workflow-linux.sh) | `build` (`porting/build.sh linux-rust`), `package` (the `-gui` tar.gz, the `.deb` and the `.rpm`), `sign` (GPG: the `.rpm` with rpmsign, then `<file>.asc` for `SHA256SUMS-linux.txt` and each package), `verify` | `.out/porting/` |
 
 The certificates and passwords are in `.secrets/workflow.json` at the repository root. The `.secrets/` folder is
 ignored by git, and the scripts refuse a settings file that git would track. `--init` makes it from
@@ -493,6 +494,8 @@ The Windows block, for example:
 - macOS: the Developer ID certificate must be in a keychain. Notarization uses an Apple ID with an app-specific password
   (`notaryAppleId`, `notaryTeamId`, `notaryPassword`), an App Store Connect API key (`notaryKey`), or a profile of
   `xcrun notarytool store-credentials` (`notaryKeychainProfile`).
+- Linux: the `.rpm` needs `rpmbuild` and `rpmsign` (Debian and Ubuntu: the package `rpm`), the `.deb` needs `dpkg-dev`;
+  `"rpm": false` or `"deb": false` leaves one out. `rpmPackager` and `debMaintainer` are the contact in each.
 - macOS and Linux need the three custom action hosts of a Windows build (`cahostDir`, or `--cahost-dir`). Without a
   Windows PC, `--fetch-cahosts` downloads them from the artifact `cahost` of the last run of test.yml or a
   release workflow whose hosts are of this version, into `cahostDir` (default `.secrets/cahost/`), and stops. It
@@ -515,4 +518,4 @@ What is not signed here:
 - The custom action hosts: Kompou writes the custom action scripts into its host when it builds a package, which
   invalidates any signature, and signs the host then when the package is signed ([signing.md](signing.md)).
 - `esbuild.exe`: it is esbuild's own program, packaged as npm installed it.
-- The Linux packages themselves (a `.deb` has no signature of its own): the `.asc` signatures are detached.
+- The `.deb` and the `.tar.gz` themselves: their `.asc` signatures are detached. The `.rpm` is signed.

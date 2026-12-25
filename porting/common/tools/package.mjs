@@ -2,7 +2,7 @@
 // tools/package-release.ps1 packages the Windows build:
 //
 //   node porting/common/tools/package.mjs --build build/<preset> [--out dist] [--sign <identity>] [--notarize]
-//                                         [--deb] [--incomplete]
+//                                         [--deb] [--rpm] [--incomplete]
 //
 // <out>/kompou-<version>-<os>-<arch>.dmg (macOS) or .tar.gz (Linux), and <out>/SHA256SUMS-<os>.txt (every package of
 // the version and the OS in <out>: the name the release workflows publish it under, next to the Windows
@@ -44,6 +44,14 @@
 // for (release-linux.yml: Ubuntu 22.04), as its package names and versions are what the package asks for. The
 // Maintainer field is KOMPOU_DEB_MAINTAINER ("Name <address>"), else "Kompou <https://github.com/cocotone/kompou>".
 //
+// Linux: --rpm also writes <out>/kompou-<version>-1.<x86_64|aarch64>.rpm for Fedora, from a build with kompou-gui: the
+// files of the .deb in the same places, except the license texts, which are in /usr/share/licenses/kompou/ (LICENSE
+// and licenses/; an installation without documentation keeps them there). Made with rpmbuild (Debian / Ubuntu: the
+// package rpm). Its Requires are the sonames and symbol versions that rpmbuild finds in the programs, not package names:
+// Fedora's packages provide them, also for programs built on Ubuntu 22.04 with the .deb. The Packager
+// field is KOMPOU_RPM_PACKAGER ("Name <address>"); without it the package has none. The package is not signed here:
+// porting/linux/common/sign-rpm.sh signs it, which changes the file.
+//
 // macOS: the package is a disk image (.dmg) with the package's folder in it. --sign <identity> signs the code
 // (porting/macos/common/sign.sh; "-" for ad hoc) and, with a Developer ID, the disk image. --notarize also sends the
 // code to Apple's notary service and staples the ticket to kompou-gui.app, then does the same with the disk image
@@ -82,12 +90,12 @@ const run = (cmd, argv, options = {}) => {
 
 // ---- arguments
 const args = { out: "dist" };
-const flags = new Set(["notarize", "incomplete", "deb"]);
+const flags = new Set(["notarize", "incomplete", "deb", "rpm"]);
 for (let i = 2; i < process.argv.length; i++) {
   const key = process.argv[i].replace(/^--/, "");
   if (flags.has(key)) args[key] = true;
   else if (["build", "out", "sign"].includes(key) && i + 1 < process.argv.length) args[key] = process.argv[++i];
-  else fail("usage: --build <build dir> [--out <dir>] [--sign <identity>] [--notarize] [--deb] [--incomplete]");
+  else fail("usage: --build <build dir> [--out <dir>] [--sign <identity>] [--notarize] [--deb] [--rpm] [--incomplete]");
 }
 if (!args.build) fail("--build is required");
 const build = resolve(args.build);
@@ -99,6 +107,7 @@ if (m.os !== "macos" && m.os !== "linux") fail(`unexpected os ${m.os}`);
 if ((args.sign || args.notarize) && m.os !== "macos") fail("--sign and --notarize are for macOS");
 if (args.notarize && (!args.sign || args.sign === "-")) fail("--notarize needs --sign with a Developer ID identity");
 if (args.deb && m.os !== "linux") fail("--deb is for Linux");
+if (args.rpm && m.os !== "linux") fail("--rpm is for Linux");
 
 // ---- the CPU: from the rust targets, or the compiler's machine (gnome)
 const cpuOf = (triple) => (/^(aarch64|arm64)/.test(triple) ? "arm64" : /^x86_64/.test(triple) ? "x64" : fail(`unexpected target ${triple}`));
@@ -118,6 +127,7 @@ for (const what of missing) console.warn(`package: warning: without ${what}`);
 // A Linux build with kompou-gui: the install rules of its configuration have it (porting/linux/common/Gui.cmake).
 const installRules = join(build, "cmake_install.cmake");
 const linuxGui = m.os === "linux" && existsSync(installRules) && /kompou-gui\.desktop/.test(readFileSync(installRules, "utf8"));
+if (args.rpm && !linuxGui) fail("--rpm needs a build with kompou-gui (KOMPOU_BUILD_GUI=ON)");
 const name = `kompou-${m.version}-${m.os}-${arch}${m.backend === "rust" ? "" : `-${m.backend}`}${linuxGui ? "-gui" : ""}` +
   `${missing.length ? "-incomplete" : ""}`;
 const stage = join(out, name);
@@ -364,14 +374,16 @@ function notaryCredentials() {
   fail("--notarize needs KOMPOU_NOTARY_PROFILE, KOMPOU_NOTARY_KEY (with _KEY_ID and _ISSUER) or KOMPOU_NOTARY_APPLE_ID (with _TEAM_ID and _PASSWORD)");
 }
 
-// ---- Linux: the .deb
+// ---- Linux: the .deb and the .rpm
+// A package without what a release needs gets a version below the release's (~ sorts first, for dpkg and rpm).
+const packageVersion = `${m.version}${missing.length ? "~incomplete" : ""}`;
+const summary = "Build Windows and macOS installers from TypeScript";
+const programs = ["kompou", "esbuild", ...(gui ? ["kompou-gui"] : [])];
 if (args.deb) files.push(makeDeb());
-function makeDeb() {
-  const debArch = { x64: "amd64", arm64: "arm64" }[arch] || fail(`no Debian architecture for ${arch}`);
-  // A package without what a release needs gets a version below the release's (~ sorts first).
-  const version = `${m.version}${missing.length ? "~incomplete" : ""}`;
-  const deb = `kompou_${version}_${debArch}.deb`;
-  const tree = join(out, `${name}.deb-tree`);
+if (args.rpm) files.push(makeRpm());
+
+// The files as both packages install them, in a new folder tree; the license texts are left to each.
+function makeTree(tree) {
   rmSync(tree, { recursive: true, force: true });
   mkdirSync(tree, { mode: 0o755 });
   chmodSync(tree, 0o755);
@@ -379,7 +391,6 @@ function makeDeb() {
   const usrBin = join(tree, "usr", "bin");
   const doc = join(tree, "usr", "share", "doc", "kompou");
   for (const d of [lib, usrBin, doc]) mkdirSync(d, { recursive: true });
-  const programs = ["kompou", "esbuild", ...(gui ? ["kompou-gui"] : [])];
   for (const p of programs) {
     copyFileSync(join(stage, "bin", p), join(lib, p));
     chmodSync(join(lib, p), 0o755);
@@ -387,17 +398,46 @@ function makeDeb() {
   for (const p of programs.filter((p) => p !== "esbuild")) symlinkSync(`../lib/kompou/${p}`, join(usrBin, p));
   if (gui) for (const d of ["applications", "icons"]) cpSync(join(stage, "share", d), join(tree, "usr", "share", d), { recursive: true });
   for (const f of ["README.md", "sbom.spdx.json"]) copyFileSync(join(stage, f), join(doc, f));
-  for (const d of ["docs", "licenses"]) cpSync(join(stage, d), join(doc, d), { recursive: true });
+  cpSync(join(stage, "docs"), join(doc, "docs"), { recursive: true });
   // Data the programs read, in /usr/share/kompou (from /usr/lib/kompou they find ../../share/kompou): the practices,
   // and the examples with the msi.d.ts their tsconfig.json refer to (../../msi.d.ts), for kompou-gui's Examples menu.
   // Not in /usr/share/doc, which an installation may leave out (dpkg's path-exclude, as minimal and container images
-  // of Ubuntu do); the documentation folder links to them.
+  // of Ubuntu do; dnf's nodocs, as Fedora's container images do); the documentation folder links to them.
   const data = join(tree, "usr", "share", "kompou");
   cpSync(join(stage, "practices"), join(data, "practices"), { recursive: true });
   cpSync(join(stage, "examples"), join(data, "examples"), { recursive: true });
   copyFileSync(join(stage, "msi.d.ts"), join(data, "msi.d.ts"));
   symlinkSync("../../kompou/examples", join(doc, "examples"));
   symlinkSync("../../kompou/msi.d.ts", join(doc, "msi.d.ts"));
+  return { lib, doc };
+}
+
+// Folders 755, files 644 and the programs 755. Returns the regular files, sorted within each folder.
+function setModes(tree, lib) {
+  const found = [];
+  const walk = (dir) => {
+    for (const e of readdirSync(dir).sort()) {
+      const path = join(dir, e);
+      const st = lstatSync(path);
+      if (st.isDirectory()) {
+        chmodSync(path, 0o755);
+        walk(path);
+      } else if (st.isFile()) {
+        if (!programs.some((p) => path === join(lib, p))) chmodSync(path, 0o644);
+        found.push({ path, size: st.size });
+      }
+    }
+  };
+  walk(tree);
+  return found;
+}
+
+function makeDeb() {
+  const debArch = { x64: "amd64", arm64: "arm64" }[arch] || fail(`no Debian architecture for ${arch}`);
+  const deb = `kompou_${packageVersion}_${debArch}.deb`;
+  const tree = join(out, `${name}.deb-tree`);
+  const { lib, doc } = makeTree(tree);
+  cpSync(join(stage, "licenses"), join(doc, "licenses"), { recursive: true });
   // Debian's machine-readable copyright file: Kompou's MIT license; the components inside are in licenses/ and the SBOM.
   const license = readFileSync(join(root, "LICENSE"), "utf8").replace(/\r\n/g, "\n").trim();
   const holder = (/^Copyright \(c\) (.+)$/m.exec(license) || fail("no Copyright line in LICENSE"))[1];
@@ -426,29 +466,16 @@ function makeDeb() {
   const depends = (/^shlibs:Depends=(.*)$/m.exec(substvars) || [])[1] || "";
 
   // Sizes in KiB (Installed-Size) and the md5sums of the files, as dpkg-gencontrol and dh_md5sums write them.
-  let bytes = 0;
-  const sums = [];
-  const walk = (dir) => {
-    for (const e of readdirSync(dir).sort()) {
-      const path = join(dir, e);
-      const st = lstatSync(path);
-      if (st.isDirectory()) {
-        chmodSync(path, 0o755);
-        walk(path);
-      } else if (st.isFile()) {
-        if (!programs.some((p) => path === join(lib, p))) chmodSync(path, 0o644);
-        bytes += st.size;
-        sums.push(`${createHash("md5").update(readFileSync(path)).digest("hex")}  ${relative(tree, path).split("\\").join("/")}`);
-      }
-    }
-  };
-  walk(tree);
+  const installed = setModes(tree, lib);
+  const bytes = installed.reduce((n, f) => n + f.size, 0);
+  const sums = installed.map((f) =>
+    `${createHash("md5").update(readFileSync(f.path)).digest("hex")}  ${relative(tree, f.path).split("\\").join("/")}`);
   const maintainer = process.env.KOMPOU_DEB_MAINTAINER || "Kompou <https://github.com/cocotone/kompou>";
   mkdirSync(join(tree, "DEBIAN"));
   writeFileSync(join(tree, "DEBIAN", "md5sums"), sums.join("\n") + "\n");
   writeFileSync(join(tree, "DEBIAN", "control"), [
     "Package: kompou",
-    `Version: ${version}`,
+    `Version: ${packageVersion}`,
     `Architecture: ${debArch}`,
     `Maintainer: ${maintainer}`,
     `Installed-Size: ${Math.ceil(bytes / 1024)}`,
@@ -456,7 +483,7 @@ function makeDeb() {
     "Section: devel",
     "Priority: optional",
     "Homepage: https://github.com/cocotone/kompou",
-    "Description: Build Windows and macOS installers from TypeScript",
+    `Description: ${summary}`,
     " Kompou builds Windows Installer packages (.msi), macOS installer packages",
     " (.pkg) and macOS disk images (.dmg) from definitions written in TypeScript,",
     " JavaScript or JSON, on Windows, macOS and Linux.",
@@ -471,12 +498,89 @@ function makeDeb() {
   return deb;
 }
 
+function makeRpm() {
+  const rpmArch = { x64: "x86_64", arm64: "aarch64" }[arch] || fail(`no RPM architecture for ${arch}`);
+  // The Release is always 1, without the distribution's %{?dist}: one package for every supported Fedora.
+  const rpm = `kompou-${packageVersion}-1.${rpmArch}.rpm`;
+  const tree = join(out, `${name}.rpm-tree`);
+  const { lib } = makeTree(tree);
+  const licenses = join(tree, "usr", "share", "licenses", "kompou");
+  mkdirSync(licenses, { recursive: true });
+  copyFileSync(join(stage, "LICENSE"), join(licenses, "LICENSE"));
+  cpSync(join(stage, "licenses"), join(licenses, "licenses"), { recursive: true });
+  setModes(tree, lib);
+
+  const top = join(out, `${name}.rpmbuild`);
+  rmSync(top, { recursive: true, force: true });
+  mkdirSync(top);
+  const spec = join(top, "kompou.spec");
+  const packager = (process.env.KOMPOU_RPM_PACKAGER || "").trim().replaceAll("%", "%%");
+  writeFileSync(spec, [
+    // The programs go in as they are: no debug package, no links from /usr/lib/.build-id, no second strip.
+    "%global debug_package %{nil}",
+    "%global _build_id_links none",
+    "%global __os_install_post %{nil}",
+    // Requires and Provides from the programs only, not from what the examples and the documentation hold.
+    "%global __requires_exclude_from ^/usr/share/.*$",
+    "%global __provides_exclude_from ^/usr/share/.*$",
+    // Not left to the rpmbuild of the build machine: xz, as in the .deb, and SHA-256 for the files' digests.
+    "%global _binary_payload w6.xzdio",
+    "%global _binary_filedigest_algorithm 8",
+    "",
+    "Name: kompou",
+    `Version: ${packageVersion}`,
+    "Release: 1",
+    `Summary: ${summary}`,
+    "License: MIT",
+    "URL: https://github.com/cocotone/kompou",
+    ...(packager ? [`Packager: ${packager}`] : []),
+    "",
+    "%description",
+    "Kompou builds Windows Installer packages (.msi), macOS installer packages",
+    "(.pkg) and macOS disk images (.dmg) from definitions written in TypeScript,",
+    "JavaScript or JSON, on Windows, macOS and Linux.",
+    "",
+    "This package has the kompou command and kompou-gui, the Editor and Previewer,",
+    "in a GTK window with the distribution's WebKitGTK.",
+    "",
+    "%install",
+    'mkdir -p "%{buildroot}"',
+    'cp -a "%{kompou_tree}/." "%{buildroot}/"',
+    "",
+    // The folders with everything in them; the shared ones (icons, applications) belong to other packages.
+    "%files",
+    "%defattr(-,root,root,-)",
+    "/usr/bin/kompou",
+    "/usr/bin/kompou-gui",
+    "/usr/lib/kompou",
+    "/usr/share/applications/kompou-gui.desktop",
+    "/usr/share/icons/hicolor/*/apps/kompou-gui.png",
+    "/usr/share/kompou",
+    "%doc /usr/share/doc/kompou",
+    "%license /usr/share/licenses/kompou",
+    "",
+  ].join("\n"));
+  rmSync(join(out, rpm), { force: true });
+  // C.UTF-8: the examples have file names that are not ASCII. The .rpm goes straight to <out>, not to <out>/<arch>.
+  run("rpmbuild", ["-bb", "--target", rpmArch, "--define", `_topdir ${top}`, "--define", `_rpmdir ${out}`,
+    "--define", "_build_name_fmt %%{NAME}-%%{VERSION}-%%{RELEASE}.%%{ARCH}.rpm", "--define", `kompou_tree ${tree}`, spec],
+    { stdio: ["ignore", "ignore", "inherit"], env: { ...process.env, LC_ALL: "C.UTF-8" } });
+  if (!existsSync(join(out, rpm))) fail(`rpmbuild did not write ${join(out, rpm)}`);
+  const requires = run("rpm", ["-qp", "--requires", join(out, rpm)]).split("\n").filter((r) => r && !r.startsWith("rpmlib("));
+  for (const d of [top, tree]) rmSync(d, { recursive: true, force: true });
+  console.log(`package: ${rpm}: Requires: ${[...new Set(requires)].join(", ") || "(none)"}`);
+  return rpm;
+}
+
 // ---- SHA256SUMS-<os>.txt: every package of this version and OS in <out>, as the release publishes it (its name and its
-// lines: "<sha256>  <file>", LF). The .deb has no OS in its name: it is Linux's.
+// lines: "<sha256>  <file>", LF). The .deb and the .rpm have no OS in their names: they are Linux's.
+// Signing changes the .rpm: whoever signs it writes these lines again.
 const sumsName = `SHA256SUMS-${m.os}.txt`;
+const isPackage = (f) => (f.startsWith(`kompou-${m.version}-${m.os}-`) && /\.(dmg|tar\.gz)$/.test(f)) ||
+  (m.os === "linux" && f.startsWith(`kompou_${m.version}`) && f.endsWith(".deb")) ||
+  (m.os === "linux" && [m.version, `${m.version}~incomplete`].some((v) => f.startsWith(`kompou-${v}-1.`)) && f.endsWith(".rpm"));
 const sums = readdirSync(out)
-  .filter((f) => ((f.startsWith(`kompou-${m.version}-${m.os}-`) && /\.(dmg|tar\.gz)$/.test(f)) ||
-    (m.os === "linux" && f.startsWith(`kompou_${m.version}`) && f.endsWith(".deb"))) && statSync(join(out, f)).isFile())
+  .filter((f) => isPackage(f) && statSync(join(out, f)).isFile())
   .sort()
   .map((f) => `${createHash("sha256").update(readFileSync(join(out, f))).digest("hex")}  ${f}`);
 writeFileSync(join(out, sumsName), sums.join("\n") + "\n");

@@ -113,7 +113,7 @@
   <text class="s" x="220" y="505">check linux-x64</text>
   <text class="s" x="528" y="475">linux: static, in Alpine (Docker)</text>
   <text class="s" x="528" y="490">linux-deb: 24.04; in Docker 26.04,</text>
-  <text class="s" x="528" y="505">Debian 12, 13</text>
+  <text class="s" x="528" y="505">Debian 12, 13; linux-rpm: Fedora 44, 45</text>
   <text class="s" x="528" y="520">linux-sign: GPG</text>
   <text class="s" x="820" y="475">linux: build, read with other readers,</text>
   <text class="s" x="820" y="490">self-signed; linux-musl, same-bytes;</text>
@@ -125,7 +125,7 @@
   <text class="s" x="220" y="555">full: linux-rust, linux-musl;</text>
   <text class="s" x="220" y="570">check linux-arm64</text>
   <text class="s" x="528" y="555">linux: static, in Alpine (Docker)</text>
-  <text class="s" x="528" y="570">linux-deb: 24.04</text>
+  <text class="s" x="528" y="570">linux-deb: 24.04; linux-rpm: Fedora 45</text>
   <text class="s" x="820" y="555">linux-arm64, linux-musl</text>
   <rect class="x" x="24" y="586" width="1052" height="46" rx="6" fill="#fdf5ec"/>
   <rect class="x" x="24" y="586" width="5" height="46" rx="2" fill="#c8701e"/>
@@ -133,7 +133,7 @@
   <text class="s" x="36" y="620">x64, Arm64</text>
   <text class="s" x="220" y="605">—</text>
   <text class="s" x="528" y="605">linux-gui: kompou-gui with glibc 2.35,</text>
-  <text class="s" x="528" y="620">the -gui tar.gz and the .deb</text>
+  <text class="s" x="528" y="620">the -gui tar.gz, the .deb and the .rpm</text>
   <text class="s" x="820" y="605">—</text>
   <rect class="x" x="24" y="636" width="1052" height="46" rx="6" fill="#f3f5f8"/>
   <rect class="x" x="24" y="636" width="5" height="46" rx="2" fill="#8a96a3"/>
@@ -142,6 +142,6 @@
   <text class="s" x="220" y="655">plan, report</text>
   <text class="s" x="528" y="655">prepare, publish</text>
   <text class="s" x="820" y="655">—</text>
-  <text class="s" x="30" y="702">Docker images: alpine for the static Linux programs (porting/linux/common/build-static.sh); ubuntu:26.04, debian:12 and debian:13 for the .deb.</text>
+  <text class="s" x="30" y="702">Docker images: alpine for the static Linux programs (porting/linux/common/build-static.sh); ubuntu:26.04, debian:12 and debian:13 for the .deb; fedora:44 and fedora:45 for the .rpm.</text>
   <text class="s" x="30" y="718">No runner has Windows 10 or x64 Windows 11, nor nested virtualization (no Windows Sandbox): those checks run on a PC (build.md, Clean environments).</text>
 </svg>

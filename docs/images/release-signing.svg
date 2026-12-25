@@ -53,8 +53,8 @@
   <text class="s" x="794" y="144">  ASCII-armored secret key</text>
   <text class="c" x="794" y="166">KOMPOU_GPG_PASSPHRASE</text>
   <text class="s" x="794" y="182">  (none for a key without one)</text>
-  <text class="s" x="794" y="210">publish the public key apart from</text>
-  <text class="s" x="794" y="224">the release, e.g. in SECURITY.md</text>
+  <text class="s" x="794" y="210">the public key is kompou.asc in the</text>
+  <text class="s" x="794" y="224">repository, named in SECURITY.md</text>
 
   <!-- for the job only -->
   <text class="k" x="30" y="268">FOR THIS JOB</text>
@@ -88,10 +88,11 @@
   <text class="b" x="484" y="420">  to kompou-gui.app</text>
 
   <rect class="li" x="780" y="330" width="290" height="100" rx="10"/>
-  <text class="b" x="794" y="354">gpg --armor --detach-sign:</text>
-  <text class="b" x="794" y="372">  SHA256SUMS-linux.txt and each</text>
-  <text class="b" x="794" y="390">  package → &lt;file&gt;.asc</text>
-  <text class="s" x="794" y="412">the .deb carries no signature of its own</text>
+  <text class="b" x="794" y="352">rpmsign: the .rpm, in the file</text>
+  <text class="b" x="794" y="370">then gpg --armor --detach-sign:</text>
+  <text class="b" x="794" y="386">  SHA256SUMS-linux.txt and each</text>
+  <text class="b" x="794" y="402">  package → &lt;file&gt;.asc</text>
+  <text class="s" x="794" y="420">the .deb carries no signature of its own</text>
 
   <!-- checked -->
   <text class="k" x="30" y="472">CHECKED BEFORE</text>
@@ -105,8 +106,8 @@
   <text class="b" x="484" y="492">spctl --assess (Gatekeeper)</text>
 
   <rect class="li" x="780" y="450" width="290" height="60" rx="10"/>
-  <text class="b" x="794" y="474">gpg --verify of each .asc</text>
-  <text class="s" x="794" y="492">right after signing it</text>
+  <text class="b" x="794" y="474">rpmkeys, with the public key kompou.asc</text>
+  <text class="b" x="794" y="492">gpg --verify of each .asc</text>
 
   <!-- removed -->
   <text class="k" x="30" y="552">REMOVED</text>
@@ -142,7 +143,7 @@
   <text class="n" x="504" y="666">none: publishing stops</text>
   <text class="s" x="504" y="686">unless allow-unsigned (per OS); then,</text>
   <text class="s" x="504" y="702">or without publish, a warning: Windows</text>
-  <text class="s" x="504" y="718" dy="-2">unsigned, macOS ad hoc, Linux no .asc</text>
+  <text class="s" x="504" y="718" dy="-2">unsigned, macOS ad hoc, Linux unsigned</text>
 
   <rect class="err" x="810" y="642" width="260" height="80" rx="10"/>
   <text class="n" x="824" y="666">part of a set: an error</text>

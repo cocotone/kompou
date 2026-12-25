@@ -11,7 +11,7 @@
 # (--validate) needs Windows. Environment:
 #   KOMPOU   the kompou to use (default: ../bin/kompou of the release, else the one on the PATH)
 #   OUT      the folder for the packages (default: out/ next to this file; set it when this folder is read-only, as in
-#            the disk image and the .deb)
+#            the disk image, the .deb and the .rpm)
 #
 # Made for the macOS and Linux packages; build-all.bat is the one of the Windows zip. In the repository:
 #   KOMPOU=build/macos-rust/kompou OUT=.out/examples examples/build-all.sh

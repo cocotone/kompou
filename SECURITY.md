@@ -22,6 +22,19 @@ Fixes go into the latest release. From 1.0.0 on, that is the latest 1.x
 fixed custom action host; packages built before keep their own copy, so rebuild and re-release
 them.
 
+## The signing key of the Linux packages
+
+The Linux packages of the releases after 1.3.4 are signed with this GPG key: a detached signature
+(`<file>.asc`) of each package and of `SHA256SUMS-linux.txt`, and the signature inside each `.rpm`.
+
+- User ID: `Kompou Release Signing <company@cocotone.jp>`
+- Fingerprint: `0AFA AC30 2E93 BD0F 8749  AFCC 15BF FBC0 F5FB 12DB`
+- Public key: [kompou.asc](kompou.asc) in this repository
+  (<https://raw.githubusercontent.com/cocotone/kompou/main/kompou.asc>). It is not among the files of
+  a release: a key that comes with the files it signs proves nothing.
+
+[docs/install.md](docs/install.md#checking-the-signature) says how to check a package with it.
+
 ## How Kompou is secured
 
 [docs/security.md](docs/security.md) describes the model: where the code of custom actions comes
