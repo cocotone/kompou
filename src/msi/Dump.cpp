@@ -150,6 +150,7 @@ Snapshot readSnapshot(const std::string& msiPath, const DumpOptions& opt) {
     Snapshot snap;
     snap.summary = readSummary(db.get(), opt.includeVolatile);
 
+    size_t text = 0;
     auto names = query1(db.get(), "SELECT `Name` FROM `_Tables`");
     for (auto& name : names) {
         if (name == "_Validation" && !opt.includeValidation) continue;
@@ -196,7 +197,13 @@ Snapshot readSnapshot(const std::string& msiPath, const DumpOptions& opt) {
                     cell.text = recordString(rec.get(), c + 1);
                 }
                 if (t.isKey[c]) key += (key.empty() ? "" : "/") + cell.text;
+                text += cell.text.size() + cell.pe.size();
             }
+            text += key.size();
+            if (text > opt.maxText)
+                throw FatalError("KOMPOU3003", "the tables of " + msiPath + " have more than " +
+                                                   std::to_string(opt.maxText / (1024 * 1024)) + " MB of text",
+                                 "The package is damaged, or made to use up the memory: do not trust it if it is not yours.");
             t.rows[key] = std::move(cells);
         }
         snap.tables.emplace(name, std::move(t));

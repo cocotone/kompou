@@ -24,7 +24,7 @@ std::string formatDiagnostic(const Diagnostic& d) {
         // Indent continuation lines of the fix text.
         s += "\n  fix: " + replaceAll(d.fix, "\n", "\n       ");
     }
-    return s;
+    return printable(s, true);  // names of a package can be in it
 }
 
 void printDiagnostics(const Diagnostics& diags, bool json) {

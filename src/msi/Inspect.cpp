@@ -256,6 +256,8 @@ private:
 
     bool perMachine() const { return effectiveScope == "machine"; }
 
+    mutable size_t grown = 0;  // bytes that format() has added to the texts of the package
+
     std::string format(const std::string& s) const;
     std::string dirPath(const std::string& idOrProperty) const;
     void initMachineProperties();
@@ -316,9 +318,16 @@ bool isFolderVariable(const std::string& name) {
     return std::any_of(std::begin(kNames), std::end(kNames), [&](const char* n) { return iequals(n, name); });
 }
 
+/// A property can hold another one twice, which holds a third one twice, and so on: a value is cut at kMaxValue (or at the
+/// length that it has in the package), and once all values have grown by kMaxGrown, texts stay as they are written.
+constexpr size_t kMaxValue = 64 * 1024, kMaxGrown = 64 * 1024 * 1024;
+
 std::string Inspector::format(const std::string& s) const {
+    if (grown > kMaxGrown) return s;
+    const size_t limit = std::max(kMaxValue, s.size());
     std::string out;
     for (size_t i = 0; i < s.size();) {
+        if (out.size() > limit) break;
         if (s[i] != '[') {
             out += s[i++];
             continue;
@@ -354,6 +363,12 @@ std::string Inspector::format(const std::string& s) const {
             if (p != props.end()) out += p->second;
         }
     }
+    if (out.size() > limit) {
+        size_t end = limit;
+        while (end > 0 && (uint8_t(out[end]) & 0xC0) == 0x80) --end;  // not inside a character
+        out = out.substr(0, end) + "[...]";
+    }
+    if (out.size() > s.size()) grown += out.size() - s.size();
     return out;
 }
 
@@ -464,6 +479,8 @@ void Inspector::resolveDirectories() {
         std::string target = d.defaultDir.substr(0, d.defaultDir.find(':'));
         std::string name = longName(target);
         d.origin = "table";
+        // Longer than any path of Windows: the folders below it would each have it again.
+        if (parent.size() + name.size() > 32767) return d.path = "?\\";
         return d.path = (name.empty() || name == ".") ? parent : parent + name + "\\";
     };
     for (auto& [id, d] : dirs) resolve(id, 0);

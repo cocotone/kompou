@@ -153,6 +153,7 @@ struct Reader {
     uint32_t size;    // its size (the data directory's)
     std::vector<Resource>& out;
     std::string& error;
+    size_t entries = 0, copied = 0;  // read so far, and bytes copied into `out`
 
     bool name(uint32_t field, ResourceId& id) {
         if (!(field & 0x80000000u)) {
@@ -181,6 +182,12 @@ struct Reader {
             error = "resource directory out of the image";
             return false;
         }
+        // Entries can name the same directory or the same data: a file of a few KB would give gigabytes.
+        entries += count + 1;
+        if (entries > 262144) {
+            error = "resource tree with too many entries";
+            return false;
+        }
         for (size_t i = 0; i < count; ++i) {
             size_t e = o + 16 + i * 8;
             uint32_t nameField = rd32(s, e), target = rd32(s, e + 4);
@@ -205,6 +212,11 @@ struct Reader {
             size_t at = rvaToOffset(h, dataRva, dataSize);
             if (at == kNpos) {
                 error = "resource data out of the image";
+                return false;
+            }
+            copied += dataSize + (path.type.name.size() + path.name.name.size()) * 2;
+            if (copied / 4 > s.size()) {
+                error = "resources larger than the image";
                 return false;
             }
             Resource r = path;

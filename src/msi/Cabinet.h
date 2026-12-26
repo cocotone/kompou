@@ -34,8 +34,16 @@ void buildCabinet(const std::string& cabPath, const std::vector<CabEntry>& entri
 /// Returns false if the cabinet does not contain it.
 bool extractFromCabinet(const std::string& cabPath, const std::string& nameInCab, const std::string& destPath);
 
+/// How much may still be extracted. Files of a cabinet can share their data (WiX stores equal files once), so the size of
+/// a cabinet does not bound what comes out of it.
+struct ExtractLimit {
+    uint64_t left = 0;     // bytes
+    bool reached = false;  // a file was larger than `left`: it and the files after it were not extracted
+};
+
 /// Extracts the files named in `files` (name inside the cabinet -> destination path) in one pass.
 /// Returns how many were extracted.
-size_t extractFromCabinet(const std::string& cabPath, const std::map<std::string, std::string>& files);
+size_t extractFromCabinet(const std::string& cabPath, const std::map<std::string, std::string>& files,
+                          ExtractLimit* limit = nullptr);
 
 } // namespace kompou::msi

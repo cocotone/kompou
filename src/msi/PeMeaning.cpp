@@ -35,6 +35,9 @@ struct Reader {
     }
 };
 
+/// Entries of the resource tree that are read, and bytes of JSON: more than any real program has.
+constexpr size_t kMaxEntries = 262144, kMaxMeaning = 32 * 1024 * 1024;
+
 struct Section {
     std::string name;
     uint32_t virtualSize = 0, virtualAddress = 0, rawSize = 0, rawPointer = 0, characteristics = 0;
@@ -73,6 +76,14 @@ std::string utf8(std::string_view utf16) {
 
 std::string meaning(std::string_view data) {
     Reader r{data};
+    // Sections and resources can name the same bytes, and entries of the resource tree the same directory: a file of a few
+    // KB would give gigabytes. Such a file has no meaning here, only its bytes.
+    size_t hashed = 0, entries = 0;
+    auto hash = [&](std::string_view bytes) {
+        hashed += bytes.size();
+        if (hashed / 4 > data.size()) throw Malformed();
+        return hexSha1(bytes);
+    };
     if (r.bytes(0, 2) != "MZ") throw Malformed();
     size_t pe = r.u32(0x3c);
     if (r.bytes(pe, 4) != std::string_view("PE\0\0", 4)) throw Malformed();
@@ -136,7 +147,7 @@ std::string meaning(std::string_view data) {
         auto bytes = size ? r.bytes(s.rawPointer, size) : std::string_view();
         out += std::string(first ? "" : ", ") + "{\"name\": " + jsonQuote(s.name) + ", \"characteristics\": " +
                std::to_string(s.characteristics) + ", \"bytes\": " + std::to_string(size) + ", \"sha1\": \"" +
-               hexSha1(bytes) + "\"}";
+               hash(bytes) + "\"}";
         first = false;
     }
 
@@ -156,6 +167,8 @@ std::string meaning(std::string_view data) {
         auto children = [&](size_t dir) {
             std::vector<std::pair<uint32_t, uint32_t>> c;
             size_t n = size_t(r.u16(dir + 12)) + r.u16(dir + 14);
+            entries += n + 1;
+            if (entries > kMaxEntries) throw Malformed();
             for (size_t i = 0; i < n; ++i) c.emplace_back(r.u32(dir + 16 + 8 * i), r.u32(dir + 20 + 8 * i));
             return c;
         };
@@ -173,7 +186,8 @@ std::string meaning(std::string_view data) {
                     auto bytes = r.bytes(fileOf(rva), size);
                     out += std::string(first ? "" : ", ") + "{\"type\": " + id(type) + ", \"name\": " + id(name) +
                            ", \"language\": " + std::to_string(lang) + ", \"bytes\": " + std::to_string(size) +
-                           ", \"sha1\": \"" + hexSha1(bytes) + "\"}";
+                           ", \"sha1\": \"" + hash(bytes) + "\"}";
+                    if (out.size() > kMaxMeaning) throw Malformed();
                     first = false;
                 }
     }

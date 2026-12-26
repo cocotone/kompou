@@ -1,6 +1,7 @@
 #include "msi/Preview.h"
 
 #include "core/Diagnostics.h"
+#include "core/Paths.h"
 #include "core/Text.h"
 #include "msi/Dump.h"
 #include "msi/MsiHandle.h"
@@ -48,6 +49,7 @@ private:
     const std::map<std::string, std::string>& p;
     const ConditionStates& states;
     size_t i = 0;
+    int depth = 0;  // of parentheses
 
     static std::string trim(const std::string& x) {
         size_t a = x.find_first_not_of(" \t\r\n"), b = x.find_last_not_of(" \t\r\n");
@@ -96,8 +98,9 @@ private:
         return a;
     }
     bool notExpr() {
-        if (keyword("NOT")) return !notExpr();
-        return comparison();
+        bool negate = false;
+        while (keyword("NOT")) negate = !negate;
+        return comparison() != negate;
     }
     Value value() {
         ws();
@@ -123,7 +126,7 @@ private:
         std::string name = s.substr(start, i - start);
         v.isString = true;
         if (name.empty()) {
-            ++i;  // skip an unexpected character
+            if (i < s.size()) ++i;  // skip an unexpected character
             v.known = false;
             return v;
         }
@@ -150,7 +153,13 @@ private:
         ws();
         if (i < s.size() && s[i] == '(') {
             ++i;
+            if (depth == 200) {  // no condition of a real package: its rest is not evaluated, so that the stack holds
+                i = s.size();
+                return false;
+            }
+            ++depth;
             bool v = imp();
+            --depth;
             ws();
             if (i < s.size() && s[i] == ')') ++i;
             return v;
@@ -1147,8 +1156,14 @@ private:
                 size_t end = flat.find(L'\n', pos);
                 std::wstring rest = flat.substr(pos, end == std::wstring::npos ? std::wstring::npos : end - pos);
                 auto& f = gdi.font(st);
-                std::wstring cut = rest + L"...";
-                while (rest.size() > 0 && gdi.width(f, cut) > w) rest.pop_back(), cut = rest + L"...";
+                // The longest start that fits.
+                size_t fits = 0, over = rest.size() + 1;
+                while (over - fits > 1) {
+                    size_t n = fits + (over - fits) / 2;
+                    if (gdi.width(f, rest.substr(0, n) + L"...") > w) over = n;
+                    else fits = n;
+                }
+                std::wstring cut = rest.substr(0, fits) + L"...";
                 lines.resize(fit);
                 lines[fit - 1] = layout(gdi, one, {{cut, 0}}, w, false)[0];
             }
@@ -1622,11 +1637,16 @@ std::vector<DialogPreview> renderDialogPreviews(const std::string& msiPath, cons
                 if (!known.count(dlg)) after.emplace(b.second, dlg);
         }
         std::set<std::string> seen;
-        std::function<void(const std::string&)> add = [&](const std::string& n) {
-            if (!dt->rows.count(n) || !seen.insert(n).second) return;
-            names.push_back(n);
-            auto [b, e] = after.equal_range(n);
-            for (auto it = b; it != e; ++it) add(it->second);
+        auto add = [&](const std::string& first) {
+            std::vector<std::string> next{first};  // the last one comes first
+            while (!next.empty()) {
+                auto n = std::move(next.back());
+                next.pop_back();
+                if (!dt->rows.count(n) || !seen.insert(n).second) continue;
+                names.push_back(n);
+                auto [b, e] = after.equal_range(n);
+                for (auto it = e; it != b;) next.push_back((--it)->second);
+            }
         };
         for (auto n : order) add(n);
         for (auto& [key, cells] : dt->rows)
@@ -1796,6 +1816,8 @@ void writePreviews(const std::string& dir, const std::string& packageName, const
     fs::create_directories(folder, ec);
     auto write = [&](const std::string& name, const std::string& text) {
         const auto path = folder / fs::u8path(name);
+        if (hasLinkBelow(folder, fs::u8path(name)))
+            throw FatalError("KOMPOU7004", "cannot write " + path.u8string() + ": it is a link", "Delete the link, or choose another folder with -o.");
         std::ofstream f(path, std::ios::binary);
         f << text;
         f.close();

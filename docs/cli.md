@@ -296,7 +296,7 @@ kompou preview: 22 dialog(s) -> out/app-preview/index.html
 
 Directories are resolved like a fresh install on a typical machine (per-user folders for per-user
 packages). Progress and feature-tree texts are sample values. Text is measured with the
-Windows fonts, so line breaks and sizes match the real dialogs; anti-aliasing differs. `KOMPOU7001` means the package has no dialogs, `KOMPOU7004` that a file cannot be written or that a dialog has a name that leads out of the output folder. See [ui.md](ui.md#previewing-dialogs).
+Windows fonts, so line breaks and sizes match the real dialogs; anti-aliasing differs. `KOMPOU7001` means the package has no dialogs, `KOMPOU7004` that a file cannot be written or that a dialog has a name that leads out of the output folder; files are not written through links. See [ui.md](ui.md#previewing-dialogs).
 
 ## inspect
 
@@ -331,7 +331,8 @@ goes to `%LOCALAPPDATA%\Programs`. Type 51 and type 35 custom actions that run b
 are applied. Conditions are evaluated with this PC's properties (`VersionNT`, `VersionNT64`, …).
 Properties found by AppSearch are unknown. A reference to an environment variable (`[%NAME]`) is
 resolved only when it names a folder of Windows or of the user, such as `[%ProgramFiles]`: the report can be
-passed on, and a package does not get to put other variables into it.
+passed on, and a package does not get to put other variables into it. A value that grows to more than 64 KB
+when its properties are filled in is cut, and ends with `[...]`.
 
 ```console
 > kompou inspect out/app.msi --scope machine -o app-report.json
@@ -386,8 +387,8 @@ lists the differences that remain and why.
 | ---- | -------- | ------- |
 | `KOMPOU8001` | error | the file is not a Windows Installer package |
 | `KOMPOU8002` | error | the definition already exists (pass `--force`) |
-| `KOMPOU8003` | warning | files could not be extracted (no cabinet next to the package, a cached package from `C:\Windows\Installer`), or the package names files outside of its own folder, which are not read; the definition is written, with each `source` where the file should be |
-| `KOMPOU8004` | error | a file cannot be written, or the package has one that would go outside of the output folder: through `..` in a name, or with a name that is a path on Windows (`\`, `:`) |
+| `KOMPOU8003` | warning | files could not be extracted (no cabinet next to the package, a cached package from `C:\Windows\Installer`), or the package names files outside of its own folder or links, which are not read; or the files take more than 1 GB and more than 200 times the size of the package, and the rest is left out. The definition is written, with each `source` where the file should be |
+| `KOMPOU8004` | error | a file cannot be written, or the package has one that would go outside of the output folder: through `..` in a name, through a link in the output folder, or, on Windows, with a name that is a path (`\`, `:`) or a device (`NUL`, `con.txt`) |
 
 ## practices
 

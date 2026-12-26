@@ -17,6 +17,7 @@
 #include <fstream>
 #include <iterator>
 #include <string>
+#include <tuple>
 #include <vector>
 
 namespace fs = std::filesystem;
@@ -360,6 +361,36 @@ void testVersionInfo(const fs::path& work) {
         CHECK(GetFileVersionInfoSizeW(wide(bad).c_str(), &handle) == 0);
         CHECK(GetLastError() == ERROR_RESOURCE_DATA_NOT_FOUND);
         CHECK(!GetFileVersionInfoW(wide(bad).c_str(), 0, size, buf.data()));
+    }
+    // A resource tree whose entries all lead to the same directory: `n` in each level give n * n * n resources, all with
+    // the same data. A file of a few KB would take gigabytes.
+    for (auto [n, bytes, good] : {std::tuple{2u, 16u, true}, std::tuple{30u, 4096u, false}, std::tuple{100u, 0u, false}}) {
+        auto shared = work / "shared-resources.dll";
+        std::string b = makeDll(Layout{});
+        const size_t section = b.find(".rsrc");
+        CHECK(section != std::string::npos);
+        auto put = [](std::string& s, size_t at, uint32_t v) {
+            for (int i = 0; i < 4; ++i) s[at + size_t(i)] = char(v >> (8 * i));
+        };
+        uint32_t rva = 0;
+        for (int i = 3; i >= 0; --i) rva = rva << 8 | uint8_t(b[section + 12 + size_t(i)]);
+        const uint32_t dir = 16 + 8 * n, data = 3 * dir + 16;
+        std::string r(data + bytes, '\0');
+        for (uint32_t level = 0; level < 3; ++level) {
+            r[level * dir + 14] = char(n);
+            for (uint32_t i = 0; i < n; ++i) {
+                put(r, level * dir + 16 + 8 * i, i + 15);  // the types 15, 16 (a version), ...
+                put(r, level * dir + 20 + 8 * i, level < 2 ? 0x80000000u + (level + 1) * dir : 3 * dir);
+            }
+        }
+        put(r, 3 * dir, rva + data);
+        put(r, 3 * dir + 4, bytes);
+        for (size_t at : {section + 8, section + 16}) put(b, at, uint32_t(r.size()));
+        put(b, section + 20, uint32_t(b.size()));
+        writeFile(shared, b + r);
+        HMODULE module = LoadLibraryExW(wide(shared).c_str(), nullptr, LOAD_LIBRARY_AS_DATAFILE | LOAD_LIBRARY_AS_IMAGE_RESOURCE);
+        CHECK((module && FindResourceW(module, MAKEINTRESOURCEW(15), MAKEINTRESOURCEW(16))) == good);
+        if (module) FreeLibrary(module);
     }
     CHECK(!GetFileVersionInfoW(wide(dll).c_str(), 0, 16, buf.data()));  // a buffer that is too small
     CHECK(GetLastError() == ERROR_INSUFFICIENT_BUFFER);

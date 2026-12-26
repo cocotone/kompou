@@ -472,6 +472,7 @@ keep their codes there: `KOMPOU1011` (a macOS folder is redefined), `KOMPOU1013`
 | `KOMPOU3000` | error | a Windows Installer database call failed |
 | `KOMPOU3001` | error | a text cannot be written in the database code page (set `product.codepage`) |
 | `KOMPOU3002` | error | Windows Installer refused a row |
+| `KOMPOU3003` | error | reading a package: its tables have more than 256 MB of text, which a package of a few KB can be made to have |
 
 ### Cabinets and files next to the package (`KOMPOU4000`–`4099`)
 
@@ -529,7 +530,7 @@ needs Windows Installer ([platforms.md](platforms.md)). It is not in the table b
 | `KOMPOU7001` | error | the package has no dialogs |
 | `KOMPOU7002` | error | unknown `--dialog` |
 | `KOMPOU7003` | error | `--dpi` is out of range |
-| `KOMPOU7004` | error | a file of the preview cannot be written, or the name of a dialog is not one of a file (`..`, `/`, `\`, `:`) |
+| `KOMPOU7004` | error | a file of the preview cannot be written, or is a link, or the name of a dialog is not one of a file (`..`, `/`, `\`, `:`, a device of Windows such as `NUL`) |
 
 ### `kompou import` (`KOMPOU8000`–`8099`)
 
@@ -539,8 +540,8 @@ See also [cli.md](cli.md#import).
 | ---- | -------- | ------- |
 | `KOMPOU8001` | error | the file cannot be read as a package |
 | `KOMPOU8002` | error | the definition exists (use `--force`) |
-| `KOMPOU8003` | warning | files could not be extracted, or the package names files outside of its own folder, which are not read |
-| `KOMPOU8004` | error | a file or folder of the output cannot be written, or would be outside of the output folder (through `..` in a name, or with a name that Windows takes as a path) |
+| `KOMPOU8003` | warning | files could not be extracted, the package names files outside of its own folder or links, which are not read, or its files are far larger than the package |
+| `KOMPOU8004` | error | a file or folder of the output cannot be written, or would be outside of the output folder (through `..` in a name, a link, or a name that Windows takes as a path or a device) |
 
 ### Internal errors (`KOMPOU9000`–`9099`)
 

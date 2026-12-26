@@ -21,6 +21,10 @@ struct ImportOptions {
     std::string msiPath;
     std::string outPath;  // installer.ts to write; the files go into folders next to it
     bool force = false;   // overwrite an existing installer.ts
+    /// What the files may take on the disk: this many bytes, and `maxGrowth` times the size of the package and of the files
+    /// next to it that it names. A small package can name the same data for any number of files.
+    uint64_t maxFiles = uint64_t(1) << 30;
+    uint64_t maxGrowth = 200;
 };
 
 struct ImportReport {
@@ -33,7 +37,8 @@ struct ImportReport {
 };
 
 /// Writes opt.outPath and the payload folders next to it. Returns false with diagnostics on errors. The package can be of
-/// anyone: nothing is written outside of the folder of opt.outPath, and no file is read outside of the package's folder.
+/// anyone: nothing is written outside of the folder of opt.outPath, and no file is read outside of the package's folder;
+/// links in either folder are not followed, since they can have come with the package.
 bool importPackage(const ImportOptions& opt, ImportReport& report, Diagnostics& diags);
 
 } // namespace kompou::msi

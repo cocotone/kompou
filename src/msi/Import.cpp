@@ -1,5 +1,6 @@
 #include "msi/Import.h"
 
+#include "core/Paths.h"
 #include "core/Text.h"
 #include "msi/Cabinet.h"
 #include "msi/Dump.h"
@@ -272,6 +273,11 @@ public:
         outFile = fs::absolute(fs::u8path(opt.outPath));
         outDir = outFile.parent_path();
         std::error_code ec;
+        if (fs::is_symlink(outFile, ec)) {  // also one that leads nowhere, which exists() does not see
+            diags.error("KOMPOU8004", outFile.u8string(), "the definition would be written through a link",
+                        "Delete the link, or choose another file with -o.");
+            return false;
+        }
         if (fs::exists(outFile, ec) && !opt.force) {
             diags.error("KOMPOU8002", outFile.u8string(), "the file already exists",
                         "Pass --force to overwrite it, or choose another file with -o.");
@@ -565,11 +571,15 @@ private:
         }
         // Parents before children, so that the tree reads top down.
         std::set<std::string> done;
-        std::function<void(const std::string&)> visit = [&](const std::string& parent) {
-            for (auto& id : children[parent]) {
+        auto visit = [&](const std::string& root) {
+            std::vector<std::string> next(children[root].rbegin(), children[root].rend());  // the last one comes first
+            while (!next.empty()) {
+                auto id = std::move(next.back());
+                next.pop_back();
                 if (!done.insert(id).second) continue;
                 emitDirectory(id, userDirs[id], defaultDir[id]);
-                visit(id);
+                if (auto it = children.find(id); it != children.end())
+                    next.insert(next.end(), it->second.rbegin(), it->second.rend());
             }
         };
         std::vector<std::string> roots;
@@ -1130,9 +1140,14 @@ private:
 
     /// Reports a path in the output folder, made of names of the package, that would be elsewhere.
     bool checkPath(const std::string& rel) {
-        if (isPathBelow(rel, kWindows)) return true;
-        diags.error("KOMPOU8004", opt.msiPath, "cannot write " + rel + ": the names in the package lead out of the output folder",
-                    "The package is damaged, or made to write elsewhere: do not trust it if it is not yours.");
+        if (!isPathBelow(rel, kWindows)) {
+            diags.error("KOMPOU8004", opt.msiPath, "cannot write " + rel + ": the names in the package lead out of the output folder",
+                        "The package is damaged, or made to write elsewhere: do not trust it if it is not yours.");
+            return false;
+        }
+        if (!hasLinkBelow(outDir, fs::u8path(rel))) return true;
+        diags.error("KOMPOU8004", (outDir / fs::u8path(rel)).u8string(), "cannot write " + rel + ": there is a link on the way to it",
+                    "Delete the link, or choose another folder with -o.");
         return false;
     }
 
@@ -1271,10 +1286,19 @@ private:
         // computer, to have it copied among the files of the definition. Its paths are Windows paths on every system.
         auto besidePackage = [&](const std::string& path) -> std::optional<fs::path> {
             auto p = replaceAll(path, "\\", "/");
-            if (!isPathBelow(p, true)) return std::nullopt;
+            if (!isPathBelow(p, true) || hasLinkBelow(msiPath.parent_path(), fs::u8path(p))) return std::nullopt;
             return (msiPath.parent_path() / fs::u8path(p)).make_preferred();
         };
-        auto tmp = outDir / ".kompou-import";
+        ExtractLimit limit{opt.maxFiles, false};
+        std::set<fs::path> counted;
+        auto allowFor = [&](const fs::path& file) {
+            if (auto size = fs::file_size(file, ec); !ec && counted.insert(file).second) limit.left += size * opt.maxGrowth;
+        };
+        allowFor(msiPath);
+        size_t tooLarge = 0;
+        const std::string tmpName = ".kompou-import";
+        auto tmp = outDir / tmpName;
+        if (!checkPath(tmpName)) return;
         for (auto& [name, want] : perCab) {
             bool writable = true;
             for (auto& [k, dest] : want) writable = makeFolder(fs::u8path(dest).parent_path()) && writable;
@@ -1290,7 +1314,7 @@ private:
             } else {
                 auto beside = besidePackage(name);
                 if (!beside) {
-                    missing(want.size(), "the cabinet " + name + " is outside of the folder of the package");
+                    missing(want.size(), "the cabinet " + name + " is outside of the folder of the package, or a link");
                     continue;
                 }
                 cabPath = *beside;
@@ -1300,8 +1324,11 @@ private:
                 }
             }
             if (compression.empty()) compression = cabinetCompression(cabPath);
-            size_t got = extractFromCabinet(cabPath.u8string(), want);
-            if (got < want.size()) missing(want.size() - got, "the cabinet " + name + " does not have them");
+            if (!cabEmbedded[name]) allowFor(cabPath);
+            limit.reached = false;
+            size_t got = extractFromCabinet(cabPath.u8string(), want, &limit);
+            if (limit.reached) tooLarge += want.size() - got;
+            else if (got < want.size()) missing(want.size() - got, "the cabinet " + name + " does not have them");
         }
         fs::remove_all(tmp, ec);
 
@@ -1321,7 +1348,7 @@ private:
             auto colon = dd.find(':');
             std::string name = pick(colon == std::string::npos ? dd : dd.substr(colon + 1));
             std::string p = sourceDir(parent, depth + 1);
-            if (name != "." && !name.empty()) p += name + "/";
+            if (name != "." && !name.empty() && p.size() <= 32767) p += name + "/";  // longer than any path of Windows
             return cache[id] = p;
         };
         auto comp = snap.table("Component");
@@ -1337,12 +1364,20 @@ private:
             }
             auto dest = outDir / fs::u8path(fileRel[f->key]);
             if (!makeFolder(dest.parent_path())) continue;
+            allowFor(*src);
+            if (auto size = fs::file_size(*src, ec); !ec && size > limit.left) {
+                ++tooLarge;
+                continue;
+            } else if (!ec) {
+                limit.left -= size;
+            }
             if (!fs::copy_file(*src, dest, fs::copy_options::overwrite_existing, ec)) {
                 if (!looseMissing++) firstLoose = src->u8string();
             }
         }
+        if (tooLarge) missing(tooLarge, "they are far larger together than the package, which can be made to fill the disk");
         if (looseOutside)
-            missing(looseOutside, "their uncompressed source files are outside of the folder of the package (e.g. " + firstOutside + ")");
+            missing(looseOutside, "their uncompressed source files are outside of the folder of the package, or links (e.g. " + firstOutside + ")");
         if (looseMissing) missing(looseMissing, "the uncompressed source files are not next to the package (e.g. " + firstLoose + ")");
 
         // media: layout, cabinet name, compression and how the cabinets were split.

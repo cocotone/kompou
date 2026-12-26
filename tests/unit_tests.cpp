@@ -10,6 +10,7 @@
 #include "ir/Localization.h"
 #include "js/QuickJS.h"
 #include "msi/Cabinet.h"
+#include "msi/Compare.h"
 #include "msi/Import.h"
 #include "msi/Inspect.h"
 #include "msi/Lower.h"
@@ -249,6 +250,34 @@ TEST(pe_meaning_ignores_the_resource_layout) {
     CHECK_EQ(msi::peMeaningJson(std::string(0x100, 'x')), std::string());
     std::string cut = a.substr(0, 0x500);
     CHECK_EQ(msi::peMeaningJson(cut), std::string());
+}
+
+// Every entry of the types leads to one directory of names, and every entry of that to one of languages: `n` entries in each
+// give n * n * n resources, all with the same `size` bytes.
+TEST(pe_meaning_of_a_resource_tree_that_shares_its_directories) {
+    auto shared = [](uint32_t n, uint32_t size) {
+        using pe_test::put32;
+        const uint32_t dir = 16 + 8 * n, data = 3 * dir + 16;
+        std::string r(data + size, '\0');
+        for (uint32_t level = 0; level < 3; ++level) {
+            r[level * dir + 14] = char(n);
+            for (uint32_t i = 0; i < n; ++i) {
+                put32(r, level * dir + 16 + 8 * i, i + 1);
+                put32(r, level * dir + 20 + 8 * i, level < 2 ? 0x80000000u + (level + 1) * dir : 3 * dir);
+            }
+        }
+        put32(r, 3 * dir, 0x2000 + data);
+        put32(r, 3 * dir + 4, size);
+        std::string b = pe_test::image({});
+        const size_t opt = 0x58, section = opt + 240 + 40;  // .rsrc
+        put32(b, opt + 112 + 2 * 8 + 4, uint32_t(r.size()));
+        for (size_t at : {section + 8, section + 16}) put32(b, at, uint32_t(r.size()));
+        put32(b, section + 20, uint32_t(b.size()));
+        return b + r;
+    };
+    CHECK(msi::peMeaningJson(shared(2, 16)).find("\"type\": 2, \"name\": 2, \"language\": 2, \"bytes\": 16") != std::string::npos);
+    CHECK_EQ(msi::peMeaningJson(shared(30, 4096)), std::string());  // 100 MB to hash
+    CHECK_EQ(msi::peMeaningJson(shared(100, 0)), std::string());    // a million resources
 }
 
 #if KOMPOU_MACOS_TARGETS
@@ -816,6 +845,20 @@ TEST(conditions_follow_windows_installer_rules) {
     CHECK(evaluateCondition("UNSET IMP N = 9", p));  // false implies anything
     CHECK(evaluateCondition("MODE <> 1", p));        // string vs integer: only <> holds
     CHECK(!evaluateCondition("MODE = 1", p));
+}
+
+// Conditions that no tool writes, of a package that is damaged or made to crash the reader.
+TEST(conditions_that_are_damaged) {
+    using kompou::msi::evaluateCondition;
+    std::map<std::string, std::string> p = {{"N", "5"}};
+    for (auto* text : {"N AND", "N OR", "NOT", "N =", "(", ")", "N ~", "\"", "N AND (", "%", "= ="}) evaluateCondition(text, p);
+    auto nested = [](size_t n) { return std::string(n, '(') + "N = 5" + std::string(n, ')'); };
+    CHECK(evaluateCondition(nested(150), p));
+    evaluateCondition(nested(1000000), p);
+    std::string nots;
+    for (int i = 0; i < 100000; ++i) nots += "NOT ";
+    CHECK(evaluateCondition(nots + "N = 5", p));
+    CHECK(!evaluateCondition("NOT " + nots + "N = 5", p));
 }
 
 TEST(condition_feature_and_component_states) {
@@ -1526,6 +1569,40 @@ TEST(paths_below_a_folder) {
         for (auto* path : {"a", "files/INSTALLFOLDER/a.txt", ".hidden", "a b/c..d", "a.", "\xE6\x97\xA5\xE6\x9C\xAC"}) CHECK(isPathBelow(path, windows));
         for (auto* path : {"", ".", "..", "/a", "a/", "a//b", "a/../b", "a/./b", "../a", "//server/share"}) CHECK(!isPathBelow(path, windows));
         for (auto* path : {"..\\a", "a\\b", "C:", "C:/a", "a:b", "...", ".. ", "a/ /b"}) CHECK(isPathBelow(path, windows) == !windows);
+        // The devices of Windows, in any folder and with any extension.
+        for (auto* path : {"NUL", "nul", "a/con.txt", "Aux.tar.gz", "prn ", "COM1", "lpt9.log", "com\xC2\xB9", "CONIN$", "nul/a"})
+            CHECK(isPathBelow(path, windows) == !windows);
+        for (auto* path : {"null", "console.txt", "COM", "COM0", "COM10", "com1a", "a.nul", "auxiliary"}) CHECK(isPathBelow(path, windows));
+    }
+}
+
+TEST(names_of_a_package_in_the_terminal) {
+    CHECK_EQ(printable("a\x1B[31mb\n\x7F\t"), std::string("a\\u001b[31mb\\u000a\\u007f\\u0009"));
+    CHECK_EQ(printable("a\nb\r\nc\td\re", true), std::string("a\nb\r\nc\td\\u000de"));
+    CHECK_EQ(printable("\xC2\x9B" "31m\xC2\xA0\xE6\x97\xA5\xC2"), std::string("\\u009b31m\xC2\xA0\xE6\x97\xA5\xC2"));  // U+009B, then U+00A0
+    Diagnostic d{Severity::Error, "KOMPOU8004", "a\x1B]0;title\x07", "message\x1B[2J", "one\ntwo"};
+    CHECK_EQ(formatDiagnostic(d), std::string("error KOMPOU8004 at a\\u001b]0;title\\u0007: message\\u001b[2J\n  fix: one\n       two"));
+
+    msi::Snapshot a, b;
+    msi::SnapshotTable t;
+    t.columns = {"Property", "Value\x1B[1m"};
+    t.types = {"s72", "l0"};
+    t.isKey = {true, false};
+    auto text = [](const std::string& s) { return msi::SnapshotCell{msi::SnapshotCell::Kind::String, s, {}}; };
+    t.rows["Same\x1B[2K"] = {text("Same\x1B[2K"), text("1")};
+    t.rows["Old\x1B[2K"] = {text("Old\x1B[2K"), text("\xC2\x9B")};
+    a.tables["Property"] = t;
+    t.rows.erase("Old\x1B[2K");
+    t.rows["Same\x1B[2K"][1] = text("2");
+    t.rows["New\nno differences"] = {text("New\nno differences"), text("3")};
+    b.tables["Property"] = t;
+    b.tables["Table\x1B[2K"] = t;
+    a.summary = {{"Title", "\"\xC2\x9B\""}};
+    for (auto& diff : {msi::diffSnapshots(a, b), msi::diffSnapshots(b, a)}) {
+        CHECK(diff.changes >= 5);
+        CHECK(diff.text.find('\x1B') == std::string::npos && diff.text.find("\xC2\x9B") == std::string::npos);
+        CHECK(diff.text.find("\nno differences") == std::string::npos);
+        CHECK(diff.text.find("Same\\u001b[2K") != std::string::npos);
     }
 }
 
@@ -1661,6 +1738,115 @@ TEST(preview_stays_in_its_folder) {
     }
     CHECK(reported);
     CHECK_EQ(readBytes(dir / "file"), std::string("not a folder"));
+}
+
+// Packages of a few KB that stand for gigabytes, or for more steps than the stack has room for.
+TEST(small_packages_with_huge_contents) {
+    auto dir = scratch("huge-contents");
+    auto package = dir / "unit.msi";
+    // Each action doubles the property.
+    CHECK(buildChangedMsi(definition("1.0.0"), package, [](msi::LowerResult& l) {
+        for (int i = 0; i <= 60; ++i) {
+            auto action = "Double" + std::to_string(i);
+            l.db.table("CustomAction").add({{"Action", action}, {"Type", 51}, {"Source", std::string("PX")},
+                                            {"Target", std::string(i ? "[PX][PX]" : "\xC3\xA9x")}});
+            l.db.table("InstallExecuteSequence").add({{"Action", action}, {"Sequence", i + 1}});
+        }
+    }));
+    auto report = msi::inspectPackageJson(package.u8string());
+    CHECK(report.size() < 20 * 1024 * 1024);
+    CHECK(report.find("[...]") != std::string::npos);
+
+    // Folders in folders, deeper than a call for each would allow.
+    const int depth = 60000;
+    auto chain = importChangedMsi(definition("1.0.0"), package, dir / "chain", [&](msi::LowerResult& l) {
+        std::string parent = "INSTALLFOLDER";
+        for (int i = 0; i < depth; ++i) {
+            auto id = "D" + std::to_string(i);
+            l.db.table("Directory").add({{"Directory", id}, {"Directory_Parent", parent}, {"DefaultDir", std::string("d")}});
+            parent = id;
+        }
+    });
+    CHECK(chain.ok && chain.report.directories == size_t(depth) + 1);
+
+    // More text than the limit; the default one is far above what a package has.
+    msi::DumpOptions small;
+    small.maxText = 1000;
+    std::string code;
+    try {
+        msi::readSnapshot(package.u8string(), small);
+    } catch (const FatalError& e) {
+        code = e.diag.code;
+    }
+    CHECK_EQ(code, std::string("KOMPOU3003"));
+
+    // Files that are much larger than the package.
+    for (std::string layout : {"embedded", "external", "uncompressed"}) {
+        CHECK(buildChangedMsi(definition("1.0.0", R"(, "media": { "layout": ")" + layout + "\" }"), package, [&](msi::LowerResult& l) {
+            for (auto& c : l.cabinets)
+                if (layout == "external") msi::buildCabinet((dir / c.name).u8string(), c.entries, "mszip");
+        }));
+        for (bool allowed : {true, false}) {
+            Diagnostics d;
+            msi::ImportReport r;
+            msi::ImportOptions opt;
+            opt.msiPath = package.u8string();
+            opt.outPath = (dir / "files" / layout / (allowed ? "all" : "none") / "installer.ts").u8string();
+            if (!allowed) opt.maxFiles = opt.maxGrowth = 0;
+            CHECK(msi::importPackage(opt, r, d));
+            bool said = std::any_of(d.items.begin(), d.items.end(), [](auto& i) {
+                return i.code == "KOMPOU8003" && i.message.find("far larger") != std::string::npos;
+            });
+            if (layout == "uncompressed") continue;  // its files are not here
+            CHECK_EQ(r.missingFiles, size_t(allowed ? 0 : 1));
+            CHECK_EQ(said, !allowed);
+        }
+    }
+}
+
+// Links beside the package, or in the output folder, can have come in the same archive.
+TEST(msi_import_does_not_follow_links) {
+    auto dir = scratch("import-msi-links");
+    auto package = dir / "package" / "unit.msi";
+    auto out = dir / "out";
+    writeBytes(dir / "private" / "secret.txt", "my secret");
+    std::error_code ec;
+    std::filesystem::create_directories(package.parent_path());
+    std::filesystem::create_symlink(dir / "private" / "secret.txt", package.parent_path() / "link.txt", ec);
+    if (ec) return;  // Windows without the right to make links
+    std::filesystem::create_directory_symlink(dir / "private", package.parent_path() / "folder", ec);
+    auto uncompressed = definition("1.0.0", R"(, "media": { "layout": "uncompressed" })");
+    for (std::string source : {"link.txt", "folder"}) {
+        auto r = importChangedMsi(uncompressed, package, out, [&](msi::LowerResult& l) {
+            setCell(l, "Directory", "INSTALLFOLDER", "DefaultDir", source == "folder" ? "UNIT|Unit:folder" : ".");
+            setCell(l, "File", "App", "FileName", source == "folder" ? "secret.txt" : source);
+        });
+        CHECK(r.ok && r.report.missingFiles == 1);
+        for (auto& e : std::filesystem::recursive_directory_iterator(out)) CHECK(!e.is_regular_file() || e.path().filename() == "installer.ts");
+        std::filesystem::remove_all(out, ec);
+    }
+    // The output: a folder on the way, the work folder, and the definition itself (a link that leads nowhere).
+    for (std::string name : {"files", ".kompou-import", "installer.ts"}) {
+        std::filesystem::create_directories(out);
+        if (name == "installer.ts") std::filesystem::create_symlink(dir / "private" / "new.ts", out / name);
+        else std::filesystem::create_directory_symlink(dir / "private", out / name);
+        auto r = importChangedMsi(definition("1.0.0"), package, out, [](msi::LowerResult&) {});
+        CHECK(!r.ok && hasCode(r.diags, "KOMPOU8004"));
+        CHECK_EQ(size_t(std::distance(std::filesystem::directory_iterator(dir / "private"), {})), size_t(1));
+        CHECK_EQ(readBytes(dir / "private" / "secret.txt"), std::string("my secret"));
+        std::filesystem::remove_all(out, ec);
+    }
+    // The same for the files of `kompou preview`.
+    std::filesystem::create_directories(out);
+    std::filesystem::create_symlink(dir / "private" / "secret.txt", out / "FirstDlg.svg");
+    std::string code;
+    try {
+        msi::writePreviews(out.u8string(), "unit.msi", "install", {{"FirstDlg", "<svg/>"}});
+    } catch (const FatalError& e) {
+        code = e.diag.code;
+    }
+    CHECK_EQ(code, std::string("KOMPOU7004"));
+    CHECK_EQ(readBytes(dir / "private" / "secret.txt"), std::string("my secret"));
 }
 
 // Nor does it bring in files of this computer that are not in its folder: they would be among those of the definition.
