@@ -363,6 +363,11 @@ Office that is installed. Put what users may change under a key of your own
 fine. If the company is yours, open only the key of your product and give your own keys above it, but
 not the key of the company, a descriptor that is read-only for users; the warning stays.
 
+**Keys of policies.** Do not let users change a key below `Software\Policies` or
+`Software\Microsoft\Windows\CurrentVersion\Policies`, in `HKLM` or in `HKCU` (warning `KOMPOU1174`), also not
+for the policies of your own programs. Administrators set there what users must not change, and Windows
+lets users only read these keys.
+
 The value is a security descriptor string (SDDL). `D:` starts the access list; each ACE is
 `(A;flags;rights;;;who)`:
 

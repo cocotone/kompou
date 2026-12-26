@@ -51,6 +51,7 @@ Key facts for writing definitions:
   A registry key that users may write: also give each vendor key above it a `createKey` entry with
   `permissions: "D:(A;CI;KA;;;SY)(A;CI;KA;;;BA)(A;CI;KR;;;BU)"`; missing ones are created with the descriptor of the key below (warning KOMPOU1172).
   Never let users write below `Software\\Microsoft`, `...\\Intel` or `...\\Google` in HKLM (KOMPOU1173), also not in WOW6432Node: use `Software\\<your company>\\<your product>` or HKCU. Values without `permissions` are fine.
+  The same for `Software\\Policies` and `Software\\Microsoft\\Windows\\CurrentVersion\\Policies`, in HKLM and in HKCU (KOMPOU1174).
 - .ini lines: `iniFiles: [{ file: "app.ini", section, key, value: "[INSTALLFOLDER]" }]` (removed on uninstall).
 - Firewall, configuration files, scheduled tasks (declare them; do not write custom actions with netsh,
   schtasks or file edits). On a component, with rollback and removal on uninstall:

@@ -1566,6 +1566,30 @@ TEST(registry_permissions_of_the_keys_above) {
     CHECK_EQ(warnings({{"HKLM", addin, readOnly}}), std::string());
     CHECK_EQ(warnings({{"HKCU", addin, users}}), std::string());
     CHECK_EQ(warnings({{"HKMU", addin, users}}, "perUser"), std::string());
+
+    // KOMPOU1174: the keys of policies, which users may only read, in HKCU too. It comes instead of the other two warnings.
+    const std::string policy = "Software\\Policies\\Me\\App";
+    for (std::string key : {"Software\\Policies", "SOFTWARE\\policies\\Microsoft\\Windows", "Software\\Policies\\Google\\Chrome", "Software\\WOW6432Node\\Policies\\Me",
+                            "Software\\Microsoft\\Windows\\CurrentVersion\\Policies", "Software\\Microsoft\\Windows\\CurrentVersion\\Policies\\System",
+                            "Software\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Policies\\Explorer"})
+        for (auto* root : {"HKLM", "HKCU", "HKMU"})
+            for (auto* scope : {"perMachine", "perUser"}) {
+                if (scope == std::string("perUser") && root == std::string("HKLM")) continue;
+                code = "KOMPOU1174";
+                CHECK_EQ(warnings({{root, key, users}}, scope), "users may change '" + key + "', where administrators set policies\n");
+                for (auto* other : {"KOMPOU1172", "KOMPOU1173"}) {
+                    code = other;
+                    CHECK_EQ(warnings({{root, key, users}}, scope), std::string());
+                }
+            }
+    code = "KOMPOU1174";
+    // Once for a key, but for each root.
+    CHECK_EQ(warnings({{"HKLM", policy, users}, {"HKLM", "SOFTWARE\\Policies\\ME\\App", users}}), "users may change '" + policy + "', where administrators set policies\n");
+    CHECK_EQ(warnings({{"HKLM", policy, users}, {"HKCU", policy, users}}).size(), 2 * warnings({{"HKLM", policy, users}}).size());
+    for (auto* key : {"Software\\PoliciesOfMe\\App", "Software\\Me\\Policies", "Software\\Microsoft\\Windows\\CurrentVersion\\Run", "System\\Policies\\Me"})
+        CHECK_EQ(warnings({{"HKLM", key, users}}), std::string());
+    CHECK_EQ(warnings({{"HKCR", "Software\\Policies\\Me", users}}), std::string());
+    CHECK_EQ(warnings({{"HKLM", policy, readOnly}, {"HKCU", policy, ""}, {"HKLM", "Software\\Me", users}}), std::string());
 }
 
 // The value of a password field stays out of the log of the actions that use it, like that of a property listed in

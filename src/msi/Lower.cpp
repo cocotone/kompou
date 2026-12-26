@@ -66,17 +66,33 @@ bool usersMayWriteKey(const void* sd) {
 }
 
 /// Whether every Windows has the key `key` (lower case) of HKEY_LOCAL_MACHINE. Below System only the keys down to
-/// Services: the key of a service is the product's own. Without the keys of companies: see keyOfCompanyInWindows.
+/// Services: the key of a service is the product's own. Without the keys of companies and of policies: see
+/// keyOfCompanyInWindows and keyOfPolicies.
 bool keyOfWindows(const std::string& key) {
     static const std::set<std::string> keys = {
         "software", "software\\classes", "software\\classes\\*", "software\\classes\\appid", "software\\classes\\clsid",
         "software\\classes\\directory", "software\\classes\\folder", "software\\classes\\interface", "software\\classes\\typelib",
-        "software\\clients", "software\\policies", "software\\registeredapplications", "software\\wow6432node", "system",
+        "software\\clients", "software\\registeredapplications", "software\\wow6432node", "system",
         "system\\currentcontrolset", "system\\currentcontrolset\\control", "system\\currentcontrolset\\enum",
         "system\\currentcontrolset\\services", "system\\currentcontrolset\\services\\eventlog",
         "system\\currentcontrolset\\services\\eventlog\\application", "system\\currentcontrolset\\services\\eventlog\\system"};
     auto below = [&](const char* folder) { return key == folder || startsWith(key, std::string(folder) + "\\"); };
-    return keys.count(key) || below("software\\policies\\microsoft") || below("system\\currentcontrolset\\control");
+    return keys.count(key) || below("system\\currentcontrolset\\control");
+}
+
+/// The part of `key` (lower case) below Software or Software\WOW6432Node; "" for other keys.
+std::string belowSoftware(const std::string& key) {
+    for (std::string prefix : {"software\\wow6432node\\", "software\\"})
+        if (startsWith(key, prefix)) return key.substr(prefix.size());
+    return {};
+}
+
+/// Whether `key` (lower case) of HKEY_LOCAL_MACHINE or HKEY_CURRENT_USER is, or is below, one of the two keys where
+/// administrators set policies (KOMPOU1174). Windows lets users only read them, in HKEY_CURRENT_USER too, although the rest
+/// of Software there is the user's own.
+bool keyOfPolicies(const std::string& key) {
+    const auto rest = belowSoftware(key) + "\\";
+    return startsWith(rest, "policies\\") || startsWith(rest, "microsoft\\windows\\currentversion\\policies\\");
 }
 
 /// Whether `key` (lower case) of HKEY_LOCAL_MACHINE is, or is below, the key of a company that a new Windows already has
@@ -88,15 +104,11 @@ bool keyOfWindows(const std::string& key) {
 /// The other keys there are no companies, and are not looked at here:
 /// - parts of Windows: Classes, Clients, DefaultUserEnvironment, ODBC, Policies, RegisteredApplications, Setup, WOW6432Node;
 /// - OEM and Partner: words for whoever built the PC, not the name of a company.
-/// Below Policies there are companies again (Policies\Microsoft), but those keys are for administrators, not for the company.
-bool keyOfCompanyInWindows(std::string key) {
-    for (std::string prefix : {"software\\wow6432node\\", "software\\"})
-        if (startsWith(key, prefix)) {
-            key.erase(0, prefix.size());
-            static const std::set<std::string> companies = {"google", "intel", "microsoft"};
-            return companies.count(key.substr(0, key.find('\\'))) != 0;
-        }
-    return false;
+/// Below Policies there are companies again (Policies\Microsoft), but those keys are for administrators: see keyOfPolicies.
+bool keyOfCompanyInWindows(const std::string& key) {
+    static const std::set<std::string> companies = {"google", "intel", "microsoft"};
+    const auto rest = belowSoftware(key);
+    return companies.count(rest.substr(0, rest.find('\\'))) != 0;
 }
 
 // ---------------------------------------------------------------------------
@@ -1092,10 +1104,21 @@ private:
             if (lockOf.count(cellToString(r[0]))) ownDescriptor.insert(view(r) + machineKey(r));
         for (size_t i = 0; i < reg.rows.size(); ++i) {
             auto& r = reg.rows[i];
-            const auto key = machineKey(r);
-            if (key.empty() || !writableKeys.count(cellToString(r[0])) || !reported.insert(view(r) + key).second) continue;
+            if (!writableKeys.count(cellToString(r[0]))) continue;
             // `shown`: as the definition writes it, without the Software\Classes of HKCR.
             const std::string shown = cellToString(r[2]);
+            const int root = std::atoi(cellToString(r[1]).c_str());
+            // Before the keys of a user are left out: those of policies are not theirs.
+            if (root != int(ir::RegistryRoot::HKCR) && keyOfPolicies(toLowerAscii(shown))) {
+                if (reported.insert(view(r) + std::to_string(root) + "|" + toLowerAscii(shown)).second)
+                    diags.warning("KOMPOU1174", reg.rowOrigins[i] + ".permissions", "users may change '" + shown + "', where administrators set policies",
+                                  "Users could undo what an administrator has set there, or set policies themselves. Windows lets users only read\n"
+                                  "these keys, also those in HKCU. Leave out `permissions`, also for the policies of your own programs, and put what\n"
+                                  "users may change under Software\\<your company>\\<your product> (HKLM or HKCU).");
+                continue;
+            }
+            const auto key = machineKey(r);
+            if (key.empty() || !reported.insert(view(r) + key).second) continue;
             // Not the advice below: a descriptor of the package on the keys above would replace the one of a product of that
             // company, or of Windows, that is there.
             if (keyOfCompanyInWindows(key)) {
@@ -1114,7 +1137,6 @@ private:
                 if (!keyOfWindows(above) && !ownDescriptor.count(view(r) + above)) open.push_back(shown.substr(0, at - prefix));
             }
             if (open.empty()) continue;
-            const int root = std::atoi(cellToString(r[1]).c_str());
             const std::string rootName = root == int(ir::RegistryRoot::HKLM) ? "HKLM" : root == int(ir::RegistryRoot::HKCR) ? "HKCR" : "HKMU";
             std::string names, entries;
             for (auto& k : open) {
