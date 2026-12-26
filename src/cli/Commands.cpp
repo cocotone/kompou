@@ -145,9 +145,14 @@ int importMacos(const Args& a, const std::string& outPath) {
             printf("not carried over exactly (also listed at the top of the definition):\n");
             for (auto& n : rep.notes) printf("  - %s\n", printable(n).c_str());
         }
-        printf("next: build it again with SOURCE_DATE_EPOCH=%lld in the environment, the time of the original:\n"
-               "  kompou build \"%s\" --target %s -o rebuilt.%s\n",
-               static_cast<long long>(rep.time), opt.outPath.c_str(), target, target);
+        if (rep.otherTool.empty())
+            printf("next: build it again with SOURCE_DATE_EPOCH=%lld in the environment, the time of the original:\n"
+                   "  kompou build \"%s\" --target %s -o rebuilt.%s\n",
+                   static_cast<long long>(rep.time), opt.outPath.c_str(), target, target);
+        else
+            printf("next: compare a rebuild with the original, which another tool built (%s):\n"
+                   "  kompou build \"%s\" --target pkg -o rebuilt.pkg\n  kompou diff \"%s\" rebuilt.pkg\n",
+                   printable(rep.otherTool).c_str(), opt.outPath.c_str(), rep.diskImage ? "<the .pkg on the disk image>" : opt.packagePath.c_str());
     }
     return finish(d, a.has("--json-diagnostics"));
 }

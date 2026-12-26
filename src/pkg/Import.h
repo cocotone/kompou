@@ -1,7 +1,7 @@
-// `kompou import` of a macOS package (.pkg) or disk image (.dmg) that Kompou built: the definition (installer.ts) and
+// `kompou import` of a macOS package (.pkg) or disk image (.dmg): the definition (installer.ts) and
 // the files it installs, so that the package can be built again, or a product can be kept from its released packages.
 //
-// The package is read back the way pkg::lower wrote it: the choices of the Distribution become the features, the
+// One that Kompou built is read back the way pkg::lower wrote it: the choices of the Distribution become the features, the
 // component packages their files, the scripts packages macos.pkg.preinstall and postinstall, the pages in Resources/ the
 // pages of the installer, the packages of earlier features macos.pkg.previousFeatures, identifiers that are not the
 // default ones macos.pkg.packageIdentifiers, and the uninstaller next to the package (or on the disk
@@ -15,7 +15,10 @@
 // The texts of a package in several languages go into strings/<culture>.json (loc()), and the pages that differ into
 // macos/<language>/. A .pkg has the languages without a region: the cultures are the usual ones (pkg/LanguagesReader.h).
 //
-// Packages of other tools (pkgbuild, productbuild, ...) are refused (KOMPOU8005).
+// A package of another tool (pkgbuild, productbuild, ...) gives a definition that installs the same files under the same package
+// identifiers. What it says of features, versions and checks is read by pkg/OtherTools.h; its scripts are written to
+// macos/scripts/, and the definition does not run them. Where a package of Kompou would be damaged, items that a definition
+// cannot have are left out with a warning; what leads out of the output folder is refused in both.
 //
 // The package can be of anyone, whatever it says about Kompou. The whole package is read and checked before the first file is
 // written: names that lead out of the output folder, links that lead out of the package, and files that are far larger than
@@ -45,6 +48,7 @@ struct ImportReport {
     bool diskImage = false;
     size_t directories = 0, features = 0, components = 0, files = 0;
     std::string uninstaller;  // where the uninstaller was read from; "" when there was none
+    std::string otherTool;    // what built the package, when it was not Kompou: "InstallCmds-883 (26C91)"
     int64_t time = 0;         // the creation time of the package: SOURCE_DATE_EPOCH for a build with the same bytes
     std::vector<std::string> notes;  // what the definition does not carry over exactly (one line each)
 };

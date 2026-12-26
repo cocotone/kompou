@@ -162,6 +162,17 @@ add_test(NAME import.pkg-links
                  -P "${CMAKE_CURRENT_LIST_DIR}/ImportLinks.cmake")
 set_tests_properties(import.pkg-links PROPERTIES DEPENDS macos.import-symlink)
 list(APPEND _mac_tests import.pkg-links)
+# Packages that Apple's tools make, on a Mac that has them (ImportOther.cmake).
+if(CMAKE_HOST_APPLE)
+  find_program(KOMPOU_PKGBUILD pkgbuild)
+  find_program(KOMPOU_PRODUCTBUILD productbuild)
+endif()
+if(KOMPOU_PKGBUILD AND KOMPOU_PRODUCTBUILD)
+  add_test(NAME import.pkg-other-tools
+           COMMAND ${CMAKE_COMMAND} -DKOMPOU=$<TARGET_FILE:kompou> "-DPKGBUILD=${KOMPOU_PKGBUILD}" "-DPRODUCTBUILD=${KOMPOU_PRODUCTBUILD}"
+                   "-DWORK=${_mac_out}/import-other" -P "${CMAKE_CURRENT_LIST_DIR}/ImportOther.cmake")
+  list(APPEND _mac_tests import.pkg-other-tools)
+endif()
 # `kompou diff` of .pkg files, and of files that are not two packages (DiffPkg.cmake).
 add_test(NAME diff.pkg
          COMMAND ${CMAKE_COMMAND} -DKOMPOU=$<TARGET_FILE:kompou> "-DENTRY=${CMAKE_CURRENT_LIST_DIR}/audio-plugin.ts"

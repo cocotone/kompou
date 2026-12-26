@@ -3,6 +3,7 @@
 #include "core/Sha1.h"
 #include "core/Text.h"
 #include "core/Xml.h"
+#include "pkg/OtherTools.h"
 #include "pkg/Read.h"
 
 #include <algorithm>
@@ -12,6 +13,7 @@
 #include <iterator>
 #include <map>
 #include <optional>
+#include <set>
 #include <stdexcept>
 #include <string_view>
 #include <tuple>
@@ -256,7 +258,18 @@ public:
             else if (!y) line('-', "removed, " + bytes((*x)->size()));
             else texts(**x, **y);
         });
-        forBoth(a.components, b.components, [&](const std::string& name, const Component* x, const Component* y) { component(name, x, y); });
+        const auto pairs = sameIdentifiers(a.components, b.components);
+        std::set<std::string> done;  // of `b`
+        for (auto& [name, other] : pairs) done.insert(other);
+        forBoth(a.components, b.components, [&](const std::string& name, const Component* x, const Component* y) {
+            if (auto pair = x ? pairs.find(name) : pairs.end(); pair != pairs.end()) {
+                section(shownFolder(name) + " and " + shownFolder(pair->second));
+                changed("the same package in another folder");
+                component(name, x, &b.components.at(pair->second));
+            } else if (x || !done.count(name)) {
+                component(name, x, y);
+            }
+        });
         section("other files");
         forBoth(a.others, b.others, [&](const std::string& path, auto* x, auto* y) {
             if (!x || !y) line(x ? '-' : '+', path);
@@ -277,19 +290,71 @@ private:
     }
     void changed(const std::string& s) { line('~', s); }
 
+    static std::string shownFolder(const std::string& name) { return name.empty() ? "the component package" : name; }
+
+    /// An attribute of the PackageInfo, or nothing when that is no XML.
+    static std::string infoOf(const Component& c, const char* attribute) {
+        try {
+            return xml::parse(c.packageInfo).attributeOr(attribute);
+        } catch (const std::runtime_error&) {
+            return {};
+        }
+    }
+
+    /// The component packages that are in one archive only, by their folder, but have the identifier of one that is only in the
+    /// other: the folder in `a` -> that in `b`. An identifier that several of them have says nothing.
+    static std::map<std::string, std::string> sameIdentifiers(const std::map<std::string, Component>& a, const std::map<std::string, Component>& b) {
+        std::map<std::string, std::vector<std::string>> of[2];
+        forBoth(a, b, [&](const std::string& name, const Component* x, const Component* y) {
+            if (x && y) return;
+            if (const auto id = infoOf(x ? *x : *y, "identifier"); !id.empty()) of[x ? 0 : 1][id].push_back(name);
+        });
+        std::map<std::string, std::string> out;
+        for (auto& [id, names] : of[0])
+            if (auto it = of[1].find(id); it != of[1].end() && names.size() == 1 && it->second.size() == 1) out[names[0]] = it->second[0];
+        return out;
+    }
+
+    /// The items with the paths that they have on the Mac, below the install-location `root`.
+    static Items installedItems(const Items& items, const std::string& root) {
+        Items out;
+        for (auto& [key, item] : items) {
+            std::string path = key.first;
+            if (root != "/" && path == ".") path += root;
+            else if (root != "/" && startsWith(path, "./")) path = "." + root + path.substr(1);
+            out.emplace(std::pair(std::move(path), key.second), item);
+        }
+        return out;
+    }
+
     void component(const std::string& name, const Component* a, const Component* b) {
         const std::string prefix = name.empty() ? "" : name + "/";
         if (!a || !b) {
-            section(name.empty() ? "the component package" : name);
+            section(shownFolder(name));
             const Component& c = a ? *a : *b;
             line(a ? '-' : '+', std::string(a ? "removed" : "added") + ", " + count(c.payload ? c.payload->size() : 0, "item") + " in its Payload");
             return;
         }
         section(prefix + "PackageInfo");
         xmlTexts(a->packageInfo, b->packageInfo);
+        // The same files can be there with another install-location: "./a" of a package for /Library is "./Library/a" of one for /.
+        std::string where;
+        std::optional<Items> installed[2];
+        if (const auto x = infoOf(*a, "install-location"), y = infoOf(*b, "install-location"); a->payload && b->payload && x != y) {
+            try {
+                const auto rootA = installRoot(x), rootB = installRoot(y);
+                if (rootA != rootB && a->payload->size() * rootA.size() + b->payload->size() * rootB.size() <= kMaxTexts) {
+                    installed[0] = installedItems(*a->payload, rootA);
+                    installed[1] = installedItems(*b->payload, rootB);
+                    where = ", by the paths on the Mac";
+                }
+            } catch (const std::runtime_error&) {  // a bad one: as they are in the archive
+            }
+        }
         section(prefix + "Bom");
         if (a->bom != b->bom) line(a->bom ? '-' : '+', a->bom ? "removed" : "added");
-        for (auto& [title, x, y] : {std::tuple("Payload", &a->payload, &b->payload), std::tuple("Scripts", &a->scripts, &b->scripts)}) {
+        for (auto& [title, x, y] : {std::tuple("Payload" + where, where.empty() ? &a->payload : &installed[0], where.empty() ? &b->payload : &installed[1]),
+                                    std::tuple(std::string("Scripts"), &a->scripts, &b->scripts)}) {
             section(prefix + title);
             static const Items none;
             if (x->has_value() != y->has_value()) line(*x ? '-' : '+', *x ? "removed" : "added");

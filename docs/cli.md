@@ -363,6 +363,10 @@ part that differs:
   also line by line;
 - the other files of the archive, by their bytes.
 
+Component packages are compared by the names of their folders. Two whose names differ are still compared with each other when
+they have the same identifier. When their install-locations differ, the paths are those on the Mac: `./a` of a package for
+`/Library` is `./Library/a`.
+
 ```console
 > kompou diff "1.0/Unit Synth.pkg" "1.1/Unit Synth.pkg"
 Distribution
@@ -461,8 +465,8 @@ kompou inspect: wrote app-report.json
 
 Turns a package into a definition: `installer.ts`, plus the files the package installs and the
 contents of its Binary and Icon tables in folders next to it. It works on any `.msi`, so a product
-built with another tool can move to Kompou ([migration.md](migration.md)). A `.pkg` or `.dmg` that Kompou
-built comes back too: see [A .pkg or a .dmg](#a-pkg-or-a-dmg) below.
+built with another tool can move to Kompou ([migration.md](migration.md)). It reads a `.pkg` or `.dmg`
+too: see [A .pkg or a .dmg](#a-pkg-or-a-dmg) below.
 
 | Option | Meaning |
 | ------ | ------- |
@@ -524,6 +528,10 @@ folder leads elsewhere, or, on Windows, when the name is a path (`\`, `:`) or a 
 definition that builds them again with the same bytes. The kind of the file is found from its content, not from its
 name. What comes back and what does not is in [macos.md](macos.md#importing-a-pkg-or-a-dmg).
 
+A `.pkg` that another tool built (`pkgbuild`, `productbuild`, Packages and others) becomes a definition that installs the same files
+under the same package identifiers, not one with the same bytes ([macos.md](macos.md#importing-a-pkg-of-another-tool)). The import then ends with the
+`kompou diff` that compares a rebuild with the original.
+
 | Option | Meaning |
 | ------ | ------- |
 | `--uninstaller <file>` | the uninstaller of the `.pkg`; default: `Uninstall <name>.pkg` next to it. A `.dmg` carries its own |
@@ -547,12 +555,15 @@ output folder (`A` and `a` on most Macs).
 
 | Code | Severity | Problem |
 | ---- | -------- | ------- |
-| `KOMPOU8005` | error | the `.pkg` was not built by Kompou |
+| `KOMPOU8005` | error | the `.pkg` installs no files that a definition can have: it has only scripts, or names packages that are not in it |
 | `KOMPOU8006` | error | the `.dmg` holds no installer package (an application to drag into a folder, for one) |
 | `KOMPOU8007` | warning | the uninstaller was not found next to the `.pkg`, cannot be read or is that of another product: the definition gets the one Kompou writes by default |
 | `KOMPOU8008` | error | the `.pkg` is an uninstaller: import the installer package next to it |
 | `KOMPOU8009` | warning | a symbolic link cannot be made in the output folder (Windows without the right to make links) |
 | `KOMPOU8010` | error | the disk image cannot be read: APFS, compressed with something other than zlib (`hdiutil convert -format UDZO`), encrypted or damaged |
+| `KOMPOU8011` | warning | the scripts of a `.pkg` of another tool are in `macos/scripts/`, but the definition does not run them |
+| `KOMPOU8012` | warning | items of a `.pkg` of another tool are left out: special files, files at the root of the disk, links to something that is not in the same package |
+| `KOMPOU8013` | warning | the Distribution of a `.pkg` of another tool names packages that are not in the file |
 
 A kompou built without the macOS targets refuses a `.pkg` and a `.dmg` (`KOMPOU0005`), also in `kompou diff`.
 

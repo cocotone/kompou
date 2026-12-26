@@ -598,12 +598,15 @@ See also [cli.md](cli.md#import).
 | `KOMPOU8002` | error | the definition exists (use `--force`) |
 | `KOMPOU8003` | warning | files could not be extracted, the package names files outside of its own folder or links, which are not read, or its files are far larger than the package |
 | `KOMPOU8004` | error | a file or folder of the output cannot be written, or would be outside of the output folder (through `..` in a name, a link, or a name that Windows takes as a path or a device), or two files of the package are the same file on this disk |
-| `KOMPOU8005` | error | the `.pkg` was not built by Kompou (its PackageInfo has no `generator-version="Kompou …"`) |
+| `KOMPOU8005` | error | the `.pkg` installs no files that a definition can have: it has only scripts, or names packages that are not in the file |
 | `KOMPOU8006` | error | the `.dmg` holds no installer package (an application to drag into a folder, for one) |
 | `KOMPOU8007` | warning | the uninstaller of the `.pkg` was not found, cannot be read or is that of another product: the definition gets the default one |
 | `KOMPOU8008` | error | the `.pkg` is the uninstaller of a product: import its installer package |
 | `KOMPOU8009` | warning | a symbolic link of the package cannot be made in the output folder |
 | `KOMPOU8010` | error | the disk image cannot be read: APFS, compressed other than with zlib, encrypted, or damaged |
+| `KOMPOU8011` | warning | the scripts of a `.pkg` of another tool are in `macos/scripts/`, and the definition does not run them |
+| `KOMPOU8012` | warning | items of a `.pkg` of another tool are left out: special files, files at the root of the disk, links to something that is not in the same package |
+| `KOMPOU8013` | warning | a `.pkg` of another tool names packages that are not in the file |
 
 ### Internal errors (`KOMPOU9000`–`9099`)
 

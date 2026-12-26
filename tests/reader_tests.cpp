@@ -1,5 +1,5 @@
 // Unit tests of the readers of .pkg and .dmg files (core/Inflate, core/Xml, pkg/CpioReader, pkg/XarReader, pkg/Read,
-// dmg/Read) and of `kompou import` of them (pkg/Import): what the writers make is read back, and files that are damaged or made to do harm are refused with
+// dmg/Read) and of `kompou import` of them (pkg/Import, pkg/OtherTools): what the writers make is read back, and files that are damaged or made to do harm are refused with
 // std::runtime_error, quickly and without much memory. The crafted files are made here; damaged ones come from a fixed
 // sequence of random numbers, so every run tests the same.
 //
@@ -21,6 +21,7 @@
 #include "pkg/Import.h"
 #include "pkg/Languages.h"
 #include "pkg/LanguagesReader.h"
+#include "pkg/OtherTools.h"
 #include "pkg/Read.h"
 #include "pkg/Xar.h"
 #include "pkg/XarReader.h"
@@ -904,9 +905,6 @@ void testImport() {
     // Files that are not a package of Kompou.
     CHECK_IMPORT_REFUSED("KOMPOU8001", "", write("text.pkg", "plain text"));
     CHECK_IMPORT_REFUSED("KOMPOU8001", "", write("cut.pkg", readBytes(file("plain.pkg")).substr(0, 300)));
-    pkg::writeXar({archived("Distribution", simpleDistribution()), archived("Main.pkg/PackageInfo", kompouInfo()),
-                   archived("Other.pkg/PackageInfo", "<pkg-info generator-version=\"InstallCmds-1\"/>")}, file("other.pkg"), 0);
-    CHECK_IMPORT_REFUSED("KOMPOU8005", "not built by Kompou", file("other.pkg"));
 
     // Several languages. A text that a language does not have is its key, as on the Mac.
     const std::string english = "\"Main\" = \"Main\";\n\"Unit\" = \"Unit\";\n";
@@ -988,6 +986,185 @@ void testImport() {
     write("zeros.img", std::string(64 * 1024, '\0'));
     CHECK(dmg::writeUdzo(file("zeros.img"), file("zeros.dmg"), d));
     CHECK_IMPORT_REFUSED("KOMPOU8010", "", file("zeros.dmg"));
+}
+
+// ------------------------------------------------------------------ kompou import of packages of other tools
+
+/// A component package as another tool writes it.
+struct OtherComponent {
+    std::string folder, attributes;  // of its PackageInfo
+    std::vector<Item> payload, scripts;
+    std::string inside;  // elements of its PackageInfo
+};
+
+std::string cpioOf(const std::vector<Item>& items, uint32_t owner = 0) {
+    std::string out;
+    pkg::CpioWriter cpio([&](const char* p, size_t n) { out.append(p, n); });
+    for (auto& i : items) cpio.file(i.path, i.mode, owner, 0, 0, i.data);
+    cpio.finish();
+    return out;
+}
+
+/// `distribution`: "" for a component package alone.
+std::string otherPackage(const std::string& name, const std::string& distribution, const std::vector<OtherComponent>& components,
+                         std::vector<pkg::XarFile> more = {}, const std::string& tool = "InstallCmds-1 (1A1)") {
+    std::vector<pkg::XarFile> files;
+    if (!distribution.empty()) files.push_back(archived("Distribution", "<installer-gui-script>" + distribution + "</installer-gui-script>"));
+    for (auto& c : components) {
+        const std::string folder = c.folder.empty() ? "" : c.folder + "/";
+        files.push_back(archived(folder + "PackageInfo", "<pkg-info " + c.attributes + " generator-version=\"" + tool + "\">" + c.inside + "</pkg-info>"));
+        if (!c.payload.empty()) files.push_back(archived(folder + "Payload", gzipCompress(cpioOf(c.payload))));
+        if (!c.scripts.empty()) files.push_back(archived(folder + "Scripts", gzipCompress(cpioOf(c.scripts))));
+    }
+    for (auto& f : more) files.push_back(std::move(f));
+    pkg::writeXar(files, file(name), 1700000000);
+    return file(name);
+}
+
+/// A choice with these packages.
+std::string choice(const std::string& id, const std::string& attributes, const std::vector<std::string>& packages) {
+    std::string out = "<choice id=\"" + id + "\" " + attributes + ">";
+    for (auto& p : packages) out += "<pkg-ref id=\"" + p + "\"/>";
+    return out + "</choice>";
+}
+
+void testOtherTools() {
+    constexpr uint32_t kFolder = 0040755, kRun = 0100755;
+    const std::string sh = "#!/bin/sh\n";
+    auto has = [](const Imported& r, const std::string& s) { return r.text.find(s) != std::string::npos; };
+
+    // As productbuild writes it: a choice "default" around the others, which are hidden; a name with a space.
+    const std::string refs = R"(<pkg-ref id="com.example.app" version="2.10" onConclusion="none">#My%20App.pkg</pkg-ref><pkg-ref id="com.example.app"><bundle-version/></pkg-ref>)";
+    const OtherComponent app{"My App.pkg", R"(identifier="com.example.app" version="2.10" install-location="/Applications/")",
+                             {{".", "", kFolder}, {"./My.app", "", kFolder}, {"./My.app/run", sh, kRun}, {"./My.app/data", "d"}}, {}};
+    auto r = import(otherPackage("synthesized.pkg", refs + R"(<options customize="never" hostArchitectures="x86_64,arm64"/><choices-outline><line choice="default"><line choice="com.example.app"/></line></choices-outline><choice id="default"/>)" +
+                                                        choice("com.example.app", "visible=\"false\"", {"com.example.app"}), {app}), "other");
+    CHECK(r.ok && r.codes.empty() && r.report.features == 1 && r.report.files == 2 && r.report.otherTool == "InstallCmds-1 (1A1)");
+    CHECK(has(r, "My_App: { display: \"hidden\" }") && has(r, "name: \"synthesized\"") && has(r, "version: \"2.10\""));
+    CHECK(has(r, "packageIdentifiers: { My_App: \"com.example.app\" }") && has(r, "hostArchitectures: [\"x86_64\", \"arm64\"]"));
+    CHECK(has(r, "kompou diff synthesized.pkg rebuilt.pkg") && !has(r, "SOURCE_DATE_EPOCH"));
+    CHECK(readBytes(file("other/files/My_App/Applications/My.app/run")) == sh && r.says("installed into a folder") && r.says("no title"));
+
+    // A component package alone; a tool that writes paths without "./", with "/" after folders, and folders twice.
+    r = import(otherPackage("alone.pkg", "", {{"", "identifier=\"com.example.lib_x\" version=\"3\"",
+                                               {{"Library/", "", kFolder}, {"Library", "", kFolder}, {"Library/Unit/a", "a"}, {"./Library/Unit/empty/", "", kFolder}}, {}}}), "other");
+    CHECK(r.ok && r.codes.empty() && has(r, "Main: {}") && has(r, "identifier: \"com.example.lib-x\"") && has(r, "Main: \"com.example.lib_x\""));
+    CHECK(readBytes(file("other/files/Main/Library/Unit/a")) == "a" && has(r, "directory: \"empty\""));
+    CHECK(import(otherPackage("nameless.pkg", "", {{"", "", {{"./Library/a", "a"}}, {}}}, {}, ""), "other").report.otherTool == "a tool without a name");
+
+    // The choices: a group, a choice with several packages, packages in two choices or in none, a choice without files.
+    const std::vector<OtherComponent> four{{"a.pkg", R"(identifier="com.example.a" version="1.2")", {{"./Library/a", "a"}}, {}},
+                                           {"b.pkg", R"(identifier="com.example.b" version="1.10b3")", {{"./Library/b", "b"}}, {{"./postinstall", sh, kRun}, {"./._postinstall", "x"}, {"./tool/x", "x"}}},
+                                           {"c.pkg", R"(identifier="com.example.c$" version="1.9" install-location="/usr/local")", {{"./lib/c", "c"}}, {}},
+                                           {"d.pkg", R"(identifier="com.example.d" version="1")", {}, {{"./preinstall", sh, kRun}}},
+                                           {"e.pkg", R"(identifier="com.example.e" version="1")", {{"./Library/e", "e"}}, {}}};
+    std::string all;
+    for (std::string x : {"a", "b", "c", "d", "e"}) all += "<pkg-ref id=\"" + x + "\">#" + x + ".pkg</pkg-ref>";
+    const std::string tree = all + "<title>Four</title><product id=\"com.example.four\" version=\"5\"/>" +
+        R"(<choices-outline ui="SoftwareUpdate"><line choice="b"/></choices-outline><choices-outline><line choice="group"><line choice="a"/><line choice="bc"/></line><line choice="d"/><line choice="none"/><line choice="gone"/><line choice="a"/></choices-outline>)" +
+        choice("group", "title=\"A group\"", {}) + choice("a", "title=\"A\" start_enabled=\"false\"", {"a"}) +
+        choice("bc", "title=\"Both\" start_selected=\"false\"", {"b", "c", "a"}) + choice("d", "title=\"D\" start_visible=\"false\"", {"d"}) + choice("none", "title=\"None\"", {});
+    r = import(otherPackage("four.pkg", tree, four), "other");
+    CHECK(r.ok && r.codes == "KOMPOU8011 " && r.report.features == 5);
+    CHECK(has(r, "A_group: { title: \"A group\" }") && has(r, "a: { parent: \"A_group\", title: \"A\", allowAbsent: false }"));
+    CHECK(has(r, "Both: { parent: \"A_group\", level: 2 }") && has(r, "b: { parent: \"Both\", level: 2 }") && has(r, "c: { parent: \"Both\", level: 2 }"));
+    CHECK(r.says("no choice installs: e.pkg") && r.says("of the first one only: a.pkg") && r.says("install no files: None") && r.says("without files, which leave no receipt in the definition: d.pkg"));
+    CHECK(has(r, "version: \"1.10\"") && r.says("a.pkg 1.2, b.pkg 1.10b3, c.pkg 1.9") && r.says("the product has the version 5"));
+    CHECK(has(r, "packageIdentifiers: { a: \"com.example.a\", b: \"com.example.b\" }") && r.says("c.pkg (com.example.c$)"));
+    CHECK(has(r, ": \"/usr/local\"") && readBytes(file("other/files/c/usr/local/lib/c")) == "c");
+    // The scripts are there, but not run; not the attributes of the files.
+    CHECK(readBytes(file("other/macos/scripts/b/postinstall")) == sh && readBytes(file("other/macos/scripts/b/tool/x")) == "x");
+    CHECK(readBytes(file("other/macos/scripts/d/preinstall")) == sh && !fs::exists(g_work / "other/macos/scripts/b/._postinstall") && !has(r, "postinstall:"));
+    CHECK(r.message.find("macos/scripts/b (postinstall), macos/scripts/d (preinstall)") != std::string::npos);
+    if (!kWindows) CHECK((fs::status(g_work / "other/macos/scripts/b/postinstall").permissions() & fs::perms::owner_exec) != fs::perms::none);
+    // Without choices, every package is installed. The ids do not clash with those of Kompou's packages, nor "." with "_".
+    r = import(otherPackage("nochoice.pkg", all, {{"uninstaller.pkg", "", {{"./Library/a", "a"}}, {}}, {"x.y.pkg", "", {{"./Library/b", "b"}}, {}}, {"x_y.pkg", "", {{"./Library/c", "c"}}, {}}}), "other");
+    CHECK(r.ok && has(r, "uninstaller_2: {}") && has(r, "x.y\": {}") && has(r, "x_y_2: {}"));
+
+    // What a definition cannot have is left out, with a warning, and what it says of a file goes with it.
+    const std::string u = "./Library/Unit/";
+    r = import(otherPackage("items.pkg", "", {{"", "identifier=\"com.example.items\" version=\"1\"",
+                                               {{u + "a", "a"}, {u + "ok", "a", kLink}, {u + "dir/up", "../a", kLink}, {u + "abs", "/etc/hosts", kLink}, {u + "._abs", "x"}, {u + "out", "../../../x", kLink},
+                                                {u + "lost", "none", kLink}, {u + "self", ".", kLink}, {u + "loop", "loop", kLink}, {u + "via", "abs", kLink}, {u + "only/x", "/x", kLink}, {u + "only2", "only", kLink}, {u + "null", "", 0020644}, {"./root", "r"}}, {}}}), "other");
+    CHECK(r.ok && r.codes == "KOMPOU8012 " && r.report.files == 3 && r.message.find("without 10 items") != std::string::npos && r.message.find("and 5 more") != std::string::npos);
+    for (auto* gone : {"abs", "._abs", "out", "lost", "self", "loop", "via", "null", "root", "x", "only2"}) CHECK(!has(r, std::string("/") + gone + "\""));
+    // What leads elsewhere is still refused, and so is a damaged package.
+    auto one = [&](const Item& item, const std::string& location = "/") {
+        return otherPackage("one.pkg", "", {{"", "identifier=\"com.example.one\" install-location=\"" + location + "\"", {item, {u + "z", "z"}}, {}}});
+    };
+    for (auto* path : {"../evil", "./../evil", "/evil", "./Library//evil", "./Library/./evil", "Library/../../evil", "./"}) CHECK_IMPORT_REFUSED("KOMPOU8001", "a bad path", one({path, "evil"}));
+    CHECK_IMPORT_REFUSED("KOMPOU8001", "there twice", one({u + "z", "evil"}));
+    CHECK_IMPORT_REFUSED("KOMPOU8001", "below a file", one({u + "z/evil", "evil"}));
+    CHECK_IMPORT_REFUSED("KOMPOU8001", "a bad install-location", one({u + "a", "a"}, "/Library/../.."));
+    CHECK_IMPORT_REFUSED("KOMPOU8001", "too long", one({u + "a", "a"}, "/" + std::string(1100, 'a')));
+    CHECK_IMPORT_REFUSED("KOMPOU8001", "a bad path", otherPackage("script.pkg", "", {{"", "", {{u + "a", "a"}}, {{"../evil", "evil"}}}}));
+    // The scripts count for the limit too.
+    r = import(otherPackage("zeros.pkg", "", {{"", "", {{u + "a", "a"}}, {{"./postinstall", std::string(3 << 20, '\0')}}}}), "zeros", false,
+               [](pkg::ImportOptions& o) { o.maxFiles = 2 << 20, o.maxGrowth = 1; });
+    CHECK(!r.ok && r.message.find("far more than the package") != std::string::npos && !fs::exists(g_work / "zeros"));
+
+    // Modes and owners that Kompou does not write are named, a set-user-ID bit first.
+    r = import(otherPackage("modes.pkg", "", {{"", "", {{u + "a", "a", 0100755}, {u + "b", sh, 0100755}, {u + "su", sh, 0104755}, {"./Applications", "", 0040775}}, {}}}), "other");
+    CHECK(r.ok && r.says("/Library/Unit/su 4755 0:0 -> 0755 0:0, /Library/Unit/a 0755 0:0 -> 0644 0:0") && !r.says("/Library/Unit/b "));
+
+    // Folders: for one user there are no launch daemons.
+    const std::string home = R"(<domains enable_currentUserHome="true" enable_localSystem="true"/><pkg-ref id="x">x.pkg</pkg-ref>)" + std::string("<choices-outline><line choice=\"x\"/></choices-outline>") + choice("x", "", {"x"});
+    r = import(otherPackage("home.pkg", home, {{"x.pkg", "", {{u + "a", "a"}}, {}}}), "other");
+    CHECK(r.ok && has(r, "scope: \"perUserOrMachine\""));
+    r = import(otherPackage("daemon.pkg", home, {{"x.pkg", "", {{"./Library/LaunchDaemons/a", "a"}}, {}}}), "other");
+    CHECK(r.ok && !has(r, "scope:") && r.says("only for the computer"));
+    r = import(otherPackage("folders.pkg", "", {{"", "", {{"./Users/Shared/U/a", "a"}, {"./private/etc/u/a", "a"}, {"./opt/u", "", kFolder}}, {}}}), "other");
+    CHECK(r.ok && has(r, "\"/Users/Shared\"") && has(r, "\"/private/etc\"") && has(r, "\"/opt\""));
+
+    // Rules and checks of the package.
+    r = import(otherPackage("rules.pkg", R"x(<installation-check script="ok()"/><script>function ok() { return true; }</script><volume-check><allowed-os-versions><os-version min="12.3" before="14"/></allowed-os-versions></volume-check>
+                                <options hostArchitectures="i386,arm64"/><background file="b.png" alignment="here" scaling="tofit"/><product id="com.example.my_app"/><choices-outline><line choice="x"/></choices-outline>)x" +
+                                choice("x", "selected=\"my.choice.enabled\" customLocation=\"/Applications\"", {"x"}) + "<pkg-ref id=\"x\" onConclusion=\"RequireRestart\">x.pkg<must-close><app id=\"a\"/></must-close></pkg-ref>",
+                            {{"x.pkg", "relocatable=\"true\" postinstall-action=\"logout\"", {{u + "a", "a"}}, {}}}, {archived("Resources/b.png", "b")}), "other");
+    CHECK(r.ok && has(r, "minimumSystemVersion: \"12.3\"") && has(r, "hostArchitectures: [\"arm64\"]") && has(r, "identifier: \"com.example.my-app\"") && has(r, "scaling: \"tofit\""));
+    for (auto* what : {"JavaScript", "conditions on the Mac", "hostArchitectures i386", "alignment 'here'", "(RequireRestart, logout)", "must-close", "customLocation", "rules for the bundles", "my_app has other characters"}) CHECK(r.says(what));
+    CHECK(readBytes(file("other/macos/scripts/Distribution.xml")).find("function ok()") != std::string::npos);
+
+    // Languages: old names of folders, UTF-16, comments; a page that one language does not have.
+    std::string utf16 = "\xFF\xFE";
+    for (char c : std::string("/* c */ APP = \"App\";")) utf16 += {c, '\0'};
+    const std::string shown = R"(<title>APP</title><license file="l.txt"/><readme file="r.txt"/><welcome file="none.txt"/><choices-outline><line choice="x"/></choices-outline><pkg-ref id="x">#x.pkg</pkg-ref>)" + choice("x", "title=\"APP\"", {"x"});
+    const OtherComponent x{"x.pkg", "identifier=\"com.example.x\" version=\"1\"", {{u + "a", "a"}}, {}};
+    r = import(otherPackage("languages2.pkg", shown, {x}, {archived("Resources/Japanese.lproj/Localizable.strings", "\"APP\" = \"\xE3\x82\xA2\\U30d7\";"), archived("Resources/English.lproj/Localizable.strings", utf16),
+                                                           archived("Resources/English.lproj/l.txt", "en"), archived("Resources/r.txt", "all"), archived("Resources/xx.lproj/l.txt", "?"),
+                                                           archived("Resources/en.lproj/l.txt", "again"), archived("Resources/fr.lproj/other.txt", "?")}), "other");
+    CHECK(r.ok && r.codes.empty() && has(r, "cultures: [\"en-US\", \"ja-JP\"]") && has(r, "name: loc(\"ProductName\")") && has(r, "license: \"macos/English/l.txt\"") && has(r, "readme: \"macos/r.txt\""));
+    CHECK(readBytes(file("other/strings/ja-JP.json")).find("\"ProductName\": \"\xE3\x82\xA2\xE3\x83\x97\"") != std::string::npos);
+    CHECK(r.says("the language xx") && r.says("the language en, which is en-US as English is") && !r.says("language fr") && r.says("left out: macos.pkg.welcome"));
+
+    // The strings files.
+    using Strings = std::map<std::string, std::string>;
+    CHECK((pkg::readAnyStringsFile("\xEF\xBB\xBF// c\n\"a\\\"\" = \"b\\n\\U00e9\\\\\";\nk=v ; \"alone\";/* e */") == Strings{{"a\"", "b\n\xC3\xA9\\"}, {"k", "v"}, {"alone", "alone"}}));
+    CHECK(pkg::readAnyStringsFile("").empty());
+    CHECK((pkg::readAnyStringsFile(std::string("\0a\0=\0\"\xD8\x3D\xDE\x00\0\"\0;", 14)) == Strings{{"a", "\xF0\x9F\x98\x80"}}));  // UTF-16 without a mark
+    for (auto* bad : {"\"a\"", "\"a\" = ", "\"a\" = \"b", "\"a\" = \"b\"", "/* c", "= b;", "\"\\", "\"\\U\";", "bplist00", "<?xml"}) CHECK_REFUSED("Localizable.strings is", pkg::readAnyStringsFile(bad));
+    CHECK(pkg::installRoot("") == "/" && pkg::installRoot("//Library/./Unit/") == "/Library/Unit");
+    CHECK_REFUSED("a bad install-location", pkg::installRoot("a/.."));
+
+    // Packages that are elsewhere, or have no files.
+    const std::string elsewhere = R"(<choices-outline><line choice="x"/><line choice="web"/></choices-outline><pkg-ref id="x">#x.pkg</pkg-ref><pkg-ref id="web">https://example.com/web.pkg</pkg-ref>)" + choice("web", "", {"web"});
+    r = import(otherPackage("part.pkg", elsewhere + choice("x", "", {"x"}), {x}), "other");
+    CHECK(r.ok && r.codes == "KOMPOU8013 " && r.message.find("web (https://example.com/web.pkg)") != std::string::npos);
+    CHECK_IMPORT_REFUSED("KOMPOU8005", "installs no files", otherPackage("web.pkg", elsewhere, {}));
+    CHECK_IMPORT_REFUSED("KOMPOU8005", "installs no files", otherPackage("scripts.pkg", "", {{"", "", {}, {{"./postinstall", sh}}}}));
+    CHECK_IMPORT_REFUSED("KOMPOU8005", "installs no files", otherPackage("empty.pkg", "", {{"", "", {{".", "", kFolder}}, {}}}));
+    CHECK_IMPORT_REFUSED("KOMPOU8005", "installs no files", otherPackage("device.pkg", "", {{"", "", {{u.substr(0, 2) + "null", "", 0020644}}, {}}}));
+
+    // An uninstaller is not looked for, and one that is given is not used. A disk image with such a package.
+    write("Uninstall alone.pkg", "not Kompou's");
+    CHECK(import(file("alone.pkg"), "other").codes.empty());
+    r = import(file("alone.pkg"), "other", false, [&](auto& o) { o.uninstallerPath = file("Uninstall alone.pkg"); });
+    CHECK(r.ok && r.codes == "KOMPOU8007 ");
+    r = import(diskImage("other.dmg", {{"Alone.pkg", false, 0644, file("alone.pkg"), ""}}), "other");
+    CHECK(r.ok && r.codes.empty() && r.report.diskImage && has(r, "name: \"Alone\"") && has(r, "uninstaller: false"));
+    // Names of the package do not go on as code after a comment.
+    r = import(otherPackage("comment2.pkg", "", {{"", "", {{u + "a", "a"}}, {}}}, {}, "x&#10;throw 1; //"), "other");
+    CHECK(r.ok && has(r, "(x throw 1; //)"));
 }
 
 // ------------------------------------------------------------------ kompou diff
@@ -1076,11 +1253,34 @@ other files
     CHECK_DIFF("Distribution\n  - a\n  + b\n", unitPackage("a1.pkg", {}, "a"), unitPackage("b1.pkg", {}, "b"));
     // Another component package; the kind of the archive.
     CHECK_DIFF("Distribution\n  -   <pkg-ref id=\"com.example.unit.main\">#Main.pkg</pkg-ref>\n  +   <pkg-ref id=\"com.example.unit.main\">#Other.pkg</pkg-ref>\n"
-               "Main.pkg\n  - removed, 1 item in its Payload\nOther.pkg\n  + added, 1 item in its Payload\n",
+               "Main.pkg and Other.pkg\n  ~ the same package in another folder\n",
                once, unitPackage("other.pkg", {{"./a", "one"}}, simpleDistribution({}, {}, "Other.pkg"), {}, "Other.pkg"));
     pkg::writeXar({archived("PackageInfo", kompouInfo())}, file("component.pkg"), 0);
-    CHECK_DIFF("archive\n  ~ product archive -> component package\nthe component package\n  + added, 0 items in its Payload\n"
-               "Main.pkg\n  - removed, 1 item in its Payload\n", once, file("component.pkg"));
+    CHECK_DIFF("archive\n  ~ product archive -> component package\nMain.pkg and the component package\n  ~ the same package in another folder\n"
+               "Main.pkg/Payload\n  - removed\n  - ./a  file 0644 0:0, 3 bytes\n", once, file("component.pkg"));
+    // Two packages with one identifier are not told apart; without one, a package is only itself.
+    auto withInfo = [&](const std::string& name, const std::string& info, const std::vector<std::string>& folders, const std::string& path) {
+        std::string payload;
+        pkg::CpioWriter cpio([&](const char* p, size_t n) { payload.append(p, n); });
+        cpio.file(path, 0100644, 0, 0, 0, "one");
+        cpio.finish();
+        std::vector<pkg::XarFile> files{archived("Distribution", "<a/>")};
+        for (auto& f : folders) files.push_back(archived(f + "/PackageInfo", info)), files.push_back(archived(f + "/Payload", payload));
+        pkg::writeXar(files, file(name), 0);
+        return file(name);
+    };
+    const std::string apart = "a.pkg\n  - removed, 1 item in its Payload\nb.pkg\n  + added, 1 item in its Payload\n";
+    CHECK_DIFF(apart, withInfo("a3.pkg", "<pkg-info/>", {"a.pkg"}, "./a"), withInfo("b3.pkg", "<pkg-info/>", {"b.pkg"}, "./a"));
+    CHECK_DIFF(apart + "c.pkg\n  + added, 1 item in its Payload\n", withInfo("a4.pkg", kompouInfo(), {"a.pkg"}, "./a"),
+               withInfo("b4.pkg", kompouInfo(), {"b.pkg", "c.pkg"}, "./a"));
+    // The same file below another install-location, and a location that is none.
+    auto at = [](const std::string& location) { return "<pkg-info identifier=\"x\" install-location=\"" + location + "\"/>"; };
+    const auto below = withInfo("below.pkg", at("/Library/"), {"a.pkg"}, "./a"), top = withInfo("top.pkg", at("/"), {"a.pkg"}, "./Library/a");
+    const std::string info = "a.pkg/PackageInfo\n  - <pkg-info identifier=\"x\" install-location=\"/Library/\"/>\n  + <pkg-info identifier=\"x\" install-location=\"";
+    CHECK_DIFF(info + "/\"/>\n", below, top);
+    CHECK_DIFF(info + "/\"/>\na.pkg/Payload, by the paths on the Mac\n  - ./Library/a  file 0644 0:0, 3 bytes\n  + ./b  file 0644 0:0, 3 bytes\n", below,
+               withInfo("b5.pkg", at("/"), {"a.pkg"}, "./b"));
+    CHECK_DIFF(info + "/../\"/>\n", below, withInfo("bad5.pkg", at("/../"), {"a.pkg"}, "./a"));
     CHECK_DIFF("Resources/t\n  + a\n", unitPackage("empty.pkg", {}, simpleDistribution(), {archived("Resources/t", "")}),
                unitPackage("a2.pkg", {}, simpleDistribution(), {archived("Resources/t", "a")}));
     // Texts of any length end soon: too many lines to compare, or too long to be compared as text.
@@ -1115,7 +1315,7 @@ int main(int argc, char** argv) {
     const std::pair<const char*, void (*)()> tests[] = {
         {"inflater", testInflater}, {"xml", testXml},         {"cpio", testCpio}, {"xar", testXar},         {"package", testPackage},
         {"disk image", testDiskImage}, {"udif", testUdif}, {"ds_store", testDsStore}, {"damaged files", testDamaged},
-        {"languages", testLanguages}, {"import", testImport},   {"diff", testDiff}};
+        {"languages", testLanguages}, {"import", testImport}, {"other tools", testOtherTools}, {"diff", testDiff}};
     for (auto& [name, run] : tests) {
         const int before = g_failures;
         try {

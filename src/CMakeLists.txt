@@ -68,6 +68,7 @@ set(KOMPOU_MACOS_SOURCES
     pkg/LanguagesReader.cpp
     pkg/Lower.cpp
     pkg/Names.cpp
+    pkg/OtherTools.cpp
     pkg/Read.cpp
     pkg/Uninstaller.cpp
     pkg/Xar.cpp
