@@ -94,8 +94,10 @@ function Get-Kept {
     if ($key) { @($key.Property | Where-Object { $_ -like "*.kept-*" -or $_ -like "*.copy*" }) } else { @() }
 }
 # Who has rights on the key of the records, and whether it inherits none (the key above it does).
+# Get-Acl with -Path, here and below: in Windows PowerShell 5.1, -LiteralPath finds no registry key at all ("Cannot find
+# path ... because it does not exist"), and the script would stop. PowerShell 7 takes both.
 function Get-RecordsAccess {
-    $acl = Get-Acl -LiteralPath "HKLM:\SOFTWARE\Kompou\ConfigEdits\{E1B7C5A3-46D2-4F98-9C0E-73A85D1F2B64}"
+    $acl = Get-Acl -Path "HKLM:\SOFTWARE\Kompou\ConfigEdits\{E1B7C5A3-46D2-4F98-9C0E-73A85D1F2B64}"
     $sids = $acl.GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier]) | ForEach-Object { $_.IdentityReference.Value }
     "protected=$($acl.AreAccessRulesProtected) $(($sids | Sort-Object -Unique) -join ' ')"
 }
@@ -115,7 +117,7 @@ try {
     Check ($code -eq 0) "the installation returned $code"
     $access = Get-RecordsAccess
     Check ($access -eq "protected=True S-1-5-18 S-1-5-32-544") "only SYSTEM and Administrators can open the records ($access)"
-    Check (-not (Get-Acl -LiteralPath "HKLM:\SOFTWARE\Kompou\ConfigEdits").AreAccessRulesProtected) "the key above has the usual rights"
+    Check (-not (Get-Acl -Path "HKLM:\SOFTWARE\Kompou\ConfigEdits").AreAccessRulesProtected) "the key above has the usual rights"
     Check ((Get-Content -LiteralPath "$conf\settings.json" -Raw | ConvertFrom-Json).key -eq $secret) "settings.json has the value"
     Check (([xml](Get-Content -LiteralPath "$conf\web.config" -Raw)).configuration.appSettings.add.value -eq "edited") "web.config is edited"
     $rule = Get-Rule
