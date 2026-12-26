@@ -111,7 +111,7 @@ formats document ([practices.md](practices.md#audio-plug-ins-for-macos)).
 macos: {
   pkg: { identifier, version, hostArchitectures, minimumSystemVersion, cultures,
          welcome, readme, license, conclusion, background, preinstall, postinstall, installLocations,
-         previousFeatures, uninstaller: { script } },
+         previousFeatures, packageIdentifiers, uninstaller: { script } },
   dmg: { volumeName, background, window: { width, height }, iconSize },
 }
 ```
@@ -133,6 +133,7 @@ Paths are relative to installer.ts, like every path of the definition.
 | `preinstall`, `postinstall` | scripts run before and after the files are installed. The file must be executable (mode 755) |
 | `installLocations` | replaces the path of a [macOS folder](#folders): `{ MacVST3Folder: "/Library/Audio/Plug-Ins/VST3" }`. Keys are MacFolder ids, values absolute paths |
 | `previousFeatures` | the features that only earlier releases had, and what became of them: `{ Presets: ["Sounds"], Legacy: [] }` ([Renamed and removed features](#renamed-and-removed-features)) |
+| `packageIdentifiers` | the identifiers of the packages of features, instead of `<identifier>.<feature id in lowercase>`: `{ VST3: "com.example.synth.VST3.pkg" }`, for a product whose earlier packages [another tool](#packages-of-another-tool) built |
 | `uninstaller` | the [uninstaller](#uninstalling) that the build writes next to the package, or into the disk image: written by default; `false` for none, or `{ script }`, an executable file that runs before the files are deleted |
 
 ### macos.dmg
@@ -268,7 +269,7 @@ background.
 
 | Definition | macOS package |
 | ---------- | ------------- |
-| a feature | a component package `<identifier>.<feature id in lowercase>` and a choice of the installer |
+| a feature | a component package `<identifier>.<feature id in lowercase>` (or its [`packageIdentifiers`](#packages-of-another-tool)) and a choice of the installer |
 | a component | its files, installed into its directory; a component of several features is in each of their packages |
 | `files` | the files, owned by root:wheel: mode 755 for Mach-O files and scripts that start with `#!`, 644 for the others |
 | `createFolders` | empty folders |
@@ -379,6 +380,39 @@ do not have. It is then removed before the new files are installed.
 - When the old files cannot be removed, or a job does not stop within 30 seconds, the installation goes on, and the next
   upgrade tries again. What happened is in `/var/log/install.log`, in lines with `upgrade:`.
 
+### Packages of another tool
+
+A product that you shipped as a `.pkg` of another tool (`pkgbuild`, Packages, ...) can go on as one of Kompou. macOS knows its
+packages by their identifiers. With others, the first release of Kompou is a first installation: the old receipts and the files
+that are gone stay, and the features that the user left out come back. `pkgutil --pkgs` lists the identifiers on a Mac with the product. Give them to the features that
+have the same files now:
+
+```ts
+macos: {
+  pkg: {
+    identifier: "com.example.synth",
+    previousFeatures: { Presets: ["Sounds"] },    // a package that is no feature of its own any more
+    packageIdentifiers: {
+      VST3: "com.example.synth.VST3.pkg",
+      AU: "com.example.synth.Audio_Unit.pkg",
+      Presets: "Synth Presets",                   // that package
+    },
+  },
+},
+```
+
+An upgrade then selects the features whose packages are installed, refuses to replace a newer version, and removes what is not in
+the new release. The uninstaller removes both releases. The folder that the other tool installed a package to need not be `/`.
+
+- Without an entry, a package has the default identifier. A new feature needs none.
+- Keep the entries in all later releases, as `identifier`: the receipts are under them. To give a feature that was released another
+  identifier, name its earlier package in `previousFeatures` under an id that is free: `previousFeatures: { OldVST3: ["VST3"] }` with
+  `packageIdentifiers: { OldVST3: "com.example.synth.VST3.pkg" }`.
+- An identifier has up to 200 letters, digits, spaces, `.`, `_`, `-` and `+`, and starts with a letter or digit (`KOMPOU1721`). Two
+  packages cannot have the same one, and upper and lower case are the same (`KOMPOU1710`).
+- [The choices](#the-ids-of-the-choices) keep the ids of Kompou.
+- What scripts of the old packages did, such as files that they wrote, is in no receipt: undo it in `preinstall` or `postinstall`.
+
 ### Jobs of launchd
 
 A `.plist` in `MacLaunchDaemonsFolder` or `MacLaunchAgentsFolder` is installed like any other file: macOS starts the job at
@@ -445,7 +479,8 @@ An MDM, or another tool that runs as root, installs a package with `installer -p
 
 ### The ids of the choices
 
-The choice of a feature has the id of its package, `<identifier>.<feature id in lowercase>`. This file selects the feature
+The choice of a feature has the id `<identifier>.<feature id in lowercase>`, as its package unless
+[`packageIdentifiers`](#packages-of-another-tool) gives that another one. This file selects the feature
 `Presets` of `com.example.synth`; 0 clears it:
 
 ```xml
@@ -633,6 +668,7 @@ The workflow [macos-pkg.yml](../.github/workflows/macos-pkg.yml) goes further. I
 - the key test, with pages, scripts and one file;
 - an audio plug-in in three formats, and six products for upgrades, one of them a bundle with a framework: each in two releases;
 - a package for one user;
+- a product whose earlier release another tool built, with `packageIdentifiers`;
 - two products with a file in common, for the uninstaller;
 - a package in three languages;
 - the disk images of the key test and of the plug-in.
@@ -655,6 +691,8 @@ What the workflow does with them:
   - a release over an older one, and the older one over it, which is refused unless the definition allows it. The files of the other
     release must be gone, in folders and in bundles, and a file of the user's kept. In a bundle with a framework, the links, files and
     folders must be those of the release;
+  - a product with `packageIdentifiers`, over a release that `pkgbuild` built
+    ([identifiers-check.sh](../tests/macos/ci/identifiers-check.sh));
   - the languages: the title, the names of the features and the message of an older package must be in the user's.
 - **The uninstallers, on macOS** ([uninstall-check.sh](../tests/macos/ci/uninstall-check.sh)): what goes and what stays (files of the
   user and of other products, the folders of macOS), daemons and agents, the home folder, a product for either destination, symbolic
@@ -763,6 +801,7 @@ When the bytes of two `.pkg` files differ, `kompou diff` says where ([cli.md](cl
 | `Resources/` | `welcome`, `readme`, `license`, `conclusion` and `background` (with `dark`, `alignment` and `scaling`), in `macos/`; an `.rtfd` page is a folder there |
 | the languages of a package with [several](#several-languages), `Resources/<language>.lproj/` | `macos.pkg.cultures`; the texts in `strings/<culture>.json`, for [`loc()`](localization.md#loc); the pages and pictures that differ in `macos/<language>/` |
 | the packages of earlier features | `macos.pkg.previousFeatures` |
+| identifiers of packages that are not the default ones | `macos.pkg.packageIdentifiers` |
 | the folders of the uninstaller's script | `macos.pkg.installLocations` |
 | the checks of the Distribution | `product.scope`, `hostArchitectures`, `minimumSystemVersion`, `majorUpgrade` (its message, or `allowDowngrades`) |
 | the uninstaller next to the `.pkg` (`--uninstaller` for another file) | `macos.pkg.uninstaller`: its script in `macos/uninstall`, or `false` when a `.dmg` has none; its language sets `product.language` |
@@ -832,6 +871,7 @@ deleted afterwards, as `tests/macos/local/run.sh` does. Builds and `ctest` insta
 | ---- | ----- |
 | reading the `macos` section; its types | `src/ir/FromJson.cpp`, `src/ir/Model.h`; `types/msi.d.ts` |
 | errors and warnings about the definition | `src/pkg/Check.cpp` |
+| the identifiers of the packages | `src/pkg/Identifiers.cpp` |
 | from the definition to packages, choices and payloads | `src/pkg/Lower.cpp` |
 | the Distribution and its JavaScript | `src/pkg/Distribution.cpp` |
 | the languages of a package; reading them back | `src/pkg/Languages.cpp`; `src/pkg/LanguagesReader.cpp` |

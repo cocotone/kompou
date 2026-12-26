@@ -98,7 +98,7 @@ endif()
 
 if(CHECKS STREQUAL "keys")
   expect("${_uninstaller}" "-rwxr-xr-x +[^\n]* \\./uninstall\n" "the Scripts of the uninstaller")
-  expect("${_script}" "\nids='com.example.kompou.keys.main\ncom.example.kompou.keys.extras\ncom.example.kompou.keys.docs'\n" "the script of the uninstaller")
+  expect("${_script}" "\nids='com.example.kompou.keys.main\ncom.example.kompou.keys.extras\ncom.example.Keys_Docs'\n" "the script of the uninstaller")
   expect("${_script}" "\nhook=yes\n" "the script of the uninstaller")
   foreach(_entry Distribution Resources/welcome.txt Resources/license.txt Main.pkg/Bom Main.pkg/Payload Main.pkg/PackageInfo
                  preinstall.pkg/Scripts Extras-previous.pkg/Scripts Docs-previous.pkg/Scripts postinstall.pkg/Scripts)

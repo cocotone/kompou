@@ -42,7 +42,8 @@ macos: {
 ```
 
 Kompou cannot find this out by itself: the build does not see the earlier releases, and a new id can be a new feature as well as a
-renamed one.
+renamed one. For a product whose earlier releases are packages of another tool, `packageIdentifiers`
+([macos.md](macos.md#packages-of-another-tool)) says which package each feature had.
 
 ## The steps
 

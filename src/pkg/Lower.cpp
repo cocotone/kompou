@@ -3,6 +3,7 @@
 #include "core/Text.h"
 #include "pkg/Bom.h"
 #include "pkg/Cpio.h"
+#include "pkg/Identifiers.h"
 #include "pkg/Names.h"
 #include "pkg/Uninstaller.h"
 
@@ -398,7 +399,7 @@ Product lower(const ir::Package& pkg, const Layout& layout, Diagnostics& d) {
             payload.checkLinks();
             payload.checkLostLinks();
             ComponentPackage cp;
-            cp.identifier = c.id;
+            cp.identifier = packageIdentifier(mac, f.id);
             cp.fileName = f.id + ".pkg";
             cp.payload = payload.items();
             for (auto& item : cp.payload) {
@@ -483,7 +484,7 @@ Product lower(const ir::Package& pkg, const Layout& layout, Diagnostics& d) {
     size_t number = 0;
     for (auto& previous : mac.previousFeatures) {
         ComponentPackage c;
-        c.previous = p.identifier + "." + lower(previous.id);
+        c.previous = packageIdentifier(mac, previous.id);
         c.identifier = c.previous + "-previous";
         c.fileName = previous.id + "-previous.pkg";  // no feature has a "-" in its id
         Choice choice;
@@ -495,7 +496,7 @@ Product lower(const ir::Package& pkg, const Layout& layout, Diagnostics& d) {
         choice.packages.push_back(c.identifier);
         bool clearable = false, selected = true;  // by the user; in an upgrade without any choice
         for (auto& id : previous.features) {
-            auto* now = choiceWith(p.choices, p.identifier + "." + lower(id));
+            auto* now = choiceWith(p.choices, packageIdentifier(mac, id));
             if (!now) continue;  // reported by pkg::check
             now->previous.push_back(c.previous);
             choice.selectedWithAll.push_back(now->id);

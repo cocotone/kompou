@@ -226,6 +226,7 @@ defineProduct({
       hostArchitectures: ["arm64", "x86_64"],
       installLocations: { MacVST3Folder: "/Library/Audio/Plug-Ins/VST3" },
       previousFeatures: { Presets: ["Main"], Extras: [] },
+      packageIdentifiers: { Main: "com.example.Types_Main.pkg", Presets: "Types Presets" },
       uninstaller: { script: "uninstall.sh" },
     },
     dmg: { volumeName: "Types", window: { width: 640, height: 400 } },

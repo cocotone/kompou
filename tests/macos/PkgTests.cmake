@@ -117,6 +117,8 @@ foreach(_import IN ITEMS "pkg-keys|pkg|${_mac_root}/tests/integration/keys-macos
                          "pkg-previous-1.1|pkg|${CMAKE_CURRENT_LIST_DIR}/previous.ts||1.1"
                          "pkg-features-1.1|pkg|${CMAKE_CURRENT_LIST_DIR}/features.ts||1.1"
                          "pkg-jobs-1.1|pkg|${CMAKE_CURRENT_LIST_DIR}/jobs.ts|KOMPOU8007|1.1"
+                         # Packages with the identifiers of another tool (packageIdentifiers), one of an earlier feature.
+                         "pkg-identifiers|pkg|${CMAKE_CURRENT_LIST_DIR}/identifiers.ts"
                          "pkg-uninstall|pkg|${CMAKE_CURRENT_LIST_DIR}/uninstall.ts"
                          "pkg-upgrade|pkg|${CMAKE_CURRENT_LIST_DIR}/upgrade.ts"
                          "pkg-either|pkg|${CMAKE_CURRENT_LIST_DIR}/either.ts"

@@ -75,7 +75,7 @@ kompou_root_source(msi/Inspect.cpp              LIB AS_IS)
 kompou_root_source(msi/Import.cpp               LIB AS_IS)
 kompou_root_source(pipeline/BuildPipeline.cpp   LIB AS_IS)
 # The macOS packages (--target pkg / dmg): plain C++, no Windows API. The writers can be left out (as in the root's
-# src/CMakeLists.txt); pkg/Check and pkg/Folders are built always (`kompou init`, the macOS practices).
+# src/CMakeLists.txt); pkg/Check, pkg/Folders and pkg/Identifiers are built always (`kompou init`, the macOS practices).
 kompou_root_source(pkg/Bom.cpp                  LIB MACOS)
 kompou_root_source(pkg/Build.cpp                LIB MACOS)
 kompou_root_source(pkg/Check.cpp                LIB AS_IS)
@@ -84,6 +84,7 @@ kompou_root_source(pkg/Cpio.cpp                 LIB MACOS)
 kompou_root_source(pkg/CpioReader.cpp           LIB MACOS)
 kompou_root_source(pkg/Distribution.cpp         LIB MACOS)
 kompou_root_source(pkg/Folders.cpp              LIB AS_IS)
+kompou_root_source(pkg/Identifiers.cpp          LIB AS_IS)
 kompou_root_source(pkg/Import.cpp               LIB MACOS)
 kompou_root_source(pkg/Languages.cpp            LIB MACOS)
 kompou_root_source(pkg/LanguagesReader.cpp      LIB MACOS)

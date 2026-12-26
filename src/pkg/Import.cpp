@@ -12,6 +12,7 @@
 #include "dmg/Read.h"
 #include "ir/Model.h"
 #include "pkg/Folders.h"
+#include "pkg/Identifiers.h"
 #include "pkg/Languages.h"
 #include "pkg/LanguagesReader.h"
 #include "pkg/Read.h"
@@ -456,6 +457,13 @@ private:
         lines(*outline, outlineTop);
     }
 
+    /// Notes the package of a feature when its identifier is not the one that it has by default.
+    void identifierOf(const std::string& feature, const std::string& package) {
+        ir::MacPkg defaults;
+        defaults.identifier = identifier;
+        if (package != packageIdentifier(defaults, feature)) packageIdentifiers.set(feature, Js::text(package));
+    }
+
     /// The folder in the archive of the first package of `c`, which no other choice may install; "" when it has none.
     std::string packageOf(const ChoiceNode& c) {
         if (c.packages.empty()) return {};
@@ -492,6 +500,7 @@ private:
             else if (!c.selected) f.level = c.enabled ? 2 : 0;
             if (auto* p = f.folder.empty() ? nullptr : folderNamed(main, f.folder); p && p->scripts)
                 note("left out: the scripts of the package " + f.folder);
+            if (!f.folder.empty()) identifierOf(f.id, files->packages[0]);
             featureByChoice[c.id] = f.id;
             featureList.push_back(f);
             for (auto* child : children) feature(*child, featureByChoice[c.id]);
@@ -924,9 +933,12 @@ private:
                     if (endsWith(id, "$files")) id.resize(id.size() - 6);
                     if (auto it = featureByChoice.find(id); it != featureByChoice.end()) became.push(Js::text(it->second));
                 }
-            prev.set(file.substr(0, file.size() - ending.size()), became);
+            const auto id = file.substr(0, file.size() - ending.size());
+            prev.set(id, became);
+            if (const std::string& package = c->packages[0]; endsWith(package, "-previous")) identifierOf(id, package.substr(0, package.size() - 9));
         }
         if (!prev.empty()) pkg.set("previousFeatures", prev);
+        if (!packageIdentifiers.empty()) pkg.set("packageIdentifiers", packageIdentifiers);
         if (hasUninstallHook) {
             pkg.set("uninstaller", objectOf({{"script", Js::text("macos/uninstall")}}));
         } else if (!hasUninstaller && receipts) {
@@ -1174,6 +1186,7 @@ private:
     std::map<std::string, std::string> folderPath;  // MacFolder id -> path, with installLocations
     std::vector<std::string> moved;                 // the paths of folders that installLocations moved
     std::vector<std::pair<std::string, std::string>> installLocations;
+    Js packageIdentifiers = Js::object();  // feature id -> the identifier of its package, where it is not the default
     bool ownApplications = false;
     std::map<std::string, std::vector<PayloadEntry>> payload;  // feature -> its Payload
     std::map<std::string, std::string> dirIds;                 // path -> directory id

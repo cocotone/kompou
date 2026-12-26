@@ -507,6 +507,8 @@ struct MacPkg {
     /// macOS folder id -> absolute path, replacing the folder's standard location.
     std::vector<std::pair<std::string, std::string>> installLocations;
     std::vector<MacPreviousFeature> previousFeatures;
+    /// Feature id, also one of previousFeatures -> the identifier of its package, instead of "<identifier>.<id in lowercase>".
+    std::vector<std::pair<std::string, std::string>> packageIdentifiers;
     MacUninstaller uninstaller;
     std::string where = "macos.pkg";
 };

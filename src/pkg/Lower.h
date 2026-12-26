@@ -1,8 +1,8 @@
 // From a checked definition (pkg::check) to what a product archive (.pkg) contains: the component
 // packages with their files, the choices of the installer and its pages.
 //
-//   - Each feature with components is a component package "<identifier>.<feature id in lowercase>"
-//     and a choice; features nest as their choices do. A component in several features is in each
+//   - Each feature with components is a component package "<identifier>.<feature id in lowercase>" (or what
+//     macos.pkg.packageIdentifiers says, pkg/Identifiers.h) and a choice with that id; features nest as their choices do. A component in several features is in each
 //     of their packages. macOS selects a choice with choices below it only as those are, so a feature with a
 //     package and features below it has its package in a hidden choice of its own, "<identifier>.<feature>$files".
 //   - The packages install to "/" (install-location) and their Payload holds the full paths:

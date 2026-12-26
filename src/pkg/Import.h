@@ -3,8 +3,9 @@
 //
 // The package is read back the way pkg::lower wrote it: the choices of the Distribution become the features, the
 // component packages their files, the scripts packages macos.pkg.preinstall and postinstall, the pages in Resources/ the
-// pages of the installer, the packages of earlier features macos.pkg.previousFeatures, and the uninstaller next to the
-// package (or on the disk image) macos.pkg.uninstaller. A disk image gives macos.dmg as well.
+// pages of the installer, the packages of earlier features macos.pkg.previousFeatures, identifiers that are not the
+// default ones macos.pkg.packageIdentifiers, and the uninstaller next to the package (or on the disk
+// image) macos.pkg.uninstaller. A disk image gives macos.dmg as well.
 //
 // What a package does not hold is made up and listed in the notes: product.manufacturer and product.upgradeCode, and
 // the components, one per folder of a feature (a .pkg has no components; they do not change it). Built again with the
