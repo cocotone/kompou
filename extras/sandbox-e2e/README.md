@@ -101,7 +101,9 @@ which components it installed. After an installation, a repair or a change:
 - the files and registry values of components that are not installed are absent.
 
 After an uninstallation, all of that is gone except what the package keeps on purpose (permanent
-components, values not removed on uninstall), which must still be there.
+components, values not removed on uninstall), which must still be there. A key of a `createKey` entry
+goes with the package's last value in it or below it; it stays when the package has no value there,
+or when it still holds something else.
 
 When a step is expected to fail (`expectExitCode` 1603, for example a custom action that fails), the
 rollback must leave nothing of the package. An earlier version stays installed when the package

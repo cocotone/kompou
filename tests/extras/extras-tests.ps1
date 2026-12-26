@@ -167,7 +167,45 @@ foreach ($target in "HKLM:\SOFTWARE\Microsoft", "Registry::HKEY_LOCAL_MACHINE\SO
     Check ($m -like "permissions of $target (*D:*) do not match *") "wrong permissions of $target are reported"
 }
 
-# 8. The automatic expectation of a package that is not installed: everything it installs is absent.
+# 8. The keys of createKey after an uninstallation, with keys that are there on every PC (not empty) or on none.
+function Get-RemovedKeys([object[]] $registry, [string[]] $permanent = @(), [string] $state = "removed", [string[]] $existing = @()) {
+    $rows = @($registry | ForEach-Object {
+        $component, $action, $key = $_ -split " ", 3
+        [pscustomobject]@{ component = $component; action = $action; key = $key; actualKey = "HKLM\$key"; name = "V" }
+    })
+    $ids = @($rows | ForEach-Object { $_.component } | Sort-Object -Unique)
+    $made = [pscustomobject]@{
+        components = @($ids | ForEach-Object { [pscustomobject]@{ id = $_; permanent = $permanent -contains $_ } })
+        directories = @(); registry = $rows
+        uninstall = [pscustomobject]@{ leftovers = @($rows | Where-Object { $_.action -eq "createKey" } |
+            ForEach-Object { [pscustomobject]@{ kind = "registry"; component = $_.component; text = "Key $($_.key) is created" } }) }
+    }
+    foreach ($list in "files", "duplicateFiles", "fonts", "shortcuts", "createFolders", "environment", "services", "comClasses",
+        "fileAssociations", "typeLibraries", "iniFiles") { $made | Add-Member -NotePropertyName $list -NotePropertyValue @() }
+    $e = Get-E2EAutoExpectation $made $state $existing
+    $list = { param($items) (@($items | Where-Object { $_.kind -eq "registryKey" } | ForEach-Object { $_.target } | Sort-Object -Unique) -join ", ") }
+    "gone: $(& $list $e.absent); kept: $(& $list $e.kept)"
+}
+$no = "Software\kompou-extras-tests\App"
+$gone = "gone: HKLM\Software\kompou-extras-tests, HKLM\$no"
+$r = Get-RemovedKeys "A createKey $no", "A write $no"
+Check ($r -eq "$gone; kept: ") "a created key with a value goes with it ($r)"
+$r = Get-RemovedKeys "A createKey $no", "B write $no\Sub"
+Check ($r -eq "$gone, HKLM\$no\Sub; kept: ") "a created key goes with the value of a key below it ($r)"
+$r = Get-RemovedKeys "A createKey $no"
+Check ($r -eq "gone: ; kept: HKLM\$no") "a created key without a value stays ($r)"
+$r = Get-RemovedKeys "A createKey $no", "A write $($no)2"
+Check ($r -like "*; kept: HKLM\$no") "the value of another key does not count ($r)"
+$r = Get-RemovedKeys @("A createKey $no", "A write $no") "A"
+Check ($r -eq "gone: ; kept: HKLM\$no") "a created key of a permanent component stays ($r)"
+$r = Get-RemovedKeys "A createKey Software\Microsoft", "A write Software\Microsoft"
+Check ($r -eq "gone: ; kept: HKLM\Software\Microsoft") "a created key that holds something else stays ($r)"
+$r = Get-RemovedKeys @("A createKey $no", "B createKey $($no)2") "B" "rolledBack"
+Check ($r -eq "$gone, HKLM\$($no)2; kept: ") "a rollback leaves no created key, also of a permanent component ($r)"
+$r = Get-RemovedKeys @("A createKey $no") @() "rolledBack" @("k|HKLM\$no", "k|HKLM\Software\kompou-extras-tests")
+Check ($r -eq "gone: ; kept: ") "a rollback may leave a key that was there before ($r)"
+
+# 9. The automatic expectation of a package that is not installed: everything it installs is absent.
 if ($Kompou -and $Msi) {
     $out = Join-Path ([IO.Path]::GetTempPath()) "kompou-extras-inspect.json"
     $inspect = Get-E2EInspect $Kompou $Msi @() $out
