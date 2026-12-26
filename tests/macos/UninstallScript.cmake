@@ -61,12 +61,13 @@ case $1 in
 esac
 ]=])
 # With ROOT=yes the scripts take the user for root, who deletes with more care where a user could lead the way elsewhere.
-# RACE is a command that runs between the look at a folder and the step into it, as a user could time it.
+# RACE is a command that runs between the look at a folder and the step into it, as a user could time it. The programs of the
+# system are in other folders on each (stat of Alpine Linux is /bin/stat).
 file(WRITE "${WORK}/bin/id" [=[#!/bin/sh
-if [ "$1" = -u ] && [ -n "$ROOT" ]; then echo 0; else exec /usr/bin/id "$@"; fi
+if [ "$1" = -u ] && [ -n "$ROOT" ]; then echo 0; else PATH=$SYSTEM_PATH exec id "$@"; fi
 ]=])
 file(WRITE "${WORK}/bin/stat" [=[#!/bin/sh
-/usr/bin/stat "$@" || exit
+PATH=$SYSTEM_PATH stat "$@" || exit
 for last; do :; done
 if [ -n "$RACE" ] && [ "$last" = . ] && [ "$1" != -c -o "$2" != %i ]; then eval "$RACE"; fi
 ]=])
@@ -109,6 +110,7 @@ endfunction()
 # <script> <exit code> <regex of the output>
 function(run script code regex)
   execute_process(COMMAND "${CMAKE_COMMAND}" -E env "DISK=${disk}" "RECEIPTS=${receipts}" "JOBS=${WORK}/${case}/jobs" "ROOT=${root}" "RACE=${race}"
+                          "SYSTEM_PATH=/usr/bin:/bin:/usr/sbin:/sbin"
                           sh "${WORK}/${script}.sh" "${WORK}/r.pkg" "${disk}" "${disk}"
                   RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _out)
   if(NOT _rc EQUAL code OR NOT _out MATCHES "${regex}")
