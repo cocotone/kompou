@@ -1,5 +1,6 @@
 #include "msi/Writer.h"
 
+#include "core/Paths.h"
 #include "msi/MsiHandle.h"
 
 #include <wtypes.h>
@@ -133,14 +134,12 @@ void writeDatabase(const Database& db, const std::string& path, Diagnostics& dia
     // Database code page: imported through the special _ForceCodepage table
     // (Windows Installer reference: "_ForceCodepage").
     {
-        auto tmp = fs::temp_directory_path() / ("kompou-cp-" + std::to_string(GetCurrentProcessId()));
-        fs::create_directories(tmp);
+        PrivateFolder tmp("cp");
         {
-            std::ofstream f(tmp / "_ForceCodepage.idt", std::ios::binary);
+            std::ofstream f(tmp.path / "_ForceCodepage.idt", std::ios::binary);
             f << "\r\n\r\n" << db.codepage << "\t_ForceCodepage\r\n";
         }
-        UINT rc = MsiDatabaseImportW(hdb.get(), tmp.wstring().c_str(), L"_ForceCodepage.idt");
-        fs::remove_all(tmp, ec);
+        UINT rc = MsiDatabaseImportW(hdb.get(), tmp.path.wstring().c_str(), L"_ForceCodepage.idt");
         check(rc, "setting database code page " + std::to_string(db.codepage));
     }
 

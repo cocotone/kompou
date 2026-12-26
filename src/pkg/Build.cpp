@@ -1,6 +1,7 @@
 #include "pkg/Build.h"
 
 #include "core/Compress.h"
+#include "core/Paths.h"
 #include "pkg/Bom.h"
 #include "pkg/Cpio.h"
 #include "pkg/Distribution.h"
@@ -14,7 +15,6 @@
 #include <filesystem>
 #include <fstream>
 #include <iterator>
-#include <random>
 #include <stdexcept>
 
 namespace fs = std::filesystem;
@@ -121,16 +121,6 @@ void addResource(std::vector<XarFile>& files, const Resource& r) {
     for (auto& name : names) files.push_back(inMemory(path + "/" + name, readAll((source / fs::u8path(name)).u8string())));
 }
 
-fs::path makeWorkFolder() {
-    std::random_device rd;
-    for (int attempt = 0; attempt < 16; ++attempt) {
-        auto dir = fs::temp_directory_path() / ("kompou-pkg-" + std::to_string(rd()));
-        std::error_code ec;
-        if (fs::create_directory(dir, ec)) return dir;
-    }
-    throw std::runtime_error("cannot make a work folder in " + fs::temp_directory_path().u8string());
-}
-
 } // namespace
 
 std::optional<int64_t> packageTime() {
@@ -150,7 +140,7 @@ bool build(const Product& p, const std::string& outPath, int64_t time, Diagnosti
     std::string partial = outPath + ".partial";
     std::error_code ec;
     try {
-        work = makeWorkFolder();
+        work = makePrivateFolder("pkg");
         uint32_t mtime = uint32_t(std::clamp<int64_t>(time, 0, 0xFFFFFFFFll));
         std::vector<XarFile> files;
         files.push_back(inMemory("Distribution", distribution(p)));

@@ -1,5 +1,6 @@
 #include "sign/Signer.h"
 
+#include "core/Paths.h"
 #include "core/Text.h"
 
 #include <algorithm>
@@ -49,8 +50,9 @@ public:
 
 protected:
     std::string show(const Invocation& inv) const {
-        std::string line = quoteForDisplay(inv.exe);
-        for (auto& a : inv.args) line += " " + quoteForDisplay(a);
+        // Masked before the quotes: a secret with a \" in it is written in another way between them.
+        std::string line = quoteForDisplay(secrets_.mask(inv.exe));
+        for (auto& a : inv.args) line += " " + quoteForDisplay(secrets_.mask(a));
         return secrets_.mask(line);
     }
 
@@ -295,7 +297,8 @@ public:
             if (k.machineStore) store_.push_back("/sm");
         } else if (k.type == "artifactSigning") {
             // The dlib reads the account from a metadata file and signs in with the environment's Azure identity.
-            auto metadata = fs::u8path(o_.workDir.empty() ? fs::temp_directory_path().u8string() : o_.workDir) / "artifact-signing.json";
+            if (o_.workDir.empty()) ownFolder_ = std::make_unique<PrivateFolder>("signtool");
+            auto metadata = (ownFolder_ ? ownFolder_->path : fs::u8path(o_.workDir)) / "artifact-signing.json";
             std::string endpoint = k.endpoint.find("://") == std::string::npos ? "https://" + k.endpoint : k.endpoint;
             std::ofstream f(metadata, std::ios::binary);
             f << "{\n  \"Endpoint\": " << jsonQuote(endpoint) << ",\n  \"CodeSigningAccountName\": " << jsonQuote(k.account)
@@ -353,6 +356,7 @@ public:
 private:
     std::string exe_;
     std::vector<std::string> store_;
+    std::unique_ptr<PrivateFolder> ownFolder_;
 };
 
 // -------------------------------------------------------------------------------------------- command
@@ -414,18 +418,28 @@ public:
                                    const SignContext& ctx, const std::string& url) const {
         bool perFile = false;
         for (auto& a : tmpl) perFile = perFile || a.find("{file}") != std::string::npos;
-        auto substitute = [&](std::string a, const std::string& file) {
-            a = replaceAll(a, "{file}", file);
-            a = replaceAll(a, "{description}", ctx.description);
-            a = replaceAll(a, "{url}", ctx.url);
-            a = replaceAll(a, "{kind}", kindName(ctx.kind));
-            a = replaceAll(a, "{timestampUrl}", url);
-            for (size_t p = a.find("{env:"); p != std::string::npos; p = a.find("{env:")) {
-                size_t e = a.find('}', p);
-                if (e == std::string::npos) break;
-                a.replace(p, e - p + 1, getEnvironment(a.substr(p + 5, e - p - 5)).value_or(""));
+        // In one pass: the names of files and the description come from the package or the staging folder, and an {env:NAME}
+        // in them is text, not a variable of the job that signs.
+        auto substitute = [&](const std::string& a, const std::string& file) {
+            std::string r;
+            for (size_t p = 0; p < a.size();) {
+                size_t open = a.find('{', p), close = open == std::string::npos ? open : a.find('}', open);
+                if (close == std::string::npos) return r + a.substr(p);
+                r.append(a, p, open - p);
+                std::string name = a.substr(open + 1, close - open - 1);
+                p = close + 1;
+                if (name == "file") r += file;
+                else if (name == "description") r += ctx.description;
+                else if (name == "url") r += ctx.url;
+                else if (name == "kind") r += kindName(ctx.kind);
+                else if (name == "timestampUrl") r += url;
+                else if (startsWith(name, "env:")) r += getEnvironment(name.substr(4)).value_or("");
+                else {
+                    r += '{';
+                    p = open + 1;
+                }
             }
-            return a;
+            return r;
         };
         std::vector<Invocation> out;
         auto one = [&](const std::string& file) {
@@ -456,9 +470,12 @@ public:
     SecretFile(const std::string& workDir, const std::string& name, const std::string& value) {
         std::error_code ec;
         static unsigned counter = 0;
-        auto base = fs::u8path(workDir.empty() ? fs::temp_directory_path(ec).u8string() : workDir);
-        dir_ = base / ("kompou-secret-" + std::to_string(++counter) + "-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
-        fs::create_directories(dir_, ec);
+        if (workDir.empty()) {
+            dir_ = makePrivateFolder("secret");
+        } else {
+            dir_ = fs::u8path(workDir) / ("kompou-secret-" + std::to_string(++counter) + "-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+            fs::create_directories(dir_, ec);
+        }
         fs::permissions(dir_, fs::perms::owner_all, fs::perm_options::replace, ec);
         path_ = dir_ / name;
         {

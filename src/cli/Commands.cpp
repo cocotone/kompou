@@ -149,13 +149,7 @@ int cmdPreview(const Args& a) {
     fs::path dir = outDir.empty() ? pkg.parent_path() / (pkg.stem().u8string() + "-preview") : fs::u8path(outDir);
     try {
         auto previews = msi::renderDialogPreviews(package, opt);
-        fs::create_directories(dir);
-        for (auto& p : previews) {
-            std::ofstream f(dir / fs::u8path(p.name + ".svg"), std::ios::binary);
-            f << p.svg;
-        }
-        std::ofstream html(dir / "index.html", std::ios::binary);
-        html << msi::previewIndexHtml(pkg.filename().u8string(), state, previews);
+        msi::writePreviews(dir.u8string(), pkg.filename().u8string(), state, previews);
         fprintf(stderr, "kompou preview: %zu dialog(s) -> %s\n", previews.size(), (dir / "index.html").u8string().c_str());
     } catch (const FatalError& e) {
         Diagnostics d;

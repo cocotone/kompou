@@ -7,8 +7,6 @@
 #include <sddl.h>
 
 #include <cstdio>
-#include <fstream>
-#include <sstream>
 #include <vector>
 
 namespace kompou::cahost {
@@ -318,25 +316,6 @@ bool arrayIndex(const std::string& t, size_t& out) {
     return true;
 }
 
-bool readFile(const std::wstring& file, std::string& out) {
-    std::ifstream f(file, std::ios::binary);
-    if (!f) return false;
-    std::ostringstream ss;
-    ss << f.rdbuf();
-    out = ss.str();
-    return true;
-}
-
-bool writeFile(const std::wstring& file, const std::string& text, std::string& error) {
-    std::ofstream f(file, std::ios::binary | std::ios::trunc);
-    if (!f) {
-        error = "cannot write the file (error " + std::to_string(GetLastError()) + ")";
-        return false;
-    }
-    f << text;
-    return bool(f);
-}
-
 struct JsonFile {
     Json root;
     bool bom = false;
@@ -344,12 +323,9 @@ struct JsonFile {
     bool finalNewline = true;
 };
 
-bool loadJson(const std::wstring& file, JsonFile& jf, std::string& error) {
+bool loadJson(const ConfigFile& file, JsonFile& jf, std::string& error) {
     std::string text;
-    if (!readFile(file, text)) {
-        error = "the file does not exist or cannot be read";
-        return false;
-    }
+    if (!file.read(text, error)) return false;
     if (text.compare(0, 3, "\xEF\xBB\xBF") == 0) {
         jf.bom = true;
         text.erase(0, 3);
@@ -374,11 +350,11 @@ bool loadJson(const std::wstring& file, JsonFile& jf, std::string& error) {
     return parseJson(body, jf.root, error);
 }
 
-bool saveJson(const std::wstring& file, const JsonFile& jf, std::string& error) {
+bool saveJson(ConfigFile& file, const JsonFile& jf, std::string& error) {
     std::string o = jf.bom ? "\xEF\xBB\xBF" : "";
     write(o, jf.root, jf.style, 0);
     if (jf.finalNewline) o += jf.style.newline;
-    return writeFile(file, o, error);
+    return file.write(o, error);
 }
 
 bool jsonValue(const ConfigEdit& e, Json& out, std::string& error) {
@@ -388,7 +364,7 @@ bool jsonValue(const ConfigEdit& e, Json& out, std::string& error) {
         out.text = e.value;
     } else if (e.type == "number") {
         if (!parseJson(e.value, out, error) || out.kind != Json::Number) {
-            error = "'" + e.value + "' is not a number";
+            error = "the value is not a number";  // not the value itself: it may be a secret, and this goes to the log
             return false;
         }
     } else if (e.type == "boolean") {
@@ -396,7 +372,7 @@ bool jsonValue(const ConfigEdit& e, Json& out, std::string& error) {
         if (e.value == "true" || e.value == "1") out.text = "true";
         else if (e.value == "false" || e.value == "0" || e.value.empty()) out.text = "false";
         else {
-            error = "'" + e.value + "' is not true or false";
+            error = "the value is not true or false";
             return false;
         }
     } else if (!parseJson(e.value, out, error)) {
@@ -442,7 +418,7 @@ Json* jsonParent(Json& root, const std::vector<std::string>& tokens, bool create
     return cur;
 }
 
-bool applyJson(const std::wstring& file, const ConfigEdit& e, ConfigOriginal* orig, std::string& error) {
+bool applyJson(ConfigFile& file, const ConfigEdit& e, ConfigOriginal* orig, std::string& error) {
     JsonFile jf;
     if (!loadJson(file, jf, error)) return false;
     std::vector<std::string> tokens;
@@ -516,9 +492,9 @@ bool applyJson(const std::wstring& file, const ConfigEdit& e, ConfigOriginal* or
     return saveJson(file, jf, error);
 }
 
-bool restoreJson(const std::wstring& file, const ConfigEdit& e, const ConfigOriginal& o, std::string& error) {
+bool restoreJson(ConfigFile& file, const ConfigEdit& e, const ConfigOriginal& o, std::string& error) {
     JsonFile jf;
-    if (GetFileAttributesW(file.c_str()) == INVALID_FILE_ATTRIBUTES) return true;
+    if (file.missing()) return true;
     if (!loadJson(file, jf, error)) return false;
     std::vector<std::string> tokens;
     std::string ignored;
@@ -680,18 +656,35 @@ std::string keepXmlStyle(std::string orig, std::string out) {
     return (origBom ? bom : std::string()) + out;
 }
 
+/// A stream in memory that holds `text`, at its start.
+bool memoryStream(const std::string& text, Com<IStream>& out) {
+    if (FAILED(CreateStreamOnHGlobal(nullptr, TRUE, out.put()))) return false;
+    ULONG written = 0;
+    if (!text.empty() && (FAILED(out->Write(text.data(), ULONG(text.size()), &written)) || written != text.size())) return false;
+    return SUCCEEDED(out->Seek(LARGE_INTEGER{}, STREAM_SEEK_SET, nullptr));
+}
+
+bool streamText(IStream* stream, std::string& out) {
+    STATSTG st{};
+    if (FAILED(stream->Stat(&st, STATFLAG_NONAME)) || st.cbSize.HighPart) return false;
+    out.resize(st.cbSize.LowPart);
+    ULONG got = 0;
+    if (FAILED(stream->Seek(LARGE_INTEGER{}, STREAM_SEEK_SET, nullptr))) return false;
+    return out.empty() || (SUCCEEDED(stream->Read(out.data(), ULONG(out.size()), &got)) && got == out.size());
+}
+
 class XmlDoc {
 public:
     Com<IXMLDOMDocument2> doc;
     std::string original;  // the file as it was loaded
 
-    bool load(const std::wstring& file, const ConfigEdit& e, std::string& error) {
+    bool load(const ConfigFile& file, const ConfigEdit& e, std::string& error) {
+        if (!file.read(original, error)) return false;
         if (FAILED(CoCreateInstance(__uuidof(DOMDocument60), nullptr, CLSCTX_INPROC_SERVER, __uuidof(IXMLDOMDocument2),
                                     reinterpret_cast<void**>(doc.put())))) {
             error = "MSXML 6 is not available";
             return false;
         }
-        readFile(file, original);
         doc->put_async(VARIANT_FALSE);
         doc->put_preserveWhiteSpace(VARIANT_TRUE);
         doc->put_resolveExternals(VARIANT_FALSE);
@@ -709,13 +702,20 @@ public:
             doc->setProperty(Bstr(L"SelectionNamespaces").b, v);
             VariantClear(&v);
         }
-        v.vt = VT_BSTR;
-        v.bstrVal = SysAllocStringLen(file.data(), UINT(file.size()));
+        // From memory, not by name: the open file is the one that was checked.
+        Com<IStream> stream;
+        if (!memoryStream(original, stream)) {
+            error = "out of memory";
+            return false;
+        }
+        v.vt = VT_UNKNOWN;
+        v.punkVal = stream.p;
+        stream.p->AddRef();  // VariantClear releases it
         VARIANT_BOOL ok = VARIANT_FALSE;
         doc->load(v, &ok);
         VariantClear(&v);
         if (ok != VARIANT_TRUE) {
-            error = "the file does not exist or is not well-formed XML";
+            error = "the file is not well-formed XML";
             Com<IXMLDOMParseError> pe;
             if (SUCCEEDED(doc->get_parseError(pe.put())) && pe) {
                 Bstr reason;
@@ -731,27 +731,29 @@ public:
         return true;
     }
 
-    bool save(const std::wstring& file, std::string& error) {
-        VARIANT v;
-        VariantInit(&v);
-        v.vt = VT_BSTR;
-        v.bstrVal = SysAllocStringLen(file.data(), UINT(file.size()));
-        HRESULT hr = doc->save(v);
-        VariantClear(&v);
+    bool save(ConfigFile& file, std::string& error) {
+        Com<IStream> stream;
+        std::string saved;
+        HRESULT hr = memoryStream({}, stream) ? S_OK : E_OUTOFMEMORY;
+        if (SUCCEEDED(hr)) {
+            VARIANT v;
+            VariantInit(&v);
+            v.vt = VT_UNKNOWN;
+            v.punkVal = stream.p;
+            stream.p->AddRef();  // VariantClear releases it
+            hr = doc->save(v);
+            VariantClear(&v);
+        }
+        if (SUCCEEDED(hr) && !streamText(stream.p, saved)) hr = E_FAIL;
         if (FAILED(hr)) {
-            error = "cannot write the file (HRESULT 0x" + [&] {
+            error = "cannot write the document (HRESULT 0x" + [&] {
                 char b[16];
                 snprintf(b, sizeof b, "%08lX", static_cast<unsigned long>(hr));
                 return std::string(b);
             }() + ")";
             return false;
         }
-        std::string saved;
-        if (readFile(file, saved)) {
-            std::string styled = keepXmlStyle(original, saved);
-            if (styled != saved && !writeFile(file, styled, error)) return false;
-        }
-        return true;
+        return file.write(keepXmlStyle(original, saved), error);
     }
 
     /// The node at `xpath` (nullptr when there is none). A bad expression is an error.
@@ -1000,7 +1002,7 @@ void removeNode(IXMLDOMNode* n) {
     parent->removeChild(n, removed.put());
 }
 
-bool applyXml(const std::wstring& file, const ConfigEdit& e, ConfigOriginal* orig, std::string& error) {
+bool applyXml(ConfigFile& file, const ConfigEdit& e, ConfigOriginal* orig, std::string& error) {
     ComInit com;
     XmlDoc x;
     if (!x.load(file, e, error)) return false;
@@ -1043,8 +1045,8 @@ bool applyXml(const std::wstring& file, const ConfigEdit& e, ConfigOriginal* ori
     return x.save(file, error);
 }
 
-bool restoreXml(const std::wstring& file, const ConfigEdit& e, const ConfigOriginal& o, std::string& error) {
-    if (GetFileAttributesW(file.c_str()) == INVALID_FILE_ATTRIBUTES) return true;
+bool restoreXml(ConfigFile& file, const ConfigEdit& e, const ConfigOriginal& o, std::string& error) {
+    if (file.missing()) return true;
     ComInit com;
     XmlDoc x;
     if (!x.load(file, e, error)) return false;
@@ -1142,20 +1144,32 @@ bool ConfigOriginal::fromJson(const std::string& json, ConfigOriginal& out) {
     return true;
 }
 
-bool applyConfigEdit(const std::wstring& file, const ConfigEdit& e, ConfigOriginal* original, std::string& error) {
+bool applyConfigEdit(ConfigFile& file, const ConfigEdit& e, ConfigOriginal* original, std::string& error) {
     error.clear();
     if (e.format == "json") return applyJson(file, e, original, error);
     return applyXml(file, e, original, error);
 }
 
-bool restoreConfigEdit(const std::wstring& file, const ConfigEdit& e, const ConfigOriginal& original, std::string& error) {
+bool restoreConfigEdit(ConfigFile& file, const ConfigEdit& e, const ConfigOriginal& original, std::string& error) {
     error.clear();
     if (e.format == "json") return restoreJson(file, e, original, error);
     return restoreXml(file, e, original, error);
 }
 
+bool applyConfigEdit(const std::wstring& file, const ConfigEdit& e, ConfigOriginal* original, std::string& error) {
+    ConfigFile f;
+    return f.open(file, false, error) && applyConfigEdit(f, e, original, error);
+}
+
+bool restoreConfigEdit(const std::wstring& file, const ConfigEdit& e, const ConfigOriginal& original, std::string& error) {
+    ConfigFile f;
+    return f.open(file, false, error) && restoreConfigEdit(f, e, original, error);
+}
+
 // =================================================================== files edited as LocalSystem
 namespace {
+
+constexpr size_t kMaxConfigFile = 256 * 1024 * 1024;
 
 /// DOMAIN\name of a SID, or the SID as text.
 std::string accountOf(PSID sid) {
@@ -1186,6 +1200,21 @@ bool administrativeOwner(PSID owner) {
 }
 
 } // namespace
+
+bool ownedByAdministrators(const std::wstring& sddl, std::string& who) {
+    who = "an unknown account";
+    PSECURITY_DESCRIPTOR sd = nullptr;
+    if (!ConvertStringSecurityDescriptorToSecurityDescriptorW(sddl.c_str(), SDDL_REVISION_1, &sd, nullptr)) return false;
+    PSID owner = nullptr;
+    BOOL defaulted = FALSE;
+    bool trusted = false;
+    if (GetSecurityDescriptorOwner(sd, &owner, &defaulted) && owner) {
+        trusted = administrativeOwner(owner);
+        who = accountOf(owner);
+    }
+    LocalFree(sd);
+    return trusted;
+}
 
 bool checkFileForSystem(const std::wstring& file, std::wstring& full, std::string& error) {
     error.clear();
@@ -1248,8 +1277,8 @@ bool checkFileForSystem(const std::wstring& file, std::wstring& full, std::strin
             return false;
         }
     }
-    // Every step must belong to the administrators: a user who owns a folder on the path could
-    // replace what lies below it between this check and the edit.
+    // Every step must belong to the administrators: a user who owns a folder on the path decides what
+    // lies below it.
     for (auto& p : present) {
         PSID owner = nullptr;
         PSECURITY_DESCRIPTOR sd = nullptr;
@@ -1268,6 +1297,124 @@ bool checkFileForSystem(const std::wstring& file, std::wstring& full, std::strin
         }
     }
     return true;
+}
+
+bool checkOpenFile(void* handle, const std::wstring& full, std::string& error) {
+    BY_HANDLE_FILE_INFORMATION info{};
+    if (!GetFileInformationByHandle(handle, &info)) {
+        error = "cannot be checked (error " + std::to_string(GetLastError()) + ")";
+        return false;
+    }
+    if (info.dwFileAttributes & (FILE_ATTRIBUTE_REPARSE_POINT | FILE_ATTRIBUTE_DIRECTORY)) {
+        error = "is a link or a folder";
+        return false;
+    }
+    if (info.nNumberOfLinks > 1) {
+        error = "has other names (hard links)";
+        return false;
+    }
+    // Where the file really is. `full` may have short names (PROGRA~1), which the final path never has.
+    auto name = [](auto get) {
+        std::wstring s(32768, L'\0');
+        DWORD n = get(s.data(), DWORD(s.size()));
+        s.resize(n < s.size() ? n : 0);
+        return s;
+    };
+    std::wstring actual = name([&](wchar_t* b, DWORD n) { return GetFinalPathNameByHandleW(handle, b, n, FILE_NAME_NORMALIZED | VOLUME_NAME_DOS); });
+    if (actual.empty()) {
+        error = "cannot be checked (error " + std::to_string(GetLastError()) + ")";
+        return false;
+    }
+    if (actual.rfind(L"\\\\?\\", 0) == 0) actual.erase(0, 4);
+    std::wstring expected = name([&](wchar_t* b, DWORD n) { return GetLongPathNameW(full.c_str(), b, n); });
+    if (expected.empty()) expected = full;
+    if (CompareStringOrdinal(actual.c_str(), int(actual.size()), expected.c_str(), int(expected.size()), TRUE) != CSTR_EQUAL) {
+        error = "leads to another file (" + u(actual) + ")";
+        return false;
+    }
+    PSID owner = nullptr;
+    PSECURITY_DESCRIPTOR sd = nullptr;
+    DWORD rc = GetSecurityInfo(handle, SE_FILE_OBJECT, OWNER_SECURITY_INFORMATION, &owner, nullptr, nullptr, nullptr, &sd);
+    bool trusted = rc == ERROR_SUCCESS && owner && administrativeOwner(owner);
+    if (!trusted)
+        error = rc == ERROR_SUCCESS && owner ? "is owned by " + accountOf(owner) + ", not by SYSTEM, Administrators or TrustedInstaller"
+                                             : "has an owner that cannot be read (error " + std::to_string(rc) + ")";
+    if (sd) LocalFree(sd);
+    return trusted;
+}
+
+ConfigFile::~ConfigFile() {
+    if (handle_) CloseHandle(handle_);
+}
+
+bool ConfigFile::open(const std::wstring& file, bool asSystem, std::string& error) {
+    error.clear();
+    std::wstring path = file;
+    if (asSystem && !checkFileForSystem(file, path, error)) return false;
+    // Others may read the file while it is open, but not write, rename or delete it.
+    auto openFor = [&](DWORD access) {
+        HANDLE h = CreateFileW(path.c_str(), access, FILE_SHARE_READ, nullptr, OPEN_EXISTING,
+                               asSystem ? FILE_FLAG_OPEN_REPARSE_POINT : FILE_ATTRIBUTE_NORMAL, nullptr);
+        return h == INVALID_HANDLE_VALUE ? nullptr : h;
+    };
+    handle_ = openFor(GENERIC_READ | GENERIC_WRITE);
+    // A virus scanner or an indexer has it for a moment.
+    for (int i = 0; !handle_ && GetLastError() == ERROR_SHARING_VIOLATION && i < 10; ++i) {
+        Sleep(200);
+        handle_ = openFor(GENERIC_READ | GENERIC_WRITE);
+    }
+    writable_ = handle_ != nullptr;
+    if (!handle_) {
+        openError_ = GetLastError();
+        // Reading is enough for an edit that changes nothing.
+        if (openError_ == ERROR_ACCESS_DENIED) handle_ = openFor(GENERIC_READ);
+        if (!handle_) return true;
+    }
+    if (asSystem && !checkOpenFile(handle_, path, error)) {
+        CloseHandle(handle_);
+        handle_ = nullptr;
+        return false;
+    }
+    return true;
+}
+
+bool ConfigFile::missing() const {
+    return !handle_ && (openError_ == ERROR_FILE_NOT_FOUND || openError_ == ERROR_PATH_NOT_FOUND);
+}
+
+bool ConfigFile::read(std::string& out, std::string& error) const {
+    if (!handle_) {
+        error = missing() ? "the file does not exist" : "cannot open the file (error " + std::to_string(openError_) + ")";
+        return false;
+    }
+    out.clear();
+    LARGE_INTEGER size{};
+    bool ok = GetFileSizeEx(handle_, &size) != FALSE;
+    if (ok && size.QuadPart > LONGLONG(kMaxConfigFile)) {
+        error = "the file is larger than 256 MB";
+        return false;
+    }
+    ok = ok && SetFilePointerEx(handle_, LARGE_INTEGER{}, nullptr, FILE_BEGIN);
+    if (ok) {
+        out.resize(size_t(size.QuadPart));
+        DWORD got = 0;
+        ok = out.empty() || (ReadFile(handle_, out.data(), DWORD(out.size()), &got, nullptr) && got == out.size());
+    }
+    if (!ok) error = "cannot read the file (error " + std::to_string(GetLastError()) + ")";
+    return ok;
+}
+
+bool ConfigFile::write(const std::string& text, std::string& error) {
+    if (!handle_ || !writable_) {
+        error = missing() ? "the file does not exist" : "cannot write the file (error " + std::to_string(openError_) + ")";
+        return false;
+    }
+    DWORD written = 0;
+    bool ok = SetFilePointerEx(handle_, LARGE_INTEGER{}, nullptr, FILE_BEGIN) &&
+              (text.empty() || (WriteFile(handle_, text.data(), DWORD(text.size()), &written, nullptr) && written == text.size())) &&
+              SetEndOfFile(handle_);
+    if (!ok) error = "cannot write the file (error " + std::to_string(GetLastError()) + ")";
+    return ok;
 }
 
 } // namespace kompou::cahost

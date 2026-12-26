@@ -6,24 +6,21 @@
 //   - readText: UTF-16LE decoded as UTF-16 (wchar_t is 4 bytes here). A file that is neither UTF-16LE nor UTF-8 is an
 //     error: the root reads it in the ANSI code page of Windows (REGEDIT4 files), which macOS and Linux do not have
 //   - __kompou_host_env: getenv (the names are case-sensitive here, as the environment is)
-//   - the temporary file of bundle: getpid and a steady clock instead of GetCurrentProcessId and GetTickCount64
 #include "frontend/Frontend.h"
 
+#include "core/Paths.h"
 #include "core/Process.h"
 #include "core/Text.h"
 
 #include "js/QuickJS.h"
 
 #include <algorithm>
-#include <chrono>
 #include <cstdint>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <sstream>
 #include <vector>
-
-#include <unistd.h>
 
 extern const unsigned char kompou_runtime_js[];
 extern const unsigned long long kompou_runtime_js_size;
@@ -49,9 +46,8 @@ bool isScript(const std::string& ext) {
 /// provided by the runtime at evaluation time.
 bool bundle(const std::string& esbuild, const std::string& entry, std::string& code, Diagnostics& d,
             const std::string& where) {
-    auto ticks = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch());
-    auto out = fs::temp_directory_path() /
-               ("kompou-bundle-" + std::to_string(getpid()) + "-" + std::to_string(ticks.count()) + ".js");
+    PrivateFolder work("bundle");
+    auto out = work.path / "bundle.js";
     std::vector<std::string> args = {entry,
                                      "--bundle",
                                      "--format=cjs",
@@ -67,14 +63,10 @@ bool bundle(const std::string& esbuild, const std::string& entry, std::string& c
     if (r.exitCode != 0) {
         d.error("KOMPOU0201", where, "esbuild could not compile " + entry + ":\n" + r.output,
                 "Fix the TypeScript/JavaScript error shown above (file:line:column).");
-        std::error_code ec;
-        fs::remove(out, ec);
         return false;
     }
     if (!r.output.empty()) fprintf(stderr, "%s", r.output.c_str());
     code = readFile(out);
-    std::error_code ec;
-    fs::remove(out, ec);
     return true;
 }
 

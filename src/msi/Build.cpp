@@ -1,5 +1,6 @@
 #include "msi/Build.h"
 
+#include "core/Paths.h"
 #include "msi/Cabinet.h"
 #include "msi/Dump.h"
 #include "msi/Lower.h"
@@ -20,9 +21,7 @@ namespace fs = std::filesystem;
 namespace kompou::msi {
 
 bool buildMsi(const ir::Package& pkg, const BuildOptions& opt, Diagnostics& diags) {
-    auto work = fs::temp_directory_path() /
-                ("kompou-build-" + std::to_string(GetCurrentProcessId()) + "-" + std::to_string(GetTickCount64()));
-    fs::create_directories(work);
+    auto work = makePrivateFolder("build");
     struct Cleanup {
         fs::path p;
         bool keep;

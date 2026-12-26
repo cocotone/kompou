@@ -67,6 +67,42 @@ inline std::string replaceAll(std::string s, std::string_view from, std::string_
     return s;
 }
 
+/// `s` as the text of a `//` comment: what ends a line in JavaScript (LF, CR, U+2028, U+2029), and any other control
+/// character, becomes a space. A string of a package or a practice in a comment must
+/// not go on as code.
+inline std::string commentText(std::string_view s) {
+    std::string o;
+    for (size_t i = 0; i < s.size(); ++i) {
+        auto c = static_cast<unsigned char>(s[i]);
+        if (c < 0x20 || c == 0x7F) {
+            o += ' ';
+        } else if (auto three = s.substr(i, 3); three == "\xE2\x80\xA8" || three == "\xE2\x80\xA9") {  // U+2028, U+2029
+            o += ' ';
+            i += 2;
+        } else {
+            o += s[i];
+        }
+    }
+    return o;
+}
+
+#if defined(_WIN32)
+constexpr bool kWindows = true;
+#else
+constexpr bool kWindows = false;
+#endif
+
+/// Whether `path`, with "/" between its parts and made of names of a package, is below the folder it is joined to: no part
+/// is empty (so it is not absolute), "." or "..". On Windows, also no part has a "\" or ":", or only dots and spaces, which
+/// are dropped there.
+inline bool isPathBelow(std::string_view path, bool windows) {
+    for (auto& part : split(path, '/')) {
+        if (part.empty() || part == "." || part == "..") return false;
+        if (windows && (part.find_first_of("\\:") != std::string::npos || part.find_first_not_of(". ") == std::string::npos)) return false;
+    }
+    return true;
+}
+
 /// Identifier rules from the Windows Installer "Identifier" column data type:
 /// letters, digits, underscores and periods; must start with a letter or underscore.
 inline bool isMsiIdentifier(std::string_view s) {

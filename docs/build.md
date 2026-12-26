@@ -86,6 +86,9 @@ in this order:
   for the x64, x86 and ARM64 hosts, and release-windows.yml for the ARM64 host always and for x64 and x86
   with the tests `minimum` or `full`; `scripts/build-release.bat --install-tests`
   runs it locally (x64 and x86, and ARM64 on an Arm64 PC).
+- [tests/security/elevated.ps1](../tests/security/elevated.ps1) checks what the host does as LocalSystem in
+  per-machine installations (configuration edits, links on their path, a password in the log, a firewall rule, a
+  scheduled task). It is run by hand, elevated, in a throwaway Windows; no workflow runs it.
 - The x86 tests run the 32-bit `kompou.exe` under WOW64. They catch code that behaves differently in
   a 32-bit process. For example, `kompou inspect` reads the 64-bit Program Files and System32
   folders from the environment there, because `FOLDERID_ProgramFilesX64` is not available to 32-bit

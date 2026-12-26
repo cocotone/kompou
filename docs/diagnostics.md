@@ -225,7 +225,7 @@ See [signing.md](signing.md).
 | `KOMPOU0414` | error | `signing.include` names a file that is neither a PE file nor a script (in a macOS package: neither a Mach-O file nor a bundle) |
 | `KOMPOU0415` | warning | `alreadySigned: "replace"` keeps the signature of a kernel-mode driver |
 | `KOMPOU0416` | warning | a PE file to sign has data after its last section (self-extracting or packed programs) |
-| `KOMPOU0417` | error | the staging folder is not empty and not a staging folder, or cannot be written |
+| `KOMPOU0417` | error | the staging folder is not empty and not a staging folder, or cannot be written; or its plan or a link in it leads outside the folder |
 | `KOMPOU0418` | error | the staging folder does not match the definition (a file was added, or its source changed after staging, or a symbolic link of a bundle is gone), or it was made for the other target (`.msi` or `.pkg`) |
 | `KOMPOU0419` | error | the package is built with `--payload` before `kompou sign --stage payload` |
 | `KOMPOU0420` | error | the signer certificate of an external cabinet could not be read, or could not be recorded in the package |
@@ -235,6 +235,7 @@ See [signing.md](signing.md).
 | `KOMPOU0424` | warning | a `signing.include` or `signing.exclude` pattern matches no file |
 | `KOMPOU0425` | warning | signtool gets the PFX password on its command line |
 | `KOMPOU0426` | warning | macOS code had entitlements and lost them when it was signed ([signing.md](signing.md#entitlements)) |
+| `KOMPOU0427` | error | an external cabinet of the package to sign is not a file in the package's folder (its name leads elsewhere, or it is a link) |
 
 ### Product, directories, features and components (`KOMPOU1000`–`1099`)
 
@@ -502,6 +503,7 @@ keep their codes there: `KOMPOU1011` (a macOS folder is redefined), `KOMPOU1013`
 | ---- | -------- | ------- |
 | `KOMPOU5001` | error | the `--cub` file was not found |
 | `KOMPOU5002` | error | darice.cub was not found (install the Windows SDK or set `KOMPOU_CUB`) |
+| `KOMPOU5004` | error | the package brings ICE checks of its own (a table `_ICE…`, or a custom action or binary named like one of the `.cub`), which validation would run |
 
 On macOS and Linux, `kompou validate` and `kompou build --validate` stop with the error `KOMPOU5003`: ICE validation
 needs Windows Installer ([platforms.md](platforms.md)). It is not in the table because only those builds report it.
@@ -527,6 +529,7 @@ needs Windows Installer ([platforms.md](platforms.md)). It is not in the table b
 | `KOMPOU7001` | error | the package has no dialogs |
 | `KOMPOU7002` | error | unknown `--dialog` |
 | `KOMPOU7003` | error | `--dpi` is out of range |
+| `KOMPOU7004` | error | a file of the preview cannot be written, or the name of a dialog is not one of a file (`..`, `/`, `\`, `:`) |
 
 ### `kompou import` (`KOMPOU8000`–`8099`)
 
@@ -536,8 +539,8 @@ See also [cli.md](cli.md#import).
 | ---- | -------- | ------- |
 | `KOMPOU8001` | error | the file cannot be read as a package |
 | `KOMPOU8002` | error | the definition exists (use `--force`) |
-| `KOMPOU8003` | warning | files could not be extracted |
-| `KOMPOU8004` | error | a file or folder of the output cannot be written |
+| `KOMPOU8003` | warning | files could not be extracted, or the package names files outside of its own folder, which are not read |
+| `KOMPOU8004` | error | a file or folder of the output cannot be written, or would be outside of the output folder (through `..` in a name, or with a name that Windows takes as a path) |
 
 ### Internal errors (`KOMPOU9000`–`9099`)
 

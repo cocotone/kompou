@@ -2,16 +2,21 @@
 // parsing and lowering. A tiny self-contained harness keeps the dependency list
 // at choc + QuickJS.
 #include "core/Json.h"
+#include "core/Paths.h"
 #include "core/Process.h"
 #include "core/Text.h"
 #include "core/Uuid.h"
 #include "ir/FromJson.h"
 #include "ir/Localization.h"
 #include "js/QuickJS.h"
+#include "msi/Cabinet.h"
+#include "msi/Import.h"
+#include "msi/Inspect.h"
 #include "msi/Lower.h"
 #include "msi/PeMeaning.h"
 #include "msi/Sequences.h"
 #include "msi/ShortNames.h"
+#include "msi/Writer.h"
 #include "pkg/Check.h"
 #include "pkg/Folders.h"
 #include "practice/Generate.h"
@@ -43,6 +48,7 @@
 #include <functional>
 #include <iterator>
 #include <map>
+#include <memory>
 #include <set>
 #include <string>
 #include <vector>
@@ -496,7 +502,7 @@ struct Lowered {
     msi::LowerResult result;
 };
 
-Lowered lowerJson(const std::string& json) {
+Lowered lowerJson(const std::string& json, const std::string& caHostDll = {}) {
     Lowered l;
     ir::Package pkg;
     if (!ir::packageFromJson(json, fixtures(), pkg, l.diags)) return l;
@@ -504,6 +510,7 @@ Lowered lowerJson(const std::string& json) {
     std::filesystem::create_directories(work);
     msi::LowerOptions opt;
     opt.workDir = work.u8string();
+    opt.caHostDll = caHostDll;
     try {
         l.ok = msi::lower(pkg, opt, l.result, l.diags);
     } catch (const FatalError& e) {
@@ -1294,6 +1301,416 @@ TEST(mac_scope_files_and_features) {
         "file": "hello.txt" } })")).diags, "KOMPOU1035"));
 }
 
+// ---------------------------------------------------------------------------
+// Reading packages of anyone back (kompou import)
+
+std::string readBytes(const std::filesystem::path& p) {
+    std::ifstream in(p, std::ios::binary);
+    return std::string(std::istreambuf_iterator<char>(in), {});
+}
+
+void writeBytes(const std::filesystem::path& p, const std::string& bytes) {
+    std::filesystem::create_directories(p.parent_path());
+    std::ofstream(p, std::ios::binary) << bytes;
+}
+
+/// A folder of its own for a test, empty.
+std::filesystem::path scratch(const std::string& name) {
+    auto dir = std::filesystem::temp_directory_path() / ("kompou-unit-" + name);
+    std::error_code ec;
+    std::filesystem::remove_all(dir, ec);
+    std::filesystem::create_directories(dir);
+    return dir;
+}
+
+/// The lines of a definition up to its import that are not a `//` comment, by what ends a line in JavaScript.
+std::vector<std::string> codeBeforeImport(std::string text) {
+    for (auto* end : {"\r", "\xE2\x80\xA8", "\xE2\x80\xA9"}) text = replaceAll(text, end, "\n");
+    std::vector<std::string> out;
+    for (auto& line : split(text, '\n')) {
+        if (startsWith(line, "import ")) return out;
+        if (!startsWith(line, "//")) out.push_back(line);
+    }
+    out.push_back("<no import>");
+    return out;
+}
+
+struct MsiImport {
+    bool built = false, ok = false;
+    msi::ImportReport report;
+    Diagnostics diags;
+    std::string definition;  // the installer.ts written
+};
+
+/// Builds `json` into `package`, with its tables changed by `change` as another tool could write them.
+bool buildChangedMsi(const std::string& json, const std::filesystem::path& package, const std::function<void(msi::LowerResult&)>& change) {
+    bool built = false;
+    auto work = scratch("changed-msi-work");
+    ir::Package pkg;
+    msi::LowerOptions lo;
+    lo.workDir = work.u8string();
+    msi::LowerResult l;
+    Diagnostics d;
+    try {
+        if (ir::packageFromJson(json, fixtures(), pkg, d) && msi::lower(pkg, lo, l, d)) {
+            for (auto& cab : l.cabinets) {
+                auto path = (work / std::filesystem::u8path(cab.name)).u8string();
+                msi::buildCabinet(path, cab.entries, "mszip");
+                if (l.embedCabinets) l.db.streams.emplace_back(cab.name, path);
+            }
+            change(l);
+            std::filesystem::create_directories(package.parent_path());
+            msi::writeDatabase(l.db, package.u8string(), d);
+            built = !d.hasErrors();
+        }
+    } catch (const FatalError& e) {
+        d.add(e.diag);
+    }
+    for (auto& i : d.items) std::fprintf(stderr, "  %s\n", formatDiagnostic(i).c_str());
+    CHECK(built);
+    return built;
+}
+
+/// Imports the package of buildChangedMsi() into `out`/installer.ts.
+MsiImport importChangedMsi(const std::string& json, const std::filesystem::path& package, const std::filesystem::path& out,
+                           const std::function<void(msi::LowerResult&)>& change) {
+    MsiImport r;
+    r.built = buildChangedMsi(json, package, change);
+    if (!r.built) return r;
+    msi::ImportOptions opt;
+    opt.msiPath = package.u8string();
+    opt.outPath = (out / "installer.ts").u8string();
+    r.ok = msi::importPackage(opt, r.report, r.diags);
+    r.definition = readBytes(out / "installer.ts");
+    return r;
+}
+
+// The strings of a package that go into comments of the definition do not become code, which a build would run.
+TEST(msi_import_comments) {
+    auto dir = scratch("import-msi-comments");
+    for (std::string end : {"\r", "\n", "\xE2\x80\xA8", "\xE2\x80\xA9"}) {
+        auto r = importChangedMsi(definition("1.0.0"), dir / std::filesystem::u8path("a\xE2\x80\xA8throw 1; b.msi"), dir / "out",
+                                  [&](msi::LowerResult& l) {
+                                      l.db.codepage = l.db.summary.codepage = 65001;  // 1252 has no U+2028
+                                      l.db.summary.subject = "Unit" + end + "throw new Error('code ran'); //";
+                                  });
+        CHECK(r.ok);
+        CHECK(r.definition.find("Subject 'Unit throw new Error('code ran'); //'") != std::string::npos);
+        CHECK_EQ(join(codeBeforeImport(r.definition), "|"), std::string());
+        std::error_code ec;
+        std::filesystem::remove_all(dir / "out", ec);
+    }
+}
+
+// Nor do the strings of a practice, which may come from somebody else.
+TEST(practice_strings_stay_comments) {
+    namespace practice = kompou::practice;
+    auto dir = scratch("practice-strings");
+    const std::string original = readBytes(std::filesystem::u8path(KOMPOU_TEST_FIXTURES) / "../../practices/audio-plugin.json");
+    CHECK(!original.empty());
+    auto generated = [&](const std::string& from, const std::string& to) {
+        CHECK(original.find(from) != std::string::npos);
+        writeBytes(dir / "audio-plugin.json", replaceAll(original, from, to));
+        return practice::generate((dir / "audio-plugin.json").u8string(), {{"vendor", "Kompou tests"}, {"plugin", "Synth"}});
+    };
+    // The title of a target is in a // line and in a /** */ comment.
+    for (std::string end : {"\\n", "\\r", "\\u2028", "\\u2029", "*/"}) {
+        auto g = generated("\"title\": \"VST3\"", "\"title\": \"VST3" + end + "globalThis.injected = 1; //\"");
+        CHECK(g.errors.empty() && !g.installerTs.empty());
+        int found = 0;
+        for (auto& line : split(replaceAll(g.installerTs, "\r", "\n"), '\n')) {
+            if (line.find("globalThis.injected") == std::string::npos) continue;
+            ++found;
+            if (line.find("title: \"") != std::string::npos) continue;  // a string, which may hold U+2028 and U+2029
+            CHECK(startsWith(line, "//") || startsWith(line, "/** ") || startsWith(line, " * "));
+            CHECK(line.find("\xE2\x80\xA8") == std::string::npos && line.find("\xE2\x80\xA9") == std::string::npos);
+            if (!startsWith(line, "//")) CHECK(line.find("*/") == std::string::npos || line.find("*/") + 2 == line.size());
+        }
+        CHECK(found >= 3);  // the title of the feature, a // line and a /** */ comment
+    }
+    // An attribute of a bundle's file becomes a key of the definition.
+    auto g = generated("\"readOnly\"", "\"hidden: true }, x: { y\"");
+    CHECK(g.installerTs.empty());
+    CHECK(join(g.errors, "|").find("it can be readOnly, hidden or system") != std::string::npos);
+}
+
+// The value of a password field stays out of the log of the actions that use it, like that of a property listed in
+// hiddenProperties.
+TEST(password_fields_hide_action_data) {
+    auto lowered = [](const std::string& password) {
+        // A configuration edit with the value, and a custom action with it in its data.
+        auto with = [](const std::string& json) {
+            return replaceAll(json, R"("file": "hello.txt" })", R"("file": "hello.txt",
+                "configEdits": [{ "id": "KeyEdit", "file": "[INSTALLFOLDER]app.json", "path": "/key", "value": "[ACCOUNTKEY]" }] })");
+        };
+        auto l = std::make_unique<Lowered>(lowerJson(with(definition("1.0.0", R"(,
+            "ui": { "dialogs": "folder", "pages": { "Account": { "title": "Account", "controls": [
+                { "type": "edit", "property": "ACCOUNTKEY", "label": "Key:", "password": )" + password + R"( } ] } } },
+            "customActions": { "UseKey": { "code": "session.log('x');", "execute": "deferred", "data": "key=[ACCOUNTKEY]",
+                "sequence": { "after": "InstallFiles" } } })")),
+                                          (std::filesystem::u8path(fixtures()) / "hello.txt").u8string()));  // for the host DLL
+        for (auto& i : l->diags.items) std::fprintf(stderr, "  %s\n", formatDiagnostic(i).c_str());
+        return l;
+    };
+    auto type = [](msi::LowerResult& l, const std::string& action) {
+        auto& t = l.db.table("CustomAction");
+        for (auto& row : t.rows)
+            if (auto* id = std::get_if<std::string>(&row[0]); id && *id == action)
+                return int(std::get<int>(row[1]));
+        return -1;
+    };
+    // The actions of the edit (Kompou_KeyEdit...) that the CA host runs: all of them hide their data, or none.
+    auto edits = [](msi::LowerResult& l, bool hidden) {
+        int n = 0;
+        for (auto& row : l.db.table("CustomAction").rows)
+            if (startsWith(std::get<std::string>(row[0]), "Kompou_KeyEdit") && msi::cellToString(row[3]) == "RunNative") {
+                CHECK(((std::get<int>(row[1]) & 8192) != 0) == hidden);
+                ++n;
+            }
+        return n;
+    };
+    const int hideTarget = 8192;
+    auto secret = lowered("true"), plain = lowered("false");
+    CHECK(type(secret->result, "UseKey") > 0 && (type(secret->result, "UseKey") & hideTarget));
+    CHECK(type(secret->result, "UseKey_Schedule") > 0 && (type(secret->result, "UseKey_Schedule") & hideTarget));
+    CHECK(edits(secret->result, true) > 0 && edits(plain->result, false) > 0);
+    CHECK(type(plain->result, "UseKey") > 0 && !(type(plain->result, "UseKey") & hideTarget));
+}
+
+TEST(work_folders_are_new) {
+    std::filesystem::path first;
+    {
+        PrivateFolder a("unit"), b("unit");
+        first = a.path;
+        CHECK(a.path != b.path);
+        CHECK(std::filesystem::is_directory(a.path) && std::filesystem::is_empty(a.path));
+#if !defined(_WIN32)
+        CHECK((std::filesystem::status(a.path).permissions() & std::filesystem::perms::all) == std::filesystem::perms::owner_all);
+#endif
+    }
+    CHECK(!std::filesystem::exists(first));
+}
+
+// Programs are looked for in the folders of PATH, not in the current folder.
+TEST(programs_come_from_path) {
+    auto dir = scratch("path");
+    const std::string name = kWindows ? "kompou-unit-tool.exe" : "kompou-unit-tool";
+    for (auto* folder : {"current", "tools"}) {
+        writeBytes(dir / folder / name, "x");
+        std::filesystem::permissions(dir / folder / name, std::filesystem::perms::owner_all);
+    }
+    auto savedPath = environmentVariable("PATH");
+    auto savedFolder = std::filesystem::current_path();
+    auto setPath = [](const std::string& value) {
+#if defined(_WIN32)
+        _wputenv_s(L"PATH", widen(value).c_str());
+#else
+        setenv("PATH", value.c_str(), 1);
+#endif
+    };
+    const std::string sep = kWindows ? ";" : ":", tools = (dir / "tools").u8string();
+    std::filesystem::current_path(dir / "current");
+    for (std::string entry : {"", ".", "../current"}) {
+        setPath(entry + sep + (dir / "none").u8string() + sep + entry);
+        CHECK_EQ(findOnPath(name), std::string());
+        setPath(entry + sep + tools);
+        auto found = findOnPath(name);
+        CHECK(!found.empty() && std::filesystem::u8path(found).parent_path() == dir / "tools");
+    }
+    std::filesystem::current_path(savedFolder);
+    setPath(savedPath);
+}
+
+TEST(paths_below_a_folder) {
+    for (bool windows : {false, true}) {
+        for (auto* path : {"a", "files/INSTALLFOLDER/a.txt", ".hidden", "a b/c..d", "a.", "\xE6\x97\xA5\xE6\x9C\xAC"}) CHECK(isPathBelow(path, windows));
+        for (auto* path : {"", ".", "..", "/a", "a/", "a//b", "a/../b", "a/./b", "../a", "//server/share"}) CHECK(!isPathBelow(path, windows));
+        for (auto* path : {"..\\a", "a\\b", "C:", "C:/a", "a:b", "...", ".. ", "a/ /b"}) CHECK(isPathBelow(path, windows) == !windows);
+    }
+}
+
+/// Sets a cell of the row with this key.
+void setCell(msi::LowerResult& l, const std::string& table, const std::string& key, const std::string& column, const std::string& value) {
+    auto& t = l.db.tables.at(table);
+    auto k = size_t(t.def.columnIndex(t.def.columns[0].name)), c = size_t(t.def.columnIndex(column));
+    bool found = false;
+    for (auto& r : t.rows)
+        if (msi::cellToString(r[k]) == key) {
+            r[c] = value;
+            found = true;
+        }
+    CHECK(found);
+}
+
+// `kompou inspect` of a package that somebody else made: what of this computer goes into the report.
+TEST(inspect_keeps_to_the_package) {
+#if defined(_WIN32)
+    _putenv_s("KOMPOU_UNIT_TOKEN", "token-of-this-job");
+#else
+    setenv("KOMPOU_UNIT_TOKEN", "token-of-this-job", 1);
+#endif
+    auto dir = scratch("inspect-stays");
+    auto package = dir / "package" / "unit.msi";
+    writeBytes(dir / "outside.cab", "x");
+    writeBytes(dir / "package" / "beside.cab", "x");
+    auto report = [&](const std::string& cabinet) {
+        if (!buildChangedMsi(definition("1.0.0", R"(, "properties": { "SEEN": "x" })"), package, [&](msi::LowerResult& l) {
+                setCell(l, "Media", "1", "Cabinet", cabinet);
+                auto& registry = l.db.tables.at("Registry");
+                registry.rows.at(0)[size_t(registry.def.columnIndex("Value"))] = std::string("[%KOMPOU_UNIT_TOKEN]");
+            }))
+            return std::string();
+        return msi::inspectPackageJson(package.u8string());
+    };
+    auto present = [](const std::string& json) { return replaceAll(json, " ", "").find("\"present\":true") != std::string::npos; };
+    auto beside = report("beside.cab");
+    CHECK(present(beside));
+    CHECK(beside.find("token-of-this-job") == std::string::npos);
+    CHECK(beside.find("[%KOMPOU_UNIT_TOKEN]") != std::string::npos);
+    CHECK(!present(report("../outside.cab")));
+    CHECK(!present(report("..\\outside.cab")));
+    CHECK(!present(report((dir / "outside.cab").u8string())));
+    std::error_code ec;
+    std::filesystem::create_symlink(dir / "outside.cab", dir / "package" / "link.cab", ec);
+    if (!ec) CHECK(!present(report("link.cab")));  // Windows needs a right for symbolic links
+}
+
+/// The files below `dir`, but for the package and what is in `out`.
+std::set<std::string> filesOutside(const std::filesystem::path& dir, const std::filesystem::path& out) {
+    std::set<std::string> found;
+    for (auto& e : std::filesystem::recursive_directory_iterator(dir)) {
+        auto path = e.path().lexically_relative(dir).generic_u8string();
+        if (!e.is_directory() && !startsWith(path, out.lexically_relative(dir).generic_u8string() + "/") && !endsWith(path, ".msi")) found.insert(path);
+    }
+    return found;
+}
+
+// A package of anyone writes nothing outside of the output folder, whatever its files, folders and cabinet are called.
+TEST(msi_import_stays_in_its_folder) {
+    auto dir = scratch("import-msi-stays");
+    auto out = dir / "a" / "b" / "c";
+    auto refused = [&](const char* name, const std::function<void(msi::LowerResult&)>& change) {
+        auto r = importChangedMsi(definition("1.0.0"), dir / "unit.msi", out, change);
+        bool good = !r.ok && hasCode(r.diags, "KOMPOU8004") && filesOutside(dir, out).empty() && !std::filesystem::exists(out);
+        if (!good) {
+            std::fprintf(stderr, "  %s\n", name);
+            for (auto& i : r.diags.items) std::fprintf(stderr, "  %s\n", formatDiagnostic(i).c_str());
+            for (auto& f : filesOutside(dir, out)) std::fprintf(stderr, "  written: %s\n", f.c_str());
+        }
+        std::error_code ec;
+        std::filesystem::remove_all(dir / "a", ec);
+        return good;
+    };
+    auto file = [](const std::string& name) { return [name](msi::LowerResult& l) { setCell(l, "File", "App", "FileName", name); }; };
+    CHECK(refused("file", file("HELLO.TXT|../../../evil.txt")));
+    CHECK(refused("file without a short name", file("../../../../evil.txt")));
+    CHECK(refused("no file name", file("HELLO.TXT|..")));
+    CHECK(refused("folder", [](msi::LowerResult& l) {
+        const std::string id = "../../../folder";
+        setCell(l, "Directory", "INSTALLFOLDER", "Directory", id);
+        for (auto* component : {"App", "Reg"}) setCell(l, "Component", component, "Directory_", id);
+    }));
+    // On Windows a "\" is a separator too; elsewhere it is a character of the name.
+    if (kWindows) {
+        CHECK(refused("file with \\", file("HELLO.TXT|..\\..\\..\\evil.txt")));
+        CHECK(refused("file with a drive", file("HELLO.TXT|C:evil.txt")));
+    } else {
+        auto r = importChangedMsi(definition("1.0.0"), dir / "unit.msi", out, file("HELLO.TXT|..\\..\\..\\evil.txt"));
+        CHECK(r.ok && std::filesystem::exists(out / "files" / "INSTALLFOLDER" / "..\\..\\..\\evil.txt"));
+        CHECK(filesOutside(dir, out).empty());
+    }
+}
+
+// `kompou preview` names its files after the dialogs of the package: none is written outside of the output folder either.
+TEST(preview_stays_in_its_folder) {
+    auto dir = scratch("preview-stays");
+    auto out = dir / "a" / "b" / "out";
+    auto package = dir / "unit.msi";
+    // The code of the error for a package with a dialog of this name, or "".
+    auto preview = [&](const std::string& name) -> std::string {
+        std::error_code ec;
+        std::filesystem::remove_all(dir / "a", ec);
+        if (!buildChangedMsi(definition("1.0.0"), package, [&](msi::LowerResult& l) {
+                for (auto& n : {std::string("FirstDlg"), name})
+                    l.db.table("Dialog").add({{"Dialog", n}, {"HCentering", 50}, {"VCentering", 50}, {"Width", 100}, {"Height", 50},
+                                              {"Attributes", 3}, {"Title", std::string("Unit")}, {"Control_First", std::string("OK")}});
+            }))
+            return "<not built>";
+        try {
+            msi::writePreviews(out.u8string(), "unit.msi", "install", msi::renderDialogPreviews(package.u8string(), {}));
+        } catch (const FatalError& e) {
+            return e.diag.code;
+        }
+        return {};
+    };
+    CHECK_EQ(preview("Second.Dlg_2"), std::string());
+    for (auto* file : {"FirstDlg.svg", "Second.Dlg_2.svg", "index.html"}) CHECK(std::filesystem::is_regular_file(out / file));
+    CHECK(filesOutside(dir, out).empty());
+    // Nothing is written at all, not even the dialogs before it.
+    for (std::string name : {"../../evil", "..\\..\\evil", "C:evil", "/evil", "folder/evil", "..", "http:/example.com/evil"}) {
+        CHECK_EQ(preview(name), std::string("KOMPOU7004"));
+        CHECK(!std::filesystem::exists(dir / "a"));
+    }
+    // A file that cannot be written is reported.
+    writeBytes(dir / "file", "not a folder");
+    bool reported = false;
+    try {
+        msi::writePreviews((dir / "file").u8string(), "unit.msi", "install", {{"FirstDlg", "<svg/>"}});
+    } catch (const FatalError& e) {
+        reported = e.diag.code == "KOMPOU7004";
+    }
+    CHECK(reported);
+    CHECK_EQ(readBytes(dir / "file"), std::string("not a folder"));
+}
+
+// Nor does it bring in files of this computer that are not in its folder: they would be among those of the definition.
+TEST(msi_import_reads_its_folder_only) {
+    auto dir = scratch("import-msi-reads");
+    writeBytes(dir / "private" / "secret.txt", "my secret");
+    auto package = dir / "package" / "unit.msi";
+    auto out = dir / "out";
+    auto imported = [&](const std::string& layout, const std::function<void(msi::LowerResult&)>& change) {
+        std::error_code ec;
+        std::filesystem::remove_all(out, ec);
+        return importChangedMsi(definition("1.0.0", R"(, "media": { "layout": ")" + layout + "\" }"), package, out, change);
+    };
+    auto unread = [&](const MsiImport& r) {
+        bool said = std::any_of(r.diags.items.begin(), r.diags.items.end(), [](auto& i) {
+            return i.code == "KOMPOU8003" && i.message.find("outside of the folder of the package") != std::string::npos;
+        });
+        bool copied = false;
+        for (auto& e : std::filesystem::recursive_directory_iterator(out)) copied = copied || (e.is_regular_file() && e.path().filename() != "installer.ts");
+        return r.ok && said && !copied && r.report.missingFiles == 1;
+    };
+    // Uncompressed: the path is made of the names of the folders and of the file (the short ones, or the long ones).
+    auto folder = [](const std::string& name) { return [name](msi::LowerResult& l) { setCell(l, "Directory", "INSTALLFOLDER", "DefaultDir", name); }; };
+    for (std::string up : {"../../private", "..\\..\\private"}) {
+        CHECK(unread(imported("uncompressed", [&](msi::LowerResult& l) {
+            folder("UNIT|Unit:" + up)(l);
+            setCell(l, "File", "App", "FileName", "secret.txt");
+        })));
+    }
+    // A cabinet next to the package: with a path to another one.
+    std::string cabinet;
+    auto good = imported("external", [&](msi::LowerResult& l) {
+        cabinet = l.cabinets.at(0).name;
+        msi::buildCabinet((dir / "private" / "other.cab").u8string(), l.cabinets[0].entries, "mszip");
+        std::filesystem::create_directories(package.parent_path());
+        std::filesystem::copy_file(dir / "private" / "other.cab", package.parent_path() / cabinet);
+    });
+    CHECK(good.ok && good.report.missingFiles == 0);
+    CHECK(std::filesystem::exists(out / "files" / "INSTALLFOLDER" / "hello.txt"));
+    const auto other = replaceAll((dir / "private" / "other.cab").u8string(), "\\", "/");
+    for (std::string name : {std::string("../private/other.cab"), std::string("..\\private\\other.cab"), other})
+        CHECK(unread(imported("external", [&](msi::LowerResult& l) { setCell(l, "Media", "1", "Cabinet", name); })));
+    // The files that are below the folder of the package come along.
+    auto loose = imported("uncompressed", [&](msi::LowerResult& l) {
+        for (auto& f : l.layoutFiles) writeBytes(package.parent_path() / std::filesystem::u8path(replaceAll(f.relativePath, "\\", "/")), "loose");
+    });
+    CHECK(loose.ok && loose.report.missingFiles == 0);
+    CHECK_EQ(readBytes(out / "files" / "INSTALLFOLDER" / "hello.txt"), std::string("loose"));
+}
+
 #if KOMPOU_MACOS_TARGETS
 // ---------------------------------------------------------------------------
 // Writing .pkg files (src/pkg): the formats, then the whole product archive. Down to the end of the file, the
@@ -1483,25 +1900,6 @@ TEST(pkg_bom) {
         threw = true;
     }
     CHECK(threw);
-}
-
-std::string readBytes(const std::filesystem::path& p) {
-    std::ifstream in(p, std::ios::binary);
-    return std::string(std::istreambuf_iterator<char>(in), {});
-}
-
-void writeBytes(const std::filesystem::path& p, const std::string& bytes) {
-    std::filesystem::create_directories(p.parent_path());
-    std::ofstream(p, std::ios::binary) << bytes;
-}
-
-/// A folder of its own for a test, empty.
-std::filesystem::path scratch(const std::string& name) {
-    auto dir = std::filesystem::temp_directory_path() / ("kompou-unit-" + name);
-    std::error_code ec;
-    std::filesystem::remove_all(dir, ec);
-    std::filesystem::create_directories(dir);
-    return dir;
 }
 
 TEST(pkg_xar) {

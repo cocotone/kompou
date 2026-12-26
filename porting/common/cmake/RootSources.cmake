@@ -42,11 +42,11 @@ kompou_root_source(core/Sha1.cpp                LIB MACOS)
 kompou_root_source(core/Compress.cpp            LIB MACOS)   # miniz
 kompou_root_source(core/Diagnostics.cpp         LIB AS_IS)
 kompou_root_source(core/Process.cpp             LIB REPLACED common/src/core/Process.cpp
-    b132a52c9d56c88c11035757d9b6e2a5de76a378073b36fae5c482cba2cee8b6)   # posix_spawn, PATH search, no shell, environment overrides
+    46de45e606e329f853348f98bd87756b1246f24190479e4dd49a15297f6f038d)   # posix_spawn, PATH search, no shell, environment overrides
 kompou_root_source(ir/FromJson.cpp              LIB AS_IS)
 kompou_root_source(ir/Localization.cpp          LIB AS_IS)
 kompou_root_source(frontend/Frontend.cpp        LIB REPLACED common/src/frontend/Frontend.cpp
-    4442a73301cb255292f978e7becb09fc1302b5c118c2618728060de59f357299)   # esbuild's names, .reg files, getenv
+    b3348df34f082f3a7fa12d066dcb902a8a42528071bc1bbc21dd9fbdb8d3a40a)   # esbuild's names, .reg files, getenv
 kompou_root_source(lint/Lint.cpp                LIB AS_IS)
 kompou_root_source(msi/Schema.cpp               LIB AS_IS)
 kompou_root_source(msi/Tables.cpp               LIB AS_IS)
@@ -62,7 +62,7 @@ kompou_root_source(msi/UiStrings.cpp            LIB AS_IS)
 kompou_root_source(msi/Dump.cpp                 LIB AS_IS)
 kompou_root_source(msi/PeMeaning.cpp            LIB AS_IS)
 kompou_root_source(msi/Validate.cpp             LIB REPLACED common/src/msi/Validate.cpp
-    f5f41fd9426a48b9c7ddcdba3fdbfd50608053d3fd6ae7f48524c2a2ea7455e6)   # KOMPOU5003: ICE needs Windows Installer
+    970fbc751e6b692df61f5b9f0d7f71801a516731a3b9cdc94072549a7554950d)   # KOMPOU5003: ICE needs Windows Installer
 kompou_root_source(msi/IceHints.cpp             LIB AS_IS)
 kompou_root_source(msi/Build.cpp                LIB AS_IS)
 kompou_root_source(msi/Inspect.cpp              LIB AS_IS)
@@ -117,7 +117,7 @@ kompou_root_source(gui/GuiApp.cpp               GUI AS_IS)
 kompou_root_source(gui/Native.cpp               GUI REPLACED
     macos:macos/common/src/gui/Native.mm        # AppKit
     linux:linux/common/src/gui/Native.cpp       # GTK 3, GIO and the desktop portal
-    9a469b16044f91f3ab5f82220e57b430ebcc918882882b1965c6bb6be2ddbdba)
+    e856001544c35c87178434ed78aa246526f5bad9f5c33275f5d44edf17da8885)
 kompou_root_source(gui/main.cpp                 GUI REPLACED
     macos:macos/common/src/gui/main.cpp         # main(), the application menu
     linux:linux/common/src/gui/main.cpp         # main(), the program's name for the desktop file
