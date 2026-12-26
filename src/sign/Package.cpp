@@ -1,5 +1,6 @@
 #include "sign/Package.h"
 
+#include "core/Paths.h"
 #include "core/Text.h"
 #include "msi/Cabinet.h"
 #include "msi/MsiHandle.h"
@@ -7,8 +8,6 @@
 #include "sign/Sha256.h"
 
 #include <algorithm>
-#include <atomic>
-#include <chrono>
 #include <filesystem>
 #include <fstream>
 #include <map>
@@ -77,32 +76,25 @@ std::vector<std::string> fileKeys(MSIHANDLE db) {
     return out;
 }
 
-fs::path scratchDir(const std::string& what) {
-    static std::atomic<unsigned> counter{0};
-    auto dir = fs::temp_directory_path() /
-               ("kompou-" + what + "-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()) + "-" +
-                std::to_string(++counter));
-    std::error_code ec;
-    fs::create_directories(dir, ec);
-    return dir;
+/// The path of the external cabinet `name` of the package. The job that signs did not build the package: a name that leads
+/// to another folder, or a link, would have any file of this computer signed in place.
+fs::path besidePackage(const std::string& msiPath, const std::string& name) {
+    auto dir = fs::u8path(msiPath).parent_path();
+    auto rel = replaceAll(name, "\\", "/");
+    if (!isPathBelow(rel, true) || hasLinkBelow(dir, fs::u8path(rel)))
+        throw FatalError("KOMPOU0427", "the external cabinet " + name + " of " + fs::u8path(msiPath).filename().u8string() +
+                                           " is not a file in the folder of the package",
+                         "The package is damaged, or made to have other files signed: do not sign it if it is not yours.");
+    return (dir / fs::u8path(rel)).make_preferred();
 }
-
-struct Scratch {
-    fs::path p;
-    ~Scratch() {
-        std::error_code ec;
-        fs::remove_all(p, ec);
-    }
-};
 
 /// The external cabinets of a package (paths next to it).
 std::vector<std::pair<int, std::string>> externalCabinets(const std::string& msiPath) {
     std::vector<std::pair<int, std::string>> out;
     msi::Handle db;
     if (MsiOpenDatabaseW(widen(msiPath).c_str(), MSIDBOPEN_READONLY, db.put()) != ERROR_SUCCESS) return out;
-    auto dir = fs::u8path(msiPath).parent_path();
     for (auto& m : mediaRows(db.get()))
-        if (!m.cabinet.empty() && m.cabinet[0] != '#') out.push_back({m.diskId, (dir / fs::u8path(m.cabinet)).u8string()});
+        if (!m.cabinet.empty() && m.cabinet[0] != '#') out.push_back({m.diskId, besidePackage(msiPath, m.cabinet).u8string()});
     return out;
 }
 
@@ -169,7 +161,7 @@ bool addCabinetRows(const std::string& msiPath, const std::vector<std::pair<int,
         !exec(L"CREATE TABLE `MsiDigitalSignature` (`Table` CHAR(32) NOT NULL, `SignObject` CHAR(72) NOT NULL, "
               L"`DigitalCertificate_` CHAR(72) NOT NULL, `Hash` OBJECT PRIMARY KEY `Table`, `SignObject`)"))
         return fail("MsiDigitalSignature");
-    Scratch scratch{scratchDir("certs")};
+    PrivateFolder scratch("certs");
     {
         msi::Handle view;
         if (MsiDatabaseOpenViewW(db.get(), L"SELECT `DigitalCertificate`, `CertData` FROM `MsiDigitalCertificate`", view.put()) !=
@@ -177,7 +169,7 @@ bool addCabinetRows(const std::string& msiPath, const std::vector<std::pair<int,
             MsiViewExecute(view.get(), 0) != ERROR_SUCCESS)
             return fail("MsiDigitalCertificate view");
         for (auto& [id, der] : certs) {
-            auto file = scratch.p / (id + ".cer");
+            auto file = scratch.path / (id + ".cer");
             std::ofstream(file, std::ios::binary) << der;
             msi::Handle rec(MsiCreateRecord(2));
             MsiRecordSetStringW(rec.get(), 1, widen(id).c_str());
@@ -308,26 +300,26 @@ bool verifyPackage(const std::string& msiPath, const Stage* stage, const Config&
         d.error("KOMPOU0412", name, "the package cannot be opened to check its files", "Check that it is a Windows Installer package.");
         return false;
     }
-    Scratch scratch{scratchDir("verify")};
+    PrivateFolder scratch("verify");
     std::map<std::string, std::string> contents;  // sha256 -> what it is
     auto keys = fileKeys(db.get());
-    std::map<std::string, std::string> targets;
-    for (auto& k : keys) targets[k] = (scratch.p / "files" / k).u8string();
+    std::map<std::string, std::string> targets;  // File key -> a file with a number: the key can be any path
+    for (auto& k : keys) targets[k] = (scratch.path / "files" / std::to_string(targets.size() + 1)).u8string();
     std::error_code ec;
-    fs::create_directories(scratch.p / "files", ec);
-    auto streams = saveStreams(db.get(), L"SELECT `Name`, `Data` FROM `_Streams`", scratch.p / "streams");
+    fs::create_directories(scratch.path / "files", ec);
+    auto streams = saveStreams(db.get(), L"SELECT `Name`, `Data` FROM `_Streams`", scratch.path / "streams");
     auto media = mediaRows(db.get());
     bool anyCabinet = false;
     for (auto& m : media) {
         if (m.cabinet.empty()) continue;
         anyCabinet = true;
         std::string cab = m.cabinet[0] == '#' ? (streams.count(m.cabinet.substr(1)) ? streams[m.cabinet.substr(1)] : std::string())
-                                              : (fs::u8path(msiPath).parent_path() / fs::u8path(m.cabinet)).u8string();
+                                              : besidePackage(msiPath, m.cabinet).u8string();
         if (!cab.empty() && fs::is_regular_file(fs::u8path(cab), ec)) msi::extractFromCabinet(cab, targets);
     }
     for (auto& [key, path] : targets)
         if (fs::is_regular_file(fs::u8path(path), ec)) contents[sha256File(path)] = "File " + key;
-    for (auto& [key, path] : saveStreams(db.get(), L"SELECT `Name`, `Data` FROM `Binary`", scratch.p / "binary"))
+    for (auto& [key, path] : saveStreams(db.get(), L"SELECT `Name`, `Data` FROM `Binary`", scratch.path / "binary"))
         contents[sha256File(path)] = "Binary " + key;
 
     std::set<std::string> skipped;  // inputs left unsigned on purpose (excluded, already signed, ...)

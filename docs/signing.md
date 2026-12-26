@@ -379,6 +379,8 @@ signing job:  kompou sign --stage msi out/app.msi --payload staging --signing si
   action code runs in the signing job.
 - `kompou build --payload` uses the signed copies. It fails if the payload is not signed yet
   (`KOMPOU0419`), or if the definition or a source file changed since staging (`KOMPOU0418`).
+- Every step that reads a staging folder refuses one that leads outside itself: with a link in the path of a
+  file to sign, or a link in a macOS bundle that leaves the bundle (`KOMPOU0417`).
 - `kompou sign --stage msi` signs the external cabinets, records them in the package, signs the
   package and runs the checks. With `--payload`, it also checks that the package contains the signed
   files.

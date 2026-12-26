@@ -1,5 +1,6 @@
 #include "frontend/Frontend.h"
 
+#include "core/Paths.h"
 #include "core/Process.h"
 #include "core/Text.h"
 
@@ -38,8 +39,8 @@ bool isScript(const std::string& ext) {
 /// provided by the runtime at evaluation time.
 bool bundle(const std::string& esbuild, const std::string& entry, std::string& code, Diagnostics& d,
             const std::string& where) {
-    auto out = fs::temp_directory_path() /
-               ("kompou-bundle-" + std::to_string(GetCurrentProcessId()) + "-" + std::to_string(GetTickCount64()) + ".js");
+    PrivateFolder work("bundle");
+    auto out = work.path / "bundle.js";
     std::vector<std::string> args = {entry,
                                      "--bundle",
                                      "--format=cjs",
@@ -55,14 +56,10 @@ bool bundle(const std::string& esbuild, const std::string& entry, std::string& c
     if (r.exitCode != 0) {
         d.error("KOMPOU0201", where, "esbuild could not compile " + entry + ":\n" + r.output,
                 "Fix the TypeScript/JavaScript error shown above (file:line:column).");
-        std::error_code ec;
-        fs::remove(out, ec);
         return false;
     }
     if (!r.output.empty()) fprintf(stderr, "%s", r.output.c_str());
     code = readFile(out);
-    std::error_code ec;
-    fs::remove(out, ec);
     return true;
 }
 

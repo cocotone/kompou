@@ -138,7 +138,8 @@ export function projectVersion(repo) {
 // ---- the settings file
 
 // The keys of each OS block and their kinds. "secret": a string that is masked in the log; each secret key <k> may be
-// given as <k>Env instead: the name of an environment variable holding it. "path": relative to the settings file.
+// given as <k>Env instead: the name of an environment variable holding it. "private": masked too, but
+// no secret: what identifies an account. "path": relative to the settings file.
 const KEYS = {
   windows: {
     signtool: "path",
@@ -158,12 +159,12 @@ const KEYS = {
     signIdentity: "string",
     notarize: "boolean",
     notaryKeychainProfile: "string",
-    notaryAppleId: "string",
+    notaryAppleId: "private",
     notaryTeamId: "string",
     notaryPassword: "secret",
     notaryKey: "path",
-    notaryKeyId: "string",
-    notaryIssuer: "string",
+    notaryKeyId: "private",
+    notaryIssuer: "private",
   },
   linux: {
     cahostDir: "path",
@@ -175,6 +176,8 @@ const KEYS = {
     gpgPassphrase: "secret",
   },
 };
+
+const isHidden = (kind) => kind === "secret" || kind === "private";
 
 function checkKind(where, value, kind) {
   const ok =
@@ -220,16 +223,16 @@ export function loadSettings({ file, os, log }) {
     }
     const kind = kinds[key];
     if (!kind) fail(`${where}: unknown key (known: ${Object.keys(kinds).join(", ")})`);
-    checkKind(where, value, kind === "path" || kind === "secret" ? "string" : kind);
+    checkKind(where, value, kind === "path" || isHidden(kind) ? "string" : kind);
     settings[key] = kind === "path" ? resolve(base, value) : value;
     origin[key] = "settings file";
   }
-  for (const [key, kind] of Object.entries(kinds)) if (kind === "secret") log.addSecret(settings[key]);
+  for (const [key, kind] of Object.entries(kinds)) if (isHidden(kind)) log.addSecret(settings[key]);
 
   // What was read, without the secrets.
   log.detail(`settings: ${file} (${os})`);
   for (const key of Object.keys(settings)) {
-    const shown = kinds[key] === "secret" ? "***" : JSON.stringify(settings[key]);
+    const shown = isHidden(kinds[key]) ? "***" : JSON.stringify(settings[key]);
     log.detail(`  ${key} = ${shown}   (${origin[key]})`);
   }
   return settings;

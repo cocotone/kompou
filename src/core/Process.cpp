@@ -130,10 +130,19 @@ ProcessResult runProcess(const std::string& exe, const std::vector<std::string>&
 }
 
 std::string findOnPath(const std::string& name) {
-    wchar_t buf[MAX_PATH * 4];
-    DWORD n = SearchPathW(nullptr, widen(name).c_str(), nullptr, DWORD(std::size(buf)), buf, nullptr);
-    if (n == 0 || n >= std::size(buf)) return {};
-    return narrow(buf);
+    // Only the folders of PATH. SearchPathW and CreateProcessW also look in the current folder, which may hold files of
+    // somebody else (a cloned repository): a program there is not the one the user installed.
+    if (name.empty() || name.find_first_of("\\/:") != std::string::npos) return {};
+    for (std::string dir : split(environmentVariable("PATH"), ';')) {
+        dir = replaceAll(dir, "\"", "");
+        if (dir.empty()) continue;
+        auto folder = fs::u8path(dir);
+        if (!folder.is_absolute()) continue;  // relative to the current folder
+        auto file = folder / fs::u8path(name);
+        DWORD attributes = GetFileAttributesW(file.c_str());
+        if (attributes != INVALID_FILE_ATTRIBUTES && !(attributes & FILE_ATTRIBUTE_DIRECTORY)) return file.u8string();
+    }
+    return {};
 }
 
 std::string executableDir() {

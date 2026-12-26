@@ -1,6 +1,7 @@
 #include "pipeline/BuildPipeline.h"
 
 #include "core/Json.h"
+#include "core/Paths.h"
 #include "core/Process.h"
 #include "core/Text.h"
 #include "frontend/Frontend.h"
@@ -32,7 +33,6 @@
 #include <windows.h>
 
 #include <algorithm>
-#include <atomic>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
@@ -289,15 +289,8 @@ void buildMacos(Evaluated& ev, BuildResult& result, Diagnostics& d, const Log& l
     // Code signing (sign/MacStage.h): the bundles and Mach-O files, then the .pkg is built from the signed
     // copies, then it is signed and notarized. A .dmg: the .pkg and its uninstaller are built in the work folder and
     // signed, then the disk image with them is written, signed and notarized.
-    static std::atomic<unsigned> counter{0};
-    auto work = fs::temp_directory_path() / ("kompou-pkg-" + std::to_string(GetCurrentProcessId()) + "-" + std::to_string(++counter));
-    struct Cleanup {
-        fs::path p;
-        ~Cleanup() {
-            std::error_code e;
-            fs::remove_all(p, e);
-        }
-    } cleanup{work};
+    PrivateFolder workFolder("pkg");
+    const auto& work = workFolder.path;
     const bool diskImage = req.target == Target::Dmg;
     const std::string packageName = dmg::fileNameFor(ev.pkg.product.name) + ".pkg";
     const std::string pkgOut = diskImage ? (work / "image" / fs::u8path(packageName)).u8string() : out;
@@ -432,17 +425,8 @@ void buildWindowsInstaller(Evaluated& ev, BuildResult& result, Diagnostics& d, c
     auto& pkg = ev.pkg;
 
     // A private work folder per build (the GUI can build several times in one process).
-    static std::atomic<unsigned> counter{0};
-    auto work = fs::temp_directory_path() /
-                ("kompou-cahost-" + std::to_string(GetCurrentProcessId()) + "-" + std::to_string(++counter));
-    fs::create_directories(work, ec);
-    struct Cleanup {
-        fs::path p;
-        ~Cleanup() {
-            std::error_code e;
-            fs::remove_all(p, e);
-        }
-    } cleanup{work};
+    PrivateFolder workFolder("cahost");
+    const auto& work = workFolder.path;
 
     msi::BuildOptions bo;
     std::string defaultOut = defaultOutput(entryPath, Target::Msi);

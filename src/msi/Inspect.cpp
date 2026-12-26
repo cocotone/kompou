@@ -2,6 +2,7 @@
 
 #include "core/Diagnostics.h"
 #include "core/JsonWriter.h"
+#include "core/Paths.h"
 #include "core/Text.h"
 #include "msi/Preview.h"
 
@@ -305,6 +306,16 @@ private:
     }
 };
 
+/// The environment variables that name folders of Windows or of the user: a [%NAME] of others (a token of a CI job, for
+/// example) is reported as it is written.
+bool isFolderVariable(const std::string& name) {
+    static const char* const kNames[] = {
+        "SystemDrive", "SystemRoot", "windir", "ComSpec", "ProgramFiles", "ProgramFiles(x86)", "ProgramW6432", "CommonProgramFiles",
+        "CommonProgramFiles(x86)", "CommonProgramW6432", "ProgramData", "ALLUSERSPROFILE", "PUBLIC", "USERPROFILE", "HOMEDRIVE",
+        "HOMEPATH", "APPDATA", "LOCALAPPDATA", "TEMP", "TMP"};
+    return std::any_of(std::begin(kNames), std::end(kNames), [&](const char* n) { return iequals(n, name); });
+}
+
 std::string Inspector::format(const std::string& s) const {
     std::string out;
     for (size_t i = 0; i < s.size();) {
@@ -334,7 +345,10 @@ std::string Inspector::format(const std::string& s) const {
             auto c = componentDir.find(name.substr(1));
             if (c != componentDir.end()) out += dirPath(c->second);
         } else if (!name.empty() && name[0] == '%') {
-            if (const char* e = std::getenv(name.substr(1).c_str())) out += e;
+            // The report may be passed on: a package must not choose what of the environment goes into it.
+            std::string variable = name.substr(1);
+            if (!isFolderVariable(variable)) out += "[" + name + "]";
+            else if (const char* e = std::getenv(variable.c_str())) out += e;
         } else {
             auto p = props.find(name);
             if (p != props.end()) out += p->second;
@@ -620,8 +634,13 @@ void Inspector::writePackage() {
         w.field("lastSequence", m.num("LastSequence"));
         w.field("name", embedded ? cab.substr(1) : cab);
         w.field("embedded", embedded);
+        // Only a file of the package's folder is looked for: not one that the name leads to elsewhere (on Windows a
+        // \\server\share name would also sign in to that server).
         std::error_code ec;
-        if (!embedded) w.field("present", fs::is_regular_file(folder / fs::u8path(cab), ec));
+        std::string relative = replaceAll(cab, "\\", "/");
+        if (!embedded)
+            w.field("present", isPathBelow(relative, true) && !hasLinkBelow(folder, fs::u8path(relative)) &&
+                                   fs::is_regular_file(folder / fs::u8path(relative), ec));
         w.endObject();
     }
     w.endArray();

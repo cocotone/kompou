@@ -67,8 +67,10 @@ LocalSystem in per-machine installations.
   must be on a local fixed drive, with no junction or symbolic link on its path, no second hard
   link, and SYSTEM, Administrators or TrustedInstaller as the owner of the file and of every folder
   above it. Otherwise the installation fails. Without these checks, a user who owns a folder on the
-  path could swap the file for a link between the check and the edit, and LocalSystem would edit,
-  or restore a backup over, a file of the user's choice.
+  path could swap the file for a link, and LocalSystem would edit, or restore a backup over, a file
+  of the user's choice. The checks are repeated on the open file, which stays open until the edit is
+  done, also for its backup and restore: what was checked is what is edited, even in a folder where
+  users may rename or replace files.
 - **Backups stay out of the user's reach.** The copy of an edited file that a rollback restores is
   kept in the registry (`Software\Kompou\ConfigEdits\<UpgradeCode>`, with the records of what each
   edit replaced), not next to the file. For per-machine installations the key is readable by SYSTEM
@@ -77,6 +79,22 @@ LocalSystem in per-machine installations.
 - **Windows's own rules and tasks are left alone.** A firewall rule name that a rule of Windows
   has (a group that is an `@` resource string) fails the installation instead of replacing that
   rule; task folders under `\Microsoft` and names with `\`, `.` or `..` are refused.
+- **A task is never registered over a user's.** Users can make tasks and folders in the Task
+  Scheduler, and the owner of a task stays its owner when an installation registers it again: they
+  could then change what runs as LocalSystem. In a per-machine installation, a task that is there
+  already and every existing folder of its path must belong to SYSTEM, Administrators or
+  TrustedInstaller; otherwise the installation fails and the log names the owner. A user can block an
+  installation this way (an administrator deletes the task or the folder), but not take it over.
+  Packages of Kompou 1.3.4 and earlier did not check this. An upgrade of such an installation removes
+  a task that a user had taken over; when the folder holds another task of that user, or with
+  `majorUpgrade.schedule` `"afterInstallExecute"` or `"afterInstallFinalize"`, the upgrade fails until
+  an administrator has deleted the user's tasks and folder.
+- **A rollback puts back what was there.** Before a firewall rule or a task (with its permissions) is
+  replaced or removed, a copy is kept with the records of the configuration edits. When the installation, repair or
+  uninstallation fails, that copy is restored; what a step refused before it changed anything is left
+  alone. What cannot be put back fails the installation before anything changes: a firewall rule that is
+  limited to some network interfaces, and a task that runs whether its user is signed in or not
+  (Windows does not give out the password). An uninstallation goes on, and says so in the log.
 - **An empty value does not widen a rule.** A firewall `program` or `port`, or a task `program`,
   that the definition gives but that resolves to nothing fails the installation, instead of a rule
   for every program or port.
@@ -111,7 +129,10 @@ What Kompou does and does not do with signing credentials:
   take a PFX password on its command line, which Kompou warns about (`KOMPOU0425`).
 - No certificate store is changed, and the input files are never changed (Kompou signs copies).
 - `kompou stage` and `kompou sign` let a CI job that holds the credentials run nothing but the
-  signing: no definition, esbuild or custom action code runs there.
+  signing: no definition, esbuild or custom action code runs there. What the build job hands over is
+  not trusted with more than being signed: a staging folder or a package that leads to files outside
+  itself is refused (`KOMPOU0417`, `KOMPOU0427`), and the placeholders of `signing.json`
+  (`{env:NAME}`) are not replaced in texts that come from the definition.
 
 `kompou.exe` and `kompou-gui.exe` in the release zips are Authenticode-signed when release-windows.yml has the
 project's certificate, and unsigned otherwise (the zips of test.yml are never signed, and never published). Check a download against
@@ -183,7 +204,7 @@ install time, possibly as LocalSystem. Pin them with a lockfile and keep them fe
   listed as secure (`secureProperties`) also from a standard user's repair of a per-machine
   product. Before a referenced value decides a firewall port, a task's program or the file to edit,
   make sure that whoever can set the property may decide that.
-- **Configuration edits in shared folders.** The owner checks keep users from redirecting an edit,
+- **Configuration edits in shared folders.** The checks keep users from redirecting an edit,
   but a folder that administrators own and that grants users write access (some applications set
   that up) lets users change the file's content before the edit. Edit files in folders that only
   administrators can change.
@@ -192,5 +213,8 @@ install time, possibly as LocalSystem. Pin them with a lockfile and keep them fe
 - **Same-name rules and tasks are replaced.** A firewall rule or a scheduled task with the name of
   one that another product made is replaced on install and removed on uninstall. Use names that
   are clearly yours, such as the product name.
+- **Values that a repair needs.** Windows Installer does not remember property values. When a rule's
+  `port` or `remoteAddresses` comes from a property without a default, a repair finds it empty and
+  fails (the rule stays as it was). Store the value in the registry and read it back with a search.
 - **Scripts as LocalSystem** run what you wrote, with the data the installation gives them; review
   them like any service code.

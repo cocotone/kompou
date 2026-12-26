@@ -93,7 +93,7 @@ else {
 }
 if (-not (Test-Path -LiteralPath $records)) { Fail "no records of the edits: $records" }
 else {
-    $copies = (Get-Item -LiteralPath $records).Property | Where-Object { $_ -like "*.copy" }
+    $copies = (Get-Item -LiteralPath $records).Property | Where-Object { $_ -like "*.copy*" -or $_ -like "*.kept-*" }
     if ($copies) { Fail "the commit left copies of the edited files: $($copies -join ', ')" }
     $states = (Get-Item -LiteralPath $records).Property | Where-Object { $_ -like "*.state" }
     foreach ($s in $states) {

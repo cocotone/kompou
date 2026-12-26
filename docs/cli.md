@@ -240,6 +240,10 @@ Each ICE message is printed with an explanation and a fix when Kompou knows the 
 also prints informational ICE messages. Set `KOMPOU_ICE_DEBUG=1` to print the raw messages that
 msi.dll returns.
 
+The ICE rules are custom actions: Windows Installer runs those of the `.cub` file on this PC. A package that
+brings actions of its own for this step is refused (`KOMPOU5004`), so validating a package does not run its
+code. A `.cub` file does run: use only one that you trust.
+
 ## dump
 
 Writes every table as JSON, sorted by primary key. Binary cells are shown as `{ bytes, sha1 }`; a PE image (a DLL or
@@ -292,7 +296,7 @@ kompou preview: 22 dialog(s) -> out/app-preview/index.html
 
 Directories are resolved like a fresh install on a typical machine (per-user folders for per-user
 packages). Progress and feature-tree texts are sample values. Text is measured with the
-Windows fonts, so line breaks and sizes match the real dialogs; anti-aliasing differs. `KOMPOU7001` means the package has no dialogs. See [ui.md](ui.md#previewing-dialogs).
+Windows fonts, so line breaks and sizes match the real dialogs; anti-aliasing differs. `KOMPOU7001` means the package has no dialogs, `KOMPOU7004` that a file cannot be written or that a dialog has a name that leads out of the output folder. See [ui.md](ui.md#previewing-dialogs).
 
 ## inspect
 
@@ -325,7 +329,9 @@ The report has these top-level fields:
 Directories are resolved with this PC's known folders. A dual-purpose package installed per-user
 goes to `%LOCALAPPDATA%\Programs`. Type 51 and type 35 custom actions that run before CostFinalize
 are applied. Conditions are evaluated with this PC's properties (`VersionNT`, `VersionNT64`, …).
-Properties found by AppSearch are unknown.
+Properties found by AppSearch are unknown. A reference to an environment variable (`[%NAME]`) is
+resolved only when it names a folder of Windows or of the user, such as `[%ProgramFiles]`: the report can be
+passed on, and a package does not get to put other variables into it.
 
 ```console
 > kompou inspect out/app.msi --scope machine -o app-report.json
@@ -380,8 +386,8 @@ lists the differences that remain and why.
 | ---- | -------- | ------- |
 | `KOMPOU8001` | error | the file is not a Windows Installer package |
 | `KOMPOU8002` | error | the definition already exists (pass `--force`) |
-| `KOMPOU8003` | warning | files could not be extracted (no cabinet next to the package, a cached package from `C:\Windows\Installer`); the definition is written, with each `source` where the file should be |
-| `KOMPOU8004` | error | a file cannot be written |
+| `KOMPOU8003` | warning | files could not be extracted (no cabinet next to the package, a cached package from `C:\Windows\Installer`), or the package names files outside of its own folder, which are not read; the definition is written, with each `source` where the file should be |
+| `KOMPOU8004` | error | a file cannot be written, or the package has one that would go outside of the output folder: through `..` in a name, or with a name that is a path on Windows (`\`, `:`) |
 
 ## practices
 

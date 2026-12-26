@@ -349,6 +349,20 @@ void testVersionInfo(const fs::path& work) {
     writeFile(bare, makeDll(Layout{}));
     CHECK(GetFileVersionInfoSizeW(wide(bare).c_str(), &handle) == 0);
     CHECK(GetLastError() == ERROR_RESOURCE_TYPE_NOT_FOUND);
+    // A resource whose wLength (its first two bytes) says that it is longer than it is, or that is too short to have one:
+    // VerQueryValueW would read past its end.
+    for (std::string block : {std::string("\xFF\xFF\x34\x00\x00\x00V", 7), std::string("\x04\x00\x00\x00\x00\x00", 6), std::string("\x02", 1)}) {
+        auto bad = work / "bad-version.dll";
+        writeFile(bad, makeDll(Layout{}));
+        HANDLE h = BeginUpdateResourceW(wide(bad).c_str(), FALSE);
+        CHECK(UpdateResourceW(h, MAKEINTRESOURCEW(16), MAKEINTRESOURCEW(1), 0, block.data(), DWORD(block.size())));
+        CHECK(EndUpdateResourceW(h, FALSE));
+        CHECK(GetFileVersionInfoSizeW(wide(bad).c_str(), &handle) == 0);
+        CHECK(GetLastError() == ERROR_RESOURCE_DATA_NOT_FOUND);
+        CHECK(!GetFileVersionInfoW(wide(bad).c_str(), 0, size, buf.data()));
+    }
+    CHECK(!GetFileVersionInfoW(wide(dll).c_str(), 0, 16, buf.data()));  // a buffer that is too small
+    CHECK(GetLastError() == ERROR_INSUFFICIENT_BUFFER);
     CHECK(GetFileVersionInfoSizeW(wide(work / "missing.dll").c_str(), &handle) == 0);
     CHECK(GetLastError() == ERROR_FILE_NOT_FOUND);
 }

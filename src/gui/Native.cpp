@@ -30,6 +30,18 @@ struct ComPtr {
     explicit operator bool() const { return p != nullptr; }
 };
 
+/// A program of Windows by its full path: a bare name would be looked for in the current folder first.
+std::wstring windowsProgram(const wchar_t* name) {
+    wchar_t dir[MAX_PATH];
+    UINT n = GetWindowsDirectoryW(dir, MAX_PATH);
+    return n && n < MAX_PATH ? std::wstring(dir, n) + L"\\" + name : std::wstring();
+}
+std::wstring systemProgram(const wchar_t* name) {
+    wchar_t dir[MAX_PATH];
+    UINT n = GetSystemDirectoryW(dir, MAX_PATH);
+    return n && n < MAX_PATH ? std::wstring(dir, n) + L"\\" + name : std::wstring();
+}
+
 } // namespace
 
 std::optional<std::string> showOpenDialog(void* owner, FileDialogKind kind, const std::string& initialDir,
@@ -64,7 +76,8 @@ std::optional<std::string> showOpenDialog(void* owner, FileDialogKind kind, cons
     DWORD flags = 0;
     dlg->GetOptions(&flags);
     if (kind == FileDialogKind::Folder) flags |= FOS_PICKFOLDERS;
-    dlg->SetOptions(flags | FOS_FORCEFILESYSTEM | FOS_FILEMUSTEXIST | FOS_PATHMUSTEXIST);
+    // FOS_NOCHANGEDIR: the folder of the opened file does not become the current folder, where Windows looks for DLLs.
+    dlg->SetOptions(flags | FOS_NOCHANGEDIR | FOS_FORCEFILESYSTEM | FOS_FILEMUSTEXIST | FOS_PATHMUSTEXIST);
 
     if (!initialDir.empty()) {
         ComPtr<IShellItem> folder;
@@ -93,7 +106,7 @@ void shellOpen(const std::string& target) {
 
 void revealInExplorer(const std::string& path) {
     std::wstring args = L"/select,\"" + widen(path) + L"\"";
-    ShellExecuteW(nullptr, L"open", L"explorer.exe", args.c_str(), nullptr, SW_SHOWNORMAL);
+    ShellExecuteW(nullptr, L"open", windowsProgram(L"explorer.exe").c_str(), args.c_str(), nullptr, SW_SHOWNORMAL);
 }
 
 void openInEditor(const std::string& path, int line) {
@@ -101,12 +114,12 @@ void openInEditor(const std::string& path, int line) {
     if (!code.empty()) {
         // code.cmd is a batch file; run it hidden through cmd.exe.
         std::wstring args = L"/d /c \"\"" + widen(code) + L"\" -g \"" + widen(path) + L":" + std::to_wstring(line > 0 ? line : 1) + L"\"\"";
-        ShellExecuteW(nullptr, L"open", L"cmd.exe", args.c_str(), nullptr, SW_HIDE);
+        ShellExecuteW(nullptr, L"open", systemProgram(L"cmd.exe").c_str(), args.c_str(), nullptr, SW_HIDE);
         return;
     }
     auto file = widen(path);
     if (reinterpret_cast<INT_PTR>(ShellExecuteW(nullptr, L"edit", file.c_str(), nullptr, nullptr, SW_SHOWNORMAL)) > 32) return;
-    ShellExecuteW(nullptr, L"open", L"notepad.exe", (L"\"" + file + L"\"").c_str(), nullptr, SW_SHOWNORMAL);
+    ShellExecuteW(nullptr, L"open", systemProgram(L"notepad.exe").c_str(), (L"\"" + file + L"\"").c_str(), nullptr, SW_SHOWNORMAL);
 }
 
 long long fileTimeMs(const std::string& path) {

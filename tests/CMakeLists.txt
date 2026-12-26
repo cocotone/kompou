@@ -582,6 +582,12 @@ add_test(NAME cli.cub-missing COMMAND kompou validate "${_out}/01-minimal.msi" -
 set_tests_properties(cli.cub-missing PROPERTIES DEPENDS build.01-minimal PASS_REGULAR_EXPRESSION "error KOMPOU5001")
 add_test(NAME cli.preview-unknown-dialog COMMAND kompou preview "${_out}/ui-japanese.msi" -o "${_out}/preview-unknown" --dialog NoSuchDlg)
 set_tests_properties(cli.preview-unknown-dialog PROPERTIES DEPENDS ui-showcase.japanese PASS_REGULAR_EXPRESSION "error KOMPOU7002")
+# Validation runs the ICEs of darice.cub only: a package that brings its own is refused before anything runs.
+foreach(_own IN ITEMS own-ice-table own-ice-action)
+  add_test(NAME validate.${_own}
+           COMMAND kompou build "${CMAKE_CURRENT_SOURCE_DIR}/validate/${_own}.ts" -o "${_out}/${_own}.msi" --validate)
+  set_tests_properties(validate.${_own} PROPERTIES PASS_REGULAR_EXPRESSION "error KOMPOU5004")
+endforeach()
 # `kompou import` of a package whose external cabinets were not copied with it.
 add_test(NAME import.missing-cabinets
          COMMAND ${CMAKE_COMMAND} -DKOMPOU=$<TARGET_FILE:kompou> -DMSI=${_out}/15-media.msi -DOUT=${_out}/import-missing-cabinets

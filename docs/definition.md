@@ -532,7 +532,9 @@ per-user packages, `KOMPOU1620`; it cannot have a boot trigger, `KOMPOU1625`). I
 user installs for all users. Durations
 (`timeLimit`, `repeat`, `delay`) are ISO 8601: `"PT1H"`, `"PT30S"`. The `name` is one name (no
 `\`), and the `folder` may not contain `.` or `..` or be under `\Microsoft`, which holds the tasks
-of Windows; those, and a `program` that resolves to an empty value, fail the installation.
+of Windows; those, and a `program` that resolves to an empty value, fail the installation. So does,
+in a per-machine installation, a task or a folder of that name that a user made
+([security.md](security.md#native-actions)).
 
 **How it runs.** Each entry gets a deferred action that installs it and a rollback action that
 undoes it, and the same pair for the removal (`kompou inspect` lists them as `Kompou_<id>_I`,
@@ -543,7 +545,8 @@ LocalSystem in per-machine packages and as the installing user in per-user ones.
 embedded in the package's copy of the CA host; only the values with references travel in
 CustomActionData, set by Type 51 actions right before the deferred ones, so no immediate custom
 action can change what an elevated action does. A failed installation step fails the
-installation; a failed removal or rollback step is logged and the uninstall goes on. With
+installation; a failed removal or rollback step is logged and the uninstall goes on. A rollback puts
+back the firewall rule or the task that was there before the step, or leaves none if there was none. With
 `majorUpgrade.schedule` `"afterInstallExecute"` or `"afterInstallFinalize"`, the old version's
 removals are skipped during the upgrade (the new version has already made its own).
 

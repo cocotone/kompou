@@ -144,11 +144,13 @@ void test_find_on_path() {
     CHECK_EQ(findOnPath(tool.string()), tool.string());
     CHECK_EQ(findOnPath((bin / "kompou-test-data").string()), std::string());
 
-    // An empty PATH entry is the current directory.
+    // An empty or relative PATH entry is the current directory, or below it: skipped.
     auto cwd = fs::current_path();
     fs::current_path(bin);
-    setenv("PATH", "/kompou-no-such-dir:", 1);
-    CHECK_EQ(findOnPath("kompou-test-tool"), std::string("./kompou-test-tool"));
+    for (const char* path : {"/kompou-no-such-dir:", ":/kompou-no-such-dir", ".", "../bin"}) {
+        setenv("PATH", path, 1);
+        CHECK_EQ(findOnPath("kompou-test-tool"), std::string());
+    }
     fs::current_path(cwd);
 
     setenv("PATH", saved.c_str(), 1);

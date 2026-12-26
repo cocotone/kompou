@@ -5,6 +5,7 @@
 #include "core/Process.h"
 
 #include "core/Diagnostics.h"
+#include "core/Text.h"
 
 #include <cerrno>
 #include <cstdlib>
@@ -126,15 +127,16 @@ ProcessResult runProcess(const std::string& exe, const std::vector<std::string>&
 std::string findOnPath(const std::string& name) {
     if (name.empty()) return {};
     if (name.find('/') != std::string::npos) return isExecutableFile(name) ? name : std::string();
-    // execvp's search: the directories of PATH in order, an empty entry being the current directory.
+    // The directories of PATH in order. Unlike execvp, an empty or relative entry is skipped: it is the current
+    // directory, or below it, which may hold files of somebody else (a cloned repository).
     const char* env = std::getenv("PATH");
     std::string path = env ? env : "/usr/bin:/bin";
     size_t start = 0;
     for (;;) {
         size_t end = path.find(':', start);
         std::string dir = path.substr(start, end == std::string::npos ? std::string::npos : end - start);
-        std::string candidate = (dir.empty() ? std::string(".") : dir) + "/" + name;
-        if (isExecutableFile(candidate)) return candidate;
+        std::string candidate = dir + "/" + name;
+        if (startsWith(dir, "/") && isExecutableFile(candidate)) return candidate;
         if (end == std::string::npos) return {};
         start = end + 1;
     }

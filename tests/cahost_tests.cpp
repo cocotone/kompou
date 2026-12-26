@@ -166,6 +166,83 @@ void systemFileTests() {
     CHECK(full == std::wstring(windows) + L"\\win.ini");
 }
 
+// ConfigFile: what was checked is what is edited. The file stays open, and the path no longer matters.
+void openFileTests() {
+    std::string error, text;
+    auto handleOf = [](const std::wstring& path) {
+        return CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, 0, nullptr);
+    };
+    // The state after a swap between the check and the opening: the open file is not the one the path was checked for.
+    fs::create_directories(g_dir / "swapped");
+    write("swapped/s.json", "{}");
+    std::wstring junction = (g_dir / "swap").wstring(), target = (g_dir / "swapped").wstring();
+    std::wstring command = L"cmd /c mklink /J \"" + junction + L"\" \"" + target + L"\" >nul";
+    CHECK(_wsystem(command.c_str()) == 0);
+    HANDLE h = handleOf(junction + L"\\s.json");
+    CHECK(h != INVALID_HANDLE_VALUE);
+    CHECK(!checkOpenFile(h, junction + L"\\s.json", error));
+    CHECK(error.find("leads to another file") != std::string::npos);
+    CloseHandle(h);
+    // Another name of a file.
+    auto one = write("open-one.json", "{}");
+    CHECK(CreateHardLinkW((g_dir / "open-two.json").wstring().c_str(), one.c_str(), nullptr));
+    h = handleOf(one);
+    CHECK(!checkOpenFile(h, one, error));
+    CHECK(error.find("hard links") != std::string::npos);
+    CloseHandle(h);
+    // A file of Windows passes, by its long path in any case.
+    wchar_t windows[MAX_PATH];
+    GetWindowsDirectoryW(windows, MAX_PATH);
+    std::wstring ini = std::wstring(windows) + L"\\WIN.INI";
+    h = handleOf(ini);
+    bool passed = h != INVALID_HANDLE_VALUE && checkOpenFile(h, ini, error);
+    if (!passed) std::fprintf(stderr, "  WIN.INI: %s\n", error.c_str());
+    CHECK(passed);
+    if (h != INVALID_HANDLE_VALUE) CloseHandle(h);
+
+    // While it is open, nobody replaces, deletes or writes the file, or moves its folder away; reading goes on.
+    fs::create_directories(g_dir / "held");
+    auto file = write("held/h.json", "{\"a\": 1, \"long\": \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"}");
+    {
+        ConfigFile f;
+        CHECK(f.open(file, false, error));
+        CHECK(!f.missing());
+        CHECK(!MoveFileW(file.c_str(), (g_dir / "held" / "away.json").wstring().c_str()));
+        CHECK(!MoveFileW((g_dir / "held").wstring().c_str(), (g_dir / "held-away").wstring().c_str()));
+        CHECK(!DeleteFileW(file.c_str()));
+        CHECK(!std::ofstream(file, std::ios::app).is_open());
+        // Several edits through the one handle; the file gets shorter and longer.
+        CHECK(applyConfigEdit(f, edit("json", "/long", "remove"), nullptr, error));
+        CHECK(f.read(text, error) && text == "{\"a\": 1}");
+        CHECK(applyConfigEdit(f, edit("json", "/b", "set", "2", "number"), nullptr, error));
+        CHECK(f.read(text, error) && text == "{\"a\": 1, \"b\": 2}");
+        CHECK(f.write("{}", error));
+    }
+    CHECK_TEXT(file, "{}");
+    // A missing file is no refusal, and nothing makes it.
+    ConfigFile none;
+    CHECK(none.open((g_dir / "none.json").wstring(), false, error));
+    CHECK(none.missing());
+    CHECK(!none.read(text, error) && !none.write("x", error));
+    CHECK(!fs::exists(g_dir / "none.json"));
+    // A read-only file: an edit that changes nothing succeeds, another says why not.
+    auto locked = write("locked.json", "{\"a\": 1}");
+    SetFileAttributesW(locked.c_str(), FILE_ATTRIBUTE_READONLY);
+    CHECK(applyConfigEdit(locked, edit("json", "/none", "remove"), nullptr, error));
+    CHECK(!applyConfigEdit(locked, edit("json", "/a", "remove"), nullptr, error));
+    CHECK(error.find("cannot write the file (error 5)") != std::string::npos);
+    SetFileAttributesW(locked.c_str(), FILE_ATTRIBUTE_NORMAL);
+    // As LocalSystem, a link or a second name is refused.
+    CHECK(!ConfigFile().open(junction + L"\\s.json", true, error));
+    CHECK(!ConfigFile().open(one, true, error));
+    // The value of an edit may be a secret: the error, which goes to the log, does not repeat it.
+    auto values = write("values.json", "{}");
+    for (const char* type : {"number", "boolean", "json"}) {
+        CHECK(!applyConfigEdit(values, edit("json", "/a", "set", "s3cret-value", type), nullptr, error));
+        CHECK(!error.empty() && error.find("s3cret") == std::string::npos);
+    }
+}
+
 void xmlTests() {
     const std::string base = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\r\n<configuration>\r\n  <appSettings>\r\n"
                              "    <add key=\"Port\" value=\"80\" />\r\n  </appSettings>\r\n</configuration>\r\n";
@@ -232,6 +309,21 @@ void xmlTests() {
     CHECK(error.find("line") != std::string::npos);
 }
 
+// The owners a task and its folders may have before a per-machine installation registers its task there.
+void ownerTests() {
+    std::string who;
+    CHECK(ownedByAdministrators(L"O:SYG:SYD:(A;;FA;;;SY)", who));
+    CHECK(ownedByAdministrators(L"O:BA", who));
+    CHECK(ownedByAdministrators(L"O:S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464", who));
+    CHECK(!ownedByAdministrators(L"O:S-1-5-21-1-2-3-1001G:SYD:(A;;FA;;;SY)", who));
+    CHECK(who == "S-1-5-21-1-2-3-1001");
+    CHECK(!ownedByAdministrators(L"O:BU", who));
+    CHECK(!ownedByAdministrators(L"O:LS", who));
+    CHECK(!ownedByAdministrators(L"D:(A;;FA;;;SY)", who));  // no owner
+    CHECK(!ownedByAdministrators(L"", who));
+    CHECK(!ownedByAdministrators(L"not SDDL", who));
+}
+
 } // namespace
 
 int main() {
@@ -242,6 +334,8 @@ int main() {
     jsonTests();
     xmlTests();
     systemFileTests();
+    openFileTests();
+    ownerTests();
     std::error_code ec;
     fs::remove_all(g_dir, ec);
     std::printf("%d checks, %d failures\n", g_checks, g_failures);

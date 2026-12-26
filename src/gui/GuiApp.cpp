@@ -769,7 +769,10 @@ struct App::Impl {
         });
 
         wv.bind("kompou_openExternal", [](const ValueView& args) -> Value {
-            shellOpen(argString(args, 0));
+            // Web pages only: the shell would run a program, or open a file, that it is given.
+            std::string url = argString(args, 0);
+            if (!startsWith(url, "https://")) return choc::value::createBool(false);
+            shellOpen(url);
             return choc::value::createBool(true);
         });
         wv.bind("kompou_reveal", [](const ValueView& args) -> Value {

@@ -1,5 +1,6 @@
 #include "msi/Validate.h"
 
+#include "core/Paths.h"
 #include "msi/Cabinet.h"
 #include "msi/MsiHandle.h"
 
@@ -150,12 +151,45 @@ void restore(MSIHANDLE db, const SavedTable& st) {
     }
 }
 
+std::set<std::string> firstColumn(MSIHANDLE db, const std::string& table) {
+    std::set<std::string> out;
+    if (!tableExists(db, table)) return out;
+    auto columns = columnInfo(db, table);
+    if (columns.names.empty()) return out;
+    Handle view;
+    std::string sql = "SELECT `" + columns.names[0] + "` FROM `" + table + "`";
+    check(MsiDatabaseOpenViewW(db, widen(sql).c_str(), view.put()), "open " + table);
+    check(MsiViewExecute(view.get(), 0), "execute " + table);
+    for (;;) {
+        Handle rec;
+        if (MsiViewFetch(view.get(), rec.put()) != ERROR_SUCCESS) break;
+        out.insert(recordString(rec.get(), 1));
+    }
+    return out;
+}
+
+/// The validation runs the custom actions that the merged _ICESequence names, on this computer, and in a merge the rows of
+/// the package win. A package must not bring any of them: checking a package would run its code.
+void refuseOwnIces(MSIHANDLE db, MSIHANDLE cub, const std::string& msiPath) {
+    auto refuse = [&](const std::string& what) {
+        throw FatalError("KOMPOU5004", msiPath + " has " + what + ", which ICE validation would run from the package",
+                         "Validation runs only the actions of the .cub file. Take it out of the package, or give the custom action\n"
+                         "or the binary another name. If the package is not yours, do not trust it.");
+    };
+    for (auto& t : tableNames(db))
+        if (startsWith(t, "_ICE")) refuse("the table " + t);
+    for (const char* table : {"CustomAction", "Binary"}) {
+        auto own = firstColumn(db, table);
+        for (auto& key : firstColumn(cub, table))
+            if (own.count(key)) refuse("the " + std::string(table) + " row " + key);
+    }
+}
+
 } // namespace
 
 std::vector<IceMessage> runIceValidation(const std::string& msiPath, const std::string& cubPath) {
-    auto tmpDir = fs::temp_directory_path() / ("kompou-ice-" + std::to_string(GetCurrentProcessId()));
-    fs::create_directories(tmpDir);
-    auto copy = tmpDir / "package.msi";
+    PrivateFolder tmp("ice");
+    auto copy = tmp.path / "package.msi";
     fs::copy_file(fs::u8path(msiPath), copy, fs::copy_options::overwrite_existing);
 
     std::vector<IceMessage> messages;
@@ -163,6 +197,8 @@ std::vector<IceMessage> runIceValidation(const std::string& msiPath, const std::
         Handle db, cub;
         check(MsiOpenDatabaseW(copy.wstring().c_str(), MSIDBOPEN_TRANSACT, db.put()), "MsiOpenDatabase(" + msiPath + ")");
         check(MsiOpenDatabaseW(widen(cubPath).c_str(), MSIDBOPEN_READONLY, cub.put()), "MsiOpenDatabase(" + cubPath + ")");
+
+        refuseOwnIces(db.get(), cub.get(), msiPath);
 
         std::vector<SavedTable> saved;
         for (auto& t : tableNames(cub.get())) {
@@ -201,8 +237,6 @@ std::vector<IceMessage> runIceValidation(const std::string& msiPath, const std::
         if (orc != ERROR_SUCCESS)
             check(orc, "MsiOpenPackage (validation copy)");
     }
-    std::error_code ec;
-    fs::remove_all(tmpDir, ec);
     return messages;
 }
 

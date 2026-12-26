@@ -222,13 +222,6 @@ std::string constant(const std::string& s) {
     return out;
 }
 
-/// A line of comment text: no line breaks.
-std::string oneLine(std::string s) {
-    for (char& c : s)
-        if (c == '\n' || c == '\r') c = ' ';
-    return s;
-}
-
 /// The columns a text takes: a character of ASCII one, any other two (as Japanese does in a monospaced font).
 size_t columns(const std::string& s) {
     size_t n = 0;
@@ -250,7 +243,7 @@ void comment(std::string& out, const std::string& text, const std::string& lead 
         line = more;
         empty = true;
     };
-    std::istringstream words(oneLine(text));
+    std::istringstream words(commentText(text));
     std::string word;
     while (words >> word) {
         bool cuttable = std::any_of(word.begin(), word.end(), [](char c) { return static_cast<unsigned char>(c) >= 0x80; });
@@ -278,10 +271,10 @@ void comment(std::string& out, const std::string& text, const std::string& lead 
     if (!empty) out += line + "\n";
 }
 
-/// A documentation comment (/** ... */), closed on its last line.
+/// A documentation comment (/** ... */), closed on its last line and not by its text.
 void doc(std::string& out, const std::string& text) {
     std::string c;
-    comment(c, text, "/** ", " *  ");
+    comment(c, replaceAll(text, "*/", "* /"), "/** ", " *  ");
     c.pop_back();
     out += c + " */\n";
 }
@@ -724,7 +717,7 @@ struct Generator {
 
             std::string folderId = dirs.chain(*loc, base + "Folder");
             std::string constName = constant(t) + (kind == "bundle" ? "_BUNDLE" : "_FILE");
-            sections += "\n// ---- " + title + ": " + describe(*loc, scope == "perUser") + (mac() ? "/" : "\\") + name + "\n";
+            sections += "\n// ---- " + commentText(title + ": " + describe(*loc, scope == "perUser") + (mac() ? "/" : "\\") + name) + "\n";
             facts(sections, member(target, "facts"));
             for (const auto& r : strings(member(target, "requires"))) {
                 if (auto f = fact(r)) comment(sections, std::string(pick("Before the build: ", "ビルドの前に: ")) + f->text, "// ! ", "//   ");
@@ -756,8 +749,14 @@ struct Generator {
                 std::string bundleId = dirs.add(folderId, name, base + "Bundle");
                 // Files of the bundle with attributes of their own each come from an importDirectory of their own.
                 std::vector<std::pair<std::string, std::vector<std::string>>> attributed;
-                for (const auto& [bundleFile, attrs] : members(member(artifact, "attributes")))
+                for (const auto& [bundleFile, attrs] : members(member(artifact, "attributes"))) {
                     attributed.emplace_back(bundleFile, strings(attrs));
+                    // They become keys of the definition: only those of practice.schema.json.
+                    for (const auto& a : attributed.back().second)
+                        if (a != "readOnly" && a != "hidden" && a != "system")
+                            errors.push_back("the practice gives " + commentText(bundleFile) + " the attribute \"" + commentText(a) +
+                                             "\": it can be readOnly, hidden or system");
+                }
                 std::string var = pascal(t);
                 var[0] = char(std::tolower(static_cast<unsigned char>(var[0])));
                 std::string exclude;
@@ -771,7 +770,7 @@ struct Generator {
                 for (const auto& [bundleFile, attrs] : attributed) {
                     std::string v = var + "File" + std::to_string(++n), flags;
                     for (const auto& a : attrs) flags += (flags.empty() ? "" : ", ") + a + ": true";
-                    sections += "// " + bundleFile + pick(", if the bundle has it: ", "（バンドルにあれば）: ") + join(attrs, ", ") + "\n";
+                    sections += "// " + commentText(bundleFile + pick(", if the bundle has it: ", "（バンドルにあれば）: ") + join(attrs, ", ")) + "\n";
                     sections += "const " + v + " = importDirectory(" + constName + ", { directory: " + tsString(bundleId) +
                                 ", feature: " + tsString(feature) + ", prefix: " + tsString(base + "File" + std::to_string(n)) +
                                 ", include: [" + tsString(bundleFile) + "], file: { " + flags + " } });\n";
@@ -807,7 +806,7 @@ struct Generator {
             doc(consts, title + pick(": a folder of them, installed as it is; undefined installs none.",
                                      ": それを入れたフォルダー。そのまま入る。undefined なら入れない。"));
             consts += "const " + constName + ": string | undefined = undefined;\n";
-            sections += "\n// ---- " + title + ": " + describe(loc, scope == "perUser") + "\n";
+            sections += "\n// ---- " + commentText(title + ": " + describe(loc, scope == "perUser")) + "\n";
             facts(sections, member(c, "facts"));
             needsImport = true;
             sections += "const " + var + " = " + constName + " === undefined ? { directories: {}, components: {} }\n" +
@@ -879,7 +878,7 @@ struct Generator {
 
         // Dependencies: the strategies of the knowledge file that suit this kind of product.
         for (const auto& [id, d] : members(member(p, "dependencies"))) {
-            out += "\n// ---- " + id + " (" + str(d, "knowledge") + ")\n";
+            out += "\n// ---- " + commentText(id + " (" + str(d, "knowledge") + ")") + "\n";
             facts(out, member(d, "facts"));
             auto use = strings(member(d, "use")), avoid = strings(member(d, "avoid"));
             if (!use.empty()) comment(out, std::string(pick("Use: ", "使う: ")) + join(use, ", "), "// ", "//   ");
