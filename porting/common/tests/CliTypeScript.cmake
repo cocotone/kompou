@@ -16,6 +16,9 @@ foreach(reg utf16le.reg utf8.reg shift-jis.reg)
 endforeach()
 
 # The project's own esbuild, where npm puts it: node_modules/@esbuild/<os>-<arch>/bin/esbuild.
+# The .git makes WORK the project's folder, where the search ends (projectFolders in core/Paths.h): init writes a
+# package.json into the folder below it.
+file(MAKE_DIRECTORY "${WORK}/.git")
 string(REGEX MATCH "node_modules/@esbuild/[^/]+/bin/esbuild$" esbuild_rel "${ESBUILD}")
 if(NOT esbuild_rel)
     message(FATAL_ERROR "ESBUILD is not under node_modules/@esbuild/<os>-<arch>/bin: ${ESBUILD}")

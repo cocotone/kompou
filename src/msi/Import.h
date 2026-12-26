@@ -11,6 +11,7 @@
 
 #include "core/Diagnostics.h"
 
+#include <cstdint>
 #include <string>
 #include <utility>
 #include <vector>
