@@ -12,6 +12,8 @@
 #include "dmg/Read.h"
 #include "ir/Model.h"
 #include "pkg/Folders.h"
+#include "pkg/Languages.h"
+#include "pkg/LanguagesReader.h"
 #include "pkg/Read.h"
 #include "pkg/Uninstaller.h"
 
@@ -119,9 +121,13 @@ std::vector<std::string> quotedIds(const std::string& call) {
     return out;
 }
 
+/// A text that Installer shows, in each language of the package; one text when it has no languages.
+using Texts = std::vector<std::string>;
+
 /// A choice of the Distribution.
 struct ChoiceNode {
-    std::string id, title, description, selectedScript;
+    std::string id, selectedScript;
+    Texts title, description;
     bool visible = true, enabled = true, selected = true;
     std::vector<std::string> packages;        // pkg-ref ids
     std::vector<const ChoiceNode*> children;  // from the outline
@@ -129,7 +135,8 @@ struct ChoiceNode {
 
 /// A feature as it goes into the definition.
 struct FeatureDecl {
-    std::string id, parent, title, description;
+    std::string id, parent;
+    Texts title, description;
     bool hidden = false;
     int level = 1;
     bool allowAbsent = true;
@@ -169,6 +176,7 @@ public:
                 budget = opt.maxGrowth && size > (UINT64_MAX - opt.maxFiles) / opt.maxGrowth ? UINT64_MAX : opt.maxFiles + size * opt.maxGrowth;
             readArchives();
             distribution = xml::parse(main.distribution);
+            readLanguages();
             product();
             choices();
             features();
@@ -347,12 +355,6 @@ private:
                         "Import the installer package; the uninstaller next to it is read with it.");
             throw Refused();
         }
-        for (auto& [path, data] : main.resources)
-            if (endsWith(path, ".lproj/Localizable.strings")) {
-                diags.error("KOMPOU8005", opt.packagePath, "the package is in several languages, which kompou import does not read yet",
-                            "Build the package again in one language, if you have its definition: kompou build --culture <culture>.");
-                throw Refused();
-            }
     }
 
     static const ComponentFolder* folderNamed(const PackageArchive& p, const std::string& folder) {
@@ -372,8 +374,34 @@ private:
 
     // ------------------------------------------------------------------ the Distribution
 
+    /// The languages of a package with several, the first culture of its build first.
+    void readLanguages() {
+        const std::string file = ".lproj/Localizable.strings";
+        std::vector<std::string> found;
+        for (auto& [path, data] : main.resources) {
+            if (!endsWith(path, file)) continue;
+            found.push_back(path.substr(0, path.size() - file.size()));
+            languages.push_back({found.back(), {}, readStringsFile(data)});
+        }
+        const auto cultures = culturesOf(found);
+        for (size_t i = 0; i < languages.size(); ++i) languages[i].culture = cultures[i];
+    }
+
+    /// A text of the Distribution: in a package with several languages it is the key of the texts.
+    Texts shown(const std::string& text) const {
+        if (languages.empty()) return {text};
+        Texts out;
+        for (auto& l : languages) {
+            auto it = l.texts.find(text);
+            out.push_back(it == l.texts.end() ? text : it->second);
+        }
+        return out;
+    }
+
     void product() {
-        if (auto* t = distribution.child("title")) name = t->text;
+        auto* t = distribution.child("title");
+        names = shown(t ? t->text : std::string());
+        name = names[0];
         auto* prod = distribution.child("product");
         if (!prod) throw std::runtime_error("the Distribution has no <product>");
         identifier = prod->attributeOr("id");
@@ -404,8 +432,8 @@ private:
             if (e.name != "choice") continue;
             ChoiceNode c;
             c.id = e.attributeOr("id");
-            c.title = e.attributeOr("title");
-            c.description = e.attributeOr("description");
+            c.title = shown(e.attributeOr("title"));
+            c.description = shown(e.attributeOr("description"));
             c.visible = e.attributeOr("start_visible", "true") != "false";
             c.enabled = e.attributeOr("start_enabled", "true") != "false";
             c.selected = e.attributeOr("start_selected", "true").find("true") != std::string::npos;  // or startSelected(true)
@@ -453,7 +481,7 @@ private:
             f.folder = packageOf(*files);
             const std::string suffix = startsWith(c.id, prefix) ? c.id.substr(prefix.size()) : c.id;
             if (endsWith(f.folder, ".pkg")) f.id = f.folder.substr(0, f.folder.size() - 4);
-            else f.id = toLowerAscii(c.title) == suffix ? c.title : suffix;  // a feature without files: its title is its id by default
+            else f.id = toLowerAscii(c.title[0]) == suffix ? c.title[0] : suffix;  // a feature without files: its title is its id by default
             if (!isMsiIdentifier(f.id)) throw std::runtime_error("'" + f.id + "' is not the id of a feature");
             if (!ids.insert(toLowerAscii(f.id)).second) throw std::runtime_error("the feature " + f.id + " is there twice");
             if (toLowerAscii(f.id) != suffix) note("the choice " + c.id + " does not match the feature id '" + f.id + "' as Kompou names it");
@@ -504,7 +532,9 @@ private:
             sharedFrom(scriptOf(main, c.name, removes ? "./postinstall" : "./preinstall"));
             break;
         }
-        newerMessage = jsStringAfter(script, "my.result.message = ").value_or("");
+        // The message about a newer release (majorUpgrade).
+        for (auto* marker : {"my.result.message = ", "my.result.message = system.localizedString("})
+            if (auto message = jsStringAfter(script, marker)) newerMessage = shown(*message);
     }
 
     void sharedFrom(const std::string& text) {
@@ -742,41 +772,62 @@ private:
         if (noted.insert(n).second) rep.notes.push_back(n);
     }
 
-    /// Adds the page or picture of `element` to the outputs, and returns its path in macos/, or an empty value. An .rtfd page is
-    /// a folder.
-    Js page(const char* element, const std::string& key) {
+    /// A text of the definition; loc(`id`) when it differs between the languages.
+    Js localized(const Texts& texts, const std::string& id) {
+        if (std::all_of(texts.begin(), texts.end(), [&](auto& t) { return t == texts[0]; })) return Js::text(texts[0]);
+        strings.emplace_back(id, texts);
+        Js loc;
+        loc.raw = "loc(" + ts::q(id) + ")";
+        return loc;
+    }
+
+    /// Adds the page or picture of `element` to the outputs, and returns its path in macos/, or an empty value; when each
+    /// language has one of its own, loc(`id`) with their paths in macos/<language>/. An .rtfd page is a folder.
+    Js page(const char* element, const std::string& key, const std::string& id) {
         auto* e = distribution.child(element);
         if (!e) return {};
-        const std::string file = e->attributeOr("file"), folder = file + "/";
-        bool found = false;
-        for (auto& [path, data] : main.resources) {
-            if (file.empty() || (path != file && !startsWith(path, folder))) continue;
-            addOutput("macos/" + path, data);
-            found = true;
+        const std::string file = e->attributeOr("file");
+        auto add = [&](const std::string& from, const std::string& to) {
+            bool found = false;
+            for (auto& [path, data] : main.resources) {
+                if (path != from && !startsWith(path, from + "/")) continue;
+                addOutput(to + path.substr(from.size()), data);
+                found = true;
+            }
+            return found;
+        };
+        if (!file.empty()) {
+            if (add(file, "macos/" + file)) return Js::text("macos/" + file);
+            Texts paths;
+            for (auto& l : languages)
+                if (const auto to = "macos/" + l.name + "/" + file; add(l.name + ".lproj/" + file, to)) paths.push_back(to);
+            if (!paths.empty() && paths.size() == languages.size()) return localized(paths, id);
         }
-        if (found) return Js::text("macos/" + file);
-        note("left out: macos.pkg." + key + ", whose file is not in the package: Resources/" + file);
+        note("left out: macos.pkg." + key + ", whose file is not in the package" + (languages.empty() ? "" : " in every language") +
+             ": Resources/" + file);
         return {};
     }
 
     void definition() {
         root = Js::object(true);
         Js prod = Js::object(true);
-        prod.set("name", Js::text(name));
+        prod.set("name", localized(names, "ProductName"));
         const auto parts = split(identifier, '.');
         prod.set("manufacturer", Js::text(parts.size() > 1 ? parts[1] : identifier), "Not in a .pkg: change it to the name of the company.");
         prod.set("version", Js::text(version));
         prod.set("upgradeCode", Js::text(formatGuid(uuidV5(kKompouNamespace, "kompou import upgradeCode " + identifier))),
                  "Not in a .pkg: made from the identifier. Use the UpgradeCode of the product's .msi when it has one.");
         if (!scope.empty()) prod.set("scope", Js::text(scope));
-        if (japanese) prod.set("language", Js::number(1041), "The uninstaller speaks Japanese.");
+        if (japanese && languages.empty()) prod.set("language", Js::number(1041), "The uninstaller speaks Japanese.");
         root.set("product", prod);
         note("product.manufacturer and product.upgradeCode are not in a .pkg: the definition has made-up values");
 
         const bool receipts = std::any_of(featureList.begin(), featureList.end(), [](auto& f) { return !f.folder.empty(); });
         if (!newerMessage.empty()) {
-            if (newerMessage != "A newer version of " + name + " is already installed.")
-                root.set("majorUpgrade", objectOf({{"downgradeErrorMessage", Js::text(newerMessage)}}));
+            Texts standard;
+            for (auto& n : names) standard.push_back("A newer version of " + n + " is already installed.");
+            if (newerMessage != standard)
+                root.set("majorUpgrade", objectOf({{"downgradeErrorMessage", localized(newerMessage, "NewerVersion")}}));
         } else if (receipts) {
             root.set("majorUpgrade", objectOf({{"allowDowngrades", Js::boolean(true)}}),
                      "The package does not check for a newer release on the Mac.");
@@ -790,8 +841,8 @@ private:
         for (auto& f : featureList) {
             Js x = Js::object();
             if (!f.parent.empty()) x.set("parent", Js::text(f.parent));
-            if (f.title != f.id) x.set("title", Js::text(f.title));
-            if (!f.description.empty()) x.set("description", Js::text(f.description));
+            if (f.title != Texts(f.title.size(), f.id)) x.set("title", localized(f.title, f.id + "Title"));
+            if (f.description != Texts(f.description.size())) x.set("description", localized(f.description, f.id + "Description"));
             if (f.level != 1) x.set("level", Js::number(f.level));
             if (!f.allowAbsent) x.set("allowAbsent", Js::boolean(false));
             if (f.hidden) x.set("display", Js::text("hidden"));
@@ -807,6 +858,13 @@ private:
         if (rep.diskImage)
             if (Js d = macosDmg(); !d.empty()) mac.set("dmg", d);
         root.set("macos", mac);
+        for (size_t i = 0; i < languages.size() && !strings.empty(); ++i) {
+            const auto& culture = languages[i].culture;
+            std::string text = "{\n  \"culture\": " + jsonQuote(culture) + ",\n  \"strings\": {";
+            for (size_t n = 0; n < strings.size(); ++n)
+                text += (n ? ",\n    " : "\n    ") + jsonQuote(strings[n].first) + ": " + jsonQuote(strings[n].second[i]);
+            addOutput("strings/" + culture + ".json", text + "\n  }\n}\n");
+        }
         if (main.xar.signature) note("the package was signed: build with --signing to sign the rebuilt one (docs/signing.md)");
         if (generatorVersion != KOMPOU_VERSION)
             note("built by Kompou " + generatorVersion + ": a rebuild by this Kompou (" + std::string(KOMPOU_VERSION) +
@@ -822,16 +880,28 @@ private:
             pkg.set("hostArchitectures", arch);
         }
         if (!minimumSystemVersion.empty()) pkg.set("minimumSystemVersion", Js::text(minimumSystemVersion));
-        for (auto* element : {"welcome", "readme", "license", "conclusion"})
-            if (Js value = page(element, element); !value.empty()) pkg.set(element, value);
-        if (Js light = page("background", "background"); !light.empty()) {
+        if (!languages.empty()) {
+            Js cultures = Js::array();
+            std::string from, to;
+            for (auto& l : languages) {
+                cultures.push(Js::text(l.culture));
+                if (l.name == l.culture) continue;
+                from += (from.empty() ? "" : ", ") + l.name;
+                to += (to.empty() ? "" : ", ") + l.culture;
+            }
+            pkg.set("cultures", cultures);
+            if (!to.empty()) note("a .pkg has languages without a region (" + from + "): macos.pkg.cultures and strings/ have " + to);
+        }
+        for (auto& [element, id] : {std::pair{"welcome", "Welcome"}, {"readme", "Readme"}, {"license", "License"}, {"conclusion", "Conclusion"}})
+            if (Js value = page(element, element, id); !value.empty()) pkg.set(element, value);
+        if (Js light = page("background", "background", "Background"); !light.empty()) {
             // The dark picture and the placement, where they are not the defaults (ir::MacPkg), need the long form.
             const ir::MacPkg defaults;
             auto* e = distribution.child("background");
             const auto alignment = e->attributeOr("alignment", defaults.backgroundAlignment);
             const auto scaling = e->attributeOr("scaling", defaults.backgroundScaling);
             Js background = objectOf({{"file", light}});
-            if (Js dark = page("background-darkAqua", "background.dark"); !dark.empty()) background.set("dark", dark);
+            if (Js dark = page("background-darkAqua", "background.dark", "BackgroundDark"); !dark.empty()) background.set("dark", dark);
             if (alignment != defaults.backgroundAlignment) background.set("alignment", Js::text(alignment));
             if (scaling != defaults.backgroundScaling) background.set("scaling", Js::text(scaling));
             pkg.set("background", background.members.size() > 1 ? background : light);
@@ -1049,7 +1119,8 @@ private:
             text += "//\n// Not carried over exactly:\n";
             for (auto& n : rep.notes) text += "//   - " + commentText(n) + "\n";
         }
-        text += "import { defineProduct } from \"kompou\";\n\nexport default defineProduct(" + ts::renderJs(root, 0, 30) + ");\n";
+        text += std::string("import { defineProduct") + (strings.empty() ? "" : ", loc") +
+                " } from \"kompou\";\n\nexport default defineProduct(" + ts::renderJs(root, 0, 30) + ");\n";
         std::error_code ec;
         fs::create_directories(outDir, ec);
         std::ofstream f(outFile, std::ios::binary | std::ios::trunc);
@@ -1083,7 +1154,10 @@ private:
     dmg::FinderSettings finder;
 
     // The product.
-    std::string name, identifier, version, hostArchitectures, scope, minimumSystemVersion, script, newerMessage;
+    std::string name, identifier, version, hostArchitectures, scope, minimumSystemVersion, script;  // the name is the first of `names`
+    Texts names, newerMessage;
+    std::vector<Language> languages;                     // of a package with several; else empty
+    std::vector<std::pair<std::string, Texts>> strings;  // the texts of loc(), by id
     bool japanese = false, hasUninstallHook = false;
     std::map<std::string, std::string> packageFiles;  // pkg-ref id -> "Main.pkg"
     std::map<std::string, ChoiceNode> choiceById;

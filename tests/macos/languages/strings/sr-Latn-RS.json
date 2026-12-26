@@ -1,0 +1,13 @@
+{
+  "culture": "sr-Latn-RS",
+  "strings": {
+    "Name": "Boje",
+    "Main": "Program",
+    "MainText": "Boje proizvoda \\ sve",
+    "Group": "Grupa",
+    "Newer": "Novija verzija: [ProductName]",
+    "Readme": "pages/readme-sr.html",
+    "License": "pages/license-sr.txt",
+    "Dark": "../../../docs/images/logo/png/kompou-icon.png"
+  }
+}

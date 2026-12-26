@@ -512,7 +512,7 @@ output folder (`A` and `a` on most Macs).
 
 | Code | Severity | Problem |
 | ---- | -------- | ------- |
-| `KOMPOU8005` | error | the `.pkg` was not built by Kompou, or it is in several languages |
+| `KOMPOU8005` | error | the `.pkg` was not built by Kompou |
 | `KOMPOU8006` | error | the `.dmg` holds no installer package (an application to drag into a folder, for one) |
 | `KOMPOU8007` | warning | the uninstaller was not found next to the `.pkg`, cannot be read or is that of another product: the definition gets the one Kompou writes by default |
 | `KOMPOU8008` | error | the `.pkg` is an uninstaller: import the installer package next to it |

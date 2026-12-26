@@ -11,7 +11,10 @@
 // time of the original (SOURCE_DATE_EPOCH, ImportReport::time), the definition gives the same bytes; the ctest
 // import.pkg-* and import.dmg-* check that.
 //
-// Not read (KOMPOU8005): packages of other tools (pkgbuild, productbuild, ...), and those in several languages.
+// The texts of a package in several languages go into strings/<culture>.json (loc()), and the pages that differ into
+// macos/<language>/. A .pkg has the languages without a region: the cultures are the usual ones (pkg/LanguagesReader.h).
+//
+// Packages of other tools (pkgbuild, productbuild, ...) are refused (KOMPOU8005).
 //
 // The package can be of anyone, whatever it says about Kompou. The whole package is read and checked before the first file is
 // written: names that lead out of the output folder, links that lead out of the package, and files that are far larger than

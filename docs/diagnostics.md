@@ -595,7 +595,7 @@ See also [cli.md](cli.md#import).
 | `KOMPOU8002` | error | the definition exists (use `--force`) |
 | `KOMPOU8003` | warning | files could not be extracted, the package names files outside of its own folder or links, which are not read, or its files are far larger than the package |
 | `KOMPOU8004` | error | a file or folder of the output cannot be written, or would be outside of the output folder (through `..` in a name, a link, or a name that Windows takes as a path or a device), or two files of the package are the same file on this disk |
-| `KOMPOU8005` | error | the `.pkg` was not built by Kompou (its PackageInfo has no `generator-version="Kompou …"`), or it is in several languages |
+| `KOMPOU8005` | error | the `.pkg` was not built by Kompou (its PackageInfo has no `generator-version="Kompou …"`) |
 | `KOMPOU8006` | error | the `.dmg` holds no installer package (an application to drag into a folder, for one) |
 | `KOMPOU8007` | warning | the uninstaller of the `.pkg` was not found, cannot be read or is that of another product: the definition gets the default one |
 | `KOMPOU8008` | error | the `.pkg` is the uninstaller of a product: import its installer package |

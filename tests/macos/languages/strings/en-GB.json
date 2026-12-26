@@ -1,0 +1,13 @@
+{
+  "culture": "en-GB",
+  "strings": {
+    "Name": "Colours",
+    "Main": "Colours",
+    "MainText": "The \"colours\"\nof the product",
+    "Group": "Group",
+    "Newer": "Newer: [ProductName] [ProductVersion]\nRemove it first.",
+    "Readme": "pages/readme-en-GB.html",
+    "License": "pages/license-en-GB.txt",
+    "Dark": "../../../docs/images/logo/png/kompou-emblem@2x.png"
+  }
+}

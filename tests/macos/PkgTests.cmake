@@ -121,7 +121,11 @@ foreach(_import IN ITEMS "pkg-keys|pkg|${_mac_root}/tests/integration/keys-macos
                          "pkg-upgrade|pkg|${CMAKE_CURRENT_LIST_DIR}/upgrade.ts"
                          "pkg-either|pkg|${CMAKE_CURRENT_LIST_DIR}/either.ts"
                          "pkg-example|pkg|${_mac_root}/examples/audio-plugin/installer.ts"
+                         # Several languages, the second definition with what is hard to read back; one of them alone.
+                         "pkg-localized|pkg|${_mac_root}/examples/localized-pkg/installer.ts"
+                         "pkg-languages|pkg|${CMAKE_CURRENT_LIST_DIR}/languages/installer.ts"
                          "pkg-localized-ja|pkg|${_mac_root}/examples/localized-pkg/installer.ts|||ja-JP"
+                         "dmg-localized|dmg|${_mac_root}/examples/localized-pkg/installer.ts"
                          "dmg-keys|dmg|${_mac_root}/tests/integration/keys-macos.ts"
                          "dmg-example|dmg|${_mac_root}/examples/audio-plugin/installer.ts"
                          "dmg-no-uninstaller|dmg|${CMAKE_CURRENT_LIST_DIR}/jobs.ts"

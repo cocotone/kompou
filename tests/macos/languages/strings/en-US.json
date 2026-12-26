@@ -1,0 +1,13 @@
+{
+  "culture": "en-US",
+  "strings": {
+    "Name": "Colors",
+    "Main": "Colors",
+    "MainText": "",
+    "Group": "Group",
+    "Newer": "Newer: [ProductName] [ProductVersion]\nRemove it first.",
+    "Readme": "pages/readme-en-US.html",
+    "License": "pages/license-en-US.txt",
+    "Dark": "../../../docs/images/logo/png/kompou-emblem@2x.png"
+  }
+}

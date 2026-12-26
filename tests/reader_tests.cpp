@@ -14,9 +14,12 @@
 #include "dmg/Hfs.h"
 #include "dmg/Read.h"
 #include "dmg/Udif.h"
+#include "ir/Localization.h"
 #include "pkg/Cpio.h"
 #include "pkg/CpioReader.h"
 #include "pkg/Import.h"
+#include "pkg/Languages.h"
+#include "pkg/LanguagesReader.h"
 #include "pkg/Read.h"
 #include "pkg/Xar.h"
 #include "pkg/XarReader.h"
@@ -762,6 +765,37 @@ std::string diskImage(const std::string& name, const std::vector<dmg::HfsItem>& 
     return file(name);
 }
 
+void testLanguages() {
+    const std::map<std::string, std::string> texts{{"", ""}, {"a", "\"b\" \\ \n;"}, {"\\n = \"", "= ;\n"}};
+    CHECK(pkg::readStringsFile(pkg::stringsFile({"en", "en-US", texts})) == texts);
+    CHECK(pkg::readStringsFile("").empty());
+    // The usual regions, or another one when the package has the usual one too.
+    using Names = std::vector<std::string>;
+    CHECK((pkg::culturesOf({"en", "ja", "de", "fr", "es", "pt", "zh-Hans", "zh-Hant", "sr-Latn"}) ==
+           Names{"en-US", "ja-JP", "de-DE", "fr-FR", "es-ES", "pt-BR", "zh-CN", "zh-TW", "sr-Latn-RS"}));
+    CHECK((pkg::culturesOf({"en", "de", "en-GB"}) == Names{"en-US", "de-DE", "en-GB"}));
+    CHECK((pkg::culturesOf({"en", "en-US"}) == Names{"en-GB", "en-US"}));
+    CHECK(pkg::culturesOf({}).empty());
+    // What each culture of Windows becomes in a package comes back as a culture with the same name there.
+    size_t cultures = 0;
+    for (int sub = 1; sub < 0x20; ++sub)
+        for (int primary = 1; primary < 0x100; ++primary) {
+            ir::Culture c;
+            if (!ir::cultureFromLcid(sub << 10 | primary, c) || c.name.find('_') != std::string::npos) continue;
+            const auto name = pkg::languageName(c.name, {});
+            std::string back;
+            try {
+                back = pkg::languageName(pkg::culturesOf({name}).at(0), {});
+            } catch (const std::runtime_error& e) {
+                back = e.what();
+            }
+            if (back != name) std::fprintf(stderr, "%s -> %s -> %s\n", c.name.c_str(), name.c_str(), back.c_str());
+            CHECK(back == name);
+            ++cultures;
+        }
+    CHECK(cultures > 100);
+}
+
 void testImport() {
     const std::string lib = "./Library/Unit/";
     auto r = import(unitPackage("plain.pkg", {{lib + "a.txt", "a"}, {lib + "run", "#!/bin/sh\n", 0104755}, {lib + "link", "a.txt", kLink}}), "plain");
@@ -872,8 +906,34 @@ void testImport() {
     pkg::writeXar({archived("Distribution", simpleDistribution()), archived("Main.pkg/PackageInfo", kompouInfo()),
                    archived("Other.pkg/PackageInfo", "<pkg-info generator-version=\"InstallCmds-1\"/>")}, file("other.pkg"), 0);
     CHECK_IMPORT_REFUSED("KOMPOU8005", "not built by Kompou", file("other.pkg"));
-    CHECK_IMPORT_REFUSED("KOMPOU8005", "several languages",
-                         unitPackage("languages.pkg", {}, simpleDistribution(), {archived("Resources/en.lproj/Localizable.strings", "")}));
+
+    // Several languages. A text that a language does not have is its key, as on the Mac.
+    const std::string english = "\"Main\" = \"Main\";\n\"Unit\" = \"Unit\";\n";
+    const std::string japanese = "\"Unit\" = \"\xE5\x8D\x98\xE4\xBD\x93 \\\"1\\\"\\\\\\n\xE2\x80\xA8\";\n";
+    auto inLanguages = [&](const std::string& en, const std::string& other, const std::string& name = "ja", std::vector<pkg::XarFile> more = {}) {
+        more.push_back(archived("Resources/en.lproj/Localizable.strings", en));
+        more.push_back(archived("Resources/" + name + ".lproj/Localizable.strings", other));
+        return unitPackage("languages.pkg", {{lib + "a", "a"}}, simpleDistribution("<license file=\"license.txt\"/>"), std::move(more));
+    };
+    const auto one = archived("Resources/en.lproj/license.txt", "one"), two = archived("Resources/ja.lproj/license.txt", "two");
+    r = import(inLanguages(english, japanese, "ja", {one, two}), "languages");
+    CHECK(r.ok && r.says("(en, ja): macos.pkg.cultures and strings/ have en-US, ja-JP"));
+    CHECK(r.text.find("import { defineProduct, loc } from") != std::string::npos && r.text.find("name: loc(\"ProductName\")") != std::string::npos);
+    CHECK(r.text.find("license: loc(\"License\")") != std::string::npos && r.text.find("MainTitle") == std::string::npos);
+    CHECK(readBytes(file("languages/macos/en/license.txt")) == "one" && readBytes(file("languages/macos/ja/license.txt")) == "two");
+    ir::Culture ja;
+    ir::StringFile strings;
+    Diagnostics ds;
+    CHECK(ir::cultureFromName("ja-JP", ja) && ir::loadStringFile(file("languages/strings"), ja, strings, ds) && ds.items.empty());
+    CHECK((strings.strings == std::map<std::string, std::string>{{"ProductName", "\xE5\x8D\x98\xE4\xBD\x93 \"1\"\\\n\xE2\x80\xA8"}, {"License", "macos/ja/license.txt"}}));
+    r = import(inLanguages(english, japanese, "ja", {one}), "languages");
+    CHECK(r.ok && r.says("left out: macos.pkg.license, whose file is not in the package in every language") && r.text.find("license:") == std::string::npos);
+    r = import(inLanguages(english, english), "languages");  // nothing differs
+    CHECK(r.ok && !fs::exists(g_work / "languages/strings") && r.text.find("cultures: [\"en-US\", \"ja-JP\"]") != std::string::npos);
+    for (auto* name : {"xx", "ja-JP", "a/ja", "Ja"}) CHECK_IMPORT_REFUSED("KOMPOU8001", "no culture is known", inLanguages(english, japanese, name));
+    for (auto* bad : {"\"a\"", "\"a\" = \"b", "\"a\" = \"b\"", "/* a comment */", "\"a\" = \"b\";"})
+        CHECK_IMPORT_REFUSED("KOMPOU8001", "as Kompou writes it", inLanguages(english, bad));
+    CHECK_IMPORT_REFUSED("KOMPOU8001", "a text twice", inLanguages(english, english + english));
 
     // The uninstaller: that of the product, and no other.
     auto uninstallerOf = [&](const std::string& name, const std::string& id) {
@@ -940,7 +1000,7 @@ int main(int argc, char** argv) {
     const std::pair<const char*, void (*)()> tests[] = {
         {"inflater", testInflater}, {"xml", testXml},         {"cpio", testCpio}, {"xar", testXar},         {"package", testPackage},
         {"disk image", testDiskImage}, {"udif", testUdif}, {"ds_store", testDsStore}, {"damaged files", testDamaged},
-        {"import", testImport}};
+        {"languages", testLanguages}, {"import", testImport}};
     for (auto& [name, run] : tests) {
         const int before = g_failures;
         try {

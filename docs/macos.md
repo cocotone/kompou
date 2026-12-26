@@ -759,6 +759,7 @@ $ cmp "Unit Synth.dmg" rebuilt.dmg
 | the Payload of each feature's package | its files, below `files/<Feature>/` with their paths on the Mac; `directories` below the [macOS folders](#folders) |
 | the scripts packages | `macos.pkg.preinstall` and `postinstall`, in `macos/` |
 | `Resources/` | `welcome`, `readme`, `license`, `conclusion` and `background` (with `dark`, `alignment` and `scaling`), in `macos/`; an `.rtfd` page is a folder there |
+| the languages of a package with [several](#several-languages), `Resources/<language>.lproj/` | `macos.pkg.cultures`; the texts in `strings/<culture>.json`, for [`loc()`](localization.md#loc); the pages and pictures that differ in `macos/<language>/` |
 | the packages of earlier features | `macos.pkg.previousFeatures` |
 | the folders of the uninstaller's script | `macos.pkg.installLocations` |
 | the checks of the Distribution | `product.scope`, `hostArchitectures`, `minimumSystemVersion`, `majorUpgrade` (its message, or `allowDowngrades`) |
@@ -770,6 +771,9 @@ What a package does not hold is made up, and listed at the top of `installer.ts`
 - `product.manufacturer` (the second part of the identifier) and `product.upgradeCode` (made from the identifier). Give them
   the values of the product's `.msi` when it has one.
 - The components: one per folder of a feature, named after the folder. A `.pkg` has no components, and they do not change it.
+- The regions of the languages: a package has `en` or `ja`, and `macos.pkg.cultures` gets the usual culture, `en-US` or `ja-JP`
+  (another one when the package has that too). It gives the same package.
+- The ids of the texts in `strings/`: `ProductName`, `MainTitle` for the title of the feature `Main`, and so on.
 - The ids of the directories, and of the macOS folders of `installLocations`: any id gives the same package.
 
 What is not kept:
@@ -780,8 +784,8 @@ What is not kept:
 
 Packages that are not read:
 
-- Packages in [several languages](#several-languages), and those of other tools: `pkgbuild`, `productbuild`, Packages and others
-  (`KOMPOU8005`). Write the definition by hand, with the files that the package installs.
+- Packages of other tools: `pkgbuild`, `productbuild`, Packages and others (`KOMPOU8005`). Write the definition by hand, with the
+  files that the package installs.
 - The uninstaller itself (`KOMPOU8008`): import the installer package next to it.
 - Disk images with an application to drag into a folder instead of a `.pkg` (`KOMPOU8006`), with an APFS volume, compressed
   with something other than zlib (bzip2, LZFSE, LZMA), or encrypted (`KOMPOU8010`). `hdiutil convert <image> -format UDZO -o
@@ -828,7 +832,7 @@ deleted afterwards, as `tests/macos/local/run.sh` does. Builds and `ctest` insta
 | errors and warnings about the definition | `src/pkg/Check.cpp` |
 | from the definition to packages, choices and payloads | `src/pkg/Lower.cpp` |
 | the Distribution and its JavaScript | `src/pkg/Distribution.cpp` |
-| the languages of a package | `src/pkg/Languages.cpp` |
+| the languages of a package; reading them back | `src/pkg/Languages.cpp`; `src/pkg/LanguagesReader.cpp` |
 | the uninstaller, the removal of features, and their shell script | `src/pkg/Uninstaller.cpp` |
 | signing | `src/sign/Signer.cpp`, `src/sign/MacStage.cpp` |
 | reading a `.pkg`: xar, cpio, the archive | `src/pkg/XarReader.cpp`, `src/pkg/CpioReader.cpp`, `src/pkg/Read.cpp` |

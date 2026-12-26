@@ -63,6 +63,7 @@ set(KOMPOU_MACOS_SOURCES
     pkg/Distribution.cpp
     pkg/Import.cpp
     pkg/Languages.cpp
+    pkg/LanguagesReader.cpp
     pkg/Lower.cpp
     pkg/Names.cpp
     pkg/Read.cpp

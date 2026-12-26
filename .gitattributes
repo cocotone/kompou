@@ -36,6 +36,7 @@ examples/audio-plugin/payload/linux/** text eol=lf
 examples/audio-plugin/payload/presets/** text eol=lf
 examples/hello/hello.txt text eol=lf
 # The pages and files of a .pkg, whose bytes every system must write alike.
+tests/macos/languages/pages/** -text
 examples/localized-pkg/pages/** -text
 examples/localized-pkg/payload/** -text
 *.ttf binary
