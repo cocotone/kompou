@@ -64,7 +64,7 @@ const xml::Node* plistValue(const xml::Node* dict, const char* name) {
 
 // ------------------------------------------------------------------ UDIF
 
-std::string DiskImage::fileAt(uint64_t offset, uint64_t size) {
+std::string ImageReader::fileAt(uint64_t offset, uint64_t size) {
     if (offset > fileSize_ || size > fileSize_ - offset) throw std::runtime_error("the disk image ends early (truncated download?)");
     std::string bytes(size_t(size), '\0');
     in_.clear();
@@ -74,7 +74,7 @@ std::string DiskImage::fileAt(uint64_t offset, uint64_t size) {
     return bytes;
 }
 
-DiskImage::DiskImage(const std::string& path) : path_(path), in_(fs::u8path(path), std::ios::binary) {
+ImageReader::ImageReader(const std::string& path) : path_(path), in_(fs::u8path(path), std::ios::binary) {
     if (!in_) throw std::runtime_error("cannot read " + path);
     in_.seekg(0, std::ios::end);
     fileSize_ = uint64_t(in_.tellg());
@@ -143,7 +143,7 @@ DiskImage::DiskImage(const std::string& path) : path_(path), in_(fs::u8path(path
         if (chunks_[i].start - chunks_[i - 1].start < chunks_[i - 1].size) throw std::runtime_error("two chunks of the disk image overlap");
 }
 
-void DiskImage::load(size_t chunk) {
+void ImageReader::load(size_t chunk) {
     if (loaded_ == chunk) return;
     loaded_ = SIZE_MAX;
     data_.clear();
@@ -159,7 +159,7 @@ void DiskImage::load(size_t chunk) {
     loaded_ = chunk;
 }
 
-void DiskImage::read(uint64_t offset, uint64_t size, const Sink& sink) {
+void ImageReader::read(uint64_t offset, uint64_t size, const Sink& sink) {
     if (offset > size_ || size > size_ - offset) throw std::runtime_error("the volume ends early");
     // The first chunk that ends after `offset`.
     size_t i = size_t(std::upper_bound(chunks_.begin(), chunks_.end(), offset, [](uint64_t at, const Chunk& c) { return at < c.start; }) -
@@ -190,7 +190,7 @@ void DiskImage::read(uint64_t offset, uint64_t size, const Sink& sink) {
     }
 }
 
-std::string DiskImage::read(uint64_t offset, uint64_t size) {
+std::string ImageReader::read(uint64_t offset, uint64_t size) {
     if (size > kMaxStructure) throw std::runtime_error("a structure of the volume is too large");
     std::string out;
     read(offset, size, [&](const char* p, size_t n) { out.append(p, n); });
@@ -248,7 +248,7 @@ void takeRecord(std::string_view node, uint64_t at, uint32_t blockSize, std::uno
 
 } // namespace
 
-Volume readHfs(DiskImage& image) {
+Volume readHfs(ImageReader& image) {
     if (image.size() < 1536) throw std::runtime_error("the volume is not Mac OS Extended (HFS+)");
     const std::string head = image.read(0, 1536);
     if (head.compare(32, 4, "NXSB") == 0) throw std::runtime_error("the volume is APFS, which Kompou does not read (only Mac OS Extended)");
@@ -318,7 +318,7 @@ Volume readHfs(DiskImage& image) {
     return v;
 }
 
-void readFile(DiskImage& image, const Volume& volume, const VolumeFile& file, const Sink& sink) {
+void readFile(ImageReader& image, const Volume& volume, const VolumeFile& file, const Sink& sink) {
     if (!file.refusal.empty()) throw std::runtime_error(file.path + ": " + file.refusal);
     uint64_t left = file.size;
     for (auto& [start, count] : file.extents) {

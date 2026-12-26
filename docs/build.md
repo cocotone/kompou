@@ -193,7 +193,7 @@ many of the same tests ([porting/README.md](../porting/README.md)).
 | Tests | What they check |
 | ----- | --------------- |
 | `build.*`, `ui-showcase.*`, `platform.*` | every sample, cookbook recipe, example and `tests/integration` definition builds with `--validate`: 0 ICE errors and 0 warnings |
-| `import.*` | `kompou import` of the `build.*` and `ui-showcase.*` packages, rebuilt, has no differences (`kompou diff`); an existing output file, a file that is not a package and missing cabinets are reported |
+| `import.*` | `kompou import` of the `build.*` and `ui-showcase.*` packages, rebuilt, has no differences (`kompou diff`); an existing output file, a file that is not a package and missing cabinets are reported; `import.pkg-*` and `import.dmg-*`: a `.pkg` and a `.dmg` of test definitions, rebuilt with the time of the original, have the same bytes |
 | `fail.*` | each definition in `tests/fail` is rejected with the code on its first line |
 | `warn.*` | each definition in `tests/warn` builds and reports the code on its first line (an `ICE` code with `--validate`) |
 | `cli.*` | the options of every command, `kompou targets`, and errors of the command line, of `.json` definitions and of output that cannot be written |

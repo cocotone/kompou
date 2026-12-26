@@ -6,6 +6,7 @@
 #                        validation (needs `npm ci` for esbuild)
 #   fail.*               definitions that must fail with a specific diagnostic code
 #   import.*             `kompou import` of every built package, rebuilt and compared with `kompou diff`
+#                        (import.pkg-* and import.dmg-*: tests/macos/ImportRoundtrip.cmake)
 #   m1_hardcoded         M1 milestone: a package assembled without the definition frontend
 
 add_executable(m1_hardcoded m1_hardcoded.cpp)
@@ -512,8 +513,12 @@ else()
   add_test(NAME macos.not-built-dmg COMMAND kompou build "${_keys_macos}" --target dmg -o "${_out}/keys-macos.dmg")
   add_test(NAME macos.not-built-stage COMMAND kompou stage "${_keys_macos}" --target pkg -o "${_out}/keys-macos-staging")
   add_test(NAME macos.not-built-sign COMMAND kompou sign --stage pkg "${_out}/keys-macos.pkg" --dry-run)
-  set_tests_properties(macos.not-built-pkg macos.not-built-dmg macos.not-built-stage macos.not-built-sign PROPERTIES
-                       PASS_REGULAR_EXPRESSION "error KOMPOU0005")
+  # ... and reading them: `kompou import` of a file that starts as a .pkg does.
+  file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/not-built/x.pkg" "xar!")
+  add_test(NAME macos.not-built-import
+           COMMAND kompou import "${CMAKE_CURRENT_BINARY_DIR}/not-built/x.pkg" -o "${_out}/not-built-import/installer.ts")
+  set_tests_properties(macos.not-built-pkg macos.not-built-dmg macos.not-built-stage macos.not-built-sign macos.not-built-import
+                       PROPERTIES PASS_REGULAR_EXPRESSION "error KOMPOU0005")
 endif()
 
 # Nothing of the other packages depends on the writers of the Linux ones, and a build without these has none of their code.

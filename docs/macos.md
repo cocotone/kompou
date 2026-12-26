@@ -27,6 +27,7 @@ The releases have the macOS targets from v1.3.0, and [compatibility.md](compatib
 - [Inside a .pkg](#inside-a-pkg)
 - [Inside a .dmg](#inside-a-dmg)
   - [How the packages are checked](#how-the-packages-are-checked)
+- [Importing a .pkg or a .dmg](#importing-a-pkg-or-a-dmg)
 - [A kompou without the macOS targets](#a-kompou-without-the-macos-targets)
 - [Working on the macOS targets](#working-on-the-macos-targets)
 - [Diagnostics](#diagnostics)
@@ -738,6 +739,60 @@ In such a VM:
   disabled"): it then rejects notarized software too. Choose "App Store & Known Developers" in System Settings, Privacy & Security, the
   default of a Mac. `macos.sh` uses the command only, which is enough for its self-signed packages.
 
+## Importing a .pkg or a .dmg
+
+`kompou import` turns a `.pkg` or `.dmg` that Kompou built back into a definition, with the files it installs
+([cli.md](cli.md#a-pkg-or-a-dmg)). Built again by the same version of Kompou with the time of the original (the import prints
+it; set the environment variable `SOURCE_DATE_EPOCH` to it), the definition gives the same bytes: the package, its uninstaller
+and the disk image. A product whose definition is lost can be built again from its release this way.
+
+```console
+$ kompou import "Unit Synth.dmg" -o imported/installer.ts
+$ SOURCE_DATE_EPOCH=1700000000 kompou build imported/installer.ts --target dmg -o rebuilt.dmg
+$ cmp "Unit Synth.dmg" rebuilt.dmg
+```
+
+| From | To |
+| ---- | -- |
+| the title of the Distribution, the version and the identifiers of the packages | `product.name`, `product.version` (a `macos.pkg.version` becomes it), `macos.pkg.identifier` |
+| the choices: their ids, titles, descriptions, and whether they are selected and can be cleared | `features` with `title`, `description`, `level` and `allowAbsent`, and their tree |
+| the Payload of each feature's package | its files, below `files/<Feature>/` with their paths on the Mac; `directories` below the [macOS folders](#folders) |
+| the scripts packages | `macos.pkg.preinstall` and `postinstall`, in `macos/` |
+| `Resources/` | `welcome`, `readme`, `license`, `conclusion` and `background` (with `dark`, `alignment` and `scaling`), in `macos/`; an `.rtfd` page is a folder there |
+| the packages of earlier features | `macos.pkg.previousFeatures` |
+| the folders of the uninstaller's script | `macos.pkg.installLocations` |
+| the checks of the Distribution | `product.scope`, `hostArchitectures`, `minimumSystemVersion`, `majorUpgrade` (its message, or `allowDowngrades`) |
+| the uninstaller next to the `.pkg` (`--uninstaller` for another file) | `macos.pkg.uninstaller`: its script in `macos/uninstall`, or `false` when a `.dmg` has none; its language sets `product.language` |
+| the volume of a `.dmg`, its `.background/` and `.DS_Store` | `macos.dmg`: `volumeName`, `background` (in `macos/dmg/`), `window` and `iconSize` |
+
+What a package does not hold is made up, and listed at the top of `installer.ts`:
+
+- `product.manufacturer` (the second part of the identifier) and `product.upgradeCode` (made from the identifier). Give them
+  the values of the product's `.msi` when it has one.
+- The components: one per folder of a feature, named after the folder. A `.pkg` has no components, and they do not change it.
+- The ids of the directories, and of the macOS folders of `installLocations`: any id gives the same package.
+
+What is not kept:
+
+- The signature of the package. Build with `--signing` to sign the rebuilt one ([signing.md](signing.md#macos-packages)).
+- What another version of Kompou writes differently. The version that built the package is in its PackageInfo
+  (`generator-version`), and the import names it when it is not the running one.
+
+Packages that are not read:
+
+- Packages in [several languages](#several-languages), and those of other tools: `pkgbuild`, `productbuild`, Packages and others
+  (`KOMPOU8005`). Write the definition by hand, with the files that the package installs.
+- The uninstaller itself (`KOMPOU8008`): import the installer package next to it.
+- Disk images with an application to drag into a folder instead of a `.pkg` (`KOMPOU8006`), with an APFS volume, compressed
+  with something other than zlib (bzip2, LZFSE, LZMA), or encrypted (`KOMPOU8010`). `hdiutil convert <image> -format UDZO -o
+  <new image>` gives one that is read, if it has a Mac OS Extended volume; or copy the `.pkg` out of the image and import it.
+
+The import runs nothing of the package, but the definition builds a package with its scripts: read them, in `macos/`, before you
+install one that you made from a package of someone else.
+
+The tests `import.pkg-*` and `import.dmg-*` build test definitions, import them, build them again and compare the bytes
+([tests/macos/ImportRoundtrip.cmake](../tests/macos/ImportRoundtrip.cmake)); `macos.readers` imports crafted ones.
+
 ## A kompou without the macOS targets
 
 kompou has the macOS targets by default. The CMake option `KOMPOU_MACOS_TARGETS` leaves them out:
@@ -751,8 +806,9 @@ cmake --preset linux-rust -S porting/linux/rust -DKOMPOU_MACOS_TARGETS=OFF      
 With `OFF`, kompou contains neither the writers of `.pkg` and `.dmg` files nor the signing of them, and has no table from the
 Unicode Character Database (src/dmg/HfsUnicodeTable.inc, src/pkg/NameTable.inc). It does not link miniz either, unless it has the
 [Linux targets](linux.md#enabling-the-linux-targets). Its license texts and SBOM do not list what is left out. `kompou build --target pkg|dmg`, `kompou stage --target pkg` and `kompou sign --stage pkg` stop with
-`KOMPOU0005`. `--target` still knows the names, `kompou targets` lists them as `not in this build`, `target()` in a definition
-works, and `kompou init --practice audio-plugin-macos` writes its definition. Windows Installer packages are the same either way.
+`KOMPOU0005`, and so does `kompou import` of a `.pkg` or `.dmg`. `--target` still knows the names, `kompou targets` lists them as
+`not in this build`, `target()` in a definition works, and `kompou init --practice audio-plugin-macos` writes its definition.
+Windows Installer packages are the same either way.
 
 A build with the targets has their tests (`macos.*`, `sign.pkg-*`, `sign.dmg-dry-run`, `init.practice-macos`); one without them
 has `macos.not-built-*`, which check the refusal. [test.yml](../.github/workflows/test.yml) (level `full`, job `windows-no-macos`) builds the x64
@@ -775,6 +831,9 @@ deleted afterwards, as `tests/macos/local/run.sh` does. Builds and `ctest` insta
 | the languages of a package | `src/pkg/Languages.cpp` |
 | the uninstaller, the removal of features, and their shell script | `src/pkg/Uninstaller.cpp` |
 | signing | `src/sign/Signer.cpp`, `src/sign/MacStage.cpp` |
+| reading a `.pkg`: xar, cpio, the archive | `src/pkg/XarReader.cpp`, `src/pkg/CpioReader.cpp`, `src/pkg/Read.cpp` |
+| reading a `.dmg`: UDIF, HFS+, `.DS_Store` | `src/dmg/Read.cpp` |
+| `kompou import` of a `.pkg` or `.dmg` | `src/pkg/Import.cpp` |
 | the packages for the checks; the checks | `tests/macos/ci/build-pkgs.sh`; `tests/macos/ci/*-check.sh` |
 
 What is easy to get wrong:

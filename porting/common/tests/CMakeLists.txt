@@ -175,6 +175,13 @@ if(_esbuild)
 else()
     message(STATUS "porting: no esbuild in ${KOMPOU_ROOT}/node_modules (npm ci): no tests cli.typescript and cli.init-targets, and few of macos.* and sign.*")
 endif()
+# Without KOMPOU_MACOS_TARGETS, `kompou import` refuses a .pkg too (KOMPOU0005).
+if(NOT KOMPOU_MACOS_TARGETS)
+    file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/not-built/x.pkg" "xar!")
+    add_test(NAME macos.not-built-import
+        COMMAND kompou import "${CMAKE_CURRENT_BINARY_DIR}/not-built/x.pkg" -o "${CMAKE_CURRENT_BINARY_DIR}/not-built/installer.ts")
+    set_tests_properties(macos.not-built-import PROPERTIES PASS_REGULAR_EXPRESSION "error KOMPOU0005")
+endif()
 # Building and signing macOS packages: the root's tests (tests/macos/PkgTests.cmake, SignTests.cmake). 7-Zip does not read the
 # disk images back here: the root's tests on Windows and tests/macos/ci/check-dmgs.sh do.
 if(KOMPOU_MACOS_TARGETS)

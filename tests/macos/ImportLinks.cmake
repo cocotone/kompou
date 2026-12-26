@@ -1,0 +1,46 @@
+# `kompou import` of a package with symbolic links, one of them to a folder and one through that: links.pkg and links.dmg, which
+# the test macos.import-symlink (ImportSymlink.cmake) builds from a bundle with a framework. The import must make the links
+# again, and the definition the same bytes.
+#   cmake -DKOMPOU=<kompou> -DPACKAGES=<folder of macos.import-symlink> -DWORK=<folder> -P ImportLinks.cmake
+cmake_minimum_required(VERSION 3.25)
+
+if(NOT EXISTS "${PACKAGES}/links.pkg")
+  message(STATUS "no symbolic links here: not checked")
+  return()
+endif()
+file(REMOVE_RECURSE "${WORK}")
+foreach(kind pkg dmg)
+  set(_dir "${WORK}/${kind}")
+  execute_process(COMMAND "${KOMPOU}" import "${PACKAGES}/links.${kind}" -o "${_dir}/installer.ts"
+                  RESULT_VARIABLE rc OUTPUT_VARIABLE out ERROR_VARIABLE err)
+  if(NOT rc EQUAL 0 OR "${out}${err}" MATCHES "warning KOMPOU" OR NOT out MATCHES "SOURCE_DATE_EPOCH=([0-9]+)")
+    message(FATAL_ERROR "kompou import of links.${kind} (${rc}):\n${out}${err}")
+  endif()
+  set(ENV{SOURCE_DATE_EPOCH} "${CMAKE_MATCH_1}")
+  set(_framework "${_dir}/files/Main/Library/Audio/Plug-Ins/VST3/Unit.vst3/Contents/Frameworks/F.framework")
+  foreach(_link "Versions/Current|A" "F|Versions/Current/F")
+    string(REPLACE "|" ";" _link "${_link}")
+    list(GET _link 0 _name)
+    list(GET _link 1 _target)
+    file(READ_SYMLINK "${_framework}/${_name}" _is)
+    string(REPLACE "\\" "/" _is "${_is}")
+    if(NOT _is STREQUAL _target)
+      message(FATAL_ERROR "links.${kind}: the link ${_name} points to ${_is}, not to ${_target}")
+    endif()
+  endforeach()
+  # Through both links, which on Windows are of two kinds: to a folder and to a file.
+  file(READ "${_framework}/F" _content)
+  if(NOT _content STREQUAL "framework\n")
+    message(FATAL_ERROR "links.${kind}: the links do not lead to the file")
+  endif()
+  execute_process(COMMAND "${KOMPOU}" build "${_dir}/installer.ts" --target ${kind} -o "${_dir}/links.${kind}"
+                  RESULT_VARIABLE rc OUTPUT_VARIABLE out ERROR_VARIABLE err)
+  if(NOT rc EQUAL 0)
+    message(FATAL_ERROR "the imported definition does not build (${rc}):\n${out}${err}")
+  endif()
+  file(SHA256 "${PACKAGES}/links.${kind}" _original)
+  file(SHA256 "${_dir}/links.${kind}" _rebuilt)
+  if(NOT _original STREQUAL _rebuilt)
+    message(FATAL_ERROR "${_dir}/links.${kind} differs from ${PACKAGES}/links.${kind}")
+  endif()
+endforeach()

@@ -23,9 +23,9 @@ namespace kompou::dmg {
 using Sink = std::function<void(const char* data, size_t size)>;
 
 /// The raw volume of an image.
-class DiskImage {
+class ImageReader {
 public:
-    explicit DiskImage(const std::string& path);
+    explicit ImageReader(const std::string& path);
 
     /// The size of the volume in bytes, as the image says.
     uint64_t size() const { return size_; }
@@ -69,10 +69,10 @@ struct Volume {
 };
 
 /// The files of the volume, without those that HFS+ keeps for itself.
-Volume readHfs(DiskImage& image);
+Volume readHfs(ImageReader& image);
 
 /// Passes the data of `file` to `sink` in pieces, `file.size` bytes together.
-void readFile(DiskImage& image, const Volume& volume, const VolumeFile& file, const Sink& sink);
+void readFile(ImageReader& image, const Volume& volume, const VolumeFile& file, const Sink& sink);
 
 /// 0 for what the .DS_Store does not say, or what no window has.
 struct FinderSettings {

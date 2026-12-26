@@ -61,6 +61,7 @@ set(KOMPOU_MACOS_SOURCES
     pkg/Cpio.cpp
     pkg/CpioReader.cpp
     pkg/Distribution.cpp
+    pkg/Import.cpp
     pkg/Languages.cpp
     pkg/Lower.cpp
     pkg/Names.cpp

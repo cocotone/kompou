@@ -1,5 +1,5 @@
 // Unit tests of the readers of .pkg and .dmg files (core/Inflate, core/Xml, pkg/CpioReader, pkg/XarReader, pkg/Read,
-// dmg/Read): what the writers make is read back, and files that are damaged or made to do harm are refused with
+// dmg/Read) and of `kompou import` of them (pkg/Import): what the writers make is read back, and files that are damaged or made to do harm are refused with
 // std::runtime_error, quickly and without much memory. The crafted files are made here; damaged ones come from a fixed
 // sequence of random numbers, so every run tests the same.
 //
@@ -8,6 +8,7 @@
 #include "core/Compress.h"
 #include "core/Diagnostics.h"
 #include "core/Inflate.h"
+#include "core/Text.h"
 #include "core/Xml.h"
 #include "dmg/DsStore.h"
 #include "dmg/Hfs.h"
@@ -15,6 +16,7 @@
 #include "dmg/Udif.h"
 #include "pkg/Cpio.h"
 #include "pkg/CpioReader.h"
+#include "pkg/Import.h"
 #include "pkg/Read.h"
 #include "pkg/Xar.h"
 #include "pkg/XarReader.h"
@@ -446,7 +448,7 @@ dmg::HfsVolume sampleVolume() {
     return v;
 }
 
-std::string dataOf(dmg::DiskImage& image, const dmg::Volume& v, const dmg::VolumeFile& f) {
+std::string dataOf(dmg::ImageReader& image, const dmg::Volume& v, const dmg::VolumeFile& f) {
     std::string out;
     dmg::readFile(image, v, f, [&](const char* p, size_t n) { out.append(p, n); });
     return out;
@@ -457,7 +459,7 @@ void testDiskImage() {
     Diagnostics d;
     CHECK(dmg::writeHfs(written, file("volume.img"), d) && dmg::writeUdzo(file("volume.img"), file("x.dmg"), d));
     const std::string raw = readBytes(file("volume.img"));
-    dmg::DiskImage image(file("x.dmg"));
+    dmg::ImageReader image(file("x.dmg"));
     CHECK(image.size() == raw.size() && image.read(0, raw.size()) == raw);
     // Parts, across the ends of chunks and of zeros.
     const uint64_t chunk = dmg::kUdifChunkSectors * 512;
@@ -484,7 +486,7 @@ void testDiskImage() {
         change(bytes);
         write("changed.img", bytes);
         CHECK(dmg::writeUdzo(file("changed.img"), file("changed.dmg"), d));
-        dmg::DiskImage other(file("changed.dmg"));
+        dmg::ImageReader other(file("changed.dmg"));
         return dmg::readHfs(other);
     };
     auto rename = [&](const std::string& from, const std::string& to) {  // names of ASCII, of the same length
@@ -518,7 +520,7 @@ void testDiskImage() {
     };
     auto innerOf = [&](const std::function<void(std::string&, size_t)>& change) {
         auto volume = changed([&](std::string& b) { change(b, fork(b)); });
-        dmg::DiskImage other(file("changed.dmg"));
+        dmg::ImageReader other(file("changed.dmg"));
         for (auto& f : volume.files)
             if (f.path == "Folder/inner.txt") return dataOf(other, volume, f);
         return std::string("no file");
@@ -536,14 +538,14 @@ void testUdif() {
     const std::string a(1024, 'a'), b(512, 'b'), z = zlibCompress(b);
     const auto table = chunkTable(1000, {{1, 8, 2, 0, 1024}, {kZlib, 2, 1, 1024, z.size()}, {0, 0, 1, 0, 0}, {0x7FFFFFFE, 0, 0, 0, 0}, {kEnd, 1000, 0, 0, 0}});
     write("x.dmg", udif(a + z, partition("Protective Master Boot Record (MBR : 0)", chunkTable(1, {})) + partition("disk image (Apple_HFS : 1)", table)));
-    dmg::DiskImage image(file("x.dmg"));
+    dmg::ImageReader image(file("x.dmg"));
     CHECK(image.size() == 512000);
     CHECK(image.read(0, 10 * 512) == std::string(1024, '\0') + b + std::string(5 * 512, '\0') + a);
     CHECK(image.read(9 * 512 + 500, 24) == std::string(12, 'a') + std::string(12, '\0'));
 
-    auto open = [&](const std::string& bytes) { dmg::DiskImage(write("y.dmg", bytes)); };
+    auto open = [&](const std::string& bytes) { dmg::ImageReader(write("y.dmg", bytes)); };
     auto read = [&](uint64_t sectors, const std::vector<Row>& rows, const std::string& data) {
-        dmg::DiskImage i(write("y.dmg", udif(data, partition("Apple_HFS", chunkTable(sectors, rows)))));
+        dmg::ImageReader i(write("y.dmg", udif(data, partition("Apple_HFS", chunkTable(sectors, rows)))));
         return i.read(0, std::min<uint64_t>(i.size(), 4096));
     };
     CHECK(read(1, {{1, 0, 1, 0, 512}}, b) == b);
@@ -658,15 +660,273 @@ void testDamaged() {
             part.resize(4096, '\0');
             b.replace(at, 4096, part);
             const uint64_t sectors = b.size() / 512;
-            dmg::DiskImage image(write("fuzz.dmg", udif(b, partition("Apple_HFS", chunkTable(sectors, {{1, 0, sectors, 0, b.size()}})))));
+            dmg::ImageReader image(write("fuzz.dmg", udif(b, partition("Apple_HFS", chunkTable(sectors, {{1, 0, sectors, 0, b.size()}})))));
             auto v = dmg::readHfs(image);
             for (auto& f : v.files)
                 if (!f.directory && f.size < (1 << 20)) dataOf(image, v, f);
         });
-        check([&] { dmg::DiskImage image(write("fuzz.dmg", udif(std::string(1024, 'a'), partition("Apple_HFS", damage(chunkTable(4, {{1, 0, 2, 0, 1024}, {kEnd, 4, 0, 0, 0}})))))); });
+        check([&] { dmg::ImageReader image(write("fuzz.dmg", udif(std::string(1024, 'a'), partition("Apple_HFS", damage(chunkTable(4, {{1, 0, 2, 0, 1024}, {kEnd, 4, 0, 0, 0}})))))); });
     }
     std::printf("damaged files: %zu refused, %zu read\n", refused, read);
     CHECK(refused > 1000 && read > 100);
+}
+
+// ------------------------------------------------------------------ kompou import
+
+struct Item {
+    std::string path, data;
+    uint32_t mode = 0100644;
+};
+constexpr uint32_t kLink = 0120755;
+
+pkg::XarFile archived(const std::string& path, const std::string& data) {
+    pkg::XarFile f;
+    f.path = path;
+    f.data = data;
+    return f;
+}
+
+/// The Distribution of a product with the feature Main in Main.pkg. `more` goes into it, `lines` into the outline.
+std::string simpleDistribution(const std::string& more = {}, const std::string& lines = {}, const std::string& package = "Main.pkg") {
+    return R"(<installer-gui-script minSpecVersion="2"><title>Unit</title>)" + more +
+           R"(<choices-outline><line choice="com.example.unit.main"/>)" + lines + R"(</choices-outline>
+        <choice id="com.example.unit.main" title="Main"><pkg-ref id="com.example.unit.main"/></choice>
+        <pkg-ref id="com.example.unit.main">#)" + package + R"(</pkg-ref>
+        <product id="com.example.unit" version="1.0.0"/></installer-gui-script>)";
+}
+
+std::string kompouInfo(const std::string& version = "9.9.9") { return "<pkg-info identifier=\"x\" generator-version=\"Kompou " + version + "\"/>"; }
+
+/// A package that says that Kompou built it, with these items in the Payload of Main.
+std::string unitPackage(const std::string& name, const std::vector<Item>& items, const std::string& distribution = simpleDistribution(),
+                        std::vector<pkg::XarFile> more = {}, const std::string& folder = "Main.pkg") {
+    std::string payload;
+    pkg::CpioWriter cpio([&](const char* p, size_t n) { payload.append(p, n); });
+    for (auto& i : items) cpio.file(i.path, i.mode, 0, 0, 0, i.data);
+    cpio.finish();
+    std::vector<pkg::XarFile> files{archived("Distribution", distribution), archived(folder + "/PackageInfo", kompouInfo()),
+                                    archived(folder + "/Payload", payload)};
+    for (auto& f : more) files.push_back(std::move(f));
+    pkg::writeXar(files, file(name), 1700000000);
+    return file(name);
+}
+
+struct Imported {
+    bool ok = false;
+    std::string codes;  // of the errors and warnings, each with a space after it
+    pkg::ImportReport report;
+    std::string text;  // the definition
+    std::string message;
+    bool says(const std::string& s) const {
+        return std::any_of(report.notes.begin(), report.notes.end(), [&](auto& n) { return n.find(s) != std::string::npos; });
+    }
+};
+
+/// Imports into the folder `out` of the work folder, which is emptied first unless `keep`.
+Imported import(const std::string& package, const std::string& out, bool keep = false, const std::function<void(pkg::ImportOptions&)>& change = {}) {
+    std::error_code ec;
+    if (!keep) fs::remove_all(g_work / out, ec);
+    pkg::ImportOptions opt;
+    opt.packagePath = package;
+    opt.outPath = file(out + "/installer.ts");
+    opt.force = keep;
+    if (change) change(opt);
+    Imported r;
+    Diagnostics d;
+    r.ok = pkg::importPackage(opt, r.report, d);
+    for (auto& i : d.items) {
+        r.codes += i.code + " ";
+        r.message += i.message + "\n";
+    }
+    r.text = readBytes(opt.outPath);
+    return r;
+}
+
+/// The package is refused with this code before anything is written.
+#define CHECK_IMPORT_REFUSED(code, part, ...)                                                                                  \
+    do {                                                                                                                       \
+        auto r = import(__VA_ARGS__, "refused");                                                                               \
+        ++g_checks;                                                                                                            \
+        if (r.ok || r.codes != std::string(code) + " " || r.message.find(part) == std::string::npos || fs::exists(g_work / "refused")) { \
+            ++g_failures;                                                                                                      \
+            std::fprintf(stderr, "%s(%d): expected %s \"%s\", got %s\"%s\"\n", __FILE__, __LINE__, code, part, r.codes.c_str(), r.message.c_str()); \
+        }                                                                                                                      \
+    } while (0)
+
+std::string diskImage(const std::string& name, const std::vector<dmg::HfsItem>& items) {
+    dmg::HfsVolume v;
+    v.name = "Unit";
+    v.items = items;
+    Diagnostics d;
+    CHECK(dmg::writeHfs(v, file("import.img"), d) && dmg::writeUdzo(file("import.img"), file(name), d));
+    return file(name);
+}
+
+void testImport() {
+    const std::string lib = "./Library/Unit/";
+    auto r = import(unitPackage("plain.pkg", {{lib + "a.txt", "a"}, {lib + "run", "#!/bin/sh\n", 0104755}, {lib + "link", "a.txt", kLink}}), "plain");
+    CHECK(r.ok && r.codes == "KOMPOU8007 " && r.report.files == 3 && r.report.time == 1700000000);  // no uninstaller
+    CHECK(readBytes(file("plain/files/Main/Library/Unit/a.txt")) == "a");
+    CHECK(r.text.find("identifier: \"com.example.unit\"") != std::string::npos);
+    CHECK((fs::status(g_work / "plain/files/Main/Library/Unit/run").permissions() & fs::perms::set_uid) == fs::perms::none);
+    if (!kWindows) CHECK(fs::read_symlink(g_work / "plain/files/Main/Library/Unit/link") == "a.txt");
+    // Again into the same folder, over what is there; and not without --force.
+    CHECK(import(file("plain.pkg"), "plain", true).ok);
+    r = import(file("plain.pkg"), "plain", true, [](auto& o) { o.force = false; });
+    CHECK(!r.ok && r.codes == "KOMPOU8002 ");
+
+    // Paths of a Payload that lead elsewhere.
+    auto refused = [&](const char* name, const std::vector<Item>& items) { return unitPackage(std::string(name) + ".pkg", items); };
+    for (auto* path : {"../evil", "./../evil", "./Library/../../evil", "/evil", "./Library//evil", "./Library/./evil", "evil", "./"})
+        CHECK_IMPORT_REFUSED("KOMPOU8001", "a bad path", refused("path", {{path, "evil"}}));
+    for (auto* target : {"/etc/hosts", "../../..", "../../../evil", "a/../../../../evil", ""})
+        CHECK_IMPORT_REFUSED("KOMPOU8001", "leads out of the package", refused("link", {{lib + "a", target, kLink}}));
+    CHECK_IMPORT_REFUSED("KOMPOU8001", "below a file", refused("below", {{"./Library/a", "b", kLink}, {"./Library/a/evil", "evil"}}));
+    CHECK_IMPORT_REFUSED("KOMPOU8001", "below a file", refused("deep", {{"./Library/a/b/c/evil", "evil"}, {"./Library/a", "b"}}));
+    CHECK_IMPORT_REFUSED("KOMPOU8001", "there twice", refused("twice", {{lib + "a", "1"}, {lib + "a", "2"}}));
+    CHECK_IMPORT_REFUSED("KOMPOU8001", "special file", refused("device", {{lib + "a", "", 0020644}}));
+    CHECK_IMPORT_REFUSED("KOMPOU8001", "at the root", refused("root", {{"./a", "1"}}));
+    // Names that Windows takes as paths or devices are ordinary ones elsewhere.
+    for (auto* name : {"..\\..\\evil", "C:evil", "NUL", "con.txt"}) {
+        auto package = refused("name", {{lib + name, "evil"}});
+        if (kWindows) CHECK_IMPORT_REFUSED("KOMPOU8004", "Windows does not allow", package);
+        else CHECK(import(package, "name").ok && readBytes(file(std::string("name/files/Main/Library/Unit/") + name)) == "evil");
+    }
+    // "A" and "a" are one file on most Macs and on Windows, and so are the two ways to write an accent.
+    for (auto& [one, other] : {std::pair<std::string, std::string>{"A", "a"}, {"\xC3\xA9", "e\xCC\x81"}})
+        for (uint32_t mode : {0100644u, kLink}) {
+            r = import(refused("case", {{lib + "x", "x"}, {lib + one, "x", mode}, {lib + other, "x", mode}}), "case");
+            size_t there = 0;
+            for (auto& e : fs::directory_iterator(g_work / "case/files/Main/Library/Unit")) there += !e.path().empty();
+            CHECK(r.ok ? there == 3 || kWindows : r.codes == "KOMPOU8007 KOMPOU8004 " && r.message.find("the same file") != std::string::npos);
+        }
+
+    // Links that are in the output folder already.
+    fs::create_directories(g_work / "outside");
+    write("outside/kept.txt", "kept");
+    std::error_code ec;
+    for (auto* where : {"files", "files/Main/Library", "files/Main/Library/Unit/a.txt", "installer.ts"}) {
+        fs::remove_all(g_work / "linked", ec);
+        fs::create_directories((g_work / "linked" / where).parent_path());
+        if (std::string(where).find('.') == std::string::npos) fs::create_directory_symlink(g_work / "outside", g_work / "linked" / where, ec);
+        else fs::create_symlink(g_work / "outside/kept.txt", g_work / "linked" / where, ec);
+        if (ec) break;  // Windows without the right to make them
+        r = import(file("plain.pkg"), "linked", true);
+        CHECK(!r.ok && r.codes.find("KOMPOU8004 ") != std::string::npos);
+        CHECK(readBytes(file("outside/kept.txt")) == "kept" && std::distance(fs::directory_iterator(g_work / "outside"), {}) == 1);
+    }
+
+    // Far more data than the package has. The limit counts every item, so many small ones reach it too.
+    const std::string zeros(3 << 20, '\0');
+    pkg::writeXar({archived("Distribution", simpleDistribution()), archived("Main.pkg/PackageInfo", kompouInfo()),
+                   archived("Main.pkg/Payload", gzipCompress(newc(lib + "zeros", 0100644, zeros) + newc("TRAILER!!!", 0, "")))},
+                  file("large.pkg"), 0);
+    auto limit = [](uint64_t bytes) { return [bytes](pkg::ImportOptions& o) { o.maxFiles = bytes, o.maxGrowth = 1; }; };
+    r = import(file("large.pkg"), "large", false, limit(2 << 20));
+    CHECK(!r.ok && r.codes == "KOMPOU8001 " && r.message.find("far more than the package") != std::string::npos && !fs::exists(g_work / "large"));
+    CHECK(import(file("large.pkg"), "large", false, limit(4 << 20)).ok);
+    std::vector<Item> many;
+    for (int i = 0; i < 100; ++i) many.push_back({lib + std::to_string(i), ""});
+    r = import(unitPackage("many.pkg", many), "many", false, limit(1000));
+    CHECK(!r.ok && r.message.find("far more than the package") != std::string::npos);
+
+    // The choices.
+    auto withChoices = [&](const std::string& more, const std::string& lines, const std::string& package = "Main.pkg") {
+        return unitPackage("choices.pkg", {{lib + "a", "a"}}, simpleDistribution(more, lines, package), {}, package);
+    };
+    const std::string b = R"(<choice id="com.example.unit.b" title="B"/>)";
+    CHECK(import(withChoices(b, R"(<line choice="com.example.unit.b"/>)"), "choices").ok);
+    CHECK_IMPORT_REFUSED("KOMPOU8001", "a choice twice", withChoices(b, R"(<line choice="com.example.unit.b"><line choice="com.example.unit.b"/></line>)"));
+    CHECK_IMPORT_REFUSED("KOMPOU8001", "a choice twice", withChoices(b + b, ""));
+    CHECK_IMPORT_REFUSED("KOMPOU8001", "that is not there", withChoices("", R"(<line choice="com.example.unit.b"/>)"));
+    const std::string again = R"(<choice id="com.example.unit.b" title="B"><pkg-ref id="com.example.unit.main"/></choice>)";
+    CHECK_IMPORT_REFUSED("KOMPOU8001", "one package each", withChoices(again, R"(<line choice="com.example.unit.b"/>)"));
+    CHECK_IMPORT_REFUSED("KOMPOU8001", "not the id of a feature", withChoices("", "", "...pkg"));
+    CHECK_IMPORT_REFUSED("KOMPOU8001", "not the id of a feature", withChoices("", "", "a b.pkg"));
+
+    // The pages.
+    auto withPage = [&](const std::string& name, const std::string& path) {
+        return unitPackage("page.pkg", {{lib + "a", "a"}}, simpleDistribution("<welcome file=\"" + name + "\"/>"), {archived("Resources/" + path, "page")});
+    };
+    r = import(withPage("welcome.rtfd", "welcome.rtfd/TXT.rtf"), "page");
+    CHECK(r.ok && readBytes(file("page/macos/welcome.rtfd/TXT.rtf")) == "page" && r.text.find("welcome: \"macos/welcome.rtfd\"") != std::string::npos);
+    r = import(withPage("none.txt", "other.txt"), "page");
+    CHECK(r.ok && r.says("left out: macos.pkg.welcome") && !fs::exists(g_work / "page/macos"));
+    if (kWindows) CHECK_IMPORT_REFUSED("KOMPOU8004", "Windows does not allow", withPage("..\\evil.txt", "..\\evil.txt"));
+
+    // A string of the package in a comment of the definition does not go on as code.
+    for (std::string end : {"&#13;", "&#10;", "\xE2\x80\xA8", "\xE2\x80\xA9"}) {
+        const auto info = kompouInfo("9" + end + "throw 1; //");
+        std::string payload;
+        pkg::CpioWriter cpio([&](const char* p, size_t n) { payload.append(p, n); });
+        cpio.finish();
+        pkg::writeXar({archived("Distribution", simpleDistribution()), archived("Main.pkg/PackageInfo", info), archived("Main.pkg/Payload", payload)},
+                      file("comment.pkg"), 0);
+        r = import(file("comment.pkg"), "comment");
+        CHECK(r.ok && r.text.find("built by Kompou 9 throw 1; //") != std::string::npos);
+    }
+
+    // Files that are not a package of Kompou.
+    CHECK_IMPORT_REFUSED("KOMPOU8001", "", write("text.pkg", "plain text"));
+    CHECK_IMPORT_REFUSED("KOMPOU8001", "", write("cut.pkg", readBytes(file("plain.pkg")).substr(0, 300)));
+    pkg::writeXar({archived("Distribution", simpleDistribution()), archived("Main.pkg/PackageInfo", kompouInfo()),
+                   archived("Other.pkg/PackageInfo", "<pkg-info generator-version=\"InstallCmds-1\"/>")}, file("other.pkg"), 0);
+    CHECK_IMPORT_REFUSED("KOMPOU8005", "not built by Kompou", file("other.pkg"));
+    CHECK_IMPORT_REFUSED("KOMPOU8005", "several languages",
+                         unitPackage("languages.pkg", {}, simpleDistribution(), {archived("Resources/en.lproj/Localizable.strings", "")}));
+
+    // The uninstaller: that of the product, and no other.
+    auto uninstallerOf = [&](const std::string& name, const std::string& id) {
+        const std::string text = "#!/bin/sh\nshared='Library\nLibrary/Unit'\\''s\nOpt\nOpt/Unit'\nkept=''\n";
+        std::string scripts;
+        pkg::CpioWriter cpio([&](const char* p, size_t n) { scripts.append(p, n); });
+        cpio.file("./postinstall", 0100755, 0, 0, 0, text);
+        cpio.file("./uninstall", 0100755, 0, 0, 0, "#!/bin/sh\necho hook\n");
+        cpio.finish();
+        pkg::writeXar({archived("Distribution", "<installer-gui-script><title>Unit (Uninstall)</title><product id=\"" + id + ".uninstaller\"/></installer-gui-script>"),
+                       archived("uninstaller.pkg/PackageInfo", kompouInfo()), archived("uninstaller.pkg/Scripts", scripts)}, file(name), 0);
+        return file(name);
+    };
+    unitPackage("unit.pkg", {{"./Opt/Unit/a", "a"}});
+    CHECK_IMPORT_REFUSED("KOMPOU8008", "the uninstaller of a product", uninstallerOf("Uninstall unit.pkg", "com.example.unit"));
+    r = import(file("unit.pkg"), "unit");
+    CHECK(r.ok && r.codes.empty() && r.report.uninstaller == file("Uninstall unit.pkg"));
+    CHECK(readBytes(file("unit/macos/uninstall")) == "#!/bin/sh\necho hook\n");
+    CHECK(r.text.find(": \"/Opt/Unit\"") != std::string::npos && r.text.find(": \"/Library/Unit's\"") != std::string::npos);
+    CHECK(r.text.find("\"/Opt\"") == std::string::npos);  // only the deepest folder
+    const auto other = uninstallerOf("Uninstall other.pkg", "com.example.other");
+    r = import(file("unit.pkg"), "unit", false, [&](auto& o) { o.uninstallerPath = other; });
+    CHECK(r.ok && r.codes == "KOMPOU8007 " && r.message.find("not the uninstaller of com.example.unit") != std::string::npos);
+    CHECK(!fs::exists(g_work / "unit/macos") && r.text.find("uninstaller:") == std::string::npos);
+    fs::remove(g_work / "Uninstall unit.pkg", ec);
+    fs::create_symlink(g_work / "Uninstall other.pkg", g_work / "Uninstall unit.pkg", ec);
+    if (!ec) CHECK(import(file("unit.pkg"), "unit").message.find("was not found") != std::string::npos);
+
+    // Disk images. Both the .pkg and the window can have a picture with the same name.
+    dmg::FinderWindow w;
+    w.width = 600;
+    w.height = 380;
+    w.iconSize = 96;
+    const auto pictures = unitPackage("pictures.pkg", {{lib + "a", "a"}}, simpleDistribution("<background file=\"background.png\"/>"),
+                                      {archived("Resources/background.png", "of the package")});
+    const dmg::HfsItem package{"Unit.pkg", false, 0644, pictures, ""}, folder{".background", true, 0755, "", "", true};
+    r = import(diskImage("unit.dmg", {package, folder, {".background/background.png", false, 0644, "", "of the window"},
+                                      {".DS_Store", false, 0644, "", dmg::dsStore(w), true}}), "dmg");
+    CHECK(r.ok && r.codes.empty() && r.report.diskImage);
+    CHECK(readBytes(file("dmg/macos/background.png")) == "of the package" && readBytes(file("dmg/macos/dmg/background.png")) == "of the window");
+    CHECK(r.text.find("window: { width: 600, height: 380 }") != std::string::npos && r.text.find("iconSize: 96") != std::string::npos);
+    CHECK(r.text.find("uninstaller: false") != std::string::npos);
+    r = import(diskImage("store.dmg", {package, {".DS_Store", false, 0644, "", "damaged", true}}), "dmg");
+    CHECK(r.ok && r.says(".DS_Store of the disk image cannot be read"));
+    if (kWindows)
+        CHECK_IMPORT_REFUSED("KOMPOU8004", "Windows does not allow",
+                             diskImage("picture.dmg", {package, folder, {".background/..\\..\\evil.png", false, 0644, "", "evil"}}));
+    CHECK_IMPORT_REFUSED("KOMPOU8006", "an application to drag", diskImage("app.dmg", {{"Unit.app", true, 0755}}));
+    CHECK_IMPORT_REFUSED("KOMPOU8006", "no installer package", diskImage("none.dmg", {{"readme.txt", false, 0644, "", "x"}}));
+    Diagnostics d;
+    write("zeros.img", std::string(64 * 1024, '\0'));
+    CHECK(dmg::writeUdzo(file("zeros.img"), file("zeros.dmg"), d));
+    CHECK_IMPORT_REFUSED("KOMPOU8010", "", file("zeros.dmg"));
 }
 
 } // namespace
@@ -679,7 +939,8 @@ int main(int argc, char** argv) {
     fs::create_directories(g_work);
     const std::pair<const char*, void (*)()> tests[] = {
         {"inflater", testInflater}, {"xml", testXml},         {"cpio", testCpio}, {"xar", testXar},         {"package", testPackage},
-        {"disk image", testDiskImage}, {"udif", testUdif}, {"ds_store", testDsStore}, {"damaged files", testDamaged}};
+        {"disk image", testDiskImage}, {"udif", testUdif}, {"ds_store", testDsStore}, {"damaged files", testDamaged},
+        {"import", testImport}};
     for (auto& [name, run] : tests) {
         const int before = g_failures;
         try {

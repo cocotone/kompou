@@ -1,6 +1,7 @@
 #include "cli/Commands.h"
 
 #include "core/Diagnostics.h"
+#include "core/FileKind.h"
 #include "core/Paths.h"
 #include "core/Text.h"
 #include "core/Uuid.h"
@@ -10,6 +11,10 @@
 #include "msi/Inspect.h"
 #include "msi/Preview.h"
 #include "msi/Validate.h"
+#include "pipeline/BuildPipeline.h"
+#if KOMPOU_MACOS_TARGETS
+#include "pkg/Import.h"
+#endif
 
 #include <cstdio>
 #include <filesystem>
@@ -90,6 +95,33 @@ int cmdDiff(const Args& a) {
     return finish(d, a.has("--json-diagnostics"));
 }
 
+#if KOMPOU_MACOS_TARGETS
+/// `kompou import` of a .pkg or .dmg (pkg/Import.h).
+int importMacos(const Args& a, const std::string& outPath) {
+    pkg::ImportOptions opt;
+    opt.packagePath = a.positional[0];
+    opt.outPath = outPath;
+    opt.force = a.has("--force");
+    if (a.has("--uninstaller")) opt.uninstallerPath = a.get("--uninstaller");
+    Diagnostics d;
+    pkg::ImportReport rep;
+    if (pkg::importPackage(opt, rep, d)) {
+        const char* target = rep.diskImage ? "dmg" : "pkg";
+        printf("imported %s -> %s\n", opt.packagePath.c_str(), opt.outPath.c_str());
+        printf("  %zu directories, %zu features, %zu components, %zu files\n", rep.directories, rep.features, rep.components, rep.files);
+        if (!rep.uninstaller.empty()) printf("  the uninstaller: %s\n", printable(rep.uninstaller).c_str());
+        if (!rep.notes.empty()) {
+            printf("not carried over exactly (also listed at the top of the definition):\n");
+            for (auto& n : rep.notes) printf("  - %s\n", printable(n).c_str());
+        }
+        printf("next: build it again with SOURCE_DATE_EPOCH=%lld in the environment, the time of the original:\n"
+               "  kompou build \"%s\" --target %s -o rebuilt.%s\n",
+               static_cast<long long>(rep.time), opt.outPath.c_str(), target, target);
+    }
+    return finish(d, a.has("--json-diagnostics"));
+}
+#endif
+
 int cmdImport(const Args& a) {
     bool json = a.has("--json-diagnostics");
     if (a.positional.empty()) return usageError("import", "give the package to import");
@@ -102,6 +134,15 @@ int cmdImport(const Args& a) {
     if (!a.has("--out") && hasLinkBelow(fs::current_path(), fs::u8path(a.positional[0]).stem())) {
         d.error("KOMPOU8004", opt.outPath, "the output folder is a link", "Delete the link, or give the definition to write with -o.");
         return finish(d, json);
+    }
+    if (auto kind = fileKind(a.positional[0]); kind == FileKind::Pkg || kind == FileKind::Dmg) {
+#if KOMPOU_MACOS_TARGETS
+        return importMacos(a, opt.outPath);
+#else
+        const pipeline::Target target = kind == FileKind::Pkg ? pipeline::Target::Pkg : pipeline::Target::Dmg;
+        pipeline::refuseTarget(std::string("kompou import of a .") + pipeline::targetName(target), target, d);
+        return finish(d, json);
+#endif
     }
     msi::ImportReport rep;
     if (msi::importPackage(opt, rep, d)) {
@@ -355,12 +396,13 @@ const std::vector<Command>& commands() {
 )"
 #endif
         },
-        {"import", cmdImport, 1, {"--force", "--json-diagnostics"}, {"--out"}, {},
-         R"(  kompou import <package.msi> [-o installer.ts]        turn a package into a definition and its files
+        {"import", cmdImport, 1, {"--force", "--json-diagnostics"}, {"--out", "--uninstaller"}, {},
+         R"(  kompou import <package> [-o installer.ts]            turn a package (.msi, .pkg, .dmg) into a definition and its files
 )",
          R"(  -o, --out <file>          definition to write (default: <package name>/installer.ts); the files
-                            go into files/, binary/, icons/ and streams/ next to it
+                            go into folders next to it (files/, binary/, macos/, ...)
   --force                   overwrite an existing definition
+  --uninstaller <file>      (pkg) the uninstaller of the package (default: Uninstall <name>.pkg next to it)
   --json-diagnostics        print diagnostics as JSON lines
 )"},
         {"practices", cmdPractices, kAnyNumber, {"--json"}, {"--path"}, {},

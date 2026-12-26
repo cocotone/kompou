@@ -22,7 +22,7 @@ kompou dump <package.msi> [-o tables.json] [--all]
 kompou diff <old.msi> <new.msi> [--all] [--no-upgrade-check]
 kompou preview <package.msi> [-o dir] [--dialog Name]... [--state State] [--set Property=Value]... [--dpi N]
 kompou inspect <package.msi> [-o report.json] [--scope machine|user] [--set Property=Value]...
-kompou import <package.msi> [-o installer.ts] [--force]
+kompou import <package.msi|package.pkg|image.dmg> [-o installer.ts] [--force] [--uninstaller <file>]
 kompou practices [add|remove <path>] [--path <file|folder>]... [--json]
 kompou targets [--json]
 kompou guid [count]
@@ -426,7 +426,8 @@ kompou inspect: wrote app-report.json
 
 Turns a package into a definition: `installer.ts`, plus the files the package installs and the
 contents of its Binary and Icon tables in folders next to it. It works on any `.msi`, so a product
-built with another tool can move to Kompou ([migration.md](migration.md)).
+built with another tool can move to Kompou ([migration.md](migration.md)). A `.pkg` or `.dmg` that Kompou
+built comes back too: see [A .pkg or a .dmg](#a-pkg-or-a-dmg) below.
 
 | Option | Meaning |
 | ------ | ------- |
@@ -468,7 +469,7 @@ lists the differences that remain and why.
 
 | Code | Severity | Problem |
 | ---- | -------- | ------- |
-| `KOMPOU8001` | error | the file is not a Windows Installer package |
+| `KOMPOU8001` | error | the file is not a package, or it is damaged |
 | `KOMPOU8002` | error | the definition already exists (pass `--force`) |
 | `KOMPOU8003` | warning | files could not be extracted; the definition is written, with each `source` where the file should be |
 | `KOMPOU8004` | error | a file cannot be written, or would go outside of the output folder |
@@ -481,6 +482,44 @@ lists the differences that remain and why.
 
 A file would go outside of the output folder (`KOMPOU8004`) when its name in the package has `..`, when a link in that
 folder leads elsewhere, or, on Windows, when the name is a path (`\`, `:`) or a device (`NUL`, `con.txt`).
+
+### A .pkg or a .dmg
+
+`kompou import` reads the `.pkg` and `.dmg` files that `kompou build --target pkg|dmg` writes, and gives a
+definition that builds them again with the same bytes. The kind of the file is found from its content, not from its
+name. What comes back and what does not is in [macos.md](macos.md#importing-a-pkg-or-a-dmg).
+
+| Option | Meaning |
+| ------ | ------- |
+| `--uninstaller <file>` | the uninstaller of the `.pkg`; default: `Uninstall <name>.pkg` next to it. A `.dmg` carries its own |
+
+```console
+> kompou import "out/Unit Synth.pkg" -o imported/installer.ts
+imported out/Unit Synth.pkg -> imported/installer.ts
+  10 directories, 3 features, 7 components, 10 files
+  the uninstaller: out/Uninstall Unit Synth.pkg
+not carried over exactly (also listed at the top of the definition):
+  - product.manufacturer and product.upgradeCode are not in a .pkg: the definition has made-up values
+  - the components are one per folder of a feature: a .pkg has none
+next: build it again with SOURCE_DATE_EPOCH=1700000000 in the environment, the time of the original:
+  kompou build "imported/installer.ts" --target pkg -o rebuilt.pkg
+```
+
+The package is read and checked as a whole before the first file is written. `KOMPOU8001`, `KOMPOU8002` and `KOMPOU8004` are
+as above, and `KOMPOU8001` is also reported for files that take more than 1 GB and more than 200 times the size of the package,
+and for a symbolic link that leads out of the package. `KOMPOU8004` is also reported for two files that are one on the disk of the
+output folder (`A` and `a` on most Macs).
+
+| Code | Severity | Problem |
+| ---- | -------- | ------- |
+| `KOMPOU8005` | error | the `.pkg` was not built by Kompou, or it is in several languages |
+| `KOMPOU8006` | error | the `.dmg` holds no installer package (an application to drag into a folder, for one) |
+| `KOMPOU8007` | warning | the uninstaller was not found next to the `.pkg`, cannot be read or is that of another product: the definition gets the one Kompou writes by default |
+| `KOMPOU8008` | error | the `.pkg` is an uninstaller: import the installer package next to it |
+| `KOMPOU8009` | warning | a symbolic link cannot be made in the output folder (Windows without the right to make links) |
+| `KOMPOU8010` | error | the disk image cannot be read: APFS, compressed with something other than zlib (`hdiutil convert -format UDZO`), encrypted or damaged |
+
+A kompou built without the macOS targets refuses a `.pkg` and a `.dmg` (`KOMPOU0005`).
 
 ## practices
 

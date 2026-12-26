@@ -48,7 +48,7 @@ This page explains the [code ranges](#code-ranges), [ICE validation](#ice-valida
 | `KOMPOU5000`–`5099` | ICE validation setup |
 | `KOMPOU6000`–`6099` | upgrade checks (`kompou diff`, `--baseline`) |
 | `KOMPOU7000`–`7099` | `kompou preview` |
-| `KOMPOU8000`–`8099` | `kompou import` |
+| `KOMPOU8000`–`8099` | `kompou import` of a `.msi`, `.pkg` or `.dmg` |
 | `KOMPOU9000`–`9099` | internal errors |
 | `ICExx` | ICE validation (`--validate`), see [ICE validation](#ice-validation) |
 | `LINT-CAxxx` | custom action lint, see [Lint rules](#lint-rules-for-custom-actions) |
@@ -149,7 +149,7 @@ test (or a reason in `tests/diagnostics-untested.txt`).
 | `KOMPOU0002` | error | a program such as esbuild could not be started |
 | `KOMPOU0003` | error | `--target` is not `msi`, `pkg`, `dmg`, `deb` or `rpm` (`build`, `init`), or not `msi` or `pkg` (`stage`) |
 | `KOMPOU0004` | error | an option of Windows Installer packages (`--validate`, `--cub`, `--baseline`, `--dump-tables`, `--cahost`) with `--target pkg`, `dmg`, `deb` or `rpm`; `--staging` or `--payload` with `deb` or `rpm`, or `--signing` or `--dry-run` with `deb` ([linux.md](linux.md#signing)) |
-| `KOMPOU0005` | error | `--target pkg` or `dmg`, `stage --target pkg` or `sign --stage pkg` in a kompou built without the macOS targets (`KOMPOU_MACOS_TARGETS=OFF`, [macos.md](macos.md#a-kompou-without-the-macos-targets)); `--target deb` or `rpm` or `sign --stage rpm` in one built without the experimental Linux targets, such as the released one ([linux.md](linux.md#enabling-the-linux-targets)) |
+| `KOMPOU0005` | error | `--target pkg` or `dmg`, `stage --target pkg`, `sign --stage pkg`, or `import` of a `.pkg` or `.dmg` in a kompou built without the macOS targets (`KOMPOU_MACOS_TARGETS=OFF`, [macos.md](macos.md#a-kompou-without-the-macos-targets)); `--target deb` or `rpm` or `sign --stage rpm` in one built without the experimental Linux targets, such as the released one ([linux.md](linux.md#enabling-the-linux-targets)) |
 
 ### Reading the definition (`KOMPOU0100`–`0199`)
 
@@ -591,10 +591,16 @@ See also [cli.md](cli.md#import).
 
 | Code | Severity | Meaning |
 | ---- | -------- | ------- |
-| `KOMPOU8001` | error | the file cannot be read as a package |
+| `KOMPOU8001` | error | the file cannot be read as a package, or the files of a `.pkg` are far larger than it, or have a path or link that leads elsewhere |
 | `KOMPOU8002` | error | the definition exists (use `--force`) |
 | `KOMPOU8003` | warning | files could not be extracted, the package names files outside of its own folder or links, which are not read, or its files are far larger than the package |
-| `KOMPOU8004` | error | a file or folder of the output cannot be written, or would be outside of the output folder (through `..` in a name, a link, or a name that Windows takes as a path or a device) |
+| `KOMPOU8004` | error | a file or folder of the output cannot be written, or would be outside of the output folder (through `..` in a name, a link, or a name that Windows takes as a path or a device), or two files of the package are the same file on this disk |
+| `KOMPOU8005` | error | the `.pkg` was not built by Kompou (its PackageInfo has no `generator-version="Kompou …"`), or it is in several languages |
+| `KOMPOU8006` | error | the `.dmg` holds no installer package (an application to drag into a folder, for one) |
+| `KOMPOU8007` | warning | the uninstaller of the `.pkg` was not found, cannot be read or is that of another product: the definition gets the default one |
+| `KOMPOU8008` | error | the `.pkg` is the uninstaller of a product: import its installer package |
+| `KOMPOU8009` | warning | a symbolic link of the package cannot be made in the output folder |
+| `KOMPOU8010` | error | the disk image cannot be read: APFS, compressed other than with zlib, encrypted, or damaged |
 
 ### Internal errors (`KOMPOU9000`–`9099`)
 

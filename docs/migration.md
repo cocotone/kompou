@@ -172,6 +172,9 @@ changed:
 Packages built by Kompou carry their script custom actions as rows too (the scripts are bundled in
 `binary/KompouJs.*`); declare them in `customActions` with their sources again.
 
+A `.pkg` or `.dmg` is imported only when Kompou built it ([macos.md](macos.md#importing-a-pkg-or-a-dmg)). For a macOS package
+built with another tool, write the `macos` section by hand, with the files that the package installs.
+
 ## What does not move
 
 - Embedded transforms, nested installations and other storages (the import notes them).
