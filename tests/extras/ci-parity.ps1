@@ -72,7 +72,7 @@ foreach ($call in $script:Calls) {
     $props = @($call["Properties"] | Where-Object { $_ })
     $label = "$name$(if ($props) { ' ' + ($props -join ' ') })"
     if (-not (Test-Path -LiteralPath $msi)) { Write-Host "SKIP  ${label}: not built"; $skipped++; continue }
-    $tmp = Join-Path ([IO.Path]::GetTempPath()) "kompou-ci-parity.json"
+    $tmp = Join-Path ([IO.Path]::GetTempPath()) "kompou-ci-parity-$PID.json"  # the tests of another build may run now
     $inspect = Get-E2EInspect $Kompou $msi $props $tmp
     Remove-Item -LiteralPath $tmp
     $e = Get-E2EAutoExpectation $inspect "installed" @() (Get-E2EPredictedComponents $inspect)

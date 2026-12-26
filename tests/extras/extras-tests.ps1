@@ -17,6 +17,10 @@ function Check([bool] $ok, [string] $what) {
     if ($ok) { Write-Host "PASS  $what" } else { Write-Host "FAIL  $what"; $script:failures++ }
 }
 
+# A folder of this run: the tests of another build may run at the same time.
+$Temp = Join-Path ([IO.Path]::GetTempPath()) "kompou-extras-$PID"
+New-Item -ItemType Directory -Force -Path $Temp | Out-Null
+
 # 1. Every script parses (this PowerShell's parser) and starts with a BOM, which Windows PowerShell 5.1
 #    needs for the Japanese texts.
 foreach ($f in Get-ChildItem -LiteralPath $Extras -Recurse -File | Where-Object { $_.Extension -in ".ps1", ".psm1" }) {
@@ -100,13 +104,13 @@ foreach ($e in $expected) { Check ($problems -contains $e) "scenario mistake: $e
 Check ($problems.Count -eq $expected.Count) "no other scenario mistakes ($($problems.Count) found)"
 $none = { param($name) $null }
 Check (@(Test-E2EScenario ('{ "steps": [{ "action": "install", "msi": "gone.msi" }] }' | ConvertFrom-Json) "C:\dir" $none) -contains 'steps[0].msi: "gone.msi" not found (relative to C:\dir)') "a missing .msi"
-$tmp = Join-Path ([IO.Path]::GetTempPath()) "kompou-extras-test.json"
+$tmp = Join-Path $Temp "kompou-extras-test.json"
 [IO.File]::WriteAllText($tmp, '{ "steps": [ { "action": "install", } ')
 $read = Read-E2EScenario $tmp
 Remove-Item -LiteralPath $tmp
 Check ($null -eq $read.scenario -and @($read.problems).Count -eq 1 -and $read.problems[0] -like "kompou-extras-test.json: not valid JSON: *" -and $read.problems[0] -notmatch "`n") "invalid JSON gives one line"
 # files, precondition, the output patterns and the lists of run and exec steps.
-$base = Join-Path ([IO.Path]::GetTempPath()) "kompou-extras-files"
+$base = Join-Path $Temp "files"
 New-Item -ItemType Directory -Force -Path (Join-Path $base "a\setup"), (Join-Path $base "b\setup") | Out-Null
 $more = @'
 { "files": ["a\\setup", "b\\setup", "gone"], "steps": [
@@ -168,7 +172,7 @@ foreach ($target in "HKLM:\SOFTWARE\Microsoft", "Registry::HKEY_LOCAL_MACHINE\SO
 }
 
 # The text of a file, whatever its encoding, and names with the characters of wildcards.
-$text = Join-Path ([IO.Path]::GetTempPath()) "kompou-extras-text.ini"
+$text = Join-Path $Temp "text.ini"
 $line = "Name=設定 é"
 $ansi = [Text.Encoding]::GetEncoding(0)
 foreach ($case in @(
@@ -227,7 +231,7 @@ Check ($r -eq "gone: ; kept: ") "a rollback may leave a key that was there befor
 
 # 9. The automatic expectation of a package that is not installed: everything it installs is absent.
 if ($Kompou -and $Msi) {
-    $out = Join-Path ([IO.Path]::GetTempPath()) "kompou-extras-inspect.json"
+    $out = Join-Path $Temp "inspect.json"
     $inspect = Get-E2EInspect $Kompou $Msi @() $out
     Remove-Item -LiteralPath $out
     if ((Get-E2EProductState $inspect.package.productCode) -ne 5) {
@@ -241,5 +245,6 @@ if ($Kompou -and $Msi) {
     }
 }
 
+Remove-Item -LiteralPath $Temp -Recurse -Force
 if ($failures) { Write-Host "$failures check(s) failed"; exit 1 }
 Write-Host "all checks passed"

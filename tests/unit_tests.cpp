@@ -1358,9 +1358,16 @@ void writeBytes(const std::filesystem::path& p, const std::string& bytes) {
     std::ofstream(p, std::ios::binary) << bytes;
 }
 
+/// The folder of the files of this run: the unit tests of another build may run at the same time. main() removes it when
+/// every test passed.
+const std::filesystem::path& scratchRoot() {
+    static const auto root = std::filesystem::temp_directory_path() / ("kompou-unit-" + formatGuid(uuidV4()).substr(1, 8));
+    return root;
+}
+
 /// A folder of its own for a test, empty.
 std::filesystem::path scratch(const std::string& name) {
-    auto dir = std::filesystem::temp_directory_path() / ("kompou-unit-" + name);
+    auto dir = scratchRoot() / name;
     std::error_code ec;
     std::filesystem::remove_all(dir, ec);
     std::filesystem::create_directories(dir);
@@ -1485,7 +1492,8 @@ TEST(registry_permissions_of_the_keys_above) {
         std::string root, key, permissions;
     };
     // The messages of the warnings, one per line.
-    auto warnings = [](const std::vector<Key>& keys, const std::string& scope = "perMachine", const std::string& win64 = "true") {
+    std::string code = "KOMPOU1172";
+    auto warnings = [&code](const std::vector<Key>& keys, const std::string& scope = "perMachine", const std::string& win64 = "true") {
         std::string registry;
         for (auto& k : keys)
             registry += std::string(registry.empty() ? "" : ", ") + "{ \"root\": \"" + k.root + "\", \"key\": \"" + replaceAll(k.key, "\\", "\\\\") +
@@ -1500,7 +1508,7 @@ TEST(registry_permissions_of_the_keys_above) {
         CHECK(l.ok);
         std::string out;
         for (auto& i : l.diags.items)
-            if (i.code == "KOMPOU1172") out += i.message + "\n";
+            if (i.code == code) out += i.message + "\n";
         return out;
     };
     const std::string app = "Software\\Me\\App";
@@ -1531,6 +1539,33 @@ TEST(registry_permissions_of_the_keys_above) {
     CHECK_EQ(warnings({{"HKCR", "Me.App\\Settings", users}}),
              std::string("users may change 'Me.App\\Settings', and also 'Me.App' when Windows Installer has to create it\n"));
     CHECK_EQ(warnings({{"HKCR", "CLSID\\{2FA96AF0-60F3-47A9-9B86-62996CE2215B}", users}}), std::string());
+
+    // KOMPOU1173: the keys of the companies that a new Windows has. A descriptor on the keys above is no way out there: they
+    // are not the package's.
+    code = "KOMPOU1173";
+    const std::string addin = "Software\\Microsoft\\Office\\Excel\\Addins\\Me";
+    CHECK_EQ(warnings({{"HKLM", addin, users}}), "users may change '" + addin + "', but the key of this company may not be your own\n");
+    CHECK(!warnings({{"HKLM", "Software\\Microsoft\\Office", readOnly}, {"HKLM", addin, users}}).empty());
+    for (std::string company : {"Microsoft", "MICROSOFT", "Intel", "Google"})
+        for (std::string software : {"Software\\", "SOFTWARE\\WOW6432Node\\"})
+            for (auto* below : {"", "\\Me", "\\Windows\\Me"})
+                for (auto* win64 : {"true", "false"})
+                    CHECK(!warnings({{"HKLM", software + company + below, users}}, "perMachine", win64).empty());
+    CHECK(!warnings({{"HKMU", "Software\\Intel\\Me", users}}).empty());
+    CHECK_EQ(warnings({{"HKMU", "Software\\Intel\\Me", users}}, "perUser"), std::string());
+    // Other companies, also below or beside one of these; the keys of Windows that are no companies.
+    for (auto* key : {"Software\\Me\\App", "Software\\Me\\Microsoft\\Office", "Software\\Microsoftish\\Me", "Software\\Intel Me", "Software\\WOW6432Node\\Me",
+                      "System\\Microsoft\\Me"})
+        CHECK_EQ(warnings({{"HKLM", key, users}}), std::string());
+    for (auto* key : {"Classes", "Clients", "DefaultUserEnvironment", "ODBC", "OEM", "Partner", "Policies", "Policies\\Microsoft", "RegisteredApplications", "Setup"})
+        for (std::string software : {"Software\\", "Software\\WOW6432Node\\"})
+            CHECK_EQ(warnings({{"HKLM", software + key + "\\Me", users}}), std::string());
+    CHECK_EQ(warnings({{"HKCR", "Microsoft\\Me", users}}), std::string());
+    // Values without permissions are fine there.
+    CHECK_EQ(warnings({{"HKLM", addin, ""}, {"HKLM", "Software\\Me", users}}), std::string());
+    CHECK_EQ(warnings({{"HKLM", addin, readOnly}}), std::string());
+    CHECK_EQ(warnings({{"HKCU", addin, users}}), std::string());
+    CHECK_EQ(warnings({{"HKMU", addin, users}}, "perUser"), std::string());
 }
 
 // The value of a password field stays out of the log of the actions that use it, like that of a property listed in
@@ -3107,8 +3142,8 @@ TEST(dmg_udif) {
     Diagnostics bad;
     CHECK(!dmg::writeUdzo((dir / "odd.img").u8string(), (dir / "z.dmg").u8string(), bad));
     CHECK(hasCode(bad, "KOMPOU4105"));
-    // The volume of dmg_hfs_volume as a disk image (for 7-Zip and fsck in the tests of CI).
-    auto vol = std::filesystem::temp_directory_path() / "kompou-unit-hfs" / "volume.img";
+    // The volume of dmg_hfs_volume as a disk image.
+    auto vol = scratchRoot() / "hfs" / "volume.img";
     if (std::filesystem::exists(vol)) {
         CHECK(dmg::writeUdzo(vol.u8string(), (dir / "volume.dmg").u8string(), d));
         CHECK(readUdzo(readBytes(dir / "volume.dmg"), &why) == readBytes(vol));
@@ -3335,5 +3370,7 @@ int main() {
         std::printf("%s %s\n", g_failures == before ? "PASS" : "FAIL", t.name);
     }
     std::printf("%d checks, %d failures\n", g_checks, g_failures);
+    std::error_code ec;
+    if (g_failures == 0) std::filesystem::remove_all(scratchRoot(), ec);
     return g_failures == 0 ? 0 : 1;
 }

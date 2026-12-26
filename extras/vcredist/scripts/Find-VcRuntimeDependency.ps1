@@ -77,7 +77,9 @@ Add-E2ETexts @{
 
 Write-E2ELine (Get-E2EText "title") "Cyan"
 if (-not $Path -or $Path.Count -eq 0) { Write-E2ELine (Get-E2EText "usage"); exit 2 }
-foreach ($p in $Path) { if (-not (Test-Path -LiteralPath $p)) { Write-E2EProblem (Get-E2EText "notfound" $p) ""; exit 2 } }
+$Path = @($Path | ForEach-Object { Repair-VcPath $_ })
+# A quote inside: "C:\my app\" and more arguments after it became one. Test-Path of Windows PowerShell 5.1 throws at it.
+foreach ($p in $Path) { if ($p.Contains('"') -or -not (Test-Path -LiteralPath $p)) { Write-E2EProblem (Get-E2EText "notfound" $p) ""; exit 2 } }
 
 $k = Get-VcKnowledge
 $msiPaths = @($Path | Where-Object { $_ -match '\.msi$' })

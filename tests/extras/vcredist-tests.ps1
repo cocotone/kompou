@@ -379,6 +379,18 @@ if ($standIn) {
 # A file that is there: a missing one would stop the script even without its check of the signature.
 $t = Invoke-Template @("-Strategy", "layout", $prereqMsi, "-Redist", $Kompou, "-Out", (Join-Path $Out "t-layout3"))
 Check ($t.code -eq 2 -and $t.text -match "is not signed by Microsoft") "template: layout refuses a vc_redist without a Microsoft signature"
+$t = Invoke-Template @("-Strategy", "layout", $prereqMsi, "-Redist", (Join-Path $Out "nothing.exe"), "-Out", (Join-Path $Out "t-layout4"))
+Check ($t.code -eq 2 -and $t.text -match "nothing\.exe was not found") "template: layout says that a vc_redist is missing"
+# A folder with a space and a "\" at its end, as cmd.exe passes "C:\my app\" and as a path given to the script.
+$spaced = Join-Path $Out "my app"
+New-Item -ItemType Directory -Force -Path $spaced | Out-Null
+Copy-Item -LiteralPath (Join-Path $Bin "vcrt-demo-md.exe") -Destination $spaced
+$text = cmd.exe /d /c "powershell.exe -NoProfile -ExecutionPolicy Bypass -File ""$find"" ""$spaced\"" 2>&1" | Out-String
+Check ($LASTEXITCODE -eq 0 -and $text -match "vcrt-demo-md\.exe") "find: a folder with a space and a \ at its end"
+$text = cmd.exe /d /c "powershell.exe -NoProfile -ExecutionPolicy Bypass -File ""$find"" ""$spaced\"" -Scope perUser 2>&1" | Out-String
+Check ($LASTEXITCODE -eq 2 -and $text -match "not found") "find: arguments that the command line joined to the folder are not found, without an error of PowerShell"
+$text = & powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "& '$template' -NoPrompt -Strategy prerequisite-check -Path '$spaced\' -Out '$(Join-Path $Out "t spaced\")'; exit `$LASTEXITCODE" | Out-String
+Check ($LASTEXITCODE -eq 0 -and (Test-Path -LiteralPath (Join-Path $Out "t spaced\vcruntime.ts"))) "template: a folder with a space and a \ at its end$(if ($LASTEXITCODE) { ": $text" })"
 # A Japanese product name with the console of a Japanese Windows (code page 932), as when the scripts are started without
 # their .bat files, which set 65001. The encoding is set in the process: the console is shared with the other tests.
 $jp = Join-Path $Out "jp"

@@ -323,6 +323,7 @@ See [signing.md](signing.md).
 | `KOMPOU1170` | error | `permissions` is not a valid security descriptor (SDDL) |
 | `KOMPOU1171` | warning | a protected access list gives SYSTEM no access |
 | `KOMPOU1172` | warning | users may change a registry key, and also the keys above it that Windows Installer has to create |
+| `KOMPOU1173` | warning | users may change a registry key below the key of a company that every new Windows has (Microsoft, Intel, Google), which may not be your own |
 | `KOMPOU1180` | error | a font is not installed into FontsFolder |
 | `KOMPOU1181` | error | a per-user package installs a font |
 | `KOMPOU1182` | error | a component registers a type library but its key path is not a file |

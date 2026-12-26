@@ -66,7 +66,7 @@ bool usersMayWriteKey(const void* sd) {
 }
 
 /// Whether every Windows has the key `key` (lower case) of HKEY_LOCAL_MACHINE. Below System only the keys down to
-/// Services: the key of a service is the product's own.
+/// Services: the key of a service is the product's own. Without the keys of companies: see keyOfCompanyInWindows.
 bool keyOfWindows(const std::string& key) {
     static const std::set<std::string> keys = {
         "software", "software\\classes", "software\\classes\\*", "software\\classes\\appid", "software\\classes\\clsid",
@@ -76,8 +76,27 @@ bool keyOfWindows(const std::string& key) {
         "system\\currentcontrolset\\services", "system\\currentcontrolset\\services\\eventlog",
         "system\\currentcontrolset\\services\\eventlog\\application", "system\\currentcontrolset\\services\\eventlog\\system"};
     auto below = [&](const char* folder) { return key == folder || startsWith(key, std::string(folder) + "\\"); };
-    return keys.count(key) || below("software\\microsoft") || below("software\\policies\\microsoft") ||
-           below("software\\wow6432node\\microsoft") || below("system\\currentcontrolset\\control");
+    return keys.count(key) || below("software\\policies\\microsoft") || below("system\\currentcontrolset\\control");
+}
+
+/// Whether `key` (lower case) of HKEY_LOCAL_MACHINE is, or is below, the key of a company that a new Windows already has
+/// below Software or Software\WOW6432Node: such a key is hardly the package's own (KOMPOU1173).
+///
+/// The list comes from the snapshots that extras/sandbox-e2e takes before it installs anything (Windows 11 Pro, build 26300,
+/// x64); to check it on another Windows, look for "key:HKLM\SOFTWARE\<name>" in a file snapshots/*-before.txt. Intel is there
+/// for a video decoder of Windows, Google (64-bit only) for the sign-in of Microsoft in Chrome. One list serves both sides.
+/// The other keys there are no companies, and are not looked at here:
+/// - parts of Windows: Classes, Clients, DefaultUserEnvironment, ODBC, Policies, RegisteredApplications, Setup, WOW6432Node;
+/// - OEM and Partner: words for whoever built the PC, not the name of a company.
+/// Below Policies there are companies again (Policies\Microsoft), but those keys are for administrators, not for the company.
+bool keyOfCompanyInWindows(std::string key) {
+    for (std::string prefix : {"software\\wow6432node\\", "software\\"})
+        if (startsWith(key, prefix)) {
+            key.erase(0, prefix.size());
+            static const std::set<std::string> companies = {"google", "intel", "microsoft"};
+            return companies.count(key.substr(0, key.find('\\'))) != 0;
+        }
+    return false;
 }
 
 // ---------------------------------------------------------------------------
@@ -1077,6 +1096,17 @@ private:
             if (key.empty() || !writableKeys.count(cellToString(r[0])) || !reported.insert(view(r) + key).second) continue;
             // `shown`: as the definition writes it, without the Software\Classes of HKCR.
             const std::string shown = cellToString(r[2]);
+            // Not the advice below: a descriptor of the package on the keys above would replace the one of a product of that
+            // company, or of Windows, that is there.
+            if (keyOfCompanyInWindows(key)) {
+                diags.warning("KOMPOU1173", reg.rowOrigins[i] + ".permissions",
+                              "users may change '" + shown + "', but the key of this company may not be your own",
+                              "Every new Windows has a key of this company, and products of others may keep their settings for all users there.\n"
+                              "Put what users may change under a key of your own (HKLM Software\\<your company>\\<your product>) or under HKCU.\n"
+                              "If this is your company: open only the key of your product, and give the keys of your own above it, but not the\n"
+                              "key of the company, a `createKey` entry with permissions that are read-only for users.");
+                continue;
+            }
             const size_t prefix = key.size() - shown.size();
             std::vector<std::string> open;
             for (size_t at = key.find('\\', prefix); at != std::string::npos; at = key.find('\\', at + 1)) {

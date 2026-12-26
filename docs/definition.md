@@ -353,6 +353,16 @@ A `createKey` without `permissions` is not enough: it only helps when Windows In
 the key below. The descriptor also replaces the permissions of a `Software\Me` that is there already, so
 use the same one in all your products.
 
+**Keys of other companies.** Do not let users change a key below `Software\Microsoft`, `Software\Intel` or
+`Software\Google`, also not in `Software\WOW6432Node` (warning `KOMPOU1173`). Every new Windows has keys of
+these companies, so they may not be your own, and products of others may keep settings for all users
+there. For example, on a PC without Office, permissions on the key of an Excel add-in would open the
+whole key of Office, and a descriptor on the keys above does not help, because it replaces the one of an
+Office that is installed. Put what users may change under a key of your own
+(`Software\<your company>\<your product>`), or under `HKCU`. Writing values there without `permissions` is
+fine. If the company is yours, open only the key of your product and give your own keys above it, but
+not the key of the company, a descriptor that is read-only for users; the warning stays.
+
 The value is a security descriptor string (SDDL). `D:` starts the access list; each ACE is
 `(A;flags;rights;;;who)`:
 

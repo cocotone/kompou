@@ -71,6 +71,7 @@ Add-E2ETexts @{
     "nodll"       = @("{0} is not in {1}.", "{0} が {1} にありません。")
     "license"     = @("These DLLs come from {0}. Redistribute only the files of its Redist.txt / REDIST list, under the Visual Studio license terms.", "これらの DLL は {0} のものです。Redist.txt / REDIST リストのファイルだけを、Visual Studio のライセンス条項に従って再頒布してください。")
     "nomsi"       = @("A setup folder needs your .msi: give -Msi or a .msi as -Path.", "配布フォルダーには製品の .msi が必要です。-Msi か、-Path に .msi を指定してください。")
+    "nofile"      = @("{0} was not found.", "{0} が見つかりません。")
     "badmsi"      = @("{0} could not be read: {1}", "{0} を読めませんでした: {1}")
     "kompou.what"  = @("kompou.exe was not found.", "kompou.exe が見つかりません。")
     "nocheck"     = @("{0} does not read {1}: it has no prerequisite check. Add vcRuntimeCheck (vcruntime.ts) so that it stops with a message without the runtime.", "{0} は {1} を読んでいません（前提条件チェックがありません）。ランタイムがないときにメッセージで止まるよう vcRuntimeCheck（vcruntime.ts）を加えてください。")
@@ -111,6 +112,8 @@ if (-not $Path -and -not ($Arch -and $MinVersion) -and -not $NoPrompt) {
         $MinVersion = Read-Answer (Get-E2EText "ask.min") "14.40"
     }
 }
+if ($Path) { $Path = Repair-VcPath $Path }
+if ($Out) { $Out = Repair-VcPath $Out }
 if ($Path -and $Path -match '\.msi$' -and -not $Msi) { $Msi = $Path }
 $needed = @()
 if ($Path) {
@@ -205,6 +208,7 @@ import { vcRuntimeAppLocal } from "./vcruntime";
     "layout" {
         if (-not $Msi -or -not (Test-Path -LiteralPath $Msi -PathType Leaf)) { Stop-Template (Get-E2EText "nomsi") }
         $Msi = (Resolve-Path -LiteralPath $Msi).Path
+        if ($Redist -and -not (Test-Path -LiteralPath $Redist -PathType Leaf)) { Stop-Template (Get-E2EText "nofile" $Redist) }
         if (-not $Kompou) {
             $a = if ($env:PROCESSOR_ARCHITECTURE -eq "ARM64") { "arm64" } else { "x64" }
             foreach ($c in @((Join-Path $RootDir "kompou.exe"), (Join-Path $RootDir "build\$a\src\Release\kompou.exe"))) { if (Test-Path -LiteralPath $c -PathType Leaf) { $Kompou = $c; break } }
