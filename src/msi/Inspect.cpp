@@ -249,6 +249,9 @@ private:
     std::map<std::string, std::string> componentDir;  // component -> directory id
     std::map<std::string, std::string> componentKeyPath;
     std::map<std::string, int> componentAttrs;
+    std::set<std::string> stayingComponents;          // permanent, or without a GUID: not removed on uninstall
+    std::set<std::string> removedValueKeys;           // actual keys (lower case, with a final "\\") of the values that go on uninstall
+    std::map<std::string, std::string> createdKeys;   // Registry row with the name "+" -> its key, in the same form
     std::map<std::string, std::vector<std::string>> componentFeatures;
     std::map<std::string, std::string> filePath;
     std::set<std::string> customActions, dialogs, features;
@@ -567,6 +570,7 @@ std::string Inspector::run() {
         componentDir[r["Component"]] = r["Directory_"];
         componentKeyPath[r["Component"]] = r["KeyPath"];
         componentAttrs[r["Component"]] = int(r.num("Attributes"));
+        if ((r.num("Attributes") & 16) || r.isNull("ComponentId")) stayingComponents.insert(r["Component"]);
     }
     for (auto& r : rowsOf(snap, "FeatureComponents")) componentFeatures[r["Component_"]].push_back(r["Feature_"]);
 
@@ -974,6 +978,9 @@ void Inspector::writeRegistry() {
             type = "REG_SZ";
             value = format(raw);
         }
+        std::string lowerKey = toLowerAscii(actualKey(root, key, c64)) + "\\";
+        if (valueNull && r["Name"] == "+") createdKeys[r["Registry"]] = lowerKey;
+        if (!valueNull && !stayingComponents.count(comp)) removedValueKeys.insert(lowerKey);
         w.beginObject();
         w.field("id", r["Registry"]);
         w.field("component", comp);
@@ -1660,10 +1667,18 @@ void Inspector::writeUninstall() {
         if (prefix.find('-') == std::string::npos && prefix.find('!') == std::string::npos)
             leftovers.push_back({"environment", "Environment variable " + name + " is not removed on uninstall", r["Component_"]});
     }
-    for (auto& r : rowsOf(snap, "Registry"))
-        if (r.isNull("Value") && r["Name"] == "+")
-            leftovers.push_back({"registry", "Key " + format(r["Key"]) + " is created but not deleted on uninstall (stays if not empty)",
-                                 r["Component_"]});
+    // Windows Installer deletes a key that is empty once it has removed a value of it, or of a key below it, also one
+    // that a "+" row created. A created key without such a value stays, even when it is empty (measured on Windows 11).
+    for (auto& r : rowsOf(snap, "Registry")) {
+        auto created = createdKeys.find(r["Registry"]);
+        if (created == createdKeys.end()) continue;
+        auto below = removedValueKeys.lower_bound(created->second);
+        bool emptied = !stayingComponents.count(r["Component_"]) && below != removedValueKeys.end() && startsWith(*below, created->second);
+        leftovers.push_back({"registry", "Key " + format(r["Key"]) +
+                                             (emptied ? " is deleted on uninstall only when nothing else is in it"
+                                                      : " is created but not deleted on uninstall, even when it is empty"),
+                             r["Component_"]});
+    }
     std::map<std::string, long long> controlEvents;
     for (auto& r : rowsOf(snap, "ServiceControl")) controlEvents[toLowerAscii(format(r["Name"]))] |= r.num("Event");
     for (auto& r : rowsOf(snap, "ServiceInstall")) {
