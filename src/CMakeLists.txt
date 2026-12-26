@@ -50,22 +50,28 @@ add_library(kompou_lib STATIC
 )
 target_include_directories(kompou_lib PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(kompou_lib PUBLIC kompou_quickjs choc msi cabinet version bcrypt ole32 shell32 windowscodecs)
-# The macOS targets (KOMPOU_MACOS_TARGETS, the root's CMakeLists.txt): the writers of .pkg and .dmg
-# files, and the signing of their code (sign/MacStage). pkg/Check and pkg/Folders,
-# which read definitions for macOS, are built either way.
+# The macOS targets (KOMPOU_MACOS_TARGETS, the root's CMakeLists.txt): the writers and the readers of .pkg and
+# .dmg files, and the signing of their code (sign/MacStage). pkg/Check and pkg/Folders, which read definitions
+# for macOS, are built either way.
 set(KOMPOU_MACOS_SOURCES
+    core/Inflate.cpp
+    core/Xml.cpp
     pkg/Bom.cpp
     pkg/Build.cpp
     pkg/Cpio.cpp
+    pkg/CpioReader.cpp
     pkg/Distribution.cpp
     pkg/Languages.cpp
     pkg/Lower.cpp
     pkg/Names.cpp
+    pkg/Read.cpp
     pkg/Uninstaller.cpp
     pkg/Xar.cpp
+    pkg/XarReader.cpp
     dmg/Build.cpp
     dmg/DsStore.cpp
     dmg/Hfs.cpp
+    dmg/Read.cpp
     dmg/Udif.cpp
     sign/MacStage.cpp)
 if(KOMPOU_MACOS_TARGETS)

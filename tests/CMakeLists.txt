@@ -73,6 +73,13 @@ add_executable(kompou_sign_tests sign_tests.cpp)
 target_link_libraries(kompou_sign_tests PRIVATE kompou_lib)
 add_test(NAME sign.unit COMMAND kompou_sign_tests "${CMAKE_CURRENT_BINARY_DIR}/out/sign-unit")
 
+# The readers of .pkg and .dmg files, with crafted and damaged ones.
+if(KOMPOU_MACOS_TARGETS)
+    add_executable(kompou_reader_tests reader_tests.cpp)
+    target_link_libraries(kompou_reader_tests PRIVATE kompou_lib)
+    add_test(NAME macos.readers COMMAND kompou_reader_tests "${CMAKE_CURRENT_BINARY_DIR}/out/readers")
+endif()
+
 # The configuration file edits of the CA host (cahost/ConfigEdit.cpp), without an installer.
 add_executable(kompou_cahost_tests cahost_tests.cpp ${PROJECT_SOURCE_DIR}/cahost/ConfigEdit.cpp)
 target_link_libraries(kompou_cahost_tests PRIVATE msxml6 ole32 oleaut32)

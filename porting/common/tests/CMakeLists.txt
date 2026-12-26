@@ -248,6 +248,13 @@ add_executable(kompou_sign_tests "${KOMPOU_ROOT}/tests/sign_tests.cpp")
 target_link_libraries(kompou_sign_tests PRIVATE kompou_lib)
 add_test(NAME sign.unit COMMAND kompou_sign_tests "${CMAKE_CURRENT_BINARY_DIR}/sign-unit")
 
+# The readers of .pkg and .dmg files (the root's tests/reader_tests.cpp), with crafted and damaged ones.
+if(KOMPOU_MACOS_TARGETS)
+    add_executable(kompou_reader_tests "${KOMPOU_ROOT}/tests/reader_tests.cpp")
+    target_link_libraries(kompou_reader_tests PRIVATE kompou_lib)
+    add_test(NAME macos.readers COMMAND kompou_reader_tests "${CMAKE_CURRENT_BINARY_DIR}/readers")
+endif()
+
 # The CLI: what works without a backend.
 add_test(NAME cli.version COMMAND kompou --version)
 set_tests_properties(cli.version PROPERTIES PASS_REGULAR_EXPRESSION "^kompou ${PROJECT_VERSION}\n$")

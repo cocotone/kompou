@@ -114,7 +114,7 @@ jobs:
         run: cmake --preset x64
 
       - name: Build kompou and the unit tests
-        run: cmake --build build/x64 --config Release --target kompou ${{ !inputs.only-signing && 'kompou_unit_tests kompou_sign_tests' || '' }} -- -m
+        run: cmake --build build/x64 --config Release --target kompou ${{ !inputs.only-signing && 'kompou_unit_tests kompou_sign_tests kompou_reader_tests' || '' }} -- -m
 
       - name: Test (unit, macos.*, signing of macOS packages)
         if: ${{ !inputs.only-signing }}
