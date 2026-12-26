@@ -436,7 +436,7 @@
     els.welcome.hidden = true;
     els.layout.hidden = false;
     els.projectRoot.textContent = E.root;
-    els.outputPath.textContent = "Output: " + E.root + "\\" + basename(path).replace(/\.[^.]+$/, "") + ".msi";
+    showTarget();
     renderBuild(null);
     await refreshSources();
     await show(path);
@@ -444,6 +444,17 @@
     for (const rel of E.sources) if (!(abs(rel) in E.times)) E.times[abs(rel)] = undefined;
     poll(true);
     if (settings.get("buildOnOpen", false)) build();
+  }
+
+  /// Shows what the open definition is built into. ICE validation is for an .msi only: its check box is off for the
+  /// others and gets the user's choice back with .msi.
+  function showTarget() {
+    const target = targets.get(E.entry);
+    const msi = target === "msi";
+    els.target.value = target;
+    els.validate.disabled = !msi;
+    els.validate.checked = msi && settings.get("validate", false);
+    els.outputPath.textContent = "Output: " + E.root + "\\" + basename(E.entry).replace(/\.[^.]+$/, "") + "." + target;
   }
 
   async function updateEsbuild() {
@@ -535,11 +546,14 @@
     if (!(await saveAll())) return;
     E.building = true;
     els.build.disabled = true;
+    els.target.disabled = true;
+    const target = targets.get(E.entry);
     els.buildStatus.innerHTML = `<span class="running"><span class="spinner small" role="progressbar" aria-label="Building"></span>Building…</span>`;
     let result;
     try {
       result = await host.job("build", {
         entry: E.entry,
+        target,
         validate: els.validate.checked,
         esbuild: settings.get("esbuild", ""),
       });
@@ -548,9 +562,12 @@
     }
     E.building = false;
     els.build.disabled = false;
+    els.target.disabled = false;
+    result.target = target;
     E.lastBuild = result;
     renderBuild(result);
-    if (result.built) App.views.previewer.open(result.output, { fromBuild: E.entry, background: App.mode !== "previewer" });
+    // The Previewer reads .msi packages only.
+    if (result.built && target === "msi") App.views.previewer.open(result.output, { fromBuild: E.entry, background: App.mode !== "previewer" });
     if (E.buildAgain) {
       E.buildAgain = false;
       build();
@@ -575,6 +592,7 @@
         (warnings ? `, ${warnings} warning(s)` : "") + `</span>`
       : `<span class="fail"><span class="icon" aria-hidden="true">&#xEA39;</span>${r.built ? "Built with errors" : "Build failed"}</span><span class="note">${errors} error(s), ${warnings} warning(s)</span>`;
     els.buildActions.hidden = !r.built;
+    els.showInPreviewer.hidden = r.target !== "msi";
     els.log.textContent = (r.log || []).join("\n");
 
     const entryText = E.buffers.has(E.entry) ? docOf(E.entry).toString() : "";
@@ -623,16 +641,24 @@
         whitespace: $("#opt-whitespace"),
         status: $("#cursor-status"),
         build: $("#build"),
+        target: $("#opt-target"),
         validate: $("#opt-validate"),
         autobuild: $("#opt-autobuild"),
         outputPath: $("#build-output-path"),
         esbuild: $("#esbuild-status"),
         buildStatus: $("#build-status"),
         buildActions: $("#build-actions"),
+        showInPreviewer: $("#show-in-previewer"),
         diagnostics: $("#diagnostics"),
         log: $("#build-log"),
       });
-      els.validate.checked = settings.get("validate", false);
+      els.target.hidden = !App.info.macosTargets; // a kompou built without them (KOMPOU_MACOS_TARGETS)
+      els.target.onchange = () => {
+        targets.set(E.entry, els.target.value);
+        showTarget();
+        E.lastBuild = null; // the last build was of another package
+        renderBuild(null);
+      };
       els.autobuild.checked = settings.get("autobuild", true);
       els.validate.onchange = () => settings.set("validate", els.validate.checked);
       els.autobuild.onchange = () => settings.set("autobuild", els.autobuild.checked);
@@ -652,10 +678,10 @@
       $("#reload-file").onclick = () => reload(E.current);
       $("#keep-mine").onclick = () => (els.banner.hidden = true);
       els.build.onclick = build;
-      $("#show-in-previewer").onclick = () => {
+      els.showInPreviewer.onclick = () => {
         App.setMode("previewer");
       };
-      $("#reveal-msi").onclick = () => E.lastBuild && host.call("reveal", E.lastBuild.output);
+      $("#reveal-package").onclick = () => E.lastBuild && host.call("reveal", E.lastBuild.output);
       document.addEventListener("keydown", e => {
         if (App.mode !== "editor") return;
         if (e.ctrlKey && e.key.toLowerCase() === "b") (e.preventDefault(), build());

@@ -206,6 +206,21 @@ function fileKind(path) {
   return null;
 }
 
+// What the Editor builds a definition into: "msi", "pkg" or "dmg", as `kompou build --target`. It is kept for each
+// definition, by its path; those built into an .msi, the default, are not listed.
+const targets = {
+  max: 100,
+  key: path => path.replace(/\\/g, "/").toLowerCase(),
+  get(path) {
+    if (!App.info.macosTargets) return "msi";
+    return settings.get("targets", []).find(t => t.path === this.key(path))?.target || "msi";
+  },
+  set(path, target) {
+    const others = settings.get("targets", []).filter(t => t.path !== this.key(path));
+    settings.set("targets", target === "msi" ? others : [{ path: this.key(path), target }, ...others].slice(0, this.max));
+  },
+};
+
 // Where the Open dialogs start. Each kind (definitions, packages, esbuild) has its own folder: the folder of the
 // last file of that kind that the user opened themselves (with the dialog, from Recent, by dropping it or on the
 // command line; not a package that a build opened). Before there is one, the dialog starts at the work in front of
@@ -605,9 +620,11 @@ const practiceForm = {
       settings.set("folder.newProject", folder);
       settings.set("practice.lang", lang);
       closeModal();
+      const mac = this.form.platform === "macos";
+      targets.set(r.path, mac ? "pkg" : "msi");
       await App.openPath(r.path);
-      toast(this.form.platform === "macos"
-        ? "Put the files your build makes where the paths at the top of installer.ts say, then build it with kompou build --target pkg (docs/macos.md): this definition is for macOS, and kompou-gui builds .msi packages only."
+      toast(mac
+        ? "Put the files your build makes where the paths at the top of installer.ts say, then build. This definition is for macOS: it builds a .pkg, or a .dmg if you choose that next to Build."
         : "Put the files your build makes where the paths at the top of installer.ts say, then build.", 8000);
     };
   },

@@ -2,10 +2,10 @@
 
 `kompou-gui.exe` is the desktop app for Kompou. It has two modes:
 
-- **Editor**: open a package definition (`installer.ts`, `.js` or `.json`), edit it, build it and
-  read the diagnostics. A successful build opens in the Previewer.
+- **Editor**: open a package definition (`installer.ts`, `.js` or `.json`), edit it, build it into a `.msi`,
+  or a `.pkg` or `.dmg` for macOS, and read the diagnostics. A `.msi` you build opens in the Previewer.
 - **Previewer**: open any `.msi`, either one you just built or one from somewhere else, and see what
-  it would do to this PC, without installing it.
+  it would do to this PC, without installing it. It does not open `.pkg` and `.dmg` files.
 
 ```console
 > kompou-gui                      # start with the last mode
@@ -57,7 +57,7 @@ only an SDK documents when that format is chosen; a format of another platform, 
 not offered, and the form says why) and the project folder, then writes `installer.ts`,
 `msi.d.ts` and `tsconfig.json` there, as `kompou init --practice` does, and opens the definition. It
 does not write over an `installer.ts` that is there already. A definition from a practice for macOS (`audio-plugin-macos`)
-is for `kompou build --target pkg` or `dmg` on the command line: kompou-gui builds `.msi` packages only.
+opens with `.pkg` chosen as the package to build.
 
 ![kompou-gui: Practices › New installer…, the form, and the new installer.ts in the Editor](images/gui-new-installer.svg)
 
@@ -86,7 +86,7 @@ WebKitGTK and is built from source for now ([platforms.md](platforms.md#kompou-g
 | ---- | ------------ |
 | Project | The definition files in the entry's folder and two levels below it, without `node_modules`. Click one to edit it. |
 | Code | A code editor ([CodeMirror 6](https://codemirror.net/)) with TypeScript, JavaScript and JSON highlighting, line numbers, bracket matching, folding, search and replace (Ctrl+F), multiple cursors and undo per file. **Whitespace** shows spaces as dots and tabs as arrows, and marks trailing whitespace. Tab indents, Enter keeps the indentation, Ctrl+S saves, Ctrl+B builds. The diagnostics of the last build are underlined in the code and marked next to the line numbers; hover over them to read them. Files keep their line ends (CRLF or LF) when saved. **Open in external editor** opens the file in VS Code at the cursor line (`code -g`). Without VS Code, it uses the file's default editor. |
-| Build | **Build** runs the same pipeline as `kompou build` and writes `<entry name>.msi` next to the entry. **ICE validation** adds `--validate`. With **Build on save**, every save rebuilds the package, including changes saved in another editor. After a build, **Show in Previewer** switches to the package and **Show in Explorer** selects it in a folder window. **Log**, closed by default, holds the full output of the build. |
+| Build | **Build** runs the same pipeline as `kompou build` and writes `<entry name>.msi` next to the entry. The list next to it chooses the package, as `--target` does: `.msi`, `.pkg` or `.dmg` ([below](#macos-packages)). **ICE validation** adds `--validate` (`.msi` only). With **Build on save**, every save rebuilds the package, including changes saved in another editor. After a build, **Show in Previewer** switches to the package (`.msi` only) and **Show in Explorer** selects it in a folder window. **Log**, closed by default, holds the full output of the build. |
 | Diagnostics | Every error and warning, with its code, location, message and fix. **line N** jumps to the line it is about. For esbuild errors that line comes from the message. For definition errors the app searches the entry file for the keys in the location, such as `directories.BINFOLDER.parent`. |
 
 **Completion.** The Code pane offers names while you type, and with Ctrl+Space, in TypeScript, JavaScript and JSON
@@ -115,7 +115,22 @@ Unsaved edits are kept per file while you switch files. A build saves every chan
 a file changes on disk while you have unsaved edits in it, a banner offers **Reload** or **Keep my
 changes**. Files you have not edited are reloaded silently.
 
-**Finding esbuild.** The search is the same as for the CLI (see [cli.md](cli.md#build)):
+### macOS packages
+
+With `.pkg` or `.dmg` chosen next to **Build**, the Editor builds the macOS installer package or the disk image of the
+definition, on Windows, macOS and Linux alike, as `kompou build --target pkg` or `dmg` does ([macos.md](macos.md)). The
+choice is kept for each definition; a definition without one is built into a `.msi`. The definition has to be written for
+macOS too: it needs `macos.pkg.identifier` and macOS folders, with `target()` for what differs from Windows. What it
+lacks is in the diagnostics.
+
+- A `.pkg` gets its uninstaller next to it, `Uninstall <entry name>.pkg`. In a `.dmg`, both are inside.
+- The packages are not signed. Sign them on the command line, with `--signing` ([signing.md](signing.md#macos-packages)).
+- The Previewer does not read them. **Show in Explorer** (Finder on macOS) selects the file.
+- A kompou-gui built without the macOS targets ([macos.md](macos.md#a-kompou-without-the-macos-targets)) does not show the list.
+
+### Finding esbuild
+
+The search is the same as for the CLI (see [cli.md](cli.md#build)):
 `KOMPOU_ESBUILD`, then `node_modules\@esbuild\win32-*\esbuild.exe` in the entry's folder or a
 parent, up to the project's folder, then `esbuild.exe` next to `kompou-gui.exe` (in the release zip, and copied there by
 `scripts/build-gui.bat`), then

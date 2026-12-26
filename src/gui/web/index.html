@@ -29,7 +29,7 @@
     <div class="welcome layer" id="editor-welcome">
       <h1>Editor</h1>
       <p>Open a package definition (<code>installer.ts</code>, <code>.js</code> or <code>.json</code>) to edit and build it.
-         A successful build opens in the Previewer automatically.</p>
+         An <code>.msi</code> you build opens in the Previewer automatically.</p>
       <p><button class="primary" data-action="open-definition">Open definition…</button></p>
       <p class="hint">You can also drop a file on this window, or start <code>kompou-gui.exe path\to\installer.ts</code>.</p>
       <div id="recent-definitions"></div>
@@ -65,7 +65,12 @@
         <div class="pane-title">Build</div>
         <div class="build-controls">
           <button class="primary" id="build" title="Build the package (Ctrl+B)">Build</button>
-          <label><input type="checkbox" id="opt-validate"> ICE validation</label>
+          <select id="opt-target" aria-label="Package to build" title="The package to build. A .dmg is a disk image with the .pkg">
+            <option value="msi">.msi (Windows)</option>
+            <option value="pkg">.pkg (macOS)</option>
+            <option value="dmg">.dmg (macOS)</option>
+          </select>
+          <label title="Check the .msi with the ICE rules of the Windows SDK"><input type="checkbox" id="opt-validate"> ICE validation</label>
           <label><input type="checkbox" id="opt-autobuild"> Build on save</label>
         </div>
         <div class="build-output" id="build-output-path"></div>
@@ -73,7 +78,7 @@
         <div class="build-status" id="build-status"></div>
         <div class="build-actions" id="build-actions" hidden>
           <button id="show-in-previewer"><span class="icon" aria-hidden="true">&#xE890;</span>Show in Previewer</button>
-          <button id="reveal-msi"><span class="icon" aria-hidden="true">&#xE838;</span>Show in Explorer</button>
+          <button id="reveal-package"><span class="icon" aria-hidden="true">&#xE838;</span>Show in Explorer</button>
         </div>
         <div class="pane-title small">Diagnostics</div>
         <ul class="diagnostics" id="diagnostics"></ul>

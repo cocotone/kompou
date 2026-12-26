@@ -498,6 +498,7 @@ struct App::Impl {
             o.addMember("version", choc::value::createString(KOMPOU_VERSION));
             o.addMember("os", choc::value::createString(kOs));
             o.addMember("arch", choc::value::createString(kArch));
+            o.addMember("macosTargets", choc::value::createBool(pipeline::kMacosTargets));
             o.addMember("initialPath", choc::value::createString(initialPath));
             std::error_code ec;
             o.addMember("cwd", choc::value::createString(fs::current_path(ec).u8string()));
@@ -821,6 +822,7 @@ struct App::Impl {
             int64_t id = argInt(args, 0);
             auto req = args.size() > 1 ? args[1] : ValueView();
             pipeline::BuildRequest r;
+            r.target = pipeline::parseTarget(member(req, "target")).value_or(pipeline::Target::Msi);
             r.entry = member(req, "entry");
             r.outputPath = member(req, "output");
             r.esbuildPath = member(req, "esbuild");

@@ -2,7 +2,7 @@ import { defineProduct, importDirectory, loc } from "kompou";
 
 // One .pkg in three languages, with pictures in its pages (macOS only: build it with --target pkg or dmg)
 //
-// Installer shows the language that the Mac prefers. Build it on the command line: kompou-gui builds .msi files only.
+// Installer shows the language that the Mac prefers. In kompou-gui, choose .pkg or .dmg next to Build.
 // An .msi has one language, so examples/localized-msi builds one for each.
 //
 //   kompou build examples/localized-pkg/installer.ts --target pkg     a .pkg in English, Japanese and German, and its uninstaller

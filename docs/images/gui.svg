@@ -61,8 +61,8 @@
   <path d="M434 247 q4 -4 8 0 t8 0 t8 0 t8 0 t8 0 t8 0 t8 0 t8 0 t8 0 t8 0 t8 0" fill="none" stroke="#b3261e" stroke-width="1.3"/>
   <rect x="688" y="122" width="228" height="150" rx="10" fill="#e3f4ee" stroke="#2e8b6e" stroke-width="1.4"/>
   <text class="n" x="702" y="148">Build</text>
-  <text class="s" x="702" y="168">Build = kompou build</text>
-  <text class="s" x="702" y="183">ICE validation (--validate)</text>
+  <text class="s" x="702" y="168">Build = kompou build: .msi, .pkg, .dmg</text>
+  <text class="s" x="702" y="183">ICE validation (--validate, .msi)</text>
   <text class="s" x="702" y="198">Build on save</text>
   <text class="s" x="702" y="213">the esbuild.exe it found</text>
   <text class="s" x="702" y="228">Show in Previewer, Show in</text>
