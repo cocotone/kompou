@@ -116,8 +116,8 @@ a file changes on disk while you have unsaved edits in it, a banner offers **Rel
 changes**. Files you have not edited are reloaded silently.
 
 **Finding esbuild.** The search is the same as for the CLI (see [cli.md](cli.md#build)):
-`KOMPOU_ESBUILD`, then `node_modules\@esbuild\win32-*\esbuild.exe` in the entry's folder or any
-parent, then `esbuild.exe` next to `kompou-gui.exe` (in the release zip, and copied there by
+`KOMPOU_ESBUILD`, then `node_modules\@esbuild\win32-*\esbuild.exe` in the entry's folder or a
+parent, up to the project's folder, then `esbuild.exe` next to `kompou-gui.exe` (in the release zip, and copied there by
 `scripts/build-gui.bat`), then
 `node_modules` above the executable, then `PATH`. The build pane shows which `esbuild.exe` it found.
 If none is found, **choose esbuild.exe…** sets one for the app.

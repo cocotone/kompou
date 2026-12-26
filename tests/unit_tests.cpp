@@ -1535,6 +1535,45 @@ TEST(work_folders_are_new) {
     CHECK(!std::filesystem::exists(first));
 }
 
+// The search for esbuild ends at the project's folder: what is above it may be another user's.
+TEST(folders_of_a_project) {
+    namespace fs = std::filesystem;
+    PrivateFolder work("unit");
+    const auto top = fs::canonical(work.path);
+    auto make = [&](const char* folder) {
+        fs::create_directories(top / folder);
+        return top / folder;
+    };
+    using Folders = std::vector<fs::path>;
+    // The nearest .git, a folder or a file; the package.json below it (a workspace of npm) does not end the search.
+    const auto repo = make("repo"), app = make("repo/apps/app"), installer = make("repo/apps/app/installer");
+    fs::create_directory(repo / ".git");
+    writeBytes(app / "package.json", "{}");
+    CHECK(projectFolders(installer) == (Folders{installer, app, repo / "apps", repo}));
+    CHECK(projectFolders(installer / "") == projectFolders(installer));
+    CHECK(projectFolders(installer / ".." / "." / "installer") == projectFolders(installer));
+    CHECK(projectFolders(repo) == Folders{repo});
+    writeBytes(app / ".git", "gitdir: ../elsewhere\n");
+    CHECK(projectFolders(installer) == (Folders{installer, app}));
+    CHECK(projectFolders({}).empty());
+#if !defined(_WIN32)
+    // A folder like /tmp: neither it nor what is above it, whatever they hold.
+    const auto shared = make("shared"), plain = make("shared/plain/installer"), npm = make("shared/npm/a/b");
+    fs::create_directory(top / ".git");
+    fs::create_directory(shared / ".git");
+    writeBytes(shared / "package.json", "{}");
+    CHECK(projectFolders(plain) == (Folders{plain, shared / "plain", shared}));
+    fs::permissions(shared, fs::perms::all | fs::perms::sticky_bit);
+    CHECK(projectFolders(plain) == Folders{plain});
+    CHECK(projectFolders(shared).empty());
+    // Without a .git, the nearest package.json.
+    writeBytes(shared / "npm" / "package.json", "{}");
+    CHECK(projectFolders(npm) == (Folders{npm, shared / "npm" / "a", shared / "npm"}));
+    writeBytes(shared / "npm" / "a" / "package.json", "{}");
+    CHECK(projectFolders(npm) == (Folders{npm, shared / "npm" / "a"}));
+#endif
+}
+
 // Programs are looked for in the folders of PATH, not in the current folder.
 TEST(programs_come_from_path) {
     auto dir = scratch("path");

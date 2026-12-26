@@ -178,6 +178,10 @@ jobs:
         shell: bash
         run: node tests/workflow/cahosts-test.mjs
 
+      - name: The names that the cross test takes from a producer
+        shell: bash
+        run: node tests/workflow/cross-test.mjs
+
       # Every producer packages the same sample programs, those of cahosts.yml: two MSVC builds of them are not the
       # same bytes.
       - uses: ./.github/actions/wait-artifact

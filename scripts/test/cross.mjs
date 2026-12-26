@@ -50,6 +50,16 @@ const ARCH = { x64: "x64", arm64: "arm64", ia32: "x86" };
 const shownPath = (ctx, p) => { const r = relative(ctx.repo, p); return r.startsWith("..") ? p : r || "."; };
 const readJson = (file) => JSON.parse(readFileSync(file, "utf8"));
 
+// The name of a producer is the name of a folder of <cross dir>, which fetch replaces and check writes to: one plain name.
+export const isProducerName = (name) => typeof name === "string" && /^[a-z0-9][a-z0-9_-]*$/.test(name);
+
+// The meta.json of a producer, which may come from another machine.
+export function readMeta(file) {
+  const meta = readJson(file);
+  if (!isProducerName(meta?.name)) fail(`${file}: the producer's name ${JSON.stringify(meta?.name)} is not lowercase letters, digits, - and _ only`);
+  return meta;
+}
+
 function defaultName(ctx, backend) {
   const arch = ARCH[process.arch] ?? process.arch;
   return `${ctx.os}-${arch}${backend ? `-${backend}` : ""}`;
@@ -80,7 +90,7 @@ function producers(ctx) {
   const dir = ctx.opts.crossDir;
   if (!exists(dir)) return [];
   return readdirSync(dir).filter((n) => !n.startsWith(".") && exists(join(dir, n, "meta.json"))).sort()
-    .map((n) => ({ ...readJson(join(dir, n, "meta.json")), dir: join(dir, n) }));
+    .map((n) => ({ ...readMeta(join(dir, n, "meta.json")), dir: join(dir, n) }));
 }
 
 // The sample programs of a Windows producer in <cross dir>, for a producer on macOS or Linux.
@@ -409,7 +419,7 @@ export async function fetch(ctx) {
   let count = 0;
   for (const a of readdirSync(download)) {
     if (!statSync(join(download, a)).isDirectory() || !exists(join(download, a, "meta.json"))) continue;
-    const meta = readJson(join(download, a, "meta.json"));
+    const meta = readMeta(join(download, a, "meta.json"));
     rmSync(join(opts.crossDir, meta.name), { recursive: true, force: true });
     renameSync(join(download, a), join(opts.crossDir, meta.name));
     log.line(`  ${meta.name}: ${meta.kompou}, ${meta.definitions} definitions${meta.pkgs ? ", macOS packages" : ""}`);

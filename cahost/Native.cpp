@@ -191,22 +191,40 @@ struct Records {
     explicit Records(const std::string& upgradeCode) {
         std::wstring path = L"Software\\Kompou\\ConfigEdits\\" + widen(upgradeCode);
         bool system = runningAsSystem();
-        HKEY root = system ? HKEY_LOCAL_MACHINE : HKEY_CURRENT_USER;
-        RegCreateKeyExW(root, path.c_str(), 0, nullptr, 0, KEY_READ | KEY_WRITE | KEY_WOW64_64KEY | (system ? WRITE_DAC : 0), nullptr,
-                        &key, nullptr);
-        // HKLM\Software is readable by every user, the copies of the edited files need not be: only
-        // SYSTEM and Administrators (also for keys that an older host made).
-        if (key && system) {
-            PSECURITY_DESCRIPTOR sd = nullptr;
-            if (ConvertStringSecurityDescriptorToSecurityDescriptorW(L"D:P(A;OICI;KA;;;SY)(A;OICI;KA;;;BA)", SDDL_REVISION_1, &sd, nullptr)) {
-                PACL dacl = nullptr;
-                BOOL present = FALSE, defaulted = FALSE;
-                if (GetSecurityDescriptorDacl(sd, &present, &dacl, &defaulted) && present)
-                    SetSecurityInfo(key, SE_REGISTRY_KEY, DACL_SECURITY_INFORMATION | PROTECTED_DACL_SECURITY_INFORMATION, nullptr, nullptr, dacl,
-                                    nullptr);
-                LocalFree(sd);
+        if (system) {
+            openProtected(path);
+            return;
+        }
+        if (RegCreateKeyExW(HKEY_CURRENT_USER, path.c_str(), 0, nullptr, 0, KEY_READ | KEY_WRITE | KEY_WOW64_64KEY, nullptr, &key, nullptr) !=
+            ERROR_SUCCESS)
+            key = nullptr;
+    }
+    /// The key in HKLM. HKLM\Software is readable by every user, the copies of the edited files need not
+    /// be: only SYSTEM and Administrators. The key is made with these rights, so that no user can open
+    /// it before they are set (an open key stays readable). Without them there is no key, and an edit
+    /// that needs a copy for the rollback fails.
+    void openProtected(const std::wstring& path) {
+        PSECURITY_DESCRIPTOR sd = nullptr;
+        PACL dacl = nullptr;
+        BOOL present = FALSE, defaulted = FALSE;
+        if (!ConvertStringSecurityDescriptorToSecurityDescriptorW(L"D:P(A;OICI;KA;;;SY)(A;OICI;KA;;;BA)", SDDL_REVISION_1, &sd, nullptr)) return;
+        if (GetSecurityDescriptorDacl(sd, &present, &dacl, &defaulted) && present && dacl) {
+            // The keys above it hold nothing secret, and may be a product's own: with the usual rights.
+            HKEY parent = nullptr;
+            if (RegCreateKeyExW(HKEY_LOCAL_MACHINE, path.substr(0, path.rfind(L'\\')).c_str(), 0, nullptr, 0, KEY_CREATE_SUB_KEY | KEY_WOW64_64KEY,
+                                nullptr, &parent, nullptr) == ERROR_SUCCESS)
+                RegCloseKey(parent);
+            SECURITY_ATTRIBUTES sa{sizeof sa, sd, FALSE};
+            if (RegCreateKeyExW(HKEY_LOCAL_MACHINE, path.c_str(), 0, nullptr, 0, KEY_READ | KEY_WRITE | KEY_WOW64_64KEY | WRITE_DAC, &sa, &key,
+                                nullptr) != ERROR_SUCCESS) {
+                key = nullptr;
+            } else if (SetSecurityInfo(key, SE_REGISTRY_KEY, DACL_SECURITY_INFORMATION | PROTECTED_DACL_SECURITY_INFORMATION, nullptr, nullptr,
+                                       dacl, nullptr) != ERROR_SUCCESS) {  // a key that was there, of an older host
+                RegCloseKey(key);
+                key = nullptr;
             }
         }
+        LocalFree(sd);
     }
     Records(const Records&) = delete;
     Records& operator=(const Records&) = delete;

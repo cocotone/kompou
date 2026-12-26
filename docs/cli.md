@@ -168,8 +168,12 @@ signing plan for My App 1.2.0:
 ```
 
 **Finding esbuild:** `--esbuild`, then `KOMPOU_ESBUILD`, then `node_modules/@esbuild/win32-*/esbuild.exe`
-in the entry's folder or any parent, then `esbuild.exe` in the folder of `kompou.exe`, then
-`node_modules` in that folder or any parent, then `PATH`. The project's own esbuild comes first
+in the entry's folder or a parent, up to the project's folder, then `esbuild.exe` in the folder of
+`kompou.exe`, then `node_modules` in that folder or a parent by the same rule, then `PATH`. The
+project's folder is the nearest one with a `.git`, else the nearest one with a `package.json`; without
+either, only the entry's folder is searched. Kompou does not look above it, nor in folders where every
+user can make files (`/tmp`, `/Users/Shared`): an esbuild there could be another user's. For an esbuild
+elsewhere, give `--esbuild` or `KOMPOU_ESBUILD`. The project's own esbuild comes first
 because its `package-lock.json` pins the version, so every machine and CI bundle with the same
 esbuild. The release zip has `esbuild.exe` next to `kompou.exe`, and `scripts/build-cli.bat`,
 `scripts/build-gui.bat` and `scripts/build-release.bat` put it there too, so projects without `node_modules` (and

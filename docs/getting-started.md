@@ -34,7 +34,7 @@ Linux the next step that init prints is another: ICE validation (`--validate`) n
 Node.js is optional. With it, `npm install` installs the esbuild version that `package.json` pins
 (the version Kompou is tested with) into the project, so every machine and CI compiles
 `installer.ts` with the same esbuild, and `npm run typecheck` runs `tsc`. Kompou finds esbuild in
-`node_modules` (walking up from `installer.ts`) before the copy next to `kompou.exe`; see
+`node_modules` (from the folder of `installer.ts` up to the project's folder) before the copy next to `kompou.exe`; see
 [cli.md](cli.md#build) for the full order.
 
 ## 2. Describe the product

@@ -1,4 +1,4 @@
-// Work folders in the temporary folder, and links in folders that came from somewhere else.
+// Work folders in the temporary folder, the folders of a project, and links in folders that came from somewhere else.
 #pragma once
 
 #include <cerrno>
@@ -8,6 +8,7 @@
 #include <stdexcept>
 #include <string>
 #include <system_error>
+#include <vector>
 #if !defined(_WIN32)
 #include <sys/stat.h>
 #endif
@@ -47,6 +48,32 @@ struct PrivateFolder {
         std::filesystem::remove_all(path, ec);
     }
 };
+
+/// The folders where the files of a project that `start` is in may be, `start` first: up to the project's folder, which is
+/// the nearest one with a .git (a folder, or the file of a worktree or submodule), else the nearest one with a package.json.
+/// Without either only `start`. Never a folder that every user can make files in, such as /tmp and /Users/Shared, nor what is
+/// above it; and the .git of the root of a disk does not count, where every user of Windows can make a folder.
+inline std::vector<std::filesystem::path> projectFolders(const std::filesystem::path& start) {
+    namespace fs = std::filesystem;
+    std::vector<fs::path> folders;
+    std::error_code ec;
+    if (start.empty()) return folders;
+    auto dir = fs::absolute(start, ec).lexically_normal();
+    if (!dir.has_filename() && dir != dir.root_path()) dir = dir.parent_path();  // "a/" is "a"
+    size_t project = 0;  // how many of the folders belong to the project
+    for (; !dir.empty(); dir = dir.parent_path()) {
+        const auto perms = fs::status(dir, ec).permissions();
+        const auto shared = fs::perms::sticky_bit | fs::perms::others_write;
+        if (!ec && (perms & shared) == shared) break;
+        const bool root = dir == dir.root_path();
+        folders.push_back(dir);
+        if (!root && fs::exists(dir / ".git", ec)) return folders;
+        if (!project && fs::is_regular_file(dir / "package.json", ec)) project = folders.size();
+        if (root) break;
+    }
+    if (!folders.empty()) folders.resize(project ? project : 1);
+    return folders;
+}
 
 /// Whether a step of `relative`, below the folder `root`, is a link (a symbolic link, or a junction of Windows) or cannot be
 /// looked at. Steps that do not exist are none.
