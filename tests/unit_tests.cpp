@@ -1478,6 +1478,61 @@ TEST(practice_strings_stay_comments) {
     CHECK(join(g.errors, "|").find("it can be readOnly, hidden or system") != std::string::npos);
 }
 
+// KOMPOU1172: Windows Installer creates the missing keys above a registry key with the permissions of that key.
+TEST(registry_permissions_of_the_keys_above) {
+    const std::string users = "D:(A;CI;KA;;;SY)(A;CI;KA;;;BA)(A;CI;KRKW;;;BU)", readOnly = "D:(A;CI;KA;;;SY)(A;CI;KA;;;BA)(A;CI;KR;;;BU)";
+    struct Key {
+        std::string root, key, permissions;
+    };
+    // The messages of the warnings, one per line.
+    auto warnings = [](const std::vector<Key>& keys, const std::string& scope = "perMachine", const std::string& win64 = "true") {
+        std::string registry;
+        for (auto& k : keys)
+            registry += std::string(registry.empty() ? "" : ", ") + "{ \"root\": \"" + k.root + "\", \"key\": \"" + replaceAll(k.key, "\\", "\\\\") +
+                        "\", \"type\": \"createKey\"" + (k.permissions.empty() ? "" : ", \"permissions\": \"" + k.permissions + "\"") + " }";
+        const bool perUser = scope == "perUser";
+        auto l = lowerJson(R"({ "product": { "name": "Unit", "manufacturer": "Kompou tests", "version": "1.0.0", "scope": ")" + scope + R"(",
+              "upgradeCode": "{2FA96AF0-60F3-47A9-9B86-62996CE2215B}" },
+          "directories": { "INSTALLFOLDER": { "parent": ")" + (perUser ? "LocalAppDataFolder" : "ProgramFiles64Folder") + R"(", "name": "Unit Test" } },
+          "features": { "Main": {} },
+          "components": { "Settings": { "directory": "INSTALLFOLDER", "feature": "Main", "win64": )" + win64 + R"(,
+            "registry": [{ "root": "HKCU", "key": "Software\\Unit", "name": "x", "value": "1", "keyPath": true }, )" + registry + "] } } }");
+        CHECK(l.ok);
+        std::string out;
+        for (auto& i : l.diags.items)
+            if (i.code == "KOMPOU1172") out += i.message + "\n";
+        return out;
+    };
+    const std::string app = "Software\\Me\\App";
+    CHECK_EQ(warnings({{"HKLM", app, users}}),
+             std::string("users may change 'Software\\Me\\App', and also 'Software\\Me' when Windows Installer has to create it\n"));
+    CHECK_EQ(warnings({{"HKLM", app + "\\Settings", users}}),
+             std::string("users may change 'Software\\Me\\App\\Settings', and also 'Software\\Me', 'Software\\Me\\App' when Windows Installer has "
+                         "to create them\n"));
+    // Enough: a descriptor on each key above, whatever the case of its name. A key above without one is not.
+    CHECK_EQ(warnings({{"HKLM", "SOFTWARE\\me", readOnly}, {"HKLM", app, users}}), std::string());
+    CHECK(!warnings({{"HKLM", "Software\\Me", ""}, {"HKLM", app, users}}).empty());
+    CHECK_EQ(warnings({{"HKLM", "Software\\Me", readOnly}, {"HKLM", app + "\\Settings", users}}),
+             std::string("users may change 'Software\\Me\\App\\Settings', and also 'Software\\Me\\App' when Windows Installer has to create it\n"));
+    // Who may write: users in any way, but not administrators, SYSTEM and the accounts of services.
+    for (auto* sddl : {"D:(A;CI;KA;;;WD)", "D:(A;CI;0x4;;;AU)", "D:(A;CI;WD;;;IU)", "D:(A;CI;GA;;;S-1-5-21-1-2-3-1001)", "D:P(A;CIIO;KW;;;BU)"})
+        CHECK(!warnings({{"HKLM", app, sddl}}).empty());
+    for (auto* sddl : {"D:(A;CI;KR;;;WD)", "D:P(A;CI;KA;;;SY)(A;CI;KA;;;BA)", "D:(A;CI;KA;;;LS)(A;CI;KA;;;NS)", "D:(D;CI;KA;;;BU)", "D:(A;CI;KA;;;CO)",
+                       "D:(A;CI;KA;;;S-1-5-80-1-2-3-4-5)", "O:BA", "D:(A;CI;KA;;;[WHO])"})
+        CHECK_EQ(warnings({{"HKLM", app, sddl}}), std::string());
+    // The keys that Windows has; the keys of a user; HKMU and HKCR for the computer.
+    for (auto* key : {"Software\\Me", "Software\\Microsoft\\Office\\Excel\\Addins\\Me", "System\\CurrentControlSet\\Services\\Me"})
+        CHECK_EQ(warnings({{"HKLM", key, users}}), std::string());
+    CHECK(!warnings({{"HKLM", "System\\CurrentControlSet\\Services\\Me\\Parameters", users}}).empty());
+    CHECK_EQ(warnings({{"HKCU", app, users}}), std::string());
+    CHECK(!warnings({{"HKMU", app, users}}).empty());
+    CHECK(!warnings({{"HKMU", app, users}}, "perUserOrMachine").empty());
+    CHECK_EQ(warnings({{"HKMU", app, users}}, "perUser"), std::string());
+    CHECK_EQ(warnings({{"HKCR", "Me.App\\Settings", users}}),
+             std::string("users may change 'Me.App\\Settings', and also 'Me.App' when Windows Installer has to create it\n"));
+    CHECK_EQ(warnings({{"HKCR", "CLSID\\{2FA96AF0-60F3-47A9-9B86-62996CE2215B}", users}}), std::string());
+}
+
 // The value of a password field stays out of the log of the actions that use it, like that of a property listed in
 // hiddenProperties.
 TEST(password_fields_hide_action_data) {

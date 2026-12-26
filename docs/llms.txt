@@ -49,7 +49,7 @@ Key facts for writing definitions:
   `createFolders: [{ directory, permissions }]`. E.g. users may write a ProgramData folder:
   `"D:(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;0x1301bf;;;BU)"`. Keep SY in a protected (`D:P`) list.
   A registry key that users may write: also give each vendor key above it a `createKey` entry with
-  `permissions: "D:(A;CI;KA;;;SY)(A;CI;KA;;;BA)(A;CI;KR;;;BU)"`; missing ones are created with the descriptor of the key below.
+  `permissions: "D:(A;CI;KA;;;SY)(A;CI;KA;;;BA)(A;CI;KR;;;BU)"`; missing ones are created with the descriptor of the key below (warning KOMPOU1172).
 - .ini lines: `iniFiles: [{ file: "app.ini", section, key, value: "[INSTALLFOLDER]" }]` (removed on uninstall).
 - Firewall, configuration files, scheduled tasks (declare them; do not write custom actions with netsh,
   schtasks or file edits). On a component, with rollback and removal on uninstall:

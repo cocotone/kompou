@@ -328,6 +328,7 @@ components: {
   Notes: { directory: "DATAFOLDER", feature: "Main",
            file: { source: "notes.txt", permissions: "D:P(A;;FA;;;SY)(A;;FA;;;BA)" } },
   Settings: { directory: "INSTALLFOLDER", feature: "Main", registry: [
+    { root: "HKLM", key: "Software\\Me", type: "createKey", permissions: "D:(A;CI;KA;;;SY)(A;CI;KA;;;BA)(A;CI;KR;;;BU)" },
     { root: "HKLM", key: "Software\\Me\\App", type: "createKey", permissions: "D:(A;CI;KA;;;SY)(A;CI;KA;;;BA)(A;CI;KRKW;;;BU)" },
     { root: "HKLM", key: "Software\\Me\\App", name: "Theme", value: "light", keyPath: true } ] },
 }
@@ -341,16 +342,12 @@ components: {
 | `services[].permissions` | the service object: who may start, stop or configure it |
 
 **Keys above a registry key.** When the keys above it do not exist yet, Windows Installer creates them
-with the same descriptor, all of them. On a PC where `Software\Me` is not there, the example lets
-every user write to the whole `Software\Me`, with the settings of your other products that are
-installed later. Give each key of your own above it a descriptor too, read-only for users:
-
-```ts
-registry: [
-  { root: "HKLM", key: "Software\\Me", type: "createKey", permissions: "D:(A;CI;KA;;;SY)(A;CI;KA;;;BA)(A;CI;KR;;;BU)" },
-  { root: "HKLM", key: "Software\\Me\\App", type: "createKey", permissions: "D:(A;CI;KA;;;SY)(A;CI;KA;;;BA)(A;CI;KRKW;;;BU)" },
-  { root: "HKLM", key: "Software\\Me\\App", name: "Theme", value: "light", keyPath: true } ]
-```
+with the same descriptor, all of them. With permissions on `Software\Me\App` alone, on a PC where
+`Software\Me` is not there, every user could write to the whole `Software\Me`, with the settings of
+your other products that are installed later. So give each key of your own above it a descriptor too,
+read-only for users, as the example does for `Software\Me`. Kompou warns when one is missing above a
+key that the descriptor lets users change (`KOMPOU1172`). It does not check a descriptor with a
+`[PROPERTY]`, the rows of `tables`, or the keys that Windows has itself.
 
 A `createKey` without `permissions` is not enough: it only helps when Windows Installer writes it before
 the key below. The descriptor also replaces the permissions of a `Software\Me` that is there already, so

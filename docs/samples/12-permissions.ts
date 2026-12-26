@@ -12,6 +12,7 @@ import { defineProduct } from "kompou";
 const USERS_MODIFY = "D:(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;0x1301bf;;;BU)";
 const ADMINS_ONLY = "D:P(A;;FA;;;SY)(A;;FA;;;BA)";
 const USERS_WRITE_KEY = "D:(A;CI;KA;;;SY)(A;CI;KA;;;BA)(A;CI;KRKW;;;BU)";
+const USERS_READ_KEY = "D:(A;CI;KA;;;SY)(A;CI;KA;;;BA)(A;CI;KR;;;BU)";
 
 export default defineProduct({
   product: {
@@ -48,13 +49,14 @@ export default defineProduct({
     },
 
     // HKLM is read-only for users; the program's settings key is writable for Users.
-    // Caution: when "Software\Kompou samples" does not exist yet, Windows Installer creates it with the
-    // same permissions, so users can write there too. A real product also gives the keys above its own
-    // a descriptor that is read-only for users: docs/definition.md#permissions, "Keys above a registry key".
+    // The key above it, the vendor's, has a descriptor of its own: when it does not exist yet, Windows
+    // Installer would create it with the one of the settings key, and users could write there too
+    // (KOMPOU1172; docs/definition.md#permissions, "Keys above a registry key").
     Settings: {
       directory: "INSTALLFOLDER",
       feature: "Main",
       registry: [
+        { root: "HKLM", key: "Software\\Kompou samples", type: "createKey", permissions: USERS_READ_KEY },
         { root: "HKLM", key: "Software\\Kompou samples\\Permissions", type: "createKey", permissions: USERS_WRITE_KEY },
         { root: "HKLM", key: "Software\\Kompou samples\\Permissions", name: "Theme", value: "light", keyPath: true },
       ],

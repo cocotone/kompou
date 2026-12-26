@@ -28,6 +28,59 @@ namespace kompou::msi {
 namespace {
 
 // ---------------------------------------------------------------------------
+// Permissions of registry keys.
+
+/// Whether the access list of the self-relative security descriptor `sd` (of
+/// ConvertStringSecurityDescriptorToSecurityDescriptorW) lets anyone but administrators, SYSTEM and the accounts of
+/// services change a registry key. Entries that deny are not looked at.
+bool usersMayWriteKey(const void* sd) {
+    auto* p = static_cast<const unsigned char*>(sd);
+    auto u16 = [](const unsigned char* q) { return unsigned(q[0]) | unsigned(q[1]) << 8; };
+    auto u32 = [&](const unsigned char* q) { return u16(q) | u16(q + 2) << 16; };
+    if (!(u16(p + 2) & 0x0004)) return false;  // SE_DACL_PRESENT
+    const unsigned dacl = u32(p + 16);
+    if (!dacl) return true;  // a NULL access list: everyone may do everything
+    // KEY_SET_VALUE, KEY_CREATE_SUB_KEY, KEY_CREATE_LINK, DELETE, WRITE_DAC, WRITE_OWNER, GENERIC_ALL, GENERIC_WRITE
+    const unsigned write = 0x2 | 0x4 | 0x20 | 0x10000 | 0x40000 | 0x80000 | 0x10000000 | 0x40000000;
+    const unsigned char* acl = p + dacl;
+    const unsigned char* end = acl + u16(acl + 2);
+    const unsigned char* ace = acl + 8;
+    for (unsigned i = u16(acl + 4); i && ace + 16 <= end; --i, ace += u16(ace + 2)) {
+        if (u16(ace + 2) < 16) break;
+        if (ace[0] != 0 && ace[0] != 9) continue;  // ACCESS_ALLOWED_ACE_TYPE, ACCESS_ALLOWED_CALLBACK_ACE_TYPE
+        if (!(u32(ace + 4) & write)) continue;
+        const unsigned char* sid = ace + 8;
+        const unsigned count = sid[1], authority = sid[7];  // the other five bytes of the authority are 0
+        if (sid + 8 + 4 * count > end || !count) return true;
+        const unsigned first = u32(sid + 8), last = u32(sid + 8 + 4 * (count - 1));
+        // CREATOR OWNER, OWNER RIGHTS
+        if (authority == 3 && (first == 0 || first == 4)) continue;
+        // SYSTEM, LOCAL SERVICE, NETWORK SERVICE; Administrators; the SIDs of services; the administrators of a domain
+        // or of the PC (Administrator, Domain, Schema and Enterprise Admins)
+        if (authority == 5 && ((count == 1 && first >= 18 && first <= 20) || (count == 2 && first == 32 && last == 544) || first == 80 ||
+                               (first == 21 && (last == 500 || last == 512 || last == 518 || last == 519))))
+            continue;
+        return true;
+    }
+    return false;
+}
+
+/// Whether every Windows has the key `key` (lower case) of HKEY_LOCAL_MACHINE. Below System only the keys down to
+/// Services: the key of a service is the product's own.
+bool keyOfWindows(const std::string& key) {
+    static const std::set<std::string> keys = {
+        "software", "software\\classes", "software\\classes\\*", "software\\classes\\appid", "software\\classes\\clsid",
+        "software\\classes\\directory", "software\\classes\\folder", "software\\classes\\interface", "software\\classes\\typelib",
+        "software\\clients", "software\\policies", "software\\registeredapplications", "software\\wow6432node", "system",
+        "system\\currentcontrolset", "system\\currentcontrolset\\control", "system\\currentcontrolset\\enum",
+        "system\\currentcontrolset\\services", "system\\currentcontrolset\\services\\eventlog",
+        "system\\currentcontrolset\\services\\eventlog\\application", "system\\currentcontrolset\\services\\eventlog\\system"};
+    auto below = [&](const char* folder) { return key == folder || startsWith(key, std::string(folder) + "\\"); };
+    return keys.count(key) || below("software\\microsoft") || below("software\\policies\\microsoft") ||
+           below("software\\wow6432node\\microsoft") || below("system\\currentcontrolset\\control");
+}
+
+// ---------------------------------------------------------------------------
 // Standard directories (Windows Installer reference: "System Folder Properties").
 struct StdDir {
     const char* id;
@@ -172,6 +225,7 @@ private:
     LowerResult& out;
     Database& db;
     Diagnostics& diags;
+    std::set<std::string> writableKeys;  // Registry ids whose `permissions` let users change the key
 
     std::vector<std::pair<std::string, std::string>> props;  // ordered Property table
     std::vector<std::string> secureProps;
@@ -937,6 +991,7 @@ private:
                             "(SYSTEM and Administrators: full control; Users: modify). See docs/definition.md#permissions.");
                 return;
             }
+            if (table == "Registry" && usersMayWriteKey(sd)) writableKeys.insert(object);
             LocalFree(sd);
             // A protected DACL ("D:P...") does not inherit from the folder. Without SYSTEM in it, the
             // installer (which runs as LocalSystem) cannot repair or remove the object any more.
@@ -989,6 +1044,60 @@ private:
             copy[0] = limitId("perm." + id + ".Registry");
             copy[1] = id;
             locks.addRow(std::move(copy), std::move(origin));
+        }
+        for (auto& [id, from] : added) lockOf.emplace(id, from);
+        keysAbove(lockOf);
+    }
+
+    // Windows Installer creates the keys that are missing above a key with the descriptor of that key (measured on
+    // Windows 11). A settings key that users may write then opens the vendor's key above it, with the settings of the
+    // vendor's other products. A key above with a descriptor of its own gets that one.
+    void keysAbove(const std::map<std::string, size_t>& lockOf) {
+        if (writableKeys.empty()) return;
+        std::map<std::string, bool> component64;
+        for (auto& r : db.table("Component").rows) component64[cellToString(r[0])] = (std::atoi(cellToString(r[3]).c_str()) & 256) != 0;
+        // The key below HKEY_LOCAL_MACHINE, in lower case; "" for the keys of a user, which are theirs anyway.
+        auto machineKey = [&](const Row& r) -> std::string {
+            auto key = toLowerAscii(cellToString(r[2]));
+            switch (std::atoi(cellToString(r[1]).c_str())) {
+            case int(ir::RegistryRoot::HKLM): return key;
+            case int(ir::RegistryRoot::HKMU): return pkg.product.scope == ir::InstallScope::PerUser ? std::string() : key;
+            case int(ir::RegistryRoot::HKCR): return pkg.product.scope == ir::InstallScope::PerUser ? std::string() : "software\\classes\\" + key;
+            default: return {};
+            }
+        };
+        auto view = [&](const Row& r) { return component64[cellToString(r[5])] ? std::string("64|") : std::string("32|"); };
+        auto& reg = db.table("Registry");
+        std::set<std::string> ownDescriptor, reported;
+        for (auto& r : reg.rows)
+            if (lockOf.count(cellToString(r[0]))) ownDescriptor.insert(view(r) + machineKey(r));
+        for (size_t i = 0; i < reg.rows.size(); ++i) {
+            auto& r = reg.rows[i];
+            const auto key = machineKey(r);
+            if (key.empty() || !writableKeys.count(cellToString(r[0])) || !reported.insert(view(r) + key).second) continue;
+            // `shown`: as the definition writes it, without the Software\Classes of HKCR.
+            const std::string shown = cellToString(r[2]);
+            const size_t prefix = key.size() - shown.size();
+            std::vector<std::string> open;
+            for (size_t at = key.find('\\', prefix); at != std::string::npos; at = key.find('\\', at + 1)) {
+                auto above = key.substr(0, at);
+                if (!keyOfWindows(above) && !ownDescriptor.count(view(r) + above)) open.push_back(shown.substr(0, at - prefix));
+            }
+            if (open.empty()) continue;
+            const int root = std::atoi(cellToString(r[1]).c_str());
+            const std::string rootName = root == int(ir::RegistryRoot::HKLM) ? "HKLM" : root == int(ir::RegistryRoot::HKCR) ? "HKCR" : "HKMU";
+            std::string names, entries;
+            for (auto& k : open) {
+                names += (names.empty() ? "'" : ", '") + k + "'";
+                entries += "\n  { root: \"" + rootName + "\", key: \"" + replaceAll(k, "\\", "\\\\") +
+                           "\", type: \"createKey\", permissions: \"D:(A;CI;KA;;;SY)(A;CI;KA;;;BA)(A;CI;KR;;;BU)\" },";
+            }
+            entries.pop_back();
+            diags.warning("KOMPOU1172", reg.rowOrigins[i] + ".permissions",
+                          "users may change '" + shown + "', and also " + names + " when Windows Installer has to create " +
+                              (open.size() == 1 ? "it" : "them"),
+                          "Windows Installer creates the missing keys above with the same permissions, so users could change the\n"
+                          "settings of your other products there. Give them permissions of their own, read-only for users:" + entries);
         }
     }
 
