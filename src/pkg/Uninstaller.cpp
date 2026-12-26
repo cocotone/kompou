@@ -218,11 +218,113 @@ if [ -n "$hook" ]; then
   "$here/uninstall" "$@" || fail "the uninstall script of the product failed (exit code $?)"
 fi
 
-sed 's|^|./|' "$work/remove" | tr '\n' '\0' | xargs -0 rm -f
+)SH" R"SH(
+# Root deletes by path only below folders that no user can swap for a symbolic link: below /Users/Shared, or a folder that
+# belongs to a user (/usr/local/bin with Homebrew), one could lead rm to a file of the user's choice. There it goes down
+# folder by folder, and deletes from inside. A folder is safe when it belongs to root, only root and administrators (the
+# groups wheel and admin) can change it, and so are those above it, of which one may be like /tmp (sticky).
+
+# "<state> <path>" of the folders above the paths in the file $1, and of the paths themselves with $2: 2 safe, 1 like /tmp.
+# The others are left out.
+folder_states() {
+  if ls -lde . > /dev/null 2>&1; then acls=e; else acls=; fi
+  awk -v self="$2" '
+    BEGIN { print "." }
+    { if (self != "" && !($0 in seen)) { seen[$0] = 1; print "./" $0 }
+      while (sub("/[^/]*$", "") && !($0 in seen)) { seen[$0] = 1; print "./" $0 } }' "$1" |
+    tr '\n' '\0' | xargs -0 ls -ldn$acls 2> /dev/null | awk '
+      # The entries of an access control list follow their folder.
+      /^ *[0-9]+: / { if (/ allow /) own[path] = 0; next }
+      { at = index($0, " ./"); path = at ? substr($0, at + 3) : "" }
+      !/^d/ || $3 != 0 { next }
+      substr($0, 9, 1) == "w" { if (substr($0, 10, 1) ~ /[tT]/) own[path] = 1; next }
+      substr($0, 6, 1) == "w" && $4 != 0 && $4 != 80 { next }
+      { own[path] = 2 }
+      function state(path,  above) {
+        if (path in known) return known[path]
+        if (path == "") return known[path] = path in own ? own[path] : 0
+        above = path
+        if (!sub("/[^/]*$", "", above)) above = ""
+        return known[path] = state(above) && path in own ? own[path] : 0
+      }
+      END { for (path in own) if (state(path)) print state(path), path }'
+}
+# Splits the paths in the file $1: those that can be deleted by path into $1.direct, the others into $1.guarded, each with
+# four lines: the state of the last safe folder above it, that folder, the folders from there on, and the path. With $2 the
+# paths are folders, which are opened too.
+split_guarded() {
+  : > "$1.direct"
+  : > "$1.guarded"
+  if [ "$(id -u)" != 0 ]; then
+    cp "$1" "$1.direct"
+    return
+  fi
+  folder_states "$1" "$2" > "$work/states" || return 1
+  STATES=$work/states DIRECT=$1.direct GUARDED=$1.guarded awk -v folders="$2" '
+    BEGIN {
+      while ((getline line < ENVIRON["STATES"]) > 0) state[substr(line, 3)] = substr(line, 1, 1)
+      direct = ENVIRON["DIRECT"]; guarded = ENVIRON["GUARDED"]
+    }
+    { above = $0
+      if (!sub("/[^/]*$", "", above)) above = ""
+      if (folders == "" ? state[above] > 0 : state[above] == 2 || state[$0] == 2) { print > direct; next }
+      base = above
+      while (base != "" && !(state[base] > 0)) if (!sub("/[^/]*$", "", base)) base = ""
+      print state[base] + 0 > guarded
+      print base > guarded
+      print substr(above, base == "" ? 1 : length(base) + 2) > guarded
+      print > guarded }' "$1"
+}
+if stat -c %i . > /dev/null 2>&1; then
+  folder_id() { stat -c %d:%i "$1"; }
+else
+  folder_id() { stat -f %d:%i "$1"; }
+fi
+# Goes into the folder $1 of this one, which a user may swap at any moment: .. of a link's target is another folder.
+enter() {
+  [ ! -L "./$1" ] || return 1
+  from=$(folder_id .) && [ -n "$from" ] && cd -P "./$1" 2> /dev/null && [ "$(folder_id ..)" = "$from" ]
+}
+# Goes into the folder $3 (or none) of the folder $2, whose state is $1. In a safe folder only an administrator can have
+# made a link: a folder that was moved to another disk.
+go_to() {
+  cd "$target/" && cd -P "./$2" || return 1
+  rest=$3
+  if [ "$1" = 2 ] && [ -n "$rest" ]; then
+    cd -P "./${rest%%/*}" 2> /dev/null || return 1
+    case $rest in */*) rest=${rest#*/} ;; *) rest= ;; esac
+  fi
+  while [ -n "$rest" ]; do
+    enter "${rest%%/*}" || return 1
+    case $rest in */*) rest=${rest#*/} ;; *) rest= ;; esac
+  done
+}
+# Runs $2 with the name of each path in the file $1.guarded, in the folder that it is in. Prints the paths whose folder
+# cannot be reached safely.
+each_guarded() (
+  last=
+  reached=
+  while IFS= read -r state && IFS= read -r base && IFS= read -r rest && IFS= read -r f; do
+    if [ "$state/$base//$rest" != "$last" ]; then
+      last="$state/$base//$rest"
+      if go_to "$state" "$base" "$rest"; then reached=yes; else reached=; fi
+    fi
+    if [ -n "$reached" ]; then "$2" "${f##*/}"; else printf '%s\n' "$f"; fi
+  done < "$1.guarded"
+)
+
+delete_file() { rm -f "./$1"; }
+split_guarded "$work/remove" "" || fail "cannot look at the folders of the files"
+sed 's|^|./|' "$work/remove.direct" | tr '\n' '\0' | xargs -0 rm -f
+each_guarded "$work/remove" delete_file | sort > "$work/unsafe"
+while IFS= read -r f; do
+  log "kept, a user can change where its folder leads (a symbolic link?): $target/$f"
+done < "$work/unsafe"
+comm -23 "$work/remove" "$work/unsafe" > "$work/deleted"
 : > "$work/left"
 while IFS= read -r f; do
   if [ -L "$f" ] || { [ -e "$f" ] && [ ! -d "$f" ]; }; then printf '%s\n' "$f" >> "$work/left"; fi
-done < "$work/remove"
+done < "$work/deleted"
 if [ -s "$work/left" ]; then
   while IFS= read -r f; do log "cannot delete $target/$f"; done < "$work/left"
   fail "some files could not be deleted; the receipts are kept, so that the uninstaller can run again"
@@ -232,11 +334,19 @@ fi
 comm -23 "$work/own" "$work/others.sorted" > "$work/empty"
 drop_kept "$work/empty"
 sort -r "$work/empty" > "$work/folders"
+split_guarded "$work/folders" yes || fail "cannot look at the folders"
+delete_folder() {
+  if [ ! -d "./$1" ] || [ -L "./$1" ]; then return; fi
+  (enter "$1" && [ "$(ls -A)" = .DS_Store ] && rm -f ./.DS_Store)
+  rmdir "./$1" 2> /dev/null || log "kept, not empty: $target/$f" >&3
+}
+# First the guarded ones: they are below the others.
+each_guarded "$work/folders" delete_folder 3>&1 > /dev/null
 while IFS= read -r f; do
   if [ ! -d "$f" ] || [ -L "$f" ]; then continue; fi
   if [ "$(ls -A "$f")" = .DS_Store ]; then rm -f "$f/.DS_Store"; fi
   rmdir "$f" 2> /dev/null || log "kept, not empty: $target/$f"
-done < "$work/folders"
+done < "$work/folders.direct"
 
 while IFS= read -r id; do
   pkgutil --volume "$volume" --forget "$id" > /dev/null || fail "cannot forget the receipt of $id"

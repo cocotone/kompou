@@ -168,6 +168,25 @@ uninstall uninstall-b
 expect_gone "$folder"
 expect_no_receipts uninstall-b
 
+echo "== uninstall-b: a folder of a user, who put a symbolic link in place of one below it"
+open="/Users/Shared/Kompou Open"
+kept="$support/Kompou Kept"
+mkdir "$made/open" "$made/open/Presets" "$made/open/Samples"
+for f in old.txt Presets/p.txt Samples/s.txt; do echo old > "$made/open/$f"; done
+pkgbuild --quiet --root "$made/open" --identifier com.example.kompou.uninstall-b.main --version 0.8 --install-location "$open" "$made/open.pkg"
+sudo installer -pkg "$made/open.pkg" -target / > /dev/null
+expect_there "$open/Presets/p.txt" "$open/Samples/s.txt"
+sudo mkdir "$kept"
+echo "not the product's" | sudo tee "$kept/p.txt" > /dev/null
+sudo chown "$(id -un)" "$open"
+mv "$open/Presets" "$open/Moved"
+ln -s "$kept" "$open/Presets"
+uninstall uninstall-b
+expect_gone "$open/old.txt" "$open/Samples"
+expect_there "$kept/p.txt" "$open/Moved/p.txt"
+expect_no_receipts uninstall-b
+sudo rm -rf "$open" "$kept"
+
 echo "== uninstall-b: an empty folder that another package has too"
 sudo installer -pkg "$made/b.pkg" -target / > /dev/null
 sudo installer -pkg "$made/other.pkg" -target / > /dev/null

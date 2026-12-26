@@ -521,6 +521,13 @@ When a job does not stop within 30 seconds, the script of the product fails or a
 uninstaller stops with an error and the receipts stay, so that it can run again. What it did is in
 `/var/log/install.log`, in lines with `uninstall:`. The uninstaller itself leaves nothing behind.
 
+As root, it does not follow a symbolic link that a user can have made. Below a folder that users can change, such as
+`/Users/Shared` or a folder that belongs to a user, a link could lead it to a file of another product or of macOS. A file
+behind such a link stays, the log says `kept, a user can change where its folder leads`, and the uninstallation goes on. So
+when a user moved a folder of the product from there to another disk, and put a link in its place, the moved files stay.
+A link in a folder that only administrators can change, such as `/Library/Audio/Plug-Ins`, is followed. The same holds for
+the scripts that remove a feature in an upgrade.
+
 It also stops, before it changes anything, when it cannot read the receipt of another package on the Mac: that
 package may have some of the same files. The log names the package. Install that package again, or delete its
 damaged receipt with `sudo pkgutil --forget <package id>`, and run the uninstaller again.
