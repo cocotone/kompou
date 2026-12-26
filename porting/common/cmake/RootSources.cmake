@@ -38,6 +38,7 @@ kompou_root_source(js/QuickJS.cpp               QUICKJS AS_IS)
 kompou_root_source(core/Text.cpp                LIB AS_IS)
 kompou_root_source(core/Json.cpp                LIB AS_IS)
 kompou_root_source(core/Uuid.cpp                LIB AS_IS)
+kompou_root_source(core/TsText.cpp              LIB AS_IS)
 kompou_root_source(core/Sha1.cpp                LIB MACOS)
 kompou_root_source(core/Compress.cpp            LIB MACOS)   # miniz
 kompou_root_source(core/Diagnostics.cpp         LIB AS_IS)

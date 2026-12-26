@@ -5,6 +5,7 @@
 #include "core/Paths.h"
 #include "core/Process.h"
 #include "core/Text.h"
+#include "core/TsText.h"
 #include "core/Uuid.h"
 #include "ir/FromJson.h"
 #include "ir/Localization.h"
@@ -1574,6 +1575,23 @@ TEST(paths_below_a_folder) {
             CHECK(isPathBelow(path, windows) == !windows);
         for (auto* path : {"null", "console.txt", "COM", "COM0", "COM10", "com1a", "a.nul", "auxiliary"}) CHECK(isPathBelow(path, windows));
     }
+}
+
+TEST(typescript_of_a_definition) {
+    using ts::Js;
+    CHECK_EQ(ts::q("a\"b\\\n\x01\xE6\x97\xA5"), std::string("\"a\\\"b\\\\\\n\\x01\xE6\x97\xA5\""));
+    CHECK_EQ(ts::jsKey("a_$1"), std::string("a_$1"));
+    for (auto* key : {"1a", "a-b", "a b", ""}) CHECK_EQ(ts::jsKey(key), "\"" + std::string(key) + "\"");
+    auto js = Js::object();
+    js.set("a", Js::number(1));
+    js.set("b-c", Js::array()).push(Js::boolean(true));
+    CHECK_EQ(ts::renderJs(js, 0, 0), std::string("{ a: 1, \"b-c\": [true] }"));
+    CHECK_EQ(ts::renderJs(js, 2, 100), std::string("{\n    a: 1,\n    \"b-c\": [true],\n  }"));  // too long for the line
+    CHECK_EQ(ts::renderJs(Js::object(true), 0, 0), std::string("{}"));
+    // A comment has a line for each LF; what else ends a line in JavaScript does not end it.
+    auto commented = Js::object();
+    commented.set("a", Js::null(), "one\ntwo\rthree\xE2\x80\xA8" "four");
+    CHECK_EQ(ts::renderJs(commented, 0, 0), std::string("{\n  // one\n  // two three four\n  a: null,\n}"));
 }
 
 TEST(names_of_a_package_in_the_terminal) {

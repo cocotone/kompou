@@ -5,6 +5,7 @@ add_library(kompou_lib STATIC
     core/Uuid.cpp
     core/Diagnostics.cpp
     core/Process.cpp
+    core/TsText.cpp
     ir/FromJson.cpp
     ir/Localization.cpp
     frontend/Frontend.cpp
