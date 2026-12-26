@@ -198,7 +198,7 @@ function Invoke-Step($step, [int] $index, [string] $dir, $state) {
                             $state.msi = $null; $state.inspect = $null
                         }
                     } elseif (-not $old -and $auto) {
-                        $a = Get-AutoProblems $inspect "removed" $existing; $problems += $a.problems; $result.checked += $a.checked
+                        $a = Get-AutoProblems $inspect "rolledBack" $existing; $problems += $a.problems; $result.checked += $a.checked
                     }
                 }
             }

@@ -328,6 +328,7 @@ components: {
   Notes: { directory: "DATAFOLDER", feature: "Main",
            file: { source: "notes.txt", permissions: "D:P(A;;FA;;;SY)(A;;FA;;;BA)" } },
   Settings: { directory: "INSTALLFOLDER", feature: "Main", registry: [
+    { root: "HKLM", key: "Software\\Me", type: "createKey", permissions: "D:(A;CI;KA;;;SY)(A;CI;KA;;;BA)(A;CI;KR;;;BU)" },
     { root: "HKLM", key: "Software\\Me\\App", type: "createKey", permissions: "D:(A;CI;KA;;;SY)(A;CI;KA;;;BA)(A;CI;KRKW;;;BU)" },
     { root: "HKLM", key: "Software\\Me\\App", name: "Theme", value: "light", keyPath: true } ] },
 }
@@ -339,6 +340,33 @@ components: {
 | `createFolders: [{ directory, permissions }]` | the folder (created even when empty) |
 | `registry[].permissions` | the registry key of that entry; put it on one entry per key, e.g. a `createKey` entry. Kompou gives the descriptor to every entry of the same root and key, because Windows Installer takes it from whichever row opens the key first |
 | `services[].permissions` | the service object: who may start, stop or configure it |
+
+**Keys above a registry key.** When the keys above it do not exist yet, Windows Installer creates them
+with the same descriptor, all of them. With permissions on `Software\Me\App` alone, on a PC where
+`Software\Me` is not there, every user could write to the whole `Software\Me`, with the settings of
+your other products that are installed later. So give each key of your own above it a descriptor too,
+read-only for users, as the example does for `Software\Me`. Kompou warns when one is missing above a
+key that the descriptor lets users change (`KOMPOU1172`). It does not check a descriptor with a
+`[PROPERTY]`, the rows of `tables`, or the keys that Windows has itself.
+
+A `createKey` without `permissions` is not enough: it only helps when Windows Installer writes it before
+the key below. The descriptor also replaces the permissions of a `Software\Me` that is there already, so
+use the same one in all your products.
+
+**Keys of other companies.** Do not let users change a key below `Software\Microsoft`, `Software\Intel` or
+`Software\Google`, also not in `Software\WOW6432Node` (warning `KOMPOU1173`). Every new Windows has keys of
+these companies, so they may not be your own, and products of others may keep settings for all users
+there. For example, on a PC without Office, permissions on the key of an Excel add-in would open the
+whole key of Office, and a descriptor on the keys above does not help, because it replaces the one of an
+Office that is installed. Put what users may change under a key of your own
+(`Software\<your company>\<your product>`), or under `HKCU`. Writing values there without `permissions` is
+fine. If the company is yours, open only the key of your product and give your own keys above it, but
+not the key of the company, a descriptor that is read-only for users; the warning stays.
+
+**Keys of policies.** Do not let users change a key below `Software\Policies` or
+`Software\Microsoft\Windows\CurrentVersion\Policies`, in `HKLM` or in `HKCU` (warning `KOMPOU1174`), also not
+for the policies of your own programs. Administrators set there what users must not change, and Windows
+lets users only read these keys.
 
 The value is a security descriptor string (SDDL). `D:` starts the access list; each ACE is
 `(A;flags;rights;;;who)`:

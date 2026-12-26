@@ -243,6 +243,7 @@ namespace {
 struct FdiContext {
     const std::map<std::string, std::string>* files = nullptr;  // name in cabinet -> destination
     size_t extracted = 0;
+    ExtractLimit* limit = nullptr;
 };
 FdiContext* g_fdi = nullptr;  // FDI callbacks have no user pointer for open/read
 
@@ -257,6 +258,14 @@ FNFDINOTIFY(fdiNotify) {
         if (!g_fdi) return 0;
         auto it = g_fdi->files->find(pfdin->psz1);
         if (it == g_fdi->files->end()) return 0;  // skip
+        if (auto* limit = g_fdi->limit) {
+            const uint64_t size = uint32_t(pfdin->cb);
+            if (size > limit->left) {
+                limit->reached = true;
+                return -1;  // stop
+            }
+            limit->left -= size;
+        }
         int err = 0;
         return openFile(it->second.c_str(), _O_WRONLY | _O_CREAT | _O_TRUNC, &err);
     }
@@ -271,11 +280,11 @@ FNFDINOTIFY(fdiNotify) {
 
 } // namespace
 
-size_t extractFromCabinet(const std::string& cabPath, const std::map<std::string, std::string>& files) {
+size_t extractFromCabinet(const std::string& cabPath, const std::map<std::string, std::string>& files, ExtractLimit* limit) {
     ERF erf{};
     HFDI hfdi = FDICreate(memAlloc, memFree, fdiOpen, fdiRead, fdiWrite, fdiClose, fdiSeek, cpuUNKNOWN, &erf);
     if (!hfdi) return 0;
-    FdiContext ctx{&files, 0};
+    FdiContext ctx{&files, 0, limit};
     g_fdi = &ctx;
     auto p = fs::u8path(cabPath);
     std::string dir = p.parent_path().u8string() + "\\";

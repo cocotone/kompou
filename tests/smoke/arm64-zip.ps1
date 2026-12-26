@@ -36,6 +36,8 @@ if (Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\*\MsiVal2*.msi
     Write-Host "::warning::MsiVal2 (Windows SDK) not found on this runner: building without ICE validation"
 }
 ./tests/smoke/build-all.ps1 -Kompou "$zipDir/kompou.exe" -Out $outDir -SampleBinDir $sampleDir -Validate:$validate
+# A script that ends with "exit 1" does not stop the one that called it, whatever $ErrorActionPreference is.
+if ($LASTEXITCODE -ne 0) { throw "build-all.ps1 failed: see the FAILED lines above" }
 
 Write-Host "== the scripts in extras\ (UTF-8 BOM; Windows PowerShell 5.1 and PowerShell 7)"
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools/check-scripts.ps1 "$zipDir/extras"

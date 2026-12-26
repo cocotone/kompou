@@ -86,19 +86,27 @@ inline std::string commentText(std::string_view s) {
     return o;
 }
 
+/// `s` for the terminal: a control character (an escape sequence would let a package write over other lines, or change the
+/// title of the window) becomes its JSON escape, \u001b. `lines`: line feeds and tabs stay.
+std::string printable(std::string_view s, bool lines = false);
+
 #if defined(_WIN32)
 constexpr bool kWindows = true;
 #else
 constexpr bool kWindows = false;
 #endif
 
+/// Whether Windows takes the file name `part` as a device, in every folder and with any extension: NUL, con.txt, COM1.
+bool isDeviceName(std::string_view part);
+
 /// Whether `path`, with "/" between its parts and made of names of a package, is below the folder it is joined to: no part
 /// is empty (so it is not absolute), "." or "..". On Windows, also no part has a "\" or ":", or only dots and spaces, which
-/// are dropped there.
+/// are dropped there, and no part is a device (isDeviceName).
 inline bool isPathBelow(std::string_view path, bool windows) {
     for (auto& part : split(path, '/')) {
         if (part.empty() || part == "." || part == "..") return false;
         if (windows && (part.find_first_of("\\:") != std::string::npos || part.find_first_not_of(". ") == std::string::npos)) return false;
+        if (windows && isDeviceName(part)) return false;
     }
     return true;
 }

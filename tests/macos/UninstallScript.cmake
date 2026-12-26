@@ -60,6 +60,17 @@ case $1 in
   *) exit 2 ;;
 esac
 ]=])
+# With ROOT=yes the scripts take the user for root, who deletes with more care where a user could lead the way elsewhere.
+# RACE is a command that runs between the look at a folder and the step into it, as a user could time it. The programs of the
+# system are in other folders on each (stat of Alpine Linux is /bin/stat).
+file(WRITE "${WORK}/bin/id" [=[#!/bin/sh
+if [ "$1" = -u ] && [ -n "$ROOT" ]; then echo 0; else PATH=$SYSTEM_PATH exec id "$@"; fi
+]=])
+file(WRITE "${WORK}/bin/stat" [=[#!/bin/sh
+PATH=$SYSTEM_PATH stat "$@" || exit
+for last; do :; done
+if [ -n "$RACE" ] && [ "$last" = . ] && [ "$1" != -c -o "$2" != %i ]; then eval "$RACE"; fi
+]=])
 # A job that is loaded is a file $JOBS/<domain>/<label>, with what launchctl prints about it.
 file(WRITE "${WORK}/bin/launchctl" [=[#!/bin/sh
 case $1 in
@@ -68,7 +79,7 @@ case $1 in
   *) exit 2 ;;
 esac
 ]=])
-file(CHMOD "${WORK}/bin/pkgutil" "${WORK}/bin/launchctl" PERMISSIONS OWNER_READ OWNER_WRITE OWNER_EXECUTE)
+file(CHMOD "${WORK}/bin/pkgutil" "${WORK}/bin/launchctl" "${WORK}/bin/id" "${WORK}/bin/stat" PERMISSIONS OWNER_READ OWNER_WRITE OWNER_EXECUTE)
 
 set(id com.example.kompou.receipts.main)
 set(support "Library/Application Support")
@@ -98,7 +109,8 @@ endfunction()
 
 # <script> <exit code> <regex of the output>
 function(run script code regex)
-  execute_process(COMMAND "${CMAKE_COMMAND}" -E env "DISK=${disk}" "RECEIPTS=${receipts}" "JOBS=${WORK}/${case}/jobs"
+  execute_process(COMMAND "${CMAKE_COMMAND}" -E env "DISK=${disk}" "RECEIPTS=${receipts}" "JOBS=${WORK}/${case}/jobs" "ROOT=${root}" "RACE=${race}"
+                          "SYSTEM_PATH=/usr/bin:/bin:/usr/sbin:/sbin"
                           sh "${WORK}/${script}.sh" "${WORK}/r.pkg" "${disk}" "${disk}"
                   RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _out)
   if(NOT _rc EQUAL code OR NOT _out MATCHES "${regex}")
@@ -132,6 +144,8 @@ function(expect_receipts)
 endfunction()
 
 set(own "Library/" "${support}/" "${support}/Receipts/" "${support}/Receipts/own.txt" "${support}/Receipts/shared.txt")
+set(root "")
+set(race "")
 
 start(plain)
 install(${id} "" ${own})
@@ -260,6 +274,48 @@ file(REMOVE "${receipts}/com.example.other/files")
 run(upgrade 0 "upgrade: error: cannot read the receipt of another package, com\\.example\\.other,[^\n]*nothing was removed\n")
 expect_there("${folder}/old.txt")
 expect_receipts(${old} com.example.other)
+
+# As root, in a folder that a user may change (Open): what the product installed goes, with its folders, one that has only a
+# .DS_Store too. What the user put there stays.
+set(root yes)
+macro(open_folder)
+  file(CHMOD "${disk}/Open" PERMISSIONS OWNER_READ OWNER_WRITE OWNER_EXECUTE GROUP_READ GROUP_WRITE GROUP_EXECUTE
+                                        WORLD_READ WORLD_WRITE WORLD_EXECUTE)
+endmacro()
+set(deep "Open/It's a \"プリセット é\"")
+set(in_open ${own} "Open/" "Open/top.txt" "${deep}/" "${deep}/a.txt" "${deep}/Sub/" "${deep}/Sub/b.txt" "${deep}/Sub/c.txt"
+            "Open/Kept/" "Open/Kept/d.txt")
+start(root)
+install(${id} "" ${in_open})
+open_folder()
+file(WRITE "${disk}/${deep}/Sub/.DS_Store" "Finder's\n")
+file(WRITE "${disk}/Open/Kept/user.txt" "the user's\n")
+uninstall(0 "uninstall: kept, not empty: [^\n]*/Open/Kept\n.*removed ${id}")
+expect_gone("${support}/Receipts" "Open/top.txt" "${deep}" "Open/Kept/d.txt")
+expect_there("${support}" "Open/Kept/user.txt")
+expect_receipts()
+
+# The user put a symbolic link in place of a folder there: what it leads to stays, also next to it, and the rest goes.
+start(root-link)
+install(${id} "" ${in_open})
+open_folder()
+file(RENAME "${disk}/${deep}/Sub" "${disk}/${deep}/Elsewhere")
+file(CREATE_LINK Elsewhere "${disk}/${deep}/Sub" SYMBOLIC)
+uninstall(0 "uninstall: kept, a user can change where its folder leads \\(a symbolic link\\?\\): [^\n]*/Sub/b\\.txt\n.*removed ${id}")
+expect_gone("${support}/Receipts" "${deep}/a.txt" "Open/Kept")
+expect_there("${deep}/Elsewhere/b.txt" "${deep}/Elsewhere/c.txt")
+
+# The same while the script runs, after it looked whether the folder is a link.
+start(root-race)
+install(${id} "" ${in_open})
+open_folder()
+file(WRITE "${disk}/Elsewhere/Sub/b.txt" "not the product's\n")
+set(race "[ ! -d Sub ] || [ -L Sub ] || { mv Sub Moved && ln -s '${disk}/Elsewhere/Sub' Sub; }")
+uninstall(0 "uninstall: kept, a user can change where its folder leads [^\n]*/Sub/b\\.txt\n.*removed ${id}")
+set(race "")
+expect_gone("${support}/Receipts" "${deep}/a.txt")
+expect_there("Elsewhere/Sub/b.txt" "${deep}/Moved/b.txt")
+set(root "")
 
 # The agents of launchd, in the session of the user and in the background: those of the files that go are stopped, one
 # whose .plist is in this release too is not. The scripts read a .plist with a program that only macOS has.

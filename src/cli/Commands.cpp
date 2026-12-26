@@ -1,6 +1,7 @@
 #include "cli/Commands.h"
 
 #include "core/Diagnostics.h"
+#include "core/Paths.h"
 #include "core/Text.h"
 #include "core/Uuid.h"
 #include "msi/Compare.h"
@@ -40,7 +41,7 @@ int cmdValidate(const Args& a) {
         for (auto& m : msgs) ran.insert(m.ice);
         msi::iceToDiagnostics(msgs, d);
         if (a.has("--verbose"))
-            for (auto& m : msgs) fprintf(stderr, "  %s [%d] %s\n", m.ice.c_str(), m.type, m.description.c_str());
+            for (auto& m : msgs) fprintf(stderr, "  %s [%d] %s\n", m.ice.c_str(), m.type, printable(m.description).c_str());
         fprintf(stderr, "ICE validation with %s: %zu ICEs reported\n", cub.c_str(), ran.size());
     } catch (const FatalError& e) {
         d.add(e.diag);
@@ -97,6 +98,11 @@ int cmdImport(const Args& a) {
     opt.outPath = a.has("--out") ? a.get("--out") : (fs::u8path(a.positional[0]).stem() / "installer.ts").u8string();
     opt.force = a.has("--force");
     Diagnostics d;
+    // The folder beside the package can have come with it.
+    if (!a.has("--out") && hasLinkBelow(fs::current_path(), fs::u8path(a.positional[0]).stem())) {
+        d.error("KOMPOU8004", opt.outPath, "the output folder is a link", "Delete the link, or give the definition to write with -o.");
+        return finish(d, json);
+    }
     msi::ImportReport rep;
     if (msi::importPackage(opt, rep, d)) {
         printf("imported %s -> %s\n", opt.msiPath.c_str(), opt.outPath.c_str());
@@ -106,12 +112,12 @@ int cmdImport(const Args& a) {
         if (rep.sequenceEntries) printf("  sequences: %zu actions at their original numbers\n", rep.sequenceEntries);
         if (!rep.rawTables.empty()) {
             std::string list;
-            for (auto& [t, n] : rep.rawTables) list += (list.empty() ? "" : ", ") + t + " (" + std::to_string(n) + ")";
+            for (auto& [t, n] : rep.rawTables) list += (list.empty() ? "" : ", ") + printable(t) + " (" + std::to_string(n) + ")";
             printf("  tables, rows kept as they are: %s\n", list.c_str());
         }
         if (!rep.notes.empty()) {
             printf("not carried over exactly (also listed at the top of the definition):\n");
-            for (auto& n : rep.notes) printf("  - %s\n", n.c_str());
+            for (auto& n : rep.notes) printf("  - %s\n", printable(n).c_str());
         }
         printf("next: compare a rebuild with the original:\n  kompou build \"%s\" -o rebuilt.msi\n  kompou diff \"%s\" rebuilt.msi\n",
                opt.outPath.c_str(), opt.msiPath.c_str());
@@ -148,6 +154,9 @@ int cmdPreview(const Args& a) {
     fs::path pkg = fs::u8path(package);
     fs::path dir = outDir.empty() ? pkg.parent_path() / (pkg.stem().u8string() + "-preview") : fs::u8path(outDir);
     try {
+        // The folder beside the package can have come with it.
+        if (outDir.empty() && hasLinkBelow(pkg.parent_path().empty() ? fs::current_path() : pkg.parent_path(), dir.filename()))
+            throw FatalError("KOMPOU7004", "the output folder " + dir.u8string() + " is a link", "Delete the link, or give a folder with -o.");
         auto previews = msi::renderDialogPreviews(package, opt);
         msi::writePreviews(dir.u8string(), pkg.filename().u8string(), state, previews);
         fprintf(stderr, "kompou preview: %zu dialog(s) -> %s\n", previews.size(), (dir / "index.html").u8string().c_str());

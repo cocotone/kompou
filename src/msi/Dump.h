@@ -13,6 +13,9 @@ namespace kompou::msi {
 struct DumpOptions {
     bool includeValidation = false;  // _Validation is large and generated; skipped by default
     bool includeVolatile = false;    // package code and timestamps change on every build
+    /// Bytes of text the tables may have. A package stores a text once for all the cells that have it, so a small one can
+    /// have tables of many gigabytes; those of the largest products are far below this.
+    size_t maxText = size_t(256) * 1024 * 1024;
 };
 
 struct SnapshotCell {

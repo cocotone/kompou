@@ -166,11 +166,13 @@ try {
             "wait" { $null = Wait-Control $arg }
             "gone" {
                 $until = & $deadline
-                while ((Get-Date) -lt $until) {
+                $gone = $false
+                while (-not $gone -and (Get-Date) -lt $until) {
                     $d = Get-Dialog $until
-                    if ([KompouUiWalk]::FindControl($d, $arg) -eq [IntPtr]::Zero) { break }
-                    Start-Sleep -Milliseconds 250
+                    $gone = [KompouUiWalk]::FindControl($d, $arg) -eq [IntPtr]::Zero
+                    if (-not $gone) { Start-Sleep -Milliseconds 250 }
                 }
+                if (-not $gone) { throw "timed out waiting for '$arg' to go. Current dialog:`n$([KompouUiWalk]::Describe($d))" }
             }
             "sleep" { Start-Sleep -Milliseconds ([int]$arg) }
             default { throw "unknown step '$step'" }

@@ -8,8 +8,8 @@
 #   powershell -ExecutionPolicy Bypass -File tests\security\elevated.ps1 -Msi elevated.msi [-Upgrade elevated2.msi]
 #       -LogDir elevated-logs [-StandardUser]
 #
-# 1. Installation and uninstallation: the edits are made and undone byte for byte, the rule has its remote address, and
-#    the value of the password field is not in the logs.
+# 1. Installation and uninstallation: the edits are made and undone byte for byte, the rule has its remote address, the
+#    value of the password field is not in the logs, and only SYSTEM and Administrators can open the key of the records.
 # 2. An installation that fails at its end: everything is as before.
 # 3. Without a value for the remote addresses, the installation fails and there is no rule (it would apply to everyone).
 # 4. The folder of the edited files is a junction: refused, and the files it leads to are not changed.
@@ -93,6 +93,14 @@ function Get-Kept {
     $key = Get-Item -LiteralPath "HKLM:\SOFTWARE\Kompou\ConfigEdits\{E1B7C5A3-46D2-4F98-9C0E-73A85D1F2B64}" -ErrorAction SilentlyContinue
     if ($key) { @($key.Property | Where-Object { $_ -like "*.kept-*" -or $_ -like "*.copy*" }) } else { @() }
 }
+# Who has rights on the key of the records, and whether it inherits none (the key above it does).
+# Get-Acl with -Path, here and below: in Windows PowerShell 5.1, -LiteralPath finds no registry key at all ("Cannot find
+# path ... because it does not exist"), and the script would stop. PowerShell 7 takes both.
+function Get-RecordsAccess {
+    $acl = Get-Acl -Path "HKLM:\SOFTWARE\Kompou\ConfigEdits\{E1B7C5A3-46D2-4F98-9C0E-73A85D1F2B64}"
+    $sids = $acl.GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier]) | ForEach-Object { $_.IdentityReference.Value }
+    "protected=$($acl.AreAccessRulesProtected) $(($sids | Sort-Object -Unique) -join ' ')"
+}
 function Get-Task { Get-ScheduledTask -TaskPath $taskPath -TaskName $taskName -ErrorAction SilentlyContinue }
 
 $user = $null
@@ -107,6 +115,9 @@ try {
     Write-Host "== 1. installation and uninstallation"
     $code = Invoke-Msi "/i" "1-install" @("ACCOUNTKEY=$secret", "PEERS=192.0.2.1")
     Check ($code -eq 0) "the installation returned $code"
+    $access = Get-RecordsAccess
+    Check ($access -eq "protected=True S-1-5-18 S-1-5-32-544") "only SYSTEM and Administrators can open the records ($access)"
+    Check (-not (Get-Acl -Path "HKLM:\SOFTWARE\Kompou\ConfigEdits").AreAccessRulesProtected) "the key above has the usual rights"
     Check ((Get-Content -LiteralPath "$conf\settings.json" -Raw | ConvertFrom-Json).key -eq $secret) "settings.json has the value"
     Check (([xml](Get-Content -LiteralPath "$conf\web.config" -Raw)).configuration.appSettings.add.value -eq "edited") "web.config is edited"
     $rule = Get-Rule

@@ -17,6 +17,10 @@ function Check([bool] $ok, [string] $what) {
     if ($ok) { Write-Host "PASS  $what" } else { Write-Host "FAIL  $what"; $script:failures++ }
 }
 
+# A folder of this run: the tests of another build may run at the same time.
+$Temp = Join-Path ([IO.Path]::GetTempPath()) "kompou-extras-$PID"
+New-Item -ItemType Directory -Force -Path $Temp | Out-Null
+
 # 1. Every script parses (this PowerShell's parser) and starts with a BOM, which Windows PowerShell 5.1
 #    needs for the Japanese texts.
 foreach ($f in Get-ChildItem -LiteralPath $Extras -Recurse -File | Where-Object { $_.Extension -in ".ps1", ".psm1" }) {
@@ -100,13 +104,13 @@ foreach ($e in $expected) { Check ($problems -contains $e) "scenario mistake: $e
 Check ($problems.Count -eq $expected.Count) "no other scenario mistakes ($($problems.Count) found)"
 $none = { param($name) $null }
 Check (@(Test-E2EScenario ('{ "steps": [{ "action": "install", "msi": "gone.msi" }] }' | ConvertFrom-Json) "C:\dir" $none) -contains 'steps[0].msi: "gone.msi" not found (relative to C:\dir)') "a missing .msi"
-$tmp = Join-Path ([IO.Path]::GetTempPath()) "kompou-extras-test.json"
+$tmp = Join-Path $Temp "kompou-extras-test.json"
 [IO.File]::WriteAllText($tmp, '{ "steps": [ { "action": "install", } ')
 $read = Read-E2EScenario $tmp
 Remove-Item -LiteralPath $tmp
 Check ($null -eq $read.scenario -and @($read.problems).Count -eq 1 -and $read.problems[0] -like "kompou-extras-test.json: not valid JSON: *" -and $read.problems[0] -notmatch "`n") "invalid JSON gives one line"
 # files, precondition, the output patterns and the lists of run and exec steps.
-$base = Join-Path ([IO.Path]::GetTempPath()) "kompou-extras-files"
+$base = Join-Path $Temp "files"
 New-Item -ItemType Directory -Force -Path (Join-Path $base "a\setup"), (Join-Path $base "b\setup") | Out-Null
 $more = @'
 { "files": ["a\\setup", "b\\setup", "gone"], "steps": [
@@ -159,9 +163,75 @@ $j = ConvertFrom-E2EJson '{"properties":{"FAIL":"1","Fail":"x"},"list":[1,{"a":t
 Check ($j.properties.FAIL -ceq "1" -and $j.properties.'Fail (2)' -ceq "x") "keys that differ only in case"
 Check ($j.list.Count -eq 2 -and $j.list[0] -eq 1 -and $j.list[1].a -eq $true -and $j.n -eq 2.5 -and $null -eq $j.none) "arrays, numbers, booleans and null"
 
-# 7. The automatic expectation of a package that is not installed: everything it installs is absent.
+# 7. The permissions of a registry key, a folder and a service, right and wrong.
+foreach ($target in "HKLM:\SOFTWARE\Microsoft", "Registry::HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft", $env:windir, "service:EventLog") {
+    $m = try { Get-AclMismatch "$target|D:.*\(A;[^)]*;;;SY\)" } catch { "$_" }
+    Check (-not $m) "the permissions of $target are read$(if ($m) { ": $m" })"
+    $m = try { Get-AclMismatch "$target|\(A;[^)]*;;;S-1-5-21-1-2-3-4\)" } catch { "" }
+    Check ($m -like "permissions of $target (*D:*) do not match *") "wrong permissions of $target are reported"
+}
+
+# The text of a file, whatever its encoding, and names with the characters of wildcards.
+$text = Join-Path $Temp "text.ini"
+$line = "Name=設定 é"
+$ansi = [Text.Encoding]::GetEncoding(0)
+foreach ($case in @(
+        @("UTF-8", (New-Object Text.UTF8Encoding $false), $line), @("UTF-8 with a BOM", (New-Object Text.UTF8Encoding $true), $line),
+        @("UTF-16", [Text.Encoding]::Unicode, $line), @("the ANSI code page", $ansi, $ansi.GetString($ansi.GetBytes($line))))) {
+    [IO.File]::WriteAllText($text, "[A]`r`n$($case[2])`r`n", $case[1])
+    $m = Get-FileContentMismatch "$text|(?m)^$([regex]::Escape($case[2]))\r?$"
+    Check (-not $m) "the text of a file in $($case[0])$(if ($m) { ": $m" })"
+}
+Check ((Get-FileContentMismatch "$text|Name=other") -like "the text of * does not match *") "a wrong text of a file is reported"
+[IO.File]::WriteAllText($text, "")
+Check (-not (Get-FileContentMismatch "$text|^$")) "an empty file has an empty text"
+Remove-Item -LiteralPath $text
+Check ((Test-ExpectItem (New-ExpectItem "service" "EventLog")) -and (Test-ExpectItem (New-ExpectItem "runningService" "EventLog"))) "a service is found by its name"
+foreach ($case in @("service", "*"), @("service", "[E]ventLog"), @("firewallRule", "*"), @("scheduledTask", "\Microsoft\Windows\Defrag\*")) {
+    Check (-not (Test-ExpectItem (New-ExpectItem $case[0] $case[1]))) "$($case[0]) $($case[1]) is a name, not a wildcard"
+}
+
+# 8. The keys of createKey after an uninstallation, with keys that are there on every PC (not empty) or on none.
+function Get-RemovedKeys([object[]] $registry, [string[]] $permanent = @(), [string] $state = "removed", [string[]] $existing = @()) {
+    $rows = @($registry | ForEach-Object {
+        $component, $action, $key = $_ -split " ", 3
+        [pscustomobject]@{ component = $component; action = $action; key = $key; actualKey = "HKLM\$key"; name = "V" }
+    })
+    $ids = @($rows | ForEach-Object { $_.component } | Sort-Object -Unique)
+    $made = [pscustomobject]@{
+        components = @($ids | ForEach-Object { [pscustomobject]@{ id = $_; permanent = $permanent -contains $_ } })
+        directories = @(); registry = $rows
+        uninstall = [pscustomobject]@{ leftovers = @($rows | Where-Object { $_.action -eq "createKey" } |
+            ForEach-Object { [pscustomobject]@{ kind = "registry"; component = $_.component; text = "Key $($_.key) is created" } }) }
+    }
+    foreach ($list in "files", "duplicateFiles", "fonts", "shortcuts", "createFolders", "environment", "services", "comClasses",
+        "fileAssociations", "typeLibraries", "iniFiles") { $made | Add-Member -NotePropertyName $list -NotePropertyValue @() }
+    $e = Get-E2EAutoExpectation $made $state $existing
+    $list = { param($items) (@($items | Where-Object { $_.kind -eq "registryKey" } | ForEach-Object { $_.target } | Sort-Object -Unique) -join ", ") }
+    "gone: $(& $list $e.absent); kept: $(& $list $e.kept)"
+}
+$no = "Software\kompou-extras-tests\App"
+$gone = "gone: HKLM\Software\kompou-extras-tests, HKLM\$no"
+$r = Get-RemovedKeys "A createKey $no", "A write $no"
+Check ($r -eq "$gone; kept: ") "a created key with a value goes with it ($r)"
+$r = Get-RemovedKeys "A createKey $no", "B write $no\Sub"
+Check ($r -eq "$gone, HKLM\$no\Sub; kept: ") "a created key goes with the value of a key below it ($r)"
+$r = Get-RemovedKeys "A createKey $no"
+Check ($r -eq "gone: ; kept: HKLM\$no") "a created key without a value stays ($r)"
+$r = Get-RemovedKeys "A createKey $no", "A write $($no)2"
+Check ($r -like "*; kept: HKLM\$no") "the value of another key does not count ($r)"
+$r = Get-RemovedKeys @("A createKey $no", "A write $no") "A"
+Check ($r -eq "gone: ; kept: HKLM\$no") "a created key of a permanent component stays ($r)"
+$r = Get-RemovedKeys "A createKey Software\Microsoft", "A write Software\Microsoft"
+Check ($r -eq "gone: ; kept: HKLM\Software\Microsoft") "a created key that holds something else stays ($r)"
+$r = Get-RemovedKeys @("A createKey $no", "B createKey $($no)2") "B" "rolledBack"
+Check ($r -eq "$gone, HKLM\$($no)2; kept: ") "a rollback leaves no created key, also of a permanent component ($r)"
+$r = Get-RemovedKeys @("A createKey $no") @() "rolledBack" @("k|HKLM\$no", "k|HKLM\Software\kompou-extras-tests")
+Check ($r -eq "gone: ; kept: ") "a rollback may leave a key that was there before ($r)"
+
+# 9. The automatic expectation of a package that is not installed: everything it installs is absent.
 if ($Kompou -and $Msi) {
-    $out = Join-Path ([IO.Path]::GetTempPath()) "kompou-extras-inspect.json"
+    $out = Join-Path $Temp "inspect.json"
     $inspect = Get-E2EInspect $Kompou $Msi @() $out
     Remove-Item -LiteralPath $out
     if ((Get-E2EProductState $inspect.package.productCode) -ne 5) {
@@ -175,5 +245,6 @@ if ($Kompou -and $Msi) {
     }
 }
 
+Remove-Item -LiteralPath $Temp -Recurse -Force
 if ($failures) { Write-Host "$failures check(s) failed"; exit 1 }
 Write-Host "all checks passed"

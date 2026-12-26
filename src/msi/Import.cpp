@@ -1,6 +1,8 @@
 #include "msi/Import.h"
 
+#include "core/Paths.h"
 #include "core/Text.h"
+#include "core/TsText.h"
 #include "msi/Cabinet.h"
 #include "msi/Dump.h"
 #include "msi/Lower.h"
@@ -25,118 +27,11 @@ namespace kompou::msi {
 
 namespace {
 
-// ---------------------------------------------------------------------------
-// TypeScript text
-
-std::string q(std::string_view s) {
-    std::string o = "\"";
-    for (unsigned char c : s) {
-        switch (c) {
-        case '\\': o += "\\\\"; break;
-        case '"': o += "\\\""; break;
-        case '\n': o += "\\n"; break;
-        case '\r': o += "\\r"; break;
-        case '\t': o += "\\t"; break;
-        default:
-            if (c < 0x20) {
-                char b[8];
-                snprintf(b, sizeof b, "\\x%02x", c);
-                o += b;
-            } else {
-                o += char(c);
-            }
-        }
-    }
-    return o + "\"";
-}
-
-std::string jsKey(std::string_view s) {
-    bool ok = !s.empty() && !(s[0] >= '0' && s[0] <= '9');
-    for (char c : s)
-        ok = ok && ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_' || c == '$');
-    return ok ? std::string(s) : q(s);
-}
-
-/// A JavaScript value to print: raw text, an object or an array.
-struct Js {
-    enum class Kind { Raw, Object, Array } kind = Kind::Raw;
-    std::string raw;
-    std::vector<std::pair<std::string, Js>> members;
-    std::vector<std::string> comments;  // per member: comment lines printed above it
-    std::vector<Js> items;
-    bool multiline = false;
-
-    static Js text(std::string_view s) { Js j; j.raw = q(s); return j; }
-    static Js number(long long v) { Js j; j.raw = std::to_string(v); return j; }
-    static Js boolean(bool b) { Js j; j.raw = b ? "true" : "false"; return j; }
-    static Js null() { Js j; j.raw = "null"; return j; }
-    static Js object(bool multi = false) { Js j; j.kind = Kind::Object; j.multiline = multi; return j; }
-    static Js array(bool multi = false) { Js j; j.kind = Kind::Array; j.multiline = multi; return j; }
-
-    Js& set(const std::string& k, Js v, const std::string& comment = {}) {
-        members.emplace_back(k, std::move(v));
-        comments.push_back(comment);
-        return members.back().second;
-    }
-    Js& push(Js v) {
-        items.push_back(std::move(v));
-        return items.back();
-    }
-    bool has(const std::string& k) const {
-        for (auto& [n, v] : members)
-            if (n == k) return true;
-        return false;
-    }
-    bool empty() const { return kind == Kind::Object ? members.empty() : kind == Kind::Array ? items.empty() : raw.empty(); }
-};
-
-std::string inlineJs(const Js& v) {
-    switch (v.kind) {
-    case Js::Kind::Raw: return v.raw;
-    case Js::Kind::Object: {
-        if (v.members.empty()) return "{}";
-        std::string s = "{ ";
-        for (size_t i = 0; i < v.members.size(); ++i)
-            s += (i ? ", " : "") + jsKey(v.members[i].first) + ": " + inlineJs(v.members[i].second);
-        return s + " }";
-    }
-    case Js::Kind::Array: {
-        std::string s = "[";
-        for (size_t i = 0; i < v.items.size(); ++i) s += (i ? ", " : "") + inlineJs(v.items[i]);
-        return s + "]";
-    }
-    }
-    return {};
-}
-
-bool anyComment(const Js& v) {
-    for (auto& c : v.comments)
-        if (!c.empty()) return true;
-    return false;
-}
-
-/// `column`: where the value starts on its line (to keep lines within about 110 characters).
-std::string renderJs(const Js& v, int indent, size_t column) {
-    if (v.kind == Js::Kind::Raw) return v.raw;
-    if (!v.multiline && !anyComment(v)) {
-        auto s = inlineJs(v);
-        if (column + s.size() <= 110) return s;
-    }
-    if (v.empty()) return v.kind == Js::Kind::Object ? "{}" : "[]";
-    std::string pad(size_t(indent), ' '), pad2(size_t(indent + 2), ' ');
-    std::string s = v.kind == Js::Kind::Object ? "{\n" : "[\n";
-    if (v.kind == Js::Kind::Object) {
-        for (size_t i = 0; i < v.members.size(); ++i) {
-            if (!v.comments[i].empty())
-                for (auto& line : split(v.comments[i], '\n')) s += pad2 + "// " + commentText(line) + "\n";
-            auto k = jsKey(v.members[i].first);
-            s += pad2 + k + ": " + renderJs(v.members[i].second, indent + 2, size_t(indent) + 4 + k.size()) + ",\n";
-        }
-        return s + pad + "}";
-    }
-    for (auto& item : v.items) s += pad2 + renderJs(item, indent + 2, size_t(indent) + 2) + ",\n";
-    return s + pad + "]";
-}
+// The TypeScript of the definition (core/TsText.h).
+using ts::Js;
+using ts::jsKey;
+using ts::q;
+using ts::renderJs;
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -272,6 +167,11 @@ public:
         outFile = fs::absolute(fs::u8path(opt.outPath));
         outDir = outFile.parent_path();
         std::error_code ec;
+        if (fs::is_symlink(outFile, ec)) {  // also one that leads nowhere, which exists() does not see
+            diags.error("KOMPOU8004", outFile.u8string(), "the definition would be written through a link",
+                        "Delete the link, or choose another file with -o.");
+            return false;
+        }
         if (fs::exists(outFile, ec) && !opt.force) {
             diags.error("KOMPOU8002", outFile.u8string(), "the file already exists",
                         "Pass --force to overwrite it, or choose another file with -o.");
@@ -565,11 +465,15 @@ private:
         }
         // Parents before children, so that the tree reads top down.
         std::set<std::string> done;
-        std::function<void(const std::string&)> visit = [&](const std::string& parent) {
-            for (auto& id : children[parent]) {
+        auto visit = [&](const std::string& root) {
+            std::vector<std::string> next(children[root].rbegin(), children[root].rend());  // the last one comes first
+            while (!next.empty()) {
+                auto id = std::move(next.back());
+                next.pop_back();
                 if (!done.insert(id).second) continue;
                 emitDirectory(id, userDirs[id], defaultDir[id]);
-                visit(id);
+                if (auto it = children.find(id); it != children.end())
+                    next.insert(next.end(), it->second.rbegin(), it->second.rend());
             }
         };
         std::vector<std::string> roots;
@@ -1130,9 +1034,14 @@ private:
 
     /// Reports a path in the output folder, made of names of the package, that would be elsewhere.
     bool checkPath(const std::string& rel) {
-        if (isPathBelow(rel, kWindows)) return true;
-        diags.error("KOMPOU8004", opt.msiPath, "cannot write " + rel + ": the names in the package lead out of the output folder",
-                    "The package is damaged, or made to write elsewhere: do not trust it if it is not yours.");
+        if (!isPathBelow(rel, kWindows)) {
+            diags.error("KOMPOU8004", opt.msiPath, "cannot write " + rel + ": the names in the package lead out of the output folder",
+                        "The package is damaged, or made to write elsewhere: do not trust it if it is not yours.");
+            return false;
+        }
+        if (!hasLinkBelow(outDir, fs::u8path(rel))) return true;
+        diags.error("KOMPOU8004", (outDir / fs::u8path(rel)).u8string(), "cannot write " + rel + ": there is a link on the way to it",
+                    "Delete the link, or choose another folder with -o.");
         return false;
     }
 
@@ -1271,10 +1180,19 @@ private:
         // computer, to have it copied among the files of the definition. Its paths are Windows paths on every system.
         auto besidePackage = [&](const std::string& path) -> std::optional<fs::path> {
             auto p = replaceAll(path, "\\", "/");
-            if (!isPathBelow(p, true)) return std::nullopt;
+            if (!isPathBelow(p, true) || hasLinkBelow(msiPath.parent_path(), fs::u8path(p))) return std::nullopt;
             return (msiPath.parent_path() / fs::u8path(p)).make_preferred();
         };
-        auto tmp = outDir / ".kompou-import";
+        ExtractLimit limit{opt.maxFiles, false};
+        std::set<fs::path> counted;
+        auto allowFor = [&](const fs::path& file) {
+            if (auto size = fs::file_size(file, ec); !ec && counted.insert(file).second) limit.left += size * opt.maxGrowth;
+        };
+        allowFor(msiPath);
+        size_t tooLarge = 0;
+        const std::string tmpName = ".kompou-import";
+        auto tmp = outDir / tmpName;
+        if (!checkPath(tmpName)) return;
         for (auto& [name, want] : perCab) {
             bool writable = true;
             for (auto& [k, dest] : want) writable = makeFolder(fs::u8path(dest).parent_path()) && writable;
@@ -1290,7 +1208,7 @@ private:
             } else {
                 auto beside = besidePackage(name);
                 if (!beside) {
-                    missing(want.size(), "the cabinet " + name + " is outside of the folder of the package");
+                    missing(want.size(), "the cabinet " + name + " is outside of the folder of the package, or a link");
                     continue;
                 }
                 cabPath = *beside;
@@ -1300,8 +1218,11 @@ private:
                 }
             }
             if (compression.empty()) compression = cabinetCompression(cabPath);
-            size_t got = extractFromCabinet(cabPath.u8string(), want);
-            if (got < want.size()) missing(want.size() - got, "the cabinet " + name + " does not have them");
+            if (!cabEmbedded[name]) allowFor(cabPath);
+            limit.reached = false;
+            size_t got = extractFromCabinet(cabPath.u8string(), want, &limit);
+            if (limit.reached) tooLarge += want.size() - got;
+            else if (got < want.size()) missing(want.size() - got, "the cabinet " + name + " does not have them");
         }
         fs::remove_all(tmp, ec);
 
@@ -1321,7 +1242,7 @@ private:
             auto colon = dd.find(':');
             std::string name = pick(colon == std::string::npos ? dd : dd.substr(colon + 1));
             std::string p = sourceDir(parent, depth + 1);
-            if (name != "." && !name.empty()) p += name + "/";
+            if (name != "." && !name.empty() && p.size() <= 32767) p += name + "/";  // longer than any path of Windows
             return cache[id] = p;
         };
         auto comp = snap.table("Component");
@@ -1337,12 +1258,20 @@ private:
             }
             auto dest = outDir / fs::u8path(fileRel[f->key]);
             if (!makeFolder(dest.parent_path())) continue;
+            allowFor(*src);
+            if (auto size = fs::file_size(*src, ec); !ec && size > limit.left) {
+                ++tooLarge;
+                continue;
+            } else if (!ec) {
+                limit.left -= size;
+            }
             if (!fs::copy_file(*src, dest, fs::copy_options::overwrite_existing, ec)) {
                 if (!looseMissing++) firstLoose = src->u8string();
             }
         }
+        if (tooLarge) missing(tooLarge, "they are far larger together than the package, which can be made to fill the disk");
         if (looseOutside)
-            missing(looseOutside, "their uncompressed source files are outside of the folder of the package (e.g. " + firstOutside + ")");
+            missing(looseOutside, "their uncompressed source files are outside of the folder of the package, or links (e.g. " + firstOutside + ")");
         if (looseMissing) missing(looseMissing, "the uncompressed source files are not next to the package (e.g. " + firstLoose + ")");
 
         // media: layout, cabinet name, compression and how the cabinets were split.

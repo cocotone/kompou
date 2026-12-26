@@ -74,8 +74,9 @@ LocalSystem in per-machine installations.
 - **Backups stay out of the user's reach.** The copy of an edited file that a rollback restores is
   kept in the registry (`Software\Kompou\ConfigEdits\<UpgradeCode>`, with the records of what each
   edit replaced), not next to the file. For per-machine installations the key is readable by SYSTEM
-  and Administrators only, since an edited file may hold secrets. The copies are deleted when the
-  installation succeeds.
+  and Administrators only, since an edited file may hold secrets: it is made with these rights, and an
+  edit that needs a backup fails when they cannot be set. The copies are deleted when the installation
+  succeeds.
 - **Windows's own rules and tasks are left alone.** A firewall rule name that a rule of Windows
   has (a group that is an `@` resource string) fails the installation instead of replacing that
   rule; task folders under `\Microsoft` and names with `\`, `.` or `..` are refused.

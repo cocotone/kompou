@@ -26,8 +26,9 @@ bool evaluateDefinition(const Options& opt, std::string& json, Diagnostics& diag
 bool bundleCustomActions(ir::Package& pkg, const Options& opt, Diagnostics& diags);
 
 /// Locates esbuild: explicit path, %KOMPOU_ESBUILD%, node_modules next to the entry
-/// (or any parent), esbuild.exe in the executable's folder, node_modules next to the
-/// executable (or any parent), then PATH. Empty if not found.
+/// (or a parent, up to the project's folder: projectFolders in core/Paths.h), esbuild.exe in
+/// the executable's folder, node_modules next to the executable (or a parent, by the same
+/// rule), then PATH. Empty if not found.
 std::string findEsbuild(const std::string& explicitPath, const std::string& entryDir);
 
 } // namespace kompou::frontend

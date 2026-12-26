@@ -21,7 +21,7 @@ import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Log, WorkflowError, fail, projectVersion, run } from "../workflow/lib.mjs";
 import { build, defaultPreset } from "./build.mjs";
-import { check, fetch, produce, report } from "./cross.mjs";
+import { check, fetch, isProducerName, produce, report } from "./cross.mjs";
 
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const OS = { win32: "windows", darwin: "macos", linux: "linux" }[process.platform];
@@ -81,7 +81,7 @@ async function main() {
       case "-h": case "--help": console.log(HELP); return 0;
       case "--level": opts.level = value(i++, a); if (!["minimum", "full"].includes(opts.level)) fail(`--level ${opts.level}: expected minimum or full`); break;
       case "--cross-dir": opts.crossDir = resolve(value(i++, a)); break;
-      case "--name": opts.name = value(i++, a); if (!/^[a-z0-9][a-z0-9_-]*$/.test(opts.name)) fail(`--name ${opts.name}: letters, digits, - and _ only`); break;
+      case "--name": opts.name = value(i++, a); if (!isProducerName(opts.name)) fail(`--name ${opts.name}: lowercase letters, digits, - and _ only`); break;
       case "--kompou": opts.kompou = resolve(value(i++, a)); break;
       case "--sample-bin": opts.sampleBin = resolve(value(i++, a)); break;
       case "--install-tests": if (OS !== "windows") fail("--install-tests is for Windows"); opts.installTests = true; break;

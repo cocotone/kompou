@@ -5,11 +5,13 @@
 #include "core/Paths.h"
 #include "core/Process.h"
 #include "core/Text.h"
+#include "core/TsText.h"
 #include "core/Uuid.h"
 #include "ir/FromJson.h"
 #include "ir/Localization.h"
 #include "js/QuickJS.h"
 #include "msi/Cabinet.h"
+#include "msi/Compare.h"
 #include "msi/Import.h"
 #include "msi/Inspect.h"
 #include "msi/Lower.h"
@@ -249,6 +251,34 @@ TEST(pe_meaning_ignores_the_resource_layout) {
     CHECK_EQ(msi::peMeaningJson(std::string(0x100, 'x')), std::string());
     std::string cut = a.substr(0, 0x500);
     CHECK_EQ(msi::peMeaningJson(cut), std::string());
+}
+
+// Every entry of the types leads to one directory of names, and every entry of that to one of languages: `n` entries in each
+// give n * n * n resources, all with the same `size` bytes.
+TEST(pe_meaning_of_a_resource_tree_that_shares_its_directories) {
+    auto shared = [](uint32_t n, uint32_t size) {
+        using pe_test::put32;
+        const uint32_t dir = 16 + 8 * n, data = 3 * dir + 16;
+        std::string r(data + size, '\0');
+        for (uint32_t level = 0; level < 3; ++level) {
+            r[level * dir + 14] = char(n);
+            for (uint32_t i = 0; i < n; ++i) {
+                put32(r, level * dir + 16 + 8 * i, i + 1);
+                put32(r, level * dir + 20 + 8 * i, level < 2 ? 0x80000000u + (level + 1) * dir : 3 * dir);
+            }
+        }
+        put32(r, 3 * dir, 0x2000 + data);
+        put32(r, 3 * dir + 4, size);
+        std::string b = pe_test::image({});
+        const size_t opt = 0x58, section = opt + 240 + 40;  // .rsrc
+        put32(b, opt + 112 + 2 * 8 + 4, uint32_t(r.size()));
+        for (size_t at : {section + 8, section + 16}) put32(b, at, uint32_t(r.size()));
+        put32(b, section + 20, uint32_t(b.size()));
+        return b + r;
+    };
+    CHECK(msi::peMeaningJson(shared(2, 16)).find("\"type\": 2, \"name\": 2, \"language\": 2, \"bytes\": 16") != std::string::npos);
+    CHECK_EQ(msi::peMeaningJson(shared(30, 4096)), std::string());  // 100 MB to hash
+    CHECK_EQ(msi::peMeaningJson(shared(100, 0)), std::string());    // a million resources
 }
 
 #if KOMPOU_MACOS_TARGETS
@@ -818,6 +848,20 @@ TEST(conditions_follow_windows_installer_rules) {
     CHECK(!evaluateCondition("MODE = 1", p));
 }
 
+// Conditions that no tool writes, of a package that is damaged or made to crash the reader.
+TEST(conditions_that_are_damaged) {
+    using kompou::msi::evaluateCondition;
+    std::map<std::string, std::string> p = {{"N", "5"}};
+    for (auto* text : {"N AND", "N OR", "NOT", "N =", "(", ")", "N ~", "\"", "N AND (", "%", "= ="}) evaluateCondition(text, p);
+    auto nested = [](size_t n) { return std::string(n, '(') + "N = 5" + std::string(n, ')'); };
+    CHECK(evaluateCondition(nested(150), p));
+    evaluateCondition(nested(1000000), p);
+    std::string nots;
+    for (int i = 0; i < 100000; ++i) nots += "NOT ";
+    CHECK(evaluateCondition(nots + "N = 5", p));
+    CHECK(!evaluateCondition("NOT " + nots + "N = 5", p));
+}
+
 TEST(condition_feature_and_component_states) {
     using kompou::msi::ConditionStates;
     using kompou::msi::evaluateCondition;
@@ -1314,9 +1358,16 @@ void writeBytes(const std::filesystem::path& p, const std::string& bytes) {
     std::ofstream(p, std::ios::binary) << bytes;
 }
 
+/// The folder of the files of this run: the unit tests of another build may run at the same time. main() removes it when
+/// every test passed.
+const std::filesystem::path& scratchRoot() {
+    static const auto root = std::filesystem::temp_directory_path() / ("kompou-unit-" + formatGuid(uuidV4()).substr(1, 8));
+    return root;
+}
+
 /// A folder of its own for a test, empty.
 std::filesystem::path scratch(const std::string& name) {
-    auto dir = std::filesystem::temp_directory_path() / ("kompou-unit-" + name);
+    auto dir = scratchRoot() / name;
     std::error_code ec;
     std::filesystem::remove_all(dir, ec);
     std::filesystem::create_directories(dir);
@@ -1434,6 +1485,113 @@ TEST(practice_strings_stay_comments) {
     CHECK(join(g.errors, "|").find("it can be readOnly, hidden or system") != std::string::npos);
 }
 
+// KOMPOU1172: Windows Installer creates the missing keys above a registry key with the permissions of that key.
+TEST(registry_permissions_of_the_keys_above) {
+    const std::string users = "D:(A;CI;KA;;;SY)(A;CI;KA;;;BA)(A;CI;KRKW;;;BU)", readOnly = "D:(A;CI;KA;;;SY)(A;CI;KA;;;BA)(A;CI;KR;;;BU)";
+    struct Key {
+        std::string root, key, permissions;
+    };
+    // The messages of the warnings, one per line.
+    std::string code = "KOMPOU1172";
+    auto warnings = [&code](const std::vector<Key>& keys, const std::string& scope = "perMachine", const std::string& win64 = "true") {
+        std::string registry;
+        for (auto& k : keys)
+            registry += std::string(registry.empty() ? "" : ", ") + "{ \"root\": \"" + k.root + "\", \"key\": \"" + replaceAll(k.key, "\\", "\\\\") +
+                        "\", \"type\": \"createKey\"" + (k.permissions.empty() ? "" : ", \"permissions\": \"" + k.permissions + "\"") + " }";
+        const bool perUser = scope == "perUser";
+        auto l = lowerJson(R"({ "product": { "name": "Unit", "manufacturer": "Kompou tests", "version": "1.0.0", "scope": ")" + scope + R"(",
+              "upgradeCode": "{2FA96AF0-60F3-47A9-9B86-62996CE2215B}" },
+          "directories": { "INSTALLFOLDER": { "parent": ")" + (perUser ? "LocalAppDataFolder" : "ProgramFiles64Folder") + R"(", "name": "Unit Test" } },
+          "features": { "Main": {} },
+          "components": { "Settings": { "directory": "INSTALLFOLDER", "feature": "Main", "win64": )" + win64 + R"(,
+            "registry": [{ "root": "HKCU", "key": "Software\\Unit", "name": "x", "value": "1", "keyPath": true }, )" + registry + "] } } }");
+        CHECK(l.ok);
+        std::string out;
+        for (auto& i : l.diags.items)
+            if (i.code == code) out += i.message + "\n";
+        return out;
+    };
+    const std::string app = "Software\\Me\\App";
+    CHECK_EQ(warnings({{"HKLM", app, users}}),
+             std::string("users may change 'Software\\Me\\App', and also 'Software\\Me' when Windows Installer has to create it\n"));
+    CHECK_EQ(warnings({{"HKLM", app + "\\Settings", users}}),
+             std::string("users may change 'Software\\Me\\App\\Settings', and also 'Software\\Me', 'Software\\Me\\App' when Windows Installer has "
+                         "to create them\n"));
+    // Enough: a descriptor on each key above, whatever the case of its name. A key above without one is not.
+    CHECK_EQ(warnings({{"HKLM", "SOFTWARE\\me", readOnly}, {"HKLM", app, users}}), std::string());
+    CHECK(!warnings({{"HKLM", "Software\\Me", ""}, {"HKLM", app, users}}).empty());
+    CHECK_EQ(warnings({{"HKLM", "Software\\Me", readOnly}, {"HKLM", app + "\\Settings", users}}),
+             std::string("users may change 'Software\\Me\\App\\Settings', and also 'Software\\Me\\App' when Windows Installer has to create it\n"));
+    // Who may write: users in any way, but not administrators, SYSTEM and the accounts of services.
+    for (auto* sddl : {"D:(A;CI;KA;;;WD)", "D:(A;CI;0x4;;;AU)", "D:(A;CI;WD;;;IU)", "D:(A;CI;GA;;;S-1-5-21-1-2-3-1001)", "D:P(A;CIIO;KW;;;BU)"})
+        CHECK(!warnings({{"HKLM", app, sddl}}).empty());
+    for (auto* sddl : {"D:(A;CI;KR;;;WD)", "D:P(A;CI;KA;;;SY)(A;CI;KA;;;BA)", "D:(A;CI;KA;;;LS)(A;CI;KA;;;NS)", "D:(D;CI;KA;;;BU)", "D:(A;CI;KA;;;CO)",
+                       "D:(A;CI;KA;;;S-1-5-80-1-2-3-4-5)", "O:BA", "D:(A;CI;KA;;;[WHO])"})
+        CHECK_EQ(warnings({{"HKLM", app, sddl}}), std::string());
+    // The keys that Windows has; the keys of a user; HKMU and HKCR for the computer.
+    for (auto* key : {"Software\\Me", "Software\\Microsoft\\Office\\Excel\\Addins\\Me", "System\\CurrentControlSet\\Services\\Me"})
+        CHECK_EQ(warnings({{"HKLM", key, users}}), std::string());
+    CHECK(!warnings({{"HKLM", "System\\CurrentControlSet\\Services\\Me\\Parameters", users}}).empty());
+    CHECK_EQ(warnings({{"HKCU", app, users}}), std::string());
+    CHECK(!warnings({{"HKMU", app, users}}).empty());
+    CHECK(!warnings({{"HKMU", app, users}}, "perUserOrMachine").empty());
+    CHECK_EQ(warnings({{"HKMU", app, users}}, "perUser"), std::string());
+    CHECK_EQ(warnings({{"HKCR", "Me.App\\Settings", users}}),
+             std::string("users may change 'Me.App\\Settings', and also 'Me.App' when Windows Installer has to create it\n"));
+    CHECK_EQ(warnings({{"HKCR", "CLSID\\{2FA96AF0-60F3-47A9-9B86-62996CE2215B}", users}}), std::string());
+
+    // KOMPOU1173: the keys of the companies that a new Windows has. A descriptor on the keys above is no way out there: they
+    // are not the package's.
+    code = "KOMPOU1173";
+    const std::string addin = "Software\\Microsoft\\Office\\Excel\\Addins\\Me";
+    CHECK_EQ(warnings({{"HKLM", addin, users}}), "users may change '" + addin + "', but the key of this company may not be your own\n");
+    CHECK(!warnings({{"HKLM", "Software\\Microsoft\\Office", readOnly}, {"HKLM", addin, users}}).empty());
+    for (std::string company : {"Microsoft", "MICROSOFT", "Intel", "Google"})
+        for (std::string software : {"Software\\", "SOFTWARE\\WOW6432Node\\"})
+            for (auto* below : {"", "\\Me", "\\Windows\\Me"})
+                for (auto* win64 : {"true", "false"})
+                    CHECK(!warnings({{"HKLM", software + company + below, users}}, "perMachine", win64).empty());
+    CHECK(!warnings({{"HKMU", "Software\\Intel\\Me", users}}).empty());
+    CHECK_EQ(warnings({{"HKMU", "Software\\Intel\\Me", users}}, "perUser"), std::string());
+    // Other companies, also below or beside one of these; the keys of Windows that are no companies.
+    for (auto* key : {"Software\\Me\\App", "Software\\Me\\Microsoft\\Office", "Software\\Microsoftish\\Me", "Software\\Intel Me", "Software\\WOW6432Node\\Me",
+                      "System\\Microsoft\\Me"})
+        CHECK_EQ(warnings({{"HKLM", key, users}}), std::string());
+    for (auto* key : {"Classes", "Clients", "DefaultUserEnvironment", "ODBC", "OEM", "Partner", "Policies", "Policies\\Microsoft", "RegisteredApplications", "Setup"})
+        for (std::string software : {"Software\\", "Software\\WOW6432Node\\"})
+            CHECK_EQ(warnings({{"HKLM", software + key + "\\Me", users}}), std::string());
+    CHECK_EQ(warnings({{"HKCR", "Microsoft\\Me", users}}), std::string());
+    // Values without permissions are fine there.
+    CHECK_EQ(warnings({{"HKLM", addin, ""}, {"HKLM", "Software\\Me", users}}), std::string());
+    CHECK_EQ(warnings({{"HKLM", addin, readOnly}}), std::string());
+    CHECK_EQ(warnings({{"HKCU", addin, users}}), std::string());
+    CHECK_EQ(warnings({{"HKMU", addin, users}}, "perUser"), std::string());
+
+    // KOMPOU1174: the keys of policies, which users may only read, in HKCU too. It comes instead of the other two warnings.
+    const std::string policy = "Software\\Policies\\Me\\App";
+    for (std::string key : {"Software\\Policies", "SOFTWARE\\policies\\Microsoft\\Windows", "Software\\Policies\\Google\\Chrome", "Software\\WOW6432Node\\Policies\\Me",
+                            "Software\\Microsoft\\Windows\\CurrentVersion\\Policies", "Software\\Microsoft\\Windows\\CurrentVersion\\Policies\\System",
+                            "Software\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Policies\\Explorer"})
+        for (auto* root : {"HKLM", "HKCU", "HKMU"})
+            for (auto* scope : {"perMachine", "perUser"}) {
+                if (scope == std::string("perUser") && root == std::string("HKLM")) continue;
+                code = "KOMPOU1174";
+                CHECK_EQ(warnings({{root, key, users}}, scope), "users may change '" + key + "', where administrators set policies\n");
+                for (auto* other : {"KOMPOU1172", "KOMPOU1173"}) {
+                    code = other;
+                    CHECK_EQ(warnings({{root, key, users}}, scope), std::string());
+                }
+            }
+    code = "KOMPOU1174";
+    // Once for a key, but for each root.
+    CHECK_EQ(warnings({{"HKLM", policy, users}, {"HKLM", "SOFTWARE\\Policies\\ME\\App", users}}), "users may change '" + policy + "', where administrators set policies\n");
+    CHECK_EQ(warnings({{"HKLM", policy, users}, {"HKCU", policy, users}}).size(), 2 * warnings({{"HKLM", policy, users}}).size());
+    for (auto* key : {"Software\\PoliciesOfMe\\App", "Software\\Me\\Policies", "Software\\Microsoft\\Windows\\CurrentVersion\\Run", "System\\Policies\\Me"})
+        CHECK_EQ(warnings({{"HKLM", key, users}}), std::string());
+    CHECK_EQ(warnings({{"HKCR", "Software\\Policies\\Me", users}}), std::string());
+    CHECK_EQ(warnings({{"HKLM", policy, readOnly}, {"HKCU", policy, ""}, {"HKLM", "Software\\Me", users}}), std::string());
+}
+
 // The value of a password field stays out of the log of the actions that use it, like that of a property listed in
 // hiddenProperties.
 TEST(password_fields_hide_action_data) {
@@ -1491,6 +1649,45 @@ TEST(work_folders_are_new) {
     CHECK(!std::filesystem::exists(first));
 }
 
+// The search for esbuild ends at the project's folder: what is above it may be another user's.
+TEST(folders_of_a_project) {
+    namespace fs = std::filesystem;
+    PrivateFolder work("unit");
+    const auto top = fs::canonical(work.path);
+    auto make = [&](const char* folder) {
+        fs::create_directories(top / folder);
+        return top / folder;
+    };
+    using Folders = std::vector<fs::path>;
+    // The nearest .git, a folder or a file; the package.json below it (a workspace of npm) does not end the search.
+    const auto repo = make("repo"), app = make("repo/apps/app"), installer = make("repo/apps/app/installer");
+    fs::create_directory(repo / ".git");
+    writeBytes(app / "package.json", "{}");
+    CHECK(projectFolders(installer) == (Folders{installer, app, repo / "apps", repo}));
+    CHECK(projectFolders(installer / "") == projectFolders(installer));
+    CHECK(projectFolders(installer / ".." / "." / "installer") == projectFolders(installer));
+    CHECK(projectFolders(repo) == Folders{repo});
+    writeBytes(app / ".git", "gitdir: ../elsewhere\n");
+    CHECK(projectFolders(installer) == (Folders{installer, app}));
+    CHECK(projectFolders({}).empty());
+#if !defined(_WIN32)
+    // A folder like /tmp: neither it nor what is above it, whatever they hold.
+    const auto shared = make("shared"), plain = make("shared/plain/installer"), npm = make("shared/npm/a/b");
+    fs::create_directory(top / ".git");
+    fs::create_directory(shared / ".git");
+    writeBytes(shared / "package.json", "{}");
+    CHECK(projectFolders(plain) == (Folders{plain, shared / "plain", shared}));
+    fs::permissions(shared, fs::perms::all | fs::perms::sticky_bit);
+    CHECK(projectFolders(plain) == Folders{plain});
+    CHECK(projectFolders(shared).empty());
+    // Without a .git, the nearest package.json.
+    writeBytes(shared / "npm" / "package.json", "{}");
+    CHECK(projectFolders(npm) == (Folders{npm, shared / "npm" / "a", shared / "npm"}));
+    writeBytes(shared / "npm" / "a" / "package.json", "{}");
+    CHECK(projectFolders(npm) == (Folders{npm, shared / "npm" / "a"}));
+#endif
+}
+
 // Programs are looked for in the folders of PATH, not in the current folder.
 TEST(programs_come_from_path) {
     auto dir = scratch("path");
@@ -1526,6 +1723,57 @@ TEST(paths_below_a_folder) {
         for (auto* path : {"a", "files/INSTALLFOLDER/a.txt", ".hidden", "a b/c..d", "a.", "\xE6\x97\xA5\xE6\x9C\xAC"}) CHECK(isPathBelow(path, windows));
         for (auto* path : {"", ".", "..", "/a", "a/", "a//b", "a/../b", "a/./b", "../a", "//server/share"}) CHECK(!isPathBelow(path, windows));
         for (auto* path : {"..\\a", "a\\b", "C:", "C:/a", "a:b", "...", ".. ", "a/ /b"}) CHECK(isPathBelow(path, windows) == !windows);
+        // The devices of Windows, in any folder and with any extension.
+        for (auto* path : {"NUL", "nul", "a/con.txt", "Aux.tar.gz", "prn ", "COM1", "lpt9.log", "com\xC2\xB9", "CONIN$", "nul/a"})
+            CHECK(isPathBelow(path, windows) == !windows);
+        for (auto* path : {"null", "console.txt", "COM", "COM0", "COM10", "com1a", "a.nul", "auxiliary"}) CHECK(isPathBelow(path, windows));
+    }
+}
+
+TEST(typescript_of_a_definition) {
+    using ts::Js;
+    CHECK_EQ(ts::q("a\"b\\\n\x01\xE6\x97\xA5"), std::string("\"a\\\"b\\\\\\n\\x01\xE6\x97\xA5\""));
+    CHECK_EQ(ts::jsKey("a_$1"), std::string("a_$1"));
+    for (auto* key : {"1a", "a-b", "a b", ""}) CHECK_EQ(ts::jsKey(key), "\"" + std::string(key) + "\"");
+    auto js = Js::object();
+    js.set("a", Js::number(1));
+    js.set("b-c", Js::array()).push(Js::boolean(true));
+    CHECK_EQ(ts::renderJs(js, 0, 0), std::string("{ a: 1, \"b-c\": [true] }"));
+    CHECK_EQ(ts::renderJs(js, 2, 100), std::string("{\n    a: 1,\n    \"b-c\": [true],\n  }"));  // too long for the line
+    CHECK_EQ(ts::renderJs(Js::object(true), 0, 0), std::string("{}"));
+    // A comment has a line for each LF; what else ends a line in JavaScript does not end it.
+    auto commented = Js::object();
+    commented.set("a", Js::null(), "one\ntwo\rthree\xE2\x80\xA8" "four");
+    CHECK_EQ(ts::renderJs(commented, 0, 0), std::string("{\n  // one\n  // two three four\n  a: null,\n}"));
+}
+
+TEST(names_of_a_package_in_the_terminal) {
+    CHECK_EQ(printable("a\x1B[31mb\n\x7F\t"), std::string("a\\u001b[31mb\\u000a\\u007f\\u0009"));
+    CHECK_EQ(printable("a\nb\r\nc\td\re", true), std::string("a\nb\r\nc\td\\u000de"));
+    CHECK_EQ(printable("\xC2\x9B" "31m\xC2\xA0\xE6\x97\xA5\xC2"), std::string("\\u009b31m\xC2\xA0\xE6\x97\xA5\xC2"));  // U+009B, then U+00A0
+    Diagnostic d{Severity::Error, "KOMPOU8004", "a\x1B]0;title\x07", "message\x1B[2J", "one\ntwo"};
+    CHECK_EQ(formatDiagnostic(d), std::string("error KOMPOU8004 at a\\u001b]0;title\\u0007: message\\u001b[2J\n  fix: one\n       two"));
+
+    msi::Snapshot a, b;
+    msi::SnapshotTable t;
+    t.columns = {"Property", "Value\x1B[1m"};
+    t.types = {"s72", "l0"};
+    t.isKey = {true, false};
+    auto text = [](const std::string& s) { return msi::SnapshotCell{msi::SnapshotCell::Kind::String, s, {}}; };
+    t.rows["Same\x1B[2K"] = {text("Same\x1B[2K"), text("1")};
+    t.rows["Old\x1B[2K"] = {text("Old\x1B[2K"), text("\xC2\x9B")};
+    a.tables["Property"] = t;
+    t.rows.erase("Old\x1B[2K");
+    t.rows["Same\x1B[2K"][1] = text("2");
+    t.rows["New\nno differences"] = {text("New\nno differences"), text("3")};
+    b.tables["Property"] = t;
+    b.tables["Table\x1B[2K"] = t;
+    a.summary = {{"Title", "\"\xC2\x9B\""}};
+    for (auto& diff : {msi::diffSnapshots(a, b), msi::diffSnapshots(b, a)}) {
+        CHECK(diff.changes >= 5);
+        CHECK(diff.text.find('\x1B') == std::string::npos && diff.text.find("\xC2\x9B") == std::string::npos);
+        CHECK(diff.text.find("\nno differences") == std::string::npos);
+        CHECK(diff.text.find("Same\\u001b[2K") != std::string::npos);
     }
 }
 
@@ -1661,6 +1909,115 @@ TEST(preview_stays_in_its_folder) {
     }
     CHECK(reported);
     CHECK_EQ(readBytes(dir / "file"), std::string("not a folder"));
+}
+
+// Packages of a few KB that stand for gigabytes, or for more steps than the stack has room for.
+TEST(small_packages_with_huge_contents) {
+    auto dir = scratch("huge-contents");
+    auto package = dir / "unit.msi";
+    // Each action doubles the property.
+    CHECK(buildChangedMsi(definition("1.0.0"), package, [](msi::LowerResult& l) {
+        for (int i = 0; i <= 60; ++i) {
+            auto action = "Double" + std::to_string(i);
+            l.db.table("CustomAction").add({{"Action", action}, {"Type", 51}, {"Source", std::string("PX")},
+                                            {"Target", std::string(i ? "[PX][PX]" : "\xC3\xA9x")}});
+            l.db.table("InstallExecuteSequence").add({{"Action", action}, {"Sequence", i + 1}});
+        }
+    }));
+    auto report = msi::inspectPackageJson(package.u8string());
+    CHECK(report.size() < 20 * 1024 * 1024);
+    CHECK(report.find("[...]") != std::string::npos);
+
+    // Folders in folders, deeper than a call for each would allow.
+    const int depth = 60000;
+    auto chain = importChangedMsi(definition("1.0.0"), package, dir / "chain", [&](msi::LowerResult& l) {
+        std::string parent = "INSTALLFOLDER";
+        for (int i = 0; i < depth; ++i) {
+            auto id = "D" + std::to_string(i);
+            l.db.table("Directory").add({{"Directory", id}, {"Directory_Parent", parent}, {"DefaultDir", std::string("d")}});
+            parent = id;
+        }
+    });
+    CHECK(chain.ok && chain.report.directories == size_t(depth) + 1);
+
+    // More text than the limit; the default one is far above what a package has.
+    msi::DumpOptions small;
+    small.maxText = 1000;
+    std::string code;
+    try {
+        msi::readSnapshot(package.u8string(), small);
+    } catch (const FatalError& e) {
+        code = e.diag.code;
+    }
+    CHECK_EQ(code, std::string("KOMPOU3003"));
+
+    // Files that are much larger than the package.
+    for (std::string layout : {"embedded", "external", "uncompressed"}) {
+        CHECK(buildChangedMsi(definition("1.0.0", R"(, "media": { "layout": ")" + layout + "\" }"), package, [&](msi::LowerResult& l) {
+            for (auto& c : l.cabinets)
+                if (layout == "external") msi::buildCabinet((dir / c.name).u8string(), c.entries, "mszip");
+        }));
+        for (bool allowed : {true, false}) {
+            Diagnostics d;
+            msi::ImportReport r;
+            msi::ImportOptions opt;
+            opt.msiPath = package.u8string();
+            opt.outPath = (dir / "files" / layout / (allowed ? "all" : "none") / "installer.ts").u8string();
+            if (!allowed) opt.maxFiles = opt.maxGrowth = 0;
+            CHECK(msi::importPackage(opt, r, d));
+            bool said = std::any_of(d.items.begin(), d.items.end(), [](auto& i) {
+                return i.code == "KOMPOU8003" && i.message.find("far larger") != std::string::npos;
+            });
+            if (layout == "uncompressed") continue;  // its files are not here
+            CHECK_EQ(r.missingFiles, size_t(allowed ? 0 : 1));
+            CHECK_EQ(said, !allowed);
+        }
+    }
+}
+
+// Links beside the package, or in the output folder, can have come in the same archive.
+TEST(msi_import_does_not_follow_links) {
+    auto dir = scratch("import-msi-links");
+    auto package = dir / "package" / "unit.msi";
+    auto out = dir / "out";
+    writeBytes(dir / "private" / "secret.txt", "my secret");
+    std::error_code ec;
+    std::filesystem::create_directories(package.parent_path());
+    std::filesystem::create_symlink(dir / "private" / "secret.txt", package.parent_path() / "link.txt", ec);
+    if (ec) return;  // Windows without the right to make links
+    std::filesystem::create_directory_symlink(dir / "private", package.parent_path() / "folder", ec);
+    auto uncompressed = definition("1.0.0", R"(, "media": { "layout": "uncompressed" })");
+    for (std::string source : {"link.txt", "folder"}) {
+        auto r = importChangedMsi(uncompressed, package, out, [&](msi::LowerResult& l) {
+            setCell(l, "Directory", "INSTALLFOLDER", "DefaultDir", source == "folder" ? "UNIT|Unit:folder" : ".");
+            setCell(l, "File", "App", "FileName", source == "folder" ? "secret.txt" : source);
+        });
+        CHECK(r.ok && r.report.missingFiles == 1);
+        for (auto& e : std::filesystem::recursive_directory_iterator(out)) CHECK(!e.is_regular_file() || e.path().filename() == "installer.ts");
+        std::filesystem::remove_all(out, ec);
+    }
+    // The output: a folder on the way, the work folder, and the definition itself (a link that leads nowhere).
+    for (std::string name : {"files", ".kompou-import", "installer.ts"}) {
+        std::filesystem::create_directories(out);
+        if (name == "installer.ts") std::filesystem::create_symlink(dir / "private" / "new.ts", out / name);
+        else std::filesystem::create_directory_symlink(dir / "private", out / name);
+        auto r = importChangedMsi(definition("1.0.0"), package, out, [](msi::LowerResult&) {});
+        CHECK(!r.ok && hasCode(r.diags, "KOMPOU8004"));
+        CHECK_EQ(size_t(std::distance(std::filesystem::directory_iterator(dir / "private"), {})), size_t(1));
+        CHECK_EQ(readBytes(dir / "private" / "secret.txt"), std::string("my secret"));
+        std::filesystem::remove_all(out, ec);
+    }
+    // The same for the files of `kompou preview`.
+    std::filesystem::create_directories(out);
+    std::filesystem::create_symlink(dir / "private" / "secret.txt", out / "FirstDlg.svg");
+    std::string code;
+    try {
+        msi::writePreviews(out.u8string(), "unit.msi", "install", {{"FirstDlg", "<svg/>"}});
+    } catch (const FatalError& e) {
+        code = e.diag.code;
+    }
+    CHECK_EQ(code, std::string("KOMPOU7004"));
+    CHECK_EQ(readBytes(dir / "private" / "secret.txt"), std::string("my secret"));
 }
 
 // Nor does it bring in files of this computer that are not in its folder: they would be among those of the definition.
@@ -2809,8 +3166,8 @@ TEST(dmg_udif) {
     Diagnostics bad;
     CHECK(!dmg::writeUdzo((dir / "odd.img").u8string(), (dir / "z.dmg").u8string(), bad));
     CHECK(hasCode(bad, "KOMPOU4105"));
-    // The volume of dmg_hfs_volume as a disk image (for 7-Zip and fsck in the tests of CI).
-    auto vol = std::filesystem::temp_directory_path() / "kompou-unit-hfs" / "volume.img";
+    // The volume of dmg_hfs_volume as a disk image.
+    auto vol = scratchRoot() / "hfs" / "volume.img";
     if (std::filesystem::exists(vol)) {
         CHECK(dmg::writeUdzo(vol.u8string(), (dir / "volume.dmg").u8string(), d));
         CHECK(readUdzo(readBytes(dir / "volume.dmg"), &why) == readBytes(vol));
@@ -3037,5 +3394,7 @@ int main() {
         std::printf("%s %s\n", g_failures == before ? "PASS" : "FAIL", t.name);
     }
     std::printf("%d checks, %d failures\n", g_checks, g_failures);
+    std::error_code ec;
+    if (g_failures == 0) std::filesystem::remove_all(scratchRoot(), ec);
     return g_failures == 0 ? 0 : 1;
 }

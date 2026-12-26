@@ -236,13 +236,11 @@ std::string findEsbuild(const std::string& explicitPath, const std::string& entr
 #else
 #error "porting: findEsbuild: the esbuild package of npm for this OS and CPU"
 #endif
+    // Not above the project: what is there could be another user's, and esbuild runs with the rights of this one.
     auto searchUp = [&](const fs::path& start) -> std::string {
-        if (start.empty()) return {};
-        for (auto dir = fs::absolute(start, ec); !dir.empty(); dir = dir.parent_path()) {
+        for (const auto& dir : projectFolders(start))
             for (auto rel : rels)
                 if (fs::is_regular_file(dir / rel, ec)) return (dir / rel).u8string();
-            if (dir == dir.root_path()) break;
-        }
         return {};
     };
     // The project's own esbuild (its version is pinned by its package-lock.json) comes first.

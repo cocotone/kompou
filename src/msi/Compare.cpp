@@ -9,13 +9,14 @@ namespace kompou::msi {
 
 namespace {
 
+/// A row for the terminal, as everything of a package in the output of the diff: printable().
 std::string rowJson(const SnapshotTable& t, const std::vector<SnapshotCell>& cells) {
     std::string json = "{";
     for (size_t c = 0; c < cells.size(); ++c) {
         if (cells[c].kind == SnapshotCell::Kind::Null) continue;
         json += (json.size() > 1 ? ", " : "") + t.columns[c] + ": " + cells[c].json();
     }
-    return json + "}";
+    return printable(json + "}");
 }
 
 /// Long target name from a Filename/DefaultDir value ("SHORT|Long", "target:source").
@@ -90,14 +91,14 @@ DiffResult diffSnapshots(const Snapshot& a, const Snapshot& b) {
     std::string sum;
     for (auto& [k, v] : sb) {
         auto it = sa.find(k);
-        if (it == sa.end()) sum += "  + " + k + ": " + v + "\n";
-        else if (it->second != v) sum += "  ~ " + k + ": " + it->second + " -> " + v + "\n";
+        if (it == sa.end()) sum += "  + " + k + ": " + printable(v) + "\n";
+        else if (it->second != v) sum += "  ~ " + k + ": " + printable(it->second) + " -> " + printable(v) + "\n";
         else continue;
         ++r.changes;
     }
     for (auto& [k, v] : sa)
         if (!sb.count(k)) {
-            sum += "  - " + k + ": " + v + "\n";
+            sum += "  - " + k + ": " + printable(v) + "\n";
             ++r.changes;
         }
     if (!sum.empty()) out += "summary information\n" + sum;
@@ -108,25 +109,25 @@ DiffResult diffSnapshots(const Snapshot& a, const Snapshot& b) {
     for (auto& name : names) {
         auto ta = a.table(name), tb = b.table(name);
         if (!ta) {
-            out += "table " + name + " (added, " + std::to_string(tb->rows.size()) + " rows)\n";
-            for (auto& [key, cells] : tb->rows) out += "  + " + key + "  " + rowJson(*tb, cells) + "\n";
+            out += "table " + printable(name) + " (added, " + std::to_string(tb->rows.size()) + " rows)\n";
+            for (auto& [key, cells] : tb->rows) out += "  + " + printable(key) + "  " + rowJson(*tb, cells) + "\n";
             r.changes += tb->rows.size() + 1;
             continue;
         }
         if (!tb) {
-            out += "table " + name + " (removed, " + std::to_string(ta->rows.size()) + " rows)\n";
+            out += "table " + printable(name) + " (removed, " + std::to_string(ta->rows.size()) + " rows)\n";
             r.changes += ta->rows.size() + 1;
             continue;
         }
         std::string body;
         if (ta->columns != tb->columns) {
-            body += "  ~ columns: " + join(ta->columns, ", ") + " -> " + join(tb->columns, ", ") + "\n";
+            body += "  ~ columns: " + printable(join(ta->columns, ", ") + " -> " + join(tb->columns, ", ")) + "\n";
             ++r.changes;
         }
         for (auto& [key, cells] : tb->rows) {
             auto it = ta->rows.find(key);
             if (it == ta->rows.end()) {
-                body += "  + " + key + "  " + rowJson(*tb, cells) + "\n";
+                body += "  + " + printable(key) + "  " + rowJson(*tb, cells) + "\n";
                 ++r.changes;
                 continue;
             }
@@ -137,16 +138,16 @@ DiffResult diffSnapshots(const Snapshot& a, const Snapshot& b) {
                 if (!(old == cells[c])) changes += (changes.empty() ? "" : ", ") + tb->columns[c] + ": " + old.json() + " -> " + cells[c].json();
             }
             if (!changes.empty()) {
-                body += "  ~ " + key + "  " + changes + "\n";
+                body += "  ~ " + printable(key) + "  " + printable(changes) + "\n";
                 ++r.changes;
             }
         }
         for (auto& [key, cells] : ta->rows)
             if (!tb->rows.count(key)) {
-                body += "  - " + key + "  " + rowJson(*ta, cells) + "\n";
+                body += "  - " + printable(key) + "  " + rowJson(*ta, cells) + "\n";
                 ++r.changes;
             }
-        if (!body.empty()) out += "table " + name + "\n" + body;
+        if (!body.empty()) out += "table " + printable(name) + "\n" + body;
     }
     if (r.changes == 0) out = "no differences\n";
     return r;

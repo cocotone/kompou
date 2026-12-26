@@ -130,6 +130,32 @@ function Read-VcPeFile([string] $Path) {
     }
 }
 
+# What `kompou inspect` says about a package. It goes through a file: PowerShell reads the output of a program in the
+# code page of the console (932 on a Japanese Windows, unless a .bat file ran chcp 65001 before), and the UTF-8 of a
+# Japanese product name then breaks the JSON. Throws with kompou's message when the package cannot be read.
+function Get-VcInspect([string] $Kompou, [string] $Msi) {
+    $file = Join-Path ([IO.Path]::GetTempPath()) ("kompou-vcrt-" + [Guid]::NewGuid().ToString("N").Substring(0, 8) + ".json")
+    try {
+        # Windows PowerShell 5.1 turns a native program's stderr into errors, which "Stop" would throw.
+        $ErrorActionPreference = "Continue"
+        $output = & $Kompou inspect $Msi -o $file 2>&1 | Out-String
+        $code = $LASTEXITCODE
+        $ErrorActionPreference = "Stop"
+        if ($code -ne 0 -or -not (Test-Path -LiteralPath $file)) { throw "kompou inspect $Msi failed: $($output.Trim())" }
+        return Get-Content -LiteralPath $file -Raw -Encoding UTF8 | ConvertFrom-Json
+    } finally { Remove-Item -LiteralPath $file -Force -ErrorAction SilentlyContinue }
+}
+
+# A path as it was meant. "C:\my app\" on a command line arrives as C:\my app" (the program reads \" as a quote), and Windows
+# PowerShell 5.1 passes a path with a space and a "\" at its end on to another program in the same way. A space
+# follows the quote when the command line went on, e.g. with "> out.txt". No path has a quote in it or a space at its end,
+# and one with a space is no drive ("D:\"), so all of them can go.
+function Repair-VcPath([string] $Path) {
+    $p = $Path.TrimEnd(' ', '"')
+    if ($p -match '\s') { $p = $p.TrimEnd("\") }
+    return $p
+}
+
 # The programs and DLLs under a path (a file or a folder, searched recursively).
 function Get-VcPeFiles([string] $Path) {
     $extensions = @(".exe", ".dll", ".ocx", ".cpl", ".sys", ".ax")
@@ -368,5 +394,5 @@ function Get-VcRedistFile([string] $Arch, [switch] $Yes, [switch] $NoPrompt, [in
     return $null
 }
 
-Export-ModuleMember -Function Get-VcKnowledge, Get-VcText, ConvertTo-VcVersion, Read-VcPeFile, Get-VcPeFiles, Get-VcRuntimeDependency,
+Export-ModuleMember -Function Get-VcKnowledge, Get-VcText, ConvertTo-VcVersion, Read-VcPeFile, Get-VcInspect, Repair-VcPath, Get-VcPeFiles, Get-VcRuntimeDependency,
     Get-VcInstalledRuntime, Get-VcToolsRedist, Get-VcLibraryFolder, Get-VcRedistCacheFolder, Test-VcRedistSignature, Get-VcRedistFile

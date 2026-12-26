@@ -3,7 +3,8 @@
 # Checks.ps1.
 #
 # Runs in the sandbox, so that folders such as %LOCALAPPDATA% resolve for the sandbox's user.
-# Runs on Windows PowerShell 5.1 and PowerShell 7. Saved as UTF-8 with a BOM.
+# Runs on Windows PowerShell 5.1 only, as the sandbox does: the JSON reader below needs System.Web.Extensions, which
+# PowerShell 7 (.NET) does not have. Saved as UTF-8 with a BOM.
 
 # Runs `kompou inspect` and returns the report. -Properties: "NAME=value" strings (as for msiexec).
 function Get-E2EInspect([string] $Kompou, [string] $Msi, [string[]] $Properties, [string] $OutFile) {
@@ -148,8 +149,8 @@ function Get-E2EComponentItems($Inspect) {
             $pattern = "^" + [regex]::Escape("$($r.name)") + "="
             Add-Item $r.component (New-E2ERegistryItem "registryValue" $r.actualKey 64 $pattern)
         } elseif ($r.action -in @("createKey", "createKeyDeleteOnUninstall")) {
-            # A key created on its own stays when uninstall analysis says so (it is not deleted
-            # unless empty, or "+" keeps it).
+            # A key created on its own can stay when uninstall analysis says so ("+");
+            # Set-E2EEmptiedKeys finds those that go all the same.
             $stays = $false
             foreach ($l in @($Inspect.uninstall.leftovers)) {
                 if ($l.kind -eq "registry" -and $l.component -eq $r.component -and "$($l.text)".IndexOf($r.key, [StringComparison]::OrdinalIgnoreCase) -ge 0) { $stays = $true }
@@ -268,8 +269,38 @@ function Get-E2EExistingContainers($Inspect) {
     return $existing
 }
 
+# After an uninstallation: marks the keys of createKey ("+") that are gone as .removed. Windows Installer
+# deletes a key that is empty once it has removed a value of it, or of a key below it, whoever
+# created the key. So a created key stays only
+#   - when the package never had a value there (it stays even when it is empty), or
+#   - when it still holds something, e.g. what the program wrote.
+# (Measured on Windows 11.)
+function Set-E2EEmptiedKeys($ByComponent, $Permanent) {
+    $values = @(foreach ($id in $ByComponent.Keys) {
+        if (-not $Permanent[$id]) { $ByComponent[$id] | Where-Object { $_.kind -eq "registryValue" -and $_.hive -and $_.removed } }
+    })
+    foreach ($id in $ByComponent.Keys) {
+        if ($Permanent[$id]) { continue }
+        foreach ($i in @($ByComponent[$id] | Where-Object { $_.kind -eq "registryKey" -and $_.hive -and -not $_.removed })) {
+            $below = @($values | Where-Object {
+                $_.hive -eq $i.hive -and "$($_.key)\".StartsWith("$($i.key)\", [StringComparison]::OrdinalIgnoreCase)
+            })
+            if (-not $below) { continue }
+            $k = Open-RegistryKey $i.hive $i.key $i.view
+            if ($k) {
+                $holdsSomething = $k.ValueCount + $k.SubKeyCount -gt 0
+                $k.Dispose()
+                # Empty: left behind, unless only another component has the value, which may not have been installed.
+                if ($holdsSomething -or -not @($below | Where-Object { $_.component -eq $id })) { continue }
+            }
+            $i.removed = $true
+        }
+    }
+}
+
 # The expected state after an installation, a repair or a change (-State installed), or after an
-# uninstallation (-State removed). Returns @{ present = items; absent = items; kept = items }.
+# uninstallation (-State removed), or after a failed first installation (-State rolledBack: what an
+# uninstallation would keep is not kept then). Returns @{ present = items; absent = items; kept = items }.
 # -Installed: component id -> installed, instead of asking Windows Installer (for tests).
 function Get-E2EAutoExpectation($Inspect, [string] $State, $Existing = @(), $Installed = $null) {
     $byComponent = Get-E2EComponentItems $Inspect
@@ -290,6 +321,7 @@ function Get-E2EAutoExpectation($Inspect, [string] $State, $Existing = @(), $Ins
         }
         $present += Get-E2EContainerItems $Inspect $present $Existing
     } else {
+        Set-E2EEmptiedKeys $byComponent $permanent
         $keptTargets = @{}
         foreach ($id in $byComponent.Keys) {
             foreach ($i in $byComponent[$id]) {
@@ -304,6 +336,12 @@ function Get-E2EAutoExpectation($Inspect, [string] $State, $Existing = @(), $Ins
         }
         $all = @(); foreach ($id in $byComponent.Keys) { if (-not $permanent[$id]) { $all += $byComponent[$id] } }
         $containers = Get-E2EContainerItems $Inspect $all $Existing
+        if ($State -eq "rolledBack") {
+            # The rollback removes these too, unless they were there before. That is known of keys only: the
+            # others are not checked (the list of leftovers shows them).
+            $absent += @($kept | Where-Object { $_.kind -eq "registryKey" -and $_.hive -and -not ($Existing -contains "k|$($_.hive)\$($_.key)") })
+            $kept = @()
+        }
         # A folder or key that holds something kept stays.
         foreach ($c in $containers) {
             $holdsKept = $false

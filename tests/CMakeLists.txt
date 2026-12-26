@@ -253,6 +253,13 @@ add_test(NAME inspect.permissions COMMAND kompou inspect "${_out}/12-permissions
 set_tests_properties(inspect.permissions PROPERTIES DEPENDS build.12-permissions
                      PASS_REGULAR_EXPRESSION "\"permissions\":\\[\\{\"id\":\"perm\\.AdminNotes\",\"table\":\"File\",[^}]*\"target\":\"[A-Z]:\\\\\\\\ProgramData\\\\\\\\Sample Permissions\\\\\\\\admin-notes\\.txt\",\"sddl\":\"D:P\\(A;;FA;;;SY\\)\\(A;;FA;;;BA\\)\".*\"table\":\"CreateFolder\".*\"target\":\"HKLM\\\\\\\\Software\\\\\\\\Kompou samples\\\\\\\\Permissions\"")
 
+# The keys of createKey (tests/integration/created-keys.ts): deleted on uninstall only when the package removes a value there.
+add_test(NAME inspect.created-keys COMMAND kompou inspect "${_out}/created-keys.msi")
+set(_goes "is deleted on uninstall only when nothing else is in it")
+set(_stays "is created but not deleted on uninstall, even when it is empty")
+set_tests_properties(inspect.created-keys PROPERTIES DEPENDS build.created-keys
+                     PASS_REGULAR_EXPRESSION "B below ${_goes}.*C none ${_stays}.*D name ${_stays}.*E view ${_stays}.*F permanent ${_stays}.*A value ${_goes}")
+
 # docs/samples/15-media.ts: external cabinets split by file count, and (SAMPLE_LAYOUT) an
 # uncompressed layout. The package needs the files written next to it.
 add_test(NAME media.external-cabinets

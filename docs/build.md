@@ -175,7 +175,9 @@ the release workflows) needs a passed run of test.yml at the level `full` on its
 it with the macOS jobs ([releasing.md](releasing.md#the-workflows)). At both levels the Windows job also checks
 that the release workflows read the version of `CMakeLists.txt` as CMake does
 ([tests/workflow/cmake-version-test.sh](../tests/workflow/cmake-version-test.sh), against `build\x64`), and that
-`--fetch-cahosts` takes no artifact of a fork ([tests/workflow/cahosts-test.mjs](../tests/workflow/cahosts-test.mjs)).
+`--fetch-cahosts` takes no artifact of a fork ([tests/workflow/cahosts-test.mjs](../tests/workflow/cahosts-test.mjs)),
+and that a downloaded producer cannot name a folder outside the cross test's
+([tests/workflow/cross-test.mjs](../tests/workflow/cross-test.mjs)).
 
 ### The cross test
 
