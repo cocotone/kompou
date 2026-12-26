@@ -126,7 +126,8 @@ Key facts for writing definitions:
   several languages comes back with `macos.pkg.cultures`, loc() and strings/<culture>.json
   (docs/macos.md#importing-a-pkg-or-a-dmg). `kompou diff old.pkg new.pkg` compares two .pkg files (docs/cli.md#two-pkg-files).
   A .pkg of another tool (pkgbuild, productbuild) gives the same files and package identifiers, not the same bytes: its scripts
-  go to macos/scripts/ and are not run (KOMPOU8011), other gaps are listed at the top of installer.ts; check with `kompou diff`
+  go to macos/scripts/ and are not run (KOMPOU8011), packages with versions of their own all get the highest (KOMPOU8014: tell the
+  user which versions change, and that the next release needs a higher one), other gaps are listed at the top of installer.ts; check with `kompou diff`
   (docs/macos.md#importing-a-pkg-of-another-tool).
 - Practices (practices.md): JSON files (`kompou-practice/1`) saying how a kind of product is installed, every fact with
   its source. `kompou practices` lists them; `kompou init <dir> --practice audio-plugin --set vendor=... --set plugin=...

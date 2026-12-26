@@ -607,6 +607,7 @@ See also [cli.md](cli.md#import).
 | `KOMPOU8011` | warning | the scripts of a `.pkg` of another tool are in `macos/scripts/`, and the definition does not run them |
 | `KOMPOU8012` | warning | items of a `.pkg` of another tool are left out: special files, files at the root of the disk, links to something that is not in the same package |
 | `KOMPOU8013` | warning | a `.pkg` of another tool names packages that are not in the file |
+| `KOMPOU8014` | warning | packages of a `.pkg` of another tool get another version: they have different ones, or one that is not one to four numbers, and a definition has one for all |
 
 ### Internal errors (`KOMPOU9000`–`9099`)
 

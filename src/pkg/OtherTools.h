@@ -24,6 +24,7 @@ struct OtherFeature {
     const ComponentFolder* package = nullptr;  // null for a group of features
     std::string identifier;                    // of the package; "" when it is none that a definition can give
     std::string root = "/";                    // the install-location of the package
+    std::string version;                       // of the package, as it is there; the definition has OtherPackage::version for all
 };
 
 struct OtherPackage {

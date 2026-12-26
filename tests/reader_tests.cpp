@@ -1065,11 +1065,11 @@ void testOtherTools() {
         choice("group", "title=\"A group\"", {}) + choice("a", "title=\"A\" start_enabled=\"false\"", {"a"}) +
         choice("bc", "title=\"Both\" start_selected=\"false\"", {"b", "c", "a"}) + choice("d", "title=\"D\" start_visible=\"false\"", {"d"}) + choice("none", "title=\"None\"", {});
     r = import(otherPackage("four.pkg", tree, four), "other");
-    CHECK(r.ok && r.codes == "KOMPOU8011 " && r.report.features == 5);
+    CHECK(r.ok && r.codes == "KOMPOU8014 KOMPOU8011 " && r.report.features == 5);
     CHECK(has(r, "A_group: { title: \"A group\" }") && has(r, "a: { parent: \"A_group\", title: \"A\", allowAbsent: false }"));
     CHECK(has(r, "Both: { parent: \"A_group\", level: 2 }") && has(r, "b: { parent: \"Both\", level: 2 }") && has(r, "c: { parent: \"Both\", level: 2 }"));
     CHECK(r.says("no choice installs: e.pkg") && r.says("of the first one only: a.pkg") && r.says("install no files: None") && r.says("without files, which leave no receipt in the definition: d.pkg"));
-    CHECK(has(r, "version: \"1.10\"") && r.says("a.pkg 1.2, b.pkg 1.10b3, c.pkg 1.9") && r.says("the product has the version 5"));
+    CHECK(has(r, "version: \"1.10\"") && r.message.find("another version than they have: a.pkg 1.2 -> 1.10, b.pkg 1.10b3 -> 1.10, c.pkg 1.9 -> 1.10\n") != std::string::npos && r.says("a.pkg 1.2 -> 1.10") && r.says("the product has the version 5"));
     CHECK(has(r, "packageIdentifiers: { a: \"com.example.a\", b: \"com.example.b\" }") && r.says("c.pkg (com.example.c$)"));
     CHECK(has(r, ": \"/usr/local\"") && readBytes(file("other/files/c/usr/local/lib/c")) == "c");
     // The scripts are there, but not run; not the attributes of the files.
@@ -1077,6 +1077,11 @@ void testOtherTools() {
     CHECK(readBytes(file("other/macos/scripts/d/preinstall")) == sh && !fs::exists(g_work / "other/macos/scripts/b/._postinstall") && !has(r, "postinstall:"));
     CHECK(r.message.find("macos/scripts/b (postinstall), macos/scripts/d (preinstall)") != std::string::npos);
     if (!kWindows) CHECK((fs::status(g_work / "other/macos/scripts/b/postinstall").permissions() & fs::perms::owner_exec) != fs::perms::none);
+    // One package alone gets another version only when a definition cannot have its own.
+    for (auto& [version, now] : {std::pair<std::string, std::string>{"1.2b3", "1.2"}, {"1.2.3.4.5", "1.2.3.4"}, {"v1", "0"}, {"", "0"}, {"2026.12.27", ""}, {"1.02", ""}, {"0", ""}}) {
+        r = import(otherPackage("version.pkg", "", {{"", "identifier=\"com.example.v\" version=\"" + version + "\"", {{"./Library/a", "a"}}, {}}}), "other");
+        CHECK(r.ok && r.codes == (now.empty() ? "" : "KOMPOU8014 ") && has(r, "version: \"" + (now.empty() ? version : now) + "\""));
+    }
     // Without choices, every package is installed. The ids do not clash with those of Kompou's packages, nor "." with "_".
     r = import(otherPackage("nochoice.pkg", all, {{"uninstaller.pkg", "", {{"./Library/a", "a"}}, {}}, {"x.y.pkg", "", {{"./Library/b", "b"}}, {}}, {"x_y.pkg", "", {{"./Library/c", "c"}}, {}}}), "other");
     CHECK(r.ok && has(r, "uninstaller_2: {}") && has(r, "x.y\": {}") && has(r, "x_y_2: {}"));

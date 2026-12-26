@@ -148,7 +148,7 @@ struct FeatureDecl {
     std::string folder;  // "Main.pkg": the component package with its files; "" for none
     const ComponentFolder* package = nullptr;  // the same one
     std::string root = "/";                    // where it is installed
-    std::string identifier;                    // of a package of another tool
+    std::string identifier, version;           // of a package of another tool
 };
 
 /// An item of a Payload.
@@ -958,6 +958,7 @@ private:
             if (o.package) f.folder = o.package->name;
             f.root = o.root;
             f.identifier = o.identifier;
+            f.version = o.version;
             featureList.push_back(std::move(f));
         }
         for (auto& [package, folder] : other->scripts) {
@@ -1046,8 +1047,26 @@ private:
                           "the same package. A script can make them (macos.pkg.postinstall; macos.pkg.uninstaller.script removes them).");
             note("left out: " + listed(leftOutItems, leftOutCount));
         }
+        otherVersions();
         otherScripts();
         otherModes();
+    }
+
+    /// Warns about the packages that get another version than they have: a definition has one for all of them.
+    void otherVersions() {
+        std::vector<std::string> changed;
+        size_t count = 0;
+        for (auto& f : featureList) {
+            if (!f.package || f.version == version) continue;
+            if (++count <= 5) changed.push_back((f.folder.empty() ? "the package" : f.folder) + " " + (f.version.empty() ? "(none)" : f.version) + " -> " + version);
+        }
+        if (!count) return;
+        const auto all = listed(changed, count);
+        diags.warning("KOMPOU8014", opt.packagePath, "the definition gives packages another version than they have: " + all,
+                      "A definition has one version for all packages of a product, one to four numbers. The files are the same, but the\n"
+                      "receipts on the Mac get this version. Give the next release a version that is higher than all of these\n"
+                      "(docs/macos.md#importing-a-pkg-of-another-tool).");
+        note("versions of packages that differ from the one of the definition: " + all);
     }
 
     void otherScripts() {

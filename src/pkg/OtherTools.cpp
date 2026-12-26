@@ -376,24 +376,15 @@ private:
             note("the package has no title: product.name is the name of the file");
         }
 
-        // The version: that of the packages, by which macOS keeps them.
-        std::vector<std::string> versions, each;
-        for (auto& c : in_.components) {
-            if (!features_.count(&c)) continue;
-            const auto v = infos_[indexOf(&c)].attributeOr("version", "0");
-            each.push_back(shownName(&c) + " " + v);
-            if (std::find(versions.begin(), versions.end(), v) == versions.end()) versions.push_back(v);
-        }
+        // The version: that of the packages, by which macOS keeps them; the highest one, so that none goes back.
         auto* prod = distribution_.child("product");
         const std::string ofProduct = prod ? prod->attributeOr("version") : std::string();
-        if (versions.empty()) versions.push_back(ofProduct);
-        out_.version = dottedNumbers(versions[0]);
-        for (auto& v : versions)
-            if (isLower(out_.version, dottedNumbers(v))) out_.version = dottedNumbers(v);
-        if (versions.size() > 1)
-            note("the packages have versions of their own (" + listed(each) + "): in the definition all have the highest one, " + out_.version);
-        else if (versions[0] != out_.version)
-            note("the version '" + versions[0] + "' is not one to four numbers: product.version is " + out_.version);
+        out_.version = features_.empty() ? dottedNumbers(ofProduct) : "0";
+        for (auto& [package, at] : features_) {
+            auto& version = out_.features[at].version;
+            version = infos_[indexOf(package)].attributeOr("version", "0");
+            if (const auto numbers = dottedNumbers(version); isLower(out_.version, numbers) || out_.version == "0") out_.version = numbers;
+        }
         if (!ofProduct.empty() && ofProduct != out_.version) note("the product has the version " + ofProduct + ", and its packages " + out_.version);
 
         // The identifier of the product. That of a package is macos.pkg.packageIdentifiers.

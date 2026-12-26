@@ -114,6 +114,17 @@ if(NOT _hard STREQUAL "x\n" OR NOT EXISTS "${WORK}/of suite/macos/scripts/tools/
   message(FATAL_ERROR "a hard link or a script is not there")
 endif()
 
+# Packages with versions of their own get one, with a warning that programs can read too.
+if(_import MATCHES "KOMPOU8014")
+  message(FATAL_ERROR "the import warns about versions that are the same:\n${_import}")
+endif()
+_run("${PKGBUILD}" --quiet --root tools --install-location /usr/local --identifier com.example.demo.tools --version 1.0.3 older.pkg)
+_run("${PRODUCTBUILD}" --quiet --package "Demo App.pkg" --package older.pkg versions.pkg)
+_run("${KOMPOU}" import versions.pkg -o versions/installer.ts --json-diagnostics)
+if(NOT _out MATCHES "\"KOMPOU8014\"[^\n]*older.pkg 1.0.3 -> 2.1")
+  message(FATAL_ERROR "the import does not warn about the version of older.pkg:\n${_out}")
+endif()
+
 # A Payload that Kompou does not read is refused as a whole.
 execute_process(COMMAND "${PKGBUILD}" --quiet --root data --identifier com.example.demo --compression latest --min-os-version 12.0 latest.pkg
                 WORKING_DIRECTORY "${WORK}" RESULT_VARIABLE rc OUTPUT_QUIET ERROR_QUIET)

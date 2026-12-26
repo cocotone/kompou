@@ -429,3 +429,9 @@ other two depends on it (the test `linux.separation`). It writes the archives it
   the [lifecycle tests](build.md#lifecycle-tests); the other ARM64 packages are built and ICE-validated
   but not installed.
 - Localisation: one `.msi` per language; multi-language packages (transforms) are not supported. A `.pkg` can have several languages (`macos.pkg.cultures`).
+- One version for all component packages of a `.pkg` (`product.version` or `macos.pkg.version`). A `.pkg` of another tool can have
+  one for each, which `kompou import` cannot keep: it takes the highest and warns (`KOMPOU8014`). If a product needs them, a
+  setting like `macos.pkg.packageIdentifiers` could give them, for example `macos.pkg.packageVersions` (feature id → version). What it
+  touches: the PackageInfo and the `pkg-ref` of each package, the check for a newer release, which compares every receipt with
+  one version today, the packages that remove a feature, and the import. Without an entry, a package would keep the version of the product, so
+  that existing definitions give the same bytes.

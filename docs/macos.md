@@ -867,6 +867,9 @@ The import lists what the definition does not have, and warns about what the pro
 - Special files, files at the root of the disk, and links to something that is not in the same package (`KOMPOU8012`): a `postinstall`
   can make them.
 - Packages that the Distribution takes from another file or address (`KOMPOU8013`).
+- Versions (`KOMPOU8014`). The packages in one `.pkg` can have versions of their own; a definition has one for all of them, and the import
+  takes the highest. A version such as `1.2b3` becomes `1.2`. The files are the same, but the receipts on the Mac get that version.
+  Give the next release one that is higher than all versions of the old package.
 - Modes and owners. Kompou writes files as `root:wheel` with 0644, programs and scripts with 0755 ([Features, components and files](#features-components-and-files)). The
   import names the files that had others, those with a set-user-ID bit first.
 - Rules for bundles: a package of `pkgbuild` can follow an application that the user moved, and keep a newer one. One of Kompou

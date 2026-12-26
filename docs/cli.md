@@ -564,6 +564,7 @@ output folder (`A` and `a` on most Macs).
 | `KOMPOU8011` | warning | the scripts of a `.pkg` of another tool are in `macos/scripts/`, but the definition does not run them |
 | `KOMPOU8012` | warning | items of a `.pkg` of another tool are left out: special files, files at the root of the disk, links to something that is not in the same package |
 | `KOMPOU8013` | warning | the Distribution of a `.pkg` of another tool names packages that are not in the file |
+| `KOMPOU8014` | warning | packages of a `.pkg` of another tool get another version in the definition, which has one for all of them |
 
 A kompou built without the macOS targets refuses a `.pkg` and a `.dmg` (`KOMPOU0005`), also in `kompou diff`.
 
