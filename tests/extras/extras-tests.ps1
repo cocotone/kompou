@@ -159,7 +159,15 @@ $j = ConvertFrom-E2EJson '{"properties":{"FAIL":"1","Fail":"x"},"list":[1,{"a":t
 Check ($j.properties.FAIL -ceq "1" -and $j.properties.'Fail (2)' -ceq "x") "keys that differ only in case"
 Check ($j.list.Count -eq 2 -and $j.list[0] -eq 1 -and $j.list[1].a -eq $true -and $j.n -eq 2.5 -and $null -eq $j.none) "arrays, numbers, booleans and null"
 
-# 7. The automatic expectation of a package that is not installed: everything it installs is absent.
+# 7. The permissions of a registry key, a folder and a service, right and wrong.
+foreach ($target in "HKLM:\SOFTWARE\Microsoft", "Registry::HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft", $env:windir, "service:EventLog") {
+    $m = try { Get-AclMismatch "$target|D:.*\(A;[^)]*;;;SY\)" } catch { "$_" }
+    Check (-not $m) "the permissions of $target are read$(if ($m) { ": $m" })"
+    $m = try { Get-AclMismatch "$target|\(A;[^)]*;;;S-1-5-21-1-2-3-4\)" } catch { "" }
+    Check ($m -like "permissions of $target (*D:*) do not match *") "wrong permissions of $target are reported"
+}
+
+# 8. The automatic expectation of a package that is not installed: everything it installs is absent.
 if ($Kompou -and $Msi) {
     $out = Join-Path ([IO.Path]::GetTempPath()) "kompou-extras-inspect.json"
     $inspect = Get-E2EInspect $Kompou $Msi @() $out

@@ -210,7 +210,14 @@ function Get-AclMismatch([string] $spec) {
         $sddl = (& sc.exe sdshow $target.Substring(8) | Out-String).Trim()
         $global:LASTEXITCODE = 0  # a missing service shows in the text; do not leave sc.exe's exit code
     }
-    else { $sddl = (Get-Acl -LiteralPath $target).Sddl }
+    else {
+        # Get-Acl -LiteralPath of Windows PowerShell 5.1 finds no registry key at all ("Cannot find path ... because it does
+        # not exist"), and -Path would take a [ in a name as a wildcard: a key is asked itself. Not with .Sddl, which PowerShell 7
+        # adds to its answer only after a first Get-Acl.
+        $item = Get-Item -LiteralPath $target -Force -ErrorAction SilentlyContinue
+        if ($item -is [Microsoft.Win32.RegistryKey]) { $sddl = $item.GetAccessControl().GetSecurityDescriptorSddlForm("All") }
+        else { $sddl = (Get-Acl -LiteralPath $target).Sddl }
+    }
     if ($sddl -notmatch $pattern) { return "permissions of $target ($sddl) do not match '$pattern'" }
     return $null
 }
