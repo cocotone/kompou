@@ -178,7 +178,8 @@ sudo installer -pkg "$made/open.pkg" -target / > /dev/null
 expect_there "$open/Presets/p.txt" "$open/Samples/s.txt"
 sudo mkdir "$kept"
 echo "not the product's" | sudo tee "$kept/p.txt" > /dev/null
-sudo chown "$(id -un)" "$open"
+# All of it: before macOS 26, a user cannot rename a folder of root, also in a folder of their own.
+sudo chown -R "$(id -un)" "$open"
 mv "$open/Presets" "$open/Moved"
 ln -s "$kept" "$open/Presets"
 uninstall uninstall-b
