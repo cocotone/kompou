@@ -3,7 +3,8 @@
 # Checks.ps1.
 #
 # Runs in the sandbox, so that folders such as %LOCALAPPDATA% resolve for the sandbox's user.
-# Runs on Windows PowerShell 5.1 and PowerShell 7. Saved as UTF-8 with a BOM.
+# Runs on Windows PowerShell 5.1 only, as the sandbox does: the JSON reader below needs System.Web.Extensions, which
+# PowerShell 7 (.NET) does not have. Saved as UTF-8 with a BOM.
 
 # Runs `kompou inspect` and returns the report. -Properties: "NAME=value" strings (as for msiexec).
 function Get-E2EInspect([string] $Kompou, [string] $Msi, [string[]] $Properties, [string] $OutFile) {

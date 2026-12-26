@@ -104,11 +104,8 @@ try {
         $code = $LASTEXITCODE
         $ErrorActionPreference = "Stop"
         if ($code -ne 0) { Write-E2EProblem (Get-E2EText "import.what" $msi) (Get-E2EText "import.fix"); Write-E2ELine $output.Trim() "Red"; exit 2 }
-        $ErrorActionPreference = "Continue"
-        $inspect = & $Kompou inspect $msi 2>$null | Out-String
-        $ErrorActionPreference = "Stop"
         try {
-            $s = ($inspect | ConvertFrom-Json).scope.effective
+            $s = (Get-VcInspect $Kompou $msi).scope.effective
             if ($s -eq "machine") { $detectedScope = "perMachine" } elseif ($s -eq "user") { $detectedScope = "perUser" }
         } catch { }
         $root = Join-Path $work "files"

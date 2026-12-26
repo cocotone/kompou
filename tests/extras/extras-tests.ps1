@@ -167,6 +167,26 @@ foreach ($target in "HKLM:\SOFTWARE\Microsoft", "Registry::HKEY_LOCAL_MACHINE\SO
     Check ($m -like "permissions of $target (*D:*) do not match *") "wrong permissions of $target are reported"
 }
 
+# The text of a file, whatever its encoding, and names with the characters of wildcards.
+$text = Join-Path ([IO.Path]::GetTempPath()) "kompou-extras-text.ini"
+$line = "Name=設定 é"
+$ansi = [Text.Encoding]::GetEncoding(0)
+foreach ($case in @(
+        @("UTF-8", (New-Object Text.UTF8Encoding $false), $line), @("UTF-8 with a BOM", (New-Object Text.UTF8Encoding $true), $line),
+        @("UTF-16", [Text.Encoding]::Unicode, $line), @("the ANSI code page", $ansi, $ansi.GetString($ansi.GetBytes($line))))) {
+    [IO.File]::WriteAllText($text, "[A]`r`n$($case[2])`r`n", $case[1])
+    $m = Get-FileContentMismatch "$text|(?m)^$([regex]::Escape($case[2]))\r?$"
+    Check (-not $m) "the text of a file in $($case[0])$(if ($m) { ": $m" })"
+}
+Check ((Get-FileContentMismatch "$text|Name=other") -like "the text of * does not match *") "a wrong text of a file is reported"
+[IO.File]::WriteAllText($text, "")
+Check (-not (Get-FileContentMismatch "$text|^$")) "an empty file has an empty text"
+Remove-Item -LiteralPath $text
+Check ((Test-ExpectItem (New-ExpectItem "service" "EventLog")) -and (Test-ExpectItem (New-ExpectItem "runningService" "EventLog"))) "a service is found by its name"
+foreach ($case in @("service", "*"), @("service", "[E]ventLog"), @("firewallRule", "*"), @("scheduledTask", "\Microsoft\Windows\Defrag\*")) {
+    Check (-not (Test-ExpectItem (New-ExpectItem $case[0] $case[1]))) "$($case[0]) $($case[1]) is a name, not a wildcard"
+}
+
 # 8. The keys of createKey after an uninstallation, with keys that are there on every PC (not empty) or on none.
 function Get-RemovedKeys([object[]] $registry, [string[]] $permanent = @(), [string] $state = "removed", [string[]] $existing = @()) {
     $rows = @($registry | ForEach-Object {

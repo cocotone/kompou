@@ -376,8 +376,47 @@ if ($standIn) {
 } else {
     Write-Host "SKIP  template: layout: no file with a valid Microsoft signature to stand in for vc_redist ($(($standIns | Where-Object { $_ } | ForEach-Object { "$(Split-Path -Leaf $_): $(Test-VcRedistSignature $_)" }) -join '; '))"
 }
-$t = Invoke-Template @("-Strategy", "layout", $prereqMsi, "-Redist", (Join-Path $Out "nothing.exe"), "-Out", (Join-Path $Out "t-layout3"))
-Check ($t.code -ne 0) "template: layout refuses a vc_redist without a Microsoft signature"
+# A file that is there: a missing one would stop the script even without its check of the signature.
+$t = Invoke-Template @("-Strategy", "layout", $prereqMsi, "-Redist", $Kompou, "-Out", (Join-Path $Out "t-layout3"))
+Check ($t.code -eq 2 -and $t.text -match "is not signed by Microsoft") "template: layout refuses a vc_redist without a Microsoft signature"
+# A Japanese product name with the console of a Japanese Windows (code page 932), as when the scripts are started without
+# their .bat files, which set 65001. The encoding is set in the process: the console is shared with the other tests.
+$jp = Join-Path $Out "jp"
+New-Item -ItemType Directory -Force -Path $jp | Out-Null
+Copy-Item -LiteralPath (Join-Path $Bin "vcrt-demo-md.exe") -Destination $jp
+[IO.File]::WriteAllText((Join-Path $jp "installer.ts"), @"
+import { defineProduct } from "kompou";
+export default defineProduct({
+  product: { name: "日本語テスト", manufacturer: "Kompou tests", version: "1.0.0", language: 1041, codepage: 932,
+             upgradeCode: "{D0A7C1E4-6B52-4F0E-8C39-51E2B7A94D16}" },
+  directories: { INSTALLFOLDER: { parent: "ProgramFiles64Folder", name: "Jp" } },
+  features: { Main: {} },
+  components: { App: { directory: "INSTALLFOLDER", feature: "Main", file: "vcrt-demo-md.exe" } },
+});
+"@)
+$jpMsi = Join-Path $jp "jp.msi"
+$text, $code = Invoke-Kompou @("build", (Join-Path $jp "installer.ts"), "-o", $jpMsi)
+Check ($code -eq 0) "a package with a Japanese product name builds$(if ($code) { ": $text" })"
+function Invoke-In932([string] $script, [string] $arguments) {
+    $ErrorActionPreference = "Continue"
+    $text = & powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "[Console]::OutputEncoding = [Text.Encoding]::GetEncoding(932); & '$script' $arguments; exit `$LASTEXITCODE" 2>&1 | Out-String
+    $code = $LASTEXITCODE
+    $ErrorActionPreference = "Stop"
+    return [pscustomobject]@{ code = $code; text = $text }
+}
+$json = Join-Path $jp "jp.json"
+$f = Invoke-In932 $find "'$jpMsi' -Kompou '$Kompou' -Json '$json'"
+$j = if (Test-Path -LiteralPath $json) { Get-Content -LiteralPath $json -Raw -Encoding UTF8 | ConvertFrom-Json }
+Check ($f.code -eq 0 -and $j.scope -eq "perMachine") "find: the scope of a package with a Japanese product name, in a console of code page 932 ($($j.scope))"
+if ($standIn) {
+    $t = Invoke-In932 $template "-NoPrompt -Kompou '$Kompou' -Strategy layout -Msi '$jpMsi' -Arch x64 -MinVersion 14.44 -Redist '$standIn' -Out '$(Join-Path $jp "setup")'"
+    $file = Join-Path $jp "setup\日本語テスト 1.0.0\setup.json"
+    $s = if (Test-Path -LiteralPath $file) { Get-Content -LiteralPath $file -Raw -Encoding UTF8 | ConvertFrom-Json }
+    Check ($t.code -eq 0 -and $s.product -eq "日本語テスト 1.0.0") "template: the setup folder of a Japanese product name, in a console of code page 932"
+}
+[IO.File]::WriteAllText((Join-Path $jp "broken.msi"), "not a package")
+$t = Invoke-Template @("-Strategy", "layout", "-Msi", (Join-Path $jp "broken.msi"), "-Arch", "x64", "-MinVersion", "14.44", "-Out", (Join-Path $jp "broken"))
+Check ($t.code -eq 2 -and $t.text -match "broken\.msi could not be read" -and @(Get-ChildItem -LiteralPath (Join-Path $jp "broken")).Count -eq 0) "template: layout stops at a .msi that cannot be read"
 if ($tools -and (Get-VcLibraryFolder $tools.root $arch "OpenMP")) {
     $t = Invoke-Template @("-Strategy", "app-local", (Join-Path $Bin "vcrt-demo-omp.exe"), "-Out", (Join-Path $Out "t-local"))
     $copied = @(Get-ChildItem -LiteralPath (Join-Path $Out "t-local\redist") -File | ForEach-Object { $_.Name.ToLowerInvariant() } | Sort-Object)

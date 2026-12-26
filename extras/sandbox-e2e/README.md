@@ -202,7 +202,7 @@ well:
 | `firewallRules` | a rule's display name |
 | `scheduledTasks` | `\Folder\Name` |
 | `comClasses` | a CLSID or ProgId that a new process can create |
-| `fileContents` | `<file>\|<regex>` |
+| `fileContents` | `<file>\|<regex>` on the text of the file: UTF-8, UTF-16 with a byte order mark, or the ANSI code page of the sandbox |
 | `acls` | `<file, folder or key>\|<regex>` on the SDDL, or `service:<name>\|<regex>` |
 | `logPatterns`, `absentLogPatterns` | a regex the msiexec log of the step must (not) match |
 

@@ -100,6 +100,21 @@ function Test-ComClass([string] $class) {
     return $created
 }
 
+# The service, firewall rules or scheduled tasks with exactly this name. -Name, -DisplayName, -TaskPath and -TaskName take
+# wildcards: a rule named "Me [UDP]" was not found. Get-Service does not find such a name escaped either (measured in
+# Windows PowerShell 5.1 and PowerShell 7), so its names are compared.
+function Get-ExactService([string] $name) {
+    return Get-Service -ErrorAction SilentlyContinue | Where-Object { $_.Name -eq $name } | Select-Object -First 1
+}
+function Get-ExactFirewallRule([string] $displayName) {
+    return Get-NetFirewallRule -DisplayName ([WildcardPattern]::Escape($displayName)) -ErrorAction SilentlyContinue
+}
+function Get-ExactScheduledTask([string] $task) {
+    $i = $task.LastIndexOf("\") + 1
+    return Get-ScheduledTask -TaskPath ([WildcardPattern]::Escape($task.Substring(0, $i))) `
+        -TaskName ([WildcardPattern]::Escape($task.Substring($i))) -ErrorAction SilentlyContinue
+}
+
 # Opens a key in a registry view: hive "HKLM", "HKCU", "HKCR" or "HKU"; view 32 or 64 (anything
 # else: the default view of this process). Returns $null when the key does not exist.
 function Open-RegistryKey([string] $hive, [string] $key, $view) {
@@ -148,16 +163,13 @@ function Test-ExpectItem($item) {
             return [bool](Get-StoredEnvironment $scope $variable)
         }
         "pathEntry" { return Test-PathEntry $item.target }
-        "service" { return [bool](Get-Service -Name $item.target -ErrorAction SilentlyContinue) }
+        "service" { return [bool](Get-ExactService $item.target) }
         "runningService" {
-            $s = Get-Service -Name $item.target -ErrorAction SilentlyContinue
+            $s = Get-ExactService $item.target
             return [bool]($s -and $s.Status -eq "Running")
         }
-        "firewallRule" { return [bool](Get-NetFirewallRule -DisplayName $item.target -ErrorAction SilentlyContinue) }
-        "scheduledTask" {
-            $i = $item.target.LastIndexOf("\")
-            return [bool](Get-ScheduledTask -TaskPath $item.target.Substring(0, $i + 1) -TaskName $item.target.Substring($i + 1) -ErrorAction SilentlyContinue)
-        }
+        "firewallRule" { return [bool](Get-ExactFirewallRule $item.target) }
+        "scheduledTask" { return [bool](Get-ExactScheduledTask $item.target) }
         "comClass" { return Test-ComClass $item.target }
         default { throw "unknown expectation kind '$($item.kind)'" }
     }
@@ -182,7 +194,7 @@ function Format-ExpectItem($item) {
         return "$scope environment variable $variable"
     }
     if ($item.kind -eq "runningService") {
-        $s = Get-Service -Name $item.target -ErrorAction SilentlyContinue
+        $s = Get-ExactService $item.target
         return "running service $($item.target) (status: $($s.Status))"
     }
     $text = "$label $($item.target)"
@@ -222,10 +234,24 @@ function Get-AclMismatch([string] $spec) {
     return $null
 }
 
+# The text of a file: UTF-8, UTF-16 with a byte order mark, or otherwise the ANSI code page (Windows Installer writes .ini
+# files in it). Get-Content without -Encoding differs: Windows PowerShell 5.1, which the sandbox has, reads UTF-8 without a
+# byte order mark as ANSI, PowerShell 7 reads ANSI as UTF-8. The file may be open in a program that writes to it.
+function Read-FileText([string] $file) {
+    $stream = New-Object IO.FileStream (Convert-Path -LiteralPath $file), "Open", "Read", "ReadWrite, Delete"
+    try {
+        $bytes = New-Object IO.MemoryStream
+        $stream.CopyTo($bytes)
+    } finally { $stream.Dispose() }
+    $read = { param($encoding) $bytes.Position = 0; (New-Object IO.StreamReader $bytes, $encoding, $true).ReadToEnd() }
+    try { return & $read (New-Object Text.UTF8Encoding $false, $true) }   # throws at bytes that are not UTF-8
+    catch { return & $read ([Text.Encoding]::GetEncoding(0)) }
+}
+
 # "<file>|<regex>": the text of the file must match the regex. Returns the problem as text, or $null.
 function Get-FileContentMismatch([string] $spec) {
     $file, $pattern = $spec -split "\|", 2
-    $text = if (Test-Path -LiteralPath $file) { Get-Content -LiteralPath $file -Raw } else { "" }
+    $text = if (Test-Path -LiteralPath $file) { Read-FileText $file } else { "" }
     if ($text -notmatch $pattern) { return "the text of $file does not match '$pattern':`n$text" }
     return $null
 }
