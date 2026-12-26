@@ -340,6 +340,22 @@ components: {
 | `registry[].permissions` | the registry key of that entry; put it on one entry per key, e.g. a `createKey` entry. Kompou gives the descriptor to every entry of the same root and key, because Windows Installer takes it from whichever row opens the key first |
 | `services[].permissions` | the service object: who may start, stop or configure it |
 
+**Keys above a registry key.** When the keys above it do not exist yet, Windows Installer creates them
+with the same descriptor, all of them. On a PC where `Software\Me` is not there, the example lets
+every user write to the whole `Software\Me`, with the settings of your other products that are
+installed later. Give each key of your own above it a descriptor too, read-only for users:
+
+```ts
+registry: [
+  { root: "HKLM", key: "Software\\Me", type: "createKey", permissions: "D:(A;CI;KA;;;SY)(A;CI;KA;;;BA)(A;CI;KR;;;BU)" },
+  { root: "HKLM", key: "Software\\Me\\App", type: "createKey", permissions: "D:(A;CI;KA;;;SY)(A;CI;KA;;;BA)(A;CI;KRKW;;;BU)" },
+  { root: "HKLM", key: "Software\\Me\\App", name: "Theme", value: "light", keyPath: true } ]
+```
+
+A `createKey` without `permissions` is not enough: it only helps when Windows Installer writes it before
+the key below. The descriptor also replaces the permissions of a `Software\Me` that is there already, so
+use the same one in all your products.
+
 The value is a security descriptor string (SDDL). `D:` starts the access list; each ACE is
 `(A;flags;rights;;;who)`:
 

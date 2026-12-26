@@ -48,6 +48,9 @@ export default defineProduct({
     },
 
     // HKLM is read-only for users; the program's settings key is writable for Users.
+    // Caution: when "Software\Kompou samples" does not exist yet, Windows Installer creates it with the
+    // same permissions, so users can write there too. A real product also gives the keys above its own
+    // a descriptor that is read-only for users: docs/definition.md#permissions, "Keys above a registry key".
     Settings: {
       directory: "INSTALLFOLDER",
       feature: "Main",
