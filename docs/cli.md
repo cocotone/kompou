@@ -20,6 +20,7 @@ kompou strings <culture> [-o strings/<culture>.json]
 kompou validate <package.msi> [--cub darice.cub] [--verbose]
 kompou dump <package.msi> [-o tables.json] [--all]
 kompou diff <old.msi> <new.msi> [--all] [--no-upgrade-check]
+kompou diff <old.pkg> <new.pkg>
 kompou preview <package.msi> [-o dir] [--dialog Name]... [--state State] [--set Property=Value]... [--dpi N]
 kompou inspect <package.msi> [-o report.json] [--scope machine|user] [--set Property=Value]...
 kompou import <package.msi|package.pkg|image.dmg> [-o installer.ts] [--force] [--uninstaller <file>]
@@ -350,6 +351,40 @@ it on every release build. `--all` also compares `_Validation` and the fields th
 build; `--no-upgrade-check` only prints the differences. The exit code is 1 when there is an
 error (`KOMPOU6010`).
 
+### Two .pkg files
+
+Two macOS packages, of Kompou or another tool, are compared by what they install and show. The output has a section for each
+part that differs:
+
+- whether the package is signed, and the certificate of the signer (the signature itself is not checked);
+- the Distribution and each PackageInfo, as XML with one element per line and the attributes sorted;
+- `Resources/`: texts line by line, other files by their bytes;
+- each path of a Payload and of the scripts: its kind, mode, owner and size, and its content or the target of a link; the scripts
+  also line by line;
+- the other files of the archive, by their bytes.
+
+```console
+> kompou diff "1.0/Unit Synth.pkg" "1.1/Unit Synth.pkg"
+Distribution
+  -                     if (!receipt || system.compareVersions(receipt.PackageVersion, "1.0.0") <= 0) continue;
+  +                     if (!receipt || system.compareVersions(receipt.PackageVersion, "1.1.0") <= 0) continue;
+...
+  -   <product id="com.example.kompou.unitsynth" version="1.0.0"/>
+...
+  +   <product id="com.example.kompou.unitsynth" version="1.1.0"/>
+AU-leftout.pkg/PackageInfo
+...
+```
+
+The times and the Bom (the list of the Payload) are not compared. So two builds of one definition at different times give `no
+differences`; to know whether two files are the same, compare their bytes. There are no upgrade checks for a `.pkg`, and `--all`
+and `--no-upgrade-check` change nothing. The exit code is 1 only when the packages cannot be compared:
+
+| Code | Severity | Problem |
+| ---- | -------- | ------- |
+| `KOMPOU6020` | error | a `.pkg` cannot be read: it is damaged, or its Payload is compressed with something other than gzip (`pkgbuild --compression latest`). Two `.dmg` files are not compared: copy the `.pkg` files out of them |
+| `KOMPOU6021` | error | the files are not packages of the same kind, a `.msi` and a `.pkg` for one |
+
 ## preview
 
 Draws the installer dialogs of a package as SVG files, one per dialog, plus an `index.html` that
@@ -519,7 +554,7 @@ output folder (`A` and `a` on most Macs).
 | `KOMPOU8009` | warning | a symbolic link cannot be made in the output folder (Windows without the right to make links) |
 | `KOMPOU8010` | error | the disk image cannot be read: APFS, compressed with something other than zlib (`hdiutil convert -format UDZO`), encrypted or damaged |
 
-A kompou built without the macOS targets refuses a `.pkg` and a `.dmg` (`KOMPOU0005`).
+A kompou built without the macOS targets refuses a `.pkg` and a `.dmg` (`KOMPOU0005`), also in `kompou diff`.
 
 ## practices
 

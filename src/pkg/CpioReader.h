@@ -24,7 +24,7 @@ struct CpioEntry {
 /// Reads an archive that arrives in pieces. For each entry, `onEntry` gets its header, `onData` its data in pieces (that of
 /// a symbolic link is its target), and `onEnd` is called when the entry is complete. The number of entries and the size of
 /// their data have no limit here: the caller stops at its own, by an exception. Throws std::runtime_error when the archive
-/// is damaged; finish() throws when it ends before the TRAILER!!! entry. After that entry only zeros may follow.
+/// is damaged; finish() throws when it ends before the TRAILER!!! entry. After that entry only zeros may follow, up to 1 MB.
 class CpioReader {
 public:
     using OnEntry = std::function<void(const CpioEntry&)>;
@@ -48,7 +48,7 @@ private:
     std::string pending_;  // the header or the name, while it is incomplete
     bool newc_ = false;
     size_t nameSize_ = 0;
-    uint64_t left_ = 0;    // data or padding still to come
+    uint64_t left_ = 0;    // data or padding still to come, or zeros that may
     CpioEntry entry_;
     OnEntry onEntry_;
     OnData onData_;

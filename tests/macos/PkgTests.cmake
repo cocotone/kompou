@@ -160,6 +160,11 @@ add_test(NAME import.pkg-links
                  -P "${CMAKE_CURRENT_LIST_DIR}/ImportLinks.cmake")
 set_tests_properties(import.pkg-links PROPERTIES DEPENDS macos.import-symlink)
 list(APPEND _mac_tests import.pkg-links)
+# `kompou diff` of .pkg files, and of files that are not two packages (DiffPkg.cmake).
+add_test(NAME diff.pkg
+         COMMAND ${CMAKE_COMMAND} -DKOMPOU=$<TARGET_FILE:kompou> "-DENTRY=${CMAKE_CURRENT_LIST_DIR}/audio-plugin.ts"
+                 "-DWORK=${_mac_out}/diff-pkg" -P "${CMAKE_CURRENT_LIST_DIR}/DiffPkg.cmake")
+list(APPEND _mac_tests diff.pkg)
 # Definitions that the macOS targets reject, as tests/fail (`// expect: CODE ...`), built with --target pkg.
 file(GLOB _macos_failing "${CMAKE_CURRENT_LIST_DIR}/fail/*.ts")
 foreach(_entry IN LISTS _macos_failing)

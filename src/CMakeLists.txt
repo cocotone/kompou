@@ -58,6 +58,7 @@ set(KOMPOU_MACOS_SOURCES
     core/Xml.cpp
     pkg/Bom.cpp
     pkg/Build.cpp
+    pkg/Compare.cpp
     pkg/Cpio.cpp
     pkg/CpioReader.cpp
     pkg/Distribution.cpp

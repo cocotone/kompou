@@ -10,6 +10,7 @@ namespace {
 constexpr size_t kOdcHeader = 76, kNewcHeader = 110;
 constexpr size_t kMaxName = 4096;         // more than any path of macOS (PATH_MAX, 1024)
 constexpr uint64_t kMaxLinkTarget = 4096;
+constexpr uint64_t kMaxZeros = 1u << 20;  // after the last entry: tools fill up a block, of 512 bytes to some KB
 
 uint64_t number(const std::string& header, size_t at, size_t size, int base) {
     uint64_t v = 0;
@@ -100,6 +101,7 @@ void CpioReader::write(const char* p, size_t n) {
             pending_.clear();
             if (entry_.path == "TRAILER!!!") {
                 state_ = State::Done;
+                left_ = kMaxZeros;
                 break;
             }
             if (entry_.isLink() && entry_.size > kMaxLinkTarget) throw std::runtime_error("cpio: the target of the link " + entry_.path + " is too long");
@@ -123,7 +125,8 @@ void CpioReader::write(const char* p, size_t n) {
             break;
         }
         case State::Done:
-            if (std::any_of(p, p + n, [](char c) { return c != 0; })) throw std::runtime_error("cpio: data after the end of the archive");
+            if (n > left_ || std::any_of(p, p + n, [](char c) { return c != 0; })) throw std::runtime_error("cpio: data after the end of the archive");
+            left_ -= n;
             return;
         }
     }

@@ -752,6 +752,8 @@ $ SOURCE_DATE_EPOCH=1700000000 kompou build imported/installer.ts --target dmg -
 $ cmp "Unit Synth.dmg" rebuilt.dmg
 ```
 
+When the bytes of two `.pkg` files differ, `kompou diff` says where ([cli.md](cli.md#two-pkg-files)).
+
 | From | To |
 | ---- | -- |
 | the title of the Distribution, the version and the identifiers of the packages | `product.name`, `product.version` (a `macos.pkg.version` becomes it), `macos.pkg.identifier` |
@@ -810,8 +812,8 @@ cmake --preset linux-rust -S porting/linux/rust -DKOMPOU_MACOS_TARGETS=OFF      
 With `OFF`, kompou contains neither the writers of `.pkg` and `.dmg` files nor the signing of them, and has no table from the
 Unicode Character Database (src/dmg/HfsUnicodeTable.inc, src/pkg/NameTable.inc). It does not link miniz either, unless it has the
 [Linux targets](linux.md#enabling-the-linux-targets). Its license texts and SBOM do not list what is left out. `kompou build --target pkg|dmg`, `kompou stage --target pkg` and `kompou sign --stage pkg` stop with
-`KOMPOU0005`, and so does `kompou import` of a `.pkg` or `.dmg`. `--target` still knows the names, `kompou targets` lists them as
-`not in this build`, `target()` in a definition works, and `kompou init --practice audio-plugin-macos` writes its definition.
+`KOMPOU0005`, and so do `kompou import` and `kompou diff` of a `.pkg` or `.dmg`. `--target` still knows the names, `kompou targets`
+lists them as `not in this build`, `target()` in a definition works, and `kompou init --practice audio-plugin-macos` writes its definition.
 Windows Installer packages are the same either way.
 
 A build with the targets has their tests (`macos.*`, `sign.pkg-*`, `sign.dmg-dry-run`, `init.practice-macos`); one without them
@@ -837,7 +839,7 @@ deleted afterwards, as `tests/macos/local/run.sh` does. Builds and `ctest` insta
 | signing | `src/sign/Signer.cpp`, `src/sign/MacStage.cpp` |
 | reading a `.pkg`: xar, cpio, the archive | `src/pkg/XarReader.cpp`, `src/pkg/CpioReader.cpp`, `src/pkg/Read.cpp` |
 | reading a `.dmg`: UDIF, HFS+, `.DS_Store` | `src/dmg/Read.cpp` |
-| `kompou import` of a `.pkg` or `.dmg` | `src/pkg/Import.cpp` |
+| `kompou import` of a `.pkg` or `.dmg`; `kompou diff` of two `.pkg` files | `src/pkg/Import.cpp`; `src/pkg/Compare.cpp` |
 | the packages for the checks; the checks | `tests/macos/ci/build-pkgs.sh`; `tests/macos/ci/*-check.sh` |
 
 What is easy to get wrong:

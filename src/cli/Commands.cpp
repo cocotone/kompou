@@ -13,6 +13,7 @@
 #include "msi/Validate.h"
 #include "pipeline/BuildPipeline.h"
 #if KOMPOU_MACOS_TARGETS
+#include "pkg/Compare.h"
 #include "pkg/Import.h"
 #endif
 
@@ -77,9 +78,39 @@ int cmdDump(const Args& a) {
     return 0;
 }
 
+/// `kompou diff` when one of the files, or both, is a .pkg or .dmg (pkg/Compare.h).
+void diffMacos(const Args& a, FileKind first, FileKind second, Diagnostics& d) {
+    if (first != second) {
+        const auto& other = a.positional[first == FileKind::Pkg || first == FileKind::Dmg ? 1 : 0];
+        std::error_code ec;
+        if (!fs::exists(fs::u8path(other), ec))
+            d.error("KOMPOU6020", other, "there is no such file", "Give two complete installer packages (.pkg).");
+        else
+            d.error("KOMPOU6021", other, "the two files are not packages of the same kind", "Compare a .msi with a .msi, and a .pkg with a .pkg.");
+        return;
+    }
+#if KOMPOU_MACOS_TARGETS
+    if (first == FileKind::Dmg) {
+        d.error("KOMPOU6020", a.positional[0], "kompou diff does not compare disk images",
+                "Compare the .pkg files that they hold: open the images and copy the packages out.");
+        return;
+    }
+    if (pkg::PackageDiff diff; pkg::diffPackages(a.positional[0], a.positional[1], diff, d))
+        fwrite(diff.text.data(), 1, diff.text.size(), stdout);
+#else
+    const pipeline::Target target = first == FileKind::Pkg ? pipeline::Target::Pkg : pipeline::Target::Dmg;
+    pipeline::refuseTarget(std::string("kompou diff of a .") + pipeline::targetName(target), target, d);
+#endif
+}
+
 int cmdDiff(const Args& a) {
     if (a.positional.size() != 2) return usageError("diff", "give the two packages to compare");
     Diagnostics d;
+    const auto first = fileKind(a.positional[0]), second = fileKind(a.positional[1]);
+    if (first == FileKind::Pkg || first == FileKind::Dmg || second == FileKind::Pkg || second == FileKind::Dmg) {
+        diffMacos(a, first, second, d);
+        return finish(d, a.has("--json-diagnostics"));
+    }
     try {
         msi::DumpOptions opt;
         opt.includeValidation = a.has("--all");
@@ -367,9 +398,10 @@ const std::vector<Command>& commands() {
         {"diff", cmdDiff, 2, {"--all", "--no-upgrade-check", "--json-diagnostics"}, {}, {},
          R"(  kompou diff <old.msi> <new.msi> [--all] [--no-upgrade-check]
                                                        compare two packages and check the upgrade
+  kompou diff <old.pkg> <new.pkg>                      compare two macOS packages
 )",
-         R"(  --all                     include _Validation and volatile summary fields
-  --no-upgrade-check        only list differences
+         R"(  --all                     (msi) include _Validation and volatile summary fields
+  --no-upgrade-check        (msi) only list differences
   --json-diagnostics        print diagnostics as JSON lines
 )"},
         {"preview", cmdPreview, 1, {}, {"--out", "--dialog", "--state", "--set", "--dpi"}, {},

@@ -513,11 +513,14 @@ else()
   add_test(NAME macos.not-built-dmg COMMAND kompou build "${_keys_macos}" --target dmg -o "${_out}/keys-macos.dmg")
   add_test(NAME macos.not-built-stage COMMAND kompou stage "${_keys_macos}" --target pkg -o "${_out}/keys-macos-staging")
   add_test(NAME macos.not-built-sign COMMAND kompou sign --stage pkg "${_out}/keys-macos.pkg" --dry-run)
-  # ... and reading them: `kompou import` of a file that starts as a .pkg does.
+  # ... and reading them: `kompou import` and `kompou diff` of a file that starts as a .pkg does.
   file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/not-built/x.pkg" "xar!")
   add_test(NAME macos.not-built-import
            COMMAND kompou import "${CMAKE_CURRENT_BINARY_DIR}/not-built/x.pkg" -o "${_out}/not-built-import/installer.ts")
+  add_test(NAME macos.not-built-diff
+           COMMAND kompou diff "${CMAKE_CURRENT_BINARY_DIR}/not-built/x.pkg" "${CMAKE_CURRENT_BINARY_DIR}/not-built/x.pkg")
   set_tests_properties(macos.not-built-pkg macos.not-built-dmg macos.not-built-stage macos.not-built-sign macos.not-built-import
+                       macos.not-built-diff
                        PROPERTIES PASS_REGULAR_EXPRESSION "error KOMPOU0005")
 endif()
 

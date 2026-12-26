@@ -198,7 +198,7 @@ many of the same tests ([porting/README.md](../porting/README.md)).
 | `warn.*` | each definition in `tests/warn` builds and reports the code on its first line (an `ICE` code with `--validate`) |
 | `cli.*` | the options of every command, `kompou targets`, and errors of the command line, of `.json` definitions and of output that cannot be written |
 | `init.*`, `cli.init-targets` | the projects that `kompou init` writes, for every target and with `--practice`, and that they build |
-| `diff.*`, `upgrade.*` | the warnings of `kompou diff` and of `--baseline`, such as a broken component rule |
+| `diff.*`, `upgrade.*` | the warnings of `kompou diff` and of `--baseline`, such as a broken component rule; `diff.pkg`: two `.pkg` files |
 | `inspect.*`, `preview.*` | the report of `kompou inspect` (scopes, conditions, permissions, scripts) and the pages that `kompou preview` draws |
 | `localized-msi.*`, `culture.*`, `strings.*` | the texts and code page of a language, `--culture`, and `kompou strings` |
 | `media.*`, `import-directory.*` | external cabinets, the uncompressed layout, and the files that `importDirectory` leaves out |

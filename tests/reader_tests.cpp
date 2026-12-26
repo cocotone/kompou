@@ -15,6 +15,7 @@
 #include "dmg/Read.h"
 #include "dmg/Udif.h"
 #include "ir/Localization.h"
+#include "pkg/Compare.h"
 #include "pkg/Cpio.h"
 #include "pkg/CpioReader.h"
 #include "pkg/Import.h"
@@ -989,6 +990,120 @@ void testImport() {
     CHECK_IMPORT_REFUSED("KOMPOU8010", "", file("zeros.dmg"));
 }
 
+// ------------------------------------------------------------------ kompou diff
+
+/// The differences of two packages, or the codes of the errors.
+std::string diff(const std::string& a, const std::string& b) {
+    pkg::PackageDiff r;
+    Diagnostics d;
+    if (pkg::diffPackages(a, b, r, d)) {
+        CHECK((r.changes == 0) == (r.text == "no differences\n"));
+        return r.text;
+    }
+    std::string codes;
+    for (auto& i : d.items) codes += i.code + " " + i.where + "\n";
+    return codes;
+}
+
+#define CHECK_DIFF(expected, ...)                                                                                              \
+    do {                                                                                                                       \
+        const std::string got = diff(__VA_ARGS__);                                                                             \
+        ++g_checks;                                                                                                            \
+        if (got != (expected)) {                                                                                               \
+            ++g_failures;                                                                                                      \
+            std::fprintf(stderr, "%s(%d): got\n%s", __FILE__, __LINE__, got.c_str());                                          \
+        }                                                                                                                      \
+    } while (0)
+
+void testDiff() {
+    auto scripts = [](const std::vector<Item>& items) {
+        std::string s;
+        pkg::CpioWriter cpio([&](const char* p, size_t n) { s.append(p, n); });
+        for (auto& i : items) cpio.file(i.path, i.mode, 0, 0, 0, i.data);
+        cpio.finish();
+        return archived("Main.pkg/Scripts", gzipCompress(s));
+    };
+    const std::vector<Item> items{{"./a", "one"}, {"./b", "one"}, {"./c", "one"}, {"./l", "a", kLink}, {"./x", ""}};
+    const auto a = unitPackage("a.pkg", items, simpleDistribution(),
+                               {archived("Resources/t.txt", "1\n2\n3\n4\n"), archived("Resources/p.png", std::string("\0a", 2)), archived("Resources/gone", ""),
+                                archived("note", "x"), scripts({{"./postinstall", "#!/bin/sh\ntrue\n", 0100755}})});
+    CHECK_DIFF("no differences\n", a, a);
+    // Every kind of difference, in the order of the archive.
+    const auto b = unitPackage("b.pkg", {{"./a", "two"}, {"./b", "longer"}, {"./c", "one", 0100755}, {"./l", "b", kLink}, {"./x", "a", kLink}, {"./y", "."}},
+                               simpleDistribution("<options customize=\"never\"/>"),
+                               {archived("Resources/t.txt", "1\n3\nx\n4\n"), archived("Resources/p.png", std::string("\0b", 2)), archived("Resources/new", "12"),
+                                archived("note", "y"), scripts({{"./postinstall", "#!/bin/sh\nfalse\n", 0100755}, {"./preinstall", "", 0100755}})});
+    CHECK_DIFF(R"(Distribution
+  +   <options customize="never"/>
+Resources/gone
+  - removed, 0 bytes
+Resources/new
+  + added, 2 bytes
+Resources/p.png
+  ~ content
+Resources/t.txt
+  - 2
+  + x
+Main.pkg/Payload
+  ~ ./a  content
+  ~ ./b  size 3 bytes -> 6 bytes
+  ~ ./c  mode 0644 -> 0755
+  ~ ./l  target a -> b
+  ~ ./x  file 0644 0:0, 0 bytes -> link 0755 0:0 -> a
+  + ./y  file 0644 0:0, 1 byte
+Main.pkg/Scripts
+  ~ ./postinstall  size 15 bytes -> 16 bytes
+  + ./preinstall  file 0755 0:0, 0 bytes
+Main.pkg/Scripts ./postinstall
+  - true
+  + false
+other files
+  ~ note
+)", a, b);
+    // A path that is there twice hides nothing, in either place.
+    const auto once = unitPackage("once.pkg", {{"./a", "one"}});
+    CHECK_DIFF("Main.pkg/Payload\n  + ./a (number 2 with this path)  file 0644 0:0, 3 bytes\n", once, unitPackage("twice.pkg", {{"./a", "one"}, {"./a", "two"}}));
+    CHECK_DIFF("Main.pkg/Payload\n  ~ ./a  content\n  + ./a (number 2 with this path)  file 0644 0:0, 3 bytes\n", once,
+               unitPackage("twice.pkg", {{"./a", "two"}, {"./a", "one"}}));
+    // A path is as the archive has it, and what a terminal would act on is not printed.
+    CHECK_DIFF("Main.pkg/Payload\n  - ./a  file 0644 0:0, 3 bytes\n  + a  file 0644 0:0, 3 bytes\n", once, unitPackage("dot.pkg", {{"a", "one"}}));
+    CHECK_DIFF("Main.pkg/Payload\n  + ./\\u001b[2J\\u000a  link 0755 0:0 -> \\u0007\n", once, unitPackage("esc.pkg", {{"./a", "one"}, {"./\x1b[2J\n", "\x07", kLink}}));
+    CHECK_DIFF("Resources/t\n  - a\n  + a\\u000d\n", unitPackage("lf.pkg", {}, simpleDistribution(), {archived("Resources/t", "a\n")}),
+               unitPackage("crlf.pkg", {}, simpleDistribution(), {archived("Resources/t", "a\r\n")}));
+    // XML that says the same, and what is no XML.
+    const std::string same = "Distribution\n  ~ the same elements, written in another way (white space, comments, the order of attributes)\n";
+    CHECK_DIFF(same, once, unitPackage("comment.pkg", {{"./a", "one"}}, simpleDistribution("<!-- c -->")));
+    CHECK_DIFF("Distribution\n  - a\n  + b\n", unitPackage("a1.pkg", {}, "a"), unitPackage("b1.pkg", {}, "b"));
+    // Another component package; the kind of the archive.
+    CHECK_DIFF("Distribution\n  -   <pkg-ref id=\"com.example.unit.main\">#Main.pkg</pkg-ref>\n  +   <pkg-ref id=\"com.example.unit.main\">#Other.pkg</pkg-ref>\n"
+               "Main.pkg\n  - removed, 1 item in its Payload\nOther.pkg\n  + added, 1 item in its Payload\n",
+               once, unitPackage("other.pkg", {{"./a", "one"}}, simpleDistribution({}, {}, "Other.pkg"), {}, "Other.pkg"));
+    pkg::writeXar({archived("PackageInfo", kompouInfo())}, file("component.pkg"), 0);
+    CHECK_DIFF("archive\n  ~ product archive -> component package\nthe component package\n  + added, 0 items in its Payload\n"
+               "Main.pkg\n  - removed, 1 item in its Payload\n", once, file("component.pkg"));
+    CHECK_DIFF("Resources/t\n  + a\n", unitPackage("empty.pkg", {}, simpleDistribution(), {archived("Resources/t", "")}),
+               unitPackage("a2.pkg", {}, simpleDistribution(), {archived("Resources/t", "a")}));
+    // Texts of any length end soon: too many lines to compare, or too long to be compared as text.
+    std::string many, others;
+    for (int i = 0; i < 3000; ++i) many += "a" + std::to_string(i) + "\n", others += "b" + std::to_string(i) + "\n";
+    auto withText = [&](const std::string& name, const std::string& text) { return unitPackage(name, {}, simpleDistribution(), {archived("Resources/t", text)}); };
+    CHECK_DIFF("Resources/t\n  ~ 3001 lines -> 3001 lines, too many to compare one by one\n", withText("many.pkg", many), withText("others.pkg", others));
+    CHECK_DIFF("Resources/t\n  ~ size 2000000 bytes -> 1 byte\n", withText("long.pkg", std::string(2000000, 'a')), withText("short.pkg", "a"));
+    // Files that cannot be read, each named; a Payload that takes far more than the package.
+    CHECK_DIFF("KOMPOU6020 " + write("bad.pkg", "xar!") + "\nKOMPOU6020 " + file("none.pkg") + "\n", file("bad.pkg"), file("none.pkg"));
+    std::string payload;
+    pkg::CpioWriter cpio([&](const char* p, size_t n) { payload.append(p, n); });
+    cpio.file("./a", 0100644, 0, 0, 0, "");
+    cpio.finish();
+    CHECK(readCpio(payload + std::string(10000, '\0'), 4096).entries.size() == 1);
+    CHECK_REFUSED("data after the end", readCpio(payload + std::string(2000000, '\0'), 4096));
+    payload.replace(65, 11, "77777777777");  // the size of ./a: 8 GB
+    pkg::writeXar({archived("PackageInfo", kompouInfo()), archived("Payload", payload)}, file("large.pkg"), 0);
+    pkg::PackageDiff r;
+    Diagnostics d;
+    CHECK(!pkg::diffPackages(file("large.pkg"), once, r, d) && d.items.size() == 1 && d.items[0].message.find("more than 1 GB") != std::string::npos);
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -1000,7 +1115,7 @@ int main(int argc, char** argv) {
     const std::pair<const char*, void (*)()> tests[] = {
         {"inflater", testInflater}, {"xml", testXml},         {"cpio", testCpio}, {"xar", testXar},         {"package", testPackage},
         {"disk image", testDiskImage}, {"udif", testUdif}, {"ds_store", testDsStore}, {"damaged files", testDamaged},
-        {"languages", testLanguages}, {"import", testImport}};
+        {"languages", testLanguages}, {"import", testImport},   {"diff", testDiff}};
     for (auto& [name, run] : tests) {
         const int before = g_failures;
         try {

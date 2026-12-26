@@ -46,7 +46,7 @@ This page explains the [code ranges](#code-ranges), [ICE validation](#ice-valida
 | `KOMPOU4100`–`4199` | writing macOS packages (`--target pkg`, `--target dmg`; [macos.md](macos.md)) |
 | `KOMPOU4200`–`4299` | writing Linux packages (`--target deb`, `rpm`; [linux.md](linux.md)) |
 | `KOMPOU5000`–`5099` | ICE validation setup |
-| `KOMPOU6000`–`6099` | upgrade checks (`kompou diff`, `--baseline`) |
+| `KOMPOU6000`–`6099` | comparing packages, upgrade checks (`kompou diff`, `--baseline`) |
 | `KOMPOU7000`–`7099` | `kompou preview` |
 | `KOMPOU8000`–`8099` | `kompou import` of a `.msi`, `.pkg` or `.dmg` |
 | `KOMPOU9000`–`9099` | internal errors |
@@ -575,6 +575,8 @@ needs Windows Installer ([platforms.md](platforms.md)). It is not in the table b
 | `KOMPOU6010` | error | a component GUID now describes another key path |
 | `KOMPOU6011` | warning | a key path has a new component GUID |
 | `KOMPOU6012` | warning | a file version went down |
+| `KOMPOU6020` | error | `kompou diff`: a `.pkg` cannot be read, or the files are disk images, which are not compared |
+| `KOMPOU6021` | error | `kompou diff`: the two files are not packages of the same kind (a `.msi` and a `.pkg`) |
 
 ### `kompou preview` (`KOMPOU7000`–`7099`)
 
