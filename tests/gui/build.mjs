@@ -144,6 +144,20 @@ const last = (page) => page.builds.at(-1) && { target: page.builds.at(-1).target
   check("without the macOS targets, the list is not shown and a .msi is built", [without.$("#opt-target").hidden, last(without).target], [true, "msi"]);
 }
 
+{
+  const p = start();
+  await p.open(A);
+  await p.build();
+  await p.open(B);
+  await p.build(); // waits for the build of A
+  check("one build at a time", p.builds.map((b) => b.entry), [A]);
+  await p.finish({ ok: false, built: true, diagnostics: [{ severity: "error", code: "KOMPOU1", where: "", message: "of A", fix: "" }] });
+  check("the result of a definition that is no longer open is not shown", [p.previews, p.$("#build-actions").hidden, p.$("#build-log").textContent], [[], true, ""]);
+  check("the build asked for meanwhile follows, of the open definition", p.builds.map((b) => b.entry), [A, B]);
+  await p.finish();
+  check("its package goes to the Previewer", p.previews, [["C:\\b\\installer.msi", B]]);
+}
+
 for (const [platform, target] of [["macos", "pkg"], ["windows", "msi"]]) {
   const p = start();
   p.practiceForm.form = { platform, questions: [] };

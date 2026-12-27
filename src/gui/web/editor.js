@@ -547,12 +547,13 @@
     E.building = true;
     els.build.disabled = true;
     els.target.disabled = true;
-    const target = targets.get(E.entry);
+    const entry = E.entry;
+    const target = targets.get(entry);
     els.buildStatus.innerHTML = `<span class="running"><span class="spinner small" role="progressbar" aria-label="Building"></span>Building…</span>`;
     let result;
     try {
       result = await host.job("build", {
-        entry: E.entry,
+        entry,
         target,
         validate: els.validate.checked,
         esbuild: settings.get("esbuild", ""),
@@ -563,11 +564,14 @@
     E.building = false;
     els.build.disabled = false;
     els.target.disabled = false;
-    result.target = target;
-    E.lastBuild = result;
-    renderBuild(result);
-    // The Previewer reads .msi packages only.
-    if (result.built && target === "msi") App.views.previewer.open(result.output, { fromBuild: E.entry, background: App.mode !== "previewer" });
+    // Another definition opened during the build: the result is not about the one shown now.
+    if (E.entry === entry) {
+      result.target = target;
+      E.lastBuild = result;
+      renderBuild(result);
+      // The Previewer reads .msi packages only.
+      if (result.built && target === "msi") App.views.previewer.open(result.output, { fromBuild: entry, background: App.mode !== "previewer" });
+    }
     if (E.buildAgain) {
       E.buildAgain = false;
       build();
