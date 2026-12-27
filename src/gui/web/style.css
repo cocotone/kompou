@@ -370,10 +370,12 @@ label:has(> input[type=checkbox]) { display: inline-flex; align-items: center; g
    own pane. In groups: to learn from, to open, the panes, the app. */
 .topbar-actions { display: flex; align-items: center; gap: 8px; margin-left: auto; }
 .topbar .divider { width: 1px; height: 20px; margin: 0 4px; background: var(--stroke-divider); }
-/* In a narrow window, Examples and Practices are icons only (their title says what they are): every button fits. */
-@media (max-width: 1200px) {
+/* In a narrow window, Examples, Practices and New installer… are icons only (their title says what they are): every button fits. */
+@media (max-width: 1320px) {
+  .topbar { gap: 12px; padding: 0 12px; }
+  .topbar .divider { margin: 0; }
   .topbar-actions { flex: none; gap: 4px; }
-  #examples-button, #practices-button { font-size: 0; gap: 0; }
+  #examples-button, #practices-button, #new-installer { font-size: 0; gap: 0; }
 }
 
 main { flex: 1; min-height: 0; position: relative; }
@@ -542,7 +544,7 @@ main { flex: 1; min-height: 0; position: relative; }
 .practice-form .form-control { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .practice-form .form-control .hint { color: var(--muted); }
 .practice-form .form-choices { display: flex; flex-wrap: wrap; gap: 8px 16px; padding-top: 6px; }
-.practice-form .form-folder { flex-direction: row; }
+.practice-form .form-folder { display: flex; gap: 6px; }
 .practice-form .form-folder input { flex: 1; min-width: 0; }
 #pq-errors { margin: 0 0 12px; }
 .badge { display: inline-block; padding: 0 6px; border-radius: 4px; background: var(--subtle-hover); color: var(--text); }

@@ -27,9 +27,11 @@
   <text class="n" x="140" y="91">Editor</text>
   <rect x="148" y="104" width="16" height="3" rx="1.5" fill="#2f6fb3"/>
   <text class="s" x="202" y="91">Previewer</text>
-  <text class="s" x="462" y="90">Examples</text>
-  <text class="s" x="526" y="90">Practices</text>
-  <line x1="586" y1="76" x2="586" y2="96" stroke="#d0d5da"/>
+  <text class="s" x="360" y="90">Examples</text>
+  <text class="s" x="424" y="90">Practices</text>
+  <line x1="484" y1="76" x2="484" y2="96" stroke="#d0d5da"/>
+  <rect x="494" y="74" width="96" height="24" rx="4" fill="#ffffff" stroke="#d0d5da"/>
+  <text class="s" x="542.0" y="90" text-anchor="middle">New installer…</text>
   <rect x="596" y="74" width="108" height="24" rx="4" fill="#ffffff" stroke="#d0d5da"/>
   <text class="s" x="650.0" y="90" text-anchor="middle">Open definition…</text>
   <rect x="710" y="74" width="82" height="24" rx="4" fill="#ffffff" stroke="#d0d5da"/>

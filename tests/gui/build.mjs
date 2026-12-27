@@ -62,7 +62,7 @@ const element = (find = () => element()) => ({
 function start({ storage = new Map(), macosTargets = true, os = "Windows", innerWidth = 1360 } = {}) {
   const elements = new Map();
   const $ = (selector) => elements.get(selector) ?? elements.set(selector, element($)).get(selector);
-  const page = { $, sources: ["installer.ts"], disk: { "": ["installer.ts"] }, esbuild: "C:\\tools\\esbuild.exe", questions: [], agree: true, read: null, builds: [], previews: [], revealed: [], asked: [], picked: null, themes: [], system: { matches: false, addEventListener: (_, f) => (page.system.changed = f) }, data: new Map(), storage };
+  const page = { $, sources: ["installer.ts"], disk: { "": ["installer.ts"] }, esbuild: "C:\\tools\\esbuild.exe", questions: [], agree: true, created: [], made: null, read: null, builds: [], previews: [], revealed: [], asked: [], picked: null, themes: [], system: { matches: false, addEventListener: (_, f) => (page.system.changed = f) }, data: new Map(), storage };
   $("#editor-layout").hidden = $("#previewer-layout").hidden = true; // as in index.html
   const context = vm.createContext({
     console, CM, innerWidth,
@@ -97,20 +97,25 @@ function start({ storage = new Map(), macosTargets = true, os = "Windows", inner
     kompou_setUnsaved: async (unsaved) => (page.unsaved = unsaved),
     kompou_setTheme: async (...args) => page.themes.push(args),
     kompou_probe: async () => ({ exists: true }),
-    kompou_createFromPractice: async (_, answers, folder) => ({ path: `${folder}\\installer.ts` }),
+    kompou_createFromPractice: async (_, answers, location, lang, name) => ({ path: `${location}\\${name}\\installer.ts` }),
+    // The example project: page.made is the answer when it is not made.
+    kompou_createProject: async (target, location, name) => {
+      page.created.push([target, location, name]);
+      return page.made ?? { path: `${location}\\${name}\\installer.ts`, target: target || "pkg" };
+    },
   });
   vm.runInContext("globalThis.window = globalThis;", context);
   vm.runInContext(web("app.js"), context, { filename: "app.js" });
   vm.runInContext("const completion = { enabled: () => false, source: () => null, prepare() {} };", context);
   vm.runInContext(web("editor.js"), context, { filename: "editor.js" });
-  const { App, practiceForm, panes, recent, ownPath, theme, codeText, esbuild } = vm.runInContext("({ App, practiceForm, panes, recent, ownPath, theme, codeText, esbuild })", context);
+  const { App, practiceForm, newInstaller, panes, recent, ownPath, theme, codeText, esbuild } = vm.runInContext("({ App, practiceForm, newInstaller, panes, recent, ownPath, theme, codeText, esbuild })", context);
   App.info = { macosTargets, os, cwd: "C:\\" };
   App.mode = "editor";
   App.views.previewer = { open: (path, opts) => page.previews.push([path, opts.fromBuild]) };
   App.views.editor.init();
   panes.init();
   Object.assign(page, {
-    App, practiceForm, recent, ownPath, theme, codeText, compiler: esbuild,
+    App, practiceForm, newInstaller, recent, ownPath, theme, codeText, compiler: esbuild,
     look: () => [context.document.documentElement.dataset.theme, page.themes.at(-1)],
     resize: (width) => ((context.innerWidth = width), panes.update()),
     /// The width of a pane of the Editor, null when it is hidden.
@@ -514,10 +519,57 @@ for (const [platform, target] of [["macos", "pkg"], ["windows", "msi"]]) {
   p.practiceForm.form = { platform, questions: [] };
   p.practiceForm.practice = { path: "practice.json" };
   p.practiceForm.bind();
-  p.$("#pq-folder").value = "C:\\new";
+  p.$("#pq-project").value = "new";
+  p.$("#pq-location").value = "C:\\work";
   await p.$('button[data-command="create"]').onclick();
   await settle();
   check(`a definition from a practice for ${platform} is built into a .${target}`, p.$("#opt-target").value, target);
+}
+
+// New installer…: the example project, for every package or for one.
+{
+  const options = (p) => [...p.newInstaller.html().matchAll(/<option value="(\w*)"/g)].map((m) => m[1]);
+  check("a new installer is for every package, or for one", options(start()), ["", "msi", "pkg", "dmg"]);
+  check("without the macOS targets it is for a .msi", options(start({ macosTargets: false })), ["msi"]);
+
+  const p = start();
+  const create = async (target, location, name) => {
+    p.newInstaller.show();
+    p.$("#new-package").value = target;
+    p.$("#pq-location").value = location;
+    p.$("#pq-project").value = name;
+    await p.$('button[data-command="create"]').onclick();
+    await settle();
+  };
+  const errors = () => [...p.$("#pq-errors").innerHTML.matchAll(/<span>([^<]*)<\/span><\/li>/g)].map((m) => m[1]);
+  await create("", "C:\\work", "  ");
+  check("without a project name nothing is made", [p.created, errors(), p.$("#modal").hidden], [[], ["Enter the project name."], false]);
+  await create("", " ", "");
+  check("nor without a location", [p.created, errors()], [[], ["Enter the project name.", "Choose the location."]]);
+  p.made = { errors: ["C:\\work\\old is there already"] };
+  await create("", "C:\\work", "old");
+  check("what the host refuses is shown in the form", [errors(), p.$("#modal").hidden, p.App.views.editor.title()], [["C:\\work\\old is there already"], false, ""]);
+  p.made = null;
+  await create("", "C:\\work", " all ");
+  check("the new installer opens, with the host's package chosen", [p.created.at(-1), p.$("#modal").hidden, p.$("#opt-target").value], [["", "C:\\work", "all"], true, "pkg"]);
+  await p.build();
+  check("and is built into it", [p.builds.at(-1).entry, last(p).target], ["C:\\work\\all\\installer.ts", "pkg"]);
+  await p.finish();
+  await create("dmg", "C:\\work", "one");
+  check("one for a .dmg is built into a .dmg", [p.created.at(-1), p.$("#opt-target").value], [["dmg", "C:\\work", "one"], "dmg"]);
+  check("the next form has the location of the last project", /id="pq-location"[^>]*value="C:\\work"/.test(p.newInstaller.html()), true);
+
+  p.newInstaller.show();
+  p.$("#pq-project").value = "";
+  p.$("#pq-location").value = "C:\\work\\";
+  p.$("#pq-location").oninput();
+  check("without a name the form says that the project gets a folder", /folder of its own/.test(p.$("#pq-path").textContent), true);
+  p.$("#pq-project").value = "app";
+  p.$("#pq-project").oninput();
+  check("with one it shows the folder", p.$("#pq-path").textContent, "Makes the folder C:\\work\\app");
+  p.picked = "D:\\";
+  await p.$('button[data-command="choose"]').onclick();
+  check("Choose… changes the location only", [p.asked.at(-1), p.$("#pq-project").value, p.$("#pq-path").textContent], [["folder", "C:\\work\\"], "app", "Makes the folder D:\\app"]);
 }
 
 console.log(failures ? `${failures} failed` : "all passed");

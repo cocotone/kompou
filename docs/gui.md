@@ -2,7 +2,7 @@
 
 `kompou-gui.exe` is the desktop app for Kompou. It has two modes:
 
-- **Editor**: open a package definition (`installer.ts`, `.js` or `.json`), edit it, build it into a `.msi`,
+- **Editor**: make a package definition or open one (`installer.ts`, `.js` or `.json`), edit it, build it into a `.msi`,
   or a `.pkg` or `.dmg` for macOS, and read the diagnostics. A `.msi` you build opens in the Previewer.
 - **Previewer**: open any `.msi`, either one you just built or one from somewhere else, and see what
   it would do to this PC, without installing it. It does not open `.pkg` and `.dmg` files.
@@ -17,7 +17,7 @@ You can also drop a file or a folder on the window.
 
 ![kompou-gui: the Editor with its Project, Code, Build and Diagnostics panes](images/gui.svg)
 
-- [The window](#the-window): shortcuts, panes, settings, what opens, examples, practices, help
+- [The window](#the-window): shortcuts, panes, settings, what opens, new installer, examples, practices, help
 - [Editor](#editor): the panes, completion, [where the package goes](#where-the-package-goes),
   [macOS packages](#macos-packages), [finding esbuild](#finding-esbuild)
 - [Previewer](#previewer): the sections of the report, and [what it cannot know](#what-the-previewer-cannot-know)
@@ -83,6 +83,21 @@ the folder no longer exists, the dialog starts in the nearest folder above it. O
 GTK's own dialog on Linux), the folders of the recent files are also listed in the dialog's navigation
 pane. The esbuild dialog starts in the folder of the esbuild in use.
 
+**New installer.** **New installer…** in the top bar, and on the Editor's start page, starts a project. It asks for:
+
+- **Project name** and **Location**: the app makes a folder with the project's name in the location, and writes only into
+  that folder. The form shows its path. A folder of that name with files in it is not used: the form says so. The name is one that
+  Windows, macOS and Linux all take. The location stays for the next project.
+- **Package**: one definition for Windows and macOS (`.msi`, `.pkg` and `.dmg`), or one for a single package, as
+  `kompou init` and its `--target` ([cli.md](cli.md#init)). A kompou-gui
+  [without the macOS targets](macos.md#a-kompou-without-the-macos-targets) offers only `.msi`.
+
+The app writes `installer.ts` with a new `upgradeCode`, `msi.d.ts`, `tsconfig.json` and the `README.txt` that the
+definition installs, and opens the definition. It does not write `package.json`, which only projects that use
+Node.js need. A definition for every package opens with `.msi` chosen as the package to build on Windows and Linux, and `.pkg` on macOS.
+
+For a kind of product that a practice describes, start from the practice instead (below).
+
 **Examples.** The **Examples** menu in the top bar, and the Editor's start page, list the examples
 that come with Kompou (`examples/` in the release), each with the first paragraph of its comment. Opening
 one copies its folder to `Documents\Kompou Examples\<name>`, with the `msi.d.ts` of this version
@@ -105,11 +120,10 @@ practice file or a folder of them with **Add a practice…** or **Add a folder�
 `kompou practices add`), or put them in `Documents\Kompou Practices` (**Open my folder**). The dialog
 also lists the practices that are not used and the files it could not read, with the reason.
 
-**New installer…** on a practice asks its questions and the project folder: the names, the formats, the scope, and a
+**New installer…** on a practice, in this dialog, asks its questions, and the project name and location as above: the names, the formats, the scope, and a
 folder only an SDK documents when that format is chosen. A format of another platform, such as Audio Unit in a
 practice for Windows, is not offered, and the form says why. The app then writes `installer.ts`, `msi.d.ts` and
-`tsconfig.json` there, as `kompou init --practice` does (without its `package.json`), and opens the definition. It
-does not write over an `installer.ts` that is there already. A definition from a practice for macOS (`audio-plugin-macos`)
+`tsconfig.json` into the project's folder, as `kompou init --practice` does (without its `package.json`), and opens the definition. A definition from a practice for macOS (`audio-plugin-macos`)
 opens with `.pkg` chosen as the package to build.
 
 ![kompou-gui: Practices › New installer…, the form, and the new installer.ts in the Editor](images/gui-new-installer.svg)

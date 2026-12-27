@@ -23,6 +23,7 @@
     <button class="subtle" id="examples-button" hidden aria-haspopup="menu" title="Open a copy of an example that comes with Kompou"><span class="icon" aria-hidden="true">&#xE8F1;</span>Examples</button>
     <button class="subtle" id="practices-button" title="How kinds of products are installed: Kompou's practices and yours"><span class="icon" aria-hidden="true">&#xE73E;</span>Practices</button>
     <span class="divider" role="separator"></span>
+    <button id="new-installer" title="Make a new installer.ts"><span class="icon" aria-hidden="true">&#xE710;</span>New installer…</button>
     <button id="open-definition" title="Open installer.ts (Ctrl+O)"><span class="icon" aria-hidden="true">&#xE8E5;</span>Open definition…</button>
     <button id="open-msi" title="Open a .msi in the Previewer (Ctrl+Shift+O)"><span class="icon" aria-hidden="true">&#xE7B8;</span>Open .msi…</button>
     <span class="divider" role="separator"></span>
@@ -39,9 +40,9 @@
   <section id="editor" class="mode-view" hidden>
     <div class="welcome layer" id="editor-welcome">
       <h1>Editor</h1>
-      <p>Open a package definition (<code>installer.ts</code>, <code>.js</code> or <code>.json</code>) to edit and build it.
+      <p>Make a new package definition, or open one (<code>installer.ts</code>, <code>.js</code> or <code>.json</code>), to edit and build it.
          An <code>.msi</code> you build opens in the Previewer automatically.</p>
-      <p><button class="primary" data-action="open-definition">Open definition…</button></p>
+      <p><button class="primary" data-action="new-installer">New installer…</button> <button data-action="open-definition">Open definition…</button></p>
       <p class="hint">You can also drop a file on this window, or start <code>kompou-gui.exe path\to\installer.ts</code>.</p>
       <div id="recent-definitions"></div>
       <div id="welcome-examples"></div>

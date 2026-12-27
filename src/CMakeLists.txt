@@ -33,6 +33,7 @@ add_library(kompou_lib STATIC
     pkg/Folders.cpp
     practice/Generate.cpp
     practice/Practices.cpp
+    project/NewProject.cpp
     sign/Config.cpp
     sign/Detect.cpp
     sign/DetectApple.cpp

@@ -1,14 +1,14 @@
 // `kompou init [dir]`: scaffolds installer.ts, msi.d.ts, tsconfig.json, README.txt and package.json. The installer.ts
 // builds as every target (.msi, .pkg, .dmg); with --target msi|pkg|dmg it is for that one alone.
 // `kompou init [dir] --practice <id|file> --set <parameter>=<value>...`: the installer.ts made from a practice
-// (practice/Generate.h) instead of the example one.
+// (practice/Generate.h) instead of the example one (project/NewProject.h).
 #include "cli/Commands.h"
 
 #include "core/Text.h"
-#include "core/Uuid.h"
 #include "frontend/Frontend.h"
 #include "pipeline/BuildPipeline.h"
 #include "practice/Generate.h"
+#include "project/NewProject.h"
 
 #include <filesystem>
 #include <fstream>
@@ -25,69 +25,6 @@ namespace {
 
 using pipeline::Target;
 
-// What differs between the targets is filled in by exampleInstaller().
-const char* kInstallerTemplate = R"(import { @IMPORTS@ } from "kompou";
-
-@HOW_TO_BUILD@export default defineProduct({
-  product: {
-    name: "My App",
-    manufacturer: "My Company",
-    version: "1.0.0",
-    upgradeCode: "@UPGRADE_CODE@", // @UPGRADE_CODE_NOTE@
-  },
-  directories: {
-    INSTALLFOLDER: { parent: @PARENT@, name: "My App" },
-  },
-  features: {
-    Main: { title: "My App" },
-  },
-  components: {
-    Readme: { directory: "INSTALLFOLDER", feature: "Main", file: "README.txt" },
-  },
-@MACOS@});
-)";
-
-const char* kBuildAll = R"(// Windows:  kompou build --validate      installer.msi, checked with the ICE rules (--validate works on Windows only)
-// macOS:    kompou build --target pkg    installer.pkg and its uninstaller; --target dmg: a disk image with both
-const mac = target() !== "msi";
-
-)";
-
-const char* kBuildMsi = R"(// Build:    kompou build installer.ts --dump-tables --validate    (--validate works on Windows only)
-// Install:  msiexec /i installer.msi /l*v install.log
-)";
-
-const char* kBuildPkg = R"(// Build:    kompou build installer.ts --target pkg
-// Install:  sudo installer -pkg installer.pkg -target /
-)";
-
-const char* kBuildDmg = R"(// Build:    kompou build installer.ts --target dmg
-// Install:  open installer.dmg, then the package in it
-)";
-
-const char* kMacosSection = R"(  macos: {
-    // Your own reverse-DNS name. Never change it after a release: macOS keeps the receipts under it.
-    pkg: { identifier: "com.example.my-app" },
-  },
-)";
-
-/// The example definition for one target, or for all of them (no target).
-std::string exampleInstaller(std::optional<Target> target) {
-    const bool msi = !target || *target == Target::Msi, mac = !target || *target != Target::Msi;
-    std::string s = replaceAll(kInstallerTemplate, "@IMPORTS@", target ? "defineProduct" : "defineProduct, target");
-    s = replaceAll(s, "@HOW_TO_BUILD@", !target                  ? kBuildAll
-                                        : *target == Target::Msi ? kBuildMsi
-                                        : *target == Target::Pkg ? kBuildPkg
-                                                                 : kBuildDmg);
-    s = replaceAll(s, "@UPGRADE_CODE@", formatGuid(uuidV4()));
-    s = replaceAll(s, "@UPGRADE_CODE_NOTE@", msi ? "keep this GUID forever: it ties versions together"
-                                                 : "a .msi of the product uses it; a .pkg does not");
-    s = replaceAll(s, "@PARENT@", !target ? "mac ? \"MacApplicationSupportFolder\" : \"ProgramFiles64Folder\""
-                                  : msi   ? "\"ProgramFiles64Folder\""
-                                          : "\"MacApplicationSupportFolder\"");
-    return replaceAll(s, "@MACOS@", mac ? kMacosSection : "");
-}
-
 /// The command that builds a definition for `target` on this machine.
 std::string buildCommand(Target target) {
     if (target == Target::Msi) {
@@ -102,14 +39,6 @@ std::string buildCommand(Target target) {
     if (!pipeline::kMacosTargets)
         command += ", with a kompou that has the macOS targets (KOMPOU_MACOS_TARGETS, docs/macos.md)";
     return command;
-}
-
-/// The target to build first on this machine from a definition for all of them.
-constexpr Target hostTarget() {
-#if defined(__APPLE__)
-    if (pipeline::kMacosTargets) return Target::Pkg;
-#endif
-    return Target::Msi;
 }
 
 // esbuild compiles installer.ts (kompou build), TypeScript only type-checks it (npm run typecheck).
@@ -164,7 +93,7 @@ int scaffold(const fs::path& dir, const std::string& installerTs, bool exampleRe
     writeIfMissing(dir / "installer.ts", installerTs, force);
     writeIfMissing(dir / "msi.d.ts", dts, true);  // always refresh the types
     writeIfMissing(dir / "tsconfig.json", practice::kProjectTsconfig, force);
-    if (exampleReadme) writeIfMissing(dir / "README.txt", "Installed by Kompou.\r\n", force);
+    if (exampleReadme) writeIfMissing(dir / "README.txt", project::kExampleReadme, force);
     std::string pkg = replaceAll(kPackageJson, "@NAME@", packageName(dir));
     pkg = replaceAll(pkg, "@ESBUILD@", KOMPOU_ESBUILD_VERSION);
     pkg = replaceAll(pkg, "@TYPESCRIPT@", KOMPOU_TYPESCRIPT_VERSION);
@@ -274,14 +203,14 @@ int cmdInit(const ParsedArgs& a) {
         writeIfMissing(dir / "msi.d.ts", dts, true);
         return 0;
     }
-    if (target) return scaffold(dir, exampleInstaller(target), true, force, buildCommand(*target));
+    if (target) return scaffold(dir, project::exampleInstaller(target), true, force, buildCommand(*target));
     // An installer.ts that is there already is kept, and may be for Windows alone: nothing about the macOS targets then.
     if (!force && fs::exists(dir / "installer.ts", ec)) return scaffold(dir, "", true, force, buildCommand(Target::Msi));
     std::string also;
     if (pipeline::kMacosTargets)
-        also = hostTarget() == Target::Msi ? "kompou build --target pkg (the macOS package, from the same installer.ts)"
-                                           : "kompou build (the Windows Installer package, from the same installer.ts)";
-    return scaffold(dir, exampleInstaller(target), true, force, buildCommand(hostTarget()), also);
+        also = project::hostTarget() == Target::Msi ? "kompou build --target pkg (the macOS package, from the same installer.ts)"
+                                                    : "kompou build (the Windows Installer package, from the same installer.ts)";
+    return scaffold(dir, project::exampleInstaller(target), true, force, buildCommand(project::hostTarget()), also);
 }
 
 } // namespace kompou::cli

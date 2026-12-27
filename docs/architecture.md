@@ -69,6 +69,7 @@ ir::Package ──▶ pkg::check (macOS folders, features → packages) ──�
 | `src/dmg` | the disk image: the HFS+ volume (TN1150), the `.DS_Store` of its Finder window, UDIF (UDZO) |
 | `src/sign` | code signing: `signing.json`, what to sign, the staging folder, the signing tools ([signing.md](signing.md)) |
 | `src/practice` | the practices, and the definitions that `kompou init --practice` writes from them |
+| `src/project` | the example definition that `kompou init` and the **New installer…** of `kompou-gui` write |
 | `src/core` | UTF-8/UTF-16 text, the JSON tree of a definition, UUID v5/v4 (BCrypt SHA-1), compression (miniz), diagnostics, process spawning |
 | `cahost` | the custom action host DLL (0BSD) |
 | `porting` | the macOS and Linux builds ([porting/README.md](../porting/README.md), in Japanese) |

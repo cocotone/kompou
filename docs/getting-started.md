@@ -42,6 +42,8 @@ check it without any install.
 
 - **Targets.** This `installer.ts` builds as a `.msi` and as a macOS package (`--target pkg`,
   `--target dmg`). `kompou init my-installer --target msi` writes one for Windows alone, as in this guide.
+- **In kompou-gui**, **New installer…** makes the same project without the command line, except `package.json`
+  ([gui.md](gui.md#the-window)).
 - **The next step it prints** depends on the system: ICE validation (`--validate`) needs Windows, so macOS and
   Linux get another command ([platforms.md](platforms.md)).
 - **Node.js is optional.** Kompou compiles `installer.ts` with the esbuild next to it. With Node.js,

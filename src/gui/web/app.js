@@ -122,6 +122,7 @@ function showModal(title, html, closed = null) {
   modalClosed = closed;
   $("#modal-title").textContent = title;
   $("#modal-body").innerHTML = html;
+  $("#modal-body").onchange = null; // of the form that was there before
   $("#modal").hidden = false;
 }
 function closeModal() {
@@ -898,6 +899,109 @@ const practices = {
   },
 };
 
+// ---------------------------------------------------------- new installer
+// What the two forms of a new project share: its name and location, what is wrong with the answers, and what follows once the
+// host has written it. The project gets a folder of its own, with its name, in the location. The paths are the host's.
+const newProject = {
+  nameHtml: () =>
+    `<div class="form-row"><label class="form-label" for="pq-project">Project name</label>` +
+    `<div class="form-control"><input type="text" id="pq-project" placeholder="e.g. my-installer" spellcheck="false" required></div></div>`,
+  locationHtml: () =>
+    `<div class="form-row"><label class="form-label" for="pq-location">Location</label><div class="form-control">` +
+    `<div class="form-folder"><input type="text" id="pq-location" placeholder="Choose a folder" spellcheck="false" required value="${esc(settings.get("folder.projects", ""))}">` +
+    `<button data-command="choose">Choose…</button></div><span class="hint" id="pq-path"></span></div></div>`,
+  errorsHtml: `<ul class="practice-problems" id="pq-errors" hidden></ul>`,
+
+  showErrors(errors) {
+    const list = $("#pq-errors");
+    list.innerHTML = errors.map(e => `<li><span class="icon" aria-hidden="true">&#xE7BA;</span><span>${esc(e)}</span></li>`).join("");
+    list.hidden = !errors.length;
+    if (errors.length) list.scrollIntoView({ block: "nearest" });
+  },
+
+  /// The folder that Create makes, as far as the form says it.
+  path() {
+    const name = $("#pq-project").value.trim(), location = $("#pq-location").value.trim();
+    return name && location ? location.replace(/[\\/]+$/, "") + (App.info.os === "Windows" ? "\\" : "/") + name : "";
+  },
+  showPath() {
+    const path = this.path();
+    $("#pq-path").textContent = path ? `Makes the folder ${path}` : "The project gets a folder of its own here, with its name.";
+  },
+
+  /// Connects the fields, Choose… and Create. `create(location, name)` asks the host for the project, which answers { path } or { errors };
+  /// `created(answer)` gives the package to build first and what to tell the user: { target, message }.
+  bind(create, created) {
+    const body = $("#modal-body");
+    const name = $("#pq-project"), location = $("#pq-location");
+    name.oninput = location.oninput = () => this.showPath();
+    this.showPath();
+    $('button[data-command="choose"]', body).onclick = async () => {
+      const r = await host.job("pickFile", "folder", location.value.trim(), []);
+      if (!r.path) return;
+      location.value = r.path;
+      this.showPath();
+    };
+    $('button[data-command="create"]', body).onclick = async () => {
+      const missing = [];
+      if (!name.value.trim()) missing.push("Enter the project name.");
+      if (!location.value.trim()) missing.push("Choose the location.");
+      if (missing.length) {
+        (name.value.trim() ? location : name).focus();
+        return this.showErrors(missing);
+      }
+      const place = location.value.trim();
+      const r = await create(place, name.value.trim());
+      if (r.errors) return this.showErrors(r.errors);
+      const { target, message } = created(r);
+      settings.set("folder.projects", place);
+      closeModal();
+      targets.set(r.path, target);
+      await App.openPath(r.path);
+      toast(message, 8000);
+    };
+  },
+};
+
+// New installer… of the top bar and of the Editor's start page: the example definition of `kompou init` (project/NewProject.h)
+// for every package that this kompou-gui builds, or for one of them (kompou_createProject).
+const newInstaller = {
+  packages: { msi: ".msi (Windows)", pkg: ".pkg (macOS)", dmg: ".dmg (macOS)" },
+
+  html() {
+    const one = Object.entries(this.packages).filter(([id]) => id === "msi" || App.info.macosTargets);
+    const all = one.length > 1 ? [["", "Windows and macOS (.msi, .pkg, .dmg)"]] : [];
+    return (
+      `<p class="question">Kompou writes an <code>installer.ts</code> that installs one file, <code>README.txt</code>, for you to ` +
+      `change into the installer of your product.</p>` +
+      `<div class="practice-form">${newProject.nameHtml()}${newProject.locationHtml()}<div class="form-row"><label class="form-label" for="new-package">Package</label><div class="form-control">` +
+      `<select id="new-package">${[...all, ...one].map(([id, text]) => `<option value="${id}">${text}</option>`).join("")}</select>` +
+      (all.length ? `<span class="hint">One installer.ts can build them all; you choose which one next to Build.</span>` : "") +
+      `</div></div></div>` +
+      `<p class="hint">For a kind of product with folders of its own, such as an audio plug-in, <button class="link" data-command="practices">start from a practice</button> instead.</p>` +
+      newProject.errorsHtml +
+      `<div class="dialog-commands"><button data-command="cancel">Cancel</button><button class="primary" data-command="create">Create</button></div>`
+    );
+  },
+
+  show() {
+    menus.close();
+    showModal("New installer", this.html());
+    const body = $("#modal-body");
+    $('button[data-command="practices"]', body).onclick = () => practices.show();
+    $('button[data-command="cancel"]', body).onclick = closeModal;
+    let chosen;
+    newProject.bind(
+      (location, name) => host.call("createProject", (chosen = $("#new-package").value), location, name),
+      r => ({
+        target: r.target,
+        message: `Put your own names in place of My App and My Company${chosen === "msi" ? "" : ", and your own identifier in place of com.example.my-app"}, then your files in place of README.txt.`,
+      }),
+    );
+    $("#pq-project").focus();
+  },
+};
+
 // ------------------------------------------------------- new installer from a practice
 // The practice's questions as a form (kompou_practiceForm), and a new project made from the answers
 // (kompou_createFromPractice: installer.ts, msi.d.ts, tsconfig.json), which then opens in the Editor. A question for one
@@ -962,13 +1066,11 @@ const practiceForm = {
       h += `</div></div>`;
     }
     h +=
-      `<div class="form-row"><label class="form-label" for="pq-folder">Project folder<span class="practice-sub">installer.ts and its files go here</span></label>` +
-      `<div class="form-control form-folder"><input type="text" id="pq-folder" placeholder="Choose a folder" spellcheck="false" value="${esc(settings.get("folder.newProject", ""))}">` +
-      `<button data-command="choose">Choose…</button></div></div>` +
+      newProject.nameHtml() + newProject.locationHtml() +
       `<div class="form-row"><label class="form-label" for="pq-lang">Comments in</label><div class="form-control">` +
       `<select id="pq-lang"><option value="en"${lang === "en" ? " selected" : ""}>English</option><option value="ja"${lang === "ja" ? " selected" : ""}>日本語</option></select>` +
       `</div></div></div>` +
-      `<ul class="practice-problems" id="pq-errors" hidden></ul>` +
+      newProject.errorsHtml +
       `<div class="dialog-commands"><button data-command="back">Back</button><button class="primary" data-command="create">Create</button></div>`;
     return h;
   },
@@ -1003,39 +1105,24 @@ const practiceForm = {
     return out;
   },
 
-  showErrors(errors) {
-    const list = $("#pq-errors");
-    list.innerHTML = errors.map(e => `<li><span class="icon" aria-hidden="true">&#xE7BA;</span><span>${esc(e)}</span></li>`).join("");
-    list.hidden = !errors.length;
-    if (errors.length) list.scrollIntoView({ block: "nearest" });
-  },
-
   bind() {
     const body = $("#modal-body");
     body.onchange = () => this.update();
     for (const b of $$("button[data-url]", body)) b.onclick = () => host.call("openExternal", b.dataset.url);
     $('button[data-command="back"]', body).onclick = () => practices.show();
-    $('button[data-command="choose"]', body).onclick = async () => {
-      const input = $("#pq-folder");
-      const r = await host.job("pickFile", "folder", input.value || settings.get("folder.newProject", "") || "", []);
-      if (r.path) input.value = r.path;
-    };
-    $('button[data-command="create"]', body).onclick = async () => {
-      const folder = $("#pq-folder").value.trim();
-      const lang = $("#pq-lang").value;
-      if (!folder) return this.showErrors(["Choose the project folder."]);
-      const r = await host.call("createFromPractice", this.practice.path, this.answers(), folder, lang);
-      if (r.errors) return this.showErrors(r.errors);
-      settings.set("folder.newProject", folder);
-      settings.set("practice.lang", lang);
-      closeModal();
-      const mac = this.form.platform === "macos";
-      targets.set(r.path, mac ? "pkg" : "msi");
-      await App.openPath(r.path);
-      toast(mac
-        ? "Put the files your build makes where the paths at the top of installer.ts say, then build. This definition is for macOS: it builds a .pkg, or a .dmg if you choose that next to Build."
-        : "Put the files your build makes where the paths at the top of installer.ts say, then build.", 8000);
-    };
+    const mac = this.form.platform === "macos";
+    newProject.bind(
+      (location, name) => {
+        settings.set("practice.lang", $("#pq-lang").value);
+        return host.call("createFromPractice", this.practice.path, this.answers(), location, $("#pq-lang").value, name);
+      },
+      () => ({
+        target: mac ? "pkg" : "msi",
+        message: mac
+          ? "Put the files your build makes where the paths at the top of installer.ts say, then build. This definition is for macOS: it builds a .pkg, or a .dmg if you choose that next to Build."
+          : "Put the files your build makes where the paths at the top of installer.ts say, then build.",
+      }),
+    );
   },
 };
 
@@ -1294,11 +1381,13 @@ const App = {
     settingsMenu.init();
     codeText.init();
     for (const b of $$(".mode")) b.onclick = () => this.setMode(b.dataset.mode);
+    $("#new-installer").onclick = () => newInstaller.show();
     $("#open-definition").onclick = () => this.pick("definition");
     $("#open-msi").onclick = () => this.pick("msi");
     $("#close-project").onclick = () => this.close();
     document.addEventListener("click", e => {
       const a = e.target.closest("[data-action]");
+      if (a?.dataset.action === "new-installer") newInstaller.show();
       if (a?.dataset.action === "open-definition") this.pick("definition");
       if (a?.dataset.action === "open-msi") this.pick("msi");
     });

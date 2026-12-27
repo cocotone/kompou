@@ -96,12 +96,12 @@ over files that are there (without it, `init` skips them). All the options: [cli
 
 ### In kompou-gui
 
-Open **Practices** in the top bar and choose **New installer…** on a practice. The form asks the same
-questions. A question that belongs to one format (the AAX folder) appears only while that format is
+Open **Practices** in the top bar and choose **New installer…** on a practice. (The top bar's own **New installer…**
+makes an example definition, without a practice.) The form asks the same questions. A question that belongs to one format (the AAX folder) appears only while that format is
 checked, and a format of another platform, such as Audio Unit, is not offered: the form says why.
 
-Choose the project folder and **Create**. The app writes `installer.ts`, `msi.d.ts` and `tsconfig.json` there and
-opens `installer.ts` in the Editor. It does not write over an `installer.ts` that is there already. The Editor builds a
+Enter the project name, choose the location and **Create**. The app makes a folder with that name in the location, writes
+`installer.ts`, `msi.d.ts` and `tsconfig.json` into it and opens `installer.ts` in the Editor. A folder of that name with files in it is not used. The Editor builds a
 definition from a practice for macOS into a `.pkg` (or a `.dmg`, if you choose it next to **Build**).
 
 ![kompou-gui: Practices › New installer…, the form, and the new installer.ts in the Editor](images/gui-new-installer.svg)
