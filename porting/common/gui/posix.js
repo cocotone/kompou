@@ -163,6 +163,7 @@
     E8A5: '<path d="M3.5 1.5h6l3 3v10h-9z"/><path d="M9.5 1.5v3h3"/>', // Document
     E8A7: '<path d="M7 2.5H2.5v11h11V9"/><path d="M9.5 2.5h4v4M13.5 2.5l-6 6"/>', // OpenInNewWindow
     E8C8: '<path d="M5.5 5.5h8v8h-8z"/><path d="M10.5 5.5v-3h-8v8h3"/>', // Copy
+    E8D2: '<path d="M3.5 13L8 3l4.5 10M5 9.75h6"/>', // Font (an A)
     E8D7: '<circle cx="5" cy="11" r="2.75"/><path d="M7 9l6.5-6.5M11 4.5l1.75 1.75"/>', // Permissions (a key)
     E8E5: '<path d="M1.5 3.5H6L7.5 5h7v8h-13z"/>', // OpenFile (a folder)
     E8F1: '<path d="M2.5 2.5h3v11h-3zM6.5 2.5h3v11h-3z"/><path d="M10.4 3.4l2.4-.7l2.7 10.1l-2.4.7z"/>', // Library (books)

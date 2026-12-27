@@ -91,7 +91,6 @@
   --sans: "Segoe UI Variable Text", "Segoe UI", "Yu Gothic UI", "Meiryo UI", sans-serif;
   --display: "Segoe UI Variable Display", "Segoe UI", "Yu Gothic UI", "Meiryo UI", sans-serif;
   --icons: "Segoe Fluent Icons", "Segoe MDL2 Assets";
-  --line: 20px;
   --r-ctl: 4px;   /* ControlCornerRadius */
   --r-ovl: 8px;   /* OverlayCornerRadius */
   color-scheme: light;
@@ -235,7 +234,7 @@ button {
 :where([data-theme=dark]) button { border-color: var(--ctl-stroke); border-top-color: var(--ctl-stroke-edge); }
 button:hover { background-color: var(--ctl-hover); }
 button:active { background-color: var(--ctl-pressed); color: var(--muted); border-color: var(--ctl-stroke); }
-button:disabled { background-color: var(--ctl-disabled); color: var(--disabled); border-color: var(--ctl-stroke); }
+button:disabled, button[aria-disabled=true] { background-color: var(--ctl-disabled); color: var(--disabled); border-color: var(--ctl-stroke); }
 button .icon { font-size: 16px; }
 
 button.primary {
@@ -494,7 +493,13 @@ main { flex: 1; min-height: 0; position: relative; }
 .help-menu .menu-item .icon { margin-top: 0; }
 .help-menu .menu-item { align-items: center; }
 .theme-menu .check { margin-left: auto; }
+.text-menu { width: 280px; padding: 12px 16px; }
+.text-menu .step { display: grid; grid-template-columns: 1fr 32px 56px 32px; align-items: center; margin-bottom: 8px; }
+.text-menu .step button { padding: 0; min-height: 28px; }
+.text-menu .step output { text-align: center; font-variant-numeric: tabular-nums; }
+.text-menu label { display: flex; margin-top: 8px; }
 .menu hr { border: none; border-top: 1px solid var(--stroke-divider); margin: 4px 0; }
+.text-menu hr { margin: 12px 0; }
 
 /* The About dialog and the check for updates. */
 .about, .update-status { width: 440px; max-width: 100%; }
@@ -619,7 +624,6 @@ button.close .icon { font-size: 12px; }
 /* The code editor (CodeMirror 6, editor.js; its colours are the theme there, from the variables above). */
 .code { flex: 1; min-height: 0; background: var(--code-bg); position: relative; }
 .code > .cm-editor { position: absolute; inset: 0; }
-.code-option { font-size: 12px; color: var(--muted); margin-right: 8px; }
 .statusbar {
   display: flex;
   align-items: center;

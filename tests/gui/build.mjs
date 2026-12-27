@@ -97,14 +97,14 @@ function start({ storage = new Map(), macosTargets = true, os = "Windows", inner
   vm.runInContext(web("app.js"), context, { filename: "app.js" });
   vm.runInContext("const completion = { enabled: () => false, source: () => null, prepare() {} };", context);
   vm.runInContext(web("editor.js"), context, { filename: "editor.js" });
-  const { App, practiceForm, panes, recent, ownPath, theme } = vm.runInContext("({ App, practiceForm, panes, recent, ownPath, theme })", context);
+  const { App, practiceForm, panes, recent, ownPath, theme, codeText } = vm.runInContext("({ App, practiceForm, panes, recent, ownPath, theme, codeText })", context);
   App.info = { macosTargets, os, cwd: "C:\\" };
   App.mode = "editor";
   App.views.previewer = { open: (path, opts) => page.previews.push([path, opts.fromBuild]) };
   App.views.editor.init();
   panes.init();
   Object.assign(page, {
-    App, practiceForm, recent, ownPath, theme,
+    App, practiceForm, recent, ownPath, theme, codeText,
     look: () => [context.document.documentElement.dataset.theme, page.themes.at(-1)],
     resize: (width) => ((context.innerWidth = width), panes.update()),
     /// The width of a pane of the Editor, null when it is hidden.
@@ -301,6 +301,24 @@ const last = (page) => page.builds.at(-1) && { target: page.builds.at(-1).target
   again.system.matches = true;
   again.theme.choose("system");
   check("the system's theme again", again.look(), ["dark", [true, false]]);
+}
+
+{
+  const storage = new Map([["setting.showWhitespace", "false"]]);
+  const p = start({ storage });
+  const look = ({ codeText }) => ["size", "spacing", "line", "wrap", "whitespace"].map((name) => codeText.get(name));
+  let applied = 0;
+  p.codeText.changed.push(() => ++applied);
+  check("the code's text at first, with the whitespace setting from before", look(p), [13, 0, 15, false, false]);
+  p.codeText.move("size", 1);
+  p.codeText.move("spacing", -1);
+  p.codeText.set("wrap", true);
+  check("a change is applied", [look(p), applied], [[14, -1, 15, true, false], 3]);
+  check("and kept for the next start", look(start({ storage })), [14, -1, 15, true, false]);
+  for (let i = 0; i < 50; ++i) (p.codeText.move("size", 1), p.codeText.move("line", -1));
+  check("within limits", look(p), [40, -1, 11, true, false]);
+  p.codeText.reset();
+  check("reset gives the sizes at first back, not the options", look(p), [13, 0, 15, true, false]);
 }
 
 {

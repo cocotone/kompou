@@ -7,7 +7,8 @@
   // EditorState, and with it its undo history, selection and folds; the view shows the current one.
   const language = new CM.Compartment();
   const whitespace = new CM.Compartment();
-  const darkTheme = new CM.Compartment();
+  const wrapping = new CM.Compartment();
+  const look = new CM.Compartment();
 
   const highlightStyle = CM.HighlightStyle.define([
     { tag: [CM.tags.keyword, CM.tags.controlKeyword, CM.tags.operatorKeyword, CM.tags.definitionKeyword, CM.tags.moduleKeyword,
@@ -19,12 +20,13 @@
     { tag: [CM.tags.invalid], color: "var(--err)" },
   ]);
 
-  // The page's colours (style.css), light or dark; `dark` only picks CodeMirror's defaults for what is not set here.
-  const editorTheme = dark => CM.EditorView.theme({
-    "&": { height: "100%", color: "var(--text)", backgroundColor: "var(--code-bg)", fontSize: "13px" },
+  // The page's colours (style.css), light or dark, and the text as the user set it (codeText in app.js); `dark` only picks
+  // CodeMirror's defaults for what is not set here.
+  const editorTheme = ({ dark, size, spacing, line }) => CM.EditorView.theme({
+    "&": { height: "100%", color: "var(--text)", backgroundColor: "var(--code-bg)", fontSize: size + "px" },
     "&.cm-focused": { outline: "none" },
-    ".cm-scroller": { fontFamily: "var(--mono)", lineHeight: "var(--line)" },
-    ".cm-content": { padding: "8px 0", caretColor: "var(--text)" },
+    ".cm-scroller": { fontFamily: "var(--mono)", lineHeight: Math.round((size * line) / 10) + "px" },
+    ".cm-content": { padding: "8px 0", caretColor: "var(--text)", letterSpacing: spacing ? spacing / 100 + "em" : "normal" },
     ".cm-line": { padding: "0 12px 0 4px" },
     ".cm-cursor, .cm-dropCursor": { borderLeftColor: "var(--text)" },
     "&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground, .cm-selectionBackground, .cm-content ::selection":
@@ -39,7 +41,7 @@
     ".cm-searchMatch.cm-searchMatch-selected": { backgroundColor: "var(--sel)" },
     ".cm-trailingSpace": { backgroundColor: "var(--err-soft)" },
     ".cm-target": { backgroundColor: "var(--accent-soft)" },
-    ".cm-panels": { backgroundColor: "var(--layer)", color: "var(--text)" },
+    ".cm-panels": { backgroundColor: "var(--layer)", color: "var(--text)", fontSize: "13px" },
     ".cm-panels.cm-panels-bottom": { borderTop: "1px solid var(--stroke-divider)" },
     ".cm-panels.cm-panels-top": { borderBottom: "1px solid var(--stroke-divider)" },
     ".cm-tooltip": { backgroundColor: "var(--flyout)", color: "var(--text)", border: "1px solid var(--stroke-card)" },
@@ -53,6 +55,15 @@
     ".completion-signature + .completion-doc, .completion-doc + .completion-doc": { marginTop: "8px" },
     ".cm-foldPlaceholder": { backgroundColor: "var(--accent-soft)", border: "none", color: "var(--muted)" },
   }, { dark });
+
+  // One theme for each look: a theme is a style sheet that stays in the page.
+  const themes = new Map();
+  function currentTheme() {
+    const now = { dark: theme.dark(), size: codeText.get("size"), spacing: codeText.get("spacing"), line: codeText.get("line") };
+    const key = JSON.stringify(now);
+    if (!themes.has(key)) themes.set(key, editorTheme(now));
+    return themes.get(key);
+  }
 
   // A line a diagnostic's "Line n" led to, shown for a moment.
   const setTarget = CM.StateEffect.define();
@@ -97,8 +108,8 @@
     if (project) completion.prepare(project);
   }
 
-  const whitespaceShown = () => settings.get("showWhitespace", true);
-  const whitespaceExtension = () => (whitespaceShown() ? [CM.highlightWhitespace(), CM.highlightTrailingWhitespace()] : []);
+  const wrappingExtension = () => (codeText.get("wrap") ? CM.EditorView.lineWrapping : []);
+  const whitespaceExtension = () => (codeText.get("whitespace") ? [CM.highlightWhitespace(), CM.highlightTrailingWhitespace()] : []);
 
   function newState(path, text) {
     return CM.EditorState.create({
@@ -136,7 +147,8 @@
         ]),
         language.of(languageFor(path)),
         whitespace.of(whitespaceExtension()),
-        darkTheme.of(editorTheme(theme.dark())),
+        wrapping.of(wrappingExtension()),
+        look.of(currentTheme()),
         targetLine,
         CM.EditorView.updateListener.of(onUpdate),
       ],
@@ -145,7 +157,7 @@
 
   // The settings that are the same for every file, applied to the state the view shows.
   function applySettings() {
-    view.dispatch({ effects: [whitespace.reconfigure(whitespaceExtension()), darkTheme.reconfigure(editorTheme(theme.dark()))] });
+    view.dispatch({ effects: [whitespace.reconfigure(whitespaceExtension()), wrapping.reconfigure(wrappingExtension()), look.reconfigure(currentTheme())] });
   }
 
   let view = null;
@@ -759,7 +771,6 @@
         dirty: $("#dirty-mark"),
         banner: $("#disk-banner"),
         code: $("#code"),
-        whitespace: $("#opt-whitespace"),
         status: $("#cursor-status"),
         build: $("#build"),
         target: $("#opt-target"),
@@ -799,13 +810,8 @@
       els.autobuild.onchange = () => settings.set("autobuild", els.autobuild.checked);
 
       view = new CM.EditorView({ state: newState("", ""), parent: els.code });
-      els.whitespace.checked = whitespaceShown();
-      els.whitespace.onchange = () => {
-        settings.set("showWhitespace", els.whitespace.checked);
-        applySettings();
-        view.focus();
-      };
       theme.changed.push(applySettings);
+      codeText.changed.push(applySettings);
       $("#completion-settings").onclick = () => completion.showSettings(prepareCompletion, () => view.focus());
 
       els.sourceList.onclick = e => {
@@ -827,6 +833,12 @@
         if (App.mode !== "editor") return;
         if (e.ctrlKey && e.key.toLowerCase() === "b") (e.preventDefault(), build());
         if (e.ctrlKey && e.key.toLowerCase() === "s") (e.preventDefault(), save());
+        // The size of the code, not of the whole page (WebView2's zoom).
+        if (e.ctrlKey && !e.altKey && E.entry && ["+", "=", "-", "0"].includes(e.key)) {
+          e.preventDefault();
+          if (e.key === "0") codeText.set("size", codeText.steps.size.first);
+          else codeText.move("size", e.key === "-" ? -1 : 1);
+        }
       });
       recent.render("definitions", $("#recent-definitions"), p => App.openPath(p));
     },

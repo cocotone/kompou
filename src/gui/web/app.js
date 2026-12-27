@@ -132,11 +132,12 @@ function closeModal() {
   closed?.();
 }
 
-// The menus: those of the top bar (Examples, Theme, Help), under their button, and the one of a right click, at the pointer. One is
+// The menus: those of the top bar (Examples, Theme, Help) and Text above the code, under their button, and the one of a right click, at the pointer. One is
 // open at a time; a click elsewhere or Esc closes it.
 const menus = {
   /// The button opens the menu with the HTML of `html()` (its items are .menu-item buttons), which `bind(menu)` connects.
-  attach(button, menu, html, bind) {
+  /// With `toRight` it starts at the button's left edge, instead of ending at its right one.
+  attach(button, menu, html, bind, toRight = false) {
     button.onclick = () => {
       const wasOpen = !menu.hidden;
       this.close();
@@ -145,9 +146,11 @@ const menus = {
       bind(menu);
       const r = button.getBoundingClientRect();
       menu.style.top = r.bottom + 4 + "px";
-      menu.style.right = Math.max(8, document.documentElement.clientWidth - r.right) + "px";
       menu.hidden = false;
-      $(".menu-item", menu)?.focus();
+      const width = document.documentElement.clientWidth;
+      if (toRight) menu.style.left = Math.max(8, Math.min(r.left, width - menu.offsetWidth - 8)) + "px";
+      else menu.style.right = Math.max(8, width - r.right) + "px";
+      $(".menu-item, [data-step]", menu)?.focus();
     };
     this.arrows(menu);
   },
@@ -176,6 +179,7 @@ const menus = {
   arrows(menu) {
     menu.onkeydown = e => {
       const items = $$(".menu-item", menu);
+      if (!items.length) return;
       const i = items.indexOf(document.activeElement);
       if (e.key === "ArrowDown") (e.preventDefault(), items[(i + 1) % items.length].focus());
       if (e.key === "ArrowUp") (e.preventDefault(), items[(i - 1 + items.length) % items.length].focus());
@@ -191,7 +195,7 @@ const menus = {
 
   init() {
     document.addEventListener("click", e => {
-      if (!e.target.closest(".menu, [aria-haspopup=menu]")) this.close();
+      if (!e.target.closest(".menu, [aria-haspopup]")) this.close();
     });
     document.addEventListener("contextmenu", e => {
       if (!e.defaultPrevented) this.close();
@@ -521,6 +525,77 @@ const theme = {
       },
     );
     this.apply();
+  },
+};
+
+// How the text of the code editor looks, for every file: the Text menu above the code, and Ctrl++, Ctrl+- and Ctrl+0 for the
+// size. Only what the user changed is kept.
+const codeText = {
+  steps: {
+    size: { name: "Size", first: 13, min: 8, max: 40, step: 1, text: v => `${v} px` },
+    spacing: { name: "Letter spacing", first: 0, min: -10, max: 30, step: 1, text: v => `${v > 0 ? "+" : ""}${v} %` }, // of the size
+    line: { name: "Line height", first: 15, min: 11, max: 25, step: 1, text: v => (v / 10).toFixed(1) }, // tenths of the size
+  },
+  options: {
+    wrap: { name: "Wrap long lines", first: false },
+    whitespace: { name: "Show whitespace", first: true, title: "Show spaces as dots and tabs as arrows; trailing whitespace is marked" },
+  },
+  changed: [], // functions to call after a change
+
+  get(name) {
+    // Whitespace had its own setting before this menu.
+    if (name === "whitespace") return settings.get("showWhitespace", this.options.whitespace.first);
+    const saved = settings.get("codeText", {})[name];
+    const step = this.steps[name];
+    if (!step) return saved ?? this.options[name].first;
+    return Number.isFinite(saved) ? Math.max(step.min, Math.min(saved, step.max)) : step.first;
+  },
+  set(name, value) {
+    if (name === "whitespace") settings.set("showWhitespace", value);
+    else settings.set("codeText", { ...settings.get("codeText", {}), [name]: value });
+    this.apply();
+  },
+  /// Makes a value one step larger (1) or smaller (-1).
+  move(name, by) {
+    const { min, max, step } = this.steps[name];
+    this.set(name, Math.max(min, Math.min(this.get(name) + by * step, max)));
+  },
+  /// Gives the values with steps back as they were at first; the options stay.
+  reset() {
+    settings.set("codeText", { wrap: this.get("wrap") });
+    this.apply();
+  },
+  apply() {
+    for (const f of this.changed) f();
+    this.update($("#text-menu"));
+  },
+
+  init() {
+    menus.attach(
+      $("#text-button"),
+      $("#text-menu"),
+      () =>
+        Object.entries(this.steps).map(([id, { name }]) =>
+          `<div class="step" role="group" aria-label="${name}"><span>${name}</span><button data-step="${id}" data-by="-1" aria-label="${name}: less">−</button>` +
+          `<output data-value="${id}"></output><button data-step="${id}" data-by="1" aria-label="${name}: more">+</button></div>`).join("") +
+        `<button class="small" data-command="reset">Reset</button><hr>` +
+        Object.entries(this.options).map(([id, { name, title }]) => `<label${title ? ` title="${title}"` : ""}><input type="checkbox" data-option="${id}"> ${name}</label>`).join(""),
+      menu => {
+        for (const b of $$("[data-step]", menu)) b.onclick = () => this.move(b.dataset.step, +b.dataset.by);
+        for (const box of $$("[data-option]", menu)) box.onchange = () => this.set(box.dataset.option, box.checked);
+        $('[data-command="reset"]', menu).onclick = () => this.reset();
+        this.update(menu);
+      },
+      true, // over the ends of the lines, not their starts
+    );
+  },
+  /// Shows the values in the menu, when it is open.
+  update(menu) {
+    for (const out of $$("[data-value]", menu)) out.textContent = this.steps[out.dataset.value].text(this.get(out.dataset.value));
+    // Not `disabled`, which takes the focus from a button that is being pressed.
+    for (const b of $$("[data-step]", menu)) b.setAttribute("aria-disabled", this.get(b.dataset.step) === this.steps[b.dataset.step][+b.dataset.by < 0 ? "min" : "max"]);
+    for (const box of $$("[data-option]", menu)) box.checked = this.get(box.dataset.option);
+    for (const b of $$('[data-command="reset"]', menu)) b.disabled = Object.entries(this.steps).every(([id, { first }]) => this.get(id) === first);
   },
 };
 
@@ -1141,6 +1216,7 @@ const App = {
     this.info = await host.call("init");
     applySystemLook(this.info.accentPalette);
     theme.init();
+    codeText.init();
     for (const b of $$(".mode")) b.onclick = () => this.setMode(b.dataset.mode);
     $("#open-definition").onclick = () => this.pick("definition");
     $("#open-msi").onclick = () => this.pick("msi");
