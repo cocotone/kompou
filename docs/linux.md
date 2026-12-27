@@ -41,6 +41,8 @@ sudo zypper install ./installer.rpm         # on openSUSE
 Without `-o` the output is named after the entry. `--culture` works as for `.msi` builds: a Linux package has one language, and
 several cultures give a package each.
 
+`kompou-gui` builds both packages as well ([gui.md](gui.md#linux-packages)).
+
 These options are refused (`KOMPOU0004`): `--validate`, `--cub`, `--baseline`, `--dump-tables` and `--cahost`, which belong to Windows
 Installer packages, and `--signing`, `--staging`, `--payload` and `--dry-run` ([Signing](#signing)). `kompou stage` does not take
 the Linux targets.

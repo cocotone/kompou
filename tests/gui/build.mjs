@@ -59,7 +59,7 @@ const element = (find = () => element()) => ({
 });
 
 /// A kompou-gui page with its Editor, and what it did. `storage` is the localStorage, which outlives a page.
-function start({ storage = new Map(), macosTargets = true, os = "Windows", innerWidth = 1360 } = {}) {
+function start({ storage = new Map(), targets = ["msi", "pkg", "dmg", "deb", "rpm"], os = "Windows", innerWidth = 1360 } = {}) {
   const elements = new Map();
   const $ = (selector) => elements.get(selector) ?? elements.set(selector, element($)).get(selector);
   const page = { $, sources: ["installer.ts"], disk: { "": ["installer.ts"] }, esbuild: "C:\\tools\\esbuild.exe", questions: [], agree: true, created: [], made: null, read: null, builds: [], previews: [], revealed: [], asked: [], picked: null, themes: [], system: { matches: false, addEventListener: (_, f) => (page.system.changed = f) }, data: new Map(), storage };
@@ -109,7 +109,7 @@ function start({ storage = new Map(), macosTargets = true, os = "Windows", inner
   vm.runInContext("const completion = { enabled: () => false, source: () => null, prepare() {} };", context);
   vm.runInContext(web("editor.js"), context, { filename: "editor.js" });
   const { App, practiceForm, newInstaller, panes, recent, ownPath, theme, codeText, esbuild } = vm.runInContext("({ App, practiceForm, newInstaller, panes, recent, ownPath, theme, codeText, esbuild })", context);
-  App.info = { macosTargets, os, cwd: "C:\\" };
+  App.info = { targets, os, cwd: "C:\\" };
   App.mode = "editor";
   App.views.previewer = { open: (path, opts) => page.previews.push([path, opts.fromBuild]) };
   App.views.editor.init();
@@ -171,6 +171,15 @@ const last = (page) => page.builds.at(-1) && { target: page.builds.at(-1).target
   check("the .pkg is built without ICE validation", last(p), { target: "pkg", validate: false });
   await p.finish();
   check("the .pkg does not go to the Previewer", [p.previews.length, p.$("#show-in-previewer").hidden, p.$("#build-actions").hidden], [1, true, false]);
+  for (const linux of ["deb", "rpm"]) {
+    p.choose(linux);
+    check(`a .${linux} goes to a folder of its own`, [p.output(), p.validate()],
+          [`C:\\a\\kompou-out\\${linux}\\installer.${linux}`, { checked: false, disabled: true }]);
+    await p.build();
+    check(`the .${linux} is built without ICE validation`, last(p), { target: linux, validate: false });
+    await p.finish();
+    check(`the .${linux} does not go to the Previewer`, [p.previews.length, p.$("#show-in-previewer").hidden, p.$("#build-actions").hidden], [1, true, false]);
+  }
   p.choose("msi");
   check("the ICE validation chosen comes back with .msi", p.validate(), { checked: true, disabled: false });
   p.choose("dmg");
@@ -180,10 +189,16 @@ const last = (page) => page.builds.at(-1) && { target: page.builds.at(-1).target
   const again = start({ storage });
   await again.open("c:\\A\\installer.ts");
   check("the choice is kept for the next start, whatever the case of the path", again.$("#opt-target").value, "dmg");
-  const without = start({ storage, macosTargets: false });
+  const options = (page) => [...page.$("#opt-target").innerHTML.matchAll(/<option value="(\w+)">(.*?)<\/option>/g)].map((m) => m[2]);
+  check("the list has every target with its system", options(p), [".msi (Windows)", ".pkg (macOS)", ".dmg (macOS)", ".deb (Linux)", ".rpm (Linux)"]);
+  const linuxOnly = start({ storage, targets: ["msi", "deb", "rpm"] });
+  await linuxOnly.open(A);
+  check("without the macOS targets, the list has the others and a .msi is chosen",
+        [options(linuxOnly), linuxOnly.$("#opt-target").hidden, linuxOnly.$("#opt-target").value], [[".msi (Windows)", ".deb (Linux)", ".rpm (Linux)"], false, "msi"]);
+  const without = start({ storage, targets: ["msi"] });
   await without.open(A);
   await without.build();
-  check("without the macOS targets, the list is not shown and a .msi is built", [without.$("#opt-target").hidden, last(without).target], [true, "msi"]);
+  check("with one target, the list is not shown and a .msi is built", [without.$("#opt-target").hidden, last(without).target], [true, "msi"]);
 }
 
 {
@@ -360,7 +375,7 @@ const last = (page) => page.builds.at(-1) && { target: page.builds.at(-1).target
 
 {
   const p = start();
-  for (const name of ["installer.pkg", "Installer.DMG"]) {
+  for (const name of ["installer.pkg", "Installer.DMG", "installer.deb", "installer.rpm"]) {
     p.$("#toast").textContent = "";
     await p.App.openPath("C:\\a\\" + name);
     check(`${name} is refused, with what the Previewer shows`, /does not open them/.test(p.$("#toast").textContent), true);
@@ -529,8 +544,12 @@ for (const [platform, target] of [["macos", "pkg"], ["windows", "msi"]]) {
 // New installer…: the example project, for every package or for one.
 {
   const options = (p) => [...p.newInstaller.html().matchAll(/<option value="(\w*)"/g)].map((m) => m[1]);
-  check("a new installer is for every package, or for one", options(start()), ["", "msi", "pkg", "dmg"]);
-  check("without the macOS targets it is for a .msi", options(start({ macosTargets: false })), ["msi"]);
+  check("a new installer is for every package, or for one", options(start()), ["", "msi", "pkg", "dmg", "deb", "rpm"]);
+  check("and says which systems every package is for", /<option value="">(.*?)<\/option>/.exec(start().newInstaller.html())[1], "Windows, macOS and Linux (.msi, .pkg, .dmg, .deb, .rpm)");
+  check("without the macOS targets it is for the other systems", /<option value="">(.*?)<\/option>/.exec(start({ targets: ["msi", "deb", "rpm"] }).newInstaller.html())[1], "Windows and Linux (.msi, .deb, .rpm)");
+  check("with one target it is for a .msi", options(start({ targets: ["msi"] })), ["msi"]);
+  check("what to replace in the example depends on the package", ["msi", "pkg", "rpm", ""].map((t) => (start().newInstaller.placeholders(t).match(/identifier|license/g) ?? []).join(" ")),
+        ["", "identifier", "license", "identifier license"]);
 
   const p = start();
   const create = async (target, location, name) => {
@@ -557,6 +576,8 @@ for (const [platform, target] of [["macos", "pkg"], ["windows", "msi"]]) {
   await p.finish();
   await create("dmg", "C:\\work", "one");
   check("one for a .dmg is built into a .dmg", [p.created.at(-1), p.$("#opt-target").value], [["dmg", "C:\\work", "one"], "dmg"]);
+  await create("rpm", "C:\\work", "two");
+  check("one for an .rpm is built into an .rpm", [p.created.at(-1), p.$("#opt-target").value], [["rpm", "C:\\work", "two"], "rpm"]);
   check("the next form has the location of the last project", /id="pq-location"[^>]*value="C:\\work"/.test(p.newInstaller.html()), true);
 
   p.newInstaller.show();

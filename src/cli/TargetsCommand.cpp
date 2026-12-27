@@ -22,7 +22,7 @@ struct TargetInfo {
 
 constexpr Target kDefaultTarget = Target::Msi;
 
-constexpr TargetInfo kTargets[] = {
+constexpr TargetInfo kDescriptions[] = {
     {Target::Msi, "Windows Installer package"},
     {Target::Pkg, "macOS installer package"},
     {Target::Dmg, "macOS disk image with the installer package"},
@@ -34,7 +34,7 @@ std::string targetsJson() {
     JsonWriter w;
     w.beginObject();
     w.key("targets").beginArray();
-    for (const auto& t : kTargets) {
+    for (const auto& t : kDescriptions) {
         w.beginObject();
         w.field("name", pipeline::targetName(t.target));
         w.field("description", t.description);
@@ -55,7 +55,7 @@ int cmdTargets(const ParsedArgs& a) {
         printf("%s\n", targetsJson().c_str());
         return 0;
     }
-    for (const auto& t : kTargets) {
+    for (const auto& t : kDescriptions) {
         std::string notes;
         auto note = [&](const char* text) { notes += (notes.empty() ? "" : ", ") + std::string(text); };
         if (t.target == kDefaultTarget) note("default");

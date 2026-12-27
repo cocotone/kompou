@@ -3,9 +3,9 @@
 `kompou-gui.exe` is the desktop app for Kompou. It has two modes:
 
 - **Editor**: make a package definition or open one (`installer.ts`, `.js` or `.json`), edit it, build it into a `.msi`,
-  or a `.pkg` or `.dmg` for macOS, and read the diagnostics. A `.msi` you build opens in the Previewer.
+  a `.pkg` or `.dmg` for macOS or a `.deb` or `.rpm` for Linux, and read the diagnostics. A `.msi` you build opens in the Previewer.
 - **Previewer**: open any `.msi`, either one you just built or one from somewhere else, and see what
-  it would do to this PC, without installing it. It does not open `.pkg` and `.dmg` files.
+  it would do to this PC, without installing it. It does not open `.pkg`, `.dmg`, `.deb` and `.rpm` files.
 
 ```console
 > kompou-gui                      # start with the last mode
@@ -19,7 +19,7 @@ You can also drop a file or a folder on the window.
 
 - [The window](#the-window): shortcuts, panes, settings, what opens, new installer, examples, practices, help
 - [Editor](#editor): the panes, completion, [where the package goes](#where-the-package-goes),
-  [macOS packages](#macos-packages), [finding esbuild](#finding-esbuild)
+  [macOS packages](#macos-packages), [Linux packages](#linux-packages), [finding esbuild](#finding-esbuild)
 - [Previewer](#previewer): the sections of the report, and [what it cannot know](#what-the-previewer-cannot-know)
 - [Building](#building): how to build kompou-gui itself
 
@@ -88,9 +88,10 @@ pane. The esbuild dialog starts in the folder of the esbuild in use.
 - **Project name** and **Location**: the app makes a folder with the project's name in the location, and writes only into
   that folder. The form shows its path. A folder of that name with files in it is not used: the form says so. The name is one that
   Windows, macOS and Linux all take. The location stays for the next project.
-- **Package**: one definition for Windows and macOS (`.msi`, `.pkg` and `.dmg`), or one for a single package, as
-  `kompou init` and its `--target` ([cli.md](cli.md#init)). A kompou-gui
-  [without the macOS targets](macos.md#a-kompou-without-the-macos-targets) offers only `.msi`.
+- **Package**: one definition for Windows, macOS and Linux (`.msi`, `.pkg`, `.dmg`, `.deb` and `.rpm`), or one for a single package, as
+  `kompou init` and its `--target` ([cli.md](cli.md#init)). A kompou-gui without
+  the [macOS](macos.md#a-kompou-without-the-macos-targets) or the [Linux targets](linux.md#a-kompou-without-the-linux-targets) does not
+  offer their packages.
 
 The app writes `installer.ts` with a new `upgradeCode`, `msi.d.ts`, `tsconfig.json` and the `README.txt` that the
 definition installs, and opens the definition. It does not write `package.json`, which only projects that use
@@ -161,7 +162,8 @@ line numbers, bracket matching, folding, search and replace (Ctrl+F), multiple c
 **Build** (right) runs the same pipeline as `kompou build` and writes `<entry name>.msi`
 ([where](#where-the-package-goes)).
 
-- The list next to **Build** chooses the package, as `--target` does: `.msi`, `.pkg` or `.dmg` ([below](#macos-packages)).
+- The list next to **Build** chooses the package, as `--target` does: `.msi`, `.pkg` or `.dmg` ([macOS](#macos-packages)),
+  `.deb` or `.rpm` ([Linux](#linux-packages)).
 - **ICE validation** adds `--validate` (`.msi` only, on Windows only). It is off at first.
 - With **Build on save**, every save rebuilds the package, including changes saved in another editor. It is on at first.
 - The package and these two choices are kept for each definition.
@@ -185,7 +187,7 @@ The type and the comment of the selected entry are shown next to the list. Enter
 list. On macOS, where Ctrl+Space can be the shortcut that switches the input source, Option+I opens the list too.
 
 In the path of a file (`file`, `files`, `source`, `icons`, `binaries`, `script`, the pictures and texts of `ui` and
-`macos`, `importDirectory()` and `importRegFile()`), the list shows the folder typed so far, from the definition's folder,
+`macos`, the scripts of `linux`, `importDirectory()` and `importRegFile()`), the list shows the folder typed so far, from the definition's folder,
 one level at a time; taking a folder goes into it, and `../` leaves the project. Files of the usual type come first, such
 as `.ico` for an icon. Absolute paths and paths written with `\` are not completed.
 
@@ -203,9 +205,9 @@ changes**. Files you have not edited are reloaded silently.
 
 ### Where the package goes
 
-A build of the Editor writes the package to a folder `kompou-out` next to the definition: `kompou-out\msi\installer.msi`,
-`kompou-out\pkg\installer.pkg` or `kompou-out\dmg\installer.dmg` for `installer.ts`. **Output** in the Build pane shows
-the path. **Change…** next to it chooses another folder, which is kept for the definition and used for all three packages;
+A build of the Editor writes the package to a folder `kompou-out` next to the definition, one per kind of package:
+`kompou-out\msi\installer.msi` or `kompou-out\rpm\installer.rpm` for `installer.ts`. **Output** in the Build pane shows
+the path. **Change…** next to it chooses another folder, which is kept for the definition and used for all of its packages;
 **Reset** goes back to the first one. A build makes the folder when it is not there, and replaces the package of the build
 before. `importDirectory()` leaves `kompou-out` out ([definition.md](definition.md#importdirectory)), but not a folder that
 you choose: do not choose one that the definition installs, or the next package has this one in it.
@@ -224,7 +226,17 @@ lacks is in the diagnostics.
 - A `.pkg` gets its uninstaller next to it, `Uninstall <entry name>.pkg`. In a `.dmg`, both are inside.
 - The packages are not signed. Sign them on the command line, with `--signing` ([signing.md](signing.md#macos-packages)).
 - The Previewer does not read them. **Show in Explorer** (Finder on macOS) selects the file.
-- A kompou-gui built without the macOS targets ([macos.md](macos.md#a-kompou-without-the-macos-targets)) does not show the list.
+- A kompou-gui built without the macOS targets ([macos.md](macos.md#a-kompou-without-the-macos-targets)) does not list them.
+
+### Linux packages
+
+With `.deb` or `.rpm` chosen, the Editor builds the package for Debian and Ubuntu or for Fedora, RHEL and openSUSE, on Windows, macOS
+and Linux alike, as `kompou build --target deb` or `rpm` does ([linux.md](linux.md)). The definition needs `linux.packageName`,
+`linux.maintainer` and Linux folders, and for an `.rpm` also `linux.rpm.license`.
+
+- The packages are not signed ([linux.md](linux.md#signing)).
+- The Previewer does not read them. **Show in Explorer** selects the file.
+- A kompou-gui built without the Linux targets ([linux.md](linux.md#a-kompou-without-the-linux-targets)) does not list them.
 
 ### Finding esbuild
 

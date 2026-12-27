@@ -291,11 +291,17 @@ const perDefinition = (name, field) => {
   };
 };
 
-// What the Editor builds a definition into: "msi" (the default), "pkg" or "dmg", as `kompou build --target`.
+// What the Editor builds a definition into, as `kompou build --target`: "msi" is the default. App.info.targets has those that
+// this kompou-gui was built with (KOMPOU_MACOS_TARGETS, KOMPOU_LINUX_TARGETS); a choice that it cannot build is kept, but not used.
 const targets = {
+  systems: { msi: "Windows", pkg: "macOS", dmg: "macOS", deb: "Linux", rpm: "Linux" },
+  label(target) {
+    return `.${target} (${this.systems[target]})`;
+  },
   chosen: perDefinition("targets", "target"),
   get(path) {
-    return (App.info.macosTargets && this.chosen.get(path)) || "msi";
+    const chosen = this.chosen.get(path);
+    return App.info.targets.includes(chosen) ? chosen : "msi";
   },
   set(path, target) {
     this.chosen.set(path, target === "msi" ? null : target);
@@ -314,8 +320,8 @@ const buildOption = (name, first) => {
 };
 const buildOptions = { validate: buildOption("validate", false), autobuild: buildOption("autobuild", true) };
 
-// The folder a package is written to: the one the user chose for the definition, or kompou-out\msi, pkg or dmg next to the
-// definition. Not msi, pkg or dmg alone: a definition can have a folder of that name with files to install, and would then
+// The folder a package is written to: the one the user chose for the definition, or kompou-out\msi, pkg, ... next to the
+// definition. Not msi, pkg, ... alone: a definition can have a folder of that name with files to install, and would then
 // install the packages of the builds before; importDirectory() leaves kompou-out out (src/frontend/runtime.js). The build makes
 // the folder when it is not there.
 const outputs = {
@@ -966,11 +972,10 @@ const newProject = {
 // New installer… of the top bar and of the Editor's start page: the example definition of `kompou init` (project/NewProject.h)
 // for every package that this kompou-gui builds, or for one of them (kompou_createProject).
 const newInstaller = {
-  packages: { msi: ".msi (Windows)", pkg: ".pkg (macOS)", dmg: ".dmg (macOS)" },
-
   html() {
-    const one = Object.entries(this.packages).filter(([id]) => id === "msi" || App.info.macosTargets);
-    const all = one.length > 1 ? [["", "Windows and macOS (.msi, .pkg, .dmg)"]] : [];
+    const one = App.info.targets.map(id => [id, targets.label(id)]);
+    const systems = [...new Set(App.info.targets.map(id => targets.systems[id]))];
+    const all = one.length > 1 ? [["", `${systems.join(", ").replace(/, (\w+)$/, " and $1")} (${App.info.targets.map(id => "." + id).join(", ")})`]] : [];
     return (
       `<p class="question">Kompou writes an <code>installer.ts</code> that installs one file, <code>README.txt</code>, for you to ` +
       `change into the installer of your product.</p>` +
@@ -984,6 +989,15 @@ const newInstaller = {
     );
   },
 
+  /// What else of the example the user has to replace, for the package chosen ("" for all of them).
+  placeholders(chosen) {
+    const systems = (chosen ? [chosen] : App.info.targets).map(id => targets.systems[id]);
+    const own = [];
+    if (systems.includes("macOS")) own.push("your own identifier in place of com.example.my-app");
+    if (systems.includes("Linux")) own.push("your own package name, address and license in the linux section");
+    return own.map(what => ", and " + what).join("");
+  },
+
   show() {
     menus.close();
     showModal("New installer", this.html());
@@ -995,7 +1009,7 @@ const newInstaller = {
       (location, name) => host.call("createProject", (chosen = $("#new-package").value), location, name),
       r => ({
         target: r.target,
-        message: `Put your own names in place of My App and My Company${chosen === "msi" ? "" : ", and your own identifier in place of com.example.my-app"}, then your files in place of README.txt.`,
+        message: `Put your own names in place of My App and My Company${this.placeholders(chosen)}, then your files in place of README.txt.`,
       }),
     );
     $("#pq-project").focus();
@@ -1182,7 +1196,7 @@ const help = {
       "About Kompou",
       `<div class="about"><div class="about-brand">${$(".brand").innerHTML}</div>` +
         `<p class="about-version">Version ${esc(version)} (${esc(os)} ${esc(arch)})</p>` +
-        `<p>Build Windows and macOS installers from TypeScript.</p>` +
+        `<p>Build installers for Windows, macOS and Linux from TypeScript.</p>` +
         `<p class="hint">Copyright (c) 2026 COCOTONE, Inc. MIT License.<br>` +
         `The licenses of the third-party code are in the <code>licenses</code> folder of the release.</p></div>` +
         `<div class="dialog-commands"><button data-help="repository">Official repository</button>` +
@@ -1347,7 +1361,7 @@ const App = {
       }
       return toast(`${name} was not found.`, 6000);
     }
-    if (/\.(pkg|dmg)$/i.test(name)) return toast("Kompou builds .pkg and .dmg files but does not open them. The Previewer shows .msi packages.", 6000);
+    if (/\.(pkg|dmg|deb|rpm)$/i.test(name)) return toast("Kompou builds .pkg, .dmg, .deb and .rpm files but does not open them. The Previewer shows .msi packages.", 6000);
     if (!kind) {
       const project = /\.(d\.[mc]?ts|json)$/i.test(name);
       return toast(

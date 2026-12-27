@@ -517,7 +517,10 @@ struct App::Impl {
             o.addMember("version", choc::value::createString(KOMPOU_VERSION));
             o.addMember("os", choc::value::createString(kOs));
             o.addMember("arch", choc::value::createString(kArch));
-            o.addMember("macosTargets", choc::value::createBool(pipeline::kMacosTargets));
+            auto targets = choc::value::createEmptyArray();  // what this kompou-gui can build
+            for (auto t : pipeline::kTargets)
+                if (pipeline::hasTarget(t)) targets.addArrayElement(choc::value::createString(pipeline::targetName(t)));
+            o.addMember("targets", targets);
             o.addMember("initialPath", choc::value::createString(initialPath));
             std::error_code ec;
             o.addMember("cwd", choc::value::createString(fs::current_path(ec).u8string()));

@@ -144,6 +144,7 @@ isPath("ui", top(`ui: { dialogs: "folder", bannerBitmap: "|" }`), ".bmp");
 isPath("macos.pkg", top(`macos: { pkg: { welcome: "|" } }`), ".html");
 isPath("macos.pkg.uninstaller", top(`macos: { pkg: { uninstaller: { script: "|" } } }`));
 isPath("macos.dmg", top(`macos: { dmg: { background: "|" } }`));
+for (const script of ["preinstall", "postinstall", "preremove", "postremove"]) isPath(`linux.${script}`, top(`linux: { ${script}: "|" }`));
 isPath("a cell of a raw table", top(`tables: { Binary: [{ Name: "x", Data: { file: "|" } }] }`));
 isPath("importRegFile()", top(`components: { A: { directory: "TARGETDIR", ...importRegFile("|") } }`), ".reg");
 p = path(top(`components: importDirectory("|", { directory: "D", feature: "F" }).components`));

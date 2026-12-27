@@ -31,6 +31,7 @@ namespace kompou::pipeline {
 /// What `kompou build` writes: a Windows Installer package, a macOS installer package, a macOS disk
 /// image that carries the installer package, a package of Debian and Ubuntu, or one of Fedora, RHEL and openSUSE.
 enum class Target { Msi, Pkg, Dmg, Deb, Rpm };
+constexpr Target kTargets[] = {Target::Msi, Target::Pkg, Target::Dmg, Target::Deb, Target::Rpm};
 
 constexpr bool isMacos(Target t) { return t == Target::Pkg || t == Target::Dmg; }
 constexpr bool isLinux(Target t) { return t == Target::Deb || t == Target::Rpm; }

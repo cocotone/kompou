@@ -778,7 +778,8 @@
         diagnostics: $("#diagnostics"),
         log: $("#build-log"),
       });
-      els.target.hidden = !App.info.macosTargets; // a kompou built without them (KOMPOU_MACOS_TARGETS)
+      els.target.innerHTML = App.info.targets.map(t => `<option value="${t}">${targets.label(t)}</option>`).join("");
+      els.target.hidden = App.info.targets.length < 2;
       els.target.onchange = () => {
         targets.set(E.entry, els.target.value);
         targetChanged();
