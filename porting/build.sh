@@ -27,6 +27,8 @@
 # The environment variable KOMPOU_GNOME_DEPS_PREFIX, when set, is passed to the gnome presets (a prefix of their
 # dependencies built before: CI keeps it in its cache).
 #
+# Compiles with a job per CPU; the environment variable CMAKE_BUILD_PARALLEL_LEVEL sets another number.
+#
 # Runs `npm ci` when node_modules has no esbuild (Node.js is needed for the tests of .ts definitions and the package).
 # The gnome presets need meson, ninja and pkg-config: when they are not on PATH, they are installed with pip into
 # build/gnome-tools (Python 3 is needed). kompou-gui on Linux (rust) needs the development files of GTK 3 and
@@ -154,7 +156,10 @@ fi
 echo "build.sh: configure $preset"
 cmake "$@"
 echo "build.sh: build $build"
-cmake --build "$build" --parallel
+# A job per CPU, or CMAKE_BUILD_PARALLEL_LEVEL. --parallel without a number starts make without a limit: it compiles every
+# file at once, and a machine with less memory than that needs (a VM with 8 GB) stops responding.
+jobs=${CMAKE_BUILD_PARALLEL_LEVEL:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || nproc 2>/dev/null || echo 4)}
+cmake --build "$build" --parallel "$jobs"
 if [ "$tests" = 1 ]; then
     if [ -n "$ctest_label" ]; then
         echo "build.sh: test $build (minimum)"

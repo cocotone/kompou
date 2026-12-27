@@ -89,7 +89,7 @@ kompou は prefix のライブラリを rpath（Linux は DT_RPATH）で読み�
 
 ```sh
 cmake --preset macos-rust -S porting/macos/rust     # macos-gnome、linux-rust、linux-gnome も同じ形
-cmake --build build/macos-rust --parallel
+cmake --build build/macos-rust --parallel 8         # 数は CPU の数に合わせる（数なしの --parallel は make の並列数に上限がない）
 ctest --test-dir build/macos-rust --output-on-failure
 ```
 

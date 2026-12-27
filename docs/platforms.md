@@ -192,7 +192,7 @@ without them, configure with `-DKOMPOU_BUILD_GUI=OFF` to build `kompou` alone.
 ```console
 $ npm ci
 $ cmake --preset macos-rust -S porting/macos/rust      # Linux: --preset linux-rust -S porting/linux/rust
-$ cmake --build build/macos-rust --parallel
+$ cmake --build build/macos-rust --parallel 8            # a job per CPU; without a number, make has no limit
 $ ctest --test-dir build/macos-rust --output-on-failure
 ```
 
