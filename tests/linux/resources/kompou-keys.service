@@ -1,0 +1,8 @@
+[Unit]
+Description=Kompou keys test
+
+[Service]
+ExecStart=/opt/kompou-keys/kompou-keys --serve
+
+[Install]
+WantedBy=multi-user.target

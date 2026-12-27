@@ -23,6 +23,9 @@ tests/macos/entitled/** -text
 tests/macos/upgrade/** -text
 tests/macos/uninstall/* text eol=lf
 tests/macos/jobs/* text eol=lf
+# Scripts and files of the Linux package tests (tests/integration/keys-linux.ts), whose bytes every system must write alike.
+tests/linux/resources/* text eol=lf
+tests/linux/*.sh text eol=lf
 # The .app of examples/desktop-app: its program is a script, which macOS cannot run with CR LF.
 examples/desktop-app/payload/macos/** -text
 # The pages and files of a .pkg, whose bytes every system must write alike.

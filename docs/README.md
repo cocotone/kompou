@@ -23,6 +23,7 @@ New to Kompou? [Install it](install.md), then follow [Getting started](getting-s
 | [custom-actions.md](custom-actions.md) | your own JavaScript or TypeScript code during the installation |
 | [macos.md](macos.md) | `.pkg` and `.dmg`: `target()`, the `macos` section, folders, languages, what is inside the files |
 | [macos-upgrades.md](macos-upgrades.md) | what an upgrade of a `.pkg` keeps, moves and removes, compared with `.msi` and `.deb` |
+| [linux.md](linux.md) | `.deb` for Debian and Ubuntu: the `linux` section, folders, dependencies, services, scripts |
 | [samples/](samples/) | short samples, one subject each |
 | [types/msi.d.ts](../types/msi.d.ts) | the API itself: every type, with comments |
 

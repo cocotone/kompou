@@ -1,6 +1,8 @@
 #include "pkg/Check.h"
 
 #include "core/Text.h"
+#include "ir/WindowsOnly.h"
+#include "linuxpkg/Folders.h"
 #include "msi/Lower.h"
 #include "pkg/Folders.h"
 
@@ -11,6 +13,7 @@
 #include <functional>
 #include <iterator>
 #include <set>
+#include <vector>
 
 namespace fs = std::filesystem;
 
@@ -93,7 +96,7 @@ public:
         directories();
         features();
         components();
-        packageWide();
+        windowsOnly(ir::windowsOnly(pkg_));
     }
 
 private:
@@ -112,9 +115,9 @@ private:
                ": target() === \"msi\" ? ... : undefined (docs/macos.md).";
     }
 
-    /// KOMPOU1705: a declaration that only Windows Installer knows.
-    void windowsOnly(const std::string& where, const std::string& key, const std::string& what) {
-        d_.error("KOMPOU1705", where, "`" + key + "` (" + what + ") is Windows-only", hint(key));
+    /// KOMPOU1705: declarations that only Windows Installer knows.
+    void windowsOnly(const std::vector<ir::WindowsOnly>& declarations) {
+        for (auto& x : declarations) d_.error("KOMPOU1705", x.where, "`" + x.key + "` (" + x.what + ") is Windows-only", hint(x.key));
     }
 
     /// KOMPOU1706: a declaration that the macOS targets do not support yet.
@@ -218,9 +221,12 @@ private:
         return it == folderPaths_.end() ? std::string() : it->second;
     }
 
-    /// Reports a folder of Windows used where a macOS folder is needed (KOMPOU1704).
-    void windowsFolder(const std::string& where, const std::string& id) {
-        d_.error("KOMPOU1704", where, "'" + id + "' is a folder of Windows, which a ." + target_ + " cannot install into",
+    /// Whether `id` is a standard folder of another system.
+    static bool foreignFolder(const std::string& id) { return msi::isStandardDirectory(id) || linuxpkg::findLinuxFolder(id); }
+
+    /// Reports a folder of another system used where a macOS folder is needed (KOMPOU1704).
+    void reportForeignFolder(const std::string& where, const std::string& id) {
+        d_.error("KOMPOU1704", where, "'" + id + "' is a folder of " + (linuxpkg::findLinuxFolder(id) ? "Linux" : "Windows") + ", which a ." + target_ + " cannot install into",
                  "Use a macOS folder (MacApplicationsFolder, MacVST3Folder, ...; docs/macos.md#folders), chosen per\n"
                  "target: parent: target() === \"msi\" ? \"ProgramFiles64Folder\" : \"MacApplicationsFolder\".");
     }
@@ -241,8 +247,8 @@ private:
                 broken.insert(dir.id);
                 continue;
             }
-            if (msi::isStandardDirectory(dir.parent)) {
-                windowsFolder(dir.where + ".parent", dir.parent);
+            if (foreignFolder(dir.parent)) {
+                reportForeignFolder(dir.where + ".parent", dir.parent);
                 broken.insert(dir.id);
             } else if (!dirs_.count(dir.parent) && !findMacFolder(dir.parent)) {
                 d_.error("KOMPOU1013", dir.where, "parent '" + dir.parent + "' of directory '" + dir.id + "' does not exist",
@@ -288,8 +294,8 @@ private:
 
     /// Where a component or an entry of it goes: a directory of yours or a macOS folder.
     bool usable(const std::string& id, const std::string& where, const char* missingCode, const std::string& what) {
-        if (msi::isStandardDirectory(id)) {
-            windowsFolder(where, id);
+        if (foreignFolder(id)) {
+            reportForeignFolder(where, id);
             return false;
         }
         if (auto folder = findMacFolder(id)) {
@@ -339,7 +345,7 @@ private:
         for (auto& f : pkg_.features) {
             if (!f.parent.empty() && !ids.count(f.parent))
                 d_.error("KOMPOU1022", f.where, "parent feature '" + f.parent + "' does not exist", "Use the id of another feature.");
-            if (!f.conditions.empty()) windowsOnly(f.where + ".conditions", "conditions", "Windows Installer conditions");
+            windowsOnly(ir::windowsOnly(f));
             if (!f.configurableDirectory.empty())
                 notYet(f.where + ".configurableDirectory", "configurableDirectory", "a folder the user chooses");
         }
@@ -376,51 +382,13 @@ private:
                              "Git writes a link as a text file when core.symlinks is off, the default on Windows without the developer\n"
                              "mode. Turn both on and check the files out again, or build the package on macOS or Linux.");
                 }
-                if (!file.permissions.empty()) windowsOnly(file.where + ".permissions", "permissions", "Windows permissions, SDDL");
-                if (file.font) windowsOnly(file.where + ".font", "font", "registering a font with Windows");
             }
-            if (!c.condition.empty()) windowsOnly(c.where + ".condition", "condition", "a Windows Installer condition");
-            const std::tuple<bool, const char*, const char*> lists[] = {
-                {!c.registry.empty(), "registry", "registry values"},
-                {!c.removeRegistry.empty(), "removeRegistry", "removing registry values"},
-                {!c.shortcuts.empty(), "shortcuts", "Start menu and desktop shortcuts"},
-                {!c.removeFiles.empty(), "removeFiles", "files Windows Installer removes"},
-                {!c.environment.empty(), "environment", "environment variables of Windows"},
-                {!c.services.empty(), "services", "Windows services"},
-                {!c.iniFiles.empty(), "iniFiles", ".ini file entries"},
-                {!c.extensions.empty(), "extensions", "file types registered with Windows"},
-                {!c.classes.empty(), "classes", "COM classes"},
-                {!c.typeLibs.empty(), "typeLibs", "COM type libraries"},
-                {!c.moveFiles.empty(), "moveFiles", "files Windows Installer copies or moves"},
-            };
-            for (auto& [present, key, what] : lists)
-                if (present) windowsOnly(c.where + "." + key, key, what);
+            windowsOnly(ir::windowsOnly(c));
             if (!c.duplicateFiles.empty()) notYet(c.where + ".duplicateFiles", "duplicateFiles", "second copies of files");
-            for (auto& cf : c.createFolders) {
-                usable(cf.directory, cf.where, "KOMPOU1071", "the directory of a createFolders entry");
-                if (!cf.permissions.empty()) windowsOnly(cf.where + ".permissions", "permissions", "Windows permissions, SDDL");
-            }
+            for (auto& cf : c.createFolders) usable(cf.directory, cf.where, "KOMPOU1071", "the directory of a createFolders entry");
         }
     }
 
-    void packageWide() {
-        for (auto& e : pkg_.native) {
-            if (e.kind == "firewall") windowsOnly(e.where, "firewall", "a rule of the Windows firewall");
-            else if (e.kind == "configEdit") windowsOnly(e.where, "configEdits", "configuration edits run by Windows Installer");
-            else if (e.kind == "scheduledTask") windowsOnly(e.where, "scheduledTasks", "tasks of the Windows Task Scheduler");
-            else windowsOnly(e.where, "closeApplications", "programs Windows Installer closes");
-        }
-        if (!pkg_.customActions.empty())
-            windowsOnly(pkg_.customActions.front().where, "customActions", "custom actions run by Windows Installer");
-        if (!pkg_.searches.empty()) windowsOnly(pkg_.searches.front().where, "searches", "registry and file searches of Windows Installer");
-        if (!pkg_.launchConditions.empty())
-            windowsOnly(pkg_.launchConditions.front().where, "launchConditions", "Windows Installer conditions");
-        if (!pkg_.msi.tables.empty()) windowsOnly(pkg_.msi.tables.front().where, "tables", "rows of Windows Installer tables");
-        if (!pkg_.msi.sequenceEntries.empty())
-            windowsOnly(pkg_.msi.sequenceEntries.front().where, "sequences", "Windows Installer sequences");
-        if (!pkg_.msi.binaries.empty()) windowsOnly("definition.binaries", "binaries", "the Binary table of Windows Installer");
-        if (!pkg_.ui.pages.empty()) windowsOnly(pkg_.ui.pages.front().where, "ui.pages", "pages of the Windows Installer dialogs");
-    }
 };
 
 } // namespace

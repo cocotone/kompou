@@ -1,5 +1,5 @@
 // `kompou init [dir]`: scaffolds installer.ts, msi.d.ts, tsconfig.json, README.txt and package.json. The installer.ts
-// builds as every target (.msi, .pkg, .dmg); with --target msi|pkg|dmg it is for that one alone.
+// builds as every target (.msi, .pkg, .dmg, .deb); with --target msi|pkg|dmg|deb it is for that one alone.
 // `kompou init [dir] --practice <id|file> --set <parameter>=<value>...`: the installer.ts made from a practice
 // (practice/Generate.h) instead of the example one (project/NewProject.h).
 #include "cli/Commands.h"
@@ -35,9 +35,10 @@ std::string buildCommand(Target target) {
 #endif
     }
     std::string command = std::string("kompou build --target ") + pipeline::targetName(target);
-    // A kompou without the macOS targets writes the definition, but cannot build it.
-    if (!pipeline::kMacosTargets)
-        command += ", with a kompou that has the macOS targets (KOMPOU_MACOS_TARGETS, docs/macos.md)";
+    // A kompou without the target writes the definition, but cannot build it.
+    if (!pipeline::hasTarget(target))
+        command += pipeline::isLinux(target) ? ", with a kompou that has the Linux targets (KOMPOU_LINUX_TARGETS, docs/linux.md)"
+                                             : ", with a kompou that has the macOS targets (KOMPOU_MACOS_TARGETS, docs/macos.md)";
     return command;
 }
 
@@ -189,7 +190,7 @@ int cmdInit(const ParsedArgs& a) {
         if (!target) {
             Diagnostics d;
             d.error("KOMPOU0003", "--target", "unknown target '" + a.get("--target") + "'",
-                    "Use --target msi, pkg or dmg for a definition of that package alone, or leave it out for one\n"
+                    "Use --target msi, pkg, dmg or deb for a definition of that package alone, or leave it out for one\n"
                     "definition that builds as all of them.");
             return finishDiagnostics(d, false);
         }

@@ -23,6 +23,7 @@ option(KOMPOU_BUILD_GUI "Build kompou-gui.exe (Editor and Previewer)" ON)
 # them out: no miniz, no Unicode data, no writers of .pkg and .dmg files, and kompou refuses those targets (KOMPOU0005).
 # Definitions for them, the practice for macOS and the macOS keys of signing.json are still read: they bring no dependency.
 option(KOMPOU_MACOS_TARGETS "Build the macOS targets (--target pkg, dmg)" ON)
+option(KOMPOU_LINUX_TARGETS "Build the Linux targets (--target deb)" ON)
 
 include(cmake/Dependencies.cmake)
 include(cmake/EmbedFile.cmake)

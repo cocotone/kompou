@@ -128,7 +128,7 @@ So check in `preinstall` whatever can be a reason not to install, and let `posti
 ![The same upgrade in three formats](images/upgrade-formats.svg)
 
 Windows Installer and dpkg know the product that is installed and do these steps for every package. Kompou writes the
-tables for Windows Installer; it does not build `.deb`, which is here for comparison.
+tables for Windows Installer; how its `.deb` upgrades is in [linux.md](linux.md#upgrades-and-removal).
 
 | | `.msi` of Kompou | `.pkg`, macOS alone | `.pkg` of Kompou | `.deb` |
 | - | - | - | - | - |

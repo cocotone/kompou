@@ -5,7 +5,7 @@ import { defineProduct, target } from "kompou";
 //   kompou build examples/hello/installer.ts --validate      a .msi (--validate works on Windows only)
 //   kompou build examples/hello/installer.ts --target pkg    a .pkg and its uninstaller
 //   kompou build examples/hello/installer.ts --target dmg    a disk image with both
-const mac = target() !== "msi";
+const mac = target() === "pkg" || target() === "dmg";
 
 export default defineProduct({
   product: {

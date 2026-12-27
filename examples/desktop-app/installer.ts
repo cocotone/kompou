@@ -15,7 +15,7 @@ import { defineProduct, importDirectory, shortcutComponent, target } from "kompo
 // signed and notarized (--signing, docs/signing.md). docs/cookbook/desktop-app.ts shows more of what a .msi can do for
 // an application: a desktop shortcut, a file type, an icon, installer dialogs.
 
-const mac = target() !== "msi";
+const mac = target() === "pkg" || target() === "dmg";
 const NAME = "Kompou Desktop Example";
 
 // An .app is a folder: installed as it is, one component per file.

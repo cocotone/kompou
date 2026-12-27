@@ -1,0 +1,251 @@
+#include "linuxpkg/Lower.h"
+
+#include "core/Text.h"
+#include "linuxpkg/Elf.h"
+#include "linuxpkg/Folders.h"
+
+#include <algorithm>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
+#include <map>
+#include <set>
+
+namespace fs = std::filesystem;
+
+namespace kompou::linuxpkg {
+
+namespace {
+
+std::string parentOf(const std::string& path) {
+    auto slash = path.rfind('/');
+    return slash == 0 || slash == std::string::npos ? std::string() : path.substr(0, slash);
+}
+
+std::string nameOf(const std::string& path) { return path.substr(path.rfind('/') + 1); }
+
+std::string readAll(const std::string& path) {
+    if (path.empty()) return {};
+    std::ifstream in(fs::u8path(path), std::ios::binary);
+    return std::string(std::istreambuf_iterator<char>(in), {});
+}
+
+const char* platformName(ir::Platform p) { return p == ir::Platform::X86 ? "x86" : p == ir::Platform::Arm64 ? "arm64" : "x64"; }
+uint16_t machineOf(ir::Platform p) { return p == ir::Platform::X86 ? kElf386 : p == ir::Platform::Arm64 ? kElfArm64 : kElfX64; }
+
+class Contents {
+public:
+    explicit Contents(Diagnostics& d) : d_(d) {}
+
+    void directory(const std::string& path, const std::string& where) {
+        for (std::string p = path; !p.empty(); p = parentOf(p)) {
+            auto [it, added] = items_.try_emplace(p);
+            if (!added) {
+                if (!it->second.directory) twice(p, where);
+                return;
+            }
+            it->second.path = p;
+            it->second.directory = true;
+            it->second.mode = 0755;
+            where_[p] = where;
+        }
+    }
+
+    void file(const std::string& path, const std::string& source, const std::string& where) {
+        std::error_code ec;
+        const auto from = fs::u8path(source);
+        Item item;
+        item.path = path;
+        item.source = source;
+        if (fs::is_symlink(from, ec)) {
+            item.link = fs::read_symlink(from, ec).generic_u8string();
+            item.mode = 0777;
+        } else {
+            item.size = uint64_t(fs::file_size(from, ec));
+            if (!ec && item.size > kMaxFileSize) {
+                d_.error("KOMPOU4201", where, source + " is 8 GiB or larger, which the package cannot carry",
+                         "Split the file, or ship it another way (a download on first start).");
+                return;
+            }
+        }
+        if (ec) return;  // reported by linuxpkg::check
+        if (auto it = items_.find(path); it != items_.end()) {
+            if (it->second.directory || it->second.source != source) twice(path, where);
+            return;
+        }
+        if (item.link.empty()) read(item, where);
+        add(item, where);
+    }
+
+    void link(const std::string& path, const std::string& to, const std::string& where) {
+        if (items_.count(path)) return twice(path, where);
+        Item item;
+        item.path = path;
+        item.link = to;
+        item.mode = 0777;
+        add(item, where);
+    }
+
+    /// Reports the links that do not lead to something in the package (KOMPOU1810).
+    void checkLinks() const {
+        for (auto& [path, item] : items_)
+            if (!item.link.empty() && !resolve(item))
+                d_.error("KOMPOU1810", where_.at(path), "the symbolic link " + path + " leads to " + item.link + ", which is not in the package",
+                         "Give the path of a file or folder that this package installs, in the same upper and lower case, or leave\n"
+                         "the link out (`exclude` of importDirectory).");
+    }
+
+    void config(const std::vector<std::string>& paths, const std::string& where) {
+        for (auto& [path, item] : items_) item.config = path.rfind("/etc/", 0) == 0 && !item.directory && item.link.empty();
+        for (size_t i = 0; i < paths.size(); ++i) {
+            auto it = items_.find(paths[i]);
+            if (it != items_.end() && !it->second.directory && it->second.link.empty()) it->second.config = true;
+            else
+                d_.error("KOMPOU1811", where + "[" + std::to_string(i) + "]", "'" + paths[i] + "' is not a file of the package",
+                         "Give the installed path of a file, e.g. \"/opt/example/settings.conf\". Files below /etc are\n"
+                         "configuration files without being listed.");
+        }
+    }
+
+    /// What the ELF files say (KOMPOU1814, KOMPOU1815).
+    void checkPrograms(ir::Platform platform, const std::string& target, bool dependsGiven, const std::string& dependsKey) const {
+        for (auto& [path, elf] : programs_)
+            if (elf.machine != machineOf(platform))
+                d_.warning("KOMPOU1814", where_.at(path), items_.at(path).source + " is not for " + platformName(platform) + ", the processor of the package",
+                           "Set product.platform to the processor that the programs are built for (\"x64\", the default, or \"arm64\"),\n"
+                           "or install the files that are built for " + std::string(platformName(platform)) + ".");
+        if (dependsGiven) return;
+        std::set<std::string> own, needed;
+        for (auto& [path, elf] : programs_) own.insert({elf.soname, nameOf(path)});
+        for (auto& [path, elf] : programs_)
+            for (auto& n : elf.needed)
+                if (!own.count(n)) needed.insert(n);
+        if (needed.empty()) return;
+        d_.warning("KOMPOU1815", dependsKey, "the programs of the package load " + join({needed.begin(), needed.end()}, ", ") + ", and " + dependsKey + " is empty",
+                   "Name the packages that have these libraries, so that installing the ." + target + " installs them too, e.g.\n"
+                   "depends: [\"libc6 (>= 2.35)\"]. `dpkg -S <library>` on the oldest system you support finds them (docs/linux.md#dependencies).");
+    }
+
+    std::vector<std::string> units() const {
+        std::vector<std::string> out;
+        for (auto& [path, item] : items_)
+            if (!item.directory && item.link.empty() && parentOf(path) == kSystemUnitFolder && isManagedUnit(nameOf(path), readAll(item.source)))
+                out.push_back(nameOf(path));
+        return out;
+    }
+
+    std::vector<Item> items() const {
+        std::vector<Item> out;
+        for (auto& [path, item] : items_) out.push_back(item);
+        return out;
+    }
+
+private:
+    void add(const Item& item, const std::string& where) {
+        directory(parentOf(item.path), where);
+        items_[item.path] = item;
+        where_[item.path] = where;
+    }
+
+    /// The permissions of a file, from how it starts, and its ELF header.
+    void read(Item& item, const std::string& where) {
+        std::ifstream in(fs::u8path(item.source), std::ios::binary);
+        char start[2] = {};
+        in.read(start, 2);
+        item.mode = start[0] == '#' && start[1] == '!' ? 0755 : 0644;
+        if (auto elf = readElf(in)) {
+            item.mode = 0755;
+            programs_[item.path] = *elf;
+            where_[item.path] = where;
+        }
+    }
+
+    void twice(const std::string& path, const std::string& where) {
+        d_.error("KOMPOU4202", where, "two entries install to " + path, "Install each file and folder once: change the directory or the name of one.");
+    }
+
+    /// Whether `item`, a link, leads to an entry of the package, through other links.
+    bool resolve(const Item& item) const {
+        std::vector<std::string> todo;  // the names still to follow, the next one last
+        std::string at = parentOf(item.path);
+        auto follow = [&](const std::string& target) {
+            if (target[0] == '/') at.clear();
+            auto names = split(target, '/');
+            todo.insert(todo.end(), names.rbegin(), names.rend());
+        };
+        follow(item.link);
+        for (int links = 0; !todo.empty();) {
+            auto name = todo.back();
+            todo.pop_back();
+            if (name.empty() || name == ".") continue;
+            if (name == "..") {
+                at = parentOf(at);
+                continue;
+            }
+            auto it = items_.find(at + "/" + name);
+            if (it == items_.end()) return false;
+            if (it->second.link.empty()) at = it->first;
+            else if (++links > 40) return false;  // links in a circle (MAXSYMLINKS of Linux)
+            else follow(it->second.link);
+        }
+        return !at.empty();
+    }
+
+    Diagnostics& d_;
+    std::map<std::string, Item> items_;
+    std::map<std::string, std::string> where_;  // path -> where it is declared
+    std::map<std::string, Elf> programs_;
+};
+
+} // namespace
+
+bool isManagedUnit(const std::string& name, const std::string& text) {
+    static const char* const kinds[] = {".service", ".socket", ".timer", ".path"};
+    if (name.find('@') != std::string::npos || std::none_of(std::begin(kinds), std::end(kinds), [&](auto* k) { return endsWith(name, k); })) return false;
+    // The name goes into the scripts of the package.
+    if (!std::all_of(name.begin(), name.end(), [](char c) {
+            return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-' || c == '_' || c == '.' || c == ':';
+        }))
+        return false;
+    for (auto& line : split(text, '\n'))
+        if (line.rfind("[Install]", 0) == 0) return true;
+    return false;
+}
+
+Product lower(const ir::Package& pkg, const Layout& layout, Diagnostics& d) {
+    auto& l = pkg.linuxExtras;
+    Product p;
+    p.name = l.packageName;
+    p.version = l.version.empty() ? pkg.product.version : l.version;
+    p.maintainer = l.maintainer;
+    p.summary = !l.summary.empty() ? l.summary : !pkg.product.description.empty() ? pkg.product.description : pkg.product.name;
+    p.summary = p.summary.substr(0, p.summary.find_first_of("\r\n"));
+    p.homepage = l.homepage;
+    p.description = replaceAll(l.description, "\r\n", "\n");
+    p.platform = pkg.product.platform;
+    p.deb = l.deb;
+    p.preinstall = readAll(l.preinstall);
+    p.postinstall = readAll(l.postinstall);
+    p.preremove = readAll(l.preremove);
+    p.postremove = readAll(l.postremove);
+
+    Contents contents(d);
+    for (auto& c : pkg.components) {
+        auto dir = layout.paths.find(c.directory);
+        if (dir == layout.paths.end()) continue;  // reported by linuxpkg::check
+        contents.directory(dir->second, c.where + ".directory");
+        for (auto& f : c.files)
+            contents.file(dir->second + "/" + (f.name.empty() ? fs::u8path(f.source).filename().u8string() : f.name), f.source, f.where);
+        for (auto& cf : c.createFolders)
+            if (auto it = layout.paths.find(cf.directory); it != layout.paths.end()) contents.directory(it->second, cf.where);
+    }
+    for (auto& [link, to] : l.links) contents.link(link, to, l.where + ".links." + link);
+    contents.checkLinks();
+    contents.config(l.configFiles, l.where + ".configFiles");
+    contents.checkPrograms(p.platform, "deb", !l.deb.depends.empty(), l.deb.where + ".depends");
+    p.units = contents.units();
+    p.items = contents.items();
+    return p;
+}
+
+} // namespace kompou::linuxpkg

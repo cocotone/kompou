@@ -181,6 +181,8 @@ in this order:
   [tools/package-release.ps1](../tools/package-release.ps1)
   reads the option from each tree's `CMakeCache.txt`: with it on, the zip gets `licenses\miniz.txt` and
   `licenses\Unicode.txt`, and both in `sbom.spdx.json`.
+- The Linux targets (`--target deb`) are built by default too, `-DKOMPOU_LINUX_TARGETS=OFF` leaves them out
+  ([linux.md](linux.md#a-kompou-without-the-linux-targets)), and the `*-all-hosts` presets set it `ON`. They need miniz as well.
 
 ## Tests
 
@@ -203,6 +205,7 @@ many of the same tests ([porting/README.md](../porting/README.md)).
 | `security.*`, `lint.*` | hidden data stays hidden and an old custom action host is refused; the lint of scripts reports what it should and nothing else |
 | `sign.*` | code signing: the unit tests, the plan of a dry run, errors of `signing.json`, the staging folder, and real signing tools with a throwaway certificate (`sign.e2e`, skipped when a tool is missing) |
 | `macos.*` | the `.pkg` and `.dmg` files; `macos.not-built-*` instead in a build without the [macOS targets](macos.md#a-kompou-without-the-macos-targets) |
+| `linux.*` | the `.deb` files: the same bytes on every system, what is in them, and the definitions that are refused; `linux.not-built-*` instead in a build without the [Linux targets](linux.md#a-kompou-without-the-linux-targets) |
 | `practices.check` | the files of `practices/` match their schema and `types/msi.d.ts`; needs Node.js |
 | `m1_hardcoded*` | a package assembled in C++, without a definition, passes ICE validation |
 | `diagnostics.coverage` | every diagnostic code is reported by a test (or has a reason in `tests/diagnostics-untested.txt`) and is listed in [diagnostics.md](diagnostics.md#all-codes) |
@@ -262,7 +265,7 @@ The build scripts take the level: `scripts\build-release.bat --minimum-tests`,
 | Level | Jobs |
 | ----- | ---- |
 | `minimum` | Windows x64 with the three custom action hosts, `ctest -L minimum` and the install round trips of [tests/smoke/roundtrip-all.ps1](../tests/smoke/roundtrip-all.ps1) `-Level minimum`; `macos-rust` on Apple silicon and `linux-rust` on x64 with `ctest -L minimum`; the cross test of the three |
-| `full` | Windows x64, x86 and ARM64 with every test, every install round trip and the release zips; the ARM64 zip on Arm64 Windows; a build without the macOS targets; the [lifecycle tests](#lifecycle-tests); the installer dialogs clicked through ([tests/smoke/uiwalk-all.ps1](../tests/smoke/uiwalk-all.ps1)) and compared with `kompou preview`; `macos-universal`, `macos-gnome`, `linux-rust` on x64 and Arm64 with kompou-gui, `linux-gnome`, each with the code page corrections against Microsoft's tables; the static Linux programs built in Alpine; the porting layer's PE, SDDL and font code against Windows; [macos-pkg.yml](../.github/workflows/macos-pkg.yml) without its signing jobs (its large package test can be left out: input `large-packages`, then no release accepts the run); the cross test of all of them |
+| `full` | Windows x64, x86 and ARM64 with every test, every install round trip and the release zips; the ARM64 zip on Arm64 Windows; a build without the macOS and Linux targets; the [lifecycle tests](#lifecycle-tests); the installer dialogs clicked through ([tests/smoke/uiwalk-all.ps1](../tests/smoke/uiwalk-all.ps1)) and compared with `kompou preview`; `macos-universal`, `macos-gnome`, `linux-rust` on x64 and Arm64 with kompou-gui, `linux-gnome`, each with the code page corrections against Microsoft's tables; the static Linux programs built in Alpine; the porting layer's PE, SDDL and font code against Windows; [macos-pkg.yml](../.github/workflows/macos-pkg.yml) without its signing jobs (its large package test can be left out: input `large-packages`, then no release accepts the run); the cross test of all of them |
 
 The custom action hosts of the macOS and Linux builds come from
 [cahosts.yml](../.github/workflows/cahosts.yml), built at the same time on Windows: those jobs build

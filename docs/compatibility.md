@@ -14,6 +14,7 @@ same definition upgrade each other. Breaking changes come only with a major vers
 | Meaning of a definition | A key keeps its effect on the package and its default. A fix may change a package only where it did not do what the documentation says. | the test packages, ICE validation and install round trips in CI |
 | Derived GUIDs | Without `productCode` and `guid`, the ProductCode and the component GUIDs come from the same inputs (upgrade code, version, platform; the key path's location) and are the same with every 1.x. Packages built by different 1.x versions follow the component rules across upgrades. | unit test `derived_guids_are_frozen` |
 | macOS packages, from v1.3.0 ([macos.md](macos.md)) | The ids of the packages (`<identifier>.<feature id in lowercase>`), which are also those of [the features' choices](macos.md#the-ids-of-the-choices), the paths of the `MacFolder` ids and the file name `Uninstall <name>.pkg` stay. Packages built by different 1.x versions upgrade each other, and an uninstaller removes what any of them installed. The packages work on [macOS 13 and later](macos.md#supported-versions-of-macos). | unit test `mac_package_ids_are_frozen`; macos-pkg.yml installs, upgrades and uninstalls |
+| Linux packages, from v1.5.0 ([linux.md](linux.md)) | The package has the name `linux.packageName`, and the paths of the `LinuxFolder` ids stay. Packages built by different 1.x versions upgrade each other. The arguments of the scripts stay. | the unit tests `linux_*` |
 | signing.json ([signing.md](signing.md#who-signs-signingjson)) | The keys, their values and defaults keep their meaning. New ones may be added. | ctest `sign.unit` |
 | Diagnostic codes | A code keeps its meaning and severity; see [diagnostics.md](diagnostics.md#stability). | ctest `diagnostics.coverage` |
 | Command line | The commands and options in [cli.md](cli.md) keep their meaning; the exit codes stay (`0` success, `1` errors, `2` a wrong command line; warnings never fail a command). What cli.md does not list is an error and may get a meaning later. | the `cli.*` tests |
@@ -28,7 +29,7 @@ Not covered, and free to improve in a minor version:
 - Details of the tables that do not change what the package installs: generated ids and short
   names, row order, sequence numbers between standard actions, the custom action host's version.
 - The bytes of a `.pkg` or `.dmg` beyond what it installs and the ids above: compression, the layout of the Finder
-  window, the texts of the uninstaller, the scripts that Kompou adds, and the ids of choices with a `$`.
+  window, the texts of the uninstaller, the scripts that Kompou adds, and the ids of choices with a `$`. Likewise those of a `.deb`.
 - `tables` and `product.table()` write raw rows; what they mean is Windows Installer's business.
 - `extras\` of the releases (the Windows Sandbox and Tart E2E tests and the Visual C++ runtime tools): their
   scripts, options and output. Their files carry their own version in `format`

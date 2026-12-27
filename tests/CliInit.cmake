@@ -2,7 +2,7 @@
 # --target, an installer.ts for that target alone. The next step that init prints is a command that works on this
 # system. An unknown target writes nothing. The root's tests (Windows) and the porting's (macOS, Linux) run it.
 #
-#   cmake -DKOMPOU=<kompou> -DMACOS_TARGETS=<ON|OFF> -DWORK=<dir> [-DNODE=<node> -DTSC=<tsc.js>] -P CliInit.cmake
+#   cmake -DKOMPOU=<kompou> -DMACOS_TARGETS=<ON|OFF> -DLINUX_TARGETS=<ON|OFF> -DWORK=<dir> [-DNODE=<node> -DTSC=<tsc.js>] -P CliInit.cmake
 cmake_minimum_required(VERSION 3.25)
 
 file(REMOVE_RECURSE "${WORK}")
@@ -51,6 +51,12 @@ else()
 endif()
 set(next_pkg "kompou build --target pkg")
 set(next_dmg "kompou build --target dmg")
+set(next_deb "kompou build --target deb")
+set(next_end_deb ", with a kompou that has the Linux targets")
+if(LINUX_TARGETS)
+    list(APPEND targets deb)
+    set(next_end_deb "\r?\n")
+endif()
 
 # One definition for every target.
 set(dir "${WORK}/all")
@@ -81,11 +87,13 @@ if(NOT ts STREQUAL "// kept\n")
 endif()
 
 # One target alone. The definition is written in a kompou without the macOS targets too.
-foreach(target msi pkg dmg)
+foreach(target msi pkg dmg deb)
     set(dir "${WORK}/${target}")
     run(out "${KOMPOU}" init "${dir}" --target ${target})
     if(target STREQUAL "msi")
         expect("${out}" "next: ${next_msi}\r?\n" "init --target msi")
+    elseif(target STREQUAL "deb")
+        expect("${out}" "next: ${next_deb}${next_end_deb}" "init --target deb")
     else()
         expect("${out}" "next: ${next_${target}}${next_end}" "init --target ${target}")
     endif()
@@ -93,9 +101,11 @@ foreach(target msi pkg dmg)
     file(READ "${dir}/installer.ts" ts)
     reject("${ts}" "target\\(\\)|@[A-Z_]+@" "init --target ${target}")
     if(target STREQUAL "msi")
-        reject("${ts}" "macos:|Mac[A-Z]" "init --target msi")
+        reject("${ts}" "macos:|Mac[A-Z]|linux" "init --target msi")
+    elseif(target STREQUAL "deb")
+        reject("${ts}" "macos:|Mac[A-Z]|ProgramFiles" "init --target deb")
     else()
-        reject("${ts}" "ProgramFiles" "init --target ${target}")
+        reject("${ts}" "ProgramFiles|linux" "init --target ${target}")
     endif()
     typecheck("${dir}")
     if(target IN_LIST targets)

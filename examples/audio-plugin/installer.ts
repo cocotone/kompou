@@ -14,7 +14,7 @@ import { defineProduct, importDirectory, target, type DirectorySpec, type Featur
 // (docs/practices.md), where every folder comes with its source. The files of payload/ are stand-ins: put your
 // plug-in's bundles there (on macOS, universal binaries; sign and notarize with --signing, docs/signing.md).
 
-const mac = target() !== "msi";
+const mac = target() === "pkg" || target() === "dmg";
 const NAME = "Example Synth";
 const VENDOR = "Kompou examples";
 const payload = mac ? "payload/macos" : "payload/windows";

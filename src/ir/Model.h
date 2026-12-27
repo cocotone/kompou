@@ -9,7 +9,7 @@
 // keeps the door open for other back ends (e.g. MSIX) later.
 //
 // Everything MSI-specific that has no portable meaning lives in `MsiExtras`; what only the macOS
-// back ends (src/pkg, src/dmg) read lives in `MacosExtras`.
+// back ends (src/pkg, src/dmg) read lives in `MacosExtras`, and what only the Linux one (src/linuxpkg) reads in `LinuxExtras`.
 #pragma once
 
 #include <map>
@@ -526,6 +526,30 @@ struct MacosExtras {
     MacDmg dmg;
 };
 
+/// What only a .deb has: the `linux.deb` section, the relations to other packages as dpkg writes them.
+struct LinuxDeb {
+    std::vector<std::string> depends, recommends, conflicts, replaces;  // "libgtk-3-0t64 (>= 3.24) | libgtk-3-0"
+    std::string section;                                                // "sound"
+    std::string where = "linux.deb";
+};
+
+/// What only the Linux targets read (`linux`): the package that `--target deb` writes.
+struct LinuxExtras {
+    std::string packageName;  // "example-synth"
+    std::string version;      // default: product.version
+    std::string maintainer;   // "Name <address>"
+    std::string summary;      // one line; default: product.description, else product.name
+    std::string description;  // more lines
+    std::string homepage;
+    /// The path of a symbolic link -> the path of what it leads to, both absolute.
+    std::vector<std::pair<std::string, std::string>> links;
+    std::vector<std::string> configFiles;  // installed paths, besides the files below /etc
+    // Shell scripts (absolute paths on the build machine). The last two run only when the product is removed, not in an upgrade.
+    std::string preinstall, postinstall, preremove, postremove;
+    LinuxDeb deb;
+    std::string where = "linux";
+};
+
 struct Package {
     std::string baseDir;  // directory containing installer.ts; relative paths resolve here
     Product product;
@@ -543,6 +567,7 @@ struct Package {
     Signing signing;
     MsiExtras msi;
     MacosExtras macos;
+    LinuxExtras linuxExtras;  // not `linux`, which GCC defines as a macro in its GNU modes
 };
 
 } // namespace kompou::ir

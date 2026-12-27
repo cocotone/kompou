@@ -231,13 +231,13 @@ constexpr size_t kAnyNumber = size_t(-1);
 const std::vector<Command>& commands() {
     static const std::vector<Command> kCommands = {
         {"init", cmdInit, 1, {"--force", "--types-only"}, {"--target", "--practice", "--set", "--lang"}, {},
-         R"(  kompou init [dir] [--target msi|pkg|dmg] [--force] [--types-only]
+         R"(  kompou init [dir] [--target msi|pkg|dmg|deb] [--force] [--types-only]
                                                        scaffold installer.ts, msi.d.ts, tsconfig.json, package.json;
                                                        installer.ts builds as every target, or as the one given
   kompou init [dir] --practice <id|file> [--set <parameter>=<value>]... [--lang en|ja] [--force]
                                                        the same, with an installer.ts made from a practice
 )",
-         R"(  --target msi|pkg|dmg      write an installer.ts for this target alone
+         R"(  --target msi|pkg|dmg|deb  write an installer.ts for this target alone
   --force                   overwrite files that exist (msi.d.ts is always written)
   --types-only              write msi.d.ts only, e.g. after an upgrade of kompou
   --practice <id|file>      make installer.ts from this practice (`kompou practices` lists them)
@@ -250,9 +250,10 @@ const std::vector<Command>& commands() {
          {"--dump-tables", "--dump-ir"},
          R"(  kompou build [installer.ts] [-o out.msi] [options]   build a package
 )",
-         R"(  -o, --out <file>          output package (default: <entry name>.msi, .pkg or .dmg next to the entry)
-  --target msi|pkg|dmg      what to build: a Windows Installer package (msi, the default), a macOS
-                            installer package (pkg) or a macOS disk image with it (dmg); docs/macos.md
+         R"(  -o, --out <file>          output package (default: <entry name>.msi, .pkg, .dmg or .deb next to the entry)
+  --target msi|pkg|dmg|deb  what to build: a Windows Installer package (msi, the default), a macOS
+                            installer package (pkg), a macOS disk image with it (dmg; docs/macos.md)
+                            or a package for Debian and Ubuntu (deb; docs/linux.md)
   --culture <name>[,...]    build for these cultures, e.g. ja-JP or en-US,de-DE (default: from
                             product.language, else en-US); {culture} in paths is replaced
   --strings <dir>           strings files <culture>.json (default: strings/ next to the entry)

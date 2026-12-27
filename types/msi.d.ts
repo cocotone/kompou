@@ -80,6 +80,25 @@ declare module "kompou" {
     | "MacLaunchDaemonsFolder" // /Library/LaunchDaemons (per-machine packages only)
     | "MacUsrLocalBinFolder"; // /usr/local/bin (per-machine packages only)
 
+  /**
+   * Folders of Linux that a `--target deb` build installs into (docs/linux.md). A package is for the whole computer.
+   */
+  export type LinuxFolder =
+    | "LinuxOptFolder" // /opt: a folder of the product's own below it, e.g. /opt/example-synth
+    | "LinuxUsrBinFolder" // /usr/bin (for a command, linux.links is usually enough)
+    | "LinuxUsrLibFolder" // /usr/lib
+    | "LinuxUsrShareFolder" // /usr/share
+    | "LinuxEtcFolder" // /etc: its files are configuration files
+    | "LinuxVarLibFolder" // /var/lib
+    | "LinuxApplicationsFolder" // /usr/share/applications: .desktop files
+    | "LinuxIconsFolder" // /usr/share/icons/hicolor
+    | "LinuxMimePackagesFolder" // /usr/share/mime/packages: XML files that describe file types
+    | "LinuxFontsFolder" // /usr/share/fonts
+    | "LinuxSystemdSystemFolder" // /usr/lib/systemd/system: units, which the package enables and starts
+    | "LinuxVST3Folder" // /usr/lib/vst3
+    | "LinuxCLAPFolder" // /usr/lib/clap
+    | "LinuxLV2Folder"; // /usr/lib/lv2
+
   /** Standard actions that custom actions can be scheduled relative to. */
   export type StandardAction =
     | "FindRelatedProducts"
@@ -227,8 +246,8 @@ declare module "kompou" {
 
   /** Directory table row. */
   export interface DirectorySpec<D extends string> {
-    /** Another directory, a standard folder of Windows, or (`--target pkg` / `dmg`) a folder of macOS. */
-    parent: D | StandardDirectory | MacFolder;
+    /** Another directory, a standard folder of Windows, (`--target pkg` / `dmg`) a folder of macOS or (`--target deb`) one of Linux. */
+    parent: D | StandardDirectory | MacFolder | LinuxFolder;
     /** Long folder name. "." means "same folder as parent". */
     name: string;
     /** Explicit 8.3 name; generated when omitted. */
@@ -693,7 +712,7 @@ declare module "kompou" {
    * The GUID is derived from the key path location unless `guid` is given (null = unmanaged component).
    */
   export interface ComponentSpec<D extends string, F extends string> {
-    directory: D | StandardDirectory | MacFolder;
+    directory: D | StandardDirectory | MacFolder | LinuxFolder;
     /** The feature(s) that install the component; it stays until the last of them is removed. */
     feature?: F | F[];
     /** The same as `feature` with an array; both may be given and are combined. */
@@ -721,7 +740,13 @@ declare module "kompou" {
     shortcuts?: ShortcutSpec<D>[];
     removeFiles?: RemoveFileSpec<D>[];
     /** CreateFolder table: folders created (also when empty), optionally with their permissions. */
-    createFolders?: (D | StandardDirectory | MacFolder | { directory: D | StandardDirectory | MacFolder; permissions?: Sddl })[];
+    createFolders?: (
+      | D
+      | StandardDirectory
+      | MacFolder
+      | LinuxFolder
+      | { directory: D | StandardDirectory | MacFolder | LinuxFolder; permissions?: Sddl }
+    )[];
     environment?: EnvironmentSpec[];
     /** ServiceInstall/ServiceControl (the key path file is the service executable). */
     services?: ServiceSpec[];
@@ -1007,6 +1032,73 @@ declare module "kompou" {
      * The macOS installer package and disk image (`--target pkg`, `--target dmg`; docs/macos.md).
      */
     macos?: MacosSpec<NoInfer<F>>;
+    /**
+     * The Linux package (`--target deb`; docs/linux.md).
+     */
+    linux?: LinuxSpec;
+  }
+
+  /**
+   * What only the Linux target reads: `kompou build --target deb`, a package for Debian, Ubuntu and the systems made from
+   * them. It has the files of all features. The other targets ignore this section.
+   */
+  export interface LinuxSpec {
+    /**
+     * The name of the package, e.g. "example-synth": two or more lowercase letters, digits, "+", "-" and ".". Required for the
+     * Linux target; never change it afterwards (apt and dpkg know the installed product by it).
+     */
+    packageName?: string;
+    /** The version of the package, e.g. "2.0.0~beta1", which is older than "2.0.0". Default: product.version. */
+    version?: string;
+    /** Who users can write to: "Example, Inc. <support@example.com>". Required for the Linux target. */
+    maintainer?: string;
+    /** What the product is, in one line. Default: product.description, else product.name. */
+    summary?: string;
+    /** More about the product, in several lines. */
+    description?: string;
+    /** The URL of the product's site. */
+    homepage?: string;
+    /**
+     * Symbolic links: the path of the link -> the installed path of what it leads to, which the package has, e.g.
+     * `{ "/usr/bin/example": "/opt/example/bin/example" }`.
+     */
+    links?: { [link: string]: string };
+    /**
+     * The installed paths of configuration files: an upgrade keeps what the user changed in them. Files below /etc are
+     * configuration files without being listed.
+     */
+    configFiles?: string[];
+    /**
+     * Scripts for /bin/sh (relative to installer.ts), run as root before and after the files are installed. The first
+     * argument is "install" or "upgrade".
+     */
+    preinstall?: string;
+    postinstall?: string;
+    /**
+     * Scripts run before and after the files are deleted when the product is removed, not in an upgrade. The first argument
+     * is "remove"; `postremove` runs again with "purge" when the user deletes the configuration files too (apt purge).
+     */
+    preremove?: string;
+    postremove?: string;
+    /** What only a .deb has. */
+    deb?: LinuxDebSpec;
+  }
+
+  /** The relations of a .deb to other packages, as Debian writes them, and its section. */
+  export interface LinuxDebSpec {
+    /**
+     * The packages that the product needs, which apt installs with it, e.g. `["libc6 (>= 2.35)", "libgtk-3-0t64 | libgtk-3-0"]`.
+     * Kompou does not find them out: a build with programs and without `depends` warns (docs/linux.md#dependencies).
+     */
+    depends?: string[];
+    /** Packages that apt installs with it by default, but that the product works without. */
+    recommends?: string[];
+    /** Packages that cannot be installed at the same time. */
+    conflicts?: string[];
+    /** Packages whose files this one takes over, e.g. an earlier name of the product. */
+    replaces?: string[];
+    /** The section of the archive, e.g. "sound", "utils" or "devel". */
+    section?: string;
   }
 
   /**
@@ -1244,11 +1336,12 @@ declare module "kompou" {
 
   /**
    * What this build writes: "msi" (a Windows Installer package, the default), "pkg" (a macOS installer
-   * package) or "dmg" (a macOS disk image with the installer package), from `kompou build --target`.
-   * One definition says per target what to install (docs/macos.md):
+   * package), "dmg" (a macOS disk image with the installer package) or "deb" (a package for Debian and Ubuntu), from
+   * `kompou build --target`. One definition says per target what to install (docs/macos.md, docs/linux.md). A new release of
+   * Kompou can add a target: ask for the ones you mean, not for "not msi".
    * `parent: target() === "msi" ? "ProgramFiles64Folder" : "MacApplicationsFolder"`.
    */
-  export function target(): "msi" | "pkg" | "dmg";
+  export function target(): "msi" | "pkg" | "dmg" | "deb";
 
   /** kompou version that evaluates the definition. */
   export const version: string;

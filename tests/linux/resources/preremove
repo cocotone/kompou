@@ -1,0 +1,3 @@
+#!/bin/sh
+false  # no -e: goes on
+echo "preremove $1" >> /var/log/kompou-keys.log

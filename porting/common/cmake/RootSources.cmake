@@ -18,6 +18,8 @@
 #                                  put the new hash here (`cmake -DPRINT_HASHES=ON -P porting/common/cmake/CheckRoot.cmake`).
 #   MACOS                          compiled unchanged as AS_IS, but only with KOMPOU_MACOS_TARGETS (the macOS
 #                                  targets, the root's CMakeLists.txt); left out otherwise
+#   LINUX                          the same with KOMPOU_LINUX_TARGETS (the Linux targets)
+#   MACOS_OR_LINUX                 the same with either of them
 #   PENDING <phase>                not built yet; the phase that adds it
 #   EXCLUDED <reason>              never built on macOS / Linux
 #
@@ -40,12 +42,13 @@ kompou_root_source(core/Json.cpp                LIB AS_IS)
 kompou_root_source(core/Uuid.cpp                LIB AS_IS)
 kompou_root_source(core/TsText.cpp              LIB AS_IS)
 kompou_root_source(core/Sha1.cpp                LIB MACOS)
-kompou_root_source(core/Compress.cpp            LIB MACOS)   # miniz
+kompou_root_source(core/Compress.cpp            LIB MACOS_OR_LINUX)   # miniz
 kompou_root_source(core/Diagnostics.cpp         LIB AS_IS)
 kompou_root_source(core/Process.cpp             LIB REPLACED common/src/core/Process.cpp
     46de45e606e329f853348f98bd87756b1246f24190479e4dd49a15297f6f038d)   # posix_spawn, PATH search, no shell, environment overrides
 kompou_root_source(ir/FromJson.cpp              LIB AS_IS)
 kompou_root_source(ir/Localization.cpp          LIB AS_IS)
+kompou_root_source(ir/WindowsOnly.cpp           LIB AS_IS)
 kompou_root_source(frontend/Frontend.cpp        LIB REPLACED common/src/frontend/Frontend.cpp
     dbda1b0424ac09213b71a279780d59d6fcd71d7b2a3afa3bee68bc9616c84ec7)   # esbuild's names, .reg files, getenv
 kompou_root_source(lint/Lint.cpp                LIB AS_IS)
@@ -86,6 +89,14 @@ kompou_root_source(dmg/Build.cpp                LIB MACOS)
 kompou_root_source(dmg/DsStore.cpp              LIB MACOS)
 kompou_root_source(dmg/Hfs.cpp                  LIB MACOS)
 kompou_root_source(dmg/Udif.cpp                 LIB MACOS)
+# The Linux packages (--target deb): as the macOS ones.
+kompou_root_source(linuxpkg/Check.cpp           LIB AS_IS)
+kompou_root_source(linuxpkg/Deb.cpp             LIB LINUX)
+kompou_root_source(linuxpkg/Elf.cpp             LIB LINUX)
+kompou_root_source(linuxpkg/Folders.cpp         LIB AS_IS)
+kompou_root_source(linuxpkg/Lower.cpp           LIB LINUX)
+kompou_root_source(linuxpkg/Scripts.cpp         LIB LINUX)
+kompou_root_source(linuxpkg/Tar.cpp             LIB LINUX)
 # Code signing: portable (SHA-256, PE/CAB/CFB readers, jsign or a command; signtool reports KOMPOU0407).
 # `kompou sign --stage msi` records external cabinets by opening the finished package with MSIDBOPEN_TRANSACT,
 # which the MSI layer of the port does not offer yet: KOMPOU0420 there (`kompou build --signing` records them

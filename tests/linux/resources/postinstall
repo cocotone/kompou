@@ -1,0 +1,4 @@
+#!/bin/sh -e
+# Run in a subshell: the exit below ends this script alone.
+echo "postinstall $1" >> /var/log/kompou-keys.log
+exit 0

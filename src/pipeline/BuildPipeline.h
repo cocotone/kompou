@@ -2,11 +2,12 @@
 //
 //   installer.ts --frontend--> definition JSON --FromJson--> IR --lint--> MSI back end --> .msi
 //   (+ optional code signing, table dump, baseline upgrade check and ICE validation)
-//                                                                   \--> macOS back end --> .pkg / .dmg
+//                                                                   |--> macOS back end --> .pkg / .dmg
+//                                                                   \--> Linux back end --> .deb
 //
 // The target (`--target`) chooses the back end. The definition sees it through `target()`, so that
-// one installer.ts can say per target what to install. The macOS back end can be
-// left out of kompou with the CMake option KOMPOU_MACOS_TARGETS (kMacosTargets).
+// one installer.ts can say per target what to install. The macOS and Linux back ends can be
+// left out of kompou with the CMake options KOMPOU_MACOS_TARGETS and KOMPOU_LINUX_TARGETS (hasTarget).
 //
 // Progress messages ("built ...", "signed ...") go to the log callback; problems go to the
 // diagnostics. Nothing is printed directly.
@@ -21,32 +22,43 @@
 #ifndef KOMPOU_MACOS_TARGETS
 #define KOMPOU_MACOS_TARGETS 0
 #endif
+#ifndef KOMPOU_LINUX_TARGETS
+#define KOMPOU_LINUX_TARGETS 0
+#endif
 
 namespace kompou::pipeline {
 
-/// What `kompou build` writes: a Windows Installer package, a macOS installer package, or a macOS disk
-/// image that carries the installer package.
-enum class Target { Msi, Pkg, Dmg };
+/// What `kompou build` writes: a Windows Installer package, a macOS installer package, a macOS disk
+/// image that carries the installer package, or a package of Debian and Ubuntu.
+enum class Target { Msi, Pkg, Dmg, Deb };
 
-/// "msi", "pkg" or "dmg": the value of --target, of target() in a definition, and the file extension.
+constexpr bool isMacos(Target t) { return t == Target::Pkg || t == Target::Dmg; }
+constexpr bool isLinux(Target t) { return t == Target::Deb; }
+
+/// "msi", "pkg", "dmg" or "deb": the value of --target, of target() in a definition, and the file extension.
 const char* targetName(Target t);
 
-/// The target named by --target, or nullopt. It knows pkg and dmg in every build, so that a build without
-/// them can say why it refuses them.
+/// The target named by --target, or nullopt. It knows all of them in every build, so that a build without
+/// one can say why it refuses them.
 std::optional<Target> parseTarget(const std::string& name);
 
 /// Whether this kompou writes the macOS targets (pkg, dmg). The CMake option KOMPOU_MACOS_TARGETS,
 /// ON by default and in the releases, leaves them out when it is OFF (docs/macos.md).
 constexpr bool kMacosTargets = KOMPOU_MACOS_TARGETS != 0;
 
-/// KOMPOU0005: `what` ("--target pkg", "--stage pkg") needs the macOS targets, which this kompou was
-/// built without.
-void refuseMacosTargets(const std::string& what, Diagnostics& d);
+/// Whether this kompou writes the Linux target (deb): the same with the CMake option KOMPOU_LINUX_TARGETS (docs/linux.md).
+constexpr bool kLinuxTargets = KOMPOU_LINUX_TARGETS != 0;
+
+/// Whether this kompou can build `t`.
+constexpr bool hasTarget(Target t) { return isMacos(t) ? kMacosTargets : isLinux(t) ? kLinuxTargets : true; }
+
+/// KOMPOU0005: `what` ("--target pkg", "--stage pkg") needs the target `t`, which this kompou was built without.
+void refuseTarget(const std::string& what, Target t, Diagnostics& d);
 
 struct BuildRequest {
     Target target = Target::Msi;
     std::string entry;          // installer.ts / .js / .json (absolute or relative to the current folder)
-    std::string outputPath;     // empty = <entry name>.<msi|pkg|dmg> next to the entry
+    std::string outputPath;     // empty = <entry name>.<msi|pkg|dmg|deb> next to the entry
     std::string culture;        // "de-DE"; empty = from product.language, else en-US
     std::string stringsDir;     // strings files; empty = strings/ next to the entry
     // "{culture}" in outputPath, dumpTablesPath, dumpIrPath and baselinePath is replaced by the

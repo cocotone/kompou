@@ -8,7 +8,7 @@ every command with its options and exit code.
 [practices](#practices) · [targets](#targets) · [guid](#guid)
 
 ```
-kompou init [dir] [--target msi|pkg|dmg] [--force] [--types-only]
+kompou init [dir] [--target msi|pkg|dmg|deb] [--force] [--types-only]
 kompou init [dir] --practice <id|file> [--set <parameter>=<value>]... [--lang en|ja] [--force]
 kompou build [installer.ts] [-o out.msi] [options]
 kompou stage [installer.ts] -o <staging dir> [--target msi|pkg]
@@ -66,9 +66,10 @@ payload and `package.json` in `dir` (default: the current directory). Existing f
 unless you pass `--force`, except `msi.d.ts`, which is always refreshed. `--types-only` writes only
 `msi.d.ts`, which is how you update the types after upgrading kompou.
 
-The `installer.ts` builds as every target (`msi`, `pkg`, `dmg`): it chooses the folder with `target()`
-and has a `macos` section ([macos.md](macos.md#one-definition-three-targets)). Replace the example
-`macos.pkg.identifier` with your own before the first release of a macOS package. `--target` writes an
+The `installer.ts` builds as every target (`msi`, `pkg`, `dmg`, `deb`): it chooses the folder with `target()`
+and has a `macos` and a `linux` section ([macos.md](macos.md#one-definition-three-targets),
+[linux.md](linux.md#one-definition-for-every-system)). Replace the example `macos.pkg.identifier`, `linux.packageName`
+and `linux.maintainer` with your own before the first release of such a package. `--target` writes an
 `installer.ts` for one target instead, without the parts of the others; `pkg` and `dmg` differ only in
 the comments that say how to build. An unknown target is `KOMPOU0003`. With `--practice` there is no
 `--target`: the practice says what it is for.
@@ -130,8 +131,8 @@ kompou init my-plugin-mac --practice audio-plugin-macos --set "vendor=My Company
 | Option | Meaning |
 | ------ | ------- |
 | `installer.ts` | entry file: `.ts`, `.js` (CommonJS or ESM) or `.json`; default `installer.ts` |
-| `-o, --out <file>` | output package; default `<entry name>.msi` (`.pkg`, `.dmg` with `--target`) next to the entry |
-| `--target msi\|pkg\|dmg` | what to build: a Windows Installer package (`msi`, the default), a macOS installer package (`pkg`) or a macOS disk image with it (`dmg`); see [below](#macos-targets) |
+| `-o, --out <file>` | output package; default `<entry name>.msi` (`.pkg`, `.dmg`, `.deb` with `--target`) next to the entry |
+| `--target msi\|pkg\|dmg\|deb` | what to build: a Windows Installer package (`msi`, the default), a macOS installer package (`pkg`), a macOS disk image with it (`dmg`; see [below](#macos-targets)) or a package for Debian and Ubuntu (`deb`; see [below](#linux-target)) |
 | `--culture <name>[,...]` | build for this culture (`ja-JP`), or once per culture (`en-US,ja-JP,de-DE`); default: from `product.language`, else `en-US` (see [localization.md](localization.md)) |
 | `--strings <dir>` | folder of the strings files `<culture>.json`; default `strings` next to the entry |
 | `--validate` | run ICE validation afterwards; ICE errors fail the build |
@@ -230,6 +231,16 @@ With `--target pkg` or `dmg`, the definition is checked for macOS and sees the t
   refused (`KOMPOU0004`).
 - A kompou built without `pkg` and `dmg` ([how](macos.md#a-kompou-without-the-macos-targets)) refuses them
   (`KOMPOU0005`).
+
+### Linux target
+
+With `--target deb`, the definition is checked for Linux and sees the target through `target()` ([linux.md](linux.md)):
+
+- `deb` writes a package for Debian and Ubuntu, for the processor of `product.platform`.
+- `SOURCE_DATE_EPOCH` sets the time written into it.
+- The options of Windows Installer packages (see above) and those of signing (`--signing`, `--staging`, `--payload`, `--dry-run`)
+  are refused (`KOMPOU0004`).
+- A kompou built without `deb` ([how](linux.md#a-kompou-without-the-linux-targets)) refuses it (`KOMPOU0005`).
 
 ## stage
 
@@ -485,14 +496,16 @@ as a warning, and the exit code is 1. `--json` prints the same list as JSON.
 ## targets
 
 Lists what `kompou build --target` takes, and whether this kompou can build it. A kompou built without
-the macOS targets ([macos.md](macos.md#a-kompou-without-the-macos-targets)) lists them as `not in this build`
-and refuses them with `KOMPOU0005`:
+the macOS targets ([macos.md](macos.md#a-kompou-without-the-macos-targets)) or the Linux targets
+([linux.md](linux.md#a-kompou-without-the-linux-targets)) lists them as `not in this build` and refuses them with
+`KOMPOU0005`:
 
 ```
 > kompou targets
 msi  Windows Installer package (default)
 pkg  macOS installer package
 dmg  macOS disk image with the installer package
+deb  package for Debian and Ubuntu
 ```
 
 `--json` prints `{ "targets": [...] }`, with these fields for each target:
@@ -505,7 +518,7 @@ dmg  macOS disk image with the installer package
 | `experimental` | `true` when the target may change in a minor version. Since v1.3.0 `false` for every target |
 | `available` | `true` when this kompou can build it |
 
-The exit code is 0 whether or not the macOS targets are available.
+The exit code is 0 whether or not the macOS and Linux targets are available.
 
 ## guid
 

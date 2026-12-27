@@ -131,7 +131,7 @@ public:
         Fields f(root, "definition", diags,
                  {"product", "arp", "majorUpgrade", "media", "directories", "features", "components", "properties",
                   "secureProperties", "hiddenProperties", "launchConditions", "searches", "icons", "binaries", "customActions", "closeApplications", "sequences",
-                  "tables", "ui", "signing", "macos"});
+                  "tables", "ui", "signing", "macos", "linux"});
         if (!f.ok()) return;
         if (!f.has("product"))
             diags.error("KOMPOU0110", "definition.product", "`product` is required",
@@ -149,6 +149,7 @@ public:
         if (f.has("media")) media(f.get("media"));
         if (f.has("signing")) signing(f.get("signing"));
         if (f.has("macos")) macos(f.get("macos"));
+        if (f.has("linux")) linuxSection(f.get("linux"));
         forEachMember(f, "directories", [&](const std::string& id, const ValueView& v, const std::string& path) {
             directory(id, v, path);
         });
@@ -549,6 +550,39 @@ private:
                 }
                 if (df.has("iconSize")) m.iconSize = points(df, "iconSize", 16, 512);  // what the Finder offers
             }
+        }
+    }
+
+    void linuxSection(const ValueView& v) {
+        Fields f(v, "linux", diags,
+                 {"packageName", "version", "maintainer", "summary", "description", "homepage", "links", "configFiles", "preinstall",
+                  "postinstall", "preremove", "postremove", "deb"});
+        if (!f.ok()) return;
+        auto& l = pkg.linuxExtras;
+        l.packageName = f.str("packageName");
+        l.version = f.str("version");
+        l.maintainer = f.str("maintainer");
+        l.summary = f.str("summary");
+        l.description = f.str("description");
+        l.homepage = f.str("homepage");
+        forEachMember(f, "links", [&](const std::string& link, const ValueView& lv, const std::string& path) {
+            if (!lv.isString())
+                diags.error("KOMPOU0104", path, "expected a string", "Give the installed path that the link leads to, e.g. \"/opt/example/bin/example\".");
+            else
+                l.links.emplace_back(link, std::string(lv.getString()));
+        });
+        l.configFiles = f.strings("configFiles");
+        const std::pair<const char*, std::string*> scripts[] = {
+            {"preinstall", &l.preinstall}, {"postinstall", &l.postinstall}, {"preremove", &l.preremove}, {"postremove", &l.postremove}};
+        for (auto& [key, field] : scripts)
+            if (f.has(key)) *field = resolve(f.str(key));
+        if (f.has("deb")) {
+            Fields df(f.get("deb"), f.at("deb"), diags, {"depends", "recommends", "conflicts", "replaces", "section"});
+            l.deb.depends = df.strings("depends");
+            l.deb.recommends = df.strings("recommends");
+            l.deb.conflicts = df.strings("conflicts");
+            l.deb.replaces = df.strings("replaces");
+            l.deb.section = df.str("section");
         }
     }
 

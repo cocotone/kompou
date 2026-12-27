@@ -5,6 +5,7 @@
 #include "msi/Sequences.h"
 #include "msi/Ui.h"
 #include "msi/ShortNames.h"
+#include "linuxpkg/Folders.h"
 #include "pkg/Folders.h"
 
 #include <choc/text/choc_JSON.h>
@@ -448,8 +449,15 @@ private:
 
     /// Reports a folder of macOS used as `key` ("parent", "directory", "createFolders") where a .msi needs a folder of
     /// Windows: most likely the definition is for macOS and the target is the wrong one. False when `folder` is no macOS
-    /// folder.
+    /// folder. The same for a folder of Linux.
     bool macFolder(const char* code, const std::string& where, const std::string& what, const std::string& key, const std::string& folder) {
+        if (linuxpkg::findLinuxFolder(folder)) {
+            std::string choice = "target() === \"deb\" ? \"" + folder + "\" : \"ProgramFiles64Folder\"";
+            if (key == "createFolders") choice = "[" + choice + "]";
+            diags.error(code, where, what + " is a folder of Linux, which a .msi cannot install into",
+                        "For a Linux package, build with --target deb. For both, choose the folder per target:\n" + key + ": " + choice + ".");
+            return true;
+        }
         if (!kompou::pkg::findMacFolder(folder)) return false;
         std::string choice = "target() === \"msi\" ? \"ProgramFiles64Folder\" : \"" + folder + "\"";
         if (key == "createFolders") choice = "[" + choice + "]";

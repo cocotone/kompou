@@ -7,7 +7,7 @@
 // target() chooses the folder per target.
 import { defineProduct, target } from "kompou";
 
-const mac = target() !== "msi";
+const mac = target() === "pkg" || target() === "dmg";
 
 export default defineProduct({
   product: {

@@ -55,7 +55,7 @@ int cmdStage(const ParsedArgs& a) {
     pipeline::BuildRequest req;
     if (a.has("--target")) {
         auto target = pipeline::parseTarget(a.get("--target"));
-        if (!target || *target == pipeline::Target::Dmg) {
+        if (!target || (*target != pipeline::Target::Msi && *target != pipeline::Target::Pkg)) {
             Diagnostics d;
             d.error("KOMPOU0003", "--target", "kompou stage takes --target msi or pkg, not '" + a.get("--target") + "'",
                     "Stage the payload of a Windows Installer package (msi, the default) or of a macOS installer package (pkg).");
@@ -88,7 +88,7 @@ int cmdSign(const ParsedArgs& a) {
     if (a.get("--signing").empty() && !dryRun) return usageError("sign", "give signing.json with --signing (or --dry-run)");
     Diagnostics d;
     if (stage == "pkg" && !pipeline::kMacosTargets) {
-        pipeline::refuseMacosTargets("--stage pkg", d);
+        pipeline::refuseTarget("--stage pkg", pipeline::Target::Pkg, d);
         return finishDiagnostics(d, json);
     }
     try {

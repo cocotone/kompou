@@ -9,7 +9,7 @@ add_test(NAME porting.check-root-selftest
     COMMAND ${CMAKE_COMMAND} -DPORTING=${KOMPOU_PORTING_DIR} -DWORK=${CMAKE_CURRENT_BINARY_DIR}/check-root-selftest
             -P "${CMAKE_CURRENT_SOURCE_DIR}/CheckRootSelfTest.cmake")
 
-# The release builds have the macOS targets (the root's release.macos-targets).
+# The release builds have the macOS and Linux targets (the root's release.macos-targets).
 add_test(NAME release.macos-targets
     COMMAND ${CMAKE_COMMAND} "-DROOT=${KOMPOU_ROOT}" -P "${KOMPOU_ROOT}/tests/ReleasePresets.cmake")
 
@@ -155,7 +155,7 @@ if(_esbuild)
                 -P "${CMAKE_CURRENT_SOURCE_DIR}/CliTypeScript.cmake")
     # `kompou init` for every target and for one alone, built (the root's tests/CliInit.cmake).
     add_test(NAME cli.init-targets
-        COMMAND ${CMAKE_COMMAND} -DKOMPOU=$<TARGET_FILE:kompou> "-DMACOS_TARGETS=${KOMPOU_MACOS_TARGETS}"
+        COMMAND ${CMAKE_COMMAND} -DKOMPOU=$<TARGET_FILE:kompou> "-DMACOS_TARGETS=${KOMPOU_MACOS_TARGETS}" "-DLINUX_TARGETS=${KOMPOU_LINUX_TARGETS}"
                 "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/init-targets" ${_practice_tsc} -P "${KOMPOU_ROOT}/tests/CliInit.cmake")
     set_tests_properties(cli.init-targets PROPERTIES ENVIRONMENT "KOMPOU_ESBUILD=${_esbuild}")
     # Every example with the script of the macOS and Linux packages. examples/full has a script custom action, which needs
@@ -188,6 +188,17 @@ if(KOMPOU_MACOS_TARGETS)
     if(_esbuild)
         include("${KOMPOU_ROOT}/tests/macos/SignTests.cmake")
     endif()
+endif()
+# Building Linux packages: the root's tests (tests/linux/DebTests.cmake).
+if(_esbuild AND KOMPOU_LINUX_TARGETS)
+    set(_linux_out "${CMAKE_CURRENT_BINARY_DIR}")
+    set(_linux_env "KOMPOU_ESBUILD=${_esbuild}")
+    include("${KOMPOU_ROOT}/tests/linux/DebTests.cmake")
+elseif(_esbuild)
+    add_test(NAME linux.not-built-deb
+        COMMAND kompou build "${KOMPOU_ROOT}/tests/integration/keys-linux.ts" --target deb --esbuild "${_esbuild}"
+                -o "${CMAKE_CURRENT_BINARY_DIR}/keys-linux.deb")
+    set_tests_properties(linux.not-built-deb PROPERTIES PASS_REGULAR_EXPRESSION "error KOMPOU0005")
 endif()
 if(KOMPOU_PORTING_BACKEND STREQUAL "rust")
     # The wrapper crate's own tests (kompou-native, cargo test).
@@ -237,7 +248,7 @@ set_tests_properties(cli.help PROPERTIES PASS_REGULAR_EXPRESSION "usage:")
 add_test(NAME cli.guid COMMAND kompou guid)
 set_tests_properties(cli.guid PROPERTIES
     PASS_REGULAR_EXPRESSION "^[{][0-9A-F]+-[0-9A-F]+-4[0-9A-F]+-[89AB][0-9A-F]+-[0-9A-F]+[}]\n$")
-# kompou targets: every target, and whether this kompou can build it (KOMPOU_MACOS_TARGETS).
+# kompou targets: every target, and whether this kompou can build it (KOMPOU_MACOS_TARGETS, KOMPOU_LINUX_TARGETS).
 if(KOMPOU_MACOS_TARGETS)
     set(_macos_notes "")
     set(_macos_available "true")
@@ -245,12 +256,19 @@ else()
     set(_macos_notes "[(]not in this build[)]")
     set(_macos_available "false")
 endif()
+if(KOMPOU_LINUX_TARGETS)
+    set(_linux_notes "")
+    set(_linux_available "true")
+else()
+    set(_linux_notes "[(]not in this build[)]")
+    set(_linux_available "false")
+endif()
 add_test(NAME cli.targets COMMAND kompou targets)
 set_tests_properties(cli.targets PROPERTIES PASS_REGULAR_EXPRESSION
-    "^msi  [^\n]*[(]default[)]\r?\npkg  [^\n(]*${_macos_notes}\r?\ndmg  [^\n(]*${_macos_notes}\r?\n$")
+    "^msi  [^\n]*[(]default[)]\r?\npkg  [^\n(]*${_macos_notes}\r?\ndmg  [^\n(]*${_macos_notes}\r?\ndeb  [^\n(]*${_linux_notes}\r?\n$")
 add_test(NAME cli.targets-json COMMAND kompou targets --json)
 set_tests_properties(cli.targets-json PROPERTIES PASS_REGULAR_EXPRESSION
-    "\"name\":\"msi\"[^}]*\"default\":true,\"experimental\":false,\"available\":true}.*\"name\":\"pkg\"[^}]*\"default\":false,\"experimental\":false,\"available\":${_macos_available}}.*\"name\":\"dmg\"[^}]*\"default\":false,\"experimental\":false,\"available\":${_macos_available}}")
+    "\"name\":\"msi\"[^}]*\"default\":true,\"experimental\":false,\"available\":true}.*\"name\":\"pkg\"[^}]*\"default\":false,\"experimental\":false,\"available\":${_macos_available}}.*\"name\":\"dmg\"[^}]*\"default\":false,\"experimental\":false,\"available\":${_macos_available}}.*\"name\":\"deb\"[^}]*\"default\":false,\"experimental\":false,\"available\":${_linux_available}}")
 add_test(NAME cli.targets-unknown-argument COMMAND kompou targets --all)
 set_tests_properties(cli.targets-unknown-argument PROPERTIES PASS_REGULAR_EXPRESSION "unknown option '--all'")
 # --help of every command, and what a command does not take (the root's tests/CliOptions.cmake).

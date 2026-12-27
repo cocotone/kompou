@@ -163,13 +163,14 @@ that contains it, as resources of the DLL (`LICENSE_KOMPOU_RUNTIME`, `LICENSE_QU
   choc at a pinned commit and miniz as a pinned release, and checks the SHA-256 of each archive
   (`KOMPOU_CHOC_COMMIT`/`KOMPOU_CHOC_SHA256` and `KOMPOU_MINIZ_VERSION`/`KOMPOU_MINIZ_SHA256` in
   [cmake/Dependencies.cmake](../cmake/Dependencies.cmake)): a different download fails the build.
-  To move to another version, change both. miniz (deflate and CRC-32 for the macOS packages,
-  [macos.md](macos.md)) is linked into `kompou` and `kompou-gui`, not into the custom action host.
+  To move to another version, change both. miniz (deflate and CRC-32 for the macOS and Linux packages,
+  [macos.md](macos.md), [linux.md](linux.md)) is linked into `kompou` and `kompou-gui`, not into the custom action host.
 - **Unicode data.** For the names in the macOS packages, `kompou` contains two tables made from the Unicode
   Character Database, 3.2.0 and 13.0.0. They are committed (`src/dmg/HfsUnicodeTable.inc`, `src/pkg/NameTable.inc`), with
   the scripts that make them ([tools/gen-hfs-unicode.py](../tools/gen-hfs-unicode.py),
-  [tools/gen-mac-names.py](../tools/gen-mac-names.py)). Like miniz, they are left out of a
-  [build without the macOS targets](macos.md#a-kompou-without-the-macos-targets).
+  [tools/gen-mac-names.py](../tools/gen-mac-names.py)). They are left out of a
+  [build without the macOS targets](macos.md#a-kompou-without-the-macos-targets), and miniz of one without the macOS and the Linux
+  targets.
 - **WebView2Loader** (x86 `kompou-gui.exe` only) comes from the NuGet package at a pinned version
   with its SHA-256.
 - **esbuild** is pinned by `package-lock.json`. When a release needs the esbuild.exe of another

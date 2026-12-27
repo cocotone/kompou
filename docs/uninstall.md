@@ -1,7 +1,7 @@
 # Uninstalling on Windows, macOS and Linux
 
 Which package formats the system itself can uninstall, and what stays afterwards. Kompou builds `.msi`,
-and `.pkg` and `.dmg` ([macos.md](macos.md)); the other formats are here for comparison.
+`.pkg` and `.dmg` ([macos.md](macos.md)), and `.deb` ([linux.md](linux.md)); the other formats are here for comparison.
 
 Windows Installer, MSIX and the package managers of Linux remove what they installed. macOS has no such
 step for a `.pkg` or a `.dmg`: a product that needs an uninstaller ships its own. Kompou writes one with every
@@ -42,7 +42,7 @@ an `.rpm`), the package has to undo what its scripts did.
 
 ## In a Kompou definition
 
-Windows Installer uninstalls an `.msi`; for a `.pkg`, Kompou writes the uninstaller.
+Windows Installer uninstalls an `.msi`, and dpkg a `.deb`; for a `.pkg`, Kompou writes the uninstaller.
 
 - `.msi`: standard declarations (`files`, `registry`, `services`, `shortcuts`, ...) are removed without
   further work. `removeFiles` deletes what the program wrote, and `permanent` keeps a component
@@ -52,6 +52,8 @@ Windows Installer uninstalls an `.msi`; for a `.pkg`, Kompou writes the uninstal
   installed; `macos.pkg.uninstaller.script` undoes the rest ([macos.md](macos.md#uninstalling)). It is not in Settings,
   and there is no rollback.
 - `.dmg`: the same; `kompou build --target dmg` writes the uninstaller into the disk image, next to the package.
+- `.deb`: dpkg removes the files, and the package stops its services. `linux.postremove` undoes what the scripts and the program did
+  ([linux.md](linux.md#upgrades-and-removal)).
 
 ## Sources
 

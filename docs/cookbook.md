@@ -237,7 +237,7 @@ folder name; never change the files of an existing GUID. See
 
 ## What Kompou does not build
 
-Kompou builds one .msi per product (one per language), and a .pkg or .dmg for macOS. These are out of scope
+Kompou builds one .msi per product (one per language), a .pkg or .dmg for macOS, and a .deb for Debian and Ubuntu. These are out of scope
 ([architecture.md](architecture.md#out-of-scope)):
 
 | Not built | Instead |

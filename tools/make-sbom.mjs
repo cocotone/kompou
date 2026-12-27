@@ -7,11 +7,12 @@
 // QuickJS header of the choc commit. tools/package-release.ps1 runs it for every zip.
 //
 //   node tools/make-sbom.mjs --version 1.0.0 --arch x64 --stage <folder with kompou.exe>
-//        --choc-dir <build>\<arch>\_deps\choc_src-src --macos-targets ON|OFF [-o sbom.spdx.json]
+//        --choc-dir <build>\<arch>\_deps\choc_src-src --macos-targets ON|OFF --linux-targets ON|OFF [-o sbom.spdx.json]
 //
 // --stage is hashed: kompou.exe (required), kompou-gui.exe and esbuild.exe when present.
-// --macos-targets: ON when the build has KOMPOU_MACOS_TARGETS (CMakeLists.txt), which links miniz and the
-// Unicode data of src/dmg/HfsUnicodeTable.inc and src/pkg/NameTable.inc.
+// --macos-targets: ON when the build has KOMPOU_MACOS_TARGETS (CMakeLists.txt), which has the
+// Unicode data of src/dmg/HfsUnicodeTable.inc and src/pkg/NameTable.inc. --linux-targets: the same for
+// KOMPOU_LINUX_TARGETS. A build with either links miniz.
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { dirname, join } from "node:path";
@@ -30,9 +31,13 @@ const arch = args.arch || fail("--arch is required");
 if (!["x64", "x86", "arm64"].includes(arch)) fail(`unknown architecture '${arch}'`);
 const stage = args.stage || fail("--stage is required");
 const out = args.o || args.out || join(stage, "sbom.spdx.json");
-const macosTargets = String(args["macos-targets"] || fail("--macos-targets is required")).toUpperCase();
-if (!["ON", "OFF"].includes(macosTargets)) fail("--macos-targets is ON or OFF");
-const withMacos = macosTargets === "ON";
+const isOn = (option) => {
+  const value = String(args[option] || fail(`--${option} is required`)).toUpperCase();
+  if (!["ON", "OFF"].includes(value)) fail(`--${option} is ON or OFF`);
+  return value === "ON";
+};
+const withMacos = isOn("macos-targets");
+const withLinux = isOn("linux-targets");
 
 // ---- pinned versions
 const deps = readFileSync(join(root, "cmake", "Dependencies.cmake"), "utf8");
@@ -105,15 +110,17 @@ const packages = [
     primaryPackagePurpose: "LIBRARY",
     comment: `The copy of QuickJS inside choc ${chocCommit} (choc/javascript/choc_javascript_QuickJS.h).`,
   }),
-  ...(withMacos
+  ...(withMacos || withLinux
     ? [pkg("miniz", "miniz", minizVersion, "MIT", {
         primaryPackagePurpose: "LIBRARY",
         downloadLocation: `https://github.com/richgel999/miniz/releases/download/${minizVersion}/miniz-${minizVersion}.zip`,
         checksums: [{ algorithm: "SHA256", checksumValue: minizSha256 }],
         externalRefs: [{ referenceCategory: "PACKAGE-MANAGER", referenceType: "purl", referenceLocator: `pkg:github/richgel999/miniz@${minizVersion}` }],
-        comment: "Deflate and CRC-32 for the macOS package formats (.pkg, .dmg).",
-      }),
-      pkg("unicode-ucd", "Unicode Character Database", "3.2.0", "Unicode-3.0", {
+        comment: "Deflate and CRC-32 for the macOS and Linux package formats (.pkg, .dmg, .deb).",
+      })]
+    : []),
+  ...(withMacos
+    ? [pkg("unicode-ucd", "Unicode Character Database", "3.2.0", "Unicode-3.0", {
         primaryPackagePurpose: "OTHER",
         downloadLocation: "https://www.unicode.org/Public/3.2-Update/",
         comment: "The canonical decompositions of the Unicode Character Database 3.2.0 in src/dmg/HfsUnicodeTable.inc (tools/gen-hfs-unicode.py), for the names on the HFS+ volume of a .dmg.",

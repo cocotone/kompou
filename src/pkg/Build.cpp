@@ -10,8 +10,6 @@
 #include "pkg/Xar.h"
 
 #include <algorithm>
-#include <cstdlib>
-#include <ctime>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
@@ -122,18 +120,6 @@ void addResource(std::vector<XarFile>& files, const Resource& r) {
 }
 
 } // namespace
-
-std::optional<int64_t> packageTime() {
-    const char* env = std::getenv("SOURCE_DATE_EPOCH");
-    if (!env || !*env) return int64_t(std::time(nullptr));
-    int64_t v = 0;
-    for (const char* c = env; *c; ++c) {
-        if (*c < '0' || *c > '9' || v > 0xFFFFFFFFll) return std::nullopt;
-        v = v * 10 + (*c - '0');
-    }
-    if (v > 0xFFFFFFFFll) return std::nullopt;
-    return v;
-}
 
 bool build(const Product& p, const std::string& outPath, int64_t time, Diagnostics& d) {
     fs::path work;
