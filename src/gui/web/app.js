@@ -98,6 +98,24 @@ function toast(text, ms = 3500) {
   toastTimer = setTimeout(() => (t.hidden = true), ms);
 }
 
+/// A path as the OS writes it: the page writes those of macOS and Linux with "\\" (porting/common/gui/posix.js).
+function ownPath(path) {
+  return App.info.os === "Windows" ? path : path.replace(/\\/g, "/");
+}
+
+/// Copies a text. Not with navigator.clipboard, which a web view can lack or refuse.
+function copyText(text) {
+  const area = document.createElement("textarea");
+  area.value = text;
+  area.style.position = "fixed";
+  area.style.opacity = "0";
+  document.body.appendChild(area);
+  area.select();
+  const ok = document.execCommand("copy");
+  area.remove();
+  toast(ok ? "Copied the path." : "The path could not be copied.");
+}
+
 /// Opens the dialog; `closed()` is called once when the user closes it.
 let modalClosed = null;
 function showModal(title, html, closed = null) {
@@ -114,7 +132,8 @@ function closeModal() {
   closed?.();
 }
 
-// The menus of the top bar (Examples, Help): one is open at a time, under its button; a click elsewhere or Esc closes it.
+// The menus: those of the top bar (Examples, Help), under their button, and the one of a right click, at the pointer. One is
+// open at a time; a click elsewhere or Esc closes it.
 const menus = {
   /// The button opens the menu with the HTML of `html()` (its items are .menu-item buttons), which `bind(menu)` connects.
   attach(button, menu, html, bind) {
@@ -130,6 +149,31 @@ const menus = {
       menu.hidden = false;
       $(".menu-item", menu)?.focus();
     };
+    this.arrows(menu);
+  },
+
+  /// The menu of a right click, or of the menu key, on `el`: [glyph, text, run] for each item, null for a line.
+  context(e, el, items) {
+    e.preventDefault();
+    this.close();
+    const menu = $("#context-menu");
+    menu.innerHTML = items
+      .map(item => (item ? `<button class="menu-item" role="menuitem"><span class="icon" aria-hidden="true">${item[0]}</span>${esc(item[1])}</button>` : "<hr>"))
+      .join("");
+    const runs = items.filter(Boolean).map(item => item[2]);
+    $$(".menu-item", menu).forEach((b, i) => (b.onclick = () => (this.close(), runs[i]())));
+    menu.hidden = false;
+    // The menu key gives no place in the element: the menu opens under it.
+    const r = el.getBoundingClientRect();
+    const inside = e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
+    const page = document.documentElement;
+    menu.style.left = Math.max(8, Math.min(inside ? e.clientX : r.left, page.clientWidth - menu.offsetWidth - 8)) + "px";
+    menu.style.top = Math.max(8, Math.min(inside ? e.clientY : r.bottom, page.clientHeight - menu.offsetHeight - 8)) + "px";
+    this.arrows(menu);
+    $(".menu-item", menu)?.focus();
+  },
+
+  arrows(menu) {
     menu.onkeydown = e => {
       const items = $$(".menu-item", menu);
       const i = items.indexOf(document.activeElement);
@@ -148,6 +192,9 @@ const menus = {
   init() {
     document.addEventListener("click", e => {
       if (!e.target.closest(".menu, [aria-haspopup=menu]")) this.close();
+    });
+    document.addEventListener("contextmenu", e => {
+      if (!e.defaultPrevented) this.close();
     });
   },
 };
@@ -170,18 +217,38 @@ const recent = {
     const l = this.list(kind).filter(p => p.toLowerCase() !== path.toLowerCase());
     localStorage.setItem("recent." + kind, JSON.stringify(l));
   },
+  clear(kind) {
+    localStorage.removeItem("recent." + kind);
+  },
   render(kind, el, open) {
     const l = this.list(kind);
+    const again = () => this.render(kind, el, open);
     if (!l.length) {
       el.innerHTML = "";
       return;
     }
     el.className = "recent";
     const glyph = kind === "packages" ? "&#xE7B8;" : "&#xE8A5;"; // Package, Document
-    el.innerHTML = `<h3>Recent</h3><ul>${l
+    el.innerHTML = `<div class="recent-head"><h3>Recent</h3><button class="link" data-command="clear" title="Empty this list. The files stay where they are.">Clear</button></div><ul>${l
       .map((p, i) => `<li><span class="icon" aria-hidden="true">${glyph}</span><button data-i="${i}">${esc(basename(p))}</button><span class="path" title="${esc(p)}">${esc(dirname(p))}</span></li>`)
       .join("")}</ul>`;
-    $$("button", el).forEach(b => (b.onclick = () => open(l[+b.dataset.i])));
+    $$("li button", el).forEach(b => (b.onclick = () => open(l[+b.dataset.i])));
+    $('[data-command="clear"]', el).onclick = () => (this.clear(kind), again());
+    $$("li", el).forEach((li, i) => {
+      li.oncontextmenu = e =>
+        menus.context(e, li, [
+          [glyph, "Open", () => open(l[i])],
+          ["&#xE838;", "Show in Explorer", () => this.reveal(l[i])],
+          ["&#xE8C8;", "Copy path", () => copyText(ownPath(l[i]))],
+          null,
+          ["&#xE711;", "Remove from Recent", () => (this.remove(kind, l[i]), again())],
+        ]);
+    });
+  },
+  async reveal(path) {
+    const { exists } = await host.call("probe", path);
+    if (exists) host.call("reveal", path);
+    else toast(`${basename(path)} was not found.`, 6000);
   },
 };
 

@@ -15,7 +15,8 @@
 
 You can also drop a file on the window. Ctrl+1 and Ctrl+2 switch modes, Ctrl+O opens a definition,
 and Ctrl+Shift+O opens a package. Before a file is open, each mode lists the files opened last (up to
-eight definitions and eight packages); click one to open it again.
+eight definitions and eight packages); click one to open it again. A right click on one opens it, shows it in Explorer,
+copies its path or removes it from the list, and **Clear** empties the list. The files themselves are not touched.
 
 **Panes.** The panes beside the code and the report can be hidden and resized: Project (left) and Build with its
 diagnostics (right) in the Editor, the list of sections (left) in the Previewer. The two buttons at the right of the top

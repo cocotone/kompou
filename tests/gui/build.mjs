@@ -67,7 +67,7 @@ function start({ storage = new Map(), macosTargets = true, os = "Windows", inner
     console, CM, innerWidth,
     document: { querySelector: $, querySelectorAll: () => [], getElementById: (id) => $("#" + id), createElement: element,
                 addEventListener() {}, documentElement: element() },
-    localStorage: { getItem: (k) => storage.get(k) ?? null, setItem: (k, v) => storage.set(k, v) },
+    localStorage: { getItem: (k) => storage.get(k) ?? null, setItem: (k, v) => storage.set(k, v), removeItem: (k) => storage.delete(k) },
     matchMedia: () => ({ matches: false, addEventListener() {} }),
     addEventListener() {}, setTimeout: () => 0, clearTimeout() {}, confirm: () => true, navigator: { language: "en" },
     fetch: async (url) => ({ json: async () => page.data.get(url) }),
@@ -92,14 +92,14 @@ function start({ storage = new Map(), macosTargets = true, os = "Windows", inner
   vm.runInContext(web("app.js"), context, { filename: "app.js" });
   vm.runInContext("const completion = { enabled: () => false, source: () => null, prepare() {} };", context);
   vm.runInContext(web("editor.js"), context, { filename: "editor.js" });
-  const { App, practiceForm, panes } = vm.runInContext("({ App, practiceForm, panes })", context);
+  const { App, practiceForm, panes, recent, ownPath } = vm.runInContext("({ App, practiceForm, panes, recent, ownPath })", context);
   App.info = { macosTargets, os, cwd: "C:\\" };
   App.mode = "editor";
   App.views.previewer = { open: (path, opts) => page.previews.push([path, opts.fromBuild]) };
   App.views.editor.init();
   panes.init();
   Object.assign(page, {
-    App, practiceForm,
+    App, practiceForm, recent, ownPath,
     resize: (width) => ((context.innerWidth = width), panes.update()),
     /// The width of a pane of the Editor, null when it is hidden.
     width: (id) => ($(`#${id}-pane`).hidden ? null : parseInt($("#editor-layout").style["--" + id])),
@@ -210,6 +210,18 @@ const last = (page) => page.builds.at(-1) && { target: page.builds.at(-1).target
   await mac.open("\\Users\\me\\installer.ts");
   await mac.chooseOutput("/Users/me/out");
   check("a folder of macOS or Linux, as the page writes paths", mac.output(), "Output: \\Users\\me\\out\\installer.msi");
+}
+
+{
+  const p = start();
+  p.recent.add("definitions", A);
+  p.recent.add("definitions", B);
+  p.recent.add("packages", "C:\\a\\x.msi");
+  p.recent.remove("definitions", "c:\\A\\installer.ts");
+  check("a file is removed from Recent", p.recent.list("definitions"), [B]);
+  p.recent.clear("definitions");
+  check("one list of Recent is cleared, not the other", [p.recent.list("definitions"), p.recent.list("packages")], [[], ["C:\\a\\x.msi"]]);
+  check("a path is copied as the OS writes it", [p.ownPath(A), start({ os: "macOS" }).ownPath("\\Users\\me\\installer.ts")], [A, "/Users/me/installer.ts"]);
 }
 
 {
