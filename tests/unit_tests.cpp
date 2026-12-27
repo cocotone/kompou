@@ -726,6 +726,19 @@ TEST(mac_folder_in_msi_names_the_target) {
           R"(parent: target() === "msi" ? "ProgramFiles64Folder" : "MacVST3Folder")");
     check(lowerJson(replaceAll(definition("1.0.0"), R"("directory": "INSTALLFOLDER")", R"("directory": "MacVST3Folder")")), "KOMPOU1033",
           R"(directory: target() === "msi" ? "ProgramFiles64Folder" : "MacVST3Folder")");
+    auto withKey = [](const std::string& key) {
+        return lowerJson(replaceAll(definition("1.0.0"), R"("file": "hello.txt")", R"("file": "hello.txt", )" + key));
+    };
+    check(withKey(R"("createFolders": ["MacVST3Folder"])"), "KOMPOU1071",
+          R"(createFolders: [target() === "msi" ? "ProgramFiles64Folder" : "MacVST3Folder"])");
+    // A .pkg has no shortcuts: the fix names the folders of Windows, not the target.
+    auto shortcut = withKey(R"("shortcuts": [{ "directory": "MacApplicationsFolder", "name": "App", "target": "[#App]" }])");
+    CHECK(!shortcut.ok && hasCode(shortcut.diags, "KOMPOU1060"));
+    for (auto& i : shortcut.diags.items) {
+        if (i.code != "KOMPOU1060") continue;
+        CHECK(i.message.find("is a folder of macOS") != std::string::npos);
+        CHECK(i.fix.find("ProgramMenuFolder") != std::string::npos && i.fix.find("--target") == std::string::npos);
+    }
     // A folder that is not known at all is reported as before.
     auto typo = lowerJson(replaceAll(definition("1.0.0"), "ProgramFiles64Folder", "ProgramFilez64Folder"));
     CHECK(hasCode(typo.diags, "KOMPOU1013"));

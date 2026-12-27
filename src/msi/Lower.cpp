@@ -446,14 +446,16 @@ private:
         if (findStdDir(id)) referencedStdDirs.insert(id);
     }
 
-    /// Reports a folder of macOS used as `key` ("parent", "directory") where a .msi needs a folder of Windows: most
-    /// likely the definition is for macOS and the target is the wrong one. False when `folder` is no macOS folder.
-    bool macFolder(const char* code, const std::string& where, const std::string& what, const char* key, const std::string& folder) {
+    /// Reports a folder of macOS used as `key` ("parent", "directory", "createFolders") where a .msi needs a folder of
+    /// Windows: most likely the definition is for macOS and the target is the wrong one. False when `folder` is no macOS
+    /// folder.
+    bool macFolder(const char* code, const std::string& where, const std::string& what, const std::string& key, const std::string& folder) {
         if (!kompou::pkg::findMacFolder(folder)) return false;
+        std::string choice = "target() === \"msi\" ? \"ProgramFiles64Folder\" : \"" + folder + "\"";
+        if (key == "createFolders") choice = "[" + choice + "]";
         diags.error(code, where, what + " is a folder of macOS, which a .msi cannot install into",
                     "For a macOS package, build with --target pkg or dmg (in kompou-gui, choose .pkg or .dmg next to Build).\n"
-                    "For both, choose the folder per target:\n" +
-                        std::string(key) + ": target() === \"msi\" ? \"ProgramFiles64Folder\" : \"" + folder + "\".");
+                    "For both, choose the folder per target:\n" + key + ": " + choice + ".");
         return true;
     }
 
@@ -912,6 +914,14 @@ private:
                 auto& s = c.shortcuts[i];
                 std::string id = s.id.empty() ? limitId(c.id + ".lnk" + std::to_string(i)) : s.id;
                 if (!isKnownDirectory(s.directory)) {
+                    // A .pkg has no shortcuts (KOMPOU1705): the fix is a folder of Windows, not another target.
+                    if (kompou::pkg::findMacFolder(s.directory)) {
+                        diags.error("KOMPOU1060", s.where + ".directory",
+                                    "directory '" + s.directory + "' is a folder of macOS, and shortcuts are for Windows only",
+                                    "Use ProgramMenuFolder, DesktopFolder or one of your `directories`. In a definition for macOS too, leave\n"
+                                    "the shortcuts out there: shortcuts: target() === \"msi\" ? [...] : undefined.");
+                        continue;
+                    }
                     diags.error("KOMPOU1060", s.where + ".directory", "directory '" + s.directory + "' does not exist",
                                 "Define it under `directories` or use a standard folder (ProgramMenuFolder, DesktopFolder).");
                     continue;
@@ -973,6 +983,7 @@ private:
             // ---- create folders
             for (auto& cf : c.createFolders) {
                 if (!isKnownDirectory(cf.directory)) {
+                    if (macFolder("KOMPOU1071", cf.where, "directory '" + cf.directory + "'", "createFolders", cf.directory)) continue;
                     diags.error("KOMPOU1071", cf.where, "directory '" + cf.directory + "' does not exist",
                                 "Use a directory id from `directories`.");
                     continue;

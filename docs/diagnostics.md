@@ -285,11 +285,11 @@ See [signing.md](signing.md).
 | `KOMPOU1050` | error | a registry key is empty or starts or ends with `\` |
 | `KOMPOU1051` | error | a registry key without a value cannot be a key path |
 | `KOMPOU1052` | error | a `removeRegistry` name is `-`, `+` or `*` |
-| `KOMPOU1060` | error | the directory of a shortcut does not exist |
+| `KOMPOU1060` | error | the directory of a shortcut does not exist, or is a macOS folder |
 | `KOMPOU1061` | error | the target file of a shortcut does not exist |
 | `KOMPOU1062` | error | a shortcut has no target |
 | `KOMPOU1070` | error | the directory of a `removeFiles` entry does not exist |
-| `KOMPOU1071` | error | the directory of a `createFolders` entry does not exist |
+| `KOMPOU1071` | error | the directory of a `createFolders` entry does not exist, or is a macOS folder in a `.msi` build |
 | `KOMPOU1080` | error | an icon file was not found |
 | `KOMPOU1081` | warning | an icon id does not end in `.ico`, `.exe` or `.dll` |
 | `KOMPOU1082` | error | `arp.icon` is not defined under `icons` |
