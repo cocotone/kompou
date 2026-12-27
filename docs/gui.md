@@ -28,8 +28,10 @@ side of the window hides the pane. While the Build pane is hidden, Ctrl+B still 
 shows the result; click it to show the pane. The app keeps the panes and their widths for the next start. In a window too
 narrow for these widths, the panes are shown narrower.
 
-**Theme.** The menu left of the Help menu chooses the light theme, the dark theme or the system's (the default, which also
-follows a change while the app runs). The app keeps the choice for the next start.
+**Settings.** The gear in the top bar (Ctrl+,) has what is for every project, and the app keeps it for the next start. **Theme**
+is the light theme, the dark theme or the system's (the default, which also follows a change while the app runs). **esbuild**
+is the program that compiles TypeScript definitions ([below](#finding-esbuild)). What is for one project, such as the package it
+is built into, is in its panes.
 
 **What opens.** The app opens package definitions (`.ts`, `.mts`, `.cts`, `.js`, `.mjs`, `.cjs` and
 `.json`) in the Editor and `.msi` packages in the Previewer. The Open dialogs show only these files.
@@ -116,7 +118,7 @@ In the path of a file (`file`, `files`, `source`, `icons`, `binaries`, `script`,
 one level at a time; taking a folder goes into it, and `../` leaves the project. Files of the usual type come first, such
 as `.ico` for an icon. Absolute paths and paths written with `\` are not completed.
 
-The gear button above the code turns completion off, or parts of it: opening the list while you type (when off, only Ctrl+Space
+The list button above the code turns completion off, or parts of it: opening the list while you type (when off, only Ctrl+Space
 opens it), opening it after a colon, the files and folders in paths, new GUIDs, and the description next to the list.
 Everything is on at first. A change applies at once, to every definition, and is kept for the next start.
 
@@ -160,9 +162,9 @@ The search is the same as for the CLI (see [cli.md](cli.md#build)):
 `KOMPOU_ESBUILD`, then `node_modules\@esbuild\win32-*\esbuild.exe` in the entry's folder or a
 parent, up to the project's folder, then `esbuild.exe` next to `kompou-gui.exe` (in the release zip, and copied there by
 `scripts/build-gui.bat`), then
-`node_modules` above the executable, then `PATH`. The Build pane shows which `esbuild.exe` it found.
-**Change…** next to it (**Choose…** when none is found) sets another one, for every definition; **Reset** goes back to the
-one that the search finds.
+`node_modules` above the executable, then `PATH`. The Settings menu shows which `esbuild.exe` it found
+for the open definition. **Change…** next to it sets another one, for every definition; **Reset** goes back to the one that the
+search finds. When a definition needs one and none is found, the Build pane says so, and **Choose…** there sets one.
 
 ## Previewer
 

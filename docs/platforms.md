@@ -111,8 +111,8 @@ $ open kompou-gui.app --args "$PWD/installer.ts"
 - "Show in Finder" takes the place of Explorer. "Open in editor" uses Visual Studio Code (`code` on the `PATH`
   or inside Visual Studio Code.app) when it is installed, otherwise the default text editor (without the line).
 - The commands of the Help menu are in the menu bar too: **About Kompou** and **Check for Updates…** in the Kompou
-  menu, the links in the Help menu.
-- The accent colour follows macOS, and so does the theme unless the Theme menu chooses one.
+  menu, with **Settings…** (⌘,), the links in the Help menu.
+- The accent colour follows macOS, and so does the theme unless the Settings menu chooses one.
 - Open a definition or a package from the window (drop it or use the file dialog) or as an argument. Opening
   files from the Finder or the Dock is not supported yet.
 - The Previewer reports for the Windows target of `inspect` (above), not for the Mac.

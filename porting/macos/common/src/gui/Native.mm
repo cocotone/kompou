@@ -292,6 +292,9 @@ void installApplicationMenu(std::function<void(const std::string&)> command) {
         addCommand(app, @"About Kompou", @"about");
         addCommand(app, @"Check for Updates…", @"updates");
         [app addItem:[NSMenuItem separatorItem]];
+        addCommand(app, @"Settings…", @"settings");
+        app.itemArray.lastObject.keyEquivalent = @",";
+        [app addItem:[NSMenuItem separatorItem]];
         [app addItemWithTitle:@"Hide Kompou" action:@selector(hide:) keyEquivalent:@"h"];
         NSMenuItem* others = [app addItemWithTitle:@"Hide Others" action:@selector(hideOtherApplications:)
                                      keyEquivalent:@"h"];

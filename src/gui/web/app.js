@@ -132,7 +132,7 @@ function closeModal() {
   closed?.();
 }
 
-// The menus: those of the top bar (Examples, Theme, Help) and Text above the code, under their button, and the one of a right click, at the pointer. One is
+// The menus: those of the top bar (Examples, Settings, Help) and Text above the code, under their button, and the one of a right click, at the pointer. One is
 // open at a time; a click elsewhere or Esc closes it.
 const menus = {
   /// The button opens the menu with the HTML of `html()` (its items are .menu-item buttons), which `bind(menu)` connects.
@@ -150,7 +150,7 @@ const menus = {
       const width = document.documentElement.clientWidth;
       if (toRight) menu.style.left = Math.max(8, Math.min(r.left, width - menu.offsetWidth - 8)) + "px";
       else menu.style.right = Math.max(8, width - r.right) + "px";
-      $(".menu-item, [data-step]", menu)?.focus();
+      $(".menu-item, [data-step], [aria-pressed=true]", menu)?.focus();
     };
     this.arrows(menu);
   },
@@ -485,7 +485,7 @@ function applySystemLook(palette) {
 // The light or dark theme: the user's choice in the Theme menu, or the system's, also when that changes while the app runs.
 // style.css reads it from data-theme; the host gives it to the title bar.
 const theme = {
-  choices: [["system", "&#xE7F4;", "System setting"], ["light", "&#xE706;", "Light"], ["dark", "&#xE708;", "Dark"]],
+  choices: [["system", "&#xE7F4;", "System"], ["light", "&#xE706;", "Light"], ["dark", "&#xE708;", "Dark"]],
   system: matchMedia("(prefers-color-scheme: dark)"),
   changed: [], // functions to call after a change
 
@@ -506,25 +506,87 @@ const theme = {
     // On macOS and Linux the title bar's theme is also what the page gets as the system's. With "system" the host gives the
     // window the system's theme back, and the query changes after this call.
     host.call("setTheme", this.dark(), this.choice() !== "system");
-    $("#theme-button .icon").innerHTML = this.choices.find(([id]) => id === this.choice())[1];
     for (const f of this.changed) f();
   },
 
   init() {
     this.system.addEventListener("change", () => this.apply());
+    this.apply();
+  },
+};
+
+// The esbuild that compiles TypeScript definitions: the one the user chose, for every project, or else the one the host finds
+// for the open definition.
+const esbuild = {
+  entry: "", // the definition it was looked for
+  path: "", // "" when none was found
+  changed: [], // functions to call when it was looked for
+
+  chosen: () => settings.get("esbuild", ""),
+  async find(entry = this.entry) {
+    this.entry = entry;
+    const path = await host.call("findEsbuild", entry, this.chosen());
+    if (this.entry !== entry) return; // another definition was opened meanwhile
+    this.path = path;
+    for (const f of this.changed) f();
+  },
+  async choose() {
+    const r = await host.job("pickFile", "exe", this.path ? dirname(this.path) : "", []);
+    if (!r.path) return;
+    settings.set("esbuild", r.path);
+    await this.find();
+  },
+  reset() {
+    settings.set("esbuild", "");
+    return this.find();
+  },
+};
+
+// The Settings menu of the top bar: what is for every project. What is for one project is in its panes.
+const settingsMenu = {
+  init() {
+    const menu = $("#settings-menu");
     menus.attach(
-      $("#theme-button"),
-      $("#theme-menu"),
+      $("#settings-button"),
+      menu,
       () =>
-        this.choices
-          .map(([id, glyph, text]) => `<button class="menu-item" role="menuitemradio" aria-checked="${id === this.choice()}" data-theme-choice="${id}"><span class="icon" aria-hidden="true">${glyph}</span>${text}` +
-            (id === this.choice() ? `<span class="icon check" aria-hidden="true">&#xE73E;</span></button>` : "</button>"))
-          .join(""),
-      menu => {
-        for (const b of $$("[data-theme-choice]", menu)) b.onclick = () => (menus.close(), this.choose(b.dataset.themeChoice));
+        `<section><h3>Appearance</h3><div class="setting"><span class="name">Theme</span><div class="seg" role="group" aria-label="Theme">` +
+        theme.choices.map(([id, glyph, text]) => `<button data-theme-choice="${id}"><span class="icon" aria-hidden="true">${glyph}</span>${text}</button>`).join("") +
+        `</div></div></section>` +
+        `<section><h3>Build tools</h3><div class="setting"><span class="name">esbuild` +
+        `<button class="subtle info" data-command="explain" aria-expanded="false" aria-controls="esbuild-note" aria-label="What esbuild is for" title="What esbuild is for"><span class="icon" aria-hidden="true">&#xE946;</span></button></span>` +
+        `<button class="small" data-command="choose">Change…</button><button class="small" data-command="reset" title="Use the esbuild that Kompou finds by itself again">Reset</button>` +
+        `<div class="note" id="esbuild-note" hidden>Compiles TypeScript definitions. Kompou finds one by itself: the project's own first, then the one next to kompou-gui.</div>` +
+        `<div class="value"></div></div></section>`,
+      () => {
+        const explain = $('[data-command="explain"]', menu), note = $("#esbuild-note");
+        explain.onclick = () => explain.setAttribute("aria-expanded", !(note.hidden = !note.hidden));
+        for (const b of $$("[data-theme-choice]", menu)) b.onclick = () => theme.choose(b.dataset.themeChoice);
+        $('[data-command="choose"]', menu).onclick = () => esbuild.choose();
+        $('[data-command="reset"]', menu).onclick = () => esbuild.reset();
+        this.update();
+        esbuild.find();
       },
     );
-    this.apply();
+    theme.changed.push(() => this.update());
+    esbuild.changed.push(() => this.update());
+  },
+  /// Shows the settings in the menu, when it is open.
+  update() {
+    const menu = $("#settings-menu");
+    if (menu.hidden && !menu.innerHTML) return;
+    for (const b of $$("[data-theme-choice]", menu)) {
+      const chosen = b.dataset.themeChoice === theme.choice();
+      b.classList.toggle("active", chosen);
+      b.setAttribute("aria-pressed", chosen);
+    }
+    $(".value", menu).textContent = esbuild.path || "Not found";
+    $('[data-command="choose"]', menu).textContent = esbuild.path ? "Change…" : "Choose…";
+    $('[data-command="reset"]', menu).disabled = !esbuild.chosen();
+  },
+  /// Opens the menu, or closes it: Ctrl+, and the menu bar of macOS.
+  toggle() {
+    if ($("#modal").hidden) $("#settings-button").click();
   },
 };
 
@@ -977,6 +1039,7 @@ const help = {
     issues: () => help.browse("/issues"),
     updates: () => updates.show(),
     about: () => help.about(),
+    settings: () => settingsMenu.toggle(),
   },
 
   init() {
@@ -1216,6 +1279,7 @@ const App = {
     this.info = await host.call("init");
     applySystemLook(this.info.accentPalette);
     theme.init();
+    settingsMenu.init();
     codeText.init();
     for (const b of $$(".mode")) b.onclick = () => this.setMode(b.dataset.mode);
     $("#open-definition").onclick = () => this.pick("definition");
@@ -1240,6 +1304,7 @@ const App = {
       if (e.ctrlKey && !e.shiftKey && e.key.toLowerCase() === "o") (e.preventDefault(), this.pick("definition"));
       if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === "o") (e.preventDefault(), this.pick("msi"));
       if (e.ctrlKey && !e.shiftKey && e.key.toLowerCase() === "w") (e.preventDefault(), this.close());
+      if (e.ctrlKey && e.key === ",") (e.preventDefault(), settingsMenu.toggle());
     });
     // Dropping a file on the window: the host turns the navigation into this event.
     host.on("fileDropped", path => this.openPath(path));

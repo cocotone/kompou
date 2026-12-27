@@ -29,7 +29,7 @@
     <button class="subtle pane-toggle" id="toggle-left" aria-label="Left pane" title="The left pane (Ctrl+3)" disabled><span class="icon" aria-hidden="true">&#xE90C;</span></button>
     <button class="subtle pane-toggle" id="toggle-right" aria-label="Right pane" title="The right pane (Ctrl+4)" disabled><span class="icon" aria-hidden="true">&#xE90D;</span></button>
     <span class="divider" role="separator"></span>
-    <button class="subtle" id="theme-button" aria-haspopup="menu" aria-label="Theme" title="Theme: light, dark or the system's"><span class="icon" aria-hidden="true">&#xE7F4;</span></button>
+    <button class="subtle" id="settings-button" aria-haspopup="dialog" aria-label="Settings" title="Settings for every project: the theme and esbuild (Ctrl+,)"><span class="icon" aria-hidden="true">&#xE713;</span></button>
     <button class="subtle" id="help-button" aria-haspopup="menu" aria-label="Help" title="Help: documentation, updates and the version of Kompou"><span class="icon" aria-hidden="true">&#xE897;</span></button>
   </div>
 </header>
@@ -65,7 +65,7 @@
           <span class="dirty" id="dirty-mark" hidden title="Unsaved changes">●</span>
           <span class="spacer"></span>
           <button class="subtle" id="text-button" aria-haspopup="dialog" title="How the code looks: size, spacing, line wrapping and whitespace"><span class="icon" aria-hidden="true">&#xE8D2;</span>Text</button>
-          <button class="subtle" id="completion-settings" aria-label="Code completion settings" title="Code completion: choose what it offers and when"><span class="icon" aria-hidden="true">&#xE713;</span></button>
+          <button class="subtle" id="completion-settings" aria-label="Code completion settings" title="Code completion: choose what it offers and when"><span class="icon" aria-hidden="true">&#xE8FD;</span></button>
           <button class="subtle" id="save-file" title="Save (Ctrl+S)"><span class="icon" aria-hidden="true">&#xE74E;</span>Save</button>
           <button class="subtle" id="open-in-editor" title="Open this file in VS Code (or your default editor) at the cursor line"><span class="icon" aria-hidden="true">&#xE8A7;</span>Open in external editor</button>
         </div>
@@ -92,17 +92,15 @@
           <label title="Check the .msi with the ICE rules of the Windows SDK (on Windows only)"><input type="checkbox" id="opt-validate"> ICE validation</label>
           <label><input type="checkbox" id="opt-autobuild"> Build on save</label>
         </div>
-        <div class="build-setting">
+        <div class="setting">
           <span class="name">Output</span>
           <button class="small" id="choose-output" title="Choose the folder the package is written to">Change…</button>
           <button class="small" id="default-output" title="Write the package to a folder next to the definition again">Reset</button>
           <div class="value" id="build-output-path"></div>
         </div>
-        <div class="build-setting" id="esbuild-setting">
-          <span class="name">esbuild</span>
-          <button class="small" id="choose-esbuild" title="Choose the esbuild that compiles TypeScript definitions">Change…</button>
-          <button class="small" id="default-esbuild" title="Use the esbuild that Kompou finds by itself again">Reset</button>
-          <div class="value" id="esbuild-status"></div>
+        <div class="esbuild-missing" id="esbuild-missing" hidden>
+          <span>esbuild was not found. Put esbuild.exe next to kompou-gui.exe (the release zip has it) or on PATH, set KOMPOU_ESBUILD, choose it here, or with Node.js run <code>npm install --save-dev esbuild</code> in the project.</span>
+          <button class="small" id="choose-missing-esbuild">Choose…</button>
         </div>
         <div class="build-status" id="build-status"></div>
         <div class="build-actions" id="build-actions" hidden>
@@ -159,7 +157,7 @@
 <div class="menu" id="examples-menu" role="menu" aria-label="Examples" hidden></div>
 <div class="menu text-menu" id="text-menu" role="dialog" aria-label="Text of the code editor" hidden></div>
 <div class="menu help-menu" id="help-menu" role="menu" aria-label="Help" hidden></div>
-<div class="menu help-menu theme-menu" id="theme-menu" role="menu" aria-label="Theme" hidden></div>
+<div class="menu settings-menu" id="settings-menu" role="dialog" aria-label="Settings" hidden></div>
 <div class="menu help-menu" id="context-menu" role="menu" aria-label="Commands of the file" hidden></div>
 <div class="toast" id="toast" role="status" hidden></div>
 

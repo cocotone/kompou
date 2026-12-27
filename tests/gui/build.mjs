@@ -97,14 +97,14 @@ function start({ storage = new Map(), macosTargets = true, os = "Windows", inner
   vm.runInContext(web("app.js"), context, { filename: "app.js" });
   vm.runInContext("const completion = { enabled: () => false, source: () => null, prepare() {} };", context);
   vm.runInContext(web("editor.js"), context, { filename: "editor.js" });
-  const { App, practiceForm, panes, recent, ownPath, theme, codeText } = vm.runInContext("({ App, practiceForm, panes, recent, ownPath, theme, codeText })", context);
+  const { App, practiceForm, panes, recent, ownPath, theme, codeText, esbuild } = vm.runInContext("({ App, practiceForm, panes, recent, ownPath, theme, codeText, esbuild })", context);
   App.info = { macosTargets, os, cwd: "C:\\" };
   App.mode = "editor";
   App.views.previewer = { open: (path, opts) => page.previews.push([path, opts.fromBuild]) };
   App.views.editor.init();
   panes.init();
   Object.assign(page, {
-    App, practiceForm, recent, ownPath, theme, codeText,
+    App, practiceForm, recent, ownPath, theme, codeText, compiler: esbuild,
     look: () => [context.document.documentElement.dataset.theme, page.themes.at(-1)],
     resize: (width) => ((context.innerWidth = width), panes.update()),
     /// The width of a pane of the Editor, null when it is hidden.
@@ -390,23 +390,31 @@ for (const os of ["macOS", "Linux"]) {
 {
   const storage = new Map();
   const p = start({ storage });
-  const esbuild = () => [p.$("#esbuild-status").textContent, p.$("#choose-esbuild").textContent, p.$("#default-esbuild").disabled];
+  const now = () => [p.compiler.path, p.compiler.chosen()];
+  const missing = () => !p.$("#esbuild-missing").hidden;
   await p.open(A);
-  check("the esbuild found, which can be changed", esbuild(), ["C:\\tools\\esbuild.exe", "Change…", true]);
+  check("the esbuild found for the definition", [now(), missing()], [["C:\\tools\\esbuild.exe", ""], false]);
   p.picked = "D:\\esbuild.exe";
-  p.$("#choose-esbuild").onclick();
-  await settle();
-  check("another one is chosen", [p.asked, esbuild()], [[["exe", "C:\\tools"]], ["D:\\esbuild.exe", "Change…", false]]);
+  await p.compiler.choose();
+  check("another one is chosen", [p.asked, now()], [[["exe", "C:\\tools"]], ["D:\\esbuild.exe", "D:\\esbuild.exe"]]);
   await p.build();
   check("the build gets it", p.builds.at(-1).esbuild, "D:\\esbuild.exe");
-  p.$("#default-esbuild").onclick();
-  await settle();
-  check("reset gives the one found back", esbuild(), ["C:\\tools\\esbuild.exe", "Change…", true]);
+  await p.compiler.reset();
+  check("reset gives the one found back", now(), ["C:\\tools\\esbuild.exe", ""]);
   p.esbuild = "";
   await p.open(B);
-  check("none found", [p.$("#esbuild-status").innerHTML.includes("esbuild was not found"), p.$("#choose-esbuild").textContent], [true, "Choose…"]);
+  check("the Build pane tells that none was found", missing(), true);
   await p.open("C:\\a\\installer.json");
-  check("a definition that needs none does not show it", p.$("#esbuild-setting").hidden, true);
+  check("but not for a definition that needs none", missing(), false);
+  await p.open(B);
+  p.$("#choose-missing-esbuild").onclick();
+  await settle();
+  p.$("#modal").hidden = true;
+  p.close();
+  await settle();
+  check("a closed project has no esbuild of its own", p.compiler.entry, "");
+  await p.open(B);
+  check("until one is chosen there", [now(), missing()], [["D:\\esbuild.exe", "D:\\esbuild.exe"], false]);
 }
 
 {

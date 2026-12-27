@@ -271,7 +271,6 @@
     buildAgain: false,
     lastBuild: null,
     marks: [],            // { file, line, col, severity, message }
-    esbuild: "",
     pollTimer: 0,
     pollCount: 0,
     target: 0,
@@ -518,7 +517,7 @@
     App.updateTitle();
     await refreshSources();
     if (E.entry === path) await show(path);
-    await updateEsbuild();
+    await esbuild.find(path);
     if (E.entry !== path) return; // closed, or another one opened, meanwhile
     for (const rel of E.sources) if (!(abs(rel) in E.times)) E.times[abs(rel)] = undefined;
     poll(true);
@@ -542,6 +541,7 @@
     els.banner.hidden = true;
     els.layout.hidden = true;
     els.welcome.hidden = false;
+    esbuild.find("");
     return true;
   }
 
@@ -575,24 +575,9 @@
     else if (E.entry === entry) showTarget();
   }
 
-  async function updateEsbuild() {
-    els.esbuildSetting.hidden = !/\.(ts|mts|cts)$/i.test(E.entry || "");
-    E.esbuild = await host.call("findEsbuild", E.entry || "", settings.get("esbuild", ""));
-    els.defaultEsbuild.disabled = !settings.get("esbuild", "");
-    els.chooseEsbuild.textContent = E.esbuild ? "Change…" : "Choose…";
-    els.esbuild.classList.toggle("missing", !E.esbuild);
-    if (E.esbuild) els.esbuild.textContent = E.esbuild;
-    else
-      els.esbuild.innerHTML =
-        `esbuild was not found. Put esbuild.exe next to kompou-gui.exe (the release zip has it) or on PATH, set KOMPOU_ESBUILD, ` +
-        `choose it here, or with Node.js run <code>npm install --save-dev esbuild</code> in the project.`;
-  }
-
-  async function chooseEsbuild() {
-    const r = await host.job("pickFile", "exe", E.esbuild ? dirname(E.esbuild) : "", []);
-    if (!r.path) return;
-    settings.set("esbuild", r.path);
-    updateEsbuild();
+  /// Tells that the definition needs an esbuild and none was found. Which one it is otherwise, the Settings menu shows.
+  function showEsbuild() {
+    els.esbuildMissing.hidden = !!esbuild.path || !/\.(ts|mts|cts)$/i.test(E.entry || "");
   }
 
   /// Reads the file shown again, keeping the cursor and the scroll position where they can be.
@@ -673,7 +658,7 @@
         target,
         output: outputs.package(entry),
         validate: els.validate.checked,
-        esbuild: settings.get("esbuild", ""),
+        esbuild: esbuild.chosen(),
       });
     } catch (e) {
       result = { ok: false, built: false, diagnostics: [{ severity: "error", code: e.code || "", where: "", message: e.message, fix: e.fix || "" }], log: [] };
@@ -779,10 +764,7 @@
         outputPath: $("#build-output-path"),
         chooseOutput: $("#choose-output"),
         defaultOutput: $("#default-output"),
-        esbuildSetting: $("#esbuild-setting"),
-        esbuild: $("#esbuild-status"),
-        chooseEsbuild: $("#choose-esbuild"),
-        defaultEsbuild: $("#default-esbuild"),
+        esbuildMissing: $("#esbuild-missing"),
         buildStatus: $("#build-status"),
         buildActions: $("#build-actions"),
         summary: $("#build-summary"),
@@ -800,11 +782,8 @@
         outputs.chosen.set(E.entry, null);
         targetChanged();
       };
-      els.chooseEsbuild.onclick = chooseEsbuild;
-      els.defaultEsbuild.onclick = () => {
-        settings.set("esbuild", "");
-        updateEsbuild();
-      };
+      $("#choose-missing-esbuild").onclick = () => esbuild.choose();
+      esbuild.changed.push(showEsbuild);
       els.autobuild.checked = settings.get("autobuild", true);
       els.validate.onchange = () => settings.set("validate", els.validate.checked);
       els.autobuild.onchange = () => settings.set("autobuild", els.autobuild.checked);
