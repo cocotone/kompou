@@ -25,14 +25,14 @@
   <text class="s" x="44" y="146">cultures, signing</text>
   <rect x="182" y="70" width="140" height="84" rx="10" fill="#efeaf8" stroke="#6b4fa3" stroke-width="1.4"/>
   <text class="n" x="196" y="96">KOMPOU1000</text>
-  <text class="s" x="196" y="116">1000–1799</text>
+  <text class="s" x="196" y="116">1000–1899</text>
   <text class="s" x="196" y="131">the definition: product,</text>
-  <text class="s" x="196" y="146">files, ui, macOS, …</text>
+  <text class="s" x="196" y="146">files, ui, macOS, Linux</text>
   <rect x="334" y="70" width="140" height="84" rx="10" fill="#e3f4ee" stroke="#2e8b6e" stroke-width="1.4"/>
   <text class="n" x="348" y="96">KOMPOU2000</text>
-  <text class="s" x="348" y="116">2000–4199</text>
-  <text class="s" x="348" y="131">rows, cabinets,</text>
-  <text class="s" x="348" y="146">.pkg and .dmg files</text>
+  <text class="s" x="348" y="116">2000–4299</text>
+  <text class="s" x="348" y="131">rows, cabinets, .pkg,</text>
+  <text class="s" x="348" y="146">.dmg, .deb, .rpm files</text>
   <rect x="486" y="70" width="140" height="84" rx="10" fill="#e3f4ee" stroke="#2e8b6e" stroke-width="1.4"/>
   <text class="n" x="500" y="96">KOMPOU5000</text>
   <text class="s" x="500" y="116">5000–5099</text>

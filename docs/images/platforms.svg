@@ -54,9 +54,9 @@
   <text class="s" x="704" y="112">for Windows: the same tables</text>
   <path d="M690 154 h222 l18 18 v74 h-240 z" fill="#f3f5f7" stroke="#9aa5b1" stroke-width="1.4"/>
   <path d="M912 154 v18 h18" fill="none" stroke="#9aa5b1" stroke-width="1.4"/>
-  <text class="n" x="704" y="182">package.pkg, package.dmg</text>
-  <text class="s" x="704" y="202">for macOS: the same bytes, written</text>
-  <text class="s" x="704" y="217">by src/ without the Windows API</text>
+  <text class="n" x="704" y="182">package.pkg, .dmg, .deb, .rpm</text>
+  <text class="s" x="704" y="202">for macOS and Linux: the same bytes,</text>
+  <text class="s" x="704" y="217">written by src/ without the OS's API</text>
   <rect x="690" y="270" width="240" height="114" rx="10" fill="#fbe9e7" stroke="#b3261e" stroke-width="1.4"/>
   <text class="n" x="704" y="296">Not on macOS and Linux</text>
   <text class="s" x="704" y="316">ICE validation (--validate),</text>

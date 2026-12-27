@@ -2,7 +2,7 @@
 
 [English](README.md) | [日本語](README.ja.md) | **简体中文**
 
-Kompou 用一个 TypeScript 文件构建产品的安装包：Windows 的 `.msi`，macOS 的 `.pkg` 和 `.dmg`。它是一个命令行工具，另带可选的桌面应用 `kompou-gui`，可在 Windows、macOS 和 Linux 上运行。
+Kompou 用一个 TypeScript 文件构建产品的安装包：Windows 的 `.msi`，macOS 的 `.pkg` 和 `.dmg`，Linux 的 `.deb` 和 `.rpm`。它是一个命令行工具，另带可选的桌面应用 `kompou-gui`，可在 Windows、macOS 和 Linux 上运行。
 
 ## 快速开始
 
@@ -27,9 +27,11 @@ kompou init my-installer
 cd my-installer
 kompou build                # installer.msi，用于 Windows
 kompou build --target pkg   # installer.pkg 及其卸载程序，用于 macOS
+kompou build --target deb   # installer.deb，用于 Debian 和 Ubuntu
+kompou build --target rpm   # installer.rpm，用于 Fedora、RHEL 和 openSUSE
 ```
 
-这两个构建在三个系统上都能运行。生成的安装包会安装一个文本文件：打开 `installer.ts`，换成你自己的产品即可。[入门指南](docs/getting-started.md)从这里继续，一直讲到发布第二个版本。
+每种构建在三个系统上都能运行。生成的安装包会安装一个文本文件：打开 `installer.ts`，换成你自己的产品即可。[入门指南](docs/getting-started.md)从这里继续，一直讲到发布第二个版本。
 
 [docs/install.md](docs/install.md) 说明脚本做了什么，以及如何在 CI 中固定版本、更新和卸载。不使用脚本的安装方法（`.zip`、`.dmg`、`.tar.gz` 文件，以及 `.deb` 和 `.rpm` 包）也在其中。
 
@@ -53,7 +55,7 @@ kompou build --target pkg   # installer.pkg 及其卸载程序，用于 macOS
 
 ## 工作原理
 
-![把 installer.ts 和你的文件交给 kompou build，生成 .msi、.pkg 和 .dmg](docs/images/overview.svg)
+![把 installer.ts 和你的文件交给 kompou build，生成 .msi、.pkg、.dmg、.deb 和 .rpm](docs/images/overview.svg)
 
 你描述要安装的内容，Kompou 写出安装包。下面的定义把一个程序安装到 Program Files：
 
@@ -80,7 +82,7 @@ export default defineProduct({
 
 - **键对应 Windows Installer 的表。** `directories` 写入 Directory，`components` 写入 Component，`registry` 写入 Registry。你对 Windows Installer 参考文档的了解可以直接使用；没有专用键的表，可以用 `product.table("AnyTable")` 写入。
 - **升级不需要额外设置。** 组件 GUID 在各版本之间保持不变，新版本会替换旧版本。
-- **一个定义可以用于两个系统。** `target()` 返回正在构建哪种安装包，因此文件夹和文件可以按系统区分：[examples/desktop-app](examples/desktop-app/installer.ts) 在 Windows 上安装程序及其开始菜单快捷方式，在 macOS 上安装 `.app`。
+- **一个定义可以用于所有系统。** `target()` 返回正在构建哪种安装包，因此文件夹和文件可以按系统区分：[examples/desktop-app](examples/desktop-app/installer.ts) 在 Windows 上安装程序及其开始菜单快捷方式，在 macOS 上安装 `.app`。
 
 ## 按目的查找
 
@@ -89,6 +91,7 @@ export default defineProduct({
 | **描述产品** | | |
 | 安装文件、注册表键、快捷方式、服务、文件关联 | `defineProduct()` | [definition.md](docs/definition.md)、[cookbook.md](docs/cookbook.md) |
 | 为 macOS 构建 | `--target pkg`、`--target dmg` | [macos.md](docs/macos.md) |
+| 为 Linux 构建 | `--target deb`、`--target rpm` | [linux.md](docs/linux.md) |
 | 显示安装程序对话框 | `ui: { dialogs: "setupType" }` | [ui.md](docs/ui.md) |
 | 以多种语言发布 | `--culture ja-JP,en-US` | [localization.md](docs/localization.md) |
 | 在安装过程中运行自己的代码 | JavaScript 自定义操作 | [custom-actions.md](docs/custom-actions.md) |
@@ -100,7 +103,7 @@ export default defineProduct({
 | 运行 Windows SDK 的 ICE 规则 | `kompou build --validate` | [diagnostics.md](docs/diagnostics.md) |
 | 在发布前发现会破坏升级的改动 | `kompou build --baseline old.msi` | [cli.md](docs/cli.md#build) |
 | 不安装就查看 `.msi` 会对电脑做什么 | `kompou inspect`、`kompou-gui` | [gui.md](docs/gui.md) |
-| 对文件和安装包签名，并为 macOS 公证 | `kompou build --signing signing.json` | [signing.md](docs/signing.md) |
+| 对文件和安装包（`.msi`、`.pkg`、`.dmg`、`.rpm`）签名，并为 macOS 公证 | `kompou build --signing signing.json` | [signing.md](docs/signing.md) |
 | 在干净的 Windows 或 macOS 中测试安装和卸载 | `extras/` | [extras/](extras/README.md) |
 | **自动化** | | |
 | 让编码代理编写定义 | `llms.txt`、`--json-diagnostics` | [llms.txt](docs/llms.txt) |
@@ -125,7 +128,7 @@ Kompou 不构建捆绑包（引导程序）、合并模块、补丁、转换和�
 | | Windows 10、11 | macOS 11 或更高版本 | Linux |
 | --- | --- | --- | --- |
 | CPU | x64、x86、Arm64 | Apple 芯片、Intel | x64、Arm64 |
-| 构建 `.msi`、`.pkg` 和 `.dmg` | 支持 | 支持 | 支持 |
+| 构建 `.msi`、`.pkg`、`.dmg`、`.deb` 和 `.rpm` | 支持 | 支持 | 支持 |
 | ICE 验证（`--validate`） | 支持，需要 Windows SDK | 不支持 | 不支持 |
 | 桌面应用 `kompou-gui` | 自带 | 自带 | 包含在 `-gui`、`.deb` 和 `.rpm` 包中 |
 

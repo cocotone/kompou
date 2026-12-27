@@ -74,10 +74,10 @@ Each picture is shown in the page it belongs to. This is the whole list.
 
 | | |
 | - | - |
-| [overview.svg](images/overview.svg) | from one `installer.ts` to a `.msi`, a `.pkg` and a `.dmg` |
+| [overview.svg](images/overview.svg) | from one `installer.ts` to a `.msi`, a `.pkg`, a `.dmg`, a `.deb` and an `.rpm` |
 | [getting-started.svg](images/getting-started.svg) | the first package, step by step |
 | [commands.svg](images/commands.svg) | the `kompou` commands and what each one reads and writes |
-| [pipeline.svg](images/pipeline.svg) | how `kompou build` turns installer.ts into a package: a `.msi`, or a `.pkg` and a `.dmg` for macOS |
+| [pipeline.svg](images/pipeline.svg) | how `kompou build` turns installer.ts into a package: a `.msi`, a `.pkg` and a `.dmg` for macOS, or a `.deb` and an `.rpm` for Linux |
 | [definition-to-tables.svg](images/definition-to-tables.svg) | which definition key writes which table |
 | [sequences.svg](images/sequences.svg) | what runs when during an installation |
 | [custom-actions.svg](images/custom-actions.svg) | how a script custom action is packaged and run |
