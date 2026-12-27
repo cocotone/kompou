@@ -269,7 +269,7 @@ const std::vector<Command>& commands() {
   --cahost <dll>            custom action host DLL (default: embedded in kompou.exe)
   --baseline <old.msi>      check that the package upgrades the previous release cleanly
   --signing <file>          sign with signing.json: the files of the package, then the external
-                            cabinets, then the package (see docs/signing.md)
+                            cabinets, then the package (see docs/signing.md); an .rpm as a whole
   --staging <dir>           keep the signed copies of the files in this folder
   --payload <dir>           build from a staging folder signed by `kompou sign --stage payload`
   --dry-run                 print which files would be signed and why the others are not
@@ -288,9 +288,12 @@ const std::vector<Command>& commands() {
                                                        sign the external cabinets and the package
   kompou sign --stage pkg <package.pkg> --signing <file>
                                                        sign the macOS package and notarize it
+  kompou sign --stage rpm <package.rpm> --signing <file>
+                                                       sign the .rpm
 )",
-         R"(  --stage payload|msi|pkg   payload: sign the files of a staging folder; msi, pkg: sign a built package
-                            (pkg: and notarize it when signing.json has "notarization")
+         R"(  --stage payload|msi|pkg|rpm
+                            payload: sign the files of a staging folder; msi, pkg, rpm: sign a built
+                            package (pkg: and notarize it when signing.json has "notarization")
   --signing <file>          signing.json: the signing tool, the key and the timestamp servers
   --payload <dir>           (msi) the staging folder the package was built from: also check the files
                             inside the package

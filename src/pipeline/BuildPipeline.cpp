@@ -33,6 +33,7 @@
 #include "linuxpkg/Deb.h"
 #include "linuxpkg/Lower.h"
 #include "linuxpkg/Rpm.h"
+#include "sign/RpmPackage.h"
 #endif
 
 #include <choc/text/choc_JSON.h>
@@ -297,16 +298,42 @@ void buildLinux(Evaluated& ev, BuildResult& result, Diagnostics& d, const Log& l
     if (!time) return;
     auto product = linuxpkg::lower(ev.pkg, layout, target, d);
     if (d.hasErrors()) return;
+    const bool rpm = req.target == Target::Rpm;
+    // Signing (docs/linux.md#signing): an .rpm as a whole, after it is built. The command line refuses it for a .deb.
+    sign::Config config;
+    sign::Secrets secrets;
+    std::unique_ptr<sign::Signer> signer;
+    if (!req.signingConfig.empty()) {
+        if (!sign::loadConfig(req.signingConfig, config, d)) return;
+        if (auto why = sign::unsupportedKind(config, sign::Kind::Rpm); !why.empty()) {
+            d.error("KOMPOU0421", "signing.json.signer", why, "Use \"signer\": \"gpg\" in the signing.json of the .rpm build; see docs/linux.md#signing.");
+            return;
+        }
+    }
+    if (req.dryRun) {
+        log("signing plan for " + product.name + " " + product.version + ":\n  sign  rpm     " + out + "\n  the signature of an .rpm covers its files, which are not signed on their own");
+        return;
+    }
+    if (!req.signingConfig.empty()) {
+        // Before the build, so that a missing key or tool is reported first.
+        sign::SignerOptions so;
+        so.log = log;
+        signer = sign::makeSigner(config, secrets, so, d);
+        if (!signer) return;
+    }
     // The writers report a folder that cannot be made.
     fs::create_directories(fs::u8path(out).parent_path(), ec);
-    const bool rpm = req.target == Target::Rpm;
     if (!(rpm ? linuxpkg::buildRpm : linuxpkg::buildDeb)(product, out, *time, d)) return;
+    if (signer && !sign::signRpm(out, *signer, config, secrets, d, log)) {
+        fs::remove(fs::u8path(out), ec);  // not a package without the signature that was asked for
+        return;
+    }
     result.built = true;
     result.outputPath = out;
     result.components = layout.components;
     result.files = layout.files;
     log("built " + out + " (" + product.name + " " + product.version + " for " + (rpm ? linuxpkg::rpmArchitecture : linuxpkg::debArchitecture)(product.platform) + ", " +
-        std::to_string(layout.files) + " files)");
+        std::to_string(layout.files) + " files" + (signer ? ", signed" : "") + ")");
 }
 #endif
 
@@ -506,10 +533,10 @@ void buildWindowsInstaller(Evaluated& ev, BuildResult& result, Diagnostics& d, c
     bool staged = false, cabinetsSigned = false;
     if (!req.signingConfig.empty() && !req.stageOnly) {
         if (!sign::loadConfig(req.signingConfig, config, d)) return;
-        if (sign::isAppleSigner(config.signer)) {
+        if (sign::isAppleSigner(config.signer) || config.signer == sign::SignerType::Gpg) {
             d.error("KOMPOU0421", "signing.json.signer", std::string(sign::signerName(config.signer)) + " cannot sign a Windows Installer package",
                     "Use \"signer\": \"jsign\", \"signtool\" or \"command\" in the signing.json of the .msi build\n"
-                    "(rcodesign, quill and apple sign macOS packages: --target pkg).");
+                    "(rcodesign, quill and apple sign macOS packages: --target pkg; gpg signs an .rpm: --target rpm).");
             return;
         }
         if (config.timestamp.none)

@@ -34,7 +34,7 @@
 
 namespace kompou::sign {
 
-enum class Kind { None, Pe, Script, Msi, Cab, MachO, Bundle, Pkg, Dmg };
+enum class Kind { None, Pe, Script, Msi, Cab, MachO, Bundle, Pkg, Dmg, Rpm };
 const char* kindName(Kind k);
 
 struct PeInfo {
@@ -105,7 +105,7 @@ bool pkgHasSignature(const std::string& path);
 AppleSignature dmgSignature(const std::string& path);
 
 /// True when the file of this kind carries a signature. For Apple's kinds that is a certificate's
-/// signature; with `adHocCounts`, an ad hoc one is enough (MachO, Bundle).
+/// signature; with `adHocCounts`, an ad hoc one is enough (MachO, Bundle). An .rpm: rpmHasSignature (sign/RpmPackage.h).
 bool hasSignature(const std::string& path, Kind kind, bool adHocCounts = false);
 
 } // namespace kompou::sign

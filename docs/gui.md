@@ -234,7 +234,7 @@ With `.deb` or `.rpm` chosen, the Editor builds the package for Debian and Ubunt
 and Linux alike, as `kompou build --target deb` or `rpm` does ([linux.md](linux.md)). The definition needs `linux.packageName`,
 `linux.maintainer` and Linux folders, and for an `.rpm` also `linux.rpm.license`.
 
-- The packages are not signed ([linux.md](linux.md#signing)).
+- The packages are not signed. Sign an `.rpm` on the command line, with `--signing` ([linux.md](linux.md#signing)).
 - The Previewer does not read them. **Show in Explorer** selects the file.
 - A kompou-gui built without the Linux targets ([linux.md](linux.md#a-kompou-without-the-linux-targets)) does not list them.
 

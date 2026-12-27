@@ -21,13 +21,41 @@ add_test(NAME linux.source-date-epoch
          COMMAND ${CMAKE_COMMAND} -E env SOURCE_DATE_EPOCH=yesterday
                  $<TARGET_FILE:kompou> build "${_linux_keys}" --target deb -o "${_linux_out}/sde.deb")
 set_tests_properties(linux.source-date-epoch PROPERTIES PASS_REGULAR_EXPRESSION "error KOMPOU4104")
-# What these packages do not have: the options of Windows Installer packages, and signing.
+# Signing an .rpm (sign/RpmPackage.h): the plan, a signer that does not suit it, and the real gpg with throwaway keys.
+set(_linux_rpm_config "${_linux_out}/rpm-signing.json")
+file(WRITE "${_linux_rpm_config}" "{ \"signer\": \"gpg\", \"gpg\": { \"key\": \"no-such-key\" } }\n")
+add_test(NAME sign.rpm-dry-run
+         COMMAND kompou build "${_linux_keys}" --target rpm -o "${_linux_out}/sign-dry.rpm" --dry-run --signing "${_linux_rpm_config}")
+set_tests_properties(sign.rpm-dry-run PROPERTIES PASS_REGULAR_EXPRESSION "sign  rpm +[^\n]*sign-dry\\.rpm")
+add_test(NAME sign.rpm-jsign
+         COMMAND kompou build "${_linux_keys}" --target rpm -o "${_linux_out}/sign-dry.rpm" --dry-run
+                 --signing "${_linux_root}/tests/signing/configs/jsign.json")
+set_tests_properties(sign.rpm-jsign PROPERTIES PASS_REGULAR_EXPRESSION "error KOMPOU0421")
+add_test(NAME sign.msi-gpg
+         COMMAND kompou build "${_linux_keys}" --target msi -o "${_linux_out}/sign-dry.msi" --dry-run --signing "${_linux_rpm_config}")
+set_tests_properties(sign.msi-gpg PROPERTIES PASS_REGULAR_EXPRESSION "error KOMPOU0421[^\n]*gpg cannot sign a Windows Installer package")
+list(APPEND _linux_tests sign.rpm-dry-run sign.rpm-jsign sign.msi-gpg)
+find_program(KOMPOU_GPG gpg HINTS "$ENV{ProgramFiles}/GnuPG/bin" "C:/Program Files (x86)/GnuPG/bin")
+if(KOMPOU_NODE AND KOMPOU_GPG)
+  add_test(NAME sign.rpm-gpg
+           COMMAND "${KOMPOU_NODE}" "${CMAKE_CURRENT_LIST_DIR}/sign-rpm.mjs" --kompou $<TARGET_FILE:kompou> --gpg "${KOMPOU_GPG}"
+                   --entry "${_linux_keys}" --out "${_linux_out}/sign-rpm")
+  set_tests_properties(sign.rpm-gpg PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 300)
+  list(APPEND _linux_tests sign.rpm-gpg)
+endif()
+# What these packages do not have: the options of Windows Installer packages, a payload to sign first, and for a .deb a signature.
 foreach(_format deb rpm)
-  foreach(_option --validate --dry-run)
-    add_test(NAME linux.refused-${_format}${_option}
+  set(_refused --validate --payload=none)
+  if(_format STREQUAL "deb")
+    list(APPEND _refused --dry-run --signing=none)
+  endif()
+  foreach(_option IN LISTS _refused)
+    string(REPLACE "=" ";" _option "${_option}")  # the option, and its value where it takes one
+    list(GET _option 0 _name)
+    add_test(NAME linux.refused-${_format}${_name}
              COMMAND kompou build "${_linux_keys}" --target ${_format} ${_option} -o "${_linux_out}/refused.${_format}")
-    set_tests_properties(linux.refused-${_format}${_option} PROPERTIES PASS_REGULAR_EXPRESSION "error KOMPOU0004 at ${_option}")
-    list(APPEND _linux_tests linux.refused-${_format}${_option})
+    set_tests_properties(linux.refused-${_format}${_name} PROPERTIES PASS_REGULAR_EXPRESSION "error KOMPOU0004 at ${_name}")
+    list(APPEND _linux_tests linux.refused-${_format}${_name})
   endforeach()
 endforeach()
 add_test(NAME linux.refused-stage COMMAND kompou stage "${_linux_keys}" --target deb -o "${_linux_out}/refused-staging")

@@ -70,12 +70,15 @@ int cmdBuild(const ParsedArgs& a) {
                     std::string("Leave it out of the --target ") + pipeline::targetName(req.target) +
                         " build; build the .msi with it (--target msi, the default).");
         }
-        // Kompou does not sign Linux packages.
+        // An .rpm is signed as a whole, so that it has no payload to stage; a .deb is not signed.
         if (pipeline::isLinux(req.target))
-            for (const char* option : {"--signing", "--staging", "--payload", "--dry-run"})
-                if (a.has(option))
-                    d.error("KOMPOU0004", option, std::string(option) + " is not for " + aPackage(pipeline::targetName(req.target)),
-                            "Leave it out: Kompou does not sign Linux packages (docs/linux.md#signing).");
+            for (const char* option : {"--signing", "--dry-run", "--staging", "--payload"}) {
+                const bool rpm = req.target == pipeline::Target::Rpm;
+                if (!a.has(option) || (rpm && (!strcmp(option, "--signing") || !strcmp(option, "--dry-run")))) continue;
+                d.error("KOMPOU0004", option, std::string(option) + " is not for " + aPackage(pipeline::targetName(req.target)),
+                        rpm ? "Leave it out: --signing signs the .rpm as a whole, and not the files in it (docs/linux.md#signing)."
+                            : "Leave it out: Kompou does not sign a .deb (docs/linux.md#signing).");
+            }
         if (d.hasErrors()) return finishDiagnostics(d, json);
     }
     const std::string extension = std::string(".") + pipeline::targetName(req.target);

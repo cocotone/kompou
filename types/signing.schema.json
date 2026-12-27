@@ -1,23 +1,27 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Kompou signing.json",
-  "description": "Who signs and how: the signing tool, the key, the timestamp servers (docs/signing.md); for macOS packages the Developer ID certificates and notarization (docs/signing.md#macos-packages). Secrets are never written here: keys ending in Env name the environment variables that hold them.",
+  "description": "Who signs and how: the signing tool, the key, the timestamp servers (docs/signing.md); for macOS packages the Developer ID certificates and notarization (docs/signing.md#macos-packages), for .rpm packages the key of gpg (docs/linux.md#signing). Secrets are never written here: keys ending in Env name the environment variables that hold them.",
   "type": "object",
   "additionalProperties": false,
   "required": ["signer"],
   "allOf": [
     {
-      "$comment": "Windows signers need \"timestamp\"; the macOS signers use Apple's timestamp server without it.",
-      "if": { "not": { "required": ["signer"], "properties": { "signer": { "enum": ["rcodesign", "quill", "apple"] } } } },
+      "$comment": "Windows signers need \"timestamp\"; the macOS signers use Apple's timestamp server without it, and gpg takes none.",
+      "if": { "not": { "required": ["signer"], "properties": { "signer": { "enum": ["rcodesign", "quill", "apple", "gpg"] } } } },
       "then": { "required": ["timestamp"] }
+    },
+    {
+      "if": { "required": ["signer"], "properties": { "signer": { "const": "gpg" } } },
+      "then": { "required": ["gpg"], "properties": { "timestamp": false, "keystore": false } }
     }
   ],
   "properties": {
     "$schema": { "type": "string" },
     "$comment": { "type": "string" },
     "signer": {
-      "description": "The signing tool (required). jsign and signtool sign Windows files; rcodesign and apple sign macOS code and packages (apple only on a Mac), quill (experimental) Mach-O files only; command runs any tool.",
-      "enum": ["jsign", "signtool", "command", "rcodesign", "quill", "apple"]
+      "description": "The signing tool (required). jsign and signtool sign Windows files; rcodesign and apple sign macOS code and packages (apple only on a Mac), quill (experimental) Mach-O files only; gpg signs .rpm packages; command runs any tool.",
+      "enum": ["jsign", "signtool", "command", "rcodesign", "quill", "apple", "gpg"]
     },
     "jsign": {
       "type": "object",
@@ -41,7 +45,7 @@
       "type": "object",
       "additionalProperties": false,
       "required": ["sign"],
-      "description": "Any signing tool, run without a shell. Placeholders: {files} (an argument of its own: every file), {file} (one run per file), {description}, {url}, {kind} (pe, script, cab, msi, macho, bundle, pkg, dmg), {timestampUrl}, {env:NAME} (masked in the log).",
+      "description": "Any signing tool, run without a shell. Placeholders: {files} (an argument of its own: every file), {file} (one run per file), {description}, {url}, {kind} (pe, script, cab, msi, macho, bundle, pkg, dmg, rpm), {timestampUrl}, {env:NAME} (masked in the log).",
       "properties": {
         "$comment": { "type": "string" },
         "sign": { "$ref": "#/$defs/template" },
@@ -62,6 +66,19 @@
       "properties": {
         "$comment": { "type": "string" },
         "path": { "type": "string", "description": "Path of quill. Default: quill on PATH." }
+      }
+    },
+    "gpg": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["key"],
+      "description": "The key that signs an .rpm (gpg), from a keyring of GnuPG.",
+      "properties": {
+        "$comment": { "type": "string" },
+        "key": { "type": "string", "description": "The key: its fingerprint (best), key ID or user ID, as gpg --local-user takes it. A ! after the fingerprint of a subkey uses exactly this one." },
+        "path": { "type": "string", "description": "Path of gpg. Default: gpg on PATH." },
+        "homedir": { "type": "string", "description": "The folder of the keyring (relative to signing.json). Default: gpg's own (GNUPGHOME, ~/.gnupg)." },
+        "passphraseEnv": { "$ref": "#/$defs/env", "description": "The variable with the passphrase of the key. Without it, gpg-agent has the passphrase or asks for it." }
       }
     },
     "developerIdApplication": {

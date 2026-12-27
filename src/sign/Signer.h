@@ -18,7 +18,7 @@
 //               {files}         one argument per file (an argument of its own; one run for all files)
 //               {file}          the file (one run per file)
 //               {description}   the name shown by UAC     {url}  the product URL
-//               {kind}          pe | script | msi | cab   {timestampUrl}  the current timestamp server
+//               {kind}          pe | script | msi | cab | rpm ...   {timestampUrl}  the current timestamp server
 //               {env:NAME}      the value of an environment variable (masked in the output)
 //             With {timestampUrl} in the sign command, the whole command is retried with the next
 //             server; a separate "timestamp" command avoids repeating the signing.
@@ -35,6 +35,12 @@
 //              and its password reach it through its environment (QUILL_SIGN_P12, QUILL_SIGN_PASSWORD).
 //   apple      codesign, productsign and notarytool/stapler of Xcode, on a Mac, with identities from a
 //              keychain. Bundles are signed from the inside out: the Mach-O files and nested bundles first.
+//
+// For .rpm packages (docs/linux.md#signing):
+//
+//   gpg        GnuPG on every platform, with a key of its keyring. It makes a detached signature of the package's header, which
+//              Kompou puts into the package (sign/RpmPackage.h). gpg-agent has the passphrase, or passphraseEnv names it: then
+//              gpg reads it from a file as rcodesign does.
 //
 // Without developerIdApplication, Mach-O files and bundles are signed ad hoc (digests only).
 #pragma once
@@ -77,6 +83,8 @@ public:
     virtual const char* name() const = 0;
     /// Signs `files` (all of one kind) in place. Returns false with diagnostics when it failed.
     virtual bool sign(const std::vector<std::string>& files, const SignContext& ctx, Diagnostics& d) = 0;
+    /// Writes a signature of `file` to the file `signature` and leaves `file` as it is (gpg; KOMPOU0421 for the others).
+    virtual bool signDetached(const std::string& file, const std::string& signature, Diagnostics& d);
     /// True when Mach-O files and bundles are signed ad hoc (Apple's signers without developerIdApplication).
     virtual bool adHoc() const { return false; }
     /// Notarizes a signed .pkg or .dmg: submits it to Apple, waits for the result and staples the ticket to it.

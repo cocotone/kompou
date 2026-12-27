@@ -321,10 +321,7 @@ bool buildRpm(const Product& p, const std::string& outPath, int64_t time, Diagno
         else signature.int32(kPackageSize, {uint32_t(size)});
         if (payload.archiveSize > 0xFFFFFFFF) signature.int64(kLongPayloadSize, payload.archiveSize);
         else signature.int32(kPayloadSize, {uint32_t(payload.archiveSize)});
-        auto signatureBytes = signature.bytes(62);
-        signatureBytes.resize((signatureBytes.size() + 7) / 8 * 8, '\0');
-
-        out << lead(p) << signatureBytes << header;
+        out << lead(p) << signature.paddedBytes(62) << header;
         copyFile(path, payload.size, [&](const char* b, size_t n) { out.write(b, std::streamsize(n)); });
     });
 }

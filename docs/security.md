@@ -120,8 +120,8 @@ a signature made earlier would no longer be valid.
 
 What Kompou does and does not do with signing credentials:
 
-- It holds no certificate, private key or cloud credential. The signing tool (jsign, signtool or a
-  command of your choice) uses them.
+- It holds no certificate, private key or cloud credential. The signing tool (jsign, signtool, rcodesign,
+  gpg or a command of your choice) uses them.
 - signing.json holds no secret: keys that would are refused (`KOMPOU0402`), and keys ending in `Env`
   name the environment variables that hold the secrets. Their values are masked (`***`) in every line
   Kompou prints.

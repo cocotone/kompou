@@ -33,4 +33,4 @@ preview\.one-dialog
 macos\..*
 # Linux packages
 linux\..*
-sign\.(dry-run|pkg-dry-run|dmg-dry-run)
+sign\.(dry-run|pkg-dry-run|dmg-dry-run|rpm-dry-run)

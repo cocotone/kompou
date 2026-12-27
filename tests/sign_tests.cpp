@@ -30,6 +30,12 @@
 #include "sign/MacStage.h"
 #endif
 
+// The signing of an .rpm: only in a kompou built with KOMPOU_LINUX_TARGETS.
+#if KOMPOU_LINUX_TARGETS
+#include "linuxpkg/RpmHeader.h"
+#include "sign/RpmPackage.h"
+#endif
+
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
@@ -1397,6 +1403,194 @@ bool diagnosticsContain(const Diagnostics& d, const std::string& text) {
     return false;
 }
 
+void test_gpg_config() {
+    Config c;
+    Diagnostics d;
+    CHECK(loadConfig(writeConfig("gpg.json", R"({"signer": "gpg", "gpg": { "key": "ABCD", "homedir": "ring", "passphraseEnv": "KOMPOU_T_GPG" }})"), c, d));
+    dump(d);
+    CHECK(c.signer == SignerType::Gpg && !isAppleSigner(c.signer));
+    CHECK(c.gpg.key == "ABCD" && c.gpg.passphraseEnv == "KOMPOU_T_GPG" && fs::u8path(c.gpg.homedir).is_absolute());
+    auto expect = [](const std::string& json, const std::string& code, const std::string& text) {
+        Diagnostics x;
+        Config cc;
+        CHECK(!loadConfig(writeConfig("gpg-bad.json", json), cc, x));
+        if (!hasMessage(x, code, text)) dump(x);
+        CHECK(hasMessage(x, code, text));
+    };
+    expect(R"({"signer": "gpg"})", "KOMPOU0403", "needs \"gpg\"");
+    expect(R"({"signer": "gpg", "gpg": {}})", "KOMPOU0403", "'key' is required");
+    expect(R"({"signer": "gpg", "gpg": { "key": "A", "passphrase": "x" }})", "KOMPOU0402", "would put a secret");
+    expect(R"({"signer": "gpg", "gpg": { "key": "A" }, "timestamp": "none"})", "KOMPOU0403", "does not use \"timestamp\"");
+    expect(R"({"signer": "gpg", "gpg": { "key": "A" }, "keystore": { "type": "pkcs12", "file": "a", "passwordEnv": "X" }})", "KOMPOU0403",
+           "does not use \"keystore\"");
+    expect(R"({"signer": "rcodesign", "gpg": { "key": "A" }})", "KOMPOU0403", "is for \"signer\": \"gpg\"");
+
+    CHECK(unsupportedKind(c, Kind::Rpm).empty());
+    for (auto kind : {Kind::Pe, Kind::Script, Kind::Msi, Kind::Cab, Kind::MachO, Kind::Bundle, Kind::Pkg, Kind::Dmg}) CHECK(!unsupportedKind(c, kind).empty());
+    for (auto type : {SignerType::Jsign, SignerType::Signtool, SignerType::Rcodesign, SignerType::Quill, SignerType::Apple}) {
+        c.signer = type;
+        CHECK(!unsupportedKind(c, Kind::Rpm).empty());
+    }
+    c.signer = SignerType::Command;
+    CHECK(unsupportedKind(c, Kind::Rpm).empty());
+}
+
+void test_gpg_arguments() {
+    setEnv("KOMPOU_T_GPG", "s3cr3t-value");
+    Recorder rec;
+    Secrets secrets;
+    Diagnostics d;
+    std::vector<std::string> log;
+    auto s = signer(R"({"signer": "gpg", "gpg": { "key": "AB CD", "homedir": "ring", "passphraseEnv": "KOMPOU_T_GPG" }})", rec, secrets, d, &log);
+    dump(d);
+    CHECK(s != nullptr);
+    if (!s) return;
+    std::string passphraseFile, inFile;
+    rec.onCall = [&](const Invocation& i, ProcessResult&) {
+        passphraseFile = after(i.args, "--passphrase-file");
+        inFile = read(passphraseFile);
+    };
+    CHECK(s->signDetached("header", "header.sig", d));
+    CHECK_EQ(rec.calls.size(), size_t(1));
+    auto& a = rec.calls[0].args;
+    CHECK_EQ(rec.calls[0].exe, std::string("gpg"));
+    CHECK(contains(a, "--batch") && contains(a, "--no-armor"));
+    CHECK(fs::u8path(after(a, "--homedir")).is_absolute());
+    CHECK(after(a, "--pinentry-mode") == "loopback" && after(a, "--local-user") == "AB CD" && after(a, "--output") == "header.sig");
+    CHECK(after(a, "--detach-sign") == "header" && a.back() == "header");
+    CHECK_EQ(inFile, std::string("s3cr3t-value"));                     // in a file while gpg runs,
+    CHECK(!passphraseFile.empty() && !fs::exists(fs::u8path(passphraseFile)));  // which is gone afterwards
+    CHECK(!anyContains(a, "s3cr3t-value") && !anyContains(log, "s3cr3t-value"));
+
+    // gpg fails: its output is shown, without the secret.
+    rec.exitCodes = {2};
+    CHECK(!s->signDetached("header", "header.sig", d));
+    CHECK(hasCode(d, "KOMPOU0409") && !diagnosticsContain(d, "s3cr3t-value"));
+    // Nothing else is signed with it, and the other signers make no detached signatures.
+    Diagnostics other;
+    CHECK(!s->sign({"a.exe"}, {Kind::Pe, "", "", false, false}, other) && hasCode(other, "KOMPOU0421"));
+
+    // Without passphraseEnv: gpg-agent.
+    Recorder agent;
+    auto plain = signer(R"({"signer": "gpg", "gpg": { "key": "AB" }})", agent, secrets, d);
+    CHECK(plain && plain->signDetached("header", "header.sig", d));
+    CHECK(!agent.calls.empty() && !contains(agent.calls[0].args, "--pinentry-mode") && !contains(agent.calls[0].args, "--homedir"));
+    setEnv("KOMPOU_T_GPG", "");
+    Diagnostics missing;
+    CHECK(!signer(R"({"signer": "gpg", "gpg": { "key": "AB", "passphraseEnv": "KOMPOU_T_GPG" }})", rec, secrets, missing));
+    CHECK(hasCode(missing, "KOMPOU0406"));
+}
+
+#if KOMPOU_LINUX_TARGETS
+/// An OpenPGP signature packet with this start; the rest does not matter to Kompou.
+std::string signaturePacket(uint8_t algorithm, uint8_t hash = 8, uint8_t version = 4, uint8_t kind = 0) {
+    std::string body = {char(version), char(kind), char(algorithm), char(hash)};
+    body.resize(300, 'x');
+    return std::string("\x89\x01\x2C", 3) + body;  // the old format, with a length of two bytes
+}
+
+void test_rpm_signature_tag() {
+    std::string why;
+    CHECK(rpmSignatureTag(signaturePacket(1), why) == 268u);
+    for (uint8_t algorithm : {17, 19, 22}) CHECK(rpmSignatureTag(signaturePacket(algorithm, 10), why) == 267u);
+    // The new format of the packet's header, with one and two bytes of length.
+    CHECK(rpmSignatureTag("\xC2\x06" + std::string("\x04\x00\x01\x08xx", 6), why) == 268u);
+    CHECK(rpmSignatureTag("\xC2\xC0\x6C" + signaturePacket(1).substr(3), why) == 268u);
+    auto refused = [](const std::string& signature, const std::string& text) {
+        std::string reason;
+        CHECK(!rpmSignatureTag(signature, reason));
+        CHECK(reason.find(text) != std::string::npos);
+    };
+    refused("", "binary form");
+    refused("-----BEGIN PGP SIGNATURE-----\n", "binary form");
+    refused(signaturePacket(1).substr(0, 200), "binary form");
+    refused(signaturePacket(1) + signaturePacket(22), "more than one");
+    refused(signaturePacket(1, 8, 5), "version 5");
+    refused(signaturePacket(1, 8, 4, 1), "binary file");
+    refused(signaturePacket(1, 2), "SHA-256");
+    refused(signaturePacket(27), "number 27");
+}
+
+void test_rpm_signing() {
+    // A small .rpm: the lead, a signature structure with free space as rpmbuild leaves it, a header and a payload.
+    linuxpkg::RpmHeader header, first;
+    header.string(1000, "unit");
+    const auto headerBytes = header.bytes(63);
+    first.string(269, "sha1");
+    first.string(273, sha256Hex(headerBytes));
+    first.int32(1000, {7, 8});
+    first.binary(1008, std::string(64, '\0'));
+    const auto lead = "\xED\xAB\xEE\xDB" + std::string(92, 'L'), rest = headerBytes + "payload";
+    const auto unsignedRpm = lead + first.paddedBytes(62) + rest;
+    const auto path = write(g_work / "rpm/unit.rpm", unsignedRpm);
+
+    // Reading a structure and writing it again changes nothing; one that is cut off or has wrong offsets is not read.
+    const auto firstBytes = first.bytes(62);
+    auto parsed = linuxpkg::RpmHeader::parse(firstBytes, 62);
+    CHECK(parsed && parsed->bytes(62) == firstBytes);
+    CHECK(!linuxpkg::RpmHeader::parse(firstBytes.substr(0, firstBytes.size() - 1), 62));
+    for (size_t at = 0; at < firstBytes.size(); ++at) {
+        auto broken = firstBytes;
+        broken[at] = char(0xFF);
+        linuxpkg::RpmHeader::parse(broken, 62);  // whatever it says: no crash
+    }
+
+    Config c;
+    Diagnostics d;
+    CHECK(loadConfig(writeConfig("gpg-rpm.json", R"({"signer": "gpg", "gpg": { "key": "AB" }})"), c, d));
+    Recorder rec;
+    Secrets secrets;
+    std::string signedBytes, answer = signaturePacket(1);
+    rec.onCall = [&](const Invocation& i, ProcessResult&) {
+        signedBytes = read(i.args.back());
+        write(fs::u8path(after(i.args, "--output")), answer);
+    };
+    auto s = signer(R"({"signer": "gpg", "gpg": { "key": "AB" }})", rec, secrets, d);
+    auto log = [](const std::string&) {};
+    CHECK(!rpmHasSignature(path));
+    CHECK(s && signRpm(path, *s, c, secrets, d, log));
+    dump(d);
+    CHECK_EQ(signedBytes, headerBytes);
+    CHECK(rpmHasSignature(path));
+    auto expected = first;
+    expected.remove(1008);
+    expected.binary(268, answer);
+    CHECK(read(path) == lead + expected.paddedBytes(62) + rest);
+
+    // A second signature, a file that is no .rpm, a damaged one, and a signature that rpm does not read: errors, and the file stays.
+    auto fails = [&](const std::string& bytes, const std::string& code) {
+        const auto file = write(g_work / "rpm/fails.rpm", bytes);
+        Diagnostics x;
+        CHECK(!signRpm(file, *s, c, secrets, x, log));
+        if (!hasCode(x, code)) dump(x);
+        CHECK(hasCode(x, code));
+        CHECK(read(file) == bytes);
+    };
+    if (!s) return;
+    fails(read(path), "KOMPOU0421");
+    fails("MZ", "KOMPOU0428");
+    fails(std::string(500, 'x'), "KOMPOU0428");
+    fails(unsignedRpm.substr(0, 150), "KOMPOU0428");
+    auto damaged = unsignedRpm;
+    damaged[damaged.size() - 8] ^= 1;  // the last byte of the header
+    fails(damaged, "KOMPOU0428");
+    answer = signaturePacket(1, 2);
+    fails(unsignedRpm, "KOMPOU0429");
+
+    // The command signer signs the .rpm itself; one that does not is found out.
+    Config command;
+    CHECK(loadConfig(writeConfig("rpm-command.json", R"({"signer": "command", "command": { "sign": ["rpmsign", "--addsign", "{file}"] }, "timestamp": "none"})"), command, d));
+    Recorder tool;
+    auto cs = signer(R"({"signer": "command", "command": { "sign": ["rpmsign", "--addsign", "{file}"] }, "timestamp": "none"})", tool, secrets, d);
+    const auto byCommand = write(g_work / "rpm/command.rpm", unsignedRpm);
+    Diagnostics unsignedAfter;
+    CHECK(cs && !signRpm(byCommand, *cs, command, secrets, unsignedAfter, log) && hasCode(unsignedAfter, "KOMPOU0412"));
+    tool.onCall = [&](const Invocation& i, ProcessResult&) { write(fs::u8path(i.args.back()), read(path)); };
+    CHECK(cs && signRpm(byCommand, *cs, command, secrets, d, log));
+    CHECK(!tool.calls.empty() && tool.calls.back().args == (std::vector<std::string>{"--addsign", byCommand}));
+}
+#endif
+
 void test_rcodesign_arguments() {
     setEnv("KOMPOU_T_APP", "s3cr3t-value");
     setEnv("KOMPOU_T_INST", "inst-s3cr3t");
@@ -2171,6 +2365,12 @@ int main(int argc, char** argv) {
         {"cabinet_names", test_cabinet_names},
         {"apple_detection", test_apple_detection},
         {"apple_config", test_apple_config},
+        {"gpg_config", test_gpg_config},
+        {"gpg_arguments", test_gpg_arguments},
+#if KOMPOU_LINUX_TARGETS
+        {"rpm_signature_tag", test_rpm_signature_tag},
+        {"rpm_signing", test_rpm_signing},
+#endif
         {"rcodesign_arguments", test_rcodesign_arguments},
         {"quill_and_apple_arguments", test_quill_and_apple_arguments},
 #if KOMPOU_MACOS_TARGETS

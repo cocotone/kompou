@@ -231,6 +231,7 @@ const char* kindName(Kind k) {
     case Kind::Bundle: return "bundle";
     case Kind::Pkg: return "pkg";
     case Kind::Dmg: return "dmg";
+    case Kind::Rpm: return "rpm";
     default: return "none";
     }
 }

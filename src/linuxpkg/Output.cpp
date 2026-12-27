@@ -9,9 +9,10 @@ namespace fs = std::filesystem;
 
 namespace kompou::linuxpkg {
 
-void copyFile(const std::string& path, uint64_t size, const std::function<void(const char*, size_t)>& sink) {
+void copyFile(const std::string& path, uint64_t size, const std::function<void(const char*, size_t)>& sink, uint64_t offset) {
     std::ifstream in(fs::u8path(path), std::ios::binary);
     if (!in) throw std::runtime_error("cannot read " + path);
+    in.seekg(std::streamoff(offset));
     std::string buf(1 << 20, '\0');
     while (size > 0) {
         in.read(buf.data(), std::streamsize(std::min<uint64_t>(buf.size(), size)));

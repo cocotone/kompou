@@ -8,13 +8,14 @@ every command with its options and exit code.
 [practices](#practices) · [targets](#targets) · [guid](#guid)
 
 ```
-kompou init [dir] [--target msi|pkg|dmg|deb] [--force] [--types-only]
+kompou init [dir] [--target msi|pkg|dmg|deb|rpm] [--force] [--types-only]
 kompou init [dir] --practice <id|file> [--set <parameter>=<value>]... [--lang en|ja] [--force]
 kompou build [installer.ts] [-o out.msi] [options]
 kompou stage [installer.ts] -o <staging dir> [--target msi|pkg]
 kompou sign --stage payload <staging dir> --signing <signing.json> [--dry-run]
 kompou sign --stage msi <package.msi> --signing <signing.json> [--payload <staging dir>] [--dry-run]
 kompou sign --stage pkg <package.pkg> --signing <signing.json> [--dry-run]
+kompou sign --stage rpm <package.rpm> --signing <signing.json> [--dry-run]
 kompou strings <culture> [-o strings/<culture>.json]
 kompou validate <package.msi> [--cub darice.cub] [--verbose]
 kompou dump <package.msi> [-o tables.json] [--all]
@@ -238,8 +239,9 @@ With `--target deb` or `rpm`, the definition is checked for Linux and sees the t
 
 - `deb` writes a package for Debian and Ubuntu, and `rpm` one for Fedora, RHEL and openSUSE, for the processor of `product.platform`.
 - `SOURCE_DATE_EPOCH` sets the time written into it.
-- The options of Windows Installer packages (see above) and those of signing (`--signing`, `--staging`, `--payload`, `--dry-run`)
-  are refused (`KOMPOU0004`).
+- `--signing` signs an `.rpm` with `gpg` ([linux.md](linux.md#signing)).
+- The options of Windows Installer packages (see above), `--staging` and `--payload` are refused (`KOMPOU0004`), and for a `.deb`
+  also `--signing` and `--dry-run`.
 - A kompou built without them ([how](linux.md#a-kompou-without-the-linux-targets)) refuses them (`KOMPOU0005`).
 
 ## stage
@@ -270,6 +272,7 @@ nothing but Kompou's signing steps on the staging folder and the package.
 | `kompou sign --stage payload <dir> --signing <file>` | signs the staged files in place and checks their signatures; a folder that is signed already is left as it is |
 | `kompou sign --stage msi <package.msi> --signing <file> [--payload <dir>]` | signs the external cabinets next to the package (recording them in `MsiDigitalSignature`), then the package, then checks everything; with `--payload`, also that every file of the package is the signed one |
 | `kompou sign --stage pkg <package.pkg> --signing <file>` | signs a macOS installer package with the Developer ID Installer certificate, then notarizes it and staples the ticket when signing.json has `notarization`; a `.pkg` that is signed already is refused (`KOMPOU0421`) |
+| `kompou sign --stage rpm <package.rpm> --signing <file>` | signs an `.rpm` with `gpg` ([linux.md](linux.md#signing)); one that is signed already is refused (`KOMPOU0421`) |
 
 `--dry-run` prints what would be signed. A package built with `--payload` before the payload was
 signed fails with `KOMPOU0419`; a definition or file that changed after staging, with `KOMPOU0418`.

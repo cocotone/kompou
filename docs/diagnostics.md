@@ -146,7 +146,7 @@ test (or a reason in `tests/diagnostics-untested.txt`).
 | `KOMPOU0001` | error | a pipe to a child process could not be created (out of system resources) |
 | `KOMPOU0002` | error | a program such as esbuild could not be started |
 | `KOMPOU0003` | error | `--target` is not `msi`, `pkg`, `dmg` or `deb` (`build`, `init`), or not `msi` or `pkg` (`stage`) |
-| `KOMPOU0004` | error | an option of Windows Installer packages (`--validate`, `--cub`, `--baseline`, `--dump-tables`, `--cahost`) with `--target pkg`, `dmg`, `deb` or `rpm`; an option of signing (`--signing`, `--staging`, `--payload`, `--dry-run`) with `deb` or `rpm` ([linux.md](linux.md#signing)) |
+| `KOMPOU0004` | error | an option of Windows Installer packages (`--validate`, `--cub`, `--baseline`, `--dump-tables`, `--cahost`) with `--target pkg`, `dmg`, `deb` or `rpm`; `--staging` or `--payload` with `deb` or `rpm`, or `--signing` or `--dry-run` with `deb` ([linux.md](linux.md#signing)) |
 | `KOMPOU0005` | error | `--target pkg` or `dmg`, `stage --target pkg` or `sign --stage pkg` in a kompou built without the macOS targets (`KOMPOU_MACOS_TARGETS=OFF`, [macos.md](macos.md#a-kompou-without-the-macos-targets)); `--target deb` or `rpm` in one built without the Linux targets (`KOMPOU_LINUX_TARGETS=OFF`, [linux.md](linux.md#a-kompou-without-the-linux-targets)) |
 
 ### Reading the definition (`KOMPOU0100`–`0199`)
@@ -216,14 +216,14 @@ See [signing.md](signing.md).
 
 | Code | Severity | Meaning |
 | ---- | -------- | ------- |
-| `KOMPOU0400` | error | `signing.json` was not found or is not valid JSON, or the package of `kompou sign --stage pkg` was not found |
+| `KOMPOU0400` | error | `signing.json` was not found or is not valid JSON, or the package of `kompou sign --stage pkg` or `rpm` was not found |
 | `KOMPOU0401` | error | `signing.json` has an unknown key (with the closest key) |
 | `KOMPOU0402` | error | `signing.json` holds a secret (a `password`, `token`, ... key), or an `...Env` key holds something that is not a variable name |
-| `KOMPOU0403` | error | a value in `signing.json` has the wrong type, or the signer and the keystore type do not go together; for macOS packages, a Developer ID certificate or `notarization` that the signer cannot use, notarization without both certificates or without timestamps, a `.pkg` to sign without `developerIdInstaller` |
+| `KOMPOU0403` | error | a value in `signing.json` has the wrong type, or the signer and the keystore type do not go together; for macOS packages, a Developer ID certificate or `notarization` that the signer cannot use, notarization without both certificates or without timestamps, a `.pkg` to sign without `developerIdInstaller`; for the `gpg` signer, no `gpg` section, or a `timestamp` or `keystore` that it does not use |
 | `KOMPOU0404` | error | `signing.json` gives no timestamp servers (`"timestamp": "none"` must be explicit) |
 | `KOMPOU0405` | warning | `"timestamp": "none"`: the signatures get no timestamp (test builds only) |
 | `KOMPOU0406` | error | an environment variable named in `signing.json` is not set |
-| `KOMPOU0407` | error | the signing tool, Java, the jsign jar, the PFX, the `.p12` or the dlib was not found, the tool could not be started, or the `apple` signer runs on a machine that is not a Mac |
+| `KOMPOU0407` | error | the signing tool, Java, the jsign jar, the PFX, the `.p12`, the dlib or the folder of the GPG keyring was not found, the tool could not be started, or the `apple` signer runs on a machine that is not a Mac |
 | `KOMPOU0408` | error | the signing tool is a `.bat` or `.cmd` file (Windows would run it through cmd.exe) |
 | `KOMPOU0409` | error | the signing tool failed (exit code not 0) |
 | `KOMPOU0410` | error | adding the timestamp failed with every server |
@@ -237,13 +237,15 @@ See [signing.md](signing.md).
 | `KOMPOU0418` | error | the staging folder does not match the definition (a file was added or removed, or its source changed after staging, or a symbolic link of a bundle is gone), or it was made for the other target (`.msi` or `.pkg`) |
 | `KOMPOU0419` | error | the package is built with `--payload` before `kompou sign --stage payload` |
 | `KOMPOU0420` | error | the signer certificate of an external cabinet could not be read, or could not be recorded in the package |
-| `KOMPOU0421` | error | the signer cannot sign this kind of file or this target (jsign and signtool sign Windows files, rcodesign and apple macOS code and packages, quill Mach-O files only), cannot notarize, `alreadySigned: "append"` meets signed macOS code, or the `.pkg` to sign is signed already |
+| `KOMPOU0421` | error | the signer cannot sign this kind of file or this target (jsign and signtool sign Windows files, rcodesign and apple macOS code and packages, quill Mach-O files only, gpg `.rpm` packages), cannot notarize, `alreadySigned: "append"` meets signed macOS code, or the `.pkg` or `.rpm` to sign is signed already |
 | `KOMPOU0422` | error | notarization failed: Apple rejected the package, or submitting, waiting or stapling failed |
 | `KOMPOU0423` | warning | a macOS package that is not ready for release: its code is signed ad hoc, the `.pkg` is not signed (no `developerIdInstaller`), or it is signed but not notarized |
 | `KOMPOU0424` | warning | a `signing.include` or `signing.exclude` pattern matches no file |
 | `KOMPOU0425` | warning | signtool gets the PFX password on its command line |
 | `KOMPOU0426` | warning | macOS code had entitlements and lost them when it was signed ([signing.md](signing.md#entitlements)) |
 | `KOMPOU0427` | error | an external cabinet of the package to sign is not a file in the package's folder (its name leads elsewhere, or it is a link) |
+| `KOMPOU0428` | error | the file to sign is not an `.rpm`, or it is damaged |
+| `KOMPOU0429` | error | gpg made a signature that rpm cannot read: not of version 4, with SHA-1 or MD5, with an unknown algorithm, or more than one ([linux.md](linux.md#signing)) |
 
 ### Product, directories, features and components (`KOMPOU1000`–`1099`)
 

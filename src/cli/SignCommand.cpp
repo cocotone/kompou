@@ -13,6 +13,11 @@
 //   kompou build installer.ts --target pkg --payload staging
 //   kompou sign --stage pkg out.pkg --signing signing.json      sign the .pkg, notarize it
 //
+// An .rpm has no payload to sign first (docs/linux.md#signing):
+//
+//   kompou build installer.ts --target rpm
+//   kompou sign --stage rpm out.rpm --signing signing.json
+//
 // `kompou build --signing signing.json` runs the same steps in one process.
 #include "cli/Commands.h"
 
@@ -26,6 +31,9 @@
 #include "sign/Stage.h"
 #if KOMPOU_MACOS_TARGETS
 #include "sign/MacStage.h"
+#endif
+#if KOMPOU_LINUX_TARGETS
+#include "sign/RpmPackage.h"
 #endif
 
 #include <cstdio>
@@ -83,7 +91,8 @@ int cmdSign(const ParsedArgs& a) {
     bool json = a.has("--json-diagnostics");
     std::string stage = a.get("--stage");
     bool dryRun = a.has("--dry-run");
-    if (stage != "payload" && stage != "msi" && stage != "pkg") return usageError("sign", "give --stage payload, msi or pkg");
+    if (stage != "payload" && stage != "msi" && stage != "pkg" && stage != "rpm")
+        return usageError("sign", "give --stage payload, msi, pkg or rpm");
     if (a.positional.empty()) return usageError("sign", stage == "payload" ? "give the staging folder" : "give the package to sign");
     if (a.get("--signing").empty() && !dryRun) return usageError("sign", "give signing.json with --signing (or --dry-run)");
     Diagnostics d;
@@ -91,12 +100,16 @@ int cmdSign(const ParsedArgs& a) {
         pipeline::refuseTarget("--stage pkg", pipeline::Target::Pkg, d);
         return finishDiagnostics(d, json);
     }
+    if (stage == "rpm" && !pipeline::kLinuxTargets) {
+        pipeline::refuseTarget("--stage rpm", pipeline::Target::Rpm, d);
+        return finishDiagnostics(d, json);
+    }
     try {
         sign::Config config;
         sign::Secrets secrets;
         if (!a.get("--signing").empty()) {
             if (!sign::loadConfig(a.get("--signing"), config, d)) return finishDiagnostics(d, json);
-            warnNoTimestamp(config, d);
+            if (stage != "rpm") warnNoTimestamp(config, d);  // the signature of an .rpm has none
         }
         sign::SignerOptions so;
         so.log = logLine;
@@ -145,6 +158,24 @@ int cmdSign(const ParsedArgs& a) {
             auto signer = sign::makeSigner(config, secrets, so, d);
             if (!signer) return finishDiagnostics(d, json);
             if (sign::signMacPackage(pkgPath, *signer, config, secrets, d, logLine) && !d.hasErrors()) logLine("signed " + pkgPath);
+            return finishDiagnostics(d, json);
+        }
+#endif
+
+#if KOMPOU_LINUX_TARGETS
+        if (stage == "rpm") {
+            std::error_code ec;
+            const auto rpmPath = fs::absolute(fs::u8path(a.positional[0]), ec).u8string();
+            if (!fs::is_regular_file(fs::u8path(rpmPath), ec)) {
+                d.error("KOMPOU0400", rpmPath, rpmPath + " was not found", "Give the .rpm that kompou build --target rpm wrote.");
+                return finishDiagnostics(d, json);
+            }
+            if (dryRun) {
+                logLine("  sign  rpm   " + fs::u8path(rpmPath).filename().u8string());
+                return finishDiagnostics(d, json);
+            }
+            auto signer = sign::makeSigner(config, secrets, so, d);
+            if (signer && sign::signRpm(rpmPath, *signer, config, secrets, d, logLine)) logLine("signed " + rpmPath);
             return finishDiagnostics(d, json);
         }
 #endif

@@ -407,7 +407,8 @@ every platform builds the same bytes. Signing and notarization go through the ma
 `src/sign` (rcodesign, apple, quill).
 
 The Linux packages (`--target deb`, `--target rpm`, [linux.md](linux.md)) are a third one, `src/linuxpkg`. It writes the archives itself, so that no
-`dpkg-deb` or `rpmbuild` is needed and every platform builds the same bytes.
+`dpkg-deb` or `rpmbuild` is needed and every platform builds the same bytes. An `.rpm` is signed without `rpmsign`: `gpg` signs the header, and
+`src/sign/RpmPackage` puts the signature into the package.
 
 ## Limitations / future work
 

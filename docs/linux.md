@@ -44,8 +44,8 @@ several cultures give a package each.
 `kompou-gui` builds both packages as well ([gui.md](gui.md#linux-packages)).
 
 These options are refused (`KOMPOU0004`): `--validate`, `--cub`, `--baseline`, `--dump-tables` and `--cahost`, which belong to Windows
-Installer packages, and `--signing`, `--staging`, `--payload` and `--dry-run` ([Signing](#signing)). `kompou stage` does not take
-the Linux targets.
+Installer packages; `--staging` and `--payload`; and for a `.deb` also `--signing` and `--dry-run` ([Signing](#signing)). `kompou stage`
+does not take the Linux targets.
 
 A package is for one processor, that of `product.platform`. Build once per processor, for example with
 `platform: env("PLATFORM") === "arm64" ? "arm64" : "x64"`.
@@ -386,8 +386,52 @@ both have keep running.
 Kompou does not sign a `.deb`. apt checks the signature of the repository that a package comes from, not one in the package, and does not
 check a file given to it by path. Publish the SHA-256 of a package that users download.
 
-An `.rpm` can carry a signature, but Kompou does not write one yet. `rpm --addsign` signs the package afterwards, on a system that has
-it. dnf installs an unsigned package given to it by path with a warning, and `zypper` asks first.
+An `.rpm` can carry a signature, made with a GPG key. `kompou build --signing` signs it with `gpg`, on Windows, macOS and Linux, without
+`rpmsign`. This `signing.json` names the key by its fingerprint (`gpg --list-secret-keys` shows it):
+
+```json
+{
+  "signer": "gpg",
+  "gpg": { "key": "0123456789ABCDEF0123456789ABCDEF01234567" }
+}
+```
+
+```console
+kompou build --target rpm --signing signing.json
+```
+
+| Key of `gpg` | Meaning |
+| ------------ | ------- |
+| `key` | **required.** the key, as `gpg --local-user` takes it: its fingerprint, key ID or user ID |
+| `path` | the `gpg` program (default: on `PATH`). GnuPG 2.2 or later; on Windows that of Gpg4win |
+| `homedir` | the folder of the keyring, relative to signing.json (default: that of `gpg`) |
+| `passphraseEnv` | the name of the environment variable with the passphrase. Without it, `gpg-agent` has the passphrase or asks for it |
+
+An RSA key of 3072 bits or more is the safe choice: every rpm reads its signatures. For Ed25519, rpm 4.16 or later is needed.
+Kompou refuses a signature that rpm does not read, such as one with SHA-1 (`KOMPOU0429`).
+
+The signature covers the header, which has the digest of the payload, so the files are not signed on their own: the definition's
+`signing` has no effect, and `--staging` and `--payload` are refused. Only the signature part of the file changes; the rest has the
+bytes of the unsigned package. Two signed builds differ in that part, since a signature has its time in it.
+
+A CI job that holds the key can sign a package that another job built:
+
+```console
+kompou sign --stage rpm out.rpm --signing signing.json
+```
+
+It refuses an `.rpm` that is signed already (`KOMPOU0421`). For a key that `gpg` cannot use, such as one of a cloud service, the
+[command signer](signing.md#any-signing-command) runs a program that signs the `.rpm` in place.
+
+Users import the public key once. Then rpm and dnf can check the package:
+
+```console
+gpg --armor --export <fingerprint> > example.asc      # publish this file
+sudo rpm --import example.asc
+rpm -Kv app.rpm                                       # Header V4 RSA/SHA256 Signature, key ID ...: OK
+```
+
+dnf installs an unsigned package given to it by path with a warning, or refuses it when `localpkg_gpgcheck` is on; `zypper` asks first.
 
 ## Inside a .deb
 
@@ -410,7 +454,7 @@ An `.rpm` has the format of RPM 4 (version 3 of the file), which every supported
 
 ```text
 lead               96 bytes that name the package, for programs such as file
-signature          SHA-1 and SHA-256 of the header, and the sizes
+signature          SHA-1 and SHA-256 of the header, the sizes, and the signature of the header when the package is signed
 header             name, version, license, dependencies, scripts, and the list of the files with owners, modes and SHA-256
 payload            the files, folders and links: a cpio archive, compressed with gzip
 ```
