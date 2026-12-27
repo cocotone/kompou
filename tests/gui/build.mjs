@@ -62,7 +62,7 @@ const element = (find = () => element()) => ({
 function start({ storage = new Map(), macosTargets = true, os = "Windows", innerWidth = 1360 } = {}) {
   const elements = new Map();
   const $ = (selector) => elements.get(selector) ?? elements.set(selector, element($)).get(selector);
-  const page = { $, questions: [], agree: true, read: null, builds: [], previews: [], revealed: [], asked: [], picked: null, themes: [], system: { matches: false, addEventListener: (_, f) => (page.system.changed = f) }, data: new Map(), storage };
+  const page = { $, esbuild: "C:\\tools\\esbuild.exe", questions: [], agree: true, read: null, builds: [], previews: [], revealed: [], asked: [], picked: null, themes: [], system: { matches: false, addEventListener: (_, f) => (page.system.changed = f) }, data: new Map(), storage };
   $("#editor-layout").hidden = $("#previewer-layout").hidden = true; // as in index.html
   const context = vm.createContext({
     console, CM, innerWidth,
@@ -85,7 +85,7 @@ function start({ storage = new Map(), macosTargets = true, os = "Windows", inner
     kompou_readText: async () => (await page.read, { text: "export default 1;", mtime: 1 }),
     kompou_listSources: async () => ["installer.ts"],
     kompou_stat: async () => ({}),
-    kompou_findEsbuild: async () => "esbuild",
+    kompou_findEsbuild: async (_, chosen) => chosen || page.esbuild,
     kompou_setTitle: async () => {},
     kompou_setTheme: async (...args) => page.themes.push(args),
     kompou_probe: async () => ({ exists: true }),
@@ -143,7 +143,7 @@ const last = (page) => page.builds.at(-1) && { target: page.builds.at(-1).target
   const storage = new Map([["setting.validate", "true"]]);
   const p = start({ storage });
   await p.open(A);
-  check("a definition is built into a .msi at first", [p.$("#opt-target").value, p.output()], ["msi", "Output: C:\\a\\kompou-out\\msi\\installer.msi"]);
+  check("a definition is built into a .msi at first", [p.$("#opt-target").value, p.output()], ["msi", "C:\\a\\kompou-out\\msi\\installer.msi"]);
   await p.build();
   check("the .msi is built with the ICE validation chosen", last(p), { target: "msi", validate: true });
   check("the package cannot be changed while it is built", p.$("#opt-target").disabled, true);
@@ -153,7 +153,7 @@ const last = (page) => page.builds.at(-1) && { target: page.builds.at(-1).target
 
   p.choose("pkg");
   check("another package: its output, no ICE validation, no result of the last one",
-        [p.output(), p.validate(), p.$("#build-actions").hidden], ["Output: C:\\a\\kompou-out\\pkg\\installer.pkg", { checked: false, disabled: true }, true]);
+        [p.output(), p.validate(), p.$("#build-actions").hidden], ["C:\\a\\kompou-out\\pkg\\installer.pkg", { checked: false, disabled: true }, true]);
   await p.build();
   check("the .pkg is built without ICE validation", last(p), { target: "pkg", validate: false });
   await p.finish();
@@ -193,7 +193,7 @@ const last = (page) => page.builds.at(-1) && { target: page.builds.at(-1).target
   await p.open(A);
   await p.chooseOutput("D:\\out");
   check("the folder dialog starts at the folder of the package", p.asked, [["folder", "C:\\a\\kompou-out\\msi"]]);
-  check("the package goes to the folder chosen", [p.output(), p.$("#default-output").hidden], ["Output: D:\\out\\installer.msi", false]);
+  check("the package goes to the folder chosen", [p.output(), p.$("#default-output").disabled], ["D:\\out\\installer.msi", false]);
   await p.build();
   check("the build gets it", p.builds.at(-1).output, "D:\\out\\installer.msi");
   check("it cannot be changed during the build", [p.$("#choose-output").disabled, p.$("#default-output").disabled], [true, true]);
@@ -202,22 +202,22 @@ const last = (page) => page.builds.at(-1) && { target: page.builds.at(-1).target
   await settle();
   check("Show in Explorer selects the package there", p.revealed, ["D:\\out\\installer.msi"]);
   p.choose("pkg");
-  check("the folder chosen is for every package of the definition", p.output(), "Output: D:\\out\\installer.pkg");
+  check("the folder chosen is for every package of the definition", p.output(), "D:\\out\\installer.pkg");
   await p.chooseOutput(null);
-  check("a cancelled dialog changes nothing", p.output(), "Output: D:\\out\\installer.pkg");
+  check("a cancelled dialog changes nothing", p.output(), "D:\\out\\installer.pkg");
   await p.chooseOutput("E:\\");
-  check("the root of a drive", p.output(), "Output: E:\\installer.pkg");
+  check("the root of a drive", p.output(), "E:\\installer.pkg");
   await p.open(B);
-  check("another definition has its own folder", [p.output(), p.$("#default-output").hidden], ["Output: C:\\b\\kompou-out\\msi\\installer.msi", true]);
+  check("another definition has its own folder", [p.output(), p.$("#default-output").disabled], ["C:\\b\\kompou-out\\msi\\installer.msi", true]);
   const again = start({ storage });
   await again.open(A);
-  check("the folder is kept for the next start", again.output(), "Output: E:\\installer.pkg");
+  check("the folder is kept for the next start", again.output(), "E:\\installer.pkg");
   again.$("#default-output").onclick();
-  check("reset gives the folder next to the definition back", [again.output(), again.$("#default-output").hidden], ["Output: C:\\a\\kompou-out\\pkg\\installer.pkg", true]);
+  check("reset gives the folder next to the definition back", [again.output(), again.$("#default-output").disabled], ["C:\\a\\kompou-out\\pkg\\installer.pkg", true]);
   const mac = start({ os: "macOS" });
   await mac.open("\\Users\\me\\installer.ts");
   await mac.chooseOutput("/Users/me/out");
-  check("a folder of macOS or Linux, as the page writes paths", mac.output(), "Output: \\Users\\me\\out\\installer.msi");
+  check("a folder of macOS or Linux, as the page writes paths", mac.output(), "\\Users\\me\\out\\installer.msi");
 }
 
 {
@@ -359,6 +359,54 @@ for (const os of ["macOS", "Linux"]) {
   again.App.mode = "previewer";
   again.resize(1360);
   check("no pane to hide before a package is open", again.$("#toggle-left").disabled, true);
+}
+
+{
+  const storage = new Map();
+  const p = start({ storage });
+  const esbuild = () => [p.$("#esbuild-status").textContent, p.$("#choose-esbuild").textContent, p.$("#default-esbuild").disabled];
+  await p.open(A);
+  check("the esbuild found, which can be changed", esbuild(), ["C:\\tools\\esbuild.exe", "Change…", true]);
+  p.picked = "D:\\esbuild.exe";
+  p.$("#choose-esbuild").onclick();
+  await settle();
+  check("another one is chosen", [p.asked, esbuild()], [[["exe", "C:\\tools"]], ["D:\\esbuild.exe", "Change…", false]]);
+  await p.build();
+  check("the build gets it", p.builds.at(-1).esbuild, "D:\\esbuild.exe");
+  p.$("#default-esbuild").onclick();
+  await settle();
+  check("reset gives the one found back", esbuild(), ["C:\\tools\\esbuild.exe", "Change…", true]);
+  p.esbuild = "";
+  await p.open(B);
+  check("none found", [p.$("#esbuild-status").innerHTML.includes("esbuild was not found"), p.$("#choose-esbuild").textContent], [true, "Choose…"]);
+  await p.open("C:\\a\\installer.json");
+  check("a definition that needs none does not show it", p.$("#esbuild-setting").hidden, true);
+}
+
+{
+  // The page of macOS and Linux (porting/common/gui/posix.js) shows the paths of a project with "/", also in a text.
+  const shown = (text) => {
+    const node = { nodeType: 3, nodeValue: text, parentElement: { closest: () => null } };
+    const body = { ...element(), nodeType: 1, childNodes: [node], hasAttribute: () => false, children: [] };
+    const context = vm.createContext({
+      console, Node: { TEXT_NODE: 3, ELEMENT_NODE: 1 }, addEventListener() {}, App: { views: {} }, kompouHost: { event() {} },
+      MutationObserver: class { observe() {} }, document: { body, documentElement: element(), styleSheets: [], addEventListener() {} },
+    });
+    vm.runInContext("globalThis.window = globalThis;", context);
+    vm.runInContext(readFileSync(join(root, "porting", "macos", "common", "gui", "macos.js"), "utf8"), context);
+    vm.runInContext(readFileSync(join(root, "porting", "common", "gui", "posix.js"), "utf8"), context);
+    return node.nodeValue;
+  };
+  for (const [text, expected] of [
+    ["\\Users\\me\\app\\installer.ts", "/Users/me/app/installer.ts"],
+    ["\\Users\\me\\Kompou Examples\\app (it's 3)\\kompou-out\\msi\\installer.msi", "/Users/me/Kompou Examples/app (it's 3)/kompou-out/msi/installer.msi"],
+    ["installer.ts ●  —  \\Users\\me\\My App", "installer.ts ●  —  /Users/me/My App"],
+    ["Ln 1, Col 1   ·   \\Volumes\\My Disk\\a.ts", "Ln 1, Col 1   ·   /Volumes/My Disk/a.ts"],
+    ["\\Users\\me\\a.ts to C:\\Program Files\\App", "/Users/me/a.ts to C:\\Program Files\\App"],
+    ["\\Users", "/Users"],
+    ["\\UsersData\\x", "\\UsersData\\x"],
+  ])
+    check(`on macOS, ${text}`, shown(text), expected);
 }
 
 {

@@ -20,7 +20,6 @@
       ["Show in Explorer", "Show in Folder"],
       ["kompou-gui.exe path\\to\\installer.ts", "kompou-gui path/to/installer.ts"],
       ["Put esbuild.exe next to kompou-gui.exe (the release zip has it)", "Put esbuild next to kompou-gui (the release has it)"],
-      ["choose esbuild.exe…", "choose esbuild…"],
     ],
     projectRoots: ["home", "root", "tmp", "mnt", "media", "opt", "srv", "usr", "var", "run", "etc"],
   };

@@ -90,12 +90,18 @@
           <label title="Check the .msi with the ICE rules of the Windows SDK (on Windows only)"><input type="checkbox" id="opt-validate"> ICE validation</label>
           <label><input type="checkbox" id="opt-autobuild"> Build on save</label>
         </div>
-        <div class="build-output">
-          <span id="build-output-path"></span>
-          <button class="link" id="choose-output" title="Choose the folder the package is written to">change</button>
-          <button class="link" id="default-output" title="Write the package to a folder next to the definition again" hidden>reset</button>
+        <div class="build-setting">
+          <span class="name">Output</span>
+          <button class="small" id="choose-output" title="Choose the folder the package is written to">Change…</button>
+          <button class="small" id="default-output" title="Write the package to a folder next to the definition again">Reset</button>
+          <div class="value" id="build-output-path"></div>
         </div>
-        <div class="esbuild" id="esbuild-status"></div>
+        <div class="build-setting" id="esbuild-setting">
+          <span class="name">esbuild</span>
+          <button class="small" id="choose-esbuild" title="Choose the esbuild that compiles TypeScript definitions">Change…</button>
+          <button class="small" id="default-esbuild" title="Use the esbuild that Kompou finds by itself again">Reset</button>
+          <div class="value" id="esbuild-status"></div>
+        </div>
         <div class="build-status" id="build-status"></div>
         <div class="build-actions" id="build-actions" hidden>
           <button id="show-in-previewer"><span class="icon" aria-hidden="true">&#xE890;</span>Show in Previewer</button>

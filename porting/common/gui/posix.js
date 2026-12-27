@@ -99,7 +99,8 @@
   });
 
   // --- 2. Words, and project paths shown with "/" -------------------------------------------------------------------
-  const projectPath = new RegExp(`(^|[\\s"'(:])(\\\\(?:${P.projectRoots.join("|")})(?:\\\\[^\\\\\\s"')]*)*)`, "g");
+  // The names of folders have spaces, quotes and parentheses in them ("Kompou Examples"): a path goes on to its last "\".
+  const projectPath = new RegExp(`(^|[\\s"'(:])(\\\\(?:${P.projectRoots.join("|")})(?![^\\\\\\s"')])(?:[^\\\\":\\n]*\\\\)*)`, "g");
   const rewrite = s => {
     let out = s;
     for (const [from, to] of P.words) out = out.split(from).join(to);

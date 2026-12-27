@@ -481,8 +481,10 @@
     els.target.value = target;
     els.validate.disabled = !ice;
     els.validate.checked = ice && settings.get("validate", false);
-    els.outputPath.textContent = "Output: " + outputs.package(E.entry);
-    els.defaultOutput.hidden = outputs.chosen.get(E.entry) === null;
+    els.outputPath.textContent = outputs.package(E.entry);
+    // The build that runs has its package and its folder already.
+    els.target.disabled = els.chooseOutput.disabled = E.building;
+    els.defaultOutput.disabled = E.building || outputs.chosen.get(E.entry) === null;
   }
 
   /// Shows a new choice of the package or of its folder: the last build was of another one.
@@ -502,29 +504,23 @@
   }
 
   async function updateEsbuild() {
-    const needs = /\.(ts|mts|cts)$/i.test(E.entry || "");
+    els.esbuildSetting.hidden = !/\.(ts|mts|cts)$/i.test(E.entry || "");
     E.esbuild = await host.call("findEsbuild", E.entry || "", settings.get("esbuild", ""));
-    if (!needs) {
-      els.esbuild.className = "esbuild";
-      els.esbuild.innerHTML = "";
-      return;
-    }
-    if (E.esbuild) {
-      els.esbuild.className = "esbuild";
-      els.esbuild.innerHTML = `esbuild: ${esc(E.esbuild)} <button class="link" id="choose-esbuild">change</button>`;
-    } else {
-      els.esbuild.className = "esbuild missing";
+    els.defaultEsbuild.disabled = !settings.get("esbuild", "");
+    els.chooseEsbuild.textContent = E.esbuild ? "Change…" : "Choose…";
+    els.esbuild.classList.toggle("missing", !E.esbuild);
+    if (E.esbuild) els.esbuild.textContent = E.esbuild;
+    else
       els.esbuild.innerHTML =
         `esbuild was not found. Put esbuild.exe next to kompou-gui.exe (the release zip has it) or on PATH, set KOMPOU_ESBUILD, ` +
-        `<button class="link" id="choose-esbuild">choose esbuild.exe…</button>, or with Node.js run <code>npm install --save-dev esbuild</code> in the project.`;
-    }
-    $("#choose-esbuild").onclick = async () => {
-      const r = await host.job("pickFile", "exe", E.esbuild ? dirname(E.esbuild) : "", []);
-      if (r.path) {
-        settings.set("esbuild", r.path);
-        updateEsbuild();
-      }
-    };
+        `choose it here, or with Node.js run <code>npm install --save-dev esbuild</code> in the project.`;
+  }
+
+  async function chooseEsbuild() {
+    const r = await host.job("pickFile", "exe", E.esbuild ? dirname(E.esbuild) : "", []);
+    if (!r.path) return;
+    settings.set("esbuild", r.path);
+    updateEsbuild();
   }
 
   /// Reads the file shown again, keeping the cursor and the scroll position where they can be.
@@ -594,7 +590,7 @@
     if (!(await saveAll()) || E.entry !== entry) return;
     E.building = true;
     els.build.disabled = true;
-    els.target.disabled = els.chooseOutput.disabled = els.defaultOutput.disabled = true;
+    showTarget();
     const target = targets.get(entry);
     els.buildStatus.innerHTML = `<span class="running"><span class="spinner small" role="progressbar" aria-label="Building"></span>Building…</span>`;
     summary(`<span class="spinner small" aria-hidden="true"></span>Building…`);
@@ -612,7 +608,7 @@
     }
     E.building = false;
     els.build.disabled = false;
-    els.target.disabled = els.chooseOutput.disabled = els.defaultOutput.disabled = false;
+    if (E.entry) showTarget();
     // Closed, or another definition opened, during the build: the result is not about the one shown now.
     if (E.entry === entry) {
       result.target = target;
@@ -711,7 +707,10 @@
         outputPath: $("#build-output-path"),
         chooseOutput: $("#choose-output"),
         defaultOutput: $("#default-output"),
+        esbuildSetting: $("#esbuild-setting"),
         esbuild: $("#esbuild-status"),
+        chooseEsbuild: $("#choose-esbuild"),
+        defaultEsbuild: $("#default-esbuild"),
         buildStatus: $("#build-status"),
         buildActions: $("#build-actions"),
         summary: $("#build-summary"),
@@ -728,6 +727,11 @@
       els.defaultOutput.onclick = () => {
         outputs.chosen.set(E.entry, null);
         targetChanged();
+      };
+      els.chooseEsbuild.onclick = chooseEsbuild;
+      els.defaultEsbuild.onclick = () => {
+        settings.set("esbuild", "");
+        updateEsbuild();
       };
       els.autobuild.checked = settings.get("autobuild", true);
       els.validate.onchange = () => settings.set("validate", els.validate.checked);

@@ -133,8 +133,8 @@ changes**. Files you have not edited are reloaded silently.
 
 A build of the Editor writes the package to a folder `kompou-out` next to the definition: `kompou-out\msi\installer.msi`,
 `kompou-out\pkg\installer.pkg` or `kompou-out\dmg\installer.dmg` for `installer.ts`. **Output** in the Build pane shows
-the path. **change** next to it chooses another folder, which is kept for the definition and used for all three packages;
-**reset** goes back to the first one. A build makes the folder when it is not there, and replaces the package of the build
+the path. **Change…** next to it chooses another folder, which is kept for the definition and used for all three packages;
+**Reset** goes back to the first one. A build makes the folder when it is not there, and replaces the package of the build
 before. `importDirectory()` leaves `kompou-out` out ([definition.md](definition.md#importdirectory)), but not a folder that
 you choose: do not choose one that the definition installs, or the next package has this one in it.
 
@@ -160,8 +160,9 @@ The search is the same as for the CLI (see [cli.md](cli.md#build)):
 `KOMPOU_ESBUILD`, then `node_modules\@esbuild\win32-*\esbuild.exe` in the entry's folder or a
 parent, up to the project's folder, then `esbuild.exe` next to `kompou-gui.exe` (in the release zip, and copied there by
 `scripts/build-gui.bat`), then
-`node_modules` above the executable, then `PATH`. The build pane shows which `esbuild.exe` it found.
-If none is found, **choose esbuild.exe…** sets one for the app.
+`node_modules` above the executable, then `PATH`. The Build pane shows which `esbuild.exe` it found.
+**Change…** next to it (**Choose…** when none is found) sets another one, for every definition; **Reset** goes back to the
+one that the search finds.
 
 ## Previewer
 
