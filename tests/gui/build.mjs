@@ -62,7 +62,7 @@ const element = (find = () => element()) => ({
 function start({ storage = new Map(), macosTargets = true, os = "Windows", innerWidth = 1360 } = {}) {
   const elements = new Map();
   const $ = (selector) => elements.get(selector) ?? elements.set(selector, element($)).get(selector);
-  const page = { $, esbuild: "C:\\tools\\esbuild.exe", questions: [], agree: true, read: null, builds: [], previews: [], revealed: [], asked: [], picked: null, themes: [], system: { matches: false, addEventListener: (_, f) => (page.system.changed = f) }, data: new Map(), storage };
+  const page = { $, sources: ["installer.ts"], disk: { "": ["installer.ts"] }, esbuild: "C:\\tools\\esbuild.exe", questions: [], agree: true, read: null, builds: [], previews: [], revealed: [], asked: [], picked: null, themes: [], system: { matches: false, addEventListener: (_, f) => (page.system.changed = f) }, data: new Map(), storage };
   $("#editor-layout").hidden = $("#previewer-layout").hidden = true; // as in index.html
   const context = vm.createContext({
     console, CM, innerWidth,
@@ -83,7 +83,8 @@ function start({ storage = new Map(), macosTargets = true, os = "Windows", inner
     },
     // A file is read at once, or when the promise page.read is fulfilled.
     kompou_readText: async () => (await page.read, { text: "export default 1;", mtime: 1 }),
-    kompou_listSources: async () => ["installer.ts"],
+    kompou_listSources: async () => [...page.sources],
+    kompou_listFolder: async (_, folder) => page.disk[folder] ?? [],
     kompou_stat: async () => ({}),
     kompou_findEsbuild: async (_, chosen) => chosen || page.esbuild,
     kompou_setTitle: async () => {},
@@ -414,6 +415,29 @@ for (const os of ["macOS", "Linux"]) {
     ["\\UsersData\\x", "\\UsersData\\x"],
   ])
     check(`on macOS, ${text}`, shown(text), expected);
+}
+
+{
+  const p = start();
+  // The rows of the tree: "+" a folder that is closed, "-" one that is open, "*" a file that opens, " " another one.
+  const tree = () => [...p.$("#source-list").innerHTML.matchAll(/<(button|div) class="nav-item([^"]*)"(.*?)--depth: (\d).*?class="name">(.*?)</gs)].map(([, tag, kind, attributes, depth, name]) =>
+    "  ".repeat(+depth) + (/folder/.test(kind) ? (/expanded="true"/.test(attributes) ? "-" : "+") : tag === "button" ? "*" : " ") + name);
+  const click = async (dataset) => (p.$("#source-list").onclick({ target: { closest: () => (dataset ? { dataset } : null) } }), settle());
+  p.sources = ["installer.ts", "lib\\deep\\b.ts"];
+  p.disk = { "": [".git/", ".env", "app10.exe", "app2.exe", "<b>.txt", "installer.ts", "lib/", "node_modules/"], lib: ["deep/", "notes.md"], "lib/deep": ["b.ts"], node_modules: ["x/"] };
+  await p.open(A);
+  check("the files of the project as a tree, open where there is something to edit", tree(),
+        ["-lib", "  -deep", "    *b.ts", "   notes.md", "+node_modules", " &lt;b&gt;.txt", " app2.exe", " app10.exe", "*installer.ts"]);
+  await click({ folder: "node_modules" });
+  await click({ folder: "lib" });
+  check("a click opens and closes a folder", tree().slice(0, 4), ["+lib", "-node_modules", "  +x", " &lt;b&gt;.txt"]);
+  await click(null);
+  check("a click on a file that Kompou does not edit does nothing", p.$("#file-name").textContent, "installer.ts");
+  await click({ rel: "lib/deep/b.ts" });
+  check("a click on a definition file shows it", p.$("#file-name").textContent, "b.ts");
+  p.$("#modal").hidden = true;
+  p.close();
+  check("a closed project has no tree", tree(), []);
 }
 
 {

@@ -78,7 +78,6 @@
   function completionProject() {
     if (!completion.enabled()) return null;
     if (!E.entry || !/\.([mc]?[jt]s|json)$/i.test(E.current || "") || !E.current.startsWith(E.root + "\\")) return null;
-    const slashes = rel => rel.replace(/\\/g, "/");
     return {
       id: E.entry,
       file: slashes(E.current.slice(E.root.length + 1)),
@@ -250,7 +249,9 @@
   const E = {
     entry: null,          // absolute path of installer.ts
     root: null,           // its folder
-    sources: [],          // relative paths
+    sources: [],          // relative paths of the files that can be edited here
+    folders: new Map(),   // the folders shown open in the Project pane ("" is the root) -> the names in them
+    treeHtml: "",         // what the Project pane shows
     buffers: new Map(),   // abs path -> { state, saved (the doc on disk), eol, mtime }
     current: null,        // abs path shown
     times: {},            // abs path -> mtime seen on disk
@@ -373,7 +374,7 @@
 
   function updateDirty() {
     els.dirty.hidden = !isDirty(E.current);
-    for (const li of $$("li", els.sourceList)) li.textContent = li.dataset.rel + (isDirty(abs(li.dataset.rel)) ? " ●" : "");
+    markSources();
     App.updateTitle();
   }
 
@@ -411,23 +412,76 @@
   async function refreshSources() {
     const entry = E.entry;
     const sources = await host.call("listSources", entry);
-    if (E.entry !== entry) return;
-    E.sources = sources;
     const entryRel = basename(entry);
-    if (!E.sources.includes(entryRel)) E.sources.unshift(entryRel);
+    if (!sources.includes(entryRel)) sources.unshift(entryRel);
+    // At first, the folders with files to edit are open.
+    const open = new Set(E.folders.keys());
+    if (!open.size) for (const rel of ["", ...sources.map(slashes)]) for (let f = rel; f; ) open.add((f = f.slice(0, Math.max(0, f.lastIndexOf("/")))));
+    const listed = await Promise.all([...open].map(async f => [f, await host.call("listFolder", entry, f)]));
+    if (E.entry !== entry) return; // closed, or another one opened, meanwhile
+    E.sources = sources;
+    // A folder opened or closed by the user meanwhile stays so.
+    const first = !E.folders.size;
+    for (const [folder, names] of listed) if (first || E.folders.has(folder)) E.folders.set(folder, names);
     renderSources();
   }
 
+  const slashes = path => path.replace(/\\/g, "/");
+
+  /// The files of the project's folder, to look at: only the definition's own files open, nothing can be changed here.
+  /// Names that start with a dot are left out, as file managers do.
   function renderSources() {
-    const entryRel = basename(E.entry);
-    els.sourceList.innerHTML = E.sources
-      .map(rel => {
-        const p = abs(rel);
-        const cls = ["nav-item", p === E.current ? "active" : "", rel === entryRel ? "entry" : ""].join(" ");
-        return `<li class="${cls}" data-rel="${esc(rel)}" title="${esc(p)}">${esc(rel)}${isDirty(p) ? " ●" : ""}</li>`;
-      })
-      .join("");
-    for (const li of $$("li", els.sourceList)) li.onclick = () => show(abs(li.dataset.rel));
+    const editable = new Set(E.sources.map(slashes));
+    const entry = basename(E.entry);
+    const rows = (folder, depth) => {
+      const names = E.folders.get(folder) || [];
+      const path = name => (folder ? folder + "/" : "") + name;
+      const byName = (a, b) => a.localeCompare(b, undefined, { numeric: true });
+      const folders = names.filter(n => n.endsWith("/") && !n.startsWith(".")).map(n => n.slice(0, -1)).sort(byName);
+      const files = names.filter(n => !n.endsWith("/") && (!n.startsWith(".") || editable.has(path(n)))).sort(byName);
+      const style = `style="--depth: ${depth}"`;
+      return folders.map(name => {
+          const rel = path(name), open = E.folders.has(rel);
+          return `<li><button class="nav-item folder" data-folder="${esc(rel)}" aria-expanded="${open}" ${style} title="${esc(abs(rel))}">` +
+            `<span class="icon" aria-hidden="true">&#xE76C;</span><span class="name">${esc(name)}</span></button></li>` + (open ? rows(rel, depth + 1) : "");
+        }).join("") +
+        files.map(name => {
+          const rel = path(name);
+          return editable.has(rel)
+            ? `<li><button class="nav-item" data-rel="${esc(rel)}" ${style} title="${esc(abs(rel))}"><span class="name">${esc(name)}</span>` +
+              `<span class="dirty" hidden>●</span>${rel === entry ? `<span class="entry">entry</span>` : ""}</button></li>`
+            : `<li><div class="nav-item other" ${style} title="${esc(abs(rel))}\nKompou does not edit this file."><span class="name">${esc(name)}</span></div></li>`;
+        }).join("") +
+        (names.length >= 2000 ? `<li><div class="nav-item other" ${style}><span class="name">(only the first 2000)</span></div></li>` : "");
+    };
+    const html = rows("", 0);
+    if (html !== E.treeHtml) {
+      // The row with the keyboard's focus keeps it.
+      const key = b => b?.dataset?.folder ?? b?.dataset?.rel;
+      const focused = els.sourceList.contains(document.activeElement) ? key(document.activeElement) : null;
+      els.sourceList.innerHTML = E.treeHtml = html;
+      if (focused != null) $$("button", els.sourceList).find(b => key(b) === focused)?.focus();
+    }
+    markSources();
+  }
+
+  /// Marks the file shown and those with unsaved changes in the Project pane.
+  function markSources() {
+    for (const b of $$("button[data-rel]", els.sourceList)) {
+      const path = abs(b.dataset.rel);
+      b.classList.toggle("active", path === E.current);
+      $(".dirty", b).hidden = !isDirty(path);
+    }
+  }
+
+  async function toggleFolder(folder) {
+    const entry = E.entry;
+    if (!E.folders.delete(folder)) {
+      const names = await host.call("listFolder", entry, folder);
+      if (E.entry !== entry) return;
+      E.folders.set(folder, names);
+    }
+    renderSources();
   }
 
   async function open(path) {
@@ -437,6 +491,7 @@
     E.entry = path;
     E.root = dirname(path);
     E.buffers.clear();
+    E.folders.clear();
     E.times = {};
     E.marks = [];
     E.lastBuild = null;
@@ -464,12 +519,13 @@
     clearTimeout(E.pollTimer);
     E.entry = E.root = E.current = E.lastBuild = null;
     E.sources = [];
+    E.folders.clear();
     E.buffers.clear();
     E.times = {};
     E.buildAgain = false;
     view.setState(newState("", ""));
     renderBuild(null);
-    els.sourceList.innerHTML = "";
+    els.sourceList.innerHTML = E.treeHtml = "";
     els.banner.hidden = true;
     els.layout.hidden = true;
     els.welcome.hidden = false;
@@ -750,6 +806,11 @@
       theme.changed.push(applySettings);
       $("#completion-settings").onclick = () => completion.showSettings(prepareCompletion, () => view.focus());
 
+      els.sourceList.onclick = e => {
+        const { folder, rel } = e.target.closest("button")?.dataset ?? {};
+        if (folder) toggleFolder(folder);
+        else if (rel) show(abs(rel));
+      };
       $("#save-file").onclick = () => save();
       $("#open-in-editor").onclick = () => host.call("openInEditor", E.current, cursorStatus());
       $("#reload-file").onclick = () => reload(E.current);
