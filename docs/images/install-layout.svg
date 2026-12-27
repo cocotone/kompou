@@ -47,7 +47,7 @@
   <text class="cb" x="416" y="126">%LOCALAPPDATA%\Programs\Kompou\</text>
   <text class="c" x="416" y="150">├─ kompou.exe  kompou-gui.exe  esbuild.exe</text>
   <text class="c" x="416" y="168">├─ msi.d.ts  signing.schema.json</text>
-  <text class="c" x="416" y="186">├─ docs\  examples\  extras\  licenses\</text>
+  <text class="c" x="416" y="186">├─ docs\  examples\  extras\  licenses\  practices\</text>
   <text class="c" x="416" y="204">├─ LICENSE  README.md  sbom.spdx.json</text>
   <text class="c" x="416" y="222">└─ .kompou-install</text>
   <text class="s" x="560" y="222">the version; marks the folder</text>
@@ -77,9 +77,10 @@
   <text class="c" x="416" y="340">├─ bin/  kompou  esbuild</text>
   <text class="c" x="416" y="358">├─ kompou-gui.app</text>
   <text class="s" x="560" y="358">open it, or move it to /Applications</text>
-  <text class="c" x="416" y="376">├─ msi.d.ts  docs/  examples/  licenses/</text>
-  <text class="c" x="416" y="394">├─ LICENSE  README.md  sbom.spdx.json</text>
-  <text class="c" x="416" y="412">└─ .kompou-install</text>
+  <text class="c" x="416" y="376">├─ msi.d.ts  signing.schema.json</text>
+  <text class="c" x="416" y="394">├─ docs/  examples/  extras/  licenses/  practices/</text>
+  <text class="c" x="416" y="412">├─ LICENSE  README.md  sbom.spdx.json</text>
+  <text class="c" x="416" y="430">└─ .kompou-install</text>
 
   <rect class="path" x="820" y="292" width="250" height="150" rx="10"/>
   <text class="n" x="834" y="316">~/.kompou/bin</text>
@@ -102,9 +103,10 @@
   <text class="cb" x="416" y="486">~/.kompou/</text>
   <rect class="hl" x="408" y="494" width="220" height="22" rx="4"/>
   <text class="c" x="416" y="510">├─ bin/  kompou  esbuild</text>
-  <text class="c" x="416" y="528">├─ msi.d.ts  docs/  examples/  licenses/</text>
-  <text class="c" x="416" y="546">├─ LICENSE  README.md  sbom.spdx.json</text>
-  <text class="c" x="416" y="564">└─ .kompou-install</text>
+  <text class="c" x="416" y="528">├─ msi.d.ts  signing.schema.json</text>
+  <text class="c" x="416" y="546">├─ docs/  examples/  licenses/  practices/</text>
+  <text class="c" x="416" y="564">├─ LICENSE  README.md  sbom.spdx.json</text>
+  <text class="c" x="416" y="582">└─ .kompou-install</text>
 
   <rect class="path" x="820" y="462" width="250" height="150" rx="10"/>
   <text class="n" x="834" y="486">~/.kompou/bin</text>

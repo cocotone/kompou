@@ -24,12 +24,12 @@
   <path d="M222 104 v18 h18" fill="none" stroke="#9aa5b1" stroke-width="1.4"/>
   <text class="n" x="44" y="128">audio-plugin.json</text>
   <text class="s" x="44" y="146">kompou-practice/1</text>
-  <text class="c" x="44" y="172">sources</text><text class="s" x="112" y="172">pages it read, when</text>
-  <text class="c" x="44" y="192">facts</text><text class="s" x="112" y="192">en + ja, each sourced</text>
-  <text class="c" x="44" y="212">parameters</text><text class="s" x="132" y="212">what to ask</text>
-  <text class="c" x="44" y="232">targets</text><text class="s" x="112" y="232">VST3, CLAP, AAX, LV2</text>
-  <text class="c" x="44" y="252">content</text><text class="s" x="112" y="252">factory presets</text>
-  <text class="c" x="44" y="272">checks</text><text class="s" x="112" y="272">what to check</text>
+  <text class="c" x="44" y="172">sources</text><text class="s" x="122" y="172">pages it read, when</text>
+  <text class="c" x="44" y="192">facts</text><text class="s" x="122" y="192">en + ja, with source</text>
+  <text class="c" x="44" y="212">parameters</text><text class="s" x="122" y="212">what to ask</text>
+  <text class="c" x="44" y="232">targets</text><text class="s" x="122" y="232">VST3, CLAP, AAX, …</text>
+  <text class="c" x="44" y="252">content</text><text class="s" x="122" y="252">factory presets</text>
+  <text class="c" x="44" y="272">checks</text><text class="s" x="122" y="272">what to check</text>
 
   <!-- the answers -->
   <text class="k" x="30" y="332">YOUR ANSWERS</text>

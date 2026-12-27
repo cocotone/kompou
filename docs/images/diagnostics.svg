@@ -20,19 +20,19 @@
   <text x="30" y="38" font-size="18" font-weight="700" fill="#1d2733">Diagnostics: where a code comes from</text>
   <rect x="30" y="70" width="140" height="84" rx="10" fill="#e7f0fa" stroke="#2f6fb3" stroke-width="1.4"/>
   <text class="n" x="44" y="96">KOMPOU0001</text>
-  <text class="s" x="44" y="116">0001–0399</text>
-  <text class="s" x="44" y="131">process, reading,</text>
-  <text class="s" x="44" y="146">compiling, cultures</text>
+  <text class="s" x="44" y="116">0001–0499</text>
+  <text class="s" x="44" y="131">reading, compiling,</text>
+  <text class="s" x="44" y="146">cultures, signing</text>
   <rect x="182" y="70" width="140" height="84" rx="10" fill="#efeaf8" stroke="#6b4fa3" stroke-width="1.4"/>
   <text class="n" x="196" y="96">KOMPOU1000</text>
-  <text class="s" x="196" y="116">1000–1699</text>
+  <text class="s" x="196" y="116">1000–1799</text>
   <text class="s" x="196" y="131">the definition: product,</text>
-  <text class="s" x="196" y="146">files, ui, actions, …</text>
+  <text class="s" x="196" y="146">files, ui, macOS, …</text>
   <rect x="334" y="70" width="140" height="84" rx="10" fill="#e3f4ee" stroke="#2e8b6e" stroke-width="1.4"/>
   <text class="n" x="348" y="96">KOMPOU2000</text>
-  <text class="s" x="348" y="116">2000–4099</text>
-  <text class="s" x="348" y="131">rows, database,</text>
-  <text class="s" x="348" y="146">cabinets</text>
+  <text class="s" x="348" y="116">2000–4199</text>
+  <text class="s" x="348" y="131">rows, cabinets,</text>
+  <text class="s" x="348" y="146">.pkg and .dmg files</text>
   <rect x="486" y="70" width="140" height="84" rx="10" fill="#e3f4ee" stroke="#2e8b6e" stroke-width="1.4"/>
   <text class="n" x="500" y="96">KOMPOU5000</text>
   <text class="s" x="500" y="116">5000–5099</text>
@@ -64,7 +64,7 @@
   <text class="cw" x="48" y="302">  fix: Use `registry: [...]` on a component (Registry table), or `searches` to read.</text>
   <text class="s" x="30" y="344">Every diagnostic has a severity, a code, a location in the definition, what is wrong, and how to fix it.</text>
   <text class="s" x="30" y="362">--json-diagnostics prints the same as JSON lines; KOMPOU9000–9099 are internal errors (please report them).</text>
-  <text class="s" x="30" y="380">Tests keep docs/diagnostics.md complete: every code that is reported is listed, and every listed code is reported and tested.</text>
+  <text class="s" x="30" y="380">Tests keep docs/diagnostics.md complete: every code that is reported is listed, and every listed code is reported.</text>
   <g font-size="11.5" fill="#1d2733">
     <rect x="560" y="26" width="12" height="12" rx="3" fill="#e7f0fa" stroke="#2f6fb3"/><text x="577" y="36">input</text>
     <rect x="626" y="26" width="12" height="12" rx="3" fill="#efeaf8" stroke="#6b4fa3"/><text x="643" y="36">definition</text>

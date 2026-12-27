@@ -62,7 +62,7 @@
   <text class="tag" x="204" y="169" fill="#1f3b5c">x64 host and the sample programs</text>
   <rect class="ar" x="624" y="126" width="51.8" height="18" rx="4"/>
   <text class="cs" x="631" y="138.5">cahost</text>
-  <text class="s" x="624" y="160">uploaded at once</text>
+  <text class="s" x="624" y="121">uploaded at once</text>
   <rect class="wi" x="736" y="126" width="320" height="36" rx="6"/>
   <text class="s" x="748" y="142">then the tables again, compared with</text>
   <text class="s" x="748" y="156">porting/common/data</text>
@@ -118,12 +118,12 @@
   <text class="k" x="30" y="548">WITHOUT CI</text>
   <rect class="gh" x="30" y="560" width="336" height="64" rx="10"/>
   <text class="n" x="42" y="580">scripts/test.sh, porting/build.sh</text>
-  <text class="s" x="42" y="597">--cahost-dir &lt;dir&gt;, or .secrets/cahost/ when it has</text>
-  <text class="s" x="42" y="612">the three DLLs</text>
+  <text class="s" x="42" y="597">--cahost-dir &lt;dir&gt;; scripts/test.sh also looks in</text>
+  <text class="s" x="42" y="612">.secrets/cahost/</text>
   <rect class="gh" x="382" y="560" width="336" height="64" rx="10"/>
   <text class="n" x="394" y="580">workflow-macos.sh, workflow-linux.sh</text>
   <text class="s" x="394" y="597">cahostDir of .secrets/workflow.json; --fetch-cahosts</text>
-  <text class="s" x="394" y="612">downloads the artifact cahost of the last run</text>
+  <text class="s" x="394" y="612">downloads the newest cahost of this version</text>
   <rect class="err" x="734" y="560" width="336" height="64" rx="10"/>
   <text class="n" x="746" y="580">without the hosts</text>
   <text class="s" x="746" y="597">kompou builds packages without script custom</text>

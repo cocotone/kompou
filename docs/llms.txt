@@ -1,9 +1,11 @@
 # Kompou
 
-> Kompou builds Windows Installer (.msi) packages from a TypeScript definition. `kompou build installer.ts`
-> bundles the definition with esbuild and evaluates it in QuickJS. It then writes the package with the
-> Windows Installer API (msi.dll) and an embedded cabinet (cabinet.dll). Every definition key maps 1:1
-> to an MSI table, and any table can be written directly through `product.table(name).add(row)`.
+> Kompou builds Windows Installer (.msi) packages, and macOS installer packages (.pkg) and disk images (.dmg),
+> from a TypeScript definition. It runs on Windows, macOS and Linux. `kompou build installer.ts` bundles the
+> definition with esbuild, evaluates it in QuickJS and writes the .msi: on Windows with the Windows Installer API
+> (msi.dll) and cabinet.dll, on macOS and Linux with a replacement for both. `--target pkg|dmg` writes the macOS
+> formats on any of them. The definition keys map to MSI tables, and any table can be written directly through
+> `product.table(name).add(row)`.
 > Kompou is not affiliated with Microsoft or Micro-Star International.
 
 Key facts for writing definitions:
@@ -87,10 +89,12 @@ Key facts for writing definitions:
   stable upgradeCode, higher version, component GUIDs still describing the same key paths.
 - Code signing (signing.md): `kompou build --signing signing.json [--dry-run]`. Definition: `signing: { description?, url?,
   include?: [glob], exclude?: [glob], alreadySigned?: "skip"|"replace"|"append", verifyExternalCabinets?: true }`.
-  signing.json: `{ signer: "jsign"|"signtool"|"command", keystore: { type: "pkcs12"|"certStore"|"artifactSigning"|"esigner",
+  signing.json for .msi: `{ signer: "jsign"|"signtool"|"command", keystore: { type: "pkcs12"|"certStore"|"artifactSigning"|"esigner",
   ...Env: "VARIABLE_NAME" }, timestamp: { urls: [...] } | "none" }`; secrets only as environment variable names.
   Order: payload copies (PE files, .ps1/.psm1/.psd1/.vbs/.wsf, CA host) -> external cabinets -> package, then checks
-  (KOMPOU0412 when anything stays unsigned). CI split: `kompou stage`, `kompou sign --stage payload|msi`.
+  (KOMPOU0412 when anything stays unsigned). CI split: `kompou stage`, `kompou sign --stage payload|msi|pkg`.
+  For .pkg/.dmg: `signer: "rcodesign"` (any system) or `"apple"` (macOS), with `developerIdApplication`,
+  `developerIdInstaller` and `notarization` (signing.md, "macOS packages").
   As an agent (signing-agents.md): never read, print or commit key files, `.p8` files or the variables; run
   `--dry-run` (reads no secret, starts no tool) and get the user's approval before signing with a real certificate
   or notarizing; pin the tools (jsign 7.6, rcodesign 0.29.0, with SHA-256); report Kompou's diagnostics and the
@@ -109,10 +113,10 @@ Key facts for writing definitions:
   `product.codepage` out. `loc("Id")` (imported from "kompou") reads `strings.Id` from `strings/<culture>.json` next to
   installer.ts, in any string (names, descriptions, file sources). Other languages than en/ja need all dialog texts in the
   file's `ui` and `uiText` sections: `kompou strings de-DE -o strings/de-DE.json` writes them in English to translate.
-  No multi-language packages (language transforms).
+  An .msi has one language (no language transforms); one .pkg can have several (`macos.pkg.cultures`).
 - `kompou inspect app.msi [-o report.json] [--scope machine|user] [--set PROP=value]` writes JSON describing what any
   package installs on this PC (resolved paths, registry, shortcuts, services, custom actions, uninstall leftovers).
-  `kompou-gui.exe` shows the same report (Previewer) and edits/builds definitions (Editor).
+  `kompou-gui` shows the same report (Previewer) and edits/builds definitions (Editor).
 - `kompou import old.msi -o installer.ts` turns any package into a definition (files extracted next to it; explicit
   productCode, upgradeCode, component guids and table keys; rows without a declarative form in `tables`). Check with
   `kompou build installer.ts -o rebuilt.msi` + `kompou diff old.msi rebuilt.msi --no-upgrade-check`. Moving a product:
@@ -148,9 +152,9 @@ Key facts for writing definitions:
 - [Installer dialogs](ui.md): dialog sets, options, texts, preview and the UI diagnostics
 - [Localization](localization.md): one package per language, `--culture`, strings files, `loc()`, `kompou strings`
 - [Custom actions](custom-actions.md): script actions, the session API, execution modes and generated rows
-- [CLI](cli.md): build (signing, baseline), stage, sign, strings, validate, dump, diff, preview, inspect, import, init (also from a practice), practices and guid
+- [CLI](cli.md): build (signing, baseline), stage, sign, strings, validate, dump, diff, preview, inspect, import, init (also from a practice), practices, targets and guid
 - [Code signing](signing.md): what is signed and in which order, signing.json (jsign, signtool, commands; PFX, Azure Artifact Signing, SSL.com eSigner), secrets, timestamps, CI
-- [Code signing with a coding agent](signing-agents.md): secrets stay in environment variables and CI secrets; pinned tool versions and hashes; `--dry-run` and the user's approval before real certificates or notarization; checking with Kompou's diagnostics (KOMPOU0412, 0413, 0422, 0423) and pkgutil/spctl/signtool; the tools' licenses; macOS targets only with KOMPOU_MACOS_TARGETS
+- [Code signing with a coding agent](signing-agents.md): secrets stay in environment variables and CI secrets; pinned tool versions and hashes; `--dry-run` and the user's approval before real certificates or notarization; checking with Kompou's diagnostics (KOMPOU0412, 0413, 0422, 0423) and pkgutil/spctl/signtool; the tools' licenses
 - [Migration](migration.md): move a product built with another tool to Kompou without breaking upgrades
 - [Desktop app](gui.md): kompou-gui Editor and Previewer, the Examples menu, the Practices dialog, and the Help menu (check for updates only on request, About)
 - [Practices](practices.md): how a kind of product is installed, with sources; installer.ts from a practice (`kompou init --practice`); audio plug-ins; your own practices
@@ -181,8 +185,6 @@ Key facts for writing definitions:
 - [07-upgrade.ts](samples/07-upgrade.ts): versions from the environment and major upgrade options
 - [08-plain.js](samples/08-plain.js): CommonJS definition without esbuild
 - [09-service-file-types.ts](samples/09-service-file-types.ts): Windows service, file association, COM class
-- [examples/ui-showcase](../examples/ui-showcase/README.md): one package per dialog set, Japanese and branded dialogs
-- [examples/localized-msi](../examples/localized-msi/installer.ts): one .msi per language (en-US, ja-JP, de-DE) with strings files and loc()
 - [10-ini-search.ts](samples/10-ini-search.ts): AppSearch (registry, folder, file) and .ini entries
 - [11-conditions.ts](samples/11-conditions.ts): feature conditions, component conditions, transitive, neverOverwrite, permanent
 - [12-permissions.ts](samples/12-permissions.ts): permissions (SDDL) of a folder, a file and a registry key
@@ -194,7 +196,9 @@ Key facts for writing definitions:
 
 ## Optional
 
-- [examples/full](../examples/full/installer.ts): a complete per-user product with every feature
+- [examples/full](../examples/full/installer.ts): a per-user product with most features
+- [examples/ui-showcase](../examples/ui-showcase/README.md): one package per dialog set, Japanese and branded dialogs
+- [examples/localized-msi](../examples/localized-msi/installer.ts): one .msi per language (en-US, ja-JP, de-DE) with strings files and loc()
 - [examples/hello](../examples/hello/installer.ts): the smallest project layout, for Windows and macOS
 - [examples/desktop-app](../examples/desktop-app/installer.ts): a program with a Start menu shortcut on Windows, an .app on macOS, from one definition
 - [examples/localized-pkg](../examples/localized-pkg/installer.ts): one .pkg in three languages, with pictures in its pages (--target pkg or dmg only)

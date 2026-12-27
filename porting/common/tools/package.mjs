@@ -19,9 +19,9 @@
 //                                    Contents/Resources/practices (Kompou's practices, which it finds there)
 //   bin/kompou-gui, share/           Linux (-gui): the GUI, which links the distribution's GTK 3 and WebKitGTK 4.1, and
 //                                    its desktop file and icons (share/applications, share/icons/hicolor)
-//   msi.d.ts, LICENSE, README.md, docs/, examples/, practices/   as in the Windows zip (each examples/*/tsconfig.json
-//                                    refers to the msi.d.ts at the package's root); docs/platforms.md describes macOS
-//                                    and Linux
+//   msi.d.ts, signing.schema.json, LICENSE, README.md, docs/, examples/, practices/   as in the Windows zip (each
+//                                    examples/*/tsconfig.json refers to the msi.d.ts at the package's root);
+//                                    docs/platforms.md describes macOS and Linux
 //   extras/                          macOS: README.md and tart-e2e, the tool that runs there (the others need Windows)
 //   licenses/, sbom.spdx.json        porting/common/tools/third-party.mjs, with esbuild and the CA hosts
 // gnome also writes <out>/kompou-<version>-<os>-<arch>-gnome-sources.tar.gz: the sources of the LGPL libraries (the
@@ -36,10 +36,12 @@
 //                                                  kompou and kompou-gui find the esbuild next to their real path)
 //   /usr/bin/kompou, /usr/bin/kompou-gui           links to them
 //   /usr/share/applications, /usr/share/icons      the desktop file and icons
-//   /usr/share/kompou/                             practices/, examples/ and msi.d.ts (data the programs read, not
-//                                                  documentation: /usr/share/doc may be left out of an installation)
+//   /usr/share/kompou/                             practices/, examples/, msi.d.ts and signing.schema.json (data that
+//                                                  programs and editors read, not documentation: /usr/share/doc may be
+//                                                  left out of an installation)
 //   /usr/share/doc/kompou/                         copyright (Debian's format, with the LICENSE), README.md, docs/,
-//                                                  licenses/, sbom.spdx.json, and links to examples/ and msi.d.ts
+//                                                  licenses/, sbom.spdx.json, and links to examples/, msi.d.ts and
+//                                                  signing.schema.json
 // Depends comes from dpkg-shlibdeps (dpkg-dev) on the build machine: build on the oldest distribution the package is
 // for (release-linux.yml: Ubuntu 22.04), as its package names and versions are what the package asks for. The
 // Maintainer field is KOMPOU_DEB_MAINTAINER ("Name <address>"), else "Kompou <https://github.com/cocotone/kompou>".
@@ -185,7 +187,7 @@ if (gui && m.os === "macos") {
 }
 
 // ---- the files of the Windows zip that apply here
-copyFileSync(join(root, "types", "msi.d.ts"), join(stage, "msi.d.ts"));
+for (const f of ["msi.d.ts", "signing.schema.json"]) copyFileSync(join(root, "types", f), join(stage, f));
 copyFileSync(join(root, "LICENSE"), join(stage, "LICENSE"));
 copyFileSync(join(root, "README.md"), join(stage, "README.md"));
 cpSync(join(root, "docs"), join(stage, "docs"), { recursive: true });
@@ -400,15 +402,15 @@ function makeTree(tree) {
   for (const f of ["README.md", "sbom.spdx.json"]) copyFileSync(join(stage, f), join(doc, f));
   cpSync(join(stage, "docs"), join(doc, "docs"), { recursive: true });
   // Data the programs read, in /usr/share/kompou (from /usr/lib/kompou they find ../../share/kompou): the practices,
-  // and the examples with the msi.d.ts their tsconfig.json refer to (../../msi.d.ts), for kompou-gui's Examples menu.
+  // and the examples with the msi.d.ts their tsconfig.json refer to (../../msi.d.ts), for kompou-gui's Examples menu;
+  // and signing.schema.json, which editors read (the "$schema" of a signing.json).
   // Not in /usr/share/doc, which an installation may leave out (dpkg's path-exclude, as minimal and container images
   // of Ubuntu do; dnf's nodocs, as Fedora's container images do); the documentation folder links to them.
   const data = join(tree, "usr", "share", "kompou");
   cpSync(join(stage, "practices"), join(data, "practices"), { recursive: true });
   cpSync(join(stage, "examples"), join(data, "examples"), { recursive: true });
-  copyFileSync(join(stage, "msi.d.ts"), join(data, "msi.d.ts"));
-  symlinkSync("../../kompou/examples", join(doc, "examples"));
-  symlinkSync("../../kompou/msi.d.ts", join(doc, "msi.d.ts"));
+  for (const f of ["msi.d.ts", "signing.schema.json"]) copyFileSync(join(stage, f), join(data, f));
+  for (const f of ["examples", "msi.d.ts", "signing.schema.json"]) symlinkSync(`../../kompou/${f}`, join(doc, f));
   return { lib, doc };
 }
 

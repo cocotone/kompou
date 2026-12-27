@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 400" width="960" height="400" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="13">
-  <title>Localization: one definition, a strings file per culture, one package per language</title>
+  <title>Localization: one definition, a strings file per culture, one .msi per language</title>
   <style>
     text { white-space: pre; }
     .n { font-size: 14px; font-weight: 600; fill: #1d2733; }
@@ -17,7 +17,7 @@
     </marker>
   </defs>
   <rect width="960" height="400" rx="14" fill="#ffffff"/>
-  <text x="30" y="38" font-size="18" font-weight="700" fill="#1d2733">One definition, one package per language</text>
+  <text x="30" y="38" font-size="18" font-weight="700" fill="#1d2733">One definition, one .msi per language</text>
   <path d="M30 80 h172 l18 18 v94 h-190 z" fill="#f3f5f7" stroke="#9aa5b1" stroke-width="1.4"/>
   <path d="M202 80 v18 h18" fill="none" stroke="#9aa5b1" stroke-width="1.4"/>
   <text class="n" x="42" y="104">installer.ts</text>
@@ -31,7 +31,7 @@
   <text class="s" x="42" y="270">for cultures other than</text>
   <text class="s" x="42" y="285">en/ja also every dialog</text>
   <text class="s" x="42" y="300">text (kompou strings)</text>
-  <rect x="290" y="130" width="220" height="140" rx="10" fill="#e3f4ee" stroke="#2e8b6e" stroke-width="1.4"/>
+  <rect x="290" y="130" width="220" height="148" rx="10" fill="#e3f4ee" stroke="#2e8b6e" stroke-width="1.4"/>
   <text class="n" x="304" y="156">kompou build</text>
   <text class="c" x="304" y="176">--culture en-US,ja-JP,de-DE</text>
   <text class="s" x="304" y="191"></text>
@@ -60,12 +60,16 @@
     <path d="M510 200 H550 V306 H598"/>
   </g>
   <rect x="830" y="72" width="100" height="272" rx="10" fill="#f3f5f7" stroke="#9aa5b1" stroke-width="1.4"/>
-  <text class="s" x="844" y="112">one package</text>
+  <text class="s" x="844" y="112">one .msi</text>
   <text class="s" x="844" y="127">per language:</text>
   <text class="s" x="844" y="142">no transforms,</text>
   <text class="s" x="844" y="157">no language</text>
   <text class="s" x="844" y="172">switch at</text>
   <text class="s" x="844" y="187">install time</text>
-  <text class="s" x="30" y="368">Paths in the definition may contain {culture} (license/{culture}.rtf); without --culture the build uses product.language, else en-US.</text>
+  <text class="s" x="844" y="217">a .pkg can</text>
+  <text class="s" x="844" y="232">have them all</text>
+  <text class="s" x="844" y="247">(macos.pkg</text>
+  <text class="s" x="844" y="262">.cultures)</text>
+  <text class="s" x="30" y="368">-o may contain {culture} (-o out/{culture}/app.msi). Without --culture, the build uses the culture of product.language, else en-US.</text>
 
 </svg>

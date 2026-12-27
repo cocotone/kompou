@@ -6,7 +6,7 @@
 // - Nothing is written to HKLM, Program Files or the Windows folder (those need elevation).
 //
 // For a package the user can install either for themselves or for everyone, use
-// scope: "perUserOrMachine" with ui: { dialogs: "scope" } (docs/definition.md, "Scope").
+// scope: "perUserOrMachine" with ui: { dialogs: "scope" } (docs/definition.md, "product").
 import { defineProduct, shortcutComponent } from "kompou";
 
 export default defineProduct({

@@ -23,6 +23,17 @@ The dialogs are original layouts and texts written for Kompou. Every dialog set 
 validation with 0 errors and 0 warnings; the [UI showcase](../examples/ui-showcase/README.md)
 builds one package per set and shows every page.
 
+- [Dialog sets](#dialog-sets) and [options](#options): what to write in `ui`
+- [Install, resume and maintenance](#install-resume-and-maintenance): which page comes when, and the properties the
+  choices are kept in
+- [Layout and branding](#layout-and-branding), [Texts](#texts) (with every text id)
+- [Pages of your own](#pages-of-your-own)
+- [Install scope](#install-scope)
+- [What gets generated](#what-gets-generated): the tables
+- [Previewing dialogs](#previewing-dialogs), [Layout checks](#layout-checks),
+  [Testing the real dialogs](#testing-the-real-dialogs)
+- [Diagnostics](#diagnostics)
+
 ## Dialog sets
 
 ![The pages of each dialog set](images/ui-flows.svg)
@@ -93,8 +104,8 @@ pages draw `dialogBitmap` over the whole top area and put their text 135 dialog 
 from the left, so keep that part of your picture quiet. The other pages draw `bannerBitmap` as a
 strip behind the title. Without your own bitmaps, Kompou generates a plain blue design.
 
-Text styles are `KompouUI_Font_Normal`, `KompouUI_Font_Title` (bold, +1 pt) and
-`KompouUI_Font_Bigger` (bold, +4 pt). A replaced text can pick one with a prefix, for example
+Text styles are `KompouUI_Font_Normal`, `KompouUI_Font_Title` (bold, +1 pt), `KompouUI_Font_Bigger`
+(bold, +4 pt) and `KompouUI_Font_OnBitmap` (the normal font in black, for texts over the bitmaps). A replaced text can pick one with a prefix, for example
 `strings: { ExitTitle: "{\\KompouUI_Font_Bigger}All done!" }`.
 
 ## Texts
@@ -300,7 +311,8 @@ ui: {
 - **`nextCondition`** enables Next (or Install) only while the condition is true, e.g.
   `'SERVER <> ""'`. Edit boxes update their property when they lose the focus.
 - **Layout.** The controls fill a column 330 dialog units wide and about 176 high (`KOMPOU1215`
-  when they do not fit). `&` in a label or text marks the access key.
+  when they do not fit). `&` in a label, or in the text of a check box or a choice, marks the access key; a `text`
+  control shows it as it is.
 - **Texts** are plain strings: use `loc("Id")` for one package per language
   ([localization.md](localization.md)).
 - `kompou preview` shows the pages in wizard order.
@@ -325,7 +337,7 @@ only for the per-machine choice.
 | ControlEvent | what buttons do: `NewDialog`, `SpawnDialog`, `EndDialog`, `SetTargetPath`, `[Property]` assignments, `Reinstall`, `Remove`, `DoAction` |
 | ControlCondition | show, hide, enable and disable controls from properties (for example Next until the license is accepted) |
 | EventMapping | progress text, progress bar and feature-tree descriptions |
-| RadioButton, CheckBox, ListBox | the values behind the choices |
+| RadioButton, CheckBox, ComboBox, ListBox | the values behind the choices (ComboBox: only with `ui.pages`; ListBox is empty, Windows Installer fills in the files in use) |
 | TextStyle, UIText | fonts; units and texts Windows Installer asks for by name |
 | Binary | the two bitmaps (`KompouUIBanner`, `KompouUIDialog`) |
 | Property | `DefaultUIFont`, `ErrorDialog`, `KompouUI*` defaults; the folder and scope properties become secure properties |
@@ -350,10 +362,12 @@ properties of the chosen state, and fills in sample texts for progress and featu
 
 Text is measured with the same fonts as Windows (GDI), sizes follow the Windows Installer units, and
 the controls are drawn as Windows 11 draws them, including the control that has the focus when the
-dialog opens. The result is checked against the real dialogs with
-[tests/tools/compare-preview.py](../tests/tools/compare-preview.py), on every CI run: apart from
-anti-aliasing, the showcase dialogs differ in less than 2 % of their pixels. A browser without the dialog fonts (Tahoma, MS UI Gothic) substitutes others, and the
-progress and feature-tree texts are sample values. The pictures in these docs are previews
+dialog opens. A browser without the dialog fonts (Tahoma, MS UI Gothic) substitutes others, and the
+progress and feature-tree texts are sample values.
+
+The full test run before a release checks the previews against the real dialogs with
+[tests/tools/compare-preview.py](../tests/tools/compare-preview.py): it fails when a showcase dialog differs in more than
+2.5 % of its pixels, apart from anti-aliasing. The pictures in these docs are previews
 (`node tools/make-ui-previews.mjs` regenerates them).
 
 `--dpi` lays the dialogs out for a display scale other than 100 %: 120 (125 %), 144 (150 %) or 192
@@ -399,7 +413,7 @@ pwsh tests/smoke/uiwalk.ps1 -Arguments "/i", "out\app.msi" -OutDir shots -Steps 
   "click:Install", "wait:Finish", "shot:finish", "click:Finish"
 ```
 
-The `ui-walk` CI job walks every showcase package this way, checks the installed files and
+The `ui-walk` job of the full test run walks every showcase package this way, checks the installed files and
 uploads the screenshots. It installs software on the machine, so run it on a test machine or VM.
 
 ## Diagnostics
@@ -418,7 +432,7 @@ uploads the screenshots. It installs software on the machine, so run it on a tes
 | `KOMPOU1210` | `ui.language` (removed: the texts follow the culture of the build) |
 | `KOMPOU1211` | the culture has no built-in texts and the strings file does not give all of them |
 | `KOMPOU1212` | (warning) a dialog set name or text id from before v0.4.1 |
-| `KOMPOU1213` | `ui.pages`: `after` is not a page of the wizard (or is `SetupTypeDlg`), or the id is that of a built-in dialog |
+| `KOMPOU1213` | `ui.pages`: `after` is not a page of the wizard (or is `SetupTypeDlg`), or the id is not valid or is that of a built-in dialog |
 | `KOMPOU1214` | `ui.pages`: a property is not UPPERCASE, is used by two controls, has a starting value in two places, or the value is not one of the choices |
 | `KOMPOU1215` | `ui.pages`: the controls of a page do not fit |
 | `KOMPOU1220` | (warning) the first control of a dialog is created hidden |
@@ -428,4 +442,4 @@ uploads the screenshots. It installs software on the machine, so run it on a tes
 | `KOMPOU7001` | `kompou preview`: the package has no dialogs |
 | `KOMPOU7002` | `kompou preview --dialog`: no such dialog |
 | `KOMPOU7003` | `kompou preview --dpi`: not a number from 72 to 480 |
-| `KOMPOU7004` | `kompou preview`: a file cannot be written, or the name of a dialog is not one of a file (`..`, `/`, `\`, `:`) |
+| `KOMPOU7004` | `kompou preview`: a file cannot be written or is a link, or the name of a dialog is not one of a file (`..`, `/`, `\`, `:`) |

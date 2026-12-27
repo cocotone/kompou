@@ -2,21 +2,100 @@
 
 ![Where Kompou is built, and where the release files run](images/environments.svg)
 
-This page lists where the release files run (user environments), what each build environment
-makes, how the build trees and the release files fit together, how Kompou is tested, and how the
-release scripts run on your own machine. The Windows build comes first; the macOS and Linux builds
-are in [macOS and Linux](#macos-and-linux). For a plain development build (`cmake --preset x64`),
-see [Building from source](../README.md#building-from-source).
+This page is for building Kompou itself: a development build, the release files, the tests, and signed
+releases on your own machine. The Windows build comes first; the macOS and Linux builds are in
+[macOS and Linux](#macos-and-linux).
+
+- [Building from source](#building-from-source)
+- [User environments](#user-environments): which release file runs where
+- [Build environments](#build-environments): what each PC or runner can make
+- [Build trees and presets](#build-trees-and-presets)
+- [Tests](#tests): the groups, the [levels](#test-levels), the [test workflow](#the-test-workflow), the
+  [cross test](#the-cross-test), the [end-to-end test](#the-end-to-end-test), and
+  [on your machine](#running-the-tests-on-your-machine)
+- [Release files](#release-files)
+- [Lifecycle tests](#lifecycle-tests) and [clean environments](#clean-environments)
+- [Who runs what](#who-runs-what): the workflows and the scripts, and what they write
+- [macOS and Linux](#macos-and-linux)
+- [Local signed releases](#local-signed-releases)
+
+## Building from source
+
+Requirements on Windows:
+
+- Visual Studio 2022 with the C++ desktop workload (MSVC). The ARM64 programs also need the MSVC ARM64
+  build tools.
+- CMake 3.25 or later.
+- Node.js, for esbuild and the type checks.
+- The Windows SDK's `MsiVal2` package for the tests, which validate with the ICE rules.
+
+CMake downloads the C++ dependencies, choc (which includes QuickJS) and miniz. The x86 tree also downloads the
+WebView2 SDK, for the WebView2 loader of the 32-bit `kompou-gui.exe`
+([cmake/Dependencies.cmake](../cmake/Dependencies.cmake)).
+
+```console
+> npm ci
+> cmake --preset x64
+> cmake --build --preset x64-release
+> ctest --preset x64-release
+> npm run typecheck
+```
+
+This makes `build\x64\src\Release\kompou.exe` and `kompou-gui.exe`. The custom action host DLL is built at the same
+time and embedded in both. For a debug build, use `cmake --build --preset x64-debug`.
+
+On macOS and Linux, `sh porting/build.sh` builds and tests Kompou;
+[platforms.md](platforms.md#building-from-source) has the requirements and the separate steps.
+
+### The hosts of the other CPUs
+
+The `x64` preset embeds the x64 host only. To build x86 and ARM64 packages with custom action scripts too, build
+those hosts first (the ARM64 one needs the MSVC ARM64 build tools):
+
+```console
+> cmake --preset x86 && cmake --build --preset x86-release
+> cmake --preset arm64 && cmake --build --preset arm64-release
+> cmake --preset x64-all-hosts && cmake --build --preset x64-all-hosts-release
+```
+
+The x86 and ARM64 `kompou.exe` and `kompou-gui.exe` come after that x64 build, whose x64 host they embed. They are in
+`build\<arch>\src\Release\`:
+
+```console
+> cmake --preset x86-all-hosts && cmake --build --preset x86-all-hosts-release
+> ctest --preset x86-all-hosts-release
+> cmake --preset arm64-all-hosts && cmake --build --preset arm64-all-hosts-release
+```
+
+`ctest --preset arm64-all-hosts-release` runs the ARM64 tests on an Arm64 PC.
+[Build trees and presets](#build-trees-and-presets) explains the order.
+
+### The build scripts
+
+| Script | What it does | Output |
+| ------ | ------------ | ------ |
+| `scripts\build-cli.bat` | the two CMake steps of the `x64` preset. Puts `esbuild.exe` and its license from `node_modules` next to `kompou.exe`, which uses it when a project has no esbuild of its own | `.out\cli\x64\` |
+| `scripts\build-gui.bat` | the same for `kompou-gui.exe` | `.out\gui\x64\` |
+| `scripts\build-examples.bat` | builds every package of [examples/](../examples/) with ICE validation, and the macOS packages of some of them | `.out\examples\<platform>\`, `.out\examples\macos\` |
+| `scripts\build-release.bat` | the type checks, every build above, the tests this PC can run, and the release zips with `SHA256SUMS-windows.txt` ([Build environments](#build-environments)) | `.out\release\` |
+| `scripts\workflow-windows.bat`, `scripts/workflow-macos.sh`, `scripts/workflow-linux.sh` | build, sign and package in one run, with your own certificate ([Local signed releases](#local-signed-releases)) | `.out\release\`, `.out/porting/` |
+
+- `build-examples.bat` uses a `kompou.exe` that is already in `build\<arch>\src\Release\`: this PC's own CPU
+  first, then the others it can run. It does not rebuild one it finds, and runs `build-cli.bat` only when there is none.
+- `build-examples.bat` and `build-release.bat` run `npm ci` when `node_modules` is missing.
+- `build-release.bat --skip-tests` skips the tests, and `--minimum-tests` runs only the [minimum](#test-levels).
+  `--install-tests` adds [tests/security/tamper.ps1](../tests/security/tamper.ps1), which installs and uninstalls test
+  packages. `--no-package` stops before the zips.
+
+The published releases are built by GitHub Actions ([releasing.md](releasing.md)).
 
 ## User environments
 
-The macOS and Linux packages, and the systems they run on, are listed in
-[platforms.md](platforms.md#requirements-and-packages). For Windows, a release has one zip per CPU: `kompou-<version>-win-x64.zip`, `-win-x86.zip` and `-win-arm64.zip`.
-Each holds the same set of files: `kompou.exe`, `kompou-gui.exe` and `esbuild.exe` for that CPU,
-`msi.d.ts`, `README.md`, `LICENSE`, `docs\` and `licenses\`. Each `kompou.exe` embeds the custom
-action host for all three package platforms, so the CPU of `kompou.exe` does not limit the packages
-it builds: every zip builds x64, x86 and ARM64 packages. The package's `platform` picks the host
-(see [architecture.md](architecture.md#build)).
+For Windows, a release has one zip per CPU: `kompou-<version>-win-x64.zip`, `-win-x86.zip` and
+`-win-arm64.zip`, with the same set of files in each ([Release files](#release-files)). Each `kompou.exe`
+embeds the custom action host for all three package platforms, so the CPU of `kompou.exe` does not limit
+the packages it builds: every zip builds x64, x86 and ARM64 packages. The package's `platform` picks the
+host (see [architecture.md](architecture.md#build)).
 
 | Windows of the user | win-x64.zip | win-x86.zip | win-arm64.zip | Use |
 | ------------------- | ----------- | ----------- | ------------- | --- |
@@ -33,11 +112,14 @@ What has been run: on Windows 11 x64, the x64 and x86 `kompou.exe` pass all the 
 zip builds and validates packages on its own. The ARM64 `kompou.exe` runs in CI on GitHub's Arm64
 Windows runner (below). The other cells follow from how Windows runs programs for each CPU.
 
+The macOS and Linux packages, and the systems they run on, are listed in
+[platforms.md](platforms.md#requirements-and-packages).
+
 ## Build environments
 
 | Build environment | ARM64 CA host | Zips | Tests |
 | ----------------- | ------------- | ---- | ----- |
-| GitHub Actions `windows-latest` (x64): release-windows.yml, test.yml | built, embedded in all three `kompou.exe` | x64, x86, arm64 (release-windows.yml, and test.yml at the level `full`) | x64 natively, x86 under WOW64 |
+| GitHub Actions `windows-latest` (x64): release-windows.yml, test.yml | built, embedded in all three `kompou.exe` | x64, x86, arm64 (release-windows.yml, and test.yml at the level `full`) | x64 natively, x86 under WOW64 (release-windows.yml runs them only with the tests `minimum` or `full`, see [releasing.md](releasing.md#the-workflows)) |
 | GitHub Actions `windows-11-arm` (Arm64): the `windows-arm64` jobs of release-windows.yml and test.yml (level `full`) | | (runs the ARM64 `kompou.exe` built above) | every sample and example built with the ARM64 `kompou.exe`, and the ARM64 package with script custom actions installed and uninstalled |
 | x64 PC, Visual Studio with the MSVC ARM64 build tools: `scripts/build-release.bat` | built, embedded | x64, x86, arm64 | x64 and x86; the ARM64 `kompou.exe` is not tested (warning) |
 | x64 PC, Visual Studio without the ARM64 build tools: `scripts/build-release.bat` | skipped (warning) | x64, x86, each without the ARM64 host: they cannot build ARM64 packages with script custom actions (`KOMPOU1300`) | x64 and x86 |
@@ -48,7 +130,7 @@ release-windows.yml uploads the zips only when both the `windows-latest` job and
 job pass. GitHub provides Arm64 Windows runners to public repositories; a private repository needs
 Arm64 larger runners for the `windows-arm64` jobs.
 
-The runners of every workflow, on the three OSes:
+The runners of test.yml, the release workflows and macos-pkg.yml, on the three OSes:
 
 ![The runners: what each one builds and checks in test.yml, the release workflows and macos-pkg.yml](images/ci-runners.svg)
 
@@ -102,15 +184,27 @@ in this order:
 
 ## Tests
 
-`ctest` runs these groups (names before the first dot):
+`ctest` runs these groups on Windows (names before the first dot). The macOS and Linux builds run their own set, with
+many of the same tests ([porting/README.md](../porting/README.md)).
 
 | Tests | What they check |
 | ----- | --------------- |
 | `build.*`, `ui-showcase.*`, `platform.*` | every sample, cookbook recipe, example and `tests/integration` definition builds with `--validate`: 0 ICE errors and 0 warnings |
-| `import.*` | `kompou import` of every package above, rebuilt, has no differences (`kompou diff`) |
+| `import.*` | `kompou import` of the `build.*` and `ui-showcase.*` packages, rebuilt, has no differences (`kompou diff`); an existing output file, a file that is not a package and missing cabinets are reported |
 | `fail.*` | each definition in `tests/fail` is rejected with the code on its first line |
 | `warn.*` | each definition in `tests/warn` builds and reports the code on its first line (an `ICE` code with `--validate`) |
-| `cli.*`, `diff.*` | errors of the command line, of `.json` definitions and of output that cannot be written; the `kompou diff` checks |
+| `cli.*` | the options of every command, `kompou targets`, and errors of the command line, of `.json` definitions and of output that cannot be written |
+| `init.*`, `cli.init-targets` | the projects that `kompou init` writes, for every target and with `--practice`, and that they build |
+| `diff.*`, `upgrade.*` | the warnings of `kompou diff` and of `--baseline`, such as a broken component rule |
+| `inspect.*`, `preview.*` | the report of `kompou inspect` (scopes, conditions, permissions, scripts) and the pages that `kompou preview` draws |
+| `localized-msi.*`, `culture.*`, `strings.*` | the texts and code page of a language, `--culture`, and `kompou strings` |
+| `media.*`, `import-directory.*` | external cabinets, the uncompressed layout, and the files that `importDirectory` leaves out |
+| `validate.*` | validation refuses a package that brings ICE tables or actions of its own |
+| `security.*`, `lint.*` | hidden data stays hidden and an old custom action host is refused; the lint of scripts reports what it should and nothing else |
+| `sign.*` | code signing: the unit tests, the plan of a dry run, errors of `signing.json`, the staging folder, and real signing tools with a throwaway certificate (`sign.e2e`, skipped when a tool is missing) |
+| `macos.*` | the `.pkg` and `.dmg` files; `macos.not-built-*` instead in a build without the [macOS targets](macos.md#a-kompou-without-the-macos-targets) |
+| `practices.check` | the files of `practices/` match their schema and `types/msi.d.ts`; needs Node.js |
+| `m1_hardcoded*` | a package assembled in C++, without a definition, passes ICE validation |
 | `diagnostics.coverage` | every diagnostic code is reported by a test (or has a reason in `tests/diagnostics-untested.txt`) and is listed in [diagnostics.md](diagnostics.md#all-codes) |
 | `definition.keys` | every key of the definition reader is used by a definition that builds, or has a reason in `tests/definition-keys-untested.txt` |
 | `api.surface` | the declarations of `types/msi.d.ts` match the frozen API in `tests/api/msi.d.ts.api` ([compatibility.md](compatibility.md)); needs Node.js and `npm ci` |
@@ -122,7 +216,9 @@ in this order:
 | `gui.completion` | the code completion of kompou-gui, without the app: its worker answers for definitions written in `tests/gui/completion.mjs`; needs Node.js |
 | `gui.build` | the Build pane of kompou-gui and the panes that can be hidden and resized, without the app: `src/gui/web/app.js` and `editor.js` with a stand-in for the host (`tests/gui/build.mjs`): the package a definition is built into, what the build asks for, the choices kept for each definition, where the package goes, what opens in the Previewer, what closing the project keeps, the tree of its files, the widths of the panes, the lists of recent files, the theme, and the look of the code's text; needs Node.js |
 | `lifecycle.*` | the packages of the [lifecycle tests](#lifecycle-tests) build with `--validate` for every scope and every platform whose host is embedded |
-| `extras.*` | the scripts of `extras\` (the [sandbox E2E test](#clean-environments) of the release zip) without a sandbox: they parse and have a UTF-8 BOM, the `.wsb`, the checks of the PC and of scenarios, the leftover comparison (`extras.scripts`); and the automatic expectation of a package covers what every install round trip of CI expects (`extras.ci-parity`, read from `tests/smoke/roundtrip-all.ps1`); the VC++ runtime tools of `extras\vcredist` with the demo programs of `tests\fixtures\vcrt-demo` and made-up programs of every architecture: the dependency finder, the demo packages (built with ICE validation), `install.ps1` of the setup folder with a fake `vc_redist` and `msiexec`, `make-template.bat`, and that the knowledge, `vcruntime.ts` and the cookbook's VC++ runtime recipe agree (`extras.vcredist`) |
+| `extras.scripts` | the scripts of `extras\` (the [sandbox E2E test](#clean-environments) of the release zip) without a sandbox: they parse and have a UTF-8 BOM, the `.wsb`, the checks of the PC and of scenarios, the leftover comparison |
+| `extras.ci-parity` | the automatic expectation of a package covers what every install round trip of CI expects (read from `tests/smoke/roundtrip-all.ps1`) |
+| `extras.vcredist` | the VC++ runtime tools of `extras\vcredist`, with the demo programs of `tests\fixtures\vcrt-demo` and made-up programs of every architecture: the dependency finder, the demo packages (built with ICE validation), `install.ps1` of the setup folder with a fake `vc_redist` and `msiexec`, `make-template.bat`, and that the knowledge, `vcruntime.ts` and the cookbook's VC++ runtime recipe agree |
 | `unit`, `cahost` | C++ unit tests of Kompou and of the custom action host (`unit` also pins the derived GUIDs) |
 
 The first line of a `tests/fail` or `tests/warn` definition names what it must report:
@@ -158,27 +254,33 @@ The build scripts take the level: `scripts\build-release.bat --minimum-tests`,
 ### The test workflow
 
 [.github/workflows/test.yml](../.github/workflows/test.yml) is started by hand with a level
-(`gh workflow run test.yml --ref <branch> -f level=full`; `-f macos=false` leaves the macOS jobs out).
+(`gh workflow run test.yml --ref <branch> -f level=full`; `-f macos=false` leaves the macOS jobs out, and
+`-f font-tables=true` measures the font widths of `porting/common/data` again, which takes tens of minutes).
 
 ![test.yml: the jobs, their runners, and the artifacts they hand on](images/test-flow.svg)
 
 | Level | Jobs |
 | ----- | ---- |
-| `minimum` | Windows x64 with the three custom action hosts, `ctest -L minimum` and the install round trips of [tests/smoke/roundtrip-all.ps1](../tests/smoke/roundtrip-all.ps1) `-Level minimum`; `linux-rust` on x64 and `macos-rust` on Apple silicon with `ctest -L minimum`; the cross test of the three |
-| `full` | Windows x64, x86 and ARM64 with every test, every install round trip and the release zips; the ARM64 zip on Arm64 Windows; a build without the macOS targets; the [lifecycle tests](#lifecycle-tests); the installer dialogs clicked through ([tests/smoke/uiwalk-all.ps1](../tests/smoke/uiwalk-all.ps1)) and compared with `kompou preview`; `linux-rust` on x64 and Arm64 with kompou-gui, `linux-gnome`, `macos-universal`, `macos-gnome`, each with the code page corrections against Microsoft's tables; the static Linux programs built in Alpine; the porting layer's PE, SDDL and font code against Windows; [macos-pkg.yml](../.github/workflows/macos-pkg.yml) without its signing jobs (its large package test can be left out: input `large-packages`, then no release accepts the run); the cross test of all of them |
+| `minimum` | Windows x64 with the three custom action hosts, `ctest -L minimum` and the install round trips of [tests/smoke/roundtrip-all.ps1](../tests/smoke/roundtrip-all.ps1) `-Level minimum`; `macos-rust` on Apple silicon and `linux-rust` on x64 with `ctest -L minimum`; the cross test of the three |
+| `full` | Windows x64, x86 and ARM64 with every test, every install round trip and the release zips; the ARM64 zip on Arm64 Windows; a build without the macOS targets; the [lifecycle tests](#lifecycle-tests); the installer dialogs clicked through ([tests/smoke/uiwalk-all.ps1](../tests/smoke/uiwalk-all.ps1)) and compared with `kompou preview`; `macos-universal`, `macos-gnome`, `linux-rust` on x64 and Arm64 with kompou-gui, `linux-gnome`, each with the code page corrections against Microsoft's tables; the static Linux programs built in Alpine; the porting layer's PE, SDDL and font code against Windows; [macos-pkg.yml](../.github/workflows/macos-pkg.yml) without its signing jobs (its large package test can be left out: input `large-packages`, then no release accepts the run); the cross test of all of them |
 
 The custom action hosts of the macOS and Linux builds come from
 [cahosts.yml](../.github/workflows/cahosts.yml), built at the same time on Windows: those jobs build
 without them first, and embed them when they arrive. The Windows job links kompou and kompou-gui again with them
 after its tests (`--cahost-dir`), because two MSVC builds of a host are not the same bytes: every producer of the
-cross test then embeds the same hosts. A release with the tests `smoke` (the default of
-the release workflows) needs a passed run of test.yml at the level `full` on its commit; the macOS release needs
-it with the macOS jobs ([releasing.md](releasing.md#the-workflows)). At both levels the Windows job also checks
-that the release workflows read the version of `CMakeLists.txt` as CMake does
-([tests/workflow/cmake-version-test.sh](../tests/workflow/cmake-version-test.sh), against `build\x64`), and that
-`--fetch-cahosts` takes no artifact of a fork ([tests/workflow/cahosts-test.mjs](../tests/workflow/cahosts-test.mjs)),
-and that a downloaded producer cannot name a folder outside the cross test's
-([tests/workflow/cross-test.mjs](../tests/workflow/cross-test.mjs)).
+cross test then embeds the same hosts.
+
+A release with the tests `smoke` (the default of the release workflows) needs a passed run of test.yml at the level
+`full` on its commit; the macOS release needs it with the macOS jobs ([releasing.md](releasing.md#the-workflows)).
+
+At both levels the Windows job also checks the workflows' own scripts:
+
+- the release workflows read the version of `CMakeLists.txt` as CMake does
+  ([tests/workflow/cmake-version-test.sh](../tests/workflow/cmake-version-test.sh), against `build\x64`);
+- `--fetch-cahosts` takes no artifact of a fork
+  ([tests/workflow/cahosts-test.mjs](../tests/workflow/cahosts-test.mjs));
+- a downloaded producer cannot name a folder outside the cross test's
+  ([tests/workflow/cross-test.mjs](../tests/workflow/cross-test.mjs)).
 
 ### The cross test
 
@@ -203,10 +305,10 @@ the run and in the artifact `test-report`:
 | preview | macOS, Linux: the reference's packages of `examples/ui-showcase` drawn by `kompou preview` are the SVGs Windows drew |
 | import | macOS, Linux, full: `kompou import` of the consumer's own packages builds the same package again |
 
-The producers are named `<os>-<cpu>[-<backend>]`: `windows-x64`, `linux-x64` and `macos-arm64` at both
-levels; at the full level also `windows-x86`, `windows-arm64`, `linux-arm64`, `linux-x64-gnome`,
-`linux-x64-musl`, `linux-arm64-musl`, `macos-x64` (the x86_64 half of the universal kompou, under
-Rosetta) and `macos-arm64-gnome`. The differences allowed are in
+The producers are named `<os>-<cpu>[-<backend>]`: `windows-x64`, `macos-arm64` and `linux-x64` at both
+levels; at the full level also `windows-x86`, `windows-arm64`, `macos-x64` (the x86_64 half of the
+universal kompou, under Rosetta), `macos-arm64-gnome`, `linux-arm64`, `linux-x64-gnome`,
+`linux-x64-musl` and `linux-arm64-musl`. The differences allowed are in
 [porting/common/tests/cross/known-differences.txt](../porting/common/tests/cross/known-differences.txt),
 each with its reason. Every checkout of the workflow has LF line ends, so that the payloads (text
 files) are the same bytes on every OS; a producer on a checkout with CR LF line ends warns that its
@@ -224,7 +326,7 @@ hand (`gh workflow run e2e-producer-consumer.yml`, the latest release; `-f versi
 
 | Job | What it does |
 | --- | ------------ |
-| author | installs kompou with `curl -fsSL …/install.sh \| sh` or `irm …/install.ps1 \| iex`, then builds the installers of [tests/e2e/packages.json](../tests/e2e/packages.json) with it ([tests/e2e/author.py](../tests/e2e/author.py)): no `npm ci`, so kompou compiles the definitions with the esbuild it came with. Fails when kompou is not signed as a release is: on Windows, `Get-AuthenticodeSignature` of Windows PowerShell gives `Valid` for `kompou.exe`; on macOS, the first `Authority` of `codesign -dv` is a `Developer ID Application`, and `spctl` accepts `kompou-gui.app` as notarized. Authors: `windows-x64`, `macos-arm64`, `linux-x64` |
+| author | installs kompou with `irm …/install.ps1 \| iex` or `curl -fsSL …/install.sh \| sh`, then builds the installers of [tests/e2e/packages.json](../tests/e2e/packages.json) with it ([tests/e2e/author.py](../tests/e2e/author.py)): no `npm ci`, so kompou compiles the definitions with the esbuild it came with. Fails when kompou is not signed as a release is: on Windows, `Get-AuthenticodeSignature` of Windows PowerShell gives `Valid` for `kompou.exe`; on macOS, the first `Authority` of `codesign -dv` is a `Developer ID Application`, and `spctl` accepts `kompou-gui.app` as notarized. Authors: `windows-x64`, `macos-arm64`, `linux-x64` |
 | windows | a Windows runner with no kompou and no Node.js installs, checks and removes one author's `.msi` files with msiexec ([tests/e2e/windows.ps1](../tests/e2e/windows.ps1): `roundtrip-all.ps1 -Level minimum`) |
 | macos | a macOS runner with no kompou installs, checks and removes every author's `.pkg` and `.dmg` files with Apple's installer ([tests/e2e/macos.py](../tests/e2e/macos.py): `install-check.sh`, `uninstall-check.sh`, `dmg-check.sh` of [tests/macos/ci](../tests/macos/ci)); authors whose packages are the same bytes are installed once |
 | report | the authors by the third parties ([tests/e2e/report.py](../tests/e2e/report.py)), in the summary of the run and in the artifact `e2e-report` |
@@ -249,29 +351,30 @@ are then `windows-x64` and `linux-x64`, the only third party is the Windows runn
 
 ### Running the tests on your machine
 
-[scripts/test.sh](../scripts/test.sh) (macOS, Linux) and [scripts\test.bat](../scripts/test.bat)
-(Windows) run the commands of the workflow's jobs ([scripts/test/main.mjs](../scripts/test/main.mjs)):
+[scripts\test.bat](../scripts/test.bat) (Windows) and [scripts/test.sh](../scripts/test.sh)
+(macOS, Linux) run the commands of the workflow's jobs ([scripts/test/main.mjs](../scripts/test/main.mjs)):
 `build` builds kompou for this OS and runs its tests at the level, `produce` and `check` are the two
 halves of the cross test, `report` merges the checks into the matrix, and `fetch` downloads the
 producers of a run of test.yml with the GitHub CLI. Without a command they run `build`, `produce`
 and `check`, at the level `minimum`.
 
 ```console
-$ sh scripts/test.sh                                  the minimum level: build, produce, check
+> scripts\test.bat                                    the minimum level: build, produce, check
+> scripts\test.bat --level full --install-tests       every test, and the install round trips (they install on this PC)
+$ sh scripts/test.sh                                  the minimum level on macOS and Linux
 $ sh scripts/test.sh --level full                     every test (macos-universal on a Mac)
-> scripts\test.bat --level full --install-tests       also the install round trips (they install on this PC)
 $ sh scripts/test.sh fetch                            the producers of the last passed run of test.yml on this commit
 $ sh scripts/test.sh check report                     read them all with this kompou, and the matrix
 $ sh scripts/test.sh --help                           every command and option
 ```
 
+- On Windows, `--cahost-dir` links kompou and kompou-gui again with those hosts after the tests (test.yml passes
+  the ones of cahosts.yml): without it, the packages of this PC differ from those of macOS and Linux in the bytes of
+  the hosts (the `Binary` table).
 - On macOS and Linux, the definitions with custom actions need the three custom action hosts: `--cahost-dir`, or
   `.secrets/cahost/` (`sh scripts/workflow-macos.sh --fetch-cahosts` downloads them). The definitions that install
   the sample programs need those of a Windows producer in `.out/cross/` (or `--sample-bin`). Without them, those
   definitions are skipped; `--strict` (on in CI) makes a skipped definition a failure.
-- On Windows, `--cahost-dir` links kompou and kompou-gui again with those hosts after the tests (test.yml passes
-  the ones of cahosts.yml): without it, the packages of this PC differ from those of macOS and Linux in the bytes of
-  the hosts (the `Binary` table).
 - `--install-tests` installs and removes packages on this PC: use a throwaway machine (Windows Sandbox,
   [Clean environments](#clean-environments)) or accept the changes.
 - A cross test between your own machines: run `produce` on each, put their `.out/cross/<name>/` folders together,
@@ -286,7 +389,7 @@ The Windows files are below; the macOS and Linux files are in [macOS and Linux](
 
 | File | Contents |
 | ---- | -------- |
-| `kompou-<version>-win-x64.zip` | the x64 `kompou.exe` and `kompou-gui.exe`, x64 `esbuild.exe`, `msi.d.ts`, docs, examples, `extras\` ([extras/README.md](../extras/README.md): the Windows Sandbox E2E test, the VC++ runtime tools with their demo programs `vcrt-demo-md.exe`, `-mt` and `-omp`), licenses, and `sbom.spdx.json` (SPDX 2.3: the third-party code inside, with versions, licenses and checksums) |
+| `kompou-<version>-win-x64.zip` | the x64 `kompou.exe` and `kompou-gui.exe`, x64 `esbuild.exe`, `msi.d.ts`, `signing.schema.json`, `README.md`, `LICENSE`, `docs\`, `examples\`, `practices\` (for `kompou init --practice`), `extras\` ([extras/README.md](../extras/README.md): the Windows Sandbox E2E test, the VC++ runtime tools with their demo programs `vcrt-demo-md.exe`, `-mt` and `-omp`), `licenses\`, and `sbom.spdx.json` (SPDX 2.3: the third-party code inside, with versions, licenses and checksums) |
 | `kompou-<version>-win-x86.zip` | the same, with the x86 `kompou.exe`, `kompou-gui.exe` and `esbuild.exe` |
 | `kompou-<version>-win-arm64.zip` | the same, with the ARM64 `kompou.exe`, `kompou-gui.exe` and `esbuild.exe` |
 | `SHA256SUMS-windows.txt` | SHA-256 of the zips (`SHA256SUMS.txt` in 1.3.0 and earlier) |
@@ -391,11 +494,12 @@ scripts that run on your machine write the same files under `.out/` as the jobs 
 
 | Runner | Steps | Output |
 | ------ | ----- | ------ |
-| [.github/workflows/test.yml](../.github/workflows/test.yml), level `minimum` or `full` ([The test workflow](#the-test-workflow)) | `minimum`: 3, 6 (`ctest -L minimum`) and the install round trips; `full`: 1–7, the ARM64 checks, the install round trips, the [lifecycle tests](#lifecycle-tests) and dialog screenshots; at both levels the macOS and Linux builds and the [cross test](#the-cross-test) | artifacts: the producers of the cross test, the matrix; at `full` also the three zips with `SHA256SUMS-windows.txt` (`windows-release`, not published) |
-| [scripts/test.sh](../scripts/test.sh), [scripts\test.bat](../scripts/test.bat) | the same jobs on this machine ([Running the tests on your machine](#running-the-tests-on-your-machine)) | `.out/cross/`, `.out/test/` |
-| [scripts/build-release.bat](../scripts/build-release.bat) `[--skip-tests] [--minimum-tests]` | 1–7, as far as the PC allows (see [Build environments](#build-environments)) | `.out\release\` |
+| [.github/workflows/test.yml](../.github/workflows/test.yml), level `minimum` or `full` ([The test workflow](#the-test-workflow)) | `minimum`: 1–3, 6 (x64, `ctest -L minimum`) and the install round trips; `full`: 1–7, the ARM64 checks, the install round trips, the [lifecycle tests](#lifecycle-tests) and dialog screenshots; at both levels the macOS and Linux builds and the [cross test](#the-cross-test) | artifacts: the producers of the cross test, the matrix; at `full` also the three zips with `SHA256SUMS-windows.txt` (`windows-release`, not published) |
+| [scripts\test.bat](../scripts/test.bat), [scripts/test.sh](../scripts/test.sh) | the same jobs on this machine ([Running the tests on your machine](#running-the-tests-on-your-machine)) | `.out/cross/`, `.out/test/` |
+| [scripts/build-release.bat](../scripts/build-release.bat) `[--skip-tests] [--minimum-tests] [--install-tests] [--no-package]` | 1–7, as far as the PC allows (see [Build environments](#build-environments)) | `.out\release\` |
 | [scripts/workflow-windows.bat](../scripts/workflow-windows.bat), `workflow-macos.sh`, `workflow-linux.sh` | the same builds, signed with your own certificate ([Local signed releases](#local-signed-releases)) | `.out\release\`, `.out/porting/` |
 | `scripts/build-cli.bat`, `scripts/build-gui.bat` | the `x64` preset only | `.out\cli\x64\`, `.out\gui\x64\` (only the x64 host is embedded) |
+| `scripts/build-examples.bat` | none: uses a `kompou.exe` that is built, or runs `build-cli.bat` | `.out\examples\` |
 | [.github/workflows/release.yml](../.github/workflows/release.yml), from main, with the version, which calls release-windows.yml, release-macos.yml and release-linux.yml (each can also be started on its own) | 1–7 with `scripts\workflow-windows.bat`, signed, and the ARM64 checks; the [macOS and Linux](#macos-and-linux) packages, signed (Developer ID and notarization; GPG) ([releasing.md](releasing.md)) | the zips with `SHA256SUMS-windows.txt`, the `.dmg` with `SHA256SUMS-macos.txt`, the Linux packages with `SHA256SUMS-linux.txt`, in the release of the tag `v<version>` |
 
 The version given to the release workflows must match `project(VERSION)` in `CMakeLists.txt` of the
@@ -428,11 +532,11 @@ makes (`-DKOMPOU_CAHOST_X64`, `_X86`, `_ARM64`), so the hosts in every package c
 
 | File | Contents |
 | ---- | -------- |
-| `kompou-<version>-macos-universal.dmg` | a disk image (signed, notarized and stapled) with the folder of the package: `bin/kompou` and `bin/esbuild` (arm64 and x86_64 in one binary, macOS 11 or later), `kompou-gui.app`, `msi.d.ts`, docs, examples, licenses, `sbom.spdx.json` |
-| `kompou-<version>-linux-x64.tar.gz` | `bin/kompou` (statically linked with musl) and `bin/esbuild` for x64, and the same files |
+| `kompou-<version>-macos-universal.dmg` | a disk image (signed, notarized and stapled) with the folder of the package: `bin/kompou` and `bin/esbuild` (arm64 and x86_64 in one binary, macOS 11 or later), `kompou-gui.app`, `msi.d.ts`, `signing.schema.json`, `README.md`, `LICENSE`, `docs/`, `examples/`, `practices/`, `licenses/`, `sbom.spdx.json`, and `extras/` with [tart-e2e](../extras/tart-e2e/README.md) |
+| `kompou-<version>-linux-x64.tar.gz` | `bin/kompou` (statically linked with musl) and `bin/esbuild` for x64, and the same files without `kompou-gui.app` and `extras/` |
 | `kompou-<version>-linux-arm64.tar.gz` | the same for Arm64 |
 | `kompou-<version>-linux-x64-gui.tar.gz`, `-linux-arm64-gui.tar.gz` | `bin/kompou`, `bin/kompou-gui` and `bin/esbuild` built with glibc, linking the system's GTK 3 and WebKitGTK 4.1; `share/` with the desktop file and the icons, and the same files |
-| `kompou_<version>_amd64.deb`, `_arm64.deb` | the same programs for Debian and Ubuntu: `/usr/lib/kompou/`, `kompou` and `kompou-gui` in `/usr/bin`, the documentation in `/usr/share/doc/kompou/` |
+| `kompou_<version>_amd64.deb`, `_arm64.deb` | the same programs for Debian and Ubuntu: `/usr/lib/kompou/`, `kompou` and `kompou-gui` in `/usr/bin`, the documentation in `/usr/share/doc/kompou/`, and the examples, the practices, `msi.d.ts` and `signing.schema.json` in `/usr/share/kompou/` |
 | `kompou-<version>-1.x86_64.rpm`, `-1.aarch64.rpm` | the same for Fedora, with the license texts in `/usr/share/licenses/kompou/` (with a GPG signature inside when the key is set) |
 | `SHA256SUMS-macos.txt`, `SHA256SUMS-linux.txt` | SHA-256 of these packages (with `.asc` GPG signatures of the Linux ones when the key is set) |
 
@@ -465,7 +569,7 @@ with your own certificate, there is one script per OS:
 | ------ | ----- | ------ |
 | [scripts/workflow-windows.bat](../scripts/workflow-windows.bat) | `build` ([build-release.bat](../scripts/build-release.bat) `--no-package`), `sign` (signtool on copies of `kompou.exe` and `kompou-gui.exe` in `.out\workflow\signed\<arch>\`; the build tree keeps the unsigned ones), `package` ([package-release.ps1](../tools/package-release.ps1) `-SignedDir`), `verify` (the signatures inside each zip, `SHA256SUMS-windows.txt`) | `.out\release\` |
 | [scripts/workflow-macos.sh](../scripts/workflow-macos.sh) | `build` (`porting/build.sh macos-universal`), `package` (package.mjs: Developer ID signature, notarization, stapled ticket, then the same for the `.dmg`), `verify` (codesign, stapler, spctl) | `.out/porting/` |
-| [scripts/workflow-linux.sh](../scripts/workflow-linux.sh) | `build` (`porting/build.sh linux-rust`), `package` (the `-gui` tar.gz, the `.deb` and the `.rpm`), `sign` (GPG: the `.rpm` with rpmsign, then `<file>.asc` for `SHA256SUMS-linux.txt` and each package), `verify` | `.out/porting/` |
+| [scripts/workflow-linux.sh](../scripts/workflow-linux.sh) | `build` (`porting/build.sh linux-rust`), `package` (the `-gui` tar.gz, the `.deb` and the `.rpm`; not the static tar.gz, which release-linux.yml builds in Alpine), `sign` (GPG: the `.rpm` with rpmsign, then `<file>.asc` for `SHA256SUMS-linux.txt` and each package), `verify` | `.out/porting/` |
 
 The certificates and passwords are in `.secrets/workflow.json` at the repository root. The `.secrets/` folder is
 ignored by git, and the scripts refuse a settings file that git would track. `--init` makes it from
@@ -504,9 +608,9 @@ The Windows block, for example:
 - Linux: the `.rpm` needs `rpmbuild` and `rpmsign` (Debian and Ubuntu: the package `rpm`), the `.deb` needs `dpkg-dev`;
   `"rpm": false` or `"deb": false` leaves one out. `rpmPackager` and `debMaintainer` are the contact in each.
 - macOS and Linux need the three custom action hosts of a Windows build (`cahostDir`, or `--cahost-dir`). Without a
-  Windows PC, `--fetch-cahosts` downloads them from the artifact `cahost` of the last run of test.yml or a
-  release workflow, on a branch of the repository itself, whose hosts are of this version, into `cahostDir`
-  (default `.secrets/cahost/`), and stops. It needs a token: `GH_TOKEN` (a fine-grained token with
+  Windows PC, `--fetch-cahosts` downloads them into `cahostDir` (default `.secrets/cahost/`) and stops. It takes the
+  newest artifact `cahost` (test.yml and the release workflows make it) from a branch of the repository itself whose
+  hosts are of this version. It needs a token: `GH_TOKEN` or `GITHUB_TOKEN` (a fine-grained token with
   "Actions: read" is enough), or the GitHub CLI signed in.
 
 ```console

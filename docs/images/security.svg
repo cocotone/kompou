@@ -78,9 +78,9 @@
   </g>
   <text class="s" x="30" y="456">What stays yours to decide: what your scripts do, the certificate and the signing tool, and the files you put in the package (docs/security.md).</text>
   <g font-size="11.5" fill="#1d2733">
-    <rect x="470" y="26" width="12" height="12" rx="3" fill="#e7f0fa" stroke="#2f6fb3"/><text x="487" y="36">checked when building</text>
-    <rect x="635.2" y="26" width="12" height="12" rx="3" fill="#e3f4ee" stroke="#2e8b6e"/><text x="652.2" y="36">carried in the package</text>
-    <rect x="806.6" y="26" width="12" height="12" rx="3" fill="#fdf0e2" stroke="#c8701e"/><text x="823.6" y="36">enforced when installing</text>
+    <rect x="450" y="26" width="12" height="12" rx="-17" fill="#e7f0fa" stroke="#2f6fb3"/><text x="467" y="36">checked when building</text>
+    <rect x="615.2" y="26" width="12" height="12" rx="-17" fill="#e3f4ee" stroke="#2e8b6e"/><text x="632.2" y="36">carried in the package</text>
+    <rect x="786.6" y="26" width="12" height="12" rx="-17" fill="#fdf0e2" stroke="#c8701e"/><text x="803.6" y="36">enforced when installing</text>
   </g>
 
 </svg>

@@ -33,8 +33,9 @@ Windows:
 macOS and Linux:
   --cahost-dir <dir>   the custom action hosts kompou-cahost-x64.dll, -x86.dll, -arm64.dll (from a Windows build);
                        overrides cahostDir of the settings
-  --fetch-cahosts      download the CA hosts of this version from the artifact "cahost" of the release workflows on
-                       GitHub into the CA host folder (default .secrets/cahost), and stop; needs GH_TOKEN or gh
+  --fetch-cahosts      download the CA hosts from the newest artifact "cahost" of this version on GitHub (test.yml and
+                       the release workflows make it) into the CA host folder (default .secrets/cahost), and stop;
+                       needs GH_TOKEN, GITHUB_TOKEN or gh
   --incomplete         package without the CA hosts (the name gets -incomplete; a look at the layout only)
 macOS:
   --no-notarize        sign with the Developer ID, but do not notarize`;

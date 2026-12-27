@@ -54,7 +54,7 @@
   <text class="s" x="356" y="134">on the commit prepare chose; the install scripts do not see it</text>
   <rect class="wi" x="356" y="146" width="408" height="40" rx="8"/>
   <text class="bb" x="368" y="163">release-windows.yml</text>
-  <text class="s" x="368" y="178">kompou-&lt;version&gt;-win-x64.zip, -x86, -arm64</text>
+  <text class="s" x="368" y="178">kompou-&lt;version&gt;-win-&lt;cpu&gt;.zip</text>
   <rect class="wh" x="603.4" y="157" width="152.6" height="18" rx="4"/>
   <text class="cs" x="610.4" y="169.5">SHA256SUMS-windows.txt</text>
   <rect class="ma" x="356" y="192" width="408" height="40" rx="8"/>
@@ -72,7 +72,7 @@
   <text class="s" x="888" y="152">the tag v&lt;version&gt; is made then,</text>
   <text class="s" x="888" y="168">on the draft's commit</text>
   <text class="s" x="888" y="184"></text>
-  <text class="s" x="888" y="200">install.sh, install.ps1 and</text>
+  <text class="s" x="888" y="200">install.ps1, install.sh and</text>
   <text class="s" x="888" y="216">kompou-gui's check for</text>
   <text class="s" x="888" y="232">updates find it (releases/latest)</text>
   <path class="l" d="M200 150 L340 150" marker-end="url(#a)"/>
@@ -124,7 +124,7 @@
   <text class="bb" x="434" y="535">the draft release's</text>
   <text class="s" x="434" y="551">when an earlier run made it</text>
   <text class="si" x="726" y="542">else</text>
-  <rect class="wh" x="762" y="516" width="320" height="44" rx="8"/>
+  <rect class="wh" x="762" y="516" width="308" height="44" rx="8"/>
   <circle cx="782" cy="538" r="9" fill="#1f3b5c"/>
   <text class="num" x="782" y="542" text-anchor="middle">3</text>
   <text class="bb" x="800" y="535">main's</text>

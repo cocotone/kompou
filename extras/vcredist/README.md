@@ -17,6 +17,12 @@ your product, and show each way in a disposable Windows Sandbox.
 The scripts need nothing but Windows (Windows PowerShell 5.1 or PowerShell 7). `try-vcredist.bat`
 needs Windows Sandbox (see [../sandbox-e2e/README.md](../sandbox-e2e/README.md#requirements)).
 
+- [The ways](#the-ways)
+- [find-dependency.bat](#find-dependencybat)
+- [make-template.bat](#make-templatebat): [the prerequisite check](#the-prerequisite-check), [the setup folder](#the-setup-folder)
+- [try-vcredist.bat](#try-vcredistbat)
+- [Sources](#sources)
+
 ## The ways
 
 ![The tools of extras/vcredist and the five ways to deliver the Visual C++ runtime](../../docs/images/vcredist.svg)
@@ -83,7 +89,7 @@ Asks for the way, or from a command line:
 | --- | ------ |
 | `prerequisite-check` | `vcruntime.ts` and `vcruntime-usage.ts` with the `vcRuntimeCheck` call for your architecture and minimum version |
 | `app-local` | `vcruntime.ts`, `vcruntime-usage.ts` with `vcRuntimeAppLocal`, and the DLLs your programs load in `redist\`, copied from Visual Studio (the PC needs Visual Studio with the C++ build tools) |
-| `layout` | a setup folder for a `.msi`: `install.cmd`, `install.ps1`, `uninstall.cmd`, `setup.json`, `README.txt`, the `.msi` and `redist\vc_redist.<arch>.exe` |
+| `layout` | a setup folder for a `.msi`, in a subfolder named after the product and its version: `install.cmd`, `install.ps1`, `uninstall.cmd`, `setup.json`, `README.txt`, the `.msi` and `redist\vc_redist.<arch>.exe` |
 | `deploy` | `winget-dependencies.yaml` (the dependency of a winget manifest) and `intune-detect-vcruntime.ps1` (the detection script of a Win32 app) |
 | `static` | shows how to build with `/MT`; no files |
 

@@ -13,20 +13,54 @@
 > kompou-gui path\to\package.msi  # open a package in the Previewer
 ```
 
-You can also drop a file on the window. Ctrl+1 and Ctrl+2 switch modes, Ctrl+O opens a definition,
-and Ctrl+Shift+O opens a package. Ctrl+W, or the × next to the project's or the package's name at the top of the left pane, closes the project or
-the package shown and goes back to the start page of its mode; the other mode keeps what it has open. The app asks first when the project
-has unsaved changes, and so it does when the window is closed. A build that runs goes on, but its result is not shown. Before a file is open, each mode lists the files opened last (up to
-eight definitions and eight packages); click one to open it again. A right click on one opens it, shows it in Explorer,
-copies its path or removes it from the list, and **Clear** empties the list. The files themselves are not touched.
+You can also drop a file or a folder on the window.
+
+![kompou-gui: the Editor with its Project, Code, Build and Diagnostics panes](images/gui.svg)
+
+- [The window](#the-window): shortcuts, panes, settings, what opens, examples, practices, help
+- [Editor](#editor): the panes, completion, [where the package goes](#where-the-package-goes),
+  [macOS packages](#macos-packages), [finding esbuild](#finding-esbuild)
+- [Previewer](#previewer): the sections of the report, and [what it cannot know](#what-the-previewer-cannot-know)
+- [Building](#building): how to build kompou-gui itself
+
+The app is a separate executable from `kompou.exe`, so no console window opens. It has the same
+custom action hosts embedded, so builds are the same as `kompou build`.
+
+| System | What the app is |
+| ------ | --------------- |
+| Windows | `kompou-gui.exe`. It needs the Microsoft Edge WebView2 Runtime, which is part of Windows 11 and current Windows 10. If the runtime is missing, the app says so and offers the download page. The WebView2 loader (`WebView2Loader.dll`) is inside the executable; the x86 build writes it to `%LOCALAPPDATA%\Kompou\` and loads it from there. |
+| macOS | `kompou-gui.app`: WKWebView instead of WebView2, ⌘ instead of Ctrl, Finder instead of Explorer ([what differs](platforms.md#kompou-gui-on-macos)). |
+| Linux | `kompou-gui` with the distribution's WebKitGTK, in the `-gui` `tar.gz`, the `.deb` and the `.rpm` ([platforms.md](platforms.md#kompou-gui-on-linux)). |
+
+## The window
+
+| Shortcut | What it does |
+| -------- | ------------ |
+| Ctrl+1, Ctrl+2 | switch to the Editor, to the Previewer |
+| Ctrl+3, Ctrl+4 | hide or show the left pane, the right pane |
+| Ctrl+O, Ctrl+Shift+O | open a definition, a package |
+| Ctrl+W | close the project or the package shown |
+| Ctrl+S, Ctrl+B | save the file, build the package |
+| Ctrl+, | settings |
+
+**Closing.** Ctrl+W, or the × next to the project's or the package's name at the top of the left pane, goes back to the
+start page of the mode; the other mode keeps what it has open. The app asks first when the project has unsaved changes,
+and so it does when you open another definition or close the window. A build that runs goes on, but its result is not
+shown.
+
+**Recent files.** Before a file is open, each mode lists the files opened last (up to eight definitions and eight
+packages); click one to open it again. A right click on one opens it, shows it in Explorer, copies its path or removes it
+from the list, and **Clear** empties the list. The files themselves are not touched.
 
 **Panes.** The panes beside the code and the report can be hidden and resized: Project (left) and Build with its
-diagnostics (right) in the Editor, the list of sections (left) in the Previewer. The two buttons at the right of the top
+diagnostics (right) in the Editor, the list of sections (left) in the Previewer. The two pane buttons in the top
 bar, or Ctrl+3 (left) and Ctrl+4 (right), hide a pane and show it again. Drag the edge of a pane to change its width, or
 move it with the arrow keys when it has the focus; a double click gives the first width back, and an edge dragged to the
-side of the window hides the pane. While the Build pane is hidden, Ctrl+B still builds, and the status bar below the code
-shows the result; click it to show the pane. The app keeps the panes and their widths for the next start. In a window too
+side of the window hides the pane. The app keeps the panes and their widths for the next start. In a window too
 narrow for these widths, the panes are shown narrower.
+
+While the Build pane is hidden, Ctrl+B still builds, and the status bar below the code
+shows the result; click it to show the pane.
 
 **Settings.** The gear in the top bar (Ctrl+,) has what is for every project, and the app keeps it for the next start. **Theme**
 is the light theme, the dark theme or the system's (the default, which also follows a change while the app runs). **esbuild**
@@ -37,7 +71,7 @@ is built into, is in its panes.
 `.json`) in the Editor and `.msi` packages in the Previewer. The Open dialogs show only these files.
 Other files, dropped or given on the command line, are refused with a message. So are the project's
 other files: `tsconfig.json`, `package.json`, `msi.d.ts`, and the `.tables.json` and `.ir.json` that a
-build writes. A dropped folder opens its `installer.ts` (or another `installer.*`, or its only
+build writes. A folder, dropped or given on the command line, opens its `installer.ts` (or another `installer.*`, or its only
 definition). If the folder has several definitions, the Open dialog starts in it. A recent file that
 no longer exists is removed from the list when you click it.
 
@@ -50,28 +84,31 @@ GTK's own dialog on Linux), the folders of the recent files are also listed in t
 pane. The esbuild dialog starts in the folder of the esbuild in use.
 
 **Examples.** The **Examples** menu in the top bar, and the Editor's start page, list the examples
-that come with Kompou (`examples/` in the release), each with the first line of its comment. Opening
+that come with Kompou (`examples/` in the release), each with the first paragraph of its comment. Opening
 one copies its folder to `Documents\Kompou Examples\<name>`, with the `msi.d.ts` of this version
 next to it for the copy's `tsconfig.json`, and opens the copy. The copy is yours to edit and build;
 the release's folder can be read-only and stays as it was shipped. If you copied the example before,
 the app asks whether to open that copy (with your changes) or to make a new copy (`<name> 2`, ...).
-The app finds the examples next to the program, or in a folder above it: the Windows zip and the
-Linux `tar.gz`, `kompou-gui.app/Contents/Resources` on macOS, `/usr/share/kompou/examples` for the
+What each example shows: [examples/README.md](../examples/README.md).
+
+The app finds the examples next to the program, or in a folder above it: in the Windows zip,
+`kompou-gui.app/Contents/Resources` on macOS, the Linux `tar.gz`, `/usr/share/kompou/examples` for the
 `.deb` and `.rpm` packages, and the source tree. `KOMPOU_EXAMPLES` sets another folder. Without examples, the menu
-is not shown. What each example shows: [examples/README.md](../examples/README.md).
+is not shown.
 
 ![kompou-gui: opening an example copies it to Documents\Kompou Examples first](images/examples-workspace.svg)
 
-**Practices.** The **Practices** dialog in the top bar lists the practices: how a kind of product is
+**Practices.** **Practices** in the top bar opens a dialog that lists the practices: how a kind of product is
 installed, with the sources of each fact ([practices.md](practices.md)). Kompou's own
 come with it. Yours are read first, and one with the same id is used instead of Kompou's. Add a
 practice file or a folder of them with **Add a practice…** or **Add a folder…** (the same list as
 `kompou practices add`), or put them in `Documents\Kompou Practices` (**Open my folder**). The dialog
 also lists the practices that are not used and the files it could not read, with the reason.
-**New installer…** on a practice asks its questions (the names, the formats, the scope, and a folder
-only an SDK documents when that format is chosen; a format of another platform, such as Audio Unit, is
-not offered, and the form says why) and the project folder, then writes `installer.ts`,
-`msi.d.ts` and `tsconfig.json` there, as `kompou init --practice` does, and opens the definition. It
+
+**New installer…** on a practice asks its questions and the project folder: the names, the formats, the scope, and a
+folder only an SDK documents when that format is chosen. A format of another platform, such as Audio Unit in a
+practice for Windows, is not offered, and the form says why. The app then writes `installer.ts`, `msi.d.ts` and
+`tsconfig.json` there, as `kompou init --practice` does (without its `package.json`), and opens the definition. It
 does not write over an `installer.ts` that is there already. A definition from a practice for macOS (`audio-plugin-macos`)
 opens with `.pkg` chosen as the package to build.
 
@@ -79,39 +116,59 @@ opens with `.pkg` chosen as the package to build.
 
 **Help.** The **?** menu at the right end of the top bar opens the documentation, the official repository, the
 release notes and the issues on GitHub in your browser. **About Kompou** shows the version, the system and CPU this
-kompou-gui is built for, and the license. **Check for updates…** asks GitHub for the latest release (one anonymous
-request to `api.github.com`) and compares it with this version. When there is a newer one, it names the package for
-your system, says so if that package is not on the release yet, and opens the release page. It does not download or
-install anything. kompou-gui makes this request only when you choose the command, never on its own.
+kompou-gui is built for, and the license.
 
-![kompou-gui: the Editor with its Project, Code, Build and Diagnostics panes](images/gui.svg)
-
-The app is a separate executable from `kompou.exe`, so no console window opens. It has the same
-custom action hosts embedded, so builds are the same as `kompou build`. It needs the Microsoft Edge
-WebView2 Runtime, which is part of Windows 11 and current Windows 10. If the runtime is missing,
-the app says so and offers the download page. The WebView2 loader (`WebView2Loader.dll`) is inside
-the executable. The x86 build writes it to `%LOCALAPPDATA%\Kompou\` and loads it from there.
-
-On macOS, the same app is `kompou-gui.app` (WKWebView instead of WebView2, ⌘ instead of Ctrl, Finder instead of
-Explorer); [platforms.md](platforms.md#kompou-gui-on-macos) lists what differs. On Linux it uses the distribution's
-WebKitGTK and is built from source for now ([platforms.md](platforms.md#kompou-gui-on-linux)).
+**Check for updates…** asks GitHub for the latest release (one anonymous request to `api.github.com`) and compares it
+with this version. When there is a newer one, it names the package for your system, says so if that package is not on
+the release yet, and has a button for the release page. It does not download or install anything. kompou-gui makes this
+request only when you choose the command, never on its own.
 
 ## Editor
 
-| Part | What it does |
-| ---- | ------------ |
-| Project | The name of the entry's folder, its path, and its files as a tree, without the names that start with a dot. A click opens and closes a folder; the ones with files to edit are open at first. The definition files (`.ts`, `.js` and the like, in the entry's folder and two levels below it, without `node_modules`) open in the code editor. The other files are dimmed and only to be seen. The tree follows the disk; to add, rename, move or delete files, use Explorer (Finder on macOS). |
-| Code | A code editor ([CodeMirror 6](https://codemirror.net/)) with TypeScript, JavaScript and JSON highlighting, line numbers, bracket matching, folding, search and replace (Ctrl+F), multiple cursors and undo per file. **Text** sets how the code looks, in every file: the size (also Ctrl++ and Ctrl+-, and Ctrl+0 for the first size), the space between letters, the line height, whether long lines are wrapped, and whether spaces are shown as dots and tabs as arrows, with trailing whitespace marked. Tab indents, Enter keeps the indentation, Ctrl+S saves, Ctrl+B builds. The diagnostics of the last build are underlined in the code and marked next to the line numbers; hover over them to read them. Files keep their line ends (CRLF or LF) when saved. **Open in external editor** opens the file in VS Code at the cursor line (`code -g`). Without VS Code, it uses the file's default editor. |
-| Build | **Build** runs the same pipeline as `kompou build` and writes `<entry name>.msi` ([where](#where-the-package-goes)). The list next to it chooses the package, as `--target` does: `.msi`, `.pkg` or `.dmg` ([below](#macos-packages)). **ICE validation** adds `--validate` (`.msi` only, on Windows only). With **Build on save**, every save rebuilds the package, including changes saved in another editor. The package and these two choices are kept for each definition. After a build, **Show in Previewer** switches to the package (`.msi` only) and **Show in Explorer** selects it in a folder window. **Log**, closed by default, holds the full output of the build. |
-| Diagnostics | Every error and warning, with its code, location, message and fix. **line N** jumps to the line it is about. For esbuild errors that line comes from the message. For definition errors the app searches the entry file for the keys in the location, such as `directories.BINFOLDER.parent`. |
+**Project** (left) shows the name of the entry's folder, its path, and its files as a tree, without the names that start
+with a dot. A click opens and closes a folder; the ones with files to edit are open at first.
+
+- The definition files (`.ts`, `.js` and the like, in the entry's folder and two levels below it, without
+  `node_modules`) open in the code editor. The other files are dimmed and only to be seen.
+- The tree follows the disk; to add, rename, move or delete files, use Explorer (Finder on macOS).
+
+**Code** is a code editor ([CodeMirror 6](https://codemirror.net/)) with TypeScript, JavaScript and JSON highlighting,
+line numbers, bracket matching, folding, search and replace (Ctrl+F), multiple cursors and undo per file.
+
+- Tab indents, Enter keeps the indentation. Files keep their line ends (CRLF or LF) when saved.
+- The diagnostics of the last build are underlined in the code and marked next to the line numbers; hover over them to
+  read them.
+- **Text** sets how the code looks, in every file: the size (also Ctrl++ and Ctrl+-, and Ctrl+0 for the first size), the
+  space between letters, the line height, whether long lines are wrapped, and whether spaces are shown as dots and tabs
+  as arrows, with trailing whitespace marked.
+- **Open in external editor** opens the file in VS Code at the cursor line (`code -g`). Without VS Code, it uses the
+  file's default editor.
+
+**Build** (right) runs the same pipeline as `kompou build` and writes `<entry name>.msi`
+([where](#where-the-package-goes)).
+
+- The list next to **Build** chooses the package, as `--target` does: `.msi`, `.pkg` or `.dmg` ([below](#macos-packages)).
+- **ICE validation** adds `--validate` (`.msi` only, on Windows only). It is off at first.
+- With **Build on save**, every save rebuilds the package, including changes saved in another editor. It is on at first.
+- The package and these two choices are kept for each definition.
+- After a build, **Show in Previewer** switches to the package (`.msi` only) and **Show in Explorer** selects it in a
+  folder window.
+- **Log**, closed by default, holds the full output of the build.
+
+**Diagnostics** (below Build) lists every error and warning, with its code, location, message and fix. **Line N** jumps to
+the line it is about. For esbuild errors that line comes from the message. For definition errors the app searches the
+entry file for the keys in the location, such as `directories.BINFOLDER.parent`.
 
 **Completion.** The Code pane offers names while you type, and with Ctrl+Space, in TypeScript, JavaScript and JSON
 definitions: the keys an object can have, with the required ones first, the values of a string such as `directory` or
 `feature`, with the directories and features of your definition, the `session` of a custom action, and the names of the
 project files you import. After the colon of a key it offers what the value can be: the strings its type names, `true`
 and `false`, and the brackets of an object or a list, which open the list again for what goes between them. For a
-GUID, such as `upgradeCode`, it offers a new one, as long as the value is empty. A value that is free text, such as a name, has no suggestions. In JSON, names are inserted in quotes. The type and the comment of
-the selected entry are shown next to the list. Enter or Tab takes the entry, Esc closes the list.
+GUID, such as `upgradeCode`, it offers a new one, as long as the value is empty. A value that is free text, such as a
+name, has no suggestions. In JSON, names are inserted in quotes.
+
+The type and the comment of the selected entry are shown next to the list. Enter or Tab takes the entry, Esc closes the
+list. On macOS, where Ctrl+Space can be the shortcut that switches the input source, Option+I opens the list too.
 
 In the path of a file (`file`, `files`, `source`, `icons`, `binaries`, `script`, the pictures and texts of `ui` and
 `macos`, `importDirectory()` and `importRegFile()`), the list shows the folder typed so far, from the definition's folder,
@@ -124,8 +181,7 @@ Everything is on at first. A change applies at once, to every definition, and is
 
 The names come from TypeScript's own language service and the `msi.d.ts` of this
 kompou-gui, so completion needs no Node.js, no `npm install` and no `msi.d.ts` in the project. npm packages and files
-outside the project's folder are not read: names imported from them have no completion. On macOS, where Ctrl+Space
-can be the shortcut that switches the input source, Option+I opens the list too.
+outside the project's folder are not read: names imported from them have no completion.
 
 Unsaved edits are kept per file while you switch files. A build saves every changed file first. If
 a file changes on disk while you have unsaved edits in it, a banner offers **Reload** or **Keep my
@@ -158,12 +214,11 @@ lacks is in the diagnostics.
 
 ### Finding esbuild
 
-The search is the same as for the CLI (see [cli.md](cli.md#build)):
-`KOMPOU_ESBUILD`, then `node_modules\@esbuild\win32-*\esbuild.exe` in the entry's folder or a
-parent, up to the project's folder, then `esbuild.exe` next to `kompou-gui.exe` (in the release zip, and copied there by
-`scripts/build-gui.bat`), then
-`node_modules` above the executable, then `PATH`. The Settings menu shows which `esbuild.exe` it found
-for the open definition. **Change…** next to it sets another one, for every definition; **Reset** goes back to the one that the
+The search is the same as for the CLI ([cli.md](cli.md#build)): `KOMPOU_ESBUILD`, then the `node_modules` of the
+project, then `esbuild.exe` next to `kompou-gui.exe` (in the release zip, and copied there by `scripts/build-gui.bat`),
+then `node_modules` above the executable, then `PATH`.
+
+The Settings menu shows which `esbuild.exe` it found for the open definition. **Change…** next to it sets another one, for every definition; **Reset** goes back to the one that the
 search finds. When a definition needs one and none is found, the Build pane says so, and **Choose…** there sets one.
 
 ## Previewer
@@ -175,9 +230,9 @@ Installer would resolve them on this PC, for this user.
 | Section | Shows |
 | ------- | ----- |
 | Overview | counts, the folders the package creates, the Programs and Features entry, scope and admin rights, upgrade behaviour, custom actions, and launch conditions that would stop the installation on this PC |
-| Files & folders | a folder tree of every file, shortcut, INI file, duplicated file and font, with folders created even when empty and files deleted on install or uninstall (RemoveFile) |
+| Files & folders | a folder tree of every file, shortcut, INI file, duplicated, moved or copied file (DuplicateFile, MoveFile) and font, with folders created even when empty and files deleted on install or uninstall (RemoveFile) |
 | Registry | a key tree of every value, with the type, the resolved data, the 32-bit or 64-bit view (WOW6432Node), key creation and deletion, and RemoveRegistry rows |
-| Shortcuts, Environment variables, Services, File types & COM, INI files | one row or card per entry, with resolved paths and what happens on uninstall |
+| Shortcuts, Environment variables, Services, File types & COM, INI files | one row or card per entry (COM: classes and type libraries), with resolved paths and what happens on uninstall |
 | Custom actions | what each action is (for example "DLL stored in the package" or "Kompou JavaScript custom action"), whether it runs immediate, deferred, rollback or commit, whether it runs as SYSTEM, where it is scheduled, its condition, and whether it runs on a first installation and on uninstall. The script is shown for Kompou, JScript and VBScript actions. **Hide the N Kompou helper action(s)** hides the small actions Kompou adds next to its script actions (they pass the data of a script to its deferred action), so that the list shows your own actions. |
 | Sequences | the InstallUISequence and InstallExecuteSequence actions, with a description of each standard action. You can filter them to what runs on install or on uninstall. |
 | Conditions & searches | launch conditions with whether they pass on this PC, and AppSearch entries with what they look for |

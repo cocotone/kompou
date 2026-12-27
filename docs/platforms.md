@@ -30,22 +30,29 @@ Every platform also builds the macOS installer package and disk image of a defin
 | `kompou-<version>-1.x86_64.rpm` (from 1.4.0) | the supported Fedora releases (44 and 45), on x64 | the `-gui` package's programs, installed with `dnf` |
 | `kompou-<version>-1.aarch64.rpm` (from 1.4.0) | the supported Fedora releases (44 and 45), on Arm64 | as above |
 
-Each package also has `msi.d.ts`, `README.md`, `LICENSE`, `docs/`, `examples/`, `licenses/` and `sbom.spdx.json`,
-as the Windows zips do, and `SHA256SUMS-macos.txt` / `SHA256SUMS-linux.txt` of the release list their SHA-256. The Windows-only parts
-of the Windows zips, the Windows tools of `extras/` and `examples/build-all.bat`, are left out; `examples/build-all.sh` builds every example
-here, and the macOS package has [extras/tart-e2e](../extras/tart-e2e/README.md), which tests a `.pkg` or `.dmg` in a macOS VM. The `kompou` of the plain Linux packages
-is linked statically (musl), so it needs no libraries of the system; the `-gui`, `.deb` and `.rpm` packages
-are built with glibc for kompou-gui, which uses the system's GTK and WebKitGTK ([below](#kompou-gui-on-linux)). Node.js is not needed: Kompou runs the `esbuild` next to
-it to compile `.ts` definitions. Each `kompou` embeds the custom action host for x64, x86 and ARM64 packages, like
-`kompou.exe`.
+- Each package also has `msi.d.ts`, `signing.schema.json` (from 1.4.2), `README.md`, `LICENSE`, `docs/`,
+  `examples/`, `practices/`, `licenses/` and `sbom.spdx.json`, as the Windows zips do. `SHA256SUMS-macos.txt` and
+  `SHA256SUMS-linux.txt` of the release list their SHA-256.
+- The Windows-only parts of the zips are left out: the Windows tools of `extras/` and `examples/build-all.bat`.
+  `examples/build-all.sh` builds every example here.
+- The macOS package has [extras/tart-e2e](../extras/tart-e2e/README.md), which tests a `.pkg` or `.dmg` in a macOS
+  VM.
+- The `kompou` of the plain Linux packages is linked statically (musl), so it needs no libraries of the system. The
+  `-gui`, `.deb` and `.rpm` packages are built with glibc for kompou-gui, which uses the system's GTK and WebKitGTK
+  ([below](#kompou-gui-on-linux)).
+- Node.js is not needed: Kompou runs the `esbuild` next to it to compile `.ts` definitions.
+- Each `kompou` embeds the custom action host for x64, x86 and ARM64 packages, like `kompou.exe`.
 
 ## Getting started
+
+[install.md](install.md) has a one-line script that installs the macOS package or the plain Linux one, and a way to
+install each of them by hand. To try a package without installing it, unpack it:
 
 ```console
 $ tar -xzf kompou-<version>-linux-x64.tar.gz        # macOS: open the .dmg and copy its folder out
 $ cd kompou-<version>-linux-x64
 $ bin/kompou build examples/hello/installer.ts
-built examples/hello/installer.msi (1 components, 1 files)
+built /home/me/kompou-<version>-linux-x64/examples/hello/installer.msi (1 components, 1 files)
 $ bin/kompou inspect examples/hello/installer.msi -o report.json
 ```
 
@@ -70,11 +77,13 @@ notarized. Such a package makes macOS ask before it opens a downloaded copy: che
   `"none"`. Packages with LZX cabinets can be read (`dump`, `diff`, `import`, `inspect`).
 - **Paths in the definition use `/`.** `\` is not a folder separator here, and Linux file names are
   case-sensitive: write `file: "bin/app.exe"` with the exact case of the file.
-- **Code signing** ([signing.md](signing.md)) works with jsign and with command signers; signtool is
-  Windows-only (`KOMPOU0407`). `kompou sign --stage msi` cannot record signed external cabinets in
-  `MsiDigitalSignature` here, since that changes a finished package, which the port cannot do yet (`KOMPOU0420`):
-  use `kompou build --signing`, which records them before the package is written, or run that step on Windows. A command signer's program must sign the file in place (osslsigncode cannot write over its input: call
-  a script that signs to another file and moves it back).
+- **Code signing** ([signing.md](signing.md)) of an `.msi` works with jsign and with command signers; signtool is
+  Windows-only (`KOMPOU0407`).
+  - `kompou sign --stage msi` cannot record signed external cabinets in `MsiDigitalSignature` here, since that
+    changes a finished package, which the port cannot do yet (`KOMPOU0420`). Use `kompou build --signing`, which
+    records them before the package is written, or run that step on Windows.
+  - A command signer's program must sign the file in place. osslsigncode cannot write over its input: call a script
+    that signs to another file and moves it back.
 - **`importRegFile`** reads `.reg` files in UTF-16LE (as regedit exports them) or UTF-8. A file in a Windows ANSI
   code page (REGEDIT4) is an error: save it as UTF-8.
 - **`env()`**: environment variable names are case-sensitive.
@@ -127,8 +136,8 @@ updates. So it needs GTK 3 and WebKitGTK 4.1 installed: on Debian and Ubuntu the
 On Debian and Ubuntu, install the `.deb`: `apt` installs what it needs, and Kompou appears with the desktop's
 applications. The programs are in `/usr/lib/kompou/`, with `kompou` and `kompou-gui` on the `PATH` (`/usr/bin`);
 `esbuild` stays next to them, out of the way of Debian's own `esbuild` package. The documentation is in
-`/usr/share/doc/kompou/`; the examples, `msi.d.ts` and the practices are in `/usr/share/kompou/` (linked from the
-documentation folder).
+`/usr/share/doc/kompou/`; the examples, `msi.d.ts`, `signing.schema.json` and the practices are in
+`/usr/share/kompou/` (linked from the documentation folder, except the practices).
 
 ```console
 $ sudo apt install ./kompou_<version>_amd64.deb
@@ -148,20 +157,18 @@ To update, install the package of the newer release the same way; to remove Komp
 
 On other distributions, unpack the `-gui` package and run `bin/kompou-gui`, with GTK 3 and WebKitGTK 4.1
 installed. Its `share/` has the desktop file and the icons: copy them into `~/.local/share/` (and put
-`bin/kompou-gui` on the `PATH`) for Kompou to appear with the desktop's applications. To build it from source, see
-[below](#building-from-source).
+`bin/kompou-gui` on the `PATH`) for Kompou to appear with the desktop's applications. After a build from source
+([below](#building-from-source)), `cmake --install build/linux-rust --prefix ~/.local` does the same.
 
-- `cmake --install build/linux-rust --prefix ~/.local` also installs a desktop file and the icons, so Kompou
-  appears with the desktop's applications.
 - Paths are shown with `/`. The shortcuts are the Windows ones (Ctrl+1 to Ctrl+4, Ctrl+O, Ctrl+Shift+O, Ctrl+W,
-  Ctrl+S, Ctrl+B, Ctrl++, Ctrl+-, Ctrl+0).
+  Ctrl+S, Ctrl+B, Ctrl++, Ctrl+-, Ctrl+0, and Ctrl+, for the Settings menu).
 - The icons are drawn for Linux, as on the Mac, and the text is in the desktop's font; code is in Cascadia Mono when
   it is installed, otherwise in the distribution's monospace font (DejaVu Sans Mono and so on).
 - "Show in Folder" takes the place of "Show in Explorer": the file manager opens with the file selected (Files,
   Dolphin, Nemo and others that support it), or the folder opens. "Open in editor" uses Visual Studio Code (`code`
   on the `PATH`) when it is installed, otherwise the default text editor (without the line).
-- The accent colour and the theme follow the desktop's settings (the desktop portal), or else the GTK theme; the Theme menu
-  can choose a theme instead.
+- The accent colour and the theme follow the desktop's settings (the desktop portal), or else the GTK theme. The
+  Settings menu can choose a theme instead.
 - The Previewer reports for the Windows target of `inspect` (above), not for the Linux machine.
 
 ## How it works
@@ -199,9 +206,12 @@ $ ctest --test-dir build/macos-rust --output-on-failure
 ```
 
 `sh porting/build.sh [preset] [--package --incomplete]` runs these steps in one go (and `npm ci` when needed);
-`--help` lists its options. `macos-universal` builds for both Apple silicon and Intel. Configure with
-`-DKOMPOU_CAHOST_X64=<dll>` (and `_X86`, `_ARM64`) to embed custom action hosts built on Windows; without them, Kompou cannot build packages with script
-custom actions or native actions (`KOMPOU1300`). The release packages are made by
+`--help` lists its options. `macos-universal` builds for both Apple silicon and Intel.
+
+Configure with `-DKOMPOU_CAHOST_X64=<dll>` (and `_X86`, `_ARM64`) to embed custom action hosts built on Windows.
+Without them, Kompou cannot build packages with script custom actions or native actions (`KOMPOU1300`).
+
+The release packages are made by
 [porting/common/tools/package.mjs](../porting/common/tools/package.mjs) and
 [.github/workflows/release-macos.yml](../.github/workflows/release-macos.yml) and
 [release-linux.yml](../.github/workflows/release-linux.yml) ([build.md](build.md#macos-and-linux)).

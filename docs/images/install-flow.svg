@@ -27,7 +27,7 @@
   </defs>
   <rect width="1100" height="810" rx="14" fill="#ffffff"/>
   <text class="t" x="30" y="38">How the install scripts work</text>
-  <text class="sub" x="30" y="60">install.sh (macOS, Linux) and install.ps1 (Windows) take the same steps. Blue steps change nothing in the folder; a stop before step 8 leaves it as it was.</text>
+  <text class="sub" x="30" y="60">install.ps1 (Windows) and install.sh (macOS, Linux) take the same steps. Blue steps change nothing in the folder; a stop before step 8 leaves it as it was.</text>
 
   <!-- left column: 1-5 -->
   <rect class="st" x="30" y="84" width="340" height="96" rx="10"/>
@@ -38,9 +38,9 @@
 
   <rect class="st" x="30" y="200" width="340" height="96" rx="10"/>
   <text class="n" x="44" y="224">2 · The package for this system</text>
-  <text class="b" x="44" y="246">macOS 11+  →  macos-universal.dmg</text>
-  <text class="b" x="44" y="264">Linux x64, arm64  →  linux-&lt;cpu&gt;.tar.gz</text>
-  <text class="b" x="44" y="282">Windows  →  win-&lt;cpu&gt;.zip (CPU of Windows)</text>
+  <text class="b" x="44" y="264">macOS 11+  →  macos-universal.dmg</text>
+  <text class="b" x="44" y="282">Linux x64, arm64  →  linux-&lt;cpu&gt;.tar.gz</text>
+  <text class="b" x="44" y="246">Windows  →  win-&lt;cpu&gt;.zip (CPU of Windows)</text>
 
   <rect class="st" x="30" y="316" width="340" height="96" rx="10"/>
   <text class="n" x="44" y="340">3 · The folder</text>
@@ -112,7 +112,7 @@
   <rect class="done" x="580" y="432" width="330" height="72" rx="10"/>
   <text class="n" x="594" y="456">9 · Run it</text>
   <text class="c" x="594" y="478">kompou --version</text>
-  <text class="s" x="740" y="478">e.g. "kompou 0.14.0"</text>
+  <text class="s" x="740" y="478">e.g. "kompou 1.4.0"</text>
 
   <g class="l" marker-end="url(#a)">
     <path d="M745 180 V198"/>
@@ -143,15 +143,15 @@
   <text class="s" x="828" y="574">→ added there, for the job's next steps</text>
   <text class="b" x="594" y="598">already on PATH (install.sh)</text>
   <text class="s" x="828" y="598">→ nothing to do</text>
-  <text class="b" x="594" y="622">--no-modify-path, -NoModifyPath</text>
+  <text class="b" x="594" y="622">-NoModifyPath, --no-modify-path</text>
   <text class="s" x="828" y="622">→ prints the folder to add</text>
-  <text class="b" x="594" y="646">otherwise, install.sh</text>
-  <text class="s" x="828" y="646">→ one line at the end of ~/.zshrc,</text>
-  <text class="s" x="828" y="662">  ~/.bashrc (macOS: ~/.bash_profile),</text>
-  <text class="s" x="828" y="678">  fish conf.d or ~/.profile; never twice</text>
-  <text class="b" x="594" y="702">otherwise, install.ps1</text>
-  <text class="s" x="828" y="702">→ the user Path (HKCU\Environment),</text>
-  <text class="s" x="828" y="718">  WM_SETTINGCHANGE, this PowerShell</text>
+  <text class="b" x="594" y="646">otherwise, install.ps1</text>
+  <text class="s" x="828" y="646">→ the user Path (HKCU\Environment),</text>
+  <text class="s" x="828" y="662">  WM_SETTINGCHANGE, this PowerShell</text>
+  <text class="b" x="594" y="686">otherwise, install.sh</text>
+  <text class="s" x="828" y="686">→ one line at the end of ~/.zshrc,</text>
+  <text class="s" x="828" y="702">  ~/.bashrc (macOS: ~/.bash_profile),</text>
+  <text class="s" x="828" y="718">  fish conf.d or ~/.profile; never twice</text>
 
   <!-- left bottom note -->
   <rect x="30" y="704" width="510" height="72" rx="10" fill="#f3f5f7" stroke="#9aa5b1" stroke-width="1.2"/>

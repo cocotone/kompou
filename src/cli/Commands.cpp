@@ -260,7 +260,9 @@ const std::vector<Command>& commands() {
   --dump-ir [file.json]     write the evaluated definition (IR) as JSON
   --validate                run ICE validation after building (errors fail the build)
   --cub <file>              ICE rules file (default: darice.cub from the Windows SDK)
-  --esbuild <exe>           esbuild executable (default: node_modules or PATH)
+  --esbuild <exe>           esbuild executable (default: the first of the environment variable
+                            KOMPOU_ESBUILD, node_modules of the project, the folder of kompou, node_modules
+                            there or above, PATH)
   --cahost <dll>            custom action host DLL (default: embedded in kompou.exe)
   --baseline <old.msi>      check that the package upgrades the previous release cleanly
   --signing <file>          sign with signing.json: the files of the package, then the external
@@ -299,7 +301,8 @@ const std::vector<Command>& commands() {
   --json-diagnostics        print diagnostics as JSON lines
 )"},
         {"validate", cmdValidate, 1, {"--verbose", "--json-diagnostics"}, {"--cub"}, {},
-         R"(  kompou validate <package.msi> [--cub darice.cub]     run ICE validation
+         R"(  kompou validate <package.msi> [--cub darice.cub] [--verbose]
+                                                       run ICE validation
 )",
          R"(  --cub <file>              ICE rules file (default: darice.cub from the Windows SDK)
   --verbose                 also print the informational messages
@@ -313,7 +316,8 @@ const std::vector<Command>& commands() {
   --json-diagnostics        print diagnostics as JSON lines
 )"},
         {"diff", cmdDiff, 2, {"--all", "--no-upgrade-check", "--json-diagnostics"}, {}, {},
-         R"(  kompou diff <old.msi> <new.msi> [--all]              compare two packages and check the upgrade
+         R"(  kompou diff <old.msi> <new.msi> [--all] [--no-upgrade-check]
+                                                       compare two packages and check the upgrade
 )",
          R"(  --all                     include _Validation and volatile summary fields
   --no-upgrade-check        only list differences
@@ -327,7 +331,7 @@ const std::vector<Command>& commands() {
   --state <state>           install (default), change, repair, remove or resume
   --set <Property=Value>    override a property before evaluating conditions (repeatable)
   --dpi <dpi>               lay the dialogs out for a display scale: 96 (100%, default), 120 (125%),
-                            144 (150%) or 192 (200%); the pictures keep the 100% size
+                            144 (150%), 192 (200%) or any other from 72 to 480; the pictures keep the 100% size
 )"},
         {"inspect", cmdInspect, 1, {}, {"--out", "--scope", "--set"}, {},
          R"(  kompou inspect <package.msi> [-o report.json] [...]  report what the package does to the system

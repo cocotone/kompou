@@ -679,7 +679,7 @@ declare module "kompou" {
   export interface CloseApplicationSpec {
     /** The program: a file name ("app.exe": any process of that name) or a formatted full path ("[#app.exe]"). */
     target: string;
-    /** Condition (default: always). E.g. "Installed OR NOT REMOVE" to skip first installations. */
+    /** Condition (default: always). E.g. "Installed": only for change, repair and removal. */
     condition?: string;
     /** End the process when it does not close within `timeout`. Default false. */
     terminate?: boolean;

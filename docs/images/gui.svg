@@ -27,57 +27,88 @@
   <text class="n" x="140" y="91">Editor</text>
   <rect x="148" y="104" width="16" height="3" rx="1.5" fill="#2f6fb3"/>
   <text class="s" x="202" y="91">Previewer</text>
-  <rect x="670" y="74" width="122" height="24" rx="4" fill="#ffffff" stroke="#d0d5da"/>
-  <text class="s" x="682" y="90">Open definition…</text>
-  <rect x="800" y="74" width="116" height="24" rx="4" fill="#ffffff" stroke="#d0d5da"/>
-  <text class="s" x="812" y="90">Open .msi…</text>
+  <text class="s" x="462" y="90">Examples</text>
+  <text class="s" x="526" y="90">Practices</text>
+  <line x1="586" y1="76" x2="586" y2="96" stroke="#d0d5da"/>
+  <rect x="596" y="74" width="108" height="24" rx="4" fill="#ffffff" stroke="#d0d5da"/>
+  <text class="s" x="650.0" y="90" text-anchor="middle">Open definition…</text>
+  <rect x="710" y="74" width="82" height="24" rx="4" fill="#ffffff" stroke="#d0d5da"/>
+  <text class="s" x="751.0" y="90" text-anchor="middle">Open .msi…</text>
+  <line x1="802" y1="76" x2="802" y2="96" stroke="#d0d5da"/>
+  <!-- the pane buttons, settings, help -->
+  <g fill="none" stroke="#5b6775" stroke-width="1.25" stroke-linecap="round">
+    <rect x="812" y="80" width="15" height="12" rx="2"/><path d="M817 80v12"/>
+    <rect x="837" y="80" width="15" height="12" rx="2"/><path d="M847 80v12"/>
+    <circle cx="881" cy="86" r="4.6"/><circle cx="881" cy="86" r="1.6"/><path d="M881 79.4v1.6M881 91v1.6M874.4 86h1.6M886 86h1.6M876.3 81.3l1.1 1.1M884.6 89.6l1.1 1.1M876.3 90.7l1.1-1.1M884.6 82.4l1.1-1.1"/>
+    <circle cx="907" cy="86" r="7"/>
+  </g>
+  <text class="s" x="907" y="90" text-anchor="middle">?</text>
+  <line x1="863" y1="76" x2="863" y2="96" stroke="#d0d5da"/>
   <rect x="44" y="122" width="170" height="340" rx="10" fill="#f3f5f7" stroke="#9aa5b1" stroke-width="1.4"/>
   <text class="n" x="58" y="148">My App</text>
   <path d="M193 139l8 8M201 139l-8 8" fill="none" stroke="#5b6775" stroke-width="1.25" stroke-linecap="round"/>
-  <text class="s" x="58" y="168">› bin</text>
-  <text class="s" x="58" y="183">⌄ ca</text>
-  <text class="s" x="58" y="198">      check.ts</text>
-  <text class="s" x="58" y="213">   installer.ts</text>
-  <text class="s" x="58" y="228"></text>
-  <text class="s" x="58" y="243">the project's folder: the</text>
-  <text class="s" x="58" y="258">definition files open,</text>
-  <text class="s" x="58" y="273">the others are only seen</text>
+  <text class="s" x="58" y="165">C:\work\My App</text>
+  <text class="s" x="58" y="190">› bin</text>
+  <text class="s" x="58" y="206">⌄ ca</text>
+  <text class="s" x="80" y="222" style="fill:#1d2733">check.ts</text>
+  <text class="s" x="69" y="238" style="fill:#1d2733">installer.ts</text>
+  <text class="s" x="69" y="254" style="fill:#9aa5b1">LICENSE.rtf</text>
+  <text class="s" x="58" y="392">Project: the files of the</text>
+  <text class="s" x="58" y="408">definition's folder. The</text>
+  <text class="s" x="58" y="424">definition files open; the</text>
+  <text class="s" x="58" y="440">others are only shown.</text>
   <rect x="226" y="122" width="450" height="340" rx="10" fill="#e7f0fa" stroke="#2f6fb3" stroke-width="1.4"/>
-  <text class="n" x="240" y="148">Code (CodeMirror 6)</text>
-  <text class="s" x="638" y="147" text-anchor="end">code completion settings</text>
-  <path transform="translate(646 135)" d="M6 4h8M6 8h8M6 12h8M2.5 4v.01M2.5 8v.01M2.5 12v.01" fill="none" stroke="#2f6fb3" stroke-width="1.25" stroke-linecap="round"/>
-  <text class="s" x="240" y="168">TypeScript, JavaScript, JSON; search and replace,</text>
-  <text class="s" x="240" y="183">folding, multiple cursors; text size, spacing, wrapping</text>
-  <text class="s" x="240" y="198"></text>
-  <text class="c" x="240" y="213">components: {</text>
-  <text class="c" x="240" y="228">  App: { directory: "INSTALLFOLDER",</text>
-  <text class="c" x="240" y="243">         feature: "Main", file: "bin/app.exe" },</text>
-  <text class="s" x="240" y="258"></text>
-  <text class="s" x="240" y="273">diagnostics underlined in the code and marked next</text>
-  <text class="s" x="240" y="288">to the line numbers; hover to read them</text>
-  <text class="s" x="240" y="303"></text>
-  <text class="s" x="240" y="318">Ctrl+S save   Ctrl+B build   Ctrl+F search</text>
-  <text class="s" x="240" y="333">Open in external editor: VS Code at the cursor line</text>
-  <path d="M434 247 q4 -4 8 0 t8 0 t8 0 t8 0 t8 0 t8 0 t8 0 t8 0 t8 0 t8 0 t8 0" fill="none" stroke="#b3261e" stroke-width="1.3"/>
-  <rect x="688" y="122" width="228" height="150" rx="10" fill="#e3f4ee" stroke="#2e8b6e" stroke-width="1.4"/>
-  <text class="n" x="702" y="148">Build</text>
-  <text class="s" x="702" y="168">Build = kompou build: .msi, .pkg, .dmg</text>
-  <text class="s" x="702" y="183">ICE validation (--validate, .msi)</text>
-  <text class="s" x="702" y="198">Build on save</text>
-  <text class="s" x="702" y="213">the folder of the package</text>
-  <text class="s" x="702" y="228">Show in Previewer, Show in</text>
-  <text class="s" x="702" y="243">Explorer</text>
-  <rect x="688" y="284" width="228" height="178" rx="10" fill="#fbe9e7" stroke="#b3261e" stroke-width="1.4"/>
-  <text class="n" x="702" y="310">Diagnostics</text>
-  <text class="s" x="702" y="330">KOMPOU1013  error</text>
-  <text class="s" x="702" y="345">directories.INSTALLFOLDER</text>
-  <text class="s" x="702" y="360">parent 'ProgramFilez64Folder'</text>
-  <text class="s" x="702" y="375">does not exist</text>
-  <text class="s" x="702" y="390">fix: use another directory id …</text>
-  <text class="s" x="702" y="405"></text>
-  <text class="s" x="702" y="420">line 9 → jumps to the line,</text>
-  <text class="s" x="702" y="435">found from the location's keys</text>
+  <text class="n" x="240" y="147">installer.ts</text>
+  <text class="s" x="396" y="147">Text</text>
+  <path transform="translate(430 135)" d="M6 4h8M6 8h8M6 12h8M2.5 4v.01M2.5 8v.01M2.5 12v.01" fill="none" stroke="#5b6775" stroke-width="1.25" stroke-linecap="round"/>
+  <text class="s" x="460" y="147">Save</text>
+  <text class="s" x="664" y="147" text-anchor="end">Open in external editor</text>
+  <rect x="238" y="160" width="426" height="112" rx="4" fill="#ffffff" stroke="#c9d1da"/>
+  <text class="c" x="262" y="179" text-anchor="end" style="fill:#9aa5b1">8</text>
+  <text class="c" x="270" y="179">  directories: {</text>
+  <text class="c" x="262" y="195" text-anchor="end" style="fill:#9aa5b1">9</text>
+  <text class="c" x="270" y="195">    INSTALLFOLDER: { parent: "ProgramFilez64Folder", … },</text>
+  <text class="c" x="262" y="211" text-anchor="end" style="fill:#9aa5b1">10</text>
+  <text class="c" x="270" y="211">  },</text>
+  <text class="c" x="262" y="227" text-anchor="end" style="fill:#9aa5b1">11</text>
+  <text class="c" x="270" y="227">  components: {</text>
+  <text class="c" x="262" y="243" text-anchor="end" style="fill:#9aa5b1">12</text>
+  <text class="c" x="270" y="243">    App: { directory: "INSTALLFOLDER", feature: "Main", … },</text>
+  <text class="c" x="262" y="259" text-anchor="end" style="fill:#9aa5b1">13</text>
+  <text class="c" x="270" y="259">  },</text>
+  <circle cx="245" cy="191" r="3" fill="#b3261e"/>
+  <path d="M296 199 q4 -4 8 0 t8 0 t8 0 t8 0 t8 0 t8 0 t8 0 t8 0 t8 0 t8 0 t8 0 t8 0 t8 0 t8 0 t8 0 t8 0 t8 0 t8 0 t8 0 t8 0 t8 0 t8 0 t8 0 t8 0 t8 0 t8 0 t8 0 t8 0 t8 0 t8 0 t8 0 t8 0 t8 0 t8 0 t8 0 t8 0 t8 0 t8 0 t8 0 t8 0 t8 0 t8 0 t8 0" fill="none" stroke="#b3261e" stroke-width="1.3"/>
+  <text class="s" x="240" y="296">Code: TypeScript, JavaScript and JSON; search (Ctrl+F), folding, several cursors.</text>
+  <text class="s" x="240" y="312">Completion while you type or with Ctrl+Space; the list button sets what it offers.</text>
+  <text class="s" x="240" y="328">Text: size, spacing, line wrapping and whitespace.</text>
+  <text class="s" x="240" y="344">Diagnostics are underlined in the code and marked next to the line numbers;</text>
+  <text class="s" x="240" y="360">hover over them to read them.</text>
+  <line x1="227" y1="436" x2="675" y2="436" stroke="#b9cbe0"/>
+  <text class="s" x="240" y="453">Ln 9, Col 5   ·   C:\work\My App\installer.ts</text>
+  <text class="s" x="664" y="453" text-anchor="end" style="fill:#b3261e">Build failed: 1 error(s)</text>
+  <rect x="688" y="122" width="228" height="166" rx="10" fill="#e3f4ee" stroke="#2e8b6e" stroke-width="1.4"/>
+  <text class="n" x="702" y="147">Build</text>
+  <rect x="702" y="158" width="56" height="22" rx="4" fill="#2f6fb3"/><text class="s" x="730" y="173" text-anchor="middle" style="fill:#ffffff">Build</text>
+  <rect x="766" y="158" width="112" height="22" rx="4" fill="#ffffff" stroke="#c9d1da"/><text class="s" x="774" y="173">.msi (Windows)</text><path d="M864 167l3.5 3.5l3.5 -3.5" fill="none" stroke="#5b6775" stroke-width="1.25"/>
+  <rect x="702" y="189" width="11" height="11" rx="2" fill="#ffffff" stroke="#9aa5b1"/><text class="s" x="719" y="199">ICE validation</text>
+  <rect x="806" y="189" width="11" height="11" rx="2" fill="#2f6fb3"/><path d="M808.5 194.5l2 2l4 -4" fill="none" stroke="#ffffff" stroke-width="1.4"/><text class="s" x="823" y="199">Build on save</text>
+  <text class="s" x="702" y="222" style="fill:#1d2733">Output</text>
+  <text class="s" x="750" y="222">Change…</text>
+  <text class="s" x="806" y="222">Reset</text>
+  <text class="s" x="702" y="238">…\kompou-out\msi\installer.msi</text>
+  <text class="s" x="702" y="262">After a build: Show in Previewer,</text>
+  <text class="s" x="702" y="277">Show in Explorer</text>
+  <rect x="688" y="300" width="228" height="162" rx="10" fill="#fbe9e7" stroke="#b3261e" stroke-width="1.4"/>
+  <text class="n" x="702" y="325">Diagnostics</text>
+  <text class="s" x="702" y="345" style="fill:#b3261e">error  KOMPOU1013</text>
+  <text class="s" x="872" y="345" style="fill:#2f6fb3">Line 9</text>
+  <text class="s" x="702" y="361" font-size="10.5" style="font-size:10.5px">definition.directories.INSTALLFOLDER</text>
+  <text class="s" x="702" y="376" font-size="10.5" style="font-size:10.5px">parent 'ProgramFilez64Folder' of directory</text>
+  <text class="s" x="702" y="391" font-size="10.5" style="font-size:10.5px">'INSTALLFOLDER' does not exist</text>
+  <text class="s" x="702" y="406" font-size="10.5" style="font-size:10.5px">fix: Use another directory id or …</text>
+  <text class="s" x="702" y="432">Line 9 jumps to the line. Log holds</text>
+  <text class="s" x="702" y="447">the full output of the build.</text>
   <text class="s" x="30" y="510">Previewer (Ctrl+2): opens any .msi and shows, without installing it, the same report as kompou inspect: overview, files &amp; folders, registry,</text>
-  <text class="s" x="30" y="526">shortcuts, services, file types &amp; COM, custom actions, sequences, dialogs and what stays after uninstall. Drop a file on the window to open it.</text>
+  <text class="s" x="30" y="526">shortcuts, services, file types &amp; COM, custom actions, sequences, dialogs and what stays after uninstall. Drop a file or a folder on the window to open it.</text>
 
 </svg>

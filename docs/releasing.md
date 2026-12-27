@@ -2,7 +2,8 @@
 
 How a release is made on GitHub Actions, and how the signing certificates and passwords are given
 to the workflows. To make the same packages on your own machine, see
-[Local signed releases](build.md#local-signed-releases): the workflows run the same scripts.
+[Local signed releases](build.md#local-signed-releases). The Windows and macOS workflows run the same scripts;
+release-linux.yml runs the build, packaging and signing steps itself, since it also builds in Alpine.
 
 - [The workflows](#the-workflows)
 - [Making a release](#making-a-release)
@@ -88,14 +89,16 @@ The release workflows:
   ([immutable releases](https://docs.github.com/en/code-security/concepts/supply-chain-security/immutable-releases)):
   the files and the tag of the releases published from then on are locked; the title and the notes can
   still be edited.
-- **The install scripts read these files.** [install.sh](../install.sh) and [install.ps1](../install.ps1)
+- **The install scripts read these files.** [install.ps1](../install.ps1) and [install.sh](../install.sh)
   ([install.md](install.md)) install the release that `releases/latest` leads to, and expect its files
-  under these names: `kompou-<version>-win-<cpu>.zip` with `SHA256SUMS-windows.txt` (install.ps1
-  falls back to `SHA256SUMS.txt`, the name in 1.3.0 and earlier),
-  `kompou-<version>-macos-universal.dmg` with `SHA256SUMS-macos.txt` (install.sh falls back to the
-  `.zip` of releases before the disk image), and
-  `kompou-<version>-linux-<cpu>.tar.gz` with `SHA256SUMS-linux.txt`. Renaming them breaks the
-  scripts, and the check for updates of kompou-gui, which looks for the package of its system by name
+  under these names:
+  - `kompou-<version>-win-<cpu>.zip` with `SHA256SUMS-windows.txt` (install.ps1 falls back to
+    `SHA256SUMS.txt`, the name in 1.3.0 and earlier);
+  - `kompou-<version>-macos-universal.dmg` with `SHA256SUMS-macos.txt` (install.sh falls back to the
+    `.zip` of releases before the disk image);
+  - `kompou-<version>-linux-<cpu>.tar.gz` with `SHA256SUMS-linux.txt`.
+
+  Renaming them breaks the scripts, and the check for updates of kompou-gui, which looks for the package of its system by name
   (`updates.packages` in `src/gui/web/app.js`). The local scripts write the same names
   ([Local signed releases](build.md#local-signed-releases)).
 
@@ -153,14 +156,16 @@ takes as long as its longest job, not the sum of them.
   built, then again with them (only what embeds them is built again), then
   `scripts/workflow-macos.sh --skip build` signs, notarizes, staples and verifies.
 - **linux** (release-linux.yml) builds the static packages in Alpine and runs them on Ubuntu.
-  **linux-gui** builds the `-gui` tar.gz, the `.deb` and the `.rpm` on Ubuntu 22.04, the oldest system
-  they are for, the same way as macos: first without the custom action hosts. **linux-deb** installs the
-  `.deb` with apt on Ubuntu 24.04 (x64, Arm64), Ubuntu 26.04, Debian 12 and Debian 13. **linux-rpm**
-  installs the `.rpm` with dnf in Docker on Fedora 44 (x64) and Fedora 45 (x64, Arm64), runs it and
-  removes it; it takes the package before it is signed. Change its Fedora releases, and those that
-  [platforms.md](platforms.md#requirements-and-packages) names, when Fedora's support of one ends or a
-  new one comes out. **linux-sign** signs the `.rpm` packages, then writes `SHA256SUMS-linux.txt` and the
-  `.asc` signatures, when the packages of the four builds are there.
+- **linux-gui** builds the `-gui` tar.gz, the `.deb` and the `.rpm` on Ubuntu 22.04, the oldest system
+  they are for, the same way as macos: first without the custom action hosts.
+- **linux-deb** installs the `.deb` with apt on Ubuntu 24.04 (x64, Arm64), Ubuntu 26.04, Debian 12 and
+  Debian 13.
+- **linux-rpm** installs the `.rpm` with dnf in Docker on Fedora 44 (x64) and Fedora 45 (x64, Arm64),
+  runs it and removes it; it takes the package before it is signed. Change its Fedora releases, and those
+  that [platforms.md](platforms.md#requirements-and-packages) names, when Fedora's support of one ends or a
+  new one comes out.
+- **linux-sign** signs the `.rpm` packages, then writes `SHA256SUMS-linux.txt` and the `.asc` signatures,
+  when the packages of the four builds are there.
 - **publish** ([.github/actions/release-publish](../.github/actions/release-publish/action.yml))
   uploads that OS's files, and publishes the draft when the other OSes' are there. Before the upload,
   `actions/attest` makes an [attestation](https://docs.github.com/en/actions/concepts/security/artifact-attestations)
@@ -414,7 +419,7 @@ Notarization needs one of two sets.
   Passwords. It is given to `notarytool` as an argument on the runner. Revoke it there when it is no
   longer used.
 
-When both sets are there, the API key is used. macos-pkg.yml needs the API key to notarize what it signs on Linux and Windows: rcodesign
+When both sets are there, the API key is used. macos-pkg.yml needs the API key to notarize what it signs on Windows and Linux: rcodesign
 takes no Apple ID.
 
 The job imports the certificate into a keychain of its own and writes the notary key and

@@ -50,7 +50,7 @@
 
   <!-- right: an example -->
   <text class="k" x="610" y="96">AN EXAMPLE: TWO audio-plugin.json</text>
-  <rect x="610" y="106" width="320" height="104" rx="10" fill="#ffffff" stroke="#2f6fb3" stroke-width="1.6"/>
+  <rect x="610" y="106" width="320" height="110" rx="10" fill="#ffffff" stroke="#2f6fb3" stroke-width="1.6"/>
   <text class="n" x="624" y="130">audio-plugin  ·  used</text>
   <text class="s" x="624" y="150">from 4: Documents\Kompou Practices\</text>
   <text class="s" x="624" y="166">audio-plugin.json, your corrected copy</text>
@@ -62,11 +62,12 @@
   <text class="s" x="624" y="286">with the file that comes first</text>
 
   <text class="k" x="610" y="340">WHERE KOMPOU'S ARE</text>
-  <text class="s" x="610" y="362">Windows zip, Linux tar.gz</text><text class="c" x="770" y="362">practices\</text>
-  <text class="s" x="610" y="382">macOS</text><text class="c" x="660" y="382">kompou-gui.app/…/Resources/practices</text>
-  <text class="s" x="610" y="402">Debian package</text><text class="c" x="714" y="402">/usr/share/kompou/practices</text>
-  <text class="s" x="610" y="422">source tree</text><text class="c" x="690" y="422">practices/</text>
-  <text class="s" x="610" y="442">another folder:</text><text class="c" x="704" y="442">KOMPOU_PRACTICES_DIRECTORY</text>
+  <text class="s" x="610" y="362">Windows zip</text><text class="c" x="694" y="362">practices\</text>
+  <text class="s" x="610" y="380">macOS</text><text class="c" x="694" y="380">kompou-gui.app/…/practices</text>
+  <text class="s" x="610" y="398">Linux tar.gz</text><text class="c" x="694" y="398">practices/</text>
+  <text class="s" x="610" y="416">.deb, .rpm</text><text class="c" x="694" y="416">/usr/share/kompou/practices</text>
+  <text class="s" x="610" y="434">source tree</text><text class="c" x="694" y="434">practices/</text>
+  <text class="s" x="610" y="452">other folder</text><text class="c" x="694" y="452">KOMPOU_PRACTICES_DIRECTORY</text>
 
   <g class="line" marker-end="url(#a)">
     <path d="M550 324 H580 V158 H608"/>

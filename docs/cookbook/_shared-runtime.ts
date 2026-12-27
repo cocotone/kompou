@@ -4,7 +4,7 @@
 //
 // Rules for a shared component:
 // - A fixed `guid`, used by every product that installs the component. A derived GUID would
-//   depend on each product's tables (KOMPOU1046 warns when sharedDllRefCount is set without one).
+//   depend on each product's upgradeCode (KOMPOU1046 warns when sharedDllRefCount is set without one).
 // - The same folder in every product (here CommonFiles64Folder\Kompou cookbook\Shared), so the
 //   key path is the same file.
 // - Never change the component's files incompatibly under the same GUID: add a new component

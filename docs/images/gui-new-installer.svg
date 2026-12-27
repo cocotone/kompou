@@ -43,11 +43,11 @@
   <rect x="42" y="136" width="246" height="76" rx="6" fill="#f7f8fa" stroke="#e1e6eb"/>
   <text class="t" x="52" y="154">Audio plug-ins for Windows</text>
   <text class="m" x="52" y="168">Windows 向けオーディオプラグイン</text>
-  <rect x="52" y="176" width="40" height="14" rx="3" fill="#e1e6eb"/><text class="m" x="57" y="187">Kompou</text>
-  <text class="m" x="98" y="187">audio-plugin · 2026-12-11</text>
+  <rect x="52" y="176" width="46" height="14" rx="3" fill="#e1e6eb"/><text class="m" x="57" y="187">Kompou</text>
+  <text class="m" x="104" y="187">audio-plugin · 2026-12-11</text>
   <rect x="150" y="194" width="90" height="14" rx="3" fill="#ffffff" stroke="#2f6fb3" stroke-width="1.6"/>
   <text class="u" x="157" y="205" style="fill:#2f6fb3">New installer…</text>
-  <text class="u" x="250" y="205">Show</text>
+  <text class="u" x="112" y="205">Show</text>
   <text class="t" x="42" y="236">Your practices</text>
   <text class="m" x="42" y="252">Put practice files (&lt;id&gt;.json) in</text>
   <text class="m" x="42" y="265">Documents\Kompou Practices, or add</text>
@@ -96,7 +96,7 @@
     <text x="670" y="248"><tspan fill="#2f6fb3">const</tspan> AAX_BUNDLE = <tspan fill="#a3502a">"build/…aaxplugin"</tspan>;</text>
     <text x="670" y="262" class="cm">// ---- VST3: CommonFiles64Folder\VST3\…</text>
     <text x="670" y="276" class="cm">// - Hosts look for VST3 plug-ins in …</text>
-    <text x="670" y="290" class="cm">// ---- AAX: CommonFiles64Folder\Avid\…</text>
+    <text x="670" y="290" class="cm">// ---- AAX: CommonFiles64Folder\…</text>
     <text x="670" y="304"><tspan fill="#2f6fb3">export default</tspan> defineProduct({ …</text>
   </g>
   <rect x="662" y="342" width="256" height="40" rx="5" fill="#1d2733"/>
@@ -104,7 +104,7 @@
   <text class="mw" x="672" y="372">at the top of installer.ts say, then build.</text>
 
   <g class="line" marker-end="url(#a)">
-    <path d="M234 201 H316 V246 H338"/>
+    <path d="M240 201 H320 V246 H338"/>
     <path d="M608 361 H630 V246 H648"/>
   </g>
 

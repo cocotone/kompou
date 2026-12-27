@@ -1,7 +1,9 @@
 # Localization
 
-Kompou builds **one package per language**. The definition stays the same; the texts that differ
-between languages live in a strings file per culture, and `kompou build --culture <name>` picks one:
+Kompou builds **one `.msi` per language**. The definition stays the same; the texts that differ
+between languages live in a strings file per culture, and `kompou build --culture <name>` picks one. A macOS
+package (`--target pkg`, `dmg`) can have all languages in one file: `macos.pkg.cultures`, with the same strings files
+([macos.md](macos.md#several-languages)).
 
 ```text
 installer.ts
@@ -16,13 +18,10 @@ kompou build installer.ts --culture de-DE                 -> installer.msi (Germ
 kompou build installer.ts --culture en-US,ja-JP,de-DE     -> installer-en-US.msi, installer-ja-JP.msi, installer-de-DE.msi
 ```
 
-[examples/localized-msi](../examples/localized-msi) is a complete example with an English, a Japanese and
-a German build.
+Two complete examples in English, Japanese and German: [examples/localized-msi](../examples/localized-msi) builds an `.msi`
+for each, [examples/localized-pkg](../examples/localized-pkg/installer.ts) one `.pkg` with all three.
 
-A macOS package (`--target pkg`, `dmg`) can have all languages in one file: `macos.pkg.cultures`, with the same strings files
-([macos.md](macos.md#several-languages), [examples/localized-pkg](../examples/localized-pkg/installer.ts)).
-
-![One definition, a strings file per culture, one package per language](images/localization.svg)
+![One definition, a strings file per culture, one .msi per language](images/localization.svg)
 
 ## The culture of a build
 
@@ -42,8 +41,9 @@ The culture gives the defaults of two product settings, so leave them out of the
 
 If the definition sets one of them to something else and `--culture` was given, the build warns
 (`KOMPOU0307`). Cultures without an ANSI code page (Hindi, for example) need an explicit
-`product.codepage` (`KOMPOU0304`); every text must then fit that code page. The texts of a macOS package are UTF-8: there is no
-code page to set or to fit.
+`product.codepage` (`KOMPOU0304`); every text must then fit that code page.
+
+The texts of a macOS package are UTF-8: there is no code page to set or to fit.
 
 ## Strings files
 
@@ -70,7 +70,7 @@ folder). When there is no file for the culture, `strings/<language>.json` (`de.j
 | `ui` | dialog texts by id (the ids of [ui.md](ui.md#texts)) |
 | `uiText` | texts Windows Installer shows in the feature tree, the disk space list and the progress dialog |
 | `font` | dialog font for this language; `ui.font` of the definition takes precedence |
-| `comment` | ignored |
+| `comment`, `$schema` | ignored |
 
 The file is UTF-8 JSON (no comments, no trailing commas).
 
@@ -168,7 +168,7 @@ bootstrapper bundle) that picks one.
 | ---- | ------- |
 | `KOMPOU0300` | `loc()` without a strings file for the culture |
 | `KOMPOU0301` | `loc("Id")`: the id is not in the strings file (with a suggestion) |
-| `KOMPOU0302` | the strings file is not valid JSON, or a section is not an object of texts |
+| `KOMPOU0302` | the strings file is not valid JSON, a section is not an object of texts, `font` is not valid, or the file cannot be written (`kompou strings`) |
 | `KOMPOU0303` | unknown culture (`--culture`, `kompou strings`) |
 | `KOMPOU0304` | the culture has no ANSI code page; set `product.codepage` |
 | `KOMPOU0305` | a `loc()` text does not fit the database code page |
