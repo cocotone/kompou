@@ -2,10 +2,10 @@
 
 `kompou-gui.exe` is the desktop app for Kompou. It has two modes:
 
-- **Editor**: open a package definition (`installer.ts`, `.js` or `.json`), edit it, build it and
-  read the diagnostics. A successful build opens in the Previewer.
+- **Editor**: open a package definition (`installer.ts`, `.js` or `.json`), edit it, build it into a `.msi`,
+  or a `.pkg` or `.dmg` for macOS, and read the diagnostics. A `.msi` you build opens in the Previewer.
 - **Previewer**: open any `.msi`, either one you just built or one from somewhere else, and see what
-  it would do to this PC, without installing it.
+  it would do to this PC, without installing it. It does not open `.pkg` and `.dmg` files.
 
 ```console
 > kompou-gui                      # start with the last mode
@@ -14,8 +14,24 @@
 ```
 
 You can also drop a file on the window. Ctrl+1 and Ctrl+2 switch modes, Ctrl+O opens a definition,
-and Ctrl+Shift+O opens a package. Before a file is open, each mode lists the files opened last (up to
-eight definitions and eight packages); click one to open it again.
+and Ctrl+Shift+O opens a package. Ctrl+W, or the × next to the project's or the package's name at the top of the left pane, closes the project or
+the package shown and goes back to the start page of its mode; the other mode keeps what it has open. The app asks first when the project
+has unsaved changes, and so it does when the window is closed. A build that runs goes on, but its result is not shown. Before a file is open, each mode lists the files opened last (up to
+eight definitions and eight packages); click one to open it again. A right click on one opens it, shows it in Explorer,
+copies its path or removes it from the list, and **Clear** empties the list. The files themselves are not touched.
+
+**Panes.** The panes beside the code and the report can be hidden and resized: Project (left) and Build with its
+diagnostics (right) in the Editor, the list of sections (left) in the Previewer. The two buttons at the right of the top
+bar, or Ctrl+3 (left) and Ctrl+4 (right), hide a pane and show it again. Drag the edge of a pane to change its width, or
+move it with the arrow keys when it has the focus; a double click gives the first width back, and an edge dragged to the
+side of the window hides the pane. While the Build pane is hidden, Ctrl+B still builds, and the status bar below the code
+shows the result; click it to show the pane. The app keeps the panes and their widths for the next start. In a window too
+narrow for these widths, the panes are shown narrower.
+
+**Settings.** The gear in the top bar (Ctrl+,) has what is for every project, and the app keeps it for the next start. **Theme**
+is the light theme, the dark theme or the system's (the default, which also follows a change while the app runs). **esbuild**
+is the program that compiles TypeScript definitions ([below](#finding-esbuild)). What is for one project, such as the package it
+is built into, is in its panes.
 
 **What opens.** The app opens package definitions (`.ts`, `.mts`, `.cts`, `.js`, `.mjs`, `.cjs` and
 `.json`) in the Editor and `.msi` packages in the Previewer. The Open dialogs show only these files.
@@ -57,7 +73,7 @@ only an SDK documents when that format is chosen; a format of another platform, 
 not offered, and the form says why) and the project folder, then writes `installer.ts`,
 `msi.d.ts` and `tsconfig.json` there, as `kompou init --practice` does, and opens the definition. It
 does not write over an `installer.ts` that is there already. A definition from a practice for macOS (`audio-plugin-macos`)
-is for `kompou build --target pkg` or `dmg` on the command line: kompou-gui builds `.msi` packages only.
+opens with `.pkg` chosen as the package to build.
 
 ![kompou-gui: Practices › New installer…, the form, and the new installer.ts in the Editor](images/gui-new-installer.svg)
 
@@ -84,9 +100,9 @@ WebKitGTK and is built from source for now ([platforms.md](platforms.md#kompou-g
 
 | Part | What it does |
 | ---- | ------------ |
-| Project | The definition files in the entry's folder and two levels below it, without `node_modules`. Click one to edit it. |
-| Code | A code editor ([CodeMirror 6](https://codemirror.net/)) with TypeScript, JavaScript and JSON highlighting, line numbers, bracket matching, folding, search and replace (Ctrl+F), multiple cursors and undo per file. **Whitespace** shows spaces as dots and tabs as arrows, and marks trailing whitespace. Tab indents, Enter keeps the indentation, Ctrl+S saves, Ctrl+B builds. The diagnostics of the last build are underlined in the code and marked next to the line numbers; hover over them to read them. Files keep their line ends (CRLF or LF) when saved. **Open in external editor** opens the file in VS Code at the cursor line (`code -g`). Without VS Code, it uses the file's default editor. |
-| Build | **Build** runs the same pipeline as `kompou build` and writes `<entry name>.msi` next to the entry. **ICE validation** adds `--validate`. With **Build on save**, every save rebuilds the package, including changes saved in another editor. After a build, **Show in Previewer** switches to the package and **Show in Explorer** selects it in a folder window. **Log**, closed by default, holds the full output of the build. |
+| Project | The name of the entry's folder, its path, and its files as a tree, without the names that start with a dot. A click opens and closes a folder; the ones with files to edit are open at first. The definition files (`.ts`, `.js` and the like, in the entry's folder and two levels below it, without `node_modules`) open in the code editor. The other files are dimmed and only to be seen. The tree follows the disk; to add, rename, move or delete files, use Explorer (Finder on macOS). |
+| Code | A code editor ([CodeMirror 6](https://codemirror.net/)) with TypeScript, JavaScript and JSON highlighting, line numbers, bracket matching, folding, search and replace (Ctrl+F), multiple cursors and undo per file. **Text** sets how the code looks, in every file: the size (also Ctrl++ and Ctrl+-, and Ctrl+0 for the first size), the space between letters, the line height, whether long lines are wrapped, and whether spaces are shown as dots and tabs as arrows, with trailing whitespace marked. Tab indents, Enter keeps the indentation, Ctrl+S saves, Ctrl+B builds. The diagnostics of the last build are underlined in the code and marked next to the line numbers; hover over them to read them. Files keep their line ends (CRLF or LF) when saved. **Open in external editor** opens the file in VS Code at the cursor line (`code -g`). Without VS Code, it uses the file's default editor. |
+| Build | **Build** runs the same pipeline as `kompou build` and writes `<entry name>.msi` ([where](#where-the-package-goes)). The list next to it chooses the package, as `--target` does: `.msi`, `.pkg` or `.dmg` ([below](#macos-packages)). **ICE validation** adds `--validate` (`.msi` only, on Windows only). With **Build on save**, every save rebuilds the package, including changes saved in another editor. The package and these two choices are kept for each definition. After a build, **Show in Previewer** switches to the package (`.msi` only) and **Show in Explorer** selects it in a folder window. **Log**, closed by default, holds the full output of the build. |
 | Diagnostics | Every error and warning, with its code, location, message and fix. **line N** jumps to the line it is about. For esbuild errors that line comes from the message. For definition errors the app searches the entry file for the keys in the location, such as `directories.BINFOLDER.parent`. |
 
 **Completion.** The Code pane offers names while you type, and with Ctrl+Space, in TypeScript, JavaScript and JSON
@@ -102,7 +118,7 @@ In the path of a file (`file`, `files`, `source`, `icons`, `binaries`, `script`,
 one level at a time; taking a folder goes into it, and `../` leaves the project. Files of the usual type come first, such
 as `.ico` for an icon. Absolute paths and paths written with `\` are not completed.
 
-The gear button above the code turns completion off, or parts of it: opening the list while you type (when off, only Ctrl+Space
+The list button above the code turns completion off, or parts of it: opening the list while you type (when off, only Ctrl+Space
 opens it), opening it after a colon, the files and folders in paths, new GUIDs, and the description next to the list.
 Everything is on at first. A change applies at once, to every definition, and is kept for the next start.
 
@@ -115,12 +131,40 @@ Unsaved edits are kept per file while you switch files. A build saves every chan
 a file changes on disk while you have unsaved edits in it, a banner offers **Reload** or **Keep my
 changes**. Files you have not edited are reloaded silently.
 
-**Finding esbuild.** The search is the same as for the CLI (see [cli.md](cli.md#build)):
+### Where the package goes
+
+A build of the Editor writes the package to a folder `kompou-out` next to the definition: `kompou-out\msi\installer.msi`,
+`kompou-out\pkg\installer.pkg` or `kompou-out\dmg\installer.dmg` for `installer.ts`. **Output** in the Build pane shows
+the path. **Change…** next to it chooses another folder, which is kept for the definition and used for all three packages;
+**Reset** goes back to the first one. A build makes the folder when it is not there, and replaces the package of the build
+before. `importDirectory()` leaves `kompou-out` out ([definition.md](definition.md#importdirectory)), but not a folder that
+you choose: do not choose one that the definition installs, or the next package has this one in it.
+
+`kompou build` without `-o` still writes the package next to the definition, as the Editor did up to v1.4.0: an
+`installer.msi` there is not the one the Editor builds now.
+
+### macOS packages
+
+With `.pkg` or `.dmg` chosen next to **Build**, the Editor builds the macOS installer package or the disk image of the
+definition, on Windows, macOS and Linux alike, as `kompou build --target pkg` or `dmg` does ([macos.md](macos.md)). The
+choice is kept for each definition; a definition without one is built into a `.msi`. The definition has to be written for
+macOS too: it needs `macos.pkg.identifier` and macOS folders, with `target()` for what differs from Windows. What it
+lacks is in the diagnostics.
+
+- A `.pkg` gets its uninstaller next to it, `Uninstall <entry name>.pkg`. In a `.dmg`, both are inside.
+- The packages are not signed. Sign them on the command line, with `--signing` ([signing.md](signing.md#macos-packages)).
+- The Previewer does not read them. **Show in Explorer** (Finder on macOS) selects the file.
+- A kompou-gui built without the macOS targets ([macos.md](macos.md#a-kompou-without-the-macos-targets)) does not show the list.
+
+### Finding esbuild
+
+The search is the same as for the CLI (see [cli.md](cli.md#build)):
 `KOMPOU_ESBUILD`, then `node_modules\@esbuild\win32-*\esbuild.exe` in the entry's folder or a
 parent, up to the project's folder, then `esbuild.exe` next to `kompou-gui.exe` (in the release zip, and copied there by
 `scripts/build-gui.bat`), then
-`node_modules` above the executable, then `PATH`. The build pane shows which `esbuild.exe` it found.
-If none is found, **choose esbuild.exe…** sets one for the app.
+`node_modules` above the executable, then `PATH`. The Settings menu shows which `esbuild.exe` it found
+for the open definition. **Change…** next to it sets another one, for every definition; **Reset** goes back to the one that the
+search finds. When a definition needs one and none is found, the Build pane says so, and **Choose…** there sets one.
 
 ## Previewer
 

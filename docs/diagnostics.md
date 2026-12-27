@@ -184,6 +184,7 @@ test (or a reason in `tests/diagnostics-untested.txt`).
 | `KOMPOU0204` | error | the definition is not a `.ts`, `.js` or `.json` file |
 | `KOMPOU0205` | error | the definition did not evaluate to an object (no `export default defineProduct(...)`) |
 | `KOMPOU0206` | warning | a renamed function such as `harvestDirectory` (now `importDirectory`) |
+| `KOMPOU0207` | warning | `importDirectory` found `kompou-out`, the folder of the packages that kompou-gui builds: its files are left out, or the import is of that folder itself |
 | `KOMPOU0211` | error | the deferred scripts or the native action settings could not be embedded in the CA host |
 | `KOMPOU0212` | error | the `--cahost` DLL is too old for deferred script actions or native actions |
 
@@ -253,7 +254,7 @@ See [signing.md](signing.md).
 | `KOMPOU1010` | error | a directory id is not an identifier |
 | `KOMPOU1011` | error | a standard folder is redefined |
 | `KOMPOU1012` | error | a directory is defined twice |
-| `KOMPOU1013` | error | the parent of a directory does not exist |
+| `KOMPOU1013` | error | the parent of a directory does not exist, or is a macOS folder in a `.msi` build |
 | `KOMPOU1014` | error | a directory is its own ancestor |
 | `KOMPOU1015` | error | a directory name is not a valid folder name |
 | `KOMPOU1016` | error | an x86 package uses a 64-bit folder |
@@ -268,7 +269,7 @@ See [signing.md](signing.md).
 | `KOMPOU1030` | error | there are components but no features |
 | `KOMPOU1031` | error | a component id is not an identifier |
 | `KOMPOU1032` | error | a component is defined twice |
-| `KOMPOU1033` | error | the directory of a component does not exist |
+| `KOMPOU1033` | error | the directory of a component does not exist, or is a macOS folder in a `.msi` build |
 | `KOMPOU1034` | error | a component is not part of any feature |
 | `KOMPOU1035` | error | a feature of a component does not exist |
 | `KOMPOU1036` | error | a component marks more than one key path |
@@ -285,11 +286,11 @@ See [signing.md](signing.md).
 | `KOMPOU1050` | error | a registry key is empty or starts or ends with `\` |
 | `KOMPOU1051` | error | a registry key without a value cannot be a key path |
 | `KOMPOU1052` | error | a `removeRegistry` name is `-`, `+` or `*` |
-| `KOMPOU1060` | error | the directory of a shortcut does not exist |
+| `KOMPOU1060` | error | the directory of a shortcut does not exist, or is a macOS folder |
 | `KOMPOU1061` | error | the target file of a shortcut does not exist |
 | `KOMPOU1062` | error | a shortcut has no target |
 | `KOMPOU1070` | error | the directory of a `removeFiles` entry does not exist |
-| `KOMPOU1071` | error | the directory of a `createFolders` entry does not exist |
+| `KOMPOU1071` | error | the directory of a `createFolders` entry does not exist, or is a macOS folder in a `.msi` build |
 | `KOMPOU1080` | error | an icon file was not found |
 | `KOMPOU1081` | warning | an icon id does not end in `.ico`, `.exe` or `.dll` |
 | `KOMPOU1082` | error | `arp.icon` is not defined under `icons` |
@@ -495,7 +496,7 @@ keep their codes there: `KOMPOU1011` (a macOS folder is redefined), `KOMPOU1013`
 | ---- | -------- | ------- |
 | `KOMPOU4101` | error | a file of 8 GiB or more, which a `.pkg` cannot carry |
 | `KOMPOU4102` | error | two files, or a file and a folder, install to the same path in one package, or to paths that are the same to a Mac: they differ only in upper and lower case or in how a letter with an accent is written |
-| `KOMPOU4103` | error | the `.pkg` could not be written (a source file cannot be read, the output folder is missing or not writable) |
+| `KOMPOU4103` | error | the `.pkg` could not be written (a source file cannot be read, the output folder cannot be made or is not writable) |
 | `KOMPOU4104` | error | `SOURCE_DATE_EPOCH` is not a number of seconds since 1970 |
 | `KOMPOU4105` | error | the `.dmg` could not be written (a file for the volume cannot be read, the output folder is missing or not writable) |
 | `KOMPOU4106` | error | a name on the disk image is empty or longer than 255 UTF-16 code units (`macos.dmg.volumeName`, `product.name`, the picture of `macos.dmg.background`) |

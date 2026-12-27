@@ -20,6 +20,7 @@
 
 #import <AppKit/AppKit.h>
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
+#import <objc/runtime.h>
 
 #include <fcntl.h>
 #include <spawn.h>
@@ -30,9 +31,23 @@
 #include <cstdio>
 #include <functional>
 #include <string>
+#include <utility>
 #include <vector>
 
 extern char** environ;
+
+/// Quit (the menu, the Dock, logging out) goes past the window: it asks here (askBeforeClosing).
+@interface KompouAppDelegate : NSObject <NSApplicationDelegate> {
+@public
+    std::function<bool()> mayClose;
+}
+@end
+
+@implementation KompouAppDelegate
+- (NSApplicationTerminateReply)applicationShouldTerminate:(NSApplication*)sender {
+    return mayClose() ? NSTerminateNow : NSTerminateCancel;
+}
+@end
 
 /// The target of the menu items that run a command of the page (installApplicationMenu): the command is the item's
 /// representedObject.
@@ -113,9 +128,10 @@ std::optional<std::string> showOpenDialog(void* owner, FileDialogKind kind, cons
                 extensions = {"json"};
                 break;
             case FileDialogKind::Folder:
-                panel.message = @"Add a folder of practices";
+                panel.message = @"Choose a folder";
                 panel.canChooseFiles = NO;
                 panel.canChooseDirectories = YES;
+                panel.canCreateDirectories = YES;
                 break;
         }
         NSMutableArray<UTType*>* types = [NSMutableArray array];
@@ -184,16 +200,62 @@ bool systemUsesDarkTheme() {
     }
 }
 
-void setWindowTheme(void* window, bool dark) {
+void setWindowTheme(void* window, bool dark, bool chosen) {
     @autoreleasepool {
         NSWindow* w = (__bridge NSWindow*)window;
         if (!w) return;
-        w.appearance = [NSAppearance appearanceNamed:dark ? NSAppearanceNameDarkAqua : NSAppearanceNameAqua];
+        // The page gets the window's appearance as prefers-color-scheme. Without one of its own the window follows macOS,
+        // and the page learns of a change.
+        w.appearance = chosen ? [NSAppearance appearanceNamed:dark ? NSAppearanceNameDarkAqua : NSAppearanceNameAqua] : nil;
         // The title bar shows the window's background, the page's base layer (--base in style.css), so that the
         // title bar and the page's title area read as one surface (the caption colour of Windows 11).
         w.titlebarAppearsTransparent = YES;
-        w.backgroundColor = dark ? [NSColor colorWithSRGBRed:0x20 / 255.0 green:0x20 / 255.0 blue:0x20 / 255.0 alpha:1]
-                                 : [NSColor colorWithSRGBRed:0xf3 / 255.0 green:0xf3 / 255.0 blue:0xf3 / 255.0 alpha:1];
+        w.backgroundColor = [NSColor colorWithName:nil
+                                   dynamicProvider:^NSColor*(NSAppearance* appearance) {
+                                       NSAppearanceName name = [appearance
+                                           bestMatchFromAppearancesWithNames:@[ NSAppearanceNameAqua, NSAppearanceNameDarkAqua ]];
+                                       double v = ([name isEqualToString:NSAppearanceNameDarkAqua] ? 0x20 : 0xf3) / 255.0;
+                                       return [NSColor colorWithSRGBRed:v green:v blue:v alpha:1];
+                                   }];
+    }
+}
+
+bool confirmDiscard(void*, const std::string& question) {
+    @autoreleasepool {
+        static bool asking = false;
+        if (asking) return false;
+        asking = true;
+        [NSApp activateIgnoringOtherApps:YES];  // Quit in the Dock's menu does not bring the app to the front
+        NSAlert* alert = [[NSAlert alloc] init];
+        alert.messageText = @"Kompou";
+        alert.informativeText = ns(question);
+        alert.alertStyle = NSAlertStyleWarning;
+        [alert addButtonWithTitle:@"Cancel"];
+        [alert addButtonWithTitle:@"Discard Changes"].hasDestructiveAction = YES;
+        bool discard = [alert runModal] == NSAlertSecondButtonReturn;
+        asking = false;
+        return discard;
+    }
+}
+
+void askBeforeClosing(void* window, std::function<bool()> unsaved) {
+    @autoreleasepool {
+        NSWindow* w = (__bridge NSWindow*)window;
+        if (!w) return;
+        auto mayClose = [window, unsaved = std::move(unsaved)] {
+            return !unsaved() || confirmDiscard(window, closeQuestion);
+        };
+        static KompouAppDelegate* application = [[KompouAppDelegate alloc] init];  // NSApp does not retain its delegate
+        application->mayClose = mayClose;
+        NSApp.delegate = application;
+        // The window's delegate is choc's, whose windowShouldClose: always closes: ask first.
+        SEL selector = @selector(windowShouldClose:);
+        Method method = class_getInstanceMethod([(NSObject*)w.delegate class], selector);
+        if (!method) return;
+        auto original = reinterpret_cast<BOOL (*)(id, SEL, id)>(method_getImplementation(method));
+        method_setImplementation(method, imp_implementationWithBlock(^BOOL(id self, id sender) {
+            return mayClose() ? original(self, selector, sender) : NO;
+        }));
     }
 }
 
@@ -235,6 +297,9 @@ void installApplicationMenu(std::function<void(const std::string&)> command) {
         addCommand(app, @"About Kompou", @"about");
         addCommand(app, @"Check for Updates…", @"updates");
         [app addItem:[NSMenuItem separatorItem]];
+        addCommand(app, @"Settings…", @"settings");
+        app.itemArray.lastObject.keyEquivalent = @",";
+        [app addItem:[NSMenuItem separatorItem]];
         [app addItemWithTitle:@"Hide Kompou" action:@selector(hide:) keyEquivalent:@"h"];
         NSMenuItem* others = [app addItemWithTitle:@"Hide Others" action:@selector(hideOtherApplications:)
                                      keyEquivalent:@"h"];
@@ -257,7 +322,9 @@ void installApplicationMenu(std::function<void(const std::string&)> command) {
         [window addItemWithTitle:@"Minimize" action:@selector(performMiniaturize:) keyEquivalent:@"m"];
         [window addItemWithTitle:@"Zoom" action:@selector(performZoom:) keyEquivalent:@""];
         [window addItem:[NSMenuItem separatorItem]];
-        [window addItemWithTitle:@"Close" action:@selector(performClose:) keyEquivalent:@"w"];
+        // Command-W is the page's: it closes the project or the package shown.
+        NSMenuItem* closeWindow = [window addItemWithTitle:@"Close Window" action:@selector(performClose:) keyEquivalent:@"W"];
+        closeWindow.keyEquivalentModifierMask = NSEventModifierFlagCommand | NSEventModifierFlagShift;
         NSApp.windowsMenu = window;
 
         NSMenu* help = submenu(@"Help");

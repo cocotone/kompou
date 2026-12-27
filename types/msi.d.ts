@@ -1160,6 +1160,7 @@ declare module "kompou" {
    * One component per file for everything below `source` (relative to installer.ts).
    * Sub-folders become directories under `options.directory`; spread both results:
    * `directories: { ...h.directories }`, `components: { ...h.components }`.
+   * A folder `kompou-out`, where kompou-gui writes packages, is left out (warning KOMPOU0207).
    */
   export function importDirectory<const D extends string, const F extends string>(
     source: string,

@@ -440,6 +440,8 @@ if(KOMPOU_NODE)
   add_test(NAME practices.check COMMAND "${KOMPOU_NODE}" "${PROJECT_SOURCE_DIR}/tools/check-practices.mjs")
   # The code completion of kompou-gui, without the app: its worker with the committed typescript.js.
   add_test(NAME gui.completion COMMAND "${KOMPOU_NODE}" "${CMAKE_CURRENT_SOURCE_DIR}/gui/completion.mjs")
+  # Its Build pane, without the app: the page's scripts with a stand-in for the host.
+  add_test(NAME gui.build COMMAND "${KOMPOU_NODE}" "${CMAKE_CURRENT_SOURCE_DIR}/gui/build.mjs")
 endif()
 
 # Definitions that must be rejected; the expected code is on the first line: `// expect: CODE`.

@@ -47,7 +47,7 @@ kompou_root_source(core/Process.cpp             LIB REPLACED common/src/core/Pro
 kompou_root_source(ir/FromJson.cpp              LIB AS_IS)
 kompou_root_source(ir/Localization.cpp          LIB AS_IS)
 kompou_root_source(frontend/Frontend.cpp        LIB REPLACED common/src/frontend/Frontend.cpp
-    f1100a5c707b6e889dc3c303416d707bf583c9396c6a634fece36bf9e4b5ccbe)   # esbuild's names, .reg files, getenv
+    dbda1b0424ac09213b71a279780d59d6fcd71d7b2a3afa3bee68bc9616c84ec7)   # esbuild's names, .reg files, getenv
 kompou_root_source(lint/Lint.cpp                LIB AS_IS)
 kompou_root_source(msi/Schema.cpp               LIB AS_IS)
 kompou_root_source(msi/Tables.cpp               LIB AS_IS)
@@ -118,7 +118,7 @@ kompou_root_source(gui/GuiApp.cpp               GUI AS_IS)
 kompou_root_source(gui/Native.cpp               GUI REPLACED
     macos:macos/common/src/gui/Native.mm        # AppKit
     linux:linux/common/src/gui/Native.cpp       # GTK 3, GIO and the desktop portal
-    e856001544c35c87178434ed78aa246526f5bad9f5c33275f5d44edf17da8885)
+    bb27b75ab0b9c6a98b706e6a4b2767d792cc6a00e7fa4eecb9208508f9c56455)
 kompou_root_source(gui/main.cpp                 GUI REPLACED
     macos:macos/common/src/gui/main.cpp         # main(), the application menu
     linux:linux/common/src/gui/main.cpp         # main(), the program's name for the desktop file

@@ -97,7 +97,8 @@ Open **Practices** in the top bar and choose **New installer…** on a practice.
 questions. A question that belongs to one format (the AAX folder) appears only while that format is
 checked, and a format of another platform, such as Audio Unit, is not offered: the form says why.
 Choose the project folder and **Create**. The app writes `installer.ts`, `msi.d.ts` and
-`tsconfig.json` there and opens `installer.ts` in the Editor. It does not write over an `installer.ts`
+`tsconfig.json` there and opens `installer.ts` in the Editor, which builds a definition from a practice for macOS
+into a `.pkg` (or a `.dmg`, if you choose it next to **Build**). It does not write over an `installer.ts`
 that is there already.
 
 ![kompou-gui: Practices › New installer…, the form, and the new installer.ts in the Editor](images/gui-new-installer.svg)
@@ -257,5 +258,3 @@ a standard folder, and every fact from a restricted source says to look it up in
   does not run them on your build yet: the `installer.ts` lists them as comments, for you to check.
 - **Two practices so far.** `audio-plugin` and `audio-plugin-macos` are the practices that come with
   Kompou.
-- **kompou-gui builds `.msi` packages only.** It makes an `installer.ts` from a practice for macOS;
-  build that with `kompou build --target pkg`.

@@ -20,8 +20,8 @@ shows and how to build it.
 
 **Targets** are the values of `--target` that the example builds with. The ones with `msi` alone install into
 Windows folders, and most show features that only Windows Installer has; with `--target pkg` or `dmg` they stop
-with an error. `localized-pkg` is for macOS alone: it stops without `--target pkg` or `dmg`, and in kompou-gui, which builds
-`.msi` files.
+with an error. `localized-pkg` is for macOS alone: it stops without `--target pkg` or `dmg` (in kompou-gui, choose
+`.pkg` or `.dmg` next to **Build**).
 
 Languages have an example per format, because the formats differ: an `.msi` has one language, so there is one for each, and
 its files and folders can differ too; a `.pkg` has all of them and installs the same in each.

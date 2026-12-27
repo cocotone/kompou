@@ -26,8 +26,9 @@ endif()
 find_program(KOMPOU_NODE node)
 if(KOMPOU_NODE)
     add_test(NAME practices.check COMMAND "${KOMPOU_NODE}" "${KOMPOU_ROOT}/tools/check-practices.mjs")
-    # The code completion of kompou-gui, without the app (the root's gui.completion).
+    # The code completion and the Build pane of kompou-gui, without the app (the root's gui.completion and gui.build).
     add_test(NAME gui.completion COMMAND "${KOMPOU_NODE}" "${KOMPOU_ROOT}/tests/gui/completion.mjs")
+    add_test(NAME gui.build COMMAND "${KOMPOU_NODE}" "${KOMPOU_ROOT}/tests/gui/build.mjs")
 endif()
 
 # `kompou init --practice` (the root's tests/CliPractice.cmake): a definition from a practice, type-checked when

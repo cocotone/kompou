@@ -366,6 +366,7 @@ struct App::Impl {
     std::unique_ptr<choc::ui::DesktopWindow> window;
     std::unique_ptr<choc::ui::WebView> webview;
     bool pageBound = false;
+    bool unsaved = false;  // the Editor has unsaved changes (kompou_setUnsaved)
 
     // Results waiting to be fetched by the page (/data/<id>).
     std::mutex resultsMutex;
@@ -498,6 +499,7 @@ struct App::Impl {
             o.addMember("version", choc::value::createString(KOMPOU_VERSION));
             o.addMember("os", choc::value::createString(kOs));
             o.addMember("arch", choc::value::createString(kArch));
+            o.addMember("macosTargets", choc::value::createBool(pipeline::kMacosTargets));
             o.addMember("initialPath", choc::value::createString(initialPath));
             std::error_code ec;
             o.addMember("cwd", choc::value::createString(fs::current_path(ec).u8string()));
@@ -508,12 +510,18 @@ struct App::Impl {
         });
 
         wv.bind("kompou_setTheme", [this](const ValueView& args) -> Value {
-            setWindowTheme(window->getWindowHandle(), args.size() > 0 && args[0].isBool() && args[0].getBool());
+            auto flag = [&](uint32_t i) { return args.size() > i && args[i].isBool() && args[i].getBool(); };
+            setWindowTheme(window->getWindowHandle(), flag(0), flag(1));
             return choc::value::createBool(true);
         });
 
         wv.bind("kompou_setTitle", [this](const ValueView& args) -> Value {
             window->setWindowTitle(argString(args, 0));
+            return choc::value::createBool(true);
+        });
+
+        wv.bind("kompou_setUnsaved", [this](const ValueView& args) -> Value {
+            unsaved = args.size() > 0 && args[0].isBool() && args[0].getBool();
             return choc::value::createBool(true);
         });
 
@@ -817,10 +825,22 @@ struct App::Impl {
             return choc::value::createBool(true);
         });
 
+        wv.bind("kompou_confirmDiscard", [this](const ValueView& args) -> Value {
+            int64_t id = argInt(args, 0);
+            choc::messageloop::postMessage([this, id, question = argString(args, 1)] {
+                bool discard = confirmDiscard(window->getWindowHandle(), question);
+                JsonWriter w;
+                w.beginObject().field("discard", discard).endObject();
+                complete(id, true, w.take());
+            });
+            return choc::value::createBool(true);
+        });
+
         wv.bind("kompou_build", [this](const ValueView& args) -> Value {
             int64_t id = argInt(args, 0);
             auto req = args.size() > 1 ? args[1] : ValueView();
             pipeline::BuildRequest r;
+            r.target = pipeline::parseTarget(member(req, "target")).value_or(pipeline::Target::Msi);
             r.entry = member(req, "entry");
             r.outputPath = member(req, "output");
             r.esbuildPath = member(req, "esbuild");
@@ -965,11 +985,12 @@ bool App::start() {
     d.window = std::make_unique<choc::ui::DesktopWindow>(choc::ui::Bounds{100, 100, 1360, 880});
     d.window->setWindowTitle("Kompou");
     setWindowIcon(d.window->getWindowHandle());
-    setWindowTheme(d.window->getWindowHandle(), systemUsesDarkTheme());  // the page updates it
+    setWindowTheme(d.window->getWindowHandle(), systemUsesDarkTheme(), false);  // the page updates it
     d.window->setResizable(true);
     d.window->setMinimumSize(960, 600);
     d.window->centreWithSize(1360, 880);
     d.window->windowClosed = [] { choc::messageloop::stop(); };
+    askBeforeClosing(d.window->getWindowHandle(), [&d] { return d.unsaved; });
 
     choc::ui::WebView::Options opts;
 #ifndef NDEBUG

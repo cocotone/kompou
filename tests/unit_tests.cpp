@@ -7,6 +7,7 @@
 #include "core/Text.h"
 #include "core/TsText.h"
 #include "core/Uuid.h"
+#include "frontend/Frontend.h"
 #include "ir/FromJson.h"
 #include "ir/Localization.h"
 #include "js/QuickJS.h"
@@ -709,6 +710,97 @@ TEST(bad_version_is_reported) {
     auto l = lowerJson(definition("1.300.0"));
     CHECK(!l.ok);
     CHECK(hasCode(l.diags, "KOMPOU1002"));
+}
+
+// A macOS folder in a .msi build: the message says so, and the fix names the targets, not the folders of Windows.
+TEST(mac_folder_in_msi_names_the_target) {
+    auto check = [](const Lowered& l, const std::string& code, const std::string& choice) {
+        CHECK(!l.ok);
+        bool found = false;
+        for (auto& i : l.diags.items)
+            if (i.code == code)
+                found = i.message.find("is a folder of macOS") != std::string::npos && i.fix.find("--target pkg") != std::string::npos &&
+                        i.fix.find(choice) != std::string::npos;
+        CHECK(found);
+    };
+    check(lowerJson(replaceAll(definition("1.0.0"), "ProgramFiles64Folder", "MacVST3Folder")), "KOMPOU1013",
+          R"(parent: target() === "msi" ? "ProgramFiles64Folder" : "MacVST3Folder")");
+    check(lowerJson(replaceAll(definition("1.0.0"), R"("directory": "INSTALLFOLDER")", R"("directory": "MacVST3Folder")")), "KOMPOU1033",
+          R"(directory: target() === "msi" ? "ProgramFiles64Folder" : "MacVST3Folder")");
+    auto withKey = [](const std::string& key) {
+        return lowerJson(replaceAll(definition("1.0.0"), R"("file": "hello.txt")", R"("file": "hello.txt", )" + key));
+    };
+    check(withKey(R"("createFolders": ["MacVST3Folder"])"), "KOMPOU1071",
+          R"(createFolders: [target() === "msi" ? "ProgramFiles64Folder" : "MacVST3Folder"])");
+    // A .pkg has no shortcuts: the fix names the folders of Windows, not the target.
+    auto shortcut = withKey(R"("shortcuts": [{ "directory": "MacApplicationsFolder", "name": "App", "target": "[#App]" }])");
+    CHECK(!shortcut.ok && hasCode(shortcut.diags, "KOMPOU1060"));
+    for (auto& i : shortcut.diags.items) {
+        if (i.code != "KOMPOU1060") continue;
+        CHECK(i.message.find("is a folder of macOS") != std::string::npos);
+        CHECK(i.fix.find("ProgramMenuFolder") != std::string::npos && i.fix.find("--target") == std::string::npos);
+    }
+    // A folder that is not known at all is reported as before.
+    auto typo = lowerJson(replaceAll(definition("1.0.0"), "ProgramFiles64Folder", "ProgramFilez64Folder"));
+    CHECK(hasCode(typo.diags, "KOMPOU1013"));
+    for (auto& i : typo.diags.items) CHECK(i.fix.find("--target") == std::string::npos);
+}
+
+TEST(missing_folder_of_a_definition_names_the_path) {
+    auto work = std::filesystem::temp_directory_path() / ("kompou-unit-" + formatGuid(uuidV4()));
+    std::filesystem::create_directories(work);
+    // The fix of KOMPOU0202 for a plain CommonJS definition, which needs no esbuild.
+    auto fixOf = [&](const std::string& statement) {
+        std::ofstream(work / "installer.js", std::ios::binary) << "const k = require(\"kompou\");\n" << statement << "\n";
+        frontend::Options opt;
+        opt.entry = (work / "installer.js").u8string();
+        std::string json, fix;
+        Diagnostics d;
+        CHECK(!frontend::evaluateDefinition(opt, json, d));
+        for (auto& i : d.items)
+            if (i.code == "KOMPOU0202") fix = i.fix;
+        return fix;
+    };
+    for (auto statement : {R"(k.importDirectory("build/App.vst3", { directory: "D", feature: "F" });)", R"(k.importRegFile("app.reg");)"})
+        CHECK(fixOf(statement).find("relative to the folder of installer.js") != std::string::npos);
+    CHECK(fixOf("throw new Error(\"mine\");").find("Fix the error above") != std::string::npos);
+    std::error_code ec;
+    std::filesystem::remove_all(work, ec);
+}
+
+TEST(import_directory_leaves_out_the_packages_of_kompou_gui) {
+    auto work = std::filesystem::temp_directory_path() / ("kompou-unit-" + formatGuid(uuidV4()));
+    for (auto file : {"app.txt", "sub/tool.txt", "kompou-out/msi/installer.msi", "sub/Kompou-Out/pkg/installer.pkg", "my-kompou-out/kept.txt"}) {
+        std::filesystem::create_directories((work / file).parent_path());
+        std::ofstream(work / file, std::ios::binary) << "x";
+    }
+    // The warnings of a definition that imports `source`, and what it imports as JSON.
+    std::string json;
+    auto warningsOf = [&](const std::string& source, const std::string& options) {
+        std::ofstream(work / "installer.js", std::ios::binary)
+            << "const k = require(\"kompou\");\nmodule.exports = k.defineProduct(k.importDirectory(\"" << source
+            << "\", { directory: \"D\", feature: \"F\"" << options << " }));\n";
+        frontend::Options opt;
+        opt.entry = (work / "installer.js").u8string();
+        Diagnostics d;
+        CHECK(frontend::evaluateDefinition(opt, json, d));
+        std::string messages;
+        for (auto& i : d.items)
+            if (i.code == "KOMPOU0207") messages += i.message + "\n";
+        return messages;
+    };
+    CHECK(warningsOf(".", "").find("2 file(s)") != std::string::npos);
+    CHECK(json.find("app.txt") != std::string::npos && json.find("tool.txt") != std::string::npos && json.find("kept.txt") != std::string::npos);
+    CHECK(json.find("installer.msi") == std::string::npos && json.find("installer.pkg") == std::string::npos);
+    CHECK(json.find("\"kompou-out\"") == std::string::npos && json.find("\"Kompou-Out\"") == std::string::npos);  // nor its folders
+    // Left out by the definition itself, or not included: nothing to say.
+    CHECK_EQ(warningsOf(".", ", exclude: [\"kompou-out\"]"), std::string());
+    CHECK_EQ(warningsOf(".", ", include: [\"*.txt\"]"), std::string());
+    // The folder itself: imported as the definition says, with a warning.
+    CHECK(warningsOf("kompou-out/msi", "").find("earlier builds") != std::string::npos);
+    CHECK(json.find("installer.msi") != std::string::npos);
+    std::error_code ec;
+    std::filesystem::remove_all(work, ec);
 }
 
 TEST(multi_file_component_needs_key_path) {

@@ -753,6 +753,9 @@ const bin = importDirectory("build/Release", {
   (`bin/app.pdb`). `*` and `?` stay within a name, `**` crosses folders, and a pattern without `/`
   matches the name at any depth. An excluded folder takes its contents along; folders left
   without files are dropped.
+- `kompou-out` is a reserved name: kompou-gui writes its packages to a folder of that name
+  ([gui.md](gui.md#where-the-package-goes)). One below `source` is left out at any depth, with warning KOMPOU0207 unless
+  `exclude` names it. A `source` in `kompou-out` is imported, with the same warning.
 - With `--target pkg` and `dmg`, a symbolic link below `source` is packaged as a link, when what it points to is in
   the package too (`KOMPOU1711`, [macos.md](macos.md#features-components-and-files)).
 - `file` is merged into every file (`readOnly`, `hidden`, `system`, `vital`, `permissions`, …),

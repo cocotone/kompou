@@ -103,15 +103,16 @@ Examples menu).
 $ open kompou-gui.app --args "$PWD/installer.ts"
 ```
 
-- Paths are shown with `/`. The shortcuts use ⌘ where Windows uses Ctrl (⌘1, ⌘2, ⌘O, ⌘⇧O, ⌘S, ⌘B); copy,
-  paste and undo are in the Edit menu. The code editor's own keys are the Mac ones too (⌘F to search, ⌘Z to undo).
+- Paths are shown with `/`. The shortcuts use ⌘ where Windows uses Ctrl (⌘1 to ⌘4, ⌘O, ⌘⇧O, ⌘W, ⌘S, ⌘B,
+  ⌘+, ⌘-, ⌘0), and ⌘⇧W closes the window; copy, paste and undo are in the Edit menu. The code editor's own keys are the
+  Mac ones too (⌘F to search, ⌘Z to undo).
 - The icons are drawn for macOS, which does not have the Windows icon font the page uses, and the text is in the
   Mac's fonts (the system font, SF Mono for code).
 - "Show in Finder" takes the place of Explorer. "Open in editor" uses Visual Studio Code (`code` on the `PATH`
   or inside Visual Studio Code.app) when it is installed, otherwise the default text editor (without the line).
 - The commands of the Help menu are in the menu bar too: **About Kompou** and **Check for Updates…** in the Kompou
-  menu, the links in the Help menu.
-- The dark theme and the accent colour follow macOS.
+  menu, with **Settings…** (⌘,), the links in the Help menu.
+- The accent colour follows macOS, and so does the theme unless the Settings menu chooses one.
 - Open a definition or a package from the window (drop it or use the file dialog) or as an argument. Opening
   files from the Finder or the Dock is not supported yet.
 - The Previewer reports for the Windows target of `inspect` (above), not for the Mac.
@@ -152,14 +153,15 @@ installed. Its `share/` has the desktop file and the icons: copy them into `~/.l
 
 - `cmake --install build/linux-rust --prefix ~/.local` also installs a desktop file and the icons, so Kompou
   appears with the desktop's applications.
-- Paths are shown with `/`. The shortcuts are the Windows ones (Ctrl+1, Ctrl+2, Ctrl+O, Ctrl+Shift+O, Ctrl+S,
-  Ctrl+B).
+- Paths are shown with `/`. The shortcuts are the Windows ones (Ctrl+1 to Ctrl+4, Ctrl+O, Ctrl+Shift+O, Ctrl+W,
+  Ctrl+S, Ctrl+B, Ctrl++, Ctrl+-, Ctrl+0).
 - The icons are drawn for Linux, as on the Mac, and the text is in the desktop's font; code is in Cascadia Mono when
   it is installed, otherwise in the distribution's monospace font (DejaVu Sans Mono and so on).
 - "Show in Folder" takes the place of "Show in Explorer": the file manager opens with the file selected (Files,
   Dolphin, Nemo and others that support it), or the folder opens. "Open in editor" uses Visual Studio Code (`code`
   on the `PATH`) when it is installed, otherwise the default text editor (without the line).
-- The dark theme and the accent colour follow the desktop's settings (the desktop portal), or else the GTK theme.
+- The accent colour and the theme follow the desktop's settings (the desktop portal), or else the GTK theme; the Theme menu
+  can choose a theme instead.
 - The Previewer reports for the Windows target of `inspect` (above), not for the Linux machine.
 
 ## How it works
@@ -192,7 +194,7 @@ without them, configure with `-DKOMPOU_BUILD_GUI=OFF` to build `kompou` alone.
 ```console
 $ npm ci
 $ cmake --preset macos-rust -S porting/macos/rust      # Linux: --preset linux-rust -S porting/linux/rust
-$ cmake --build build/macos-rust --parallel
+$ cmake --build build/macos-rust --parallel 8            # a job per CPU; without a number, make has no limit
 $ ctest --test-dir build/macos-rust --output-on-failure
 ```
 

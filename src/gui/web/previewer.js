@@ -151,8 +151,20 @@
     else for (const id of [...P.selected]) if (!featureById.has(id)) P.selected.delete(id);
     recent.add("packages", path);
     $("#previewer-layout").hidden = false;
+    panes.update();
     render();
     App.updateTitle();
+  }
+
+  /// Closes the package, or stops waiting for the one being read: back to the start page.
+  function close() {
+    if (!P.path) return false;
+    ++P.loadSeq;
+    Object.assign(P, { path: null, report: null, fromBuild: null, scope: "", overrides: {}, selected: new Set(), dialogs: {}, tables: null });
+    $("#previewer-busy").hidden = true;
+    $("#previewer-layout").hidden = true;
+    $("#previewer-welcome").hidden = false;
+    return true;
   }
 
   function reinspect() {
@@ -190,12 +202,15 @@
     const r = P.report, p = r.package;
     const scopeText = r.scope.effective === "machine" ? "per-machine" : "per-user";
     $("#package-card").innerHTML =
+      `<button class="subtle close" id="close-package" title="Close package (Ctrl+W)" aria-label="Close package"><span class="icon" aria-hidden="true">&#xE711;</span></button>` +
       `<div class="name">${esc(p.productName || basename(P.path))}</div>` +
       `<div class="meta">${esc(p.productVersion)} · ${esc(p.manufacturer)}</div>` +
       `<div class="meta mono" title="${esc(P.path)}">${esc(basename(P.path))}</div>` +
       `<div class="badges">${badge(p.platform, "accent")}${badge(scopeText, "accent")}` +
       `${r.scope.effective === "machine" ? badge("admin (UAC)", "warn") : r.scope.elevationRequired ? badge("may ask for UAC", "warn", "Summary Word Count bit 3 (elevation not required) is not set") : badge("no admin", "ok")}` +
       `${P.fromBuild ? badge("built here", "ok", P.fromBuild) : ""}</div>`;
+
+    $("#close-package").onclick = () => App.close();
 
     const c = counts();
     $("#section-nav").innerHTML = SECTIONS.map(([id, label]) => {
@@ -754,6 +769,7 @@
           })
           .catch(e => (P.dialogs[state] = { dialogs: [], message: e.message }))
           .finally(() => {
+            if (P.path !== path || !P.report) return; // closed, or another package opened, meanwhile
             renderSidebar();
             if (P.section === "dialogs" && P.dialogState === state) renderSection();
           });
@@ -773,7 +789,7 @@
             if (P.path === path) P.tables = res;
           })
           .catch(e => toast(e.message))
-          .finally(() => P.section === "tables" && renderSection());
+          .finally(() => P.path === path && P.report && P.section === "tables" && renderSection());
         return;
       }
       for (const b of $$("[data-table]", body))
@@ -816,6 +832,7 @@
       }
       load(path, opts);
     },
+    close,
     title() {
       if (!P.report) return "";
       const p = P.report.package;

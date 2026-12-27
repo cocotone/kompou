@@ -98,6 +98,24 @@ function toast(text, ms = 3500) {
   toastTimer = setTimeout(() => (t.hidden = true), ms);
 }
 
+/// A path as the OS writes it: the page writes those of macOS and Linux with "\\" (porting/common/gui/posix.js).
+function ownPath(path) {
+  return App.info.os === "Windows" ? path : path.replace(/\\/g, "/");
+}
+
+/// Copies a text. Not with navigator.clipboard, which a web view can lack or refuse.
+function copyText(text) {
+  const area = document.createElement("textarea");
+  area.value = text;
+  area.style.position = "fixed";
+  area.style.opacity = "0";
+  document.body.appendChild(area);
+  area.select();
+  const ok = document.execCommand("copy");
+  area.remove();
+  toast(ok ? "Copied the path." : "The path could not be copied.");
+}
+
 /// Opens the dialog; `closed()` is called once when the user closes it.
 let modalClosed = null;
 function showModal(title, html, closed = null) {
@@ -114,10 +132,12 @@ function closeModal() {
   closed?.();
 }
 
-// The menus of the top bar (Examples, Help): one is open at a time, under its button; a click elsewhere or Esc closes it.
+// The menus: those of the top bar (Examples, Settings, Help) and Text above the code, under their button, and the one of a right click, at the pointer. One is
+// open at a time; a click elsewhere or Esc closes it.
 const menus = {
   /// The button opens the menu with the HTML of `html()` (its items are .menu-item buttons), which `bind(menu)` connects.
-  attach(button, menu, html, bind) {
+  /// With `toRight` it starts at the button's left edge, instead of ending at its right one.
+  attach(button, menu, html, bind, toRight = false) {
     button.onclick = () => {
       const wasOpen = !menu.hidden;
       this.close();
@@ -126,12 +146,40 @@ const menus = {
       bind(menu);
       const r = button.getBoundingClientRect();
       menu.style.top = r.bottom + 4 + "px";
-      menu.style.right = Math.max(8, document.documentElement.clientWidth - r.right) + "px";
       menu.hidden = false;
-      $(".menu-item", menu)?.focus();
+      const width = document.documentElement.clientWidth;
+      if (toRight) menu.style.left = Math.max(8, Math.min(r.left, width - menu.offsetWidth - 8)) + "px";
+      else menu.style.right = Math.max(8, width - r.right) + "px";
+      $(".menu-item, [data-step], [aria-pressed=true]", menu)?.focus();
     };
+    this.arrows(menu);
+  },
+
+  /// The menu of a right click, or of the menu key, on `el`: [glyph, text, run] for each item, null for a line.
+  context(e, el, items) {
+    e.preventDefault();
+    this.close();
+    const menu = $("#context-menu");
+    menu.innerHTML = items
+      .map(item => (item ? `<button class="menu-item" role="menuitem"><span class="icon" aria-hidden="true">${item[0]}</span>${esc(item[1])}</button>` : "<hr>"))
+      .join("");
+    const runs = items.filter(Boolean).map(item => item[2]);
+    $$(".menu-item", menu).forEach((b, i) => (b.onclick = () => (this.close(), runs[i]())));
+    menu.hidden = false;
+    // The menu key gives no place in the element: the menu opens under it.
+    const r = el.getBoundingClientRect();
+    const inside = e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
+    const page = document.documentElement;
+    menu.style.left = Math.max(8, Math.min(inside ? e.clientX : r.left, page.clientWidth - menu.offsetWidth - 8)) + "px";
+    menu.style.top = Math.max(8, Math.min(inside ? e.clientY : r.bottom, page.clientHeight - menu.offsetHeight - 8)) + "px";
+    this.arrows(menu);
+    $(".menu-item", menu)?.focus();
+  },
+
+  arrows(menu) {
     menu.onkeydown = e => {
       const items = $$(".menu-item", menu);
+      if (!items.length) return;
       const i = items.indexOf(document.activeElement);
       if (e.key === "ArrowDown") (e.preventDefault(), items[(i + 1) % items.length].focus());
       if (e.key === "ArrowUp") (e.preventDefault(), items[(i - 1 + items.length) % items.length].focus());
@@ -147,7 +195,10 @@ const menus = {
 
   init() {
     document.addEventListener("click", e => {
-      if (!e.target.closest(".menu, [aria-haspopup=menu]")) this.close();
+      if (!e.target.closest(".menu, [aria-haspopup]")) this.close();
+    });
+    document.addEventListener("contextmenu", e => {
+      if (!e.defaultPrevented) this.close();
     });
   },
 };
@@ -170,18 +221,38 @@ const recent = {
     const l = this.list(kind).filter(p => p.toLowerCase() !== path.toLowerCase());
     localStorage.setItem("recent." + kind, JSON.stringify(l));
   },
+  clear(kind) {
+    localStorage.removeItem("recent." + kind);
+  },
   render(kind, el, open) {
     const l = this.list(kind);
+    const again = () => this.render(kind, el, open);
     if (!l.length) {
       el.innerHTML = "";
       return;
     }
     el.className = "recent";
     const glyph = kind === "packages" ? "&#xE7B8;" : "&#xE8A5;"; // Package, Document
-    el.innerHTML = `<h3>Recent</h3><ul>${l
+    el.innerHTML = `<div class="recent-head"><h3>Recent</h3><button class="link" data-command="clear" title="Empty this list. The files stay where they are.">Clear</button></div><ul>${l
       .map((p, i) => `<li><span class="icon" aria-hidden="true">${glyph}</span><button data-i="${i}">${esc(basename(p))}</button><span class="path" title="${esc(p)}">${esc(dirname(p))}</span></li>`)
       .join("")}</ul>`;
-    $$("button", el).forEach(b => (b.onclick = () => open(l[+b.dataset.i])));
+    $$("li button", el).forEach(b => (b.onclick = () => open(l[+b.dataset.i])));
+    $('[data-command="clear"]', el).onclick = () => (this.clear(kind), again());
+    $$("li", el).forEach((li, i) => {
+      li.oncontextmenu = e =>
+        menus.context(e, li, [
+          [glyph, "Open", () => open(l[i])],
+          ["&#xE838;", "Show in Explorer", () => this.reveal(l[i])],
+          ["&#xE8C8;", "Copy path", () => copyText(ownPath(l[i]))],
+          null,
+          ["&#xE711;", "Remove from Recent", () => (this.remove(kind, l[i]), again())],
+        ]);
+    });
+  },
+  async reveal(path) {
+    const { exists } = await host.call("probe", path);
+    if (exists) host.call("reveal", path);
+    else toast(`${basename(path)} was not found.`, 6000);
   },
 };
 
@@ -205,6 +276,184 @@ function fileKind(path) {
   if (/\.(ts|mts|cts|js|mjs|cjs|json)$/.test(name)) return "definition";
   return null;
 }
+
+// A setting that is kept for each definition, by its path: `field` of the entries of the list `name`. A definition with
+// the default, null, is not listed.
+const perDefinition = (name, field) => {
+  const key = path => path.replace(/\\/g, "/").toLowerCase();
+  return {
+    get: path => settings.get(name, []).find(e => e.path === key(path))?.[field] ?? null,
+    set(path, value) {
+      const others = settings.get(name, []).filter(e => e.path !== key(path));
+      settings.set(name, value === null ? others : [{ path: key(path), [field]: value }, ...others].slice(0, 100));
+    },
+  };
+};
+
+// What the Editor builds a definition into: "msi" (the default), "pkg" or "dmg", as `kompou build --target`.
+const targets = {
+  chosen: perDefinition("targets", "target"),
+  get(path) {
+    return (App.info.macosTargets && this.chosen.get(path)) || "msi";
+  },
+  set(path, target) {
+    this.chosen.set(path, target === "msi" ? null : target);
+  },
+};
+
+// What the Editor does for a definition: ICE validation, and a build after every save. A definition without a choice of its own
+// has the one that was for every definition up to v1.4.0, if there is one.
+const buildOption = (name, first) => {
+  const chosen = perDefinition(name + "ByDefinition", "on");
+  const common = () => settings.get(name, first);
+  return {
+    get: path => chosen.get(path) ?? common(),
+    set: (path, on) => chosen.set(path, on === common() ? null : on),
+  };
+};
+const buildOptions = { validate: buildOption("validate", false), autobuild: buildOption("autobuild", true) };
+
+// The folder a package is written to: the one the user chose for the definition, or kompou-out\msi, pkg or dmg next to the
+// definition. Not msi, pkg or dmg alone: a definition can have a folder of that name with files to install, and would then
+// install the packages of the builds before; importDirectory() leaves kompou-out out (src/frontend/runtime.js). The build makes
+// the folder when it is not there.
+const outputs = {
+  chosen: perDefinition("outputs", "folder"),
+  folder(path) {
+    return this.chosen.get(path) ?? dirname(path) + "\\kompou-out\\" + targets.get(path);
+  },
+  package(path) {
+    return this.folder(path).replace(/\\+$/, "") + "\\" + basename(path).replace(/\.[^.]+$/, "") + "." + targets.get(path);
+  },
+};
+
+// The panes beside the content: the Editor's Project (left) and Build (right), the Previewer's sections (left). Each can be
+// hidden, with the buttons of the top bar or Ctrl+3 and Ctrl+4, and its edge dragged; where they are does not change.
+// What the user set is kept for the next start. A window too narrow for it shows them narrower, without forgetting it.
+const panes = {
+  // The width at first, and its limits, in px. In a narrow window, the first of a mode gives way first.
+  all: {
+    build: { mode: "editor", side: "right", name: "Build pane", width: 380, min: 320, max: 720 },
+    project: { mode: "editor", side: "left", name: "Project pane", width: 240, min: 160, max: 480 },
+    sections: { mode: "previewer", side: "left", name: "list of sections", width: 280, min: 200, max: 480 },
+  },
+  content: 340, // what is left for the content at least: a window of the smallest size has both panes at first
+  state: {}, // id -> { width, hidden }: only what the user changed
+
+  init() {
+    this.state = settings.get("panes", {});
+    for (const id of Object.keys(this.all)) this.bind(id);
+    for (const side of ["left", "right"]) $(`#toggle-${side}`).onclick = () => this.toggle(side);
+    window.addEventListener("resize", () => this.update());
+    this.update();
+  },
+
+  set(id, change) {
+    this.state[id] = { ...this.state[id], ...change };
+    settings.set("panes", this.state);
+    this.update();
+  },
+
+  shown(id) {
+    return !this.state[id]?.hidden;
+  },
+
+  /// The widths the panes of a mode have in this window.
+  widths(mode) {
+    const ids = Object.keys(this.all).filter(id => this.all[id].mode === mode && this.shown(id));
+    const widths = {};
+    for (const id of ids) widths[id] = Math.max(this.all[id].min, Math.min(this.state[id]?.width ?? this.all[id].width, this.all[id].max));
+    let over = ids.reduce((sum, id) => sum + widths[id], this.content) - window.innerWidth;
+    for (const id of ids) {
+      const cut = Math.max(0, Math.min(over, widths[id] - this.all[id].min));
+      widths[id] -= cut;
+      over -= cut;
+    }
+    return widths;
+  },
+
+  /// The nearest width to `width` that the pane can have without making another one narrower.
+  limit(id, width) {
+    const { mode, min, max } = this.all[id];
+    const { [id]: own, ...others } = this.widths(mode);
+    const room = window.innerWidth - this.content - Object.values(others).reduce((sum, w) => sum + w, 0);
+    return Math.round(Math.max(min, Math.min(width, max, room)));
+  },
+
+  update() {
+    for (const [id, p] of Object.entries(this.all)) {
+      const width = this.widths(p.mode)[id];
+      const splitter = $(`#${id}-splitter`);
+      $(`#${id}-pane`).hidden = splitter.hidden = width === undefined;
+      if (width === undefined) continue;
+      $(`#${p.mode}-layout`).style.setProperty("--" + id, width + "px");
+      for (const [name, value] of [["valuenow", width], ["valuemin", p.min], ["valuemax", p.max]]) splitter.setAttribute("aria-" + name, value);
+    }
+    for (const [side, key] of [["left", 3], ["right", 4]]) {
+      const id = this.at(side);
+      const button = $(`#toggle-${side}`);
+      button.disabled = !id;
+      button.setAttribute("aria-pressed", !!id && this.shown(id));
+      button.title = id ? `${this.shown(id) ? "Hide" : "Show"} the ${this.all[id].name} (Ctrl+${key})` : `The ${side} pane (Ctrl+${key})`;
+    }
+  },
+
+  /// The pane on a side of what the window shows now; none on a start page.
+  at(side) {
+    return Object.keys(this.all).find(id => this.all[id].side === side && this.all[id].mode === App.mode && !$(`#${App.mode}-layout`).hidden);
+  },
+
+  toggle(side) {
+    const id = this.at(side);
+    if (!id) return;
+    // What is hidden cannot keep the focus.
+    if (this.shown(id) && $(`#${id}-pane`).contains(document.activeElement)) $(`#toggle-${side}`).focus();
+    this.set(id, { hidden: this.shown(id) });
+  },
+
+  bind(id) {
+    const { side, mode, min, width: first } = this.all[id];
+    const splitter = $(`#${id}-splitter`);
+    const wider = side === "left" ? 1 : -1; // the direction that makes the pane wider
+    splitter.onpointerdown = e => {
+      if (e.button !== 0) return;
+      e.preventDefault();
+      splitter.setPointerCapture(e.pointerId);
+      splitter.classList.add("dragging");
+      const before = this.state[id];
+      const from = this.widths(mode)[id];
+      let width = from;
+      const end = () => {
+        splitter.onpointermove = splitter.onpointerup = splitter.onpointercancel = null;
+        splitter.classList.remove("dragging");
+      };
+      splitter.onpointermove = m => {
+        width = from + (m.clientX - e.clientX) * wider;
+        this.state[id] = { ...before, width: this.limit(id, width) };
+        this.update();
+      };
+      splitter.onpointerup = () => {
+        end();
+        if (width === from) return;
+        // Pushed well past its narrowest: hidden, and as wide as before when it is shown again.
+        if (width < min / 2) this.set(id, { width: from, hidden: true });
+        else this.set(id, {});
+      };
+      splitter.onpointercancel = () => {
+        end();
+        this.state[id] = before;
+        this.update();
+      };
+    };
+    splitter.ondblclick = () => this.set(id, { width: first });
+    splitter.onkeydown = e => {
+      const step = { ArrowLeft: -16, ArrowRight: 16 }[e.key];
+      if (!step || e.ctrlKey || e.altKey || e.metaKey) return;
+      e.preventDefault();
+      this.set(id, { width: this.limit(id, this.widths(mode)[id] + step * wider) });
+    };
+  },
+};
 
 // Where the Open dialogs start. Each kind (definitions, packages, esbuild) has its own folder: the folder of the
 // last file of that kind that the user opened themselves (with the dialog, from Recent, by dropping it or on the
@@ -236,18 +485,193 @@ const folders = {
 };
 
 // The user's accent colour (Light3 … Dark3 of the system palette) replaces the default Windows blue
-// in style.css, and the title bar follows the page's light or dark theme.
+// in style.css.
 function applySystemLook(palette) {
   const names = ["light3", "light2", "light1", "", "dark1", "dark2", "dark3"];
   (palette || []).forEach((c, i) => {
     if (i < names.length && /^#[0-9a-f]{6}$/i.test(c))
       document.documentElement.style.setProperty("--sys-accent" + (names[i] ? "-" + names[i] : ""), c);
   });
-  const dark = matchMedia("(prefers-color-scheme: dark)");
-  const sync = () => host.call("setTheme", dark.matches);
-  dark.addEventListener("change", sync);
-  sync();
 }
+
+// The light or dark theme: the user's choice in the Theme menu, or the system's, also when that changes while the app runs.
+// style.css reads it from data-theme; the host gives it to the title bar.
+const theme = {
+  choices: [["system", "&#xE7F4;", "System"], ["light", "&#xE706;", "Light"], ["dark", "&#xE708;", "Dark"]],
+  system: matchMedia("(prefers-color-scheme: dark)"),
+  changed: [], // functions to call after a change
+
+  choice() {
+    const saved = settings.get("theme", "system");
+    return this.choices.some(([id]) => id === saved) ? saved : "system";
+  },
+  dark() {
+    return this.choice() === "system" ? this.system.matches : this.choice() === "dark";
+  },
+  choose(id) {
+    settings.set("theme", id);
+    this.apply();
+  },
+
+  apply() {
+    document.documentElement.dataset.theme = this.dark() ? "dark" : "light";
+    // On macOS and Linux the title bar's theme is also what the page gets as the system's. With "system" the host gives the
+    // window the system's theme back, and the query changes after this call.
+    host.call("setTheme", this.dark(), this.choice() !== "system");
+    for (const f of this.changed) f();
+  },
+
+  init() {
+    this.system.addEventListener("change", () => this.apply());
+    this.apply();
+  },
+};
+
+// The esbuild that compiles TypeScript definitions: the one the user chose, for every project, or else the one the host finds
+// for the open definition.
+const esbuild = {
+  entry: "", // the definition it was looked for
+  path: "", // "" when none was found
+  changed: [], // functions to call when it was looked for
+
+  chosen: () => settings.get("esbuild", ""),
+  async find(entry = this.entry) {
+    this.entry = entry;
+    const path = await host.call("findEsbuild", entry, this.chosen());
+    if (this.entry !== entry) return; // another definition was opened meanwhile
+    this.path = path;
+    for (const f of this.changed) f();
+  },
+  async choose() {
+    const r = await host.job("pickFile", "exe", this.path ? dirname(this.path) : "", []);
+    if (!r.path) return;
+    settings.set("esbuild", r.path);
+    await this.find();
+  },
+  reset() {
+    settings.set("esbuild", "");
+    return this.find();
+  },
+};
+
+// The Settings menu of the top bar: what is for every project. What is for one project is in its panes.
+const settingsMenu = {
+  init() {
+    const menu = $("#settings-menu");
+    menus.attach(
+      $("#settings-button"),
+      menu,
+      () =>
+        `<section><h3>Appearance</h3><div class="setting"><span class="name">Theme</span><div class="seg" role="group" aria-label="Theme">` +
+        theme.choices.map(([id, glyph, text]) => `<button data-theme-choice="${id}"><span class="icon" aria-hidden="true">${glyph}</span>${text}</button>`).join("") +
+        `</div></div></section>` +
+        `<section><h3>Build tools</h3><div class="setting"><span class="name">esbuild` +
+        `<button class="subtle info" data-command="explain" aria-expanded="false" aria-controls="esbuild-note" aria-label="What esbuild is for" title="What esbuild is for"><span class="icon" aria-hidden="true">&#xE946;</span></button></span>` +
+        `<button class="small" data-command="choose">Change…</button><button class="small" data-command="reset" title="Use the esbuild that Kompou finds by itself again">Reset</button>` +
+        `<div class="note" id="esbuild-note" hidden>Compiles TypeScript definitions. Kompou finds one by itself: the project's own first, then the one next to kompou-gui.</div>` +
+        `<div class="value"></div></div></section>`,
+      () => {
+        const explain = $('[data-command="explain"]', menu), note = $("#esbuild-note");
+        explain.onclick = () => explain.setAttribute("aria-expanded", !(note.hidden = !note.hidden));
+        for (const b of $$("[data-theme-choice]", menu)) b.onclick = () => theme.choose(b.dataset.themeChoice);
+        $('[data-command="choose"]', menu).onclick = () => esbuild.choose();
+        $('[data-command="reset"]', menu).onclick = () => esbuild.reset();
+        this.update();
+        esbuild.find();
+      },
+    );
+    theme.changed.push(() => this.update());
+    esbuild.changed.push(() => this.update());
+  },
+  /// Shows the settings in the menu, when it is open.
+  update() {
+    const menu = $("#settings-menu");
+    if (menu.hidden && !menu.innerHTML) return;
+    for (const b of $$("[data-theme-choice]", menu)) {
+      const chosen = b.dataset.themeChoice === theme.choice();
+      b.classList.toggle("active", chosen);
+      b.setAttribute("aria-pressed", chosen);
+    }
+    $(".value", menu).textContent = esbuild.path || "Not found";
+    $('[data-command="choose"]', menu).textContent = esbuild.path ? "Change…" : "Choose…";
+    $('[data-command="reset"]', menu).disabled = !esbuild.chosen();
+  },
+  /// Opens the menu, or closes it: Ctrl+, and the menu bar of macOS.
+  toggle() {
+    if ($("#modal").hidden) $("#settings-button").click();
+  },
+};
+
+// How the text of the code editor looks, for every file: the Text menu above the code, and Ctrl++, Ctrl+- and Ctrl+0 for the
+// size. Only what the user changed is kept.
+const codeText = {
+  steps: {
+    size: { name: "Size", first: 13, min: 8, max: 40, step: 1, text: v => `${v} px` },
+    spacing: { name: "Letter spacing", first: 0, min: -10, max: 30, step: 1, text: v => `${v > 0 ? "+" : ""}${v} %` }, // of the size
+    line: { name: "Line height", first: 15, min: 11, max: 25, step: 1, text: v => (v / 10).toFixed(1) }, // tenths of the size
+  },
+  options: {
+    wrap: { name: "Wrap long lines", first: false },
+    whitespace: { name: "Show whitespace", first: true, title: "Show spaces as dots and tabs as arrows; trailing whitespace is marked" },
+  },
+  changed: [], // functions to call after a change
+
+  get(name) {
+    // Whitespace had its own setting before this menu.
+    if (name === "whitespace") return settings.get("showWhitespace", this.options.whitespace.first);
+    const saved = settings.get("codeText", {})[name];
+    const step = this.steps[name];
+    if (!step) return saved ?? this.options[name].first;
+    return Number.isFinite(saved) ? Math.max(step.min, Math.min(saved, step.max)) : step.first;
+  },
+  set(name, value) {
+    if (name === "whitespace") settings.set("showWhitespace", value);
+    else settings.set("codeText", { ...settings.get("codeText", {}), [name]: value });
+    this.apply();
+  },
+  /// Makes a value one step larger (1) or smaller (-1).
+  move(name, by) {
+    const { min, max, step } = this.steps[name];
+    this.set(name, Math.max(min, Math.min(this.get(name) + by * step, max)));
+  },
+  /// Gives the values with steps back as they were at first; the options stay.
+  reset() {
+    settings.set("codeText", { wrap: this.get("wrap") });
+    this.apply();
+  },
+  apply() {
+    for (const f of this.changed) f();
+    this.update($("#text-menu"));
+  },
+
+  init() {
+    menus.attach(
+      $("#text-button"),
+      $("#text-menu"),
+      () =>
+        Object.entries(this.steps).map(([id, { name }]) =>
+          `<div class="step" role="group" aria-label="${name}"><span>${name}</span><button data-step="${id}" data-by="-1" aria-label="${name}: less">−</button>` +
+          `<output data-value="${id}"></output><button data-step="${id}" data-by="1" aria-label="${name}: more">+</button></div>`).join("") +
+        `<button class="small" data-command="reset">Reset</button><hr>` +
+        Object.entries(this.options).map(([id, { name, title }]) => `<label${title ? ` title="${title}"` : ""}><input type="checkbox" data-option="${id}"> ${name}</label>`).join(""),
+      menu => {
+        for (const b of $$("[data-step]", menu)) b.onclick = () => this.move(b.dataset.step, +b.dataset.by);
+        for (const box of $$("[data-option]", menu)) box.onchange = () => this.set(box.dataset.option, box.checked);
+        $('[data-command="reset"]', menu).onclick = () => this.reset();
+        this.update(menu);
+      },
+      true, // over the ends of the lines, not their starts
+    );
+  },
+  /// Shows the values in the menu, when it is open.
+  update(menu) {
+    for (const out of $$("[data-value]", menu)) out.textContent = this.steps[out.dataset.value].text(this.get(out.dataset.value));
+    // Not `disabled`, which takes the focus from a button that is being pressed.
+    for (const b of $$("[data-step]", menu)) b.setAttribute("aria-disabled", this.get(b.dataset.step) === this.steps[b.dataset.step][+b.dataset.by < 0 ? "min" : "max"]);
+    for (const box of $$("[data-option]", menu)) box.checked = this.get(box.dataset.option);
+    for (const b of $$('[data-command="reset"]', menu)) b.disabled = Object.entries(this.steps).every(([id, { first }]) => this.get(id) === first);
+  },
+};
 
 // ---------------------------------------------------------------- examples
 // The examples of the release (examples/ next to the program; the host finds them), in the Examples menu of the top
@@ -605,9 +1029,11 @@ const practiceForm = {
       settings.set("folder.newProject", folder);
       settings.set("practice.lang", lang);
       closeModal();
+      const mac = this.form.platform === "macos";
+      targets.set(r.path, mac ? "pkg" : "msi");
       await App.openPath(r.path);
-      toast(this.form.platform === "macos"
-        ? "Put the files your build makes where the paths at the top of installer.ts say, then build it with kompou build --target pkg (docs/macos.md): this definition is for macOS, and kompou-gui builds .msi packages only."
+      toast(mac
+        ? "Put the files your build makes where the paths at the top of installer.ts say, then build. This definition is for macOS: it builds a .pkg, or a .dmg if you choose that next to Build."
         : "Put the files your build makes where the paths at the top of installer.ts say, then build.", 8000);
     };
   },
@@ -625,6 +1051,7 @@ const help = {
     issues: () => help.browse("/issues"),
     updates: () => updates.show(),
     about: () => help.about(),
+    settings: () => settingsMenu.toggle(),
   },
 
   init() {
@@ -793,14 +1220,23 @@ const App = {
     for (const b of $$(".mode")) b.classList.toggle("active", b.dataset.mode === mode);
     for (const v of $$(".mode-view")) v.hidden = v.id !== mode;
     this.views[mode]?.shown?.();
+    panes.update();
     this.updateTitle();
   },
 
   updateTitle() {
     const view = this.views[this.mode];
     const t = view?.title?.() || "";
-    $("#topbar-title").textContent = t;
+    // The host asks before the window is closed with unsaved changes, whichever mode is shown.
+    host.call("setUnsaved", !!this.views.editor?.unsaved?.());
     host.call("setTitle", t ? `${t} — Kompou` : "Kompou");
+  },
+
+  /// Closes the project or the package shown, back to the start page of its mode. The other mode keeps what it has open.
+  async close() {
+    if (!$("#modal").hidden || !(await this.views[this.mode]?.close?.())) return;
+    menus.close();
+    this.setMode(this.mode); // the start page, with its recent files
   },
 
   /// Opens a path in the view that fits it: a package in the Previewer, a definition in the Editor, a folder by the
@@ -824,6 +1260,7 @@ const App = {
       }
       return toast(`${name} was not found.`, 6000);
     }
+    if (/\.(pkg|dmg)$/i.test(name)) return toast("Kompou builds .pkg and .dmg files but does not open them. The Previewer shows .msi packages.", 6000);
     if (!kind) {
       const project = /\.(d\.[mc]?ts|json)$/i.test(name);
       return toast(
@@ -853,9 +1290,13 @@ const App = {
     await host.ready();
     this.info = await host.call("init");
     applySystemLook(this.info.accentPalette);
+    theme.init();
+    settingsMenu.init();
+    codeText.init();
     for (const b of $$(".mode")) b.onclick = () => this.setMode(b.dataset.mode);
     $("#open-definition").onclick = () => this.pick("definition");
     $("#open-msi").onclick = () => this.pick("msi");
+    $("#close-project").onclick = () => this.close();
     document.addEventListener("click", e => {
       const a = e.target.closest("[data-action]");
       if (a?.dataset.action === "open-definition") this.pick("definition");
@@ -870,13 +1311,18 @@ const App = {
       if (e.key === "Escape") menus.close();
       if (e.ctrlKey && e.key === "1") (e.preventDefault(), this.setMode("editor"));
       if (e.ctrlKey && e.key === "2") (e.preventDefault(), this.setMode("previewer"));
+      if (e.ctrlKey && e.key === "3") (e.preventDefault(), panes.toggle("left"));
+      if (e.ctrlKey && e.key === "4") (e.preventDefault(), panes.toggle("right"));
       if (e.ctrlKey && !e.shiftKey && e.key.toLowerCase() === "o") (e.preventDefault(), this.pick("definition"));
       if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === "o") (e.preventDefault(), this.pick("msi"));
+      if (e.ctrlKey && !e.shiftKey && e.key.toLowerCase() === "w") (e.preventDefault(), this.close());
+      if (e.ctrlKey && e.key === ",") (e.preventDefault(), settingsMenu.toggle());
     });
     // Dropping a file on the window: the host turns the navigation into this event.
     host.on("fileDropped", path => this.openPath(path));
 
     for (const v of Object.values(this.views)) await v.init?.();
+    panes.init();
     menus.init();
     await examples.init();
     practices.init();

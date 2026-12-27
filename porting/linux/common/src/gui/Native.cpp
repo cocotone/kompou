@@ -33,7 +33,9 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <functional>
 #include <string>
+#include <utility>
 #include <vector>
 
 // src/res/kompou.ico, embedded by porting/linux/common/Gui.cmake.
@@ -151,6 +153,9 @@ void setPreferDark(bool dark) {
         g_object_set(settings, "gtk-application-prefer-dark-theme", dark ? TRUE : FALSE, nullptr);
 }
 
+/// The user chose the theme in the app (setWindowTheme): the desktop's changes wait until the choice is the system's again.
+bool themeChosen = false;
+
 /// Follows the portal's color-scheme while kompou-gui runs: GTK 3 does not, and the page follows GTK (its
 /// prefers-color-scheme), which then tells setWindowTheme.
 void followColorScheme() {
@@ -169,7 +174,7 @@ void followColorScheme() {
             if (std::strcmp(ns, "org.freedesktop.appearance") == 0 && std::strcmp(key, "color-scheme") == 0 &&
                 g_variant_is_of_type(value, G_VARIANT_TYPE_UINT32)) {
                 guint32 scheme = g_variant_get_uint32(value);
-                setPreferDark(scheme == 1 || (scheme == 0 && gtkSettingsDark()));
+                if (!themeChosen) setPreferDark(scheme == 1 || (scheme == 0 && gtkSettingsDark()));
             }
             if (value) g_variant_unref(value);
         },
@@ -201,7 +206,7 @@ std::optional<std::string> showOpenDialog(void* owner, FileDialogKind kind, cons
     const char* title = kind == FileDialogKind::Definition ? "Open a package definition"
                         : kind == FileDialogKind::Package  ? "Open a Windows Installer package"
                         : kind == FileDialogKind::Practice ? "Add a practice"
-                        : kind == FileDialogKind::Folder   ? "Add a folder of practices"
+                        : kind == FileDialogKind::Folder   ? "Choose a folder"
                                                            : "Choose a file";
     GtkFileChooserNative* dialog = gtk_file_chooser_native_new(
         title, owner ? GTK_WINDOW(owner) : nullptr,
@@ -329,12 +334,42 @@ bool systemUsesDarkTheme() {
     return scheme == 1 || (scheme == 0 && gtkSettingsDark());
 }
 
-void setWindowTheme(void* window, bool dark) {
+void setWindowTheme(void* window, bool dark, bool chosen) {
     // The window's title bar and decorations are GTK's (client-side on GNOME): the theme's dark variant, which
     // WebKitGTK also gives the page as prefers-color-scheme. GTK has the setting for the whole application, and
-    // kompou-gui has one window.
+    // kompou-gui has one window. With the system's theme, `dark` can still be the choice before: the page asked GTK.
     (void)window;
-    setPreferDark(dark);
+    themeChosen = chosen;
+    setPreferDark(chosen ? dark : systemUsesDarkTheme());
+}
+
+bool confirmDiscard(void* window, const std::string& question) {
+    static bool asking = false;
+    if (asking) return false;
+    asking = true;
+    GtkWidget* dialog = gtk_message_dialog_new(GTK_WINDOW(window), GTK_DIALOG_MODAL, GTK_MESSAGE_WARNING, GTK_BUTTONS_NONE,
+                                               "%s", question.c_str());
+    gtk_window_set_title(GTK_WINDOW(dialog), "Kompou");
+    gtk_dialog_add_buttons(GTK_DIALOG(dialog), "_Cancel", GTK_RESPONSE_CANCEL, "_Discard Changes", GTK_RESPONSE_ACCEPT,
+                           nullptr);
+    gtk_dialog_set_default_response(GTK_DIALOG(dialog), GTK_RESPONSE_CANCEL);
+    gint response = gtk_dialog_run(GTK_DIALOG(dialog));
+    gtk_widget_destroy(dialog);
+    asking = false;
+    return response == GTK_RESPONSE_ACCEPT;
+}
+
+void askBeforeClosing(void* window, std::function<bool()> unsaved) {
+    if (!window) return;
+    static std::function<bool()> unsavedChanges;
+    unsavedChanges = std::move(unsaved);
+    // Without a handler of delete-event, GTK destroys the window, which ends the app (choc).
+    g_signal_connect(G_OBJECT(window), "delete-event",
+                     G_CALLBACK(+[](GtkWidget* widget, GdkEvent*, gpointer) -> gboolean {
+                         // TRUE: handled, the window stays
+                         return unsavedChanges() && !confirmDiscard(widget, closeQuestion) ? TRUE : FALSE;
+                     }),
+                     nullptr);
 }
 
 std::vector<std::string> systemAccentPalette() {

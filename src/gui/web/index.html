@@ -4,6 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Kompou</title>
+<script>
+  // The theme before the page is drawn; then theme in app.js.
+  document.documentElement.dataset.theme = (choice =>
+    choice === '"dark"' || (choice !== '"light"' && matchMedia("(prefers-color-scheme: dark)").matches) ? "dark" : "light"
+  )(localStorage.getItem("setting.theme"));
+</script>
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
@@ -13,12 +19,17 @@
     <button class="mode" role="tab" data-mode="editor" title="Edit and build a package definition (Ctrl+1)">Editor</button>
     <button class="mode" role="tab" data-mode="previewer" title="See what a package does to the system (Ctrl+2)">Previewer</button>
   </nav>
-  <div class="topbar-title" id="topbar-title"></div>
   <div class="topbar-actions">
     <button class="subtle" id="examples-button" hidden aria-haspopup="menu" title="Open a copy of an example that comes with Kompou"><span class="icon" aria-hidden="true">&#xE8F1;</span>Examples</button>
     <button class="subtle" id="practices-button" title="How kinds of products are installed: Kompou's practices and yours"><span class="icon" aria-hidden="true">&#xE73E;</span>Practices</button>
+    <span class="divider" role="separator"></span>
     <button id="open-definition" title="Open installer.ts (Ctrl+O)"><span class="icon" aria-hidden="true">&#xE8E5;</span>Open definition…</button>
     <button id="open-msi" title="Open a .msi in the Previewer (Ctrl+Shift+O)"><span class="icon" aria-hidden="true">&#xE7B8;</span>Open .msi…</button>
+    <span class="divider" role="separator"></span>
+    <button class="subtle pane-toggle" id="toggle-left" aria-label="Left pane" title="The left pane (Ctrl+3)" disabled><span class="icon" aria-hidden="true">&#xE90C;</span></button>
+    <button class="subtle pane-toggle" id="toggle-right" aria-label="Right pane" title="The right pane (Ctrl+4)" disabled><span class="icon" aria-hidden="true">&#xE90D;</span></button>
+    <span class="divider" role="separator"></span>
+    <button class="subtle" id="settings-button" aria-haspopup="dialog" aria-label="Settings" title="Settings for every project: the theme and esbuild (Ctrl+,)"><span class="icon" aria-hidden="true">&#xE713;</span></button>
     <button class="subtle" id="help-button" aria-haspopup="menu" aria-label="Help" title="Help: documentation, updates and the version of Kompou"><span class="icon" aria-hidden="true">&#xE897;</span></button>
   </div>
 </header>
@@ -29,7 +40,7 @@
     <div class="welcome layer" id="editor-welcome">
       <h1>Editor</h1>
       <p>Open a package definition (<code>installer.ts</code>, <code>.js</code> or <code>.json</code>) to edit and build it.
-         A successful build opens in the Previewer automatically.</p>
+         An <code>.msi</code> you build opens in the Previewer automatically.</p>
       <p><button class="primary" data-action="open-definition">Open definition…</button></p>
       <p class="hint">You can also drop a file on this window, or start <code>kompou-gui.exe path\to\installer.ts</code>.</p>
       <div id="recent-definitions"></div>
@@ -37,11 +48,15 @@
     </div>
 
     <div class="editor-layout" id="editor-layout" hidden>
-      <aside class="sources">
-        <div class="pane-title">Project</div>
+      <aside class="sources" id="project-pane">
+        <div class="pane-head">
+          <div class="pane-title" id="project-name"></div>
+          <button class="subtle close" id="close-project" title="Close project (Ctrl+W)" aria-label="Close project"><span class="icon" aria-hidden="true">&#xE711;</span></button>
+        </div>
         <div class="project-root" id="project-root"></div>
         <ul class="source-list" id="source-list"></ul>
       </aside>
+      <div class="splitter left" id="project-splitter" role="separator" aria-orientation="vertical" aria-label="Width of the Project pane" tabindex="0"></div>
 
       <div class="editor-content layer">
       <div class="code-pane">
@@ -49,8 +64,8 @@
           <span class="file-name" id="file-name"></span>
           <span class="dirty" id="dirty-mark" hidden title="Unsaved changes">●</span>
           <span class="spacer"></span>
-          <label class="code-option" title="Show spaces as dots and tabs as arrows; trailing whitespace is marked"><input type="checkbox" id="opt-whitespace"> Whitespace</label>
-          <button class="subtle" id="completion-settings" aria-label="Code completion settings" title="Code completion: choose what it offers and when"><span class="icon" aria-hidden="true">&#xE713;</span></button>
+          <button class="subtle" id="text-button" aria-haspopup="dialog" title="How the code looks: size, spacing, line wrapping and whitespace"><span class="icon" aria-hidden="true">&#xE8D2;</span>Text</button>
+          <button class="subtle" id="completion-settings" aria-label="Code completion settings" title="Code completion: choose what it offers and when"><span class="icon" aria-hidden="true">&#xE8FD;</span></button>
           <button class="subtle" id="save-file" title="Save (Ctrl+S)"><span class="icon" aria-hidden="true">&#xE74E;</span>Save</button>
           <button class="subtle" id="open-in-editor" title="Open this file in VS Code (or your default editor) at the cursor line"><span class="icon" aria-hidden="true">&#xE8A7;</span>Open in external editor</button>
         </div>
@@ -58,22 +73,39 @@
           <span>The file changed on disk.</span> <button id="reload-file">Reload</button> <button id="keep-mine">Keep my changes</button>
         </div>
         <div class="code" id="code"></div>
-        <div class="statusbar" id="cursor-status"></div>
+        <div class="statusbar">
+          <span id="cursor-status"></span>
+          <button class="build-summary" id="build-summary" title="Show the Build pane (Ctrl+4)" hidden></button>
+        </div>
       </div>
 
-      <aside class="build-pane">
+      <div class="splitter right" id="build-splitter" role="separator" aria-orientation="vertical" aria-label="Width of the Build pane" tabindex="0"></div>
+      <aside class="build-pane" id="build-pane">
         <div class="pane-title">Build</div>
         <div class="build-controls">
           <button class="primary" id="build" title="Build the package (Ctrl+B)">Build</button>
-          <label><input type="checkbox" id="opt-validate"> ICE validation</label>
+          <select id="opt-target" aria-label="Package to build" title="The package to build. A .dmg is a disk image with the .pkg">
+            <option value="msi">.msi (Windows)</option>
+            <option value="pkg">.pkg (macOS)</option>
+            <option value="dmg">.dmg (macOS)</option>
+          </select>
+          <label title="Check the .msi with the ICE rules of the Windows SDK (on Windows only)"><input type="checkbox" id="opt-validate"> ICE validation</label>
           <label><input type="checkbox" id="opt-autobuild"> Build on save</label>
         </div>
-        <div class="build-output" id="build-output-path"></div>
-        <div class="esbuild" id="esbuild-status"></div>
+        <div class="setting">
+          <span class="name">Output</span>
+          <button class="small" id="choose-output" title="Choose the folder the package is written to">Change…</button>
+          <button class="small" id="default-output" title="Write the package to a folder next to the definition again">Reset</button>
+          <div class="value" id="build-output-path"></div>
+        </div>
+        <div class="esbuild-missing" id="esbuild-missing" hidden>
+          <span>esbuild was not found. Put esbuild.exe next to kompou-gui.exe (the release zip has it) or on PATH, set KOMPOU_ESBUILD, choose it here, or with Node.js run <code>npm install --save-dev esbuild</code> in the project.</span>
+          <button class="small" id="choose-missing-esbuild">Choose…</button>
+        </div>
         <div class="build-status" id="build-status"></div>
         <div class="build-actions" id="build-actions" hidden>
           <button id="show-in-previewer"><span class="icon" aria-hidden="true">&#xE890;</span>Show in Previewer</button>
-          <button id="reveal-msi"><span class="icon" aria-hidden="true">&#xE838;</span>Show in Explorer</button>
+          <button id="reveal-output"><span class="icon" aria-hidden="true">&#xE838;</span>Show in Explorer</button>
         </div>
         <div class="pane-title small">Diagnostics</div>
         <ul class="diagnostics" id="diagnostics"></ul>
@@ -100,12 +132,13 @@
     </div>
 
     <div class="previewer-layout" id="previewer-layout" hidden>
-      <aside class="sections">
+      <aside class="sections" id="sections-pane">
         <div class="package-card" id="package-card"></div>
         <nav id="section-nav"></nav>
         <div class="pane-title small">Features</div>
         <ul class="feature-tree" id="feature-tree"></ul>
       </aside>
+      <div class="splitter left" id="sections-splitter" role="separator" aria-orientation="vertical" aria-label="Width of the list of sections" tabindex="0"></div>
       <div class="report layer">
         <div class="context-bar" id="context-bar"></div>
         <div class="report-body" id="report-body"></div>
@@ -122,7 +155,10 @@
   </div>
 </div>
 <div class="menu" id="examples-menu" role="menu" aria-label="Examples" hidden></div>
+<div class="menu text-menu" id="text-menu" role="dialog" aria-label="Text of the code editor" hidden></div>
 <div class="menu help-menu" id="help-menu" role="menu" aria-label="Help" hidden></div>
+<div class="menu settings-menu" id="settings-menu" role="dialog" aria-label="Settings" hidden></div>
+<div class="menu help-menu" id="context-menu" role="menu" aria-label="Commands of the file" hidden></div>
 <div class="toast" id="toast" role="status" hidden></div>
 
 <script src="/app.js"></script>

@@ -27,27 +27,27 @@
   <text class="n" x="140" y="91">Editor</text>
   <rect x="148" y="104" width="16" height="3" rx="1.5" fill="#2f6fb3"/>
   <text class="s" x="202" y="91">Previewer</text>
-  <text class="s" x="290" y="91">installer.ts — My App</text>
   <rect x="670" y="74" width="122" height="24" rx="4" fill="#ffffff" stroke="#d0d5da"/>
   <text class="s" x="682" y="90">Open definition…</text>
   <rect x="800" y="74" width="116" height="24" rx="4" fill="#ffffff" stroke="#d0d5da"/>
   <text class="s" x="812" y="90">Open .msi…</text>
   <rect x="44" y="122" width="170" height="340" rx="10" fill="#f3f5f7" stroke="#9aa5b1" stroke-width="1.4"/>
-  <text class="n" x="58" y="148">Project</text>
-  <text class="s" x="58" y="168">installer.ts</text>
-  <text class="s" x="58" y="183">ca/check.ts</text>
-  <text class="s" x="58" y="198">strings/en-US.json</text>
-  <text class="s" x="58" y="213">strings/ja-JP.json</text>
+  <text class="n" x="58" y="148">My App</text>
+  <path d="M193 139l8 8M201 139l-8 8" fill="none" stroke="#5b6775" stroke-width="1.25" stroke-linecap="round"/>
+  <text class="s" x="58" y="168">› bin</text>
+  <text class="s" x="58" y="183">⌄ ca</text>
+  <text class="s" x="58" y="198">      check.ts</text>
+  <text class="s" x="58" y="213">   installer.ts</text>
   <text class="s" x="58" y="228"></text>
-  <text class="s" x="58" y="243">the definition files</text>
-  <text class="s" x="58" y="258">of the entry's folder</text>
-  <text class="s" x="58" y="273">and two levels below</text>
+  <text class="s" x="58" y="243">the project's folder: the</text>
+  <text class="s" x="58" y="258">definition files open,</text>
+  <text class="s" x="58" y="273">the others are only seen</text>
   <rect x="226" y="122" width="450" height="340" rx="10" fill="#e7f0fa" stroke="#2f6fb3" stroke-width="1.4"/>
   <text class="n" x="240" y="148">Code (CodeMirror 6)</text>
   <text class="s" x="638" y="147" text-anchor="end">code completion settings</text>
-  <g transform="translate(646 135)" fill="none" stroke="#2f6fb3" stroke-width="1.25" stroke-linejoin="round"><path d="M12.81 6.62L14.67 6.94L14.67 9.06L12.81 9.38L12.37 10.42L13.46 11.97L11.97 13.46L10.42 12.37L9.38 12.81L9.06 14.67L6.94 14.67L6.62 12.81L5.58 12.37L4.03 13.46L2.54 11.97L3.63 10.42L3.19 9.38L1.33 9.06L1.33 6.94L3.19 6.62L3.63 5.58L2.54 4.03L4.03 2.54L5.58 3.63L6.62 3.19L6.94 1.33L9.06 1.33L9.38 3.19L10.42 3.63L11.97 2.54L13.46 4.03L12.37 5.58Z"/><circle cx="8" cy="8" r="2"/></g>
+  <path transform="translate(646 135)" d="M6 4h8M6 8h8M6 12h8M2.5 4v.01M2.5 8v.01M2.5 12v.01" fill="none" stroke="#2f6fb3" stroke-width="1.25" stroke-linecap="round"/>
   <text class="s" x="240" y="168">TypeScript, JavaScript, JSON; search and replace,</text>
-  <text class="s" x="240" y="183">folding, multiple cursors, Whitespace</text>
+  <text class="s" x="240" y="183">folding, multiple cursors; text size, spacing, wrapping</text>
   <text class="s" x="240" y="198"></text>
   <text class="c" x="240" y="213">components: {</text>
   <text class="c" x="240" y="228">  App: { directory: "INSTALLFOLDER",</text>
@@ -61,10 +61,10 @@
   <path d="M434 247 q4 -4 8 0 t8 0 t8 0 t8 0 t8 0 t8 0 t8 0 t8 0 t8 0 t8 0 t8 0" fill="none" stroke="#b3261e" stroke-width="1.3"/>
   <rect x="688" y="122" width="228" height="150" rx="10" fill="#e3f4ee" stroke="#2e8b6e" stroke-width="1.4"/>
   <text class="n" x="702" y="148">Build</text>
-  <text class="s" x="702" y="168">Build = kompou build</text>
-  <text class="s" x="702" y="183">ICE validation (--validate)</text>
+  <text class="s" x="702" y="168">Build = kompou build: .msi, .pkg, .dmg</text>
+  <text class="s" x="702" y="183">ICE validation (--validate, .msi)</text>
   <text class="s" x="702" y="198">Build on save</text>
-  <text class="s" x="702" y="213">the esbuild.exe it found</text>
+  <text class="s" x="702" y="213">the folder of the package</text>
   <text class="s" x="702" y="228">Show in Previewer, Show in</text>
   <text class="s" x="702" y="243">Explorer</text>
   <rect x="688" y="284" width="228" height="178" rx="10" fill="#fbe9e7" stroke="#b3261e" stroke-width="1.4"/>

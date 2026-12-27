@@ -86,8 +86,8 @@ ICE validation: 0 error(s), 0 warning(s)
   those that were dropped ([upgrades](docs/macos-upgrades.md)); `target()` picks what differs. Kompou writes them itself, so
   they build the same bytes on Windows, macOS and Linux, and `--signing` signs and notarizes them ([macOS packages](docs/macos.md)). The releases
   have this from v1.3.0.
-- **Desktop app.** `kompou-gui.exe` has an Editor (edit, build, jump to diagnostics) and a
-  Previewer that shows what any `.msi` would do to this PC: files, registry, shortcuts, services,
+- **Desktop app.** `kompou-gui.exe` has an Editor (edit, build a `.msi`, `.pkg` or `.dmg`,
+  jump to diagnostics) and a Previewer that shows what any `.msi` would do to this PC: files, registry, shortcuts, services,
   custom actions, sequences, dialogs and what stays after uninstall, without installing it.
   `kompou inspect` writes the same report as JSON.
 - **Examples and practices to start from.** Nine complete [example projects](examples/README.md), and
