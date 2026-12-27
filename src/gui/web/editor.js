@@ -446,14 +446,14 @@
     if (settings.get("buildOnOpen", false)) build();
   }
 
-  /// Shows what the open definition is built into. ICE validation is for an .msi only: its check box is off for the
-  /// others and gets the user's choice back with .msi.
+  /// Shows what the open definition is built into. ICE validation is for an .msi and needs Windows (msi.dll): its check
+  /// box is off otherwise, and gets the user's choice back with .msi.
   function showTarget() {
     const target = targets.get(E.entry);
-    const msi = target === "msi";
+    const ice = target === "msi" && App.info.os === "Windows";
     els.target.value = target;
-    els.validate.disabled = !msi;
-    els.validate.checked = msi && settings.get("validate", false);
+    els.validate.disabled = !ice;
+    els.validate.checked = ice && settings.get("validate", false);
     els.outputPath.textContent = "Output: " + E.root + "\\" + basename(E.entry).replace(/\.[^.]+$/, "") + "." + target;
   }
 

@@ -57,7 +57,7 @@ const element = (find = () => element()) => ({
 });
 
 /// A kompou-gui page with its Editor, and what it did. `storage` is the localStorage, which outlives a page.
-function start({ storage = new Map(), macosTargets = true } = {}) {
+function start({ storage = new Map(), macosTargets = true, os = "Windows" } = {}) {
   const elements = new Map();
   const $ = (selector) => elements.get(selector) ?? elements.set(selector, element($)).get(selector);
   const page = { $, builds: [], previews: [], data: new Map(), storage };
@@ -84,7 +84,7 @@ function start({ storage = new Map(), macosTargets = true } = {}) {
   vm.runInContext("const completion = { enabled: () => false, source: () => null, prepare() {} };", context);
   vm.runInContext(web("editor.js"), context, { filename: "editor.js" });
   const { App, practiceForm } = vm.runInContext("({ App, practiceForm })", context);
-  App.info = { macosTargets, cwd: "C:\\" };
+  App.info = { macosTargets, os, cwd: "C:\\" };
   App.mode = "editor";
   App.views.previewer = { open: (path, opts) => page.previews.push([path, opts.fromBuild]) };
   App.views.editor.init();
@@ -165,6 +165,14 @@ const last = (page) => page.builds.at(-1) && { target: page.builds.at(-1).target
     await p.App.openPath("C:\\a\\" + name);
     check(`${name} is refused, with what the Previewer shows`, /does not open them/.test(p.$("#toast").textContent), true);
   }
+}
+
+for (const os of ["macOS", "Linux"]) {
+  const p = start({ os, storage: new Map([["setting.validate", "true"]]) });
+  await p.open(A);
+  await p.build();
+  check(`no ICE validation on ${os}, which has no Windows Installer`, [p.validate(), last(p)],
+        [{ checked: false, disabled: true }, { target: "msi", validate: false }]);
 }
 
 for (const [platform, target] of [["macos", "pkg"], ["windows", "msi"]]) {
