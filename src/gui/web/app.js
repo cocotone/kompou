@@ -221,6 +221,134 @@ const targets = {
   },
 };
 
+// The panes beside the content: the Editor's Project (left) and Build (right), the Previewer's sections (left). Each can be
+// hidden, with the buttons of the top bar or Ctrl+3 and Ctrl+4, and its edge dragged; where they are does not change.
+// What the user set is kept for the next start. A window too narrow for it shows them narrower, without forgetting it.
+const panes = {
+  // The width at first, and its limits, in px. In a narrow window, the first of a mode gives way first.
+  all: {
+    build: { mode: "editor", side: "right", name: "Build pane", width: 380, min: 320, max: 720 },
+    project: { mode: "editor", side: "left", name: "Project pane", width: 240, min: 160, max: 480 },
+    sections: { mode: "previewer", side: "left", name: "list of sections", width: 280, min: 200, max: 480 },
+  },
+  content: 340, // what is left for the content at least: a window of the smallest size has both panes at first
+  state: {}, // id -> { width, hidden }: only what the user changed
+
+  init() {
+    this.state = settings.get("panes", {});
+    for (const id of Object.keys(this.all)) this.bind(id);
+    for (const side of ["left", "right"]) $(`#toggle-${side}`).onclick = () => this.toggle(side);
+    window.addEventListener("resize", () => this.update());
+    this.update();
+  },
+
+  set(id, change) {
+    this.state[id] = { ...this.state[id], ...change };
+    settings.set("panes", this.state);
+    this.update();
+  },
+
+  shown(id) {
+    return !this.state[id]?.hidden;
+  },
+
+  /// The widths the panes of a mode have in this window.
+  widths(mode) {
+    const ids = Object.keys(this.all).filter(id => this.all[id].mode === mode && this.shown(id));
+    const widths = {};
+    for (const id of ids) widths[id] = Math.max(this.all[id].min, Math.min(this.state[id]?.width ?? this.all[id].width, this.all[id].max));
+    let over = ids.reduce((sum, id) => sum + widths[id], this.content) - window.innerWidth;
+    for (const id of ids) {
+      const cut = Math.max(0, Math.min(over, widths[id] - this.all[id].min));
+      widths[id] -= cut;
+      over -= cut;
+    }
+    return widths;
+  },
+
+  /// The nearest width to `width` that the pane can have without making another one narrower.
+  limit(id, width) {
+    const { mode, min, max } = this.all[id];
+    const { [id]: own, ...others } = this.widths(mode);
+    const room = window.innerWidth - this.content - Object.values(others).reduce((sum, w) => sum + w, 0);
+    return Math.round(Math.max(min, Math.min(width, max, room)));
+  },
+
+  update() {
+    for (const [id, p] of Object.entries(this.all)) {
+      const width = this.widths(p.mode)[id];
+      const splitter = $(`#${id}-splitter`);
+      $(`#${id}-pane`).hidden = splitter.hidden = width === undefined;
+      if (width === undefined) continue;
+      $(`#${p.mode}-layout`).style.setProperty("--" + id, width + "px");
+      for (const [name, value] of [["valuenow", width], ["valuemin", p.min], ["valuemax", p.max]]) splitter.setAttribute("aria-" + name, value);
+    }
+    for (const [side, key] of [["left", 3], ["right", 4]]) {
+      const id = this.at(side);
+      const button = $(`#toggle-${side}`);
+      button.disabled = !id;
+      button.setAttribute("aria-pressed", !!id && this.shown(id));
+      button.title = id ? `${this.shown(id) ? "Hide" : "Show"} the ${this.all[id].name} (Ctrl+${key})` : `The ${side} pane (Ctrl+${key})`;
+    }
+  },
+
+  /// The pane on a side of what the window shows now; none on a start page.
+  at(side) {
+    return Object.keys(this.all).find(id => this.all[id].side === side && this.all[id].mode === App.mode && !$(`#${App.mode}-layout`).hidden);
+  },
+
+  toggle(side) {
+    const id = this.at(side);
+    if (!id) return;
+    // What is hidden cannot keep the focus.
+    if (this.shown(id) && $(`#${id}-pane`).contains(document.activeElement)) $(`#toggle-${side}`).focus();
+    this.set(id, { hidden: this.shown(id) });
+  },
+
+  bind(id) {
+    const { side, mode, min, width: first } = this.all[id];
+    const splitter = $(`#${id}-splitter`);
+    const wider = side === "left" ? 1 : -1; // the direction that makes the pane wider
+    splitter.onpointerdown = e => {
+      if (e.button !== 0) return;
+      e.preventDefault();
+      splitter.setPointerCapture(e.pointerId);
+      splitter.classList.add("dragging");
+      const before = this.state[id];
+      const from = this.widths(mode)[id];
+      let width = from;
+      const end = () => {
+        splitter.onpointermove = splitter.onpointerup = splitter.onpointercancel = null;
+        splitter.classList.remove("dragging");
+      };
+      splitter.onpointermove = m => {
+        width = from + (m.clientX - e.clientX) * wider;
+        this.state[id] = { ...before, width: this.limit(id, width) };
+        this.update();
+      };
+      splitter.onpointerup = () => {
+        end();
+        if (width === from) return;
+        // Pushed well past its narrowest: hidden, and as wide as before when it is shown again.
+        if (width < min / 2) this.set(id, { width: from, hidden: true });
+        else this.set(id, {});
+      };
+      splitter.onpointercancel = () => {
+        end();
+        this.state[id] = before;
+        this.update();
+      };
+    };
+    splitter.ondblclick = () => this.set(id, { width: first });
+    splitter.onkeydown = e => {
+      const step = { ArrowLeft: -16, ArrowRight: 16 }[e.key];
+      if (!step || e.ctrlKey || e.altKey || e.metaKey) return;
+      e.preventDefault();
+      this.set(id, { width: this.limit(id, this.widths(mode)[id] + step * wider) });
+    };
+  },
+};
+
 // Where the Open dialogs start. Each kind (definitions, packages, esbuild) has its own folder: the folder of the
 // last file of that kind that the user opened themselves (with the dialog, from Recent, by dropping it or on the
 // command line; not a package that a build opened). Before there is one, the dialog starts at the work in front of
@@ -810,6 +938,7 @@ const App = {
     for (const b of $$(".mode")) b.classList.toggle("active", b.dataset.mode === mode);
     for (const v of $$(".mode-view")) v.hidden = v.id !== mode;
     this.views[mode]?.shown?.();
+    panes.update();
     this.updateTitle();
   },
 
@@ -888,6 +1017,8 @@ const App = {
       if (e.key === "Escape") menus.close();
       if (e.ctrlKey && e.key === "1") (e.preventDefault(), this.setMode("editor"));
       if (e.ctrlKey && e.key === "2") (e.preventDefault(), this.setMode("previewer"));
+      if (e.ctrlKey && e.key === "3") (e.preventDefault(), panes.toggle("left"));
+      if (e.ctrlKey && e.key === "4") (e.preventDefault(), panes.toggle("right"));
       if (e.ctrlKey && !e.shiftKey && e.key.toLowerCase() === "o") (e.preventDefault(), this.pick("definition"));
       if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === "o") (e.preventDefault(), this.pick("msi"));
     });
@@ -895,6 +1026,7 @@ const App = {
     host.on("fileDropped", path => this.openPath(path));
 
     for (const v of Object.values(this.views)) await v.init?.();
+    panes.init();
     menus.init();
     await examples.init();
     practices.init();

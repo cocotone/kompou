@@ -435,6 +435,7 @@
     recent.add("definitions", path);
     els.welcome.hidden = true;
     els.layout.hidden = false;
+    panes.update();
     els.projectRoot.textContent = E.root;
     showTarget();
     renderBuild(null);
@@ -550,6 +551,7 @@
     const entry = E.entry;
     const target = targets.get(entry);
     els.buildStatus.innerHTML = `<span class="running"><span class="spinner small" role="progressbar" aria-label="Building"></span>Building…</span>`;
+    summary(`<span class="spinner small" aria-hidden="true"></span>Building…`);
     let result;
     try {
       result = await host.job("build", {
@@ -578,6 +580,12 @@
     }
   }
 
+  /// The state of the build in the status bar, which shows it while the Build pane is hidden.
+  function summary(html) {
+    els.summary.innerHTML = html;
+    els.summary.hidden = !html;
+  }
+
   function renderBuild(r) {
     els.diagnostics.innerHTML = "";
     els.log.textContent = "";
@@ -585,6 +593,7 @@
     E.marks = [];
     if (!r) {
       els.buildStatus.innerHTML = `<span class="note">Not built yet. Ctrl+B builds.</span>`;
+      summary("");
       renderMarks();
       return;
     }
@@ -595,6 +604,10 @@
       ? `<span class="ok"><span class="icon" aria-hidden="true">&#xE930;</span>Built${time}</span><span class="note">${r.components} components, ${r.files} files` +
         (warnings ? `, ${warnings} warning(s)` : "") + `</span>`
       : `<span class="fail"><span class="icon" aria-hidden="true">&#xEA39;</span>${r.built ? "Built with errors" : "Build failed"}</span><span class="note">${errors} error(s), ${warnings} warning(s)</span>`;
+    const counts = [errors && `${errors} error(s)`, warnings && `${warnings} warning(s)`].filter(Boolean).join(", ");
+    summary(
+      `<span class="icon ${r.ok ? "ok" : "fail"}" aria-hidden="true">${r.ok ? "&#xE930;" : "&#xEA39;"}</span>` +
+      (r.ok ? `Built .${esc(r.target)}` : r.built ? "Built with errors" : "Build failed") + (counts ? `: ${counts}` : ""));
     els.buildActions.hidden = !r.built;
     els.showInPreviewer.hidden = r.target !== "msi";
     els.log.textContent = (r.log || []).join("\n");
@@ -652,6 +665,7 @@
         esbuild: $("#esbuild-status"),
         buildStatus: $("#build-status"),
         buildActions: $("#build-actions"),
+        summary: $("#build-summary"),
         showInPreviewer: $("#show-in-previewer"),
         diagnostics: $("#diagnostics"),
         log: $("#build-log"),
@@ -682,6 +696,7 @@
       $("#reload-file").onclick = () => reload(E.current);
       $("#keep-mine").onclick = () => (els.banner.hidden = true);
       els.build.onclick = build;
+      els.summary.onclick = () => panes.toggle("right");
       els.showInPreviewer.onclick = () => {
         App.setMode("previewer");
       };

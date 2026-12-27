@@ -1,6 +1,6 @@
-// The Build pane of kompou-gui (docs/gui.md), without the app: src/gui/web/app.js and editor.js as the page loads them, with
+// The Build pane of kompou-gui and the panes that can be hidden and resized (docs/gui.md), without the app: src/gui/web/app.js and editor.js as the page loads them, with
 // stand-ins for the document, CodeMirror and the host (window.kompou_*). It checks what a build asks the host for, what
-// the pane shows, and which package the Previewer opens. Needs Node.js only.
+// the pane shows, which package the Previewer opens, and how wide the panes are. Needs Node.js only.
 //
 //   node tests/gui/build.mjs
 import { readFileSync } from "node:fs";
@@ -52,17 +52,19 @@ const CM = partly({
 /// An element of the page; `find` answers its querySelector.
 const element = (find = () => element()) => ({
   hidden: false, disabled: false, checked: false, value: "", textContent: "", innerHTML: "", className: "", dataset: {},
-  style: { setProperty() {} }, classList: { toggle() {} }, querySelector: find, querySelectorAll: () => [],
-  addEventListener() {}, appendChild() {}, scrollIntoView() {}, closest: () => null,
+  style: { setProperty(name, value) { this[name] = value; } }, classList: { toggle() {}, add() {}, remove() {} },
+  querySelector: find, querySelectorAll: () => [], setAttribute(name, value) { this[name] = String(value); },
+  addEventListener() {}, appendChild() {}, scrollIntoView() {}, setPointerCapture() {}, focus() {}, closest: () => null, contains: () => false,
 });
 
 /// A kompou-gui page with its Editor, and what it did. `storage` is the localStorage, which outlives a page.
-function start({ storage = new Map(), macosTargets = true, os = "Windows" } = {}) {
+function start({ storage = new Map(), macosTargets = true, os = "Windows", innerWidth = 1360 } = {}) {
   const elements = new Map();
   const $ = (selector) => elements.get(selector) ?? elements.set(selector, element($)).get(selector);
   const page = { $, builds: [], previews: [], data: new Map(), storage };
+  $("#editor-layout").hidden = $("#previewer-layout").hidden = true; // as in index.html
   const context = vm.createContext({
-    console, CM,
+    console, CM, innerWidth,
     document: { querySelector: $, querySelectorAll: () => [], getElementById: (id) => $("#" + id), createElement: element,
                 addEventListener() {}, documentElement: element() },
     localStorage: { getItem: (k) => storage.get(k) ?? null, setItem: (k, v) => storage.set(k, v) },
@@ -83,13 +85,24 @@ function start({ storage = new Map(), macosTargets = true, os = "Windows" } = {}
   vm.runInContext(web("app.js"), context, { filename: "app.js" });
   vm.runInContext("const completion = { enabled: () => false, source: () => null, prepare() {} };", context);
   vm.runInContext(web("editor.js"), context, { filename: "editor.js" });
-  const { App, practiceForm } = vm.runInContext("({ App, practiceForm })", context);
+  const { App, practiceForm, panes } = vm.runInContext("({ App, practiceForm, panes })", context);
   App.info = { macosTargets, os, cwd: "C:\\" };
   App.mode = "editor";
   App.views.previewer = { open: (path, opts) => page.previews.push([path, opts.fromBuild]) };
   App.views.editor.init();
+  panes.init();
   Object.assign(page, {
     App, practiceForm,
+    resize: (width) => ((context.innerWidth = width), panes.update()),
+    /// The width of a pane of the Editor, null when it is hidden.
+    width: (id) => ($(`#${id}-pane`).hidden ? null : parseInt($("#editor-layout").style["--" + id])),
+    drag: (id, by) => {
+      const splitter = $(`#${id}-splitter`);
+      splitter.onpointerdown({ button: 0, clientX: 500, pointerId: 1, preventDefault() {} });
+      splitter.onpointermove({ clientX: 500 + by });
+      splitter.onpointerup();
+    },
+    key: (id, key) => $(`#${id}-splitter`).onkeydown({ key, preventDefault() {} }),
     open: async (path) => (App.views.editor.open(path), settle()),
     choose: (target) => (($("#opt-target").value = target), $("#opt-target").onchange()),
     build: async () => ($("#build").onclick(), settle()),
@@ -173,6 +186,66 @@ for (const os of ["macOS", "Linux"]) {
   await p.build();
   check(`no ICE validation on ${os}, which has no Windows Installer`, [p.validate(), last(p)],
         [{ checked: false, disabled: true }, { target: "msi", validate: false }]);
+}
+
+{
+  const storage = new Map();
+  const p = start({ storage });
+  const widths = () => [p.width("project"), p.width("build")];
+  const toggles = () => ["left", "right"].map((side) => [p.$(`#toggle-${side}`).disabled, p.$(`#toggle-${side}`)["aria-pressed"]]);
+  check("no pane to hide before a definition is open", toggles(), [[true, "false"], [true, "false"]]);
+  await p.open(A);
+  check("the panes at first", [widths(), toggles()], [[240, 380], [[false, "true"], [false, "true"]]]);
+  p.drag("project", 60);
+  p.drag("build", -100);
+  check("a pane becomes wider as its edge is dragged to the content", widths(), [300, 480]);
+  p.drag("project", 900);
+  p.drag("build", 150);
+  check("a pane has a widest and a narrowest width", widths(), [480, 330]);
+  p.drag("build", 80);
+  check("a pane dragged below its narrowest width stays there", widths(), [480, 320]);
+  p.key("project", "ArrowLeft");
+  p.key("build", "ArrowLeft");
+  check("the arrow keys move the edge", widths(), [464, 336]);
+  p.drag("build", 250);
+  check("a pane dragged to the edge of the window is hidden", [widths(), toggles()[1]], [[464, null], [false, "false"]]);
+  p.$("#toggle-right").onclick();
+  check("it comes back as wide as it was", widths(), [464, 336]);
+  p.$("#project-splitter").ondblclick();
+  check("a double click gives the width at first", widths(), [240, 336]);
+
+  p.$("#toggle-left").onclick();
+  p.drag("build", -100);
+  const again = start({ storage });
+  await again.open(B);
+  check("the panes are kept for the next start", [again.width("project"), again.width("build")], [null, 436]);
+  again.$("#toggle-left").onclick();
+  again.resize(960);
+  check("a narrow window makes the Build pane narrower", [again.width("project"), again.width("build")], [240, 380]);
+  again.drag("project", 200);
+  check("a pane does not take the room of the other one", [again.width("project"), again.width("build")], [240, 380]);
+  again.resize(1360);
+  check("a wide window gives its width back", [again.width("project"), again.width("build")], [240, 436]);
+  again.App.mode = "previewer";
+  again.resize(1360);
+  check("no pane to hide before a package is open", again.$("#toggle-left").disabled, true);
+}
+
+{
+  const p = start();
+  await p.open(A);
+  const summary = () => [p.$("#build-summary").hidden, p.$("#build-summary").innerHTML.replace(/<[^>]*>|&#x\w+;/g, "")];
+  check("nothing about a build in the status bar before the first", summary(), [true, ""]);
+  p.$("#toggle-right").onclick();
+  await p.build();
+  check("a build runs with its pane hidden", [last(p).target, summary()], ["msi", [false, "Building…"]]);
+  await p.finish();
+  check("the status bar tells the result", summary(), [false, "Built .msi"]);
+  await p.build();
+  await p.finish({ ok: false, built: false, diagnostics: [{ severity: "error", code: "KOMPOU1", where: "", message: "m", fix: "" }] });
+  check("and the errors", summary(), [false, "Build failed: 1 error(s)"]);
+  p.$("#build-summary").onclick();
+  check("a click on it shows the Build pane", p.width("build"), 380);
 }
 
 for (const [platform, target] of [["macos", "pkg"], ["windows", "msi"]]) {

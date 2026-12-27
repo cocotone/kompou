@@ -161,6 +161,8 @@
     E8D7: '<circle cx="5" cy="11" r="2.75"/><path d="M7 9l6.5-6.5M11 4.5l1.75 1.75"/>', // Permissions (a key)
     E8E5: '<path d="M1.5 3.5H6L7.5 5h7v8h-13z"/>', // OpenFile (a folder)
     E8F1: '<path d="M2.5 2.5h3v11h-3zM6.5 2.5h3v11h-3z"/><path d="M10.4 3.4l2.4-.7l2.7 10.1l-2.4.7z"/>', // Library (books)
+    E90C: '<path d="M1.5 2.5h13v11h-13zM6 2.5v11"/><path d="M3.25 5h1M3.25 7.25h1M3.25 9.5h1"/>', // DockLeft
+    E90D: '<path d="M1.5 2.5h13v11h-13zM10 2.5v11"/><path d="M11.75 5h1M11.75 7.25h1M11.75 9.5h1"/>', // DockRight
     E930: '<circle cx="8" cy="8" r="6.5"/><path d="M5 8.25l2 2l4-4.25"/>', // Completed
     E946: '<circle cx="8" cy="8" r="6.5"/><path d="M8 7.25v4M8 4.75v.01"/>', // Info
     EA39: '<circle cx="8" cy="8" r="6.5"/><path d="M5.75 5.75l4.5 4.5M10.25 5.75l-4.5 4.5"/>', // ErrorBadge

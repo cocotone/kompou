@@ -17,6 +17,14 @@ You can also drop a file on the window. Ctrl+1 and Ctrl+2 switch modes, Ctrl+O o
 and Ctrl+Shift+O opens a package. Before a file is open, each mode lists the files opened last (up to
 eight definitions and eight packages); click one to open it again.
 
+**Panes.** The panes beside the code and the report can be hidden and resized: Project (left) and Build with its
+diagnostics (right) in the Editor, the list of sections (left) in the Previewer. The two buttons at the right of the top
+bar, or Ctrl+3 (left) and Ctrl+4 (right), hide a pane and show it again. Drag the edge of a pane to change its width, or
+move it with the arrow keys when it has the focus; a double click gives the first width back, and an edge dragged to the
+side of the window hides the pane. While the Build pane is hidden, Ctrl+B still builds, and the status bar below the code
+shows the result; click it to show the pane. The app keeps the panes and their widths for the next start. In a window too
+narrow for these widths, the panes are shown narrower.
+
 **What opens.** The app opens package definitions (`.ts`, `.mts`, `.cts`, `.js`, `.mjs`, `.cjs` and
 `.json`) in the Editor and `.msi` packages in the Previewer. The Open dialogs show only these files.
 Other files, dropped or given on the command line, are refused with a message. So are the project's

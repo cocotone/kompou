@@ -151,6 +151,7 @@
     else for (const id of [...P.selected]) if (!featureById.has(id)) P.selected.delete(id);
     recent.add("packages", path);
     $("#previewer-layout").hidden = false;
+    panes.update();
     render();
     App.updateTitle();
   }

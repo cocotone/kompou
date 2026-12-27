@@ -19,6 +19,8 @@
     <button class="subtle" id="practices-button" title="How kinds of products are installed: Kompou's practices and yours"><span class="icon" aria-hidden="true">&#xE73E;</span>Practices</button>
     <button id="open-definition" title="Open installer.ts (Ctrl+O)"><span class="icon" aria-hidden="true">&#xE8E5;</span>Open definition…</button>
     <button id="open-msi" title="Open a .msi in the Previewer (Ctrl+Shift+O)"><span class="icon" aria-hidden="true">&#xE7B8;</span>Open .msi…</button>
+    <button class="subtle pane-toggle" id="toggle-left" aria-label="Left pane" title="The left pane (Ctrl+3)" disabled><span class="icon" aria-hidden="true">&#xE90C;</span></button>
+    <button class="subtle pane-toggle" id="toggle-right" aria-label="Right pane" title="The right pane (Ctrl+4)" disabled><span class="icon" aria-hidden="true">&#xE90D;</span></button>
     <button class="subtle" id="help-button" aria-haspopup="menu" aria-label="Help" title="Help: documentation, updates and the version of Kompou"><span class="icon" aria-hidden="true">&#xE897;</span></button>
   </div>
 </header>
@@ -37,11 +39,12 @@
     </div>
 
     <div class="editor-layout" id="editor-layout" hidden>
-      <aside class="sources">
+      <aside class="sources" id="project-pane">
         <div class="pane-title">Project</div>
         <div class="project-root" id="project-root"></div>
         <ul class="source-list" id="source-list"></ul>
       </aside>
+      <div class="splitter left" id="project-splitter" role="separator" aria-orientation="vertical" aria-label="Width of the Project pane" tabindex="0"></div>
 
       <div class="editor-content layer">
       <div class="code-pane">
@@ -58,10 +61,14 @@
           <span>The file changed on disk.</span> <button id="reload-file">Reload</button> <button id="keep-mine">Keep my changes</button>
         </div>
         <div class="code" id="code"></div>
-        <div class="statusbar" id="cursor-status"></div>
+        <div class="statusbar">
+          <span id="cursor-status"></span>
+          <button class="build-summary" id="build-summary" title="Show the Build pane (Ctrl+4)" hidden></button>
+        </div>
       </div>
 
-      <aside class="build-pane">
+      <div class="splitter right" id="build-splitter" role="separator" aria-orientation="vertical" aria-label="Width of the Build pane" tabindex="0"></div>
+      <aside class="build-pane" id="build-pane">
         <div class="pane-title">Build</div>
         <div class="build-controls">
           <button class="primary" id="build" title="Build the package (Ctrl+B)">Build</button>
@@ -105,12 +112,13 @@
     </div>
 
     <div class="previewer-layout" id="previewer-layout" hidden>
-      <aside class="sections">
+      <aside class="sections" id="sections-pane">
         <div class="package-card" id="package-card"></div>
         <nav id="section-nav"></nav>
         <div class="pane-title small">Features</div>
         <ul class="feature-tree" id="feature-tree"></ul>
       </aside>
+      <div class="splitter left" id="sections-splitter" role="separator" aria-orientation="vertical" aria-label="Width of the list of sections" tabindex="0"></div>
       <div class="report layer">
         <div class="context-bar" id="context-bar"></div>
         <div class="report-body" id="report-body"></div>
