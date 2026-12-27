@@ -1,4 +1,4 @@
-// What a Linux package (`--target deb`) can install, checked before anything is written: the `linux` section, where each
+// What a Linux package (`--target deb`, `--target rpm`) can install, checked before anything is written: the `linux` section, where each
 // directory goes, and the declarations that only Windows Installer knows. As for macOS (pkg/Check.h), a declaration that
 // has no meaning on Linux is an error, never left out silently.
 //
@@ -9,6 +9,7 @@
 #include "ir/Model.h"
 
 #include <map>
+#include <optional>
 #include <string>
 
 namespace kompou::linuxpkg {
@@ -20,7 +21,7 @@ struct Layout {
     size_t files = 0;
 };
 
-/// Checks `pkg` for a Linux target ("deb", named in the messages). Returns false when there are errors.
+/// Checks `pkg` for a Linux target ("deb" or "rpm", named in the messages). Returns false when there are errors.
 bool check(const ir::Package& pkg, const std::string& target, Layout& out, Diagnostics& d);
 
 /// An absolute path without empty, "." or ".." parts, control characters or a "/" at the end.
@@ -34,5 +35,14 @@ bool isVersion(const std::string& version);
 
 /// A relation of a .deb: "name", "name (>= 1.2)", "name:any", or several of them separated by "|".
 bool isDebRelation(const std::string& relation);
+
+/// A relation of an .rpm: `name` alone, or with `compare` ("<", "<=", "=", ">=", ">") and `version`.
+struct RpmRelation {
+    std::string name, compare, version;
+};
+
+/// Reads "name", "name >= 1.2-3", "/usr/bin/python3", "libfoo.so.1()(64bit)", or an expression in parentheses, "(a or b)", which is
+/// the name as a whole. nullopt when it is none of them.
+std::optional<RpmRelation> parseRpmRelation(const std::string& relation);
 
 } // namespace kompou::linuxpkg

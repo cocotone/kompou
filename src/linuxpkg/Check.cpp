@@ -1,5 +1,6 @@
 #include "linuxpkg/Check.h"
 
+#include "core/Text.h"
 #include "ir/WindowsOnly.h"
 #include "linuxpkg/Folders.h"
 #include "msi/Lower.h"
@@ -51,6 +52,7 @@ public:
     void run() {
         linuxSection();
         if (target_ == "deb") debSection();
+        if (target_ == "rpm") rpmSection();
         directories();
         features();
         components();
@@ -74,15 +76,15 @@ private:
 
     /// KOMPOU1806: a declaration that the Linux targets do not support.
     void unsupported(const std::string& where, const std::string& key, const std::string& what) {
-        d_.error("KOMPOU1806", where, "`" + key + "` (" + what + ") is not supported for a ." + target_,
+        d_.error("KOMPOU1806", where, "`" + key + "` (" + what + ") is not supported for " + aPackage(target_),
                  "Leave it out of the Linux build: " + key + ": target() === \"msi\" ? ... : undefined (docs/linux.md).");
     }
 
     void linuxSection() {
         auto& l = pkg_.linuxExtras;
         if (l.packageName.empty())
-            d_.error("KOMPOU1800", l.where + ".packageName", "a ." + target_ + " needs linux.packageName",
-                     "Add linux: { packageName: \"example-product\" }: the name that apt and dpkg know the product by.\n"
+            d_.error("KOMPOU1800", l.where + ".packageName", aPackage(target_) + " needs linux.packageName",
+                     "Add linux: { packageName: \"example-product\" }: the name that apt or dnf knows the product by.\n"
                      "Never change it afterwards: a package with another name is another product and does not replace this one.");
         else if (!isPackageName(l.packageName))
             d_.error("KOMPOU1801", l.where + ".packageName", "'" + l.packageName + "' is not a package name",
@@ -94,10 +96,10 @@ private:
                      "release: \"2.0.0~beta1\" is older than \"2.0.0\".");
         if (!isMaintainer(l.maintainer))
             d_.error("KOMPOU1803", l.where + ".maintainer",
-                     l.maintainer.empty() ? "a ." + target_ + " needs linux.maintainer" : "'" + l.maintainer + "' is not a maintainer",
+                     l.maintainer.empty() ? aPackage(target_) + " needs linux.maintainer" : "'" + l.maintainer + "' is not a maintainer",
                      "Give a name and an address that users can write to: \"Example, Inc. <support@example.com>\".");
         if (pkg_.product.scope == ir::InstallScope::PerUser)
-            d_.error("KOMPOU1807", "product.scope", "a ." + target_ + " installs for the whole computer, not for one user",
+            d_.error("KOMPOU1807", "product.scope", aPackage(target_) + " installs for the whole computer, not for one user",
                      "Set product.scope to \"perMachine\" (the default) or \"perUserOrMachine\" for the Linux build.");
         for (auto& [key, value] : {std::pair<const char*, const std::string&>{"summary", l.summary}, {"homepage", l.homepage}})
             if (hasControlCharacter(value))
@@ -148,12 +150,33 @@ private:
             d_.error("KOMPOU1816", deb.where + ".section", "'" + deb.section + "' is not a section of Debian", "Use a section such as \"sound\", \"utils\" or \"devel\".");
     }
 
+    void rpmSection() {
+        auto& rpm = pkg_.linuxExtras.rpm;
+        if (rpm.license.empty())
+            d_.error("KOMPOU1817", rpm.where + ".license", "an .rpm needs linux.rpm.license",
+                     "Name the license of the product as an SPDX expression, e.g. rpm: { license: \"MIT\" }, or\n"
+                     "\"LicenseRef-Proprietary\" for a product that is not open source.");
+        else if (hasControlCharacter(rpm.license))
+            d_.error("KOMPOU1816", rpm.where + ".license", "linux.rpm.license has a line break or a control character", "Write it on one line, e.g. \"MIT\".");
+        const std::pair<const char*, const std::vector<std::string>&> lists[] = {
+            {"requires", rpm.requires_}, {"recommends", rpm.recommends}, {"conflicts", rpm.conflicts}, {"obsoletes", rpm.obsoletes}};
+        for (auto& [key, relations] : lists)
+            for (size_t i = 0; i < relations.size(); ++i) {
+                auto parsed = parseRpmRelation(relations[i]);
+                // Only a name can become obsolete.
+                if (!parsed || (parsed->name[0] == '(' && &relations == &rpm.obsoletes))
+                    d_.error("KOMPOU1812", rpm.where + "." + key + "[" + std::to_string(i) + "]", "'" + relations[i] + "' does not name a package for rpm",
+                             "Give one package per entry, with a version when it matters, e.g. \"gtk3 >= 3.24\"; alternatives go in\n"
+                             "parentheses: \"(libnotify or libnotify4)\".");
+            }
+    }
+
     /// Whether `id` is a standard folder of another system.
     static bool foreignFolder(const std::string& id) { return msi::isStandardDirectory(id) || pkg::findMacFolder(id); }
 
     /// Reports a folder of another system used where a Linux folder is needed (KOMPOU1804).
     void reportForeignFolder(const std::string& where, const std::string& id) {
-        d_.error("KOMPOU1804", where, "'" + id + "' is a folder of " + (pkg::findMacFolder(id) ? "macOS" : "Windows") + ", which a ." + target_ + " cannot install into",
+        d_.error("KOMPOU1804", where, "'" + id + "' is a folder of " + (pkg::findMacFolder(id) ? "macOS" : "Windows") + ", which " + aPackage(target_) + " cannot install into",
                  "Use a Linux folder (LinuxOptFolder, LinuxApplicationsFolder, ...; docs/linux.md#folders), chosen per target:\n"
                  "parent: target() === \"" + target_ + "\" ? \"LinuxOptFolder\" : \"ProgramFiles64Folder\".");
     }
@@ -178,7 +201,7 @@ private:
         // Paths, from the Linux folders down; a cycle is reported once.
         std::function<std::string(const std::string&, std::set<std::string>&)> pathOf = [&](const std::string& id, std::set<std::string>& seen) -> std::string {
             if (auto p = out_.paths.find(id); p != out_.paths.end()) return p->second;
-            if (auto folder = findLinuxFolder(id)) return out_.paths[id] = folder->path;
+            if (auto folder = findLinuxFolder(id)) return out_.paths[id] = folderPath(*folder, target_, pkg_.product.platform);
             auto it = dirs_.find(id);
             if (it == dirs_.end() || broken.count(id)) return {};
             std::string parent;
@@ -201,7 +224,7 @@ private:
     /// Where a component or an entry of it goes: a directory of yours or a Linux folder.
     void folder(const std::string& id, const std::string& where, const char* missingCode, const std::string& what) {
         if (foreignFolder(id)) reportForeignFolder(where, id);
-        else if (auto f = findLinuxFolder(id)) out_.paths.emplace(id, f->path);
+        else if (auto f = findLinuxFolder(id)) out_.paths.emplace(id, folderPath(*f, target_, pkg_.product.platform));
         else if (!dirs_.count(id))
             d_.error(missingCode, where, what + " '" + id + "' does not exist",
                      "Use one of your directories or a Linux folder such as LinuxOptFolder (docs/linux.md#folders).");
@@ -216,7 +239,7 @@ private:
             windowsOnly(ir::windowsOnly(f));
             if (!f.configurableDirectory.empty()) unsupported(f.where + ".configurableDirectory", "configurableDirectory", "a folder the user chooses");
             if (f.level != 1)
-                d_.warning("KOMPOU1813", f.where + ".level", "feature '" + f.id + "' is not installed by default, but a ." + target_ + " installs it",
+                d_.warning("KOMPOU1813", f.where + ".level", "feature '" + f.id + "' is not installed by default, but " + aPackage(target_) + " installs it",
                            "A Linux package has no features to choose from: it installs all of them. Leave the feature and its\n"
                            "components out of the Linux build with target(), or give it level 1 there.");
         }
@@ -302,6 +325,36 @@ bool isDebRelation(const std::string& relation) {
         if (!isPackageName(one)) return false;
     }
     return true;
+}
+
+std::optional<RpmRelation> parseRpmRelation(const std::string& relation) {
+    if (relation.empty() || hasControlCharacter(relation) || trimmed(relation) != relation) return std::nullopt;
+    if (relation[0] == '(') {
+        int open = 0;
+        for (size_t i = 0; i < relation.size(); ++i) {
+            open += relation[i] == '(' ? 1 : relation[i] == ')' ? -1 : 0;
+            if (open == 0 && i + 1 < relation.size()) return std::nullopt;  // more than one expression
+        }
+        return open == 0 && relation.find(' ') != std::string::npos ? std::optional<RpmRelation>({relation, "", ""}) : std::nullopt;
+    }
+    std::vector<std::string> words;
+    for (size_t at = 0; at < relation.size();) {
+        auto end = std::min(relation.find(' ', at), relation.size());
+        if (end > at) words.push_back(relation.substr(at, end - at));
+        at = end + 1;
+    }
+    RpmRelation r{words[0], "", ""};
+    const char first = r.name[0];
+    if (!(isLower(first) || isUpper(first) || isDigit(first) || first == '/' || first == '_') || r.name.find_first_of(",<>=|\"'") != std::string::npos) return std::nullopt;
+    if (words.size() == 1) return r;
+    if (words.size() != 3) return std::nullopt;
+    r.compare = words[1], r.version = words[2];
+    // A version of rpm can have an epoch and a release: "1:2.3-4".
+    const bool version = isDigit(r.version[0]) && std::all_of(r.version.begin(), r.version.end(), [](char c) {
+        return isLower(c) || isUpper(c) || isDigit(c) || c == '.' || c == '+' || c == '~' || c == '^' || c == '_' || c == ':' || c == '-';
+    });
+    const bool compare = r.compare == "<" || r.compare == "<=" || r.compare == "=" || r.compare == ">=" || r.compare == ">";
+    return version && compare ? std::optional<RpmRelation>(r) : std::nullopt;
 }
 
 bool check(const ir::Package& pkg, const std::string& target, Layout& out, Diagnostics& d) {

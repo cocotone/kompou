@@ -509,14 +509,16 @@ else()
                        PASS_REGULAR_EXPRESSION "error KOMPOU0005")
 endif()
 
-# Linux packages (--target deb, docs/linux.md), in a build with KOMPOU_LINUX_TARGETS; shared with the ports too.
+# Linux packages (--target deb and rpm, docs/linux.md), in a build with KOMPOU_LINUX_TARGETS; shared with the ports too.
 if(KOMPOU_LINUX_TARGETS)
   set(_linux_out "${_out}")
-  include("${CMAKE_CURRENT_SOURCE_DIR}/linux/DebTests.cmake")
+  include("${CMAKE_CURRENT_SOURCE_DIR}/linux/LinuxTests.cmake")
 else()
-  add_test(NAME linux.not-built-deb
-           COMMAND kompou build "${CMAKE_CURRENT_SOURCE_DIR}/integration/keys-linux.ts" --target deb -o "${_out}/keys-linux.deb")
-  set_tests_properties(linux.not-built-deb PROPERTIES PASS_REGULAR_EXPRESSION "error KOMPOU0005")
+  foreach(_format deb rpm)
+    add_test(NAME linux.not-built-${_format} COMMAND kompou build
+             "${CMAKE_CURRENT_SOURCE_DIR}/integration/keys-linux.ts" --target ${_format} -o "${_out}/keys-linux.${_format}")
+    set_tests_properties(linux.not-built-${_format} PROPERTIES PASS_REGULAR_EXPRESSION "error KOMPOU0005")
+  endforeach()
 endif()
 
 # Definitions that build but must warn; the expected code is on the first line: `// expect: CODE`
@@ -590,10 +592,10 @@ else()
 endif()
 add_test(NAME cli.targets COMMAND kompou targets)
 set_tests_properties(cli.targets PROPERTIES PASS_REGULAR_EXPRESSION
-  "^msi  [^\n]*[(]default[)]\r?\npkg  [^\n(]*${_macos_notes}\r?\ndmg  [^\n(]*${_macos_notes}\r?\ndeb  [^\n(]*${_linux_notes}\r?\n$")
+  "^msi  [^\n]*[(]default[)]\r?\npkg  [^\n(]*${_macos_notes}\r?\ndmg  [^\n(]*${_macos_notes}\r?\ndeb  [^\n(]*${_linux_notes}\r?\nrpm  [^\n(]*${_linux_notes}\r?\n$")
 add_test(NAME cli.targets-json COMMAND kompou targets --json)
 set_tests_properties(cli.targets-json PROPERTIES PASS_REGULAR_EXPRESSION
-  "\"name\":\"msi\"[^}]*\"default\":true,\"experimental\":false,\"available\":true}.*\"name\":\"pkg\"[^}]*\"default\":false,\"experimental\":false,\"available\":${_macos_available}}.*\"name\":\"dmg\"[^}]*\"default\":false,\"experimental\":false,\"available\":${_macos_available}}.*\"name\":\"deb\"[^}]*\"default\":false,\"experimental\":false,\"available\":${_linux_available}}")
+  "\"name\":\"msi\"[^}]*\"default\":true,\"experimental\":false,\"available\":true}.*\"name\":\"pkg\"[^}]*\"default\":false,\"experimental\":false,\"available\":${_macos_available}}.*\"name\":\"dmg\"[^}]*\"default\":false,\"experimental\":false,\"available\":${_macos_available}}.*\"name\":\"deb\"[^}]*\"default\":false,\"experimental\":false,\"available\":${_linux_available}}.*\"name\":\"rpm\"[^}]*\"default\":false,\"experimental\":false,\"available\":${_linux_available}}")
 add_test(NAME cli.targets-unknown-argument COMMAND kompou targets --all)
 set_tests_properties(cli.targets-unknown-argument PROPERTIES PASS_REGULAR_EXPRESSION "unknown option '--all'")
 # --help of every command, and what a command does not take: exit code 2, and nothing is written (tests/CliOptions.cmake;

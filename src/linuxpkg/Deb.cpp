@@ -3,10 +3,10 @@
 #include "core/Compress.h"
 #include "core/Paths.h"
 #include "core/Text.h"
+#include "linuxpkg/Output.h"
 #include "linuxpkg/Scripts.h"
 #include "linuxpkg/Tar.h"
 
-#include <algorithm>
 #include <filesystem>
 #include <fstream>
 #include <stdexcept>
@@ -16,20 +16,6 @@ namespace fs = std::filesystem;
 namespace kompou::linuxpkg {
 
 namespace {
-
-/// Copies `size` bytes of the file `path` to `sink`.
-void copyFile(const std::string& path, uint64_t size, const std::function<void(const char*, size_t)>& sink) {
-    std::ifstream in(fs::u8path(path), std::ios::binary);
-    if (!in) throw std::runtime_error("cannot read " + path);
-    std::string buf(1 << 20, '\0');
-    while (size > 0) {
-        in.read(buf.data(), std::streamsize(std::min<uint64_t>(buf.size(), size)));
-        auto n = size_t(std::max<std::streamsize>(in.gcount(), 0));
-        if (!n) throw std::runtime_error(path + " changed while the package was written");
-        sink(buf.data(), n);
-        size -= n;
-    }
-}
 
 std::string controlArchive(const Product& p, int64_t time) {
     std::string tar;
@@ -104,14 +90,10 @@ std::string debControl(const Product& p) {
 }
 
 bool buildDeb(const Product& p, const std::string& outPath, int64_t time, Diagnostics& d) {
-    const auto partial = outPath + ".partial";
-    std::error_code ec;
-    try {
+    return writePackage(outPath, d, [&](std::ostream& out) {
         PrivateFolder work("deb");
         const auto data = (work.path / "data.tar.gz").u8string();
         writeData(p, data, time);
-        std::ofstream out(fs::u8path(partial), std::ios::binary | std::ios::trunc);
-        if (!out) throw std::runtime_error("cannot write " + partial);
         auto member = [&](const char* name, uint64_t size, const std::function<void()>& write) {
             out << memberHeader(name, size, time);
             write();
@@ -123,16 +105,7 @@ bool buildDeb(const Product& p, const std::string& outPath, int64_t time, Diagno
         member("debian-binary", version.size(), [&] { out << version; });
         member("control.tar.gz", control.size(), [&] { out << control; });
         member("data.tar.gz", dataSize, [&] { copyFile(data, dataSize, [&](const char* b, size_t n) { out.write(b, std::streamsize(n)); }); });
-        out.close();
-        if (!out) throw std::runtime_error("cannot write " + partial);
-        fs::rename(fs::u8path(partial), fs::u8path(outPath));
-    } catch (const std::exception& e) {
-        d.error("KOMPOU4203", outPath, std::string("the package could not be written: ") + e.what(),
-                "Check that the source files can be read and that the output folder exists and is writable.");
-        fs::remove(fs::u8path(partial), ec);
-        return false;
-    }
-    return true;
+    });
 }
 
 } // namespace kompou::linuxpkg

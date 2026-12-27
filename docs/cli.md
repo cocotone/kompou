@@ -66,10 +66,10 @@ payload and `package.json` in `dir` (default: the current directory). Existing f
 unless you pass `--force`, except `msi.d.ts`, which is always refreshed. `--types-only` writes only
 `msi.d.ts`, which is how you update the types after upgrading kompou.
 
-The `installer.ts` builds as every target (`msi`, `pkg`, `dmg`, `deb`): it chooses the folder with `target()`
+The `installer.ts` builds as every target (`msi`, `pkg`, `dmg`, `deb`, `rpm`): it chooses the folder with `target()`
 and has a `macos` and a `linux` section ([macos.md](macos.md#one-definition-three-targets),
-[linux.md](linux.md#one-definition-for-every-system)). Replace the example `macos.pkg.identifier`, `linux.packageName`
-and `linux.maintainer` with your own before the first release of such a package. `--target` writes an
+[linux.md](linux.md#one-definition-for-every-system)). Replace the example `macos.pkg.identifier`, `linux.packageName`,
+`linux.maintainer` and `linux.rpm.license` with your own before the first release of such a package. `--target` writes an
 `installer.ts` for one target instead, without the parts of the others; `pkg` and `dmg` differ only in
 the comments that say how to build. An unknown target is `KOMPOU0003`. With `--practice` there is no
 `--target`: the practice says what it is for.
@@ -131,8 +131,8 @@ kompou init my-plugin-mac --practice audio-plugin-macos --set "vendor=My Company
 | Option | Meaning |
 | ------ | ------- |
 | `installer.ts` | entry file: `.ts`, `.js` (CommonJS or ESM) or `.json`; default `installer.ts` |
-| `-o, --out <file>` | output package; default `<entry name>.msi` (`.pkg`, `.dmg`, `.deb` with `--target`) next to the entry |
-| `--target msi\|pkg\|dmg\|deb` | what to build: a Windows Installer package (`msi`, the default), a macOS installer package (`pkg`), a macOS disk image with it (`dmg`; see [below](#macos-targets)) or a package for Debian and Ubuntu (`deb`; see [below](#linux-target)) |
+| `-o, --out <file>` | output package; default `<entry name>.msi` (`.pkg`, `.dmg`, `.deb`, `.rpm` with `--target`) next to the entry |
+| `--target msi\|pkg\|dmg\|deb\|rpm` | what to build: a Windows Installer package (`msi`, the default), a macOS installer package (`pkg`), a macOS disk image with it (`dmg`; see [below](#macos-targets)), a package for Debian and Ubuntu (`deb`) or one for Fedora, RHEL and openSUSE (`rpm`; see [below](#linux-targets)) |
 | `--culture <name>[,...]` | build for this culture (`ja-JP`), or once per culture (`en-US,ja-JP,de-DE`); default: from `product.language`, else `en-US` (see [localization.md](localization.md)) |
 | `--strings <dir>` | folder of the strings files `<culture>.json`; default `strings` next to the entry |
 | `--validate` | run ICE validation afterwards; ICE errors fail the build |
@@ -232,15 +232,15 @@ With `--target pkg` or `dmg`, the definition is checked for macOS and sees the t
 - A kompou built without `pkg` and `dmg` ([how](macos.md#a-kompou-without-the-macos-targets)) refuses them
   (`KOMPOU0005`).
 
-### Linux target
+### Linux targets
 
-With `--target deb`, the definition is checked for Linux and sees the target through `target()` ([linux.md](linux.md)):
+With `--target deb` or `rpm`, the definition is checked for Linux and sees the target through `target()` ([linux.md](linux.md)):
 
-- `deb` writes a package for Debian and Ubuntu, for the processor of `product.platform`.
+- `deb` writes a package for Debian and Ubuntu, and `rpm` one for Fedora, RHEL and openSUSE, for the processor of `product.platform`.
 - `SOURCE_DATE_EPOCH` sets the time written into it.
 - The options of Windows Installer packages (see above) and those of signing (`--signing`, `--staging`, `--payload`, `--dry-run`)
   are refused (`KOMPOU0004`).
-- A kompou built without `deb` ([how](linux.md#a-kompou-without-the-linux-targets)) refuses it (`KOMPOU0005`).
+- A kompou built without them ([how](linux.md#a-kompou-without-the-linux-targets)) refuses them (`KOMPOU0005`).
 
 ## stage
 
@@ -506,6 +506,7 @@ msi  Windows Installer package (default)
 pkg  macOS installer package
 dmg  macOS disk image with the installer package
 deb  package for Debian and Ubuntu
+rpm  package for Fedora, RHEL and openSUSE
 ```
 
 `--json` prints `{ "targets": [...] }`, with these fields for each target:

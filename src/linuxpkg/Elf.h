@@ -6,6 +6,7 @@
 #include <istream>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace kompou::linuxpkg {
@@ -16,6 +17,9 @@ struct Elf {
     uint16_t machine = 0;
     std::string soname;               // DT_SONAME; "" for programs
     std::vector<std::string> needed;  // DT_NEEDED, in the order of the file
+    bool wide = false;                // 64-bit
+    /// The versions of symbols that it needs of a library: {"libc.so.6", "GLIBC_2.34"} (DT_VERNEED).
+    std::vector<std::pair<std::string, std::string>> versions;
 };
 
 /// The ELF file in `in`, or nullopt when it is none. A damaged one, or one without a dynamic section, has no libraries.

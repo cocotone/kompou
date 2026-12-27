@@ -27,6 +27,7 @@ constexpr TargetInfo kTargets[] = {
     {Target::Pkg, "macOS installer package"},
     {Target::Dmg, "macOS disk image with the installer package"},
     {Target::Deb, "package for Debian and Ubuntu"},
+    {Target::Rpm, "package for Fedora, RHEL and openSUSE"},
 };
 
 std::string targetsJson() {

@@ -556,7 +556,7 @@ private:
     void linuxSection(const ValueView& v) {
         Fields f(v, "linux", diags,
                  {"packageName", "version", "maintainer", "summary", "description", "homepage", "links", "configFiles", "preinstall",
-                  "postinstall", "preremove", "postremove", "deb"});
+                  "postinstall", "preremove", "postremove", "deb", "rpm"});
         if (!f.ok()) return;
         auto& l = pkg.linuxExtras;
         l.packageName = f.str("packageName");
@@ -583,6 +583,14 @@ private:
             l.deb.conflicts = df.strings("conflicts");
             l.deb.replaces = df.strings("replaces");
             l.deb.section = df.str("section");
+        }
+        if (f.has("rpm")) {
+            Fields rf(f.get("rpm"), f.at("rpm"), diags, {"license", "requires", "recommends", "conflicts", "obsoletes"});
+            l.rpm.license = rf.str("license");
+            l.rpm.requires_ = rf.strings("requires");
+            l.rpm.recommends = rf.strings("recommends");
+            l.rpm.conflicts = rf.strings("conflicts");
+            l.rpm.obsoletes = rf.strings("obsoletes");
         }
     }
 

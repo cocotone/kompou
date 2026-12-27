@@ -32,6 +32,7 @@
 #include "linuxpkg/Check.h"
 #include "linuxpkg/Deb.h"
 #include "linuxpkg/Lower.h"
+#include "linuxpkg/Rpm.h"
 #endif
 
 #include <choc/text/choc_JSON.h>
@@ -283,7 +284,7 @@ std::optional<int64_t> timeOfPackage(Diagnostics& d) {
 #endif
 
 #if KOMPOU_LINUX_TARGETS
-/// The package of Debian and Ubuntu (.deb).
+/// The package of Debian and Ubuntu (.deb), or of Fedora, RHEL and openSUSE (.rpm).
 void buildLinux(Evaluated& ev, BuildResult& result, Diagnostics& d, const Log& log) {
     std::error_code ec;
     auto& req = ev.req;
@@ -291,19 +292,20 @@ void buildLinux(Evaluated& ev, BuildResult& result, Diagnostics& d, const Log& l
     const std::string out = fs::absolute(fs::u8path(req.outputPath.empty() ? defaultOutput(ev.entryPath, req.target) : req.outputPath), ec).u8string();
     linuxpkg::Layout layout;
     if (!linuxpkg::check(ev.pkg, target, layout, d) || d.hasErrors()) return;
-    log("checked the definition for a ." + target + " (" + std::to_string(layout.components) + " components, " + std::to_string(layout.files) + " files)");
+    log("checked the definition for " + aPackage(target) + " (" + std::to_string(layout.components) + " components, " + std::to_string(layout.files) + " files)");
     auto time = timeOfPackage(d);
     if (!time) return;
-    auto product = linuxpkg::lower(ev.pkg, layout, d);
+    auto product = linuxpkg::lower(ev.pkg, layout, target, d);
     if (d.hasErrors()) return;
-    // linuxpkg::buildDeb reports a folder that cannot be made.
+    // The writers report a folder that cannot be made.
     fs::create_directories(fs::u8path(out).parent_path(), ec);
-    if (!linuxpkg::buildDeb(product, out, *time, d)) return;
+    const bool rpm = req.target == Target::Rpm;
+    if (!(rpm ? linuxpkg::buildRpm : linuxpkg::buildDeb)(product, out, *time, d)) return;
     result.built = true;
     result.outputPath = out;
     result.components = layout.components;
     result.files = layout.files;
-    log("built " + out + " (" + product.name + " " + product.version + " for " + linuxpkg::debArchitecture(product.platform) + ", " +
+    log("built " + out + " (" + product.name + " " + product.version + " for " + (rpm ? linuxpkg::rpmArchitecture : linuxpkg::debArchitecture)(product.platform) + ", " +
         std::to_string(layout.files) + " files)");
 }
 #endif
@@ -643,12 +645,13 @@ const char* targetName(Target t) {
     case Target::Pkg: return "pkg";
     case Target::Dmg: return "dmg";
     case Target::Deb: return "deb";
+    case Target::Rpm: return "rpm";
     }
     return "";
 }
 
 std::optional<Target> parseTarget(const std::string& name) {
-    for (auto t : {Target::Msi, Target::Pkg, Target::Dmg, Target::Deb})
+    for (auto t : {Target::Msi, Target::Pkg, Target::Dmg, Target::Deb, Target::Rpm})
         if (name == targetName(t)) return t;
     return std::nullopt;
 }

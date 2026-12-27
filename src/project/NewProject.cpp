@@ -44,9 +44,9 @@ const char* kInstallerTemplate = R"(import { @IMPORTS@ } from "kompou";
 
 const char* kBuildAll = R"(// Windows:  kompou build --validate      installer.msi, checked with the ICE rules (--validate works on Windows only)
 // macOS:    kompou build --target pkg    installer.pkg and its uninstaller; --target dmg: a disk image with both
-// Linux:    kompou build --target deb    installer.deb for Debian and Ubuntu
+// Linux:    kompou build --target deb    installer.deb for Debian and Ubuntu; --target rpm: for Fedora, RHEL and openSUSE
 const mac = target() === "pkg" || target() === "dmg";
-const linux = target() === "deb";
+const linux = target() === "deb" || target() === "rpm";
 
 )";
 
@@ -66,6 +66,10 @@ const char* kBuildDeb = R"(// Build:    kompou build installer.ts --target deb
 // Install:  sudo apt install ./installer.deb
 )";
 
+const char* kBuildRpm = R"(// Build:    kompou build installer.ts --target rpm
+// Install:  sudo dnf install ./installer.rpm
+)";
+
 const char* kMacosSection = R"(  macos: {
     // Your own reverse-DNS name. Never change it after a release: macOS keeps the receipts under it.
     pkg: { identifier: "com.example.my-app" },
@@ -73,9 +77,12 @@ const char* kMacosSection = R"(  macos: {
 )";
 
 const char* kLinuxSection = R"(  linux: {
-    packageName: "my-app", // never change it after a release: apt knows the product by it
+    packageName: "my-app", // never change it after a release: apt and dnf know the product by it
     maintainer: "My Company <support@example.com>",
-  },
+@RPM@  },
+)";
+
+const char* kRpmSection = R"(    rpm: { license: "LicenseRef-Proprietary" }, // an SPDX expression, e.g. "MIT"
 )";
 
 } // namespace
@@ -87,7 +94,8 @@ std::string exampleInstaller(std::optional<Target> target) {
                                         : *target == Target::Msi ? kBuildMsi
                                         : *target == Target::Pkg ? kBuildPkg
                                         : *target == Target::Dmg ? kBuildDmg
-                                                                 : kBuildDeb);
+                                        : *target == Target::Deb ? kBuildDeb
+                                                                 : kBuildRpm);
     s = replaceAll(s, "@UPGRADE_CODE@", formatGuid(uuidV4()));
     s = replaceAll(s, "@UPGRADE_CODE_NOTE@", msi ? "keep this GUID forever: it ties versions together"
                                                  : "a .msi of the product uses it; the other packages do not");
@@ -97,7 +105,8 @@ std::string exampleInstaller(std::optional<Target> target) {
                                            : "\"MacApplicationSupportFolder\"");
     s = replaceAll(s, "@FOLDER@", !target ? "linux ? \"my-app\" : \"My App\"" : linux_ ? "\"my-app\"" : "\"My App\"");
     s = replaceAll(s, "@MACOS@", mac ? kMacosSection : "");
-    return replaceAll(s, "@LINUX@", linux_ ? kLinuxSection : "");
+    s = replaceAll(s, "@LINUX@", linux_ ? kLinuxSection : "");
+    return replaceAll(s, "@RPM@", !target || *target == Target::Rpm ? kRpmSection : "");
 }
 
 const char* const kExampleReadme = "Installed by Kompou.\r\n";

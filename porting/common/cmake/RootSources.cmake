@@ -41,7 +41,7 @@ kompou_root_source(core/Text.cpp                LIB AS_IS)
 kompou_root_source(core/Json.cpp                LIB AS_IS)
 kompou_root_source(core/Uuid.cpp                LIB AS_IS)
 kompou_root_source(core/TsText.cpp              LIB AS_IS)
-kompou_root_source(core/Sha1.cpp                LIB MACOS)
+kompou_root_source(core/Sha1.cpp                LIB MACOS_OR_LINUX)
 kompou_root_source(core/Compress.cpp            LIB MACOS_OR_LINUX)   # miniz
 kompou_root_source(core/Diagnostics.cpp         LIB AS_IS)
 kompou_root_source(core/Process.cpp             LIB REPLACED common/src/core/Process.cpp
@@ -89,12 +89,15 @@ kompou_root_source(dmg/Build.cpp                LIB MACOS)
 kompou_root_source(dmg/DsStore.cpp              LIB MACOS)
 kompou_root_source(dmg/Hfs.cpp                  LIB MACOS)
 kompou_root_source(dmg/Udif.cpp                 LIB MACOS)
-# The Linux packages (--target deb): as the macOS ones.
+# The Linux packages (--target deb, rpm): as the macOS ones.
 kompou_root_source(linuxpkg/Check.cpp           LIB AS_IS)
 kompou_root_source(linuxpkg/Deb.cpp             LIB LINUX)
 kompou_root_source(linuxpkg/Elf.cpp             LIB LINUX)
 kompou_root_source(linuxpkg/Folders.cpp         LIB AS_IS)
 kompou_root_source(linuxpkg/Lower.cpp           LIB LINUX)
+kompou_root_source(linuxpkg/Output.cpp          LIB LINUX)
+kompou_root_source(linuxpkg/Rpm.cpp             LIB LINUX)
+kompou_root_source(linuxpkg/RpmHeader.cpp       LIB LINUX)
 kompou_root_source(linuxpkg/Scripts.cpp         LIB LINUX)
 kompou_root_source(linuxpkg/Tar.cpp             LIB LINUX)
 # Code signing: portable (SHA-256, PE/CAB/CFB readers, jsign or a command; signtool reports KOMPOU0407).

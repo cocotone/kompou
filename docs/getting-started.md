@@ -41,7 +41,8 @@ optional, with Node.js: npm install (pins esbuild in the project, adds npm run t
 check it without any install.
 
 - **Targets.** This `installer.ts` builds as a `.msi`, as a macOS package (`--target pkg`,
-  `--target dmg`) and as a package for Debian and Ubuntu (`--target deb`). `kompou init my-installer --target msi` writes one for Windows alone, as in this guide.
+  `--target dmg`) and as a Linux package (`--target deb` for Debian and Ubuntu,
+  `--target rpm` for Fedora, RHEL and openSUSE). `kompou init my-installer --target msi` writes one for Windows alone, as in this guide.
 - **In kompou-gui**, **New installer…** makes the same project without the command line, except `package.json`
   ([gui.md](gui.md#the-window)).
 - **The next step it prints** depends on the system: ICE validation (`--validate`) needs Windows, so macOS and
@@ -111,6 +112,7 @@ For macOS or Linux, build the project of step 1 as it was, or a definition with 
 ```console
 $ kompou build --target pkg         # installer.pkg and "Uninstall installer.pkg"
 $ kompou build --target deb         # installer.deb
+$ kompou build --target rpm         # installer.rpm
 ```
 
 ## 4. Install, inspect, uninstall

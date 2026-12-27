@@ -533,7 +533,14 @@ struct LinuxDeb {
     std::string where = "linux.deb";
 };
 
-/// What only the Linux targets read (`linux`): the package that `--target deb` writes.
+/// What only an .rpm has: the `linux.rpm` section, the relations to other packages as rpm writes them.
+struct LinuxRpm {
+    std::string license;  // an SPDX expression
+    std::vector<std::string> requires_, recommends, conflicts, obsoletes;  // "gtk3 >= 3.24", "(a or b)"; `requires` is a word of C++20
+    std::string where = "linux.rpm";
+};
+
+/// What only the Linux targets read (`linux`): the package that `--target deb` or `--target rpm` writes.
 struct LinuxExtras {
     std::string packageName;  // "example-synth"
     std::string version;      // default: product.version
@@ -547,6 +554,7 @@ struct LinuxExtras {
     // Shell scripts (absolute paths on the build machine). The last two run only when the product is removed, not in an upgrade.
     std::string preinstall, postinstall, preremove, postremove;
     LinuxDeb deb;
+    LinuxRpm rpm;
     std::string where = "linux";
 };
 

@@ -3,6 +3,7 @@
 #include "core/Text.h"
 #include "linuxpkg/Elf.h"
 #include "linuxpkg/Folders.h"
+#include "linuxpkg/Rpm.h"
 
 #include <algorithm>
 #include <filesystem>
@@ -35,7 +36,7 @@ uint16_t machineOf(ir::Platform p) { return p == ir::Platform::X86 ? kElf386 : p
 
 class Contents {
 public:
-    explicit Contents(Diagnostics& d) : d_(d) {}
+    Contents(const std::string& target, Diagnostics& d) : target_(target), maxFileSize_(target == "rpm" ? kMaxRpmFileSize : kMaxFileSize), d_(d) {}
 
     void directory(const std::string& path, const std::string& where) {
         for (std::string p = path; !p.empty(); p = parentOf(p)) {
@@ -62,8 +63,8 @@ public:
             item.mode = 0777;
         } else {
             item.size = uint64_t(fs::file_size(from, ec));
-            if (!ec && item.size > kMaxFileSize) {
-                d_.error("KOMPOU4201", where, source + " is 8 GiB or larger, which the package cannot carry",
+            if (!ec && item.size > maxFileSize_) {
+                d_.error("KOMPOU4201", where, source + " is " + std::to_string((maxFileSize_ + 1) >> 30) + " GiB or larger, which " + aPackage(target_) + " cannot carry",
                          "Split the file, or ship it another way (a download on first start).");
                 return;
             }
@@ -107,23 +108,35 @@ public:
         }
     }
 
-    /// What the ELF files say (KOMPOU1814, KOMPOU1815).
-    void checkPrograms(ir::Platform platform, const std::string& target, bool dependsGiven, const std::string& dependsKey) const {
+    /// What the ELF files say (KOMPOU1814, and for a .deb KOMPOU1815). Returns Product::libraries.
+    std::vector<std::string> checkPrograms(ir::Platform platform, const ir::LinuxDeb& deb) const {
         for (auto& [path, elf] : programs_)
             if (elf.machine != machineOf(platform))
                 d_.warning("KOMPOU1814", where_.at(path), items_.at(path).source + " is not for " + platformName(platform) + ", the processor of the package",
                            "Set product.platform to the processor that the programs are built for (\"x64\", the default, or \"arm64\"),\n"
                            "or install the files that are built for " + std::string(platformName(platform)) + ".");
-        if (dependsGiven) return;
         std::set<std::string> own, needed;
         for (auto& [path, elf] : programs_) own.insert({elf.soname, nameOf(path)});
         for (auto& [path, elf] : programs_)
             for (auto& n : elf.needed)
                 if (!own.count(n)) needed.insert(n);
-        if (needed.empty()) return;
-        d_.warning("KOMPOU1815", dependsKey, "the programs of the package load " + join({needed.begin(), needed.end()}, ", ") + ", and " + dependsKey + " is empty",
-                   "Name the packages that have these libraries, so that installing the ." + target + " installs them too, e.g.\n"
+        const std::string dependsKey = deb.where + ".depends";
+        if (target_ == "deb" && deb.depends.empty() && !needed.empty())
+            d_.warning("KOMPOU1815", dependsKey, "the programs of the package load " + join({needed.begin(), needed.end()}, ", ") + ", and " + dependsKey + " is empty",
+                   "Name the packages that have these libraries, so that installing the .deb installs them too, e.g.\n"
                    "depends: [\"libc6 (>= 2.35)\"]. `dpkg -S <library>` on the oldest system you support finds them (docs/linux.md#dependencies).");
+        std::set<std::string> names;
+        for (auto& [path, elf] : programs_) {
+            if (elf.machine != machineOf(platform)) continue;
+            auto add = [&, wide = elf.wide](const std::string& library, const std::string& version) {
+                // Shared libraries and the dynamic linker, as rpmbuild takes them: a plug-in that is linked is none.
+                if (own.count(library) || library.find(".so") == std::string::npos || (library.rfind("lib", 0) != 0 && library.rfind("ld", 0) != 0)) return;
+                names.insert(wide ? library + "(" + version + ")(64bit)" : version.empty() ? library : library + "(" + version + ")");
+            };
+            for (auto& n : elf.needed) add(n, "");
+            for (auto& [library, version] : elf.versions) add(library, version);
+        }
+        return {names.begin(), names.end()};
     }
 
     std::vector<std::string> units() const {
@@ -191,6 +204,8 @@ private:
         return !at.empty();
     }
 
+    std::string target_;
+    uint64_t maxFileSize_;
     Diagnostics& d_;
     std::map<std::string, Item> items_;
     std::map<std::string, std::string> where_;  // path -> where it is declared
@@ -212,11 +227,12 @@ bool isManagedUnit(const std::string& name, const std::string& text) {
     return false;
 }
 
-Product lower(const ir::Package& pkg, const Layout& layout, Diagnostics& d) {
+Product lower(const ir::Package& pkg, const Layout& layout, const std::string& target, Diagnostics& d) {
     auto& l = pkg.linuxExtras;
     Product p;
     p.name = l.packageName;
     p.version = l.version.empty() ? pkg.product.version : l.version;
+    p.vendor = pkg.product.manufacturer;
     p.maintainer = l.maintainer;
     p.summary = !l.summary.empty() ? l.summary : !pkg.product.description.empty() ? pkg.product.description : pkg.product.name;
     p.summary = p.summary.substr(0, p.summary.find_first_of("\r\n"));
@@ -224,12 +240,13 @@ Product lower(const ir::Package& pkg, const Layout& layout, Diagnostics& d) {
     p.description = replaceAll(l.description, "\r\n", "\n");
     p.platform = pkg.product.platform;
     p.deb = l.deb;
+    p.rpm = l.rpm;
     p.preinstall = readAll(l.preinstall);
     p.postinstall = readAll(l.postinstall);
     p.preremove = readAll(l.preremove);
     p.postremove = readAll(l.postremove);
 
-    Contents contents(d);
+    Contents contents(target, d);
     for (auto& c : pkg.components) {
         auto dir = layout.paths.find(c.directory);
         if (dir == layout.paths.end()) continue;  // reported by linuxpkg::check
@@ -242,7 +259,7 @@ Product lower(const ir::Package& pkg, const Layout& layout, Diagnostics& d) {
     for (auto& [link, to] : l.links) contents.link(link, to, l.where + ".links." + link);
     contents.checkLinks();
     contents.config(l.configFiles, l.where + ".configFiles");
-    contents.checkPrograms(p.platform, "deb", !l.deb.depends.empty(), l.deb.where + ".depends");
+    p.libraries = contents.checkPrograms(p.platform, l.deb);
     p.units = contents.units();
     p.items = contents.items();
     return p;

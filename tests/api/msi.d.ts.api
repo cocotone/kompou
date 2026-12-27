@@ -544,6 +544,7 @@ declare module "kompou" {
         preremove?: string;
         postremove?: string;
         deb?: LinuxDebSpec;
+        rpm?: LinuxRpmSpec;
     }
     export interface LinuxDebSpec {
         depends?: string[];
@@ -551,6 +552,13 @@ declare module "kompou" {
         conflicts?: string[];
         replaces?: string[];
         section?: string;
+    }
+    export interface LinuxRpmSpec {
+        license?: string;
+        requires?: string[];
+        recommends?: string[];
+        conflicts?: string[];
+        obsoletes?: string[];
     }
     export interface MacosSpec<F extends string = string> {
         pkg?: MacPkgSpec<F>;
@@ -661,7 +669,7 @@ declare module "kompou" {
     }): ComponentSpec<D, F>;
     export function env(name: string): string | undefined;
     export function env(name: string, fallback: string): string;
-    export function target(): "msi" | "pkg" | "dmg" | "deb";
+    export function target(): "msi" | "pkg" | "dmg" | "deb" | "rpm";
     export const version: string;
     export interface Session {
         readonly action: string;

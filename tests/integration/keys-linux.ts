@@ -1,12 +1,12 @@
-// Definition keys of the Linux target (`linux`): every key of the section. A Windows Installer build reads it and ignores
+// Definition keys of the Linux targets (`linux`): every key of the section. A Windows Installer build reads it and ignores
 // it, so this definition builds and is validated like every integration test. tests/definition-keys.cmake checks that every
 // key the definition reader knows is used by a definition that builds.
 //
-// The same definition is built as a .deb (tests/linux/DebTests.cmake), which tests/linux/install-check.sh installs, upgrades
-// and removes on a Debian or Ubuntu system: a service, a command, a menu entry, a file type, a configuration file.
+// The same definition is built as a .deb and an .rpm (tests/linux/LinuxTests.cmake), which
+// tests/linux/install-check.sh (Debian, Ubuntu) and install-check-rpm.sh (Fedora) install, upgrade and remove: a service, a command, a menu entry, a file type, a configuration file.
 import { defineProduct, env, target } from "kompou";
 
-const linux = target() === "deb";
+const linux = target() === "deb" || target() === "rpm";
 const version = env("KEYS_LINUX_VERSION", "1.2.3");
 const files = "../linux/resources";
 
@@ -55,6 +55,13 @@ export default defineProduct({
       conflicts: ["kompou-keys-old (<< 1.0)"],
       replaces: ["kompou-keys-old (<< 1.0)"],
       section: "utils",
+    },
+    rpm: {
+      license: "MIT",
+      requires: ["(glibc >= 2.17 or musl)"],
+      recommends: ["shared-mime-info"],
+      conflicts: ["kompou-keys-old < 1.0"],
+      obsoletes: ["kompou-keys-old < 1.0"],
     },
   },
 });

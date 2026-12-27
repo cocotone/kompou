@@ -1,5 +1,5 @@
 // `kompou init [dir]`: scaffolds installer.ts, msi.d.ts, tsconfig.json, README.txt and package.json. The installer.ts
-// builds as every target (.msi, .pkg, .dmg, .deb); with --target msi|pkg|dmg|deb it is for that one alone.
+// builds as every target (.msi, .pkg, .dmg, .deb, .rpm); with --target msi|pkg|dmg|deb|rpm it is for that one alone.
 // `kompou init [dir] --practice <id|file> --set <parameter>=<value>...`: the installer.ts made from a practice
 // (practice/Generate.h) instead of the example one (project/NewProject.h).
 #include "cli/Commands.h"
@@ -190,7 +190,7 @@ int cmdInit(const ParsedArgs& a) {
         if (!target) {
             Diagnostics d;
             d.error("KOMPOU0003", "--target", "unknown target '" + a.get("--target") + "'",
-                    "Use --target msi, pkg, dmg or deb for a definition of that package alone, or leave it out for one\n"
+                    "Use --target msi, pkg, dmg, deb or rpm for a definition of that package alone, or leave it out for one\n"
                     "definition that builds as all of them.");
             return finishDiagnostics(d, false);
         }

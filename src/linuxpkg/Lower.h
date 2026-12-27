@@ -1,6 +1,6 @@
 // From a checked definition (linuxpkg::check) to what a Linux package contains, the same for every package format.
 //
-//   - The package has the files of all features: dpkg has none to choose from.
+//   - The package has the files of all features: dpkg and rpm have none to choose from.
 //   - Files are owned by root:root. ELF files and those that start with "#!" get 0755, others 0644, folders 0755.
 //   - A source that is a symbolic link is packaged as the link. It must lead to something in the package (KOMPOU1810), as
 //     must the links of linux.links.
@@ -30,21 +30,25 @@ struct Item {
 };
 
 struct Product {
-    std::string name, version, maintainer, summary, homepage;
+    std::string name, version, vendor, maintainer, summary, homepage;
     std::string description;  // lines separated by "\n"
     ir::Platform platform = ir::Platform::X64;
     std::vector<Item> items;         // by path, a folder before what is in it, without "/"
     std::vector<std::string> units;  // "example.service": enabled and started
     std::string preinstall, postinstall, preremove, postremove;  // the text of the scripts of the definition
     ir::LinuxDeb deb;
+    ir::LinuxRpm rpm;
+    /// The libraries that the programs load and the package does not have, as rpm names them: "libc.so.6()(64bit)", and
+    /// "libc.so.6(GLIBC_2.34)(64bit)" for a version of its symbols. Those of programs for other processors are left out.
+    std::vector<std::string> libraries;
 };
 
 /// The largest file that the header of a tar archive describes in octal digits: 8 GiB - 1.
 constexpr uint64_t kMaxFileSize = 077777777777ull;
 
-/// The product of a definition that linuxpkg::check accepted (`layout` is its result). Reports what the files show:
+/// The product of a definition that linuxpkg::check accepted for `target` (`layout` is its result). Reports what the files show:
 /// two entries at one path (KOMPOU4202), links that lead nowhere, programs for another processor.
-Product lower(const ir::Package& pkg, const Layout& layout, Diagnostics& d);
+Product lower(const ir::Package& pkg, const Layout& layout, const std::string& target, Diagnostics& d);
 
 /// Whether systemd can enable the unit `name` with this text: a unit with an [Install] section that is no template.
 bool isManagedUnit(const std::string& name, const std::string& text);

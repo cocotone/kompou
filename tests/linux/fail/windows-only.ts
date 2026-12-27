@@ -1,5 +1,5 @@
 // expect: KOMPOU1804 KOMPOU1805
-// Built with --target deb (tests/linux/DebTests.cmake): a definition for Windows, with its folder and a registry value.
+// Built with --target deb (tests/linux/LinuxTests.cmake): a definition for Windows, with its folder and a registry value.
 import { defineProduct } from "kompou";
 export default defineProduct({
   product: { name: "Fail", manufacturer: "Kompou tests", version: "1.0.0", upgradeCode: "{0E7B5D19-64C2-4D8A-A3F1-9C28E5B7D046}" },

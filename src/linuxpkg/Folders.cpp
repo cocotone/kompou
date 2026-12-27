@@ -30,4 +30,9 @@ const LinuxFolder* findLinuxFolder(const std::string& id) {
     return nullptr;
 }
 
+std::string folderPath(const LinuxFolder& folder, const std::string& target, ir::Platform platform) {
+    if (target == "rpm" && platform != ir::Platform::X86 && std::string(folder.id) == "LinuxLV2Folder") return "/usr/lib64/lv2";
+    return folder.path;
+}
+
 } // namespace kompou::linuxpkg

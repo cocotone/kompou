@@ -57,7 +57,7 @@ as well ([gui.md](gui.md)).
 
 ## One definition, three targets
 
-`target()` returns what the build writes: `"msi"`, `"pkg"` or `"dmg"`, or `"deb"` for a [Linux package](linux.md). Use it where
+`target()` returns what the build writes: `"msi"`, `"pkg"` or `"dmg"`, or `"deb"` or `"rpm"` for a [Linux package](linux.md). Use it where
 Windows and macOS differ, usually the folders and the Windows-only declarations:
 
 ```ts

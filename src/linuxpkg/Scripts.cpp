@@ -1,6 +1,7 @@
 #include "linuxpkg/Scripts.h"
 
 #include "core/Text.h"
+#include "linuxpkg/Folders.h"
 
 namespace kompou::linuxpkg {
 
@@ -18,6 +19,9 @@ std::string asFunction(const std::string& name, const std::string& text) {
     s += end < text.size() ? text.substr(end + 1) : std::string();
     return s + (s.back() == '\n' ? "" : "\n") + ")\n";
 }
+
+/// The same for a script that the definition may not have.
+std::string function(const std::string& name, const std::string& text) { return text.empty() ? std::string() : asFunction(name, text); }
 
 /// `lines` as a branch of a case, or nothing.
 std::string branch(const std::string& pattern, const std::string& lines) {
@@ -68,7 +72,6 @@ std::vector<std::pair<std::string, std::string>> debScripts(const Product& p) {
                  "        deb-systemd-helper purge " + units + " >/dev/null || true\n    fi\n" + purged;
     }
 
-    auto function = [](const char* name, const std::string& text) { return text.empty() ? std::string() : asFunction(name, text); };
     std::vector<std::pair<std::string, std::string>> out;
     auto add = [&](const char* name, const std::string& text) {
         if (!text.empty()) out.emplace_back(name, text);
@@ -78,6 +81,50 @@ std::vector<std::pair<std::string, std::string>> debScripts(const Product& p) {
     add("preinst", script(function("preinstall", p.preinstall), preinst));
     add("prerm", script(function("preremove", p.preremove), branch("remove", remove)));
     return out;
+}
+
+RpmScripts rpmScripts(const Product& p) {
+    const std::string units = join(p.units, " "), list = "/run/" + p.name + ".units";
+    const std::string reload = "if [ -d /run/systemd/system ]; then systemctl daemon-reload || true; fi\n";
+    const std::string enable = "if [ -n \"$units\" ] && command -v systemctl >/dev/null; then systemctl --quiet --no-reload enable $units || true; fi\n";
+    auto script = [](const std::string& functions, const std::string& lines) {
+        return lines.empty() ? std::string() : "#!/bin/sh\n# Written by Kompou.\nset -e\n" + functions + lines + "exit 0\n";
+    };
+    auto inRemoval = [](const std::string& lines) { return lines.empty() ? lines : "if [ \"$1\" -eq 0 ]; then\n" + lines + "fi\n"; };
+    const std::string action = "if [ \"$1\" -gt 1 ]; then action=upgrade; else action=install; fi\n";
+    const bool renamed = !p.units.empty() && !p.rpm.obsoletes.empty();
+
+    std::string pre, post, preun, postun, posttrans;
+    if (!p.preinstall.empty()) pre = action + "preinstall $action\n";
+    if (!p.units.empty())
+        pre += "mkdir -p /run\n"
+               "for unit in " + units + "; do\n"
+               "    if [ ! -e " + std::string(kSystemUnitFolder) + "/$unit ] || [ \"$(systemctl is-enabled $unit 2>/dev/null)\" = enabled ]; then echo $unit; fi\n"
+               "done > " + list + "\n";
+
+    if (!p.units.empty()) post = "units=$(cat " + list + " 2>/dev/null || true)\n" + (renamed ? "" : "rm -f " + list + "\n") + enable + reload;
+    if (!p.postinstall.empty()) post += action + "postinstall $action\n";
+    if (!p.units.empty())
+        post += "if [ -d /run/systemd/system ]; then\n"
+                "    for unit in " + units + "; do\n"
+                "        if systemctl --quiet is-enabled $unit || systemctl --quiet is-active $unit; then systemctl restart $unit || true; fi\n"
+                "    done\n"
+                "fi\n";
+
+    if (!p.units.empty()) preun = "if [ -d /run/systemd/system ]; then systemctl stop " + units + " || true; fi\n";
+    if (!p.preremove.empty()) preun += "preremove remove\n";
+    if (!p.units.empty()) preun += "if command -v systemctl >/dev/null; then systemctl --quiet --no-reload disable " + units + " || true; fi\n";
+
+    if (!p.postremove.empty()) postun = "postremove remove\n";
+    if (!p.units.empty()) postun += reload;
+
+    if (renamed)
+        posttrans = "units=$(cat " + list + " 2>/dev/null || true)\nrm -f " + list + "\n" + enable + reload +
+                    "if [ -n \"$units\" ] && [ -d /run/systemd/system ]; then systemctl start $units || true; fi\n";
+
+    return {script(function("preinstall", p.preinstall), pre), script(function("postinstall", p.postinstall), post),
+            script(function("preremove", p.preremove), inRemoval(preun)), script(function("postremove", p.postremove), inRemoval(postun)),
+            script("", posttrans)};
 }
 
 } // namespace kompou::linuxpkg

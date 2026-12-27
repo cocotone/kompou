@@ -39,12 +39,12 @@ This page explains the [code ranges](#code-ranges), [ICE validation](#ice-valida
 | `KOMPOU1500`–`1599` | media |
 | `KOMPOU1600`–`1699` | firewall rules, configuration edits, scheduled tasks, closeApplications |
 | `KOMPOU1700`–`1799` | macOS packages (`--target pkg`, `--target dmg`; [macos.md](macos.md)) |
-| `KOMPOU1800`–`1899` | Linux packages (`--target deb`; [linux.md](linux.md)) |
+| `KOMPOU1800`–`1899` | Linux packages (`--target deb`, `rpm`; [linux.md](linux.md)) |
 | `KOMPOU2000`–`2099` | table rows (checked against `_Validation`) |
 | `KOMPOU3000`–`3099` | writing the database |
 | `KOMPOU4000`–`4099` | cabinets and files next to the package |
 | `KOMPOU4100`–`4199` | writing macOS packages (`--target pkg`, `--target dmg`; [macos.md](macos.md)) |
-| `KOMPOU4200`–`4299` | writing Linux packages (`--target deb`; [linux.md](linux.md)) |
+| `KOMPOU4200`–`4299` | writing Linux packages (`--target deb`, `rpm`; [linux.md](linux.md)) |
 | `KOMPOU5000`–`5099` | ICE validation setup |
 | `KOMPOU6000`–`6099` | upgrade checks (`kompou diff`, `--baseline`) |
 | `KOMPOU7000`–`7099` | `kompou preview` |
@@ -146,8 +146,8 @@ test (or a reason in `tests/diagnostics-untested.txt`).
 | `KOMPOU0001` | error | a pipe to a child process could not be created (out of system resources) |
 | `KOMPOU0002` | error | a program such as esbuild could not be started |
 | `KOMPOU0003` | error | `--target` is not `msi`, `pkg`, `dmg` or `deb` (`build`, `init`), or not `msi` or `pkg` (`stage`) |
-| `KOMPOU0004` | error | an option of Windows Installer packages (`--validate`, `--cub`, `--baseline`, `--dump-tables`, `--cahost`) with `--target pkg`, `dmg` or `deb`; an option of signing (`--signing`, `--staging`, `--payload`, `--dry-run`) with `deb` ([linux.md](linux.md#signing)) |
-| `KOMPOU0005` | error | `--target pkg` or `dmg`, `stage --target pkg` or `sign --stage pkg` in a kompou built without the macOS targets (`KOMPOU_MACOS_TARGETS=OFF`, [macos.md](macos.md#a-kompou-without-the-macos-targets)); `--target deb` in one built without the Linux targets (`KOMPOU_LINUX_TARGETS=OFF`, [linux.md](linux.md#a-kompou-without-the-linux-targets)) |
+| `KOMPOU0004` | error | an option of Windows Installer packages (`--validate`, `--cub`, `--baseline`, `--dump-tables`, `--cahost`) with `--target pkg`, `dmg`, `deb` or `rpm`; an option of signing (`--signing`, `--staging`, `--payload`, `--dry-run`) with `deb` or `rpm` ([linux.md](linux.md#signing)) |
+| `KOMPOU0005` | error | `--target pkg` or `dmg`, `stage --target pkg` or `sign --stage pkg` in a kompou built without the macOS targets (`KOMPOU_MACOS_TARGETS=OFF`, [macos.md](macos.md#a-kompou-without-the-macos-targets)); `--target deb` or `rpm` in one built without the Linux targets (`KOMPOU_LINUX_TARGETS=OFF`, [linux.md](linux.md#a-kompou-without-the-linux-targets)) |
 
 ### Reading the definition (`KOMPOU0100`–`0199`)
 
@@ -459,7 +459,7 @@ keep their codes there: `KOMPOU1011` (a macOS folder is redefined), `KOMPOU1013`
 
 ### Linux packages (`KOMPOU1800`–`1899`)
 
-Reported by `kompou build --target deb` ([linux.md](linux.md)). The rules that a .msi has too keep their codes there:
+Reported by `kompou build --target deb` and `rpm` ([linux.md](linux.md)). The rules that a .msi has too keep their codes there:
 `KOMPOU1011` (a Linux folder is redefined), `KOMPOU1013`, `KOMPOU1014`, `KOMPOU1015` (directories), `KOMPOU1022` (features),
 `KOMPOU1030`, `KOMPOU1033`, `KOMPOU1034`, `KOMPOU1035` (components), `KOMPOU1043` (a source file was not found) and `KOMPOU1071`
 (`createFolders`).
@@ -478,11 +478,12 @@ Reported by `kompou build --target deb` ([linux.md](linux.md)). The rules that a
 | `KOMPOU1809` | error | a script of the `linux` section has Windows line endings (CR LF) or does not start with `#!/bin/sh` |
 | `KOMPOU1810` | error | a path of `linux.links` is not absolute, or a symbolic link leads to something that the package does not have |
 | `KOMPOU1811` | error | an entry of `linux.configFiles` is not a file of the package |
-| `KOMPOU1812` | error | an entry of `linux.deb.depends`, `recommends`, `conflicts` or `replaces` does not name a package |
+| `KOMPOU1812` | error | an entry of `linux.deb.depends`, `recommends`, `conflicts` or `replaces`, or of `linux.rpm.requires`, `recommends`, `conflicts` or `obsoletes`, does not name a package as the format writes it |
 | `KOMPOU1813` | warning | a feature that is not installed by default (`level`) is installed: a Linux package has the files of all features |
 | `KOMPOU1814` | warning | a program or library is for another processor than the package (`product.platform`) |
-| `KOMPOU1815` | warning | the programs load libraries that the package does not have, and `linux.deb.depends` is empty ([linux.md](linux.md#dependencies)) |
-| `KOMPOU1816` | error | `linux.summary` or `linux.homepage` has a line break, or `linux.deb.section` is not a section |
+| `KOMPOU1815` | warning | the programs load libraries that the package does not have, and `linux.deb.depends` is empty (`--target deb`; [linux.md](linux.md#dependencies)) |
+| `KOMPOU1816` | error | `linux.summary`, `linux.homepage` or `linux.rpm.license` has a line break, or `linux.deb.section` is not a section |
+| `KOMPOU1817` | error | `linux.rpm.license` is missing (`--target rpm`) |
 
 ### Table rows (`KOMPOU2000`–`2099`)
 
@@ -542,7 +543,7 @@ A `SOURCE_DATE_EPOCH` that is not a number is `KOMPOU4104` here too.
 
 | Code | Severity | Meaning |
 | ---- | -------- | ------- |
-| `KOMPOU4201` | error | a file of 8 GiB or more, which the package cannot carry |
+| `KOMPOU4201` | error | a file that the package cannot carry: of 8 GiB or more in a `.deb`, of 4 GiB or more in an `.rpm` |
 | `KOMPOU4202` | error | two files, or a file and a folder, install to the same path |
 | `KOMPOU4203` | error | the package could not be written (a source file cannot be read, the output folder cannot be made or is not writable) |
 

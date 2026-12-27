@@ -452,10 +452,10 @@ private:
     /// folder. The same for a folder of Linux.
     bool macFolder(const char* code, const std::string& where, const std::string& what, const std::string& key, const std::string& folder) {
         if (linuxpkg::findLinuxFolder(folder)) {
-            std::string choice = "target() === \"deb\" ? \"" + folder + "\" : \"ProgramFiles64Folder\"";
+            std::string choice = "target() === \"deb\" || target() === \"rpm\" ? \"" + folder + "\" : \"ProgramFiles64Folder\"";
             if (key == "createFolders") choice = "[" + choice + "]";
             diags.error(code, where, what + " is a folder of Linux, which a .msi cannot install into",
-                        "For a Linux package, build with --target deb. For both, choose the folder per target:\n" + key + ": " + choice + ".");
+                        "For a Linux package, build with --target deb or rpm. For both, choose the folder per target:\n" + key + ": " + choice + ".");
             return true;
         }
         if (!kompou::pkg::findMacFolder(folder)) return false;

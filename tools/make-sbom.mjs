@@ -116,7 +116,7 @@ const packages = [
         downloadLocation: `https://github.com/richgel999/miniz/releases/download/${minizVersion}/miniz-${minizVersion}.zip`,
         checksums: [{ algorithm: "SHA256", checksumValue: minizSha256 }],
         externalRefs: [{ referenceCategory: "PACKAGE-MANAGER", referenceType: "purl", referenceLocator: `pkg:github/richgel999/miniz@${minizVersion}` }],
-        comment: "Deflate and CRC-32 for the macOS and Linux package formats (.pkg, .dmg, .deb).",
+        comment: "Deflate and CRC-32 for the macOS and Linux package formats (.pkg, .dmg, .deb, .rpm).",
       })]
     : []),
   ...(withMacos

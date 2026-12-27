@@ -81,7 +81,7 @@ declare module "kompou" {
     | "MacUsrLocalBinFolder"; // /usr/local/bin (per-machine packages only)
 
   /**
-   * Folders of Linux that a `--target deb` build installs into (docs/linux.md). A package is for the whole computer.
+   * Folders of Linux that a `--target deb` or `rpm` build installs into (docs/linux.md). A package is for the whole computer.
    */
   export type LinuxFolder =
     | "LinuxOptFolder" // /opt: a folder of the product's own below it, e.g. /opt/example-synth
@@ -97,7 +97,7 @@ declare module "kompou" {
     | "LinuxSystemdSystemFolder" // /usr/lib/systemd/system: units, which the package enables and starts
     | "LinuxVST3Folder" // /usr/lib/vst3
     | "LinuxCLAPFolder" // /usr/lib/clap
-    | "LinuxLV2Folder"; // /usr/lib/lv2
+    | "LinuxLV2Folder"; // /usr/lib/lv2; /usr/lib64/lv2 in an .rpm for x64 and arm64
 
   /** Standard actions that custom actions can be scheduled relative to. */
   export type StandardAction =
@@ -246,7 +246,7 @@ declare module "kompou" {
 
   /** Directory table row. */
   export interface DirectorySpec<D extends string> {
-    /** Another directory, a standard folder of Windows, (`--target pkg` / `dmg`) a folder of macOS or (`--target deb`) one of Linux. */
+    /** Another directory, a standard folder of Windows, (`--target pkg` / `dmg`) a folder of macOS or (`--target deb` / `rpm`) one of Linux. */
     parent: D | StandardDirectory | MacFolder | LinuxFolder;
     /** Long folder name. "." means "same folder as parent". */
     name: string;
@@ -1033,24 +1033,24 @@ declare module "kompou" {
      */
     macos?: MacosSpec<NoInfer<F>>;
     /**
-     * The Linux package (`--target deb`; docs/linux.md).
+     * The Linux packages (`--target deb`, `--target rpm`; docs/linux.md).
      */
     linux?: LinuxSpec;
   }
 
   /**
-   * What only the Linux target reads: `kompou build --target deb`, a package for Debian, Ubuntu and the systems made from
-   * them. It has the files of all features. The other targets ignore this section.
+   * What only the Linux targets read: `kompou build --target deb`, a package for Debian, Ubuntu and the systems made from
+   * them, and `--target rpm`, one for Fedora, RHEL, openSUSE and theirs. A package has the files of all features. The other targets ignore this section.
    */
   export interface LinuxSpec {
     /**
      * The name of the package, e.g. "example-synth": two or more lowercase letters, digits, "+", "-" and ".". Required for the
-     * Linux target; never change it afterwards (apt and dpkg know the installed product by it).
+     * Linux targets; never change it afterwards (apt and dnf know the installed product by it).
      */
     packageName?: string;
     /** The version of the package, e.g. "2.0.0~beta1", which is older than "2.0.0". Default: product.version. */
     version?: string;
-    /** Who users can write to: "Example, Inc. <support@example.com>". Required for the Linux target. */
+    /** Who users can write to: "Example, Inc. <support@example.com>". Required for the Linux targets. */
     maintainer?: string;
     /** What the product is, in one line. Default: product.description, else product.name. */
     summary?: string;
@@ -1076,12 +1076,15 @@ declare module "kompou" {
     postinstall?: string;
     /**
      * Scripts run before and after the files are deleted when the product is removed, not in an upgrade. The first argument
-     * is "remove"; `postremove` runs again with "purge" when the user deletes the configuration files too (apt purge).
+     * is "remove"; `postremove` runs again with "purge" when the user deletes the configuration files too (apt purge;
+     * an .rpm has no such step).
      */
     preremove?: string;
     postremove?: string;
     /** What only a .deb has. */
     deb?: LinuxDebSpec;
+    /** What only an .rpm has. */
+    rpm?: LinuxRpmSpec;
   }
 
   /** The relations of a .deb to other packages, as Debian writes them, and its section. */
@@ -1099,6 +1102,23 @@ declare module "kompou" {
     replaces?: string[];
     /** The section of the archive, e.g. "sound", "utils" or "devel". */
     section?: string;
+  }
+
+  /** The license of an .rpm and its relations to other packages, as rpm writes them: "gtk3 >= 3.24", or "(a or b)". */
+  export interface LinuxRpmSpec {
+    /** The license of the product as an SPDX expression, e.g. "MIT" or "LicenseRef-Proprietary". Required for `--target rpm`. */
+    license?: string;
+    /**
+     * The packages that the product needs, which dnf installs with it. Kompou adds the shared libraries that the programs
+     * load (docs/linux.md#dependencies): name what a program starts or opens while it runs.
+     */
+    requires?: string[];
+    /** Packages that dnf installs with it by default, but that the product works without. */
+    recommends?: string[];
+    /** Packages that cannot be installed at the same time. */
+    conflicts?: string[];
+    /** Packages that this one replaces, e.g. an earlier name of the product. */
+    obsoletes?: string[];
   }
 
   /**
@@ -1336,12 +1356,13 @@ declare module "kompou" {
 
   /**
    * What this build writes: "msi" (a Windows Installer package, the default), "pkg" (a macOS installer
-   * package), "dmg" (a macOS disk image with the installer package) or "deb" (a package for Debian and Ubuntu), from
+   * package), "dmg" (a macOS disk image with the installer package), "deb" (a package for Debian and Ubuntu) or
+   * "rpm" (a package for Fedora, RHEL and openSUSE), from
    * `kompou build --target`. One definition says per target what to install (docs/macos.md, docs/linux.md). A new release of
    * Kompou can add a target: ask for the ones you mean, not for "not msi".
    * `parent: target() === "msi" ? "ProgramFiles64Folder" : "MacApplicationsFolder"`.
    */
-  export function target(): "msi" | "pkg" | "dmg" | "deb";
+  export function target(): "msi" | "pkg" | "dmg" | "deb" | "rpm";
 
   /** kompou version that evaluates the definition. */
   export const version: string;

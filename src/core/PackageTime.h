@@ -1,4 +1,4 @@
-// The time that the writers of .pkg, .dmg and .deb files put into a package.
+// The time that the writers of .pkg, .dmg, .deb and .rpm files put into a package.
 #pragma once
 
 #include <cstdint>

@@ -99,7 +99,7 @@ Detected products go into `KOMPOU_UPGRADE_DETECTED` / `KOMPOU_DOWNGRADE_DETECTED
 
 For `--target pkg` and `dmg`, `downgradeErrorMessage` and `allowDowngrades` say what an older package does to a
 newer release ([macos.md](macos.md#an-older-package-over-a-newer-one)); the other options have no effect there.
-`majorUpgrade` has no effect on a `.deb` ([linux.md](linux.md#upgrades-and-removal)).
+`majorUpgrade` has no effect on a `.deb` or `.rpm` ([linux.md](linux.md#upgrades-and-removal)).
 [macos-upgrades.md](macos-upgrades.md) compares the upgrades of both formats.
 
 ![Identity and upgrades](images/upgrades.svg)
@@ -792,19 +792,25 @@ The definition says per target what to install with `target()`: the Windows-only
 `services`, custom actions, ...) only for `"msi"`, and directories below `Mac...` folders for macOS.
 See [macos.md](macos.md).
 
-## linux → the Linux package
+## linux → the Linux packages
 
 ```ts
-linux: { packageName: "example-synth", maintainer: "Example <support@example.com>", deb: { depends: ["libc6 (>= 2.35)"] } }
+linux: {
+  packageName: "example-synth",
+  maintainer: "Example <support@example.com>",
+  deb: { depends: ["libc6 (>= 2.35)"] },
+  rpm: { license: "LicenseRef-Proprietary" },
+}
 ```
 
-Read only by `kompou build --target deb`; the other builds ignore it.
+Read only by `kompou build --target deb` and `rpm`; the other builds ignore it.
 
-- `packageName` and `maintainer` are required for the Linux target. `version`, `summary`, `description` and `homepage` describe the
+- `packageName` and `maintainer` are required for the Linux targets. `version`, `summary`, `description` and `homepage` describe the
   package.
 - `links` makes symbolic links, such as a command in `/usr/bin`, and `configFiles` names files whose changes an upgrade keeps.
 - `preinstall`, `postinstall`, `preremove` and `postremove` are scripts.
 - `deb` has the relations to other packages (`depends`, `recommends`, `conflicts`, `replaces`) and the `section`.
+- `rpm` has the `license`, which an `.rpm` needs, and its relations (`requires`, `recommends`, `conflicts`, `obsoletes`).
 
 Directories are below `Linux...` folders, chosen with `target()`. See [linux.md](linux.md).
 
@@ -838,7 +844,7 @@ export default product;
 | `loc(id)` | a text of the strings file of the build's culture (`strings/<culture>.json`), see [localization.md](localization.md) |
 | `shortcutComponent({ directory, feature, registryKey, registryName?, shortcuts })` | component for shortcuts in a per-user folder, with the HKCU key path |
 | `env(name, fallback?)` | build-time environment variable |
-| `target()` | what this build writes (`--target`): `"msi"`, `"pkg"`, `"dmg"` or `"deb"`, see [macos](#macos--the-macos-installer-package-and-disk-image) and [linux](#linux--the-linux-package) |
+| `target()` | what this build writes (`--target`): `"msi"`, `"pkg"`, `"dmg"`, `"deb"` or `"rpm"`, see [macos](#macos--the-macos-installer-package-and-disk-image) and [linux](#linux--the-linux-packages) |
 | `version` | the Kompou version |
 
 ### importDirectory
@@ -866,7 +872,7 @@ const bin = importDirectory("build/Release", {
   same warning.
 - With `--target pkg` and `dmg`, a symbolic link below `source` is packaged as a link, when what it
   points to is in the package too (`KOMPOU1711`, [macos.md](macos.md#features-components-and-files)); with
-  `--target deb` likewise (`KOMPOU1810`).
+  `--target deb` and `rpm` likewise (`KOMPOU1810`).
 - `file` is merged into every file (`readOnly`, `hidden`, `system`, `vital`, `permissions`, …),
   `component` into every component (`condition`, `permanent`, `neverOverwrite`,
   `sharedDllRefCount`, `transitive`).

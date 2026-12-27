@@ -334,7 +334,7 @@
     };
   }
 
-  // What this build writes: "msi" (kompou build, the default), "pkg", "dmg" or "deb" (--target). One
+  // What this build writes: "msi" (kompou build, the default), "pkg", "dmg", "deb" or "rpm" (--target). One
   // definition says per target what to install: parent: target() === "msi" ? "ProgramFiles64Folder" : ...
   function target() {
     return __kompou_host_target();

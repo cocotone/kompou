@@ -29,7 +29,7 @@ Not covered, and free to improve in a minor version:
 - Details of the tables that do not change what the package installs: generated ids and short
   names, row order, sequence numbers between standard actions, the custom action host's version.
 - The bytes of a `.pkg` or `.dmg` beyond what it installs and the ids above: compression, the layout of the Finder
-  window, the texts of the uninstaller, the scripts that Kompou adds, and the ids of choices with a `$`. Likewise those of a `.deb`.
+  window, the texts of the uninstaller, the scripts that Kompou adds, and the ids of choices with a `$`. Likewise those of a `.deb` or `.rpm`.
 - `tables` and `product.table()` write raw rows; what they mean is Windows Installer's business.
 - `extras\` of the releases (the Windows Sandbox and Tart E2E tests and the Visual C++ runtime tools): their
   scripts, options and output. Their files carry their own version in `format`
