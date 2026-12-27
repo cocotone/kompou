@@ -358,7 +358,8 @@ void buildMacos(Evaluated& ev, BuildResult& result, Diagnostics& d, const Log& l
         staged = true;
     }
 
-    if (diskImage) fs::create_directories(fs::u8path(pkgOut).parent_path(), ec);
+    // The folder of the package, as for a .msi and a .dmg. pkg::build reports one that cannot be made.
+    fs::create_directories(fs::u8path(pkgOut).parent_path(), ec);
     if (!pkg::build(product, pkgOut, *time, d)) return;
     std::string built = "(" + std::to_string(product.packages.size()) + " packages, " + std::to_string(layout.files) + " files)";
     // Signs a package. One inside a disk image is not notarized on its own: the notarization of the .dmg covers it.

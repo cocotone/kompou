@@ -206,18 +206,41 @@ function fileKind(path) {
   return null;
 }
 
-// What the Editor builds a definition into: "msi", "pkg" or "dmg", as `kompou build --target`. It is kept for each
-// definition, by its path; those built into an .msi, the default, are not listed.
+// A setting that is kept for each definition, by its path: `field` of the entries of the list `name`. A definition with
+// the default, null, is not listed.
+const perDefinition = (name, field) => {
+  const key = path => path.replace(/\\/g, "/").toLowerCase();
+  return {
+    get: path => settings.get(name, []).find(e => e.path === key(path))?.[field] ?? null,
+    set(path, value) {
+      const others = settings.get(name, []).filter(e => e.path !== key(path));
+      settings.set(name, value === null ? others : [{ path: key(path), [field]: value }, ...others].slice(0, 100));
+    },
+  };
+};
+
+// What the Editor builds a definition into: "msi" (the default), "pkg" or "dmg", as `kompou build --target`.
 const targets = {
-  max: 100,
-  key: path => path.replace(/\\/g, "/").toLowerCase(),
+  chosen: perDefinition("targets", "target"),
   get(path) {
-    if (!App.info.macosTargets) return "msi";
-    return settings.get("targets", []).find(t => t.path === this.key(path))?.target || "msi";
+    return (App.info.macosTargets && this.chosen.get(path)) || "msi";
   },
   set(path, target) {
-    const others = settings.get("targets", []).filter(t => t.path !== this.key(path));
-    settings.set("targets", target === "msi" ? others : [{ path: this.key(path), target }, ...others].slice(0, this.max));
+    this.chosen.set(path, target === "msi" ? null : target);
+  },
+};
+
+// The folder a package is written to: the one the user chose for the definition, or kompou-out\msi, pkg or dmg next to the
+// definition. Not msi, pkg or dmg alone: a definition can have a folder of that name with files to install, and would then
+// install the packages of the builds before; importDirectory() leaves kompou-out out (src/frontend/runtime.js). The build makes
+// the folder when it is not there.
+const outputs = {
+  chosen: perDefinition("outputs", "folder"),
+  folder(path) {
+    return this.chosen.get(path) ?? dirname(path) + "\\kompou-out\\" + targets.get(path);
+  },
+  package(path) {
+    return this.folder(path).replace(/\\+$/, "") + "\\" + basename(path).replace(/\.[^.]+$/, "") + "." + targets.get(path);
   },
 };
 

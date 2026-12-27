@@ -69,7 +69,7 @@ std::optional<std::string> showOpenDialog(void* owner, FileDialogKind kind, cons
             dlg->SetTitle(L"Add a practice");
             break;
         case FileDialogKind::Folder:
-            dlg->SetTitle(L"Add a folder of practices");
+            dlg->SetTitle(L"Choose a folder");
             break;
     }
     if (!filters.empty()) dlg->SetFileTypes(UINT(filters.size()), filters.data());

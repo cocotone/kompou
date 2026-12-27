@@ -201,7 +201,7 @@ std::optional<std::string> showOpenDialog(void* owner, FileDialogKind kind, cons
     const char* title = kind == FileDialogKind::Definition ? "Open a package definition"
                         : kind == FileDialogKind::Package  ? "Open a Windows Installer package"
                         : kind == FileDialogKind::Practice ? "Add a practice"
-                        : kind == FileDialogKind::Folder   ? "Add a folder of practices"
+                        : kind == FileDialogKind::Folder   ? "Choose a folder"
                                                            : "Choose a file";
     GtkFileChooserNative* dialog = gtk_file_chooser_native_new(
         title, owner ? GTK_WINDOW(owner) : nullptr,

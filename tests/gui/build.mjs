@@ -1,6 +1,6 @@
 // The Build pane of kompou-gui and the panes that can be hidden and resized (docs/gui.md), without the app: src/gui/web/app.js and editor.js as the page loads them, with
 // stand-ins for the document, CodeMirror and the host (window.kompou_*). It checks what a build asks the host for, what
-// the pane shows, which package the Previewer opens, and how wide the panes are. Needs Node.js only.
+// the pane shows, where the package goes, which package the Previewer opens, and how wide the panes are. Needs Node.js only.
 //
 //   node tests/gui/build.mjs
 import { readFileSync } from "node:fs";
@@ -61,7 +61,7 @@ const element = (find = () => element()) => ({
 function start({ storage = new Map(), macosTargets = true, os = "Windows", innerWidth = 1360 } = {}) {
   const elements = new Map();
   const $ = (selector) => elements.get(selector) ?? elements.set(selector, element($)).get(selector);
-  const page = { $, builds: [], previews: [], data: new Map(), storage };
+  const page = { $, builds: [], previews: [], revealed: [], asked: [], picked: null, data: new Map(), storage };
   $("#editor-layout").hidden = $("#previewer-layout").hidden = true; // as in index.html
   const context = vm.createContext({
     console, CM, innerWidth,
@@ -73,6 +73,13 @@ function start({ storage = new Map(), macosTargets = true, os = "Windows", inner
     fetch: async (url) => ({ json: async () => page.data.get(url) }),
     // The host. A build waits for page.finish().
     kompou_build: (id, request) => page.builds.push({ id, ...request }),
+    kompou_reveal: async (path) => page.revealed.push(path),
+    // The folder dialog: page.picked is the answer, null when it is cancelled.
+    kompou_pickFile: (id, kind, folder) => {
+      page.asked.push([kind, folder]);
+      page.data.set(`/data/${id}`, { path: page.picked });
+      setImmediate(() => context.kompouHost.complete(id, true));
+    },
     kompou_readText: async () => ({ text: "export default 1;", mtime: 1 }),
     kompou_listSources: async () => ["installer.ts"],
     kompou_stat: async () => ({}),
@@ -108,13 +115,14 @@ function start({ storage = new Map(), macosTargets = true, os = "Windows", inner
     build: async () => ($("#build").onclick(), settle()),
     /// The host's answer to the last build.
     finish: async (answer = {}) => {
-      const { id, entry, target } = page.builds.at(-1);
-      const output = entry.replace(/[^.]+$/, target);
+      const { id, output } = page.builds.at(-1);
       page.data.set(`/data/${id}`, { ok: true, built: true, output, components: 1, files: 1, diagnostics: [], log: [], ...answer });
       await context.kompouHost.complete(id, true);
       await settle();
     },
     output: () => $("#build-output-path").textContent,
+    /// Chooses the folder of the package in the dialog.
+    chooseOutput: async (folder) => ((page.picked = folder), $("#choose-output").onclick(), settle()),
     validate: () => ({ checked: $("#opt-validate").checked, disabled: $("#opt-validate").disabled }),
   });
   return page;
@@ -127,17 +135,17 @@ const last = (page) => page.builds.at(-1) && { target: page.builds.at(-1).target
   const storage = new Map([["setting.validate", "true"]]);
   const p = start({ storage });
   await p.open(A);
-  check("a definition is built into a .msi at first", [p.$("#opt-target").value, p.output()], ["msi", "Output: C:\\a\\installer.msi"]);
+  check("a definition is built into a .msi at first", [p.$("#opt-target").value, p.output()], ["msi", "Output: C:\\a\\kompou-out\\msi\\installer.msi"]);
   await p.build();
   check("the .msi is built with the ICE validation chosen", last(p), { target: "msi", validate: true });
   check("the package cannot be changed while it is built", p.$("#opt-target").disabled, true);
   await p.finish();
   check("the .msi goes to the Previewer", [p.previews, p.$("#show-in-previewer").hidden, p.$("#opt-target").disabled],
-        [[["C:\\a\\installer.msi", A]], false, false]);
+        [[["C:\\a\\kompou-out\\msi\\installer.msi", A]], false, false]);
 
   p.choose("pkg");
   check("another package: its output, no ICE validation, no result of the last one",
-        [p.output(), p.validate(), p.$("#build-actions").hidden], ["Output: C:\\a\\installer.pkg", { checked: false, disabled: true }, true]);
+        [p.output(), p.validate(), p.$("#build-actions").hidden], ["Output: C:\\a\\kompou-out\\pkg\\installer.pkg", { checked: false, disabled: true }, true]);
   await p.build();
   check("the .pkg is built without ICE validation", last(p), { target: "pkg", validate: false });
   await p.finish();
@@ -168,7 +176,46 @@ const last = (page) => page.builds.at(-1) && { target: page.builds.at(-1).target
   check("the result of a definition that is no longer open is not shown", [p.previews, p.$("#build-actions").hidden, p.$("#build-log").textContent], [[], true, ""]);
   check("the build asked for meanwhile follows, of the open definition", p.builds.map((b) => b.entry), [A, B]);
   await p.finish();
-  check("its package goes to the Previewer", p.previews, [["C:\\b\\installer.msi", B]]);
+  check("its package goes to the Previewer", p.previews, [["C:\\b\\kompou-out\\msi\\installer.msi", B]]);
+}
+
+{
+  const storage = new Map();
+  const p = start({ storage });
+  await p.open(A);
+  await p.chooseOutput("D:\\out");
+  check("the folder dialog starts at the folder of the package", p.asked, [["folder", "C:\\a\\kompou-out\\msi"]]);
+  check("the package goes to the folder chosen", [p.output(), p.$("#default-output").hidden], ["Output: D:\\out\\installer.msi", false]);
+  await p.build();
+  check("the build gets it", p.builds.at(-1).output, "D:\\out\\installer.msi");
+  check("it cannot be changed during the build", [p.$("#choose-output").disabled, p.$("#default-output").disabled], [true, true]);
+  await p.finish();
+  p.$("#reveal-output").onclick();
+  await settle();
+  check("Show in Explorer selects the package there", p.revealed, ["D:\\out\\installer.msi"]);
+  p.choose("pkg");
+  check("the folder chosen is for every package of the definition", p.output(), "Output: D:\\out\\installer.pkg");
+  await p.chooseOutput(null);
+  check("a cancelled dialog changes nothing", p.output(), "Output: D:\\out\\installer.pkg");
+  await p.chooseOutput("E:\\");
+  check("the root of a drive", p.output(), "Output: E:\\installer.pkg");
+  await p.open(B);
+  check("another definition has its own folder", [p.output(), p.$("#default-output").hidden], ["Output: C:\\b\\kompou-out\\msi\\installer.msi", true]);
+  const again = start({ storage });
+  await again.open(A);
+  check("the folder is kept for the next start", again.output(), "Output: E:\\installer.pkg");
+  again.$("#default-output").onclick();
+  check("reset gives the folder next to the definition back", [again.output(), again.$("#default-output").hidden], ["Output: C:\\a\\kompou-out\\pkg\\installer.pkg", true]);
+  const mac = start({ os: "macOS" });
+  await mac.open("\\Users\\me\\installer.ts");
+  await mac.chooseOutput("/Users/me/out");
+  check("a folder of macOS or Linux, as the page writes paths", mac.output(), "Output: \\Users\\me\\out\\installer.msi");
+}
+
+{
+  // The page finds its elements by id: one that the Editor and the Previewer both have is found in the first only.
+  const ids = ["index.html", "app.js", "editor.js", "previewer.js"].flatMap((f) => [...new Set([...web(f).matchAll(/\sid="([\w-]+)"/g)].map((m) => m[1]))]);
+  check("no id in two parts of the page", ids.filter((id, i) => ids.indexOf(id) !== i), []);
 }
 
 {

@@ -81,6 +81,10 @@
     return id;
   }
 
+  // The folder where the Editor of kompou-gui writes packages (`outputs` in src/gui/web/app.js). importDirectory leaves it
+  // out: the package would have the packages of the builds before in it, and grow with every build.
+  const inOutputFolder = (path) => /(^|[\\/])kompou-out[\\/]/i.test(path);
+
   /**
    * One component per file for everything below `source` (relative to installer.ts).
    * Sub-folders become directories under `directory`.
@@ -108,6 +112,7 @@
         excludedDirs.add(rel);
         continue;
       }
+      if (inOutputFolder(rel + "/")) continue;
       const parts = rel.split("/");
       const name = parts.pop();
       const parentRel = parts.join("/");
@@ -115,10 +120,15 @@
       dirIds[rel] = id;
       directories[id] = { parent: dirIds[parentRel], name };
     }
+    let leftOut = 0;
     // Symbolic links (only listed for the macOS targets) are packaged as links, one to a folder too.
     for (const rel of listing.files.concat(listing.links)) {
       if (inExcludedDir(rel) || exclude.some((g) => g(rel))) continue;
       if (include && !include.some((g) => g(rel))) continue;
+      if (inOutputFolder(rel)) {
+        leftOut++;
+        continue;
+      }
       const parts = rel.split("/");
       parts.pop();
       const dirRel = parts.join("/");
@@ -132,6 +142,20 @@
       if (o.win64 !== undefined) comp.win64 = o.win64;
       components[id] = comp;
     }
+    if (leftOut)
+      __kompou_host_warn(
+        "KOMPOU0207",
+        `importDirectory("${source}")`,
+        `${leftOut} file(s) in the folder kompou-out, where kompou-gui writes packages, are not imported`,
+        'Add "kompou-out" to `exclude` to leave the folder out without this warning. Files to install need a folder of another name.'
+      );
+    else if (inOutputFolder(source + "/"))
+      __kompou_host_warn(
+        "KOMPOU0207",
+        `importDirectory("${source}")`,
+        "the folder is in kompou-out, where kompou-gui writes packages: the package can get the packages of earlier builds in it",
+        "Keep the files to install in another folder."
+      );
     // Folders left without files (everything in them excluded or not included) are dropped.
     const used = new Set(Object.values(components).map((c) => c.directory));
     const subfolders = new Map();

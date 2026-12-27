@@ -94,7 +94,7 @@ WebKitGTK and is built from source for now ([platforms.md](platforms.md#kompou-g
 | ---- | ------------ |
 | Project | The definition files in the entry's folder and two levels below it, without `node_modules`. Click one to edit it. |
 | Code | A code editor ([CodeMirror 6](https://codemirror.net/)) with TypeScript, JavaScript and JSON highlighting, line numbers, bracket matching, folding, search and replace (Ctrl+F), multiple cursors and undo per file. **Whitespace** shows spaces as dots and tabs as arrows, and marks trailing whitespace. Tab indents, Enter keeps the indentation, Ctrl+S saves, Ctrl+B builds. The diagnostics of the last build are underlined in the code and marked next to the line numbers; hover over them to read them. Files keep their line ends (CRLF or LF) when saved. **Open in external editor** opens the file in VS Code at the cursor line (`code -g`). Without VS Code, it uses the file's default editor. |
-| Build | **Build** runs the same pipeline as `kompou build` and writes `<entry name>.msi` next to the entry. The list next to it chooses the package, as `--target` does: `.msi`, `.pkg` or `.dmg` ([below](#macos-packages)). **ICE validation** adds `--validate` (`.msi` only, on Windows only). With **Build on save**, every save rebuilds the package, including changes saved in another editor. After a build, **Show in Previewer** switches to the package (`.msi` only) and **Show in Explorer** selects it in a folder window. **Log**, closed by default, holds the full output of the build. |
+| Build | **Build** runs the same pipeline as `kompou build` and writes `<entry name>.msi` ([where](#where-the-package-goes)). The list next to it chooses the package, as `--target` does: `.msi`, `.pkg` or `.dmg` ([below](#macos-packages)). **ICE validation** adds `--validate` (`.msi` only, on Windows only). With **Build on save**, every save rebuilds the package, including changes saved in another editor. After a build, **Show in Previewer** switches to the package (`.msi` only) and **Show in Explorer** selects it in a folder window. **Log**, closed by default, holds the full output of the build. |
 | Diagnostics | Every error and warning, with its code, location, message and fix. **line N** jumps to the line it is about. For esbuild errors that line comes from the message. For definition errors the app searches the entry file for the keys in the location, such as `directories.BINFOLDER.parent`. |
 
 **Completion.** The Code pane offers names while you type, and with Ctrl+Space, in TypeScript, JavaScript and JSON
@@ -122,6 +122,18 @@ can be the shortcut that switches the input source, Option+I opens the list too.
 Unsaved edits are kept per file while you switch files. A build saves every changed file first. If
 a file changes on disk while you have unsaved edits in it, a banner offers **Reload** or **Keep my
 changes**. Files you have not edited are reloaded silently.
+
+### Where the package goes
+
+A build of the Editor writes the package to a folder `kompou-out` next to the definition: `kompou-out\msi\installer.msi`,
+`kompou-out\pkg\installer.pkg` or `kompou-out\dmg\installer.dmg` for `installer.ts`. **Output** in the Build pane shows
+the path. **change** next to it chooses another folder, which is kept for the definition and used for all three packages;
+**reset** goes back to the first one. A build makes the folder when it is not there, and replaces the package of the build
+before. `importDirectory()` leaves `kompou-out` out ([definition.md](definition.md#importdirectory)), but not a folder that
+you choose: do not choose one that the definition installs, or the next package has this one in it.
+
+`kompou build` without `-o` still writes the package next to the definition, as the Editor did up to v1.4.0: an
+`installer.msi` there is not the one the Editor builds now.
 
 ### macOS packages
 

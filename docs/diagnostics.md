@@ -184,6 +184,7 @@ test (or a reason in `tests/diagnostics-untested.txt`).
 | `KOMPOU0204` | error | the definition is not a `.ts`, `.js` or `.json` file |
 | `KOMPOU0205` | error | the definition did not evaluate to an object (no `export default defineProduct(...)`) |
 | `KOMPOU0206` | warning | a renamed function such as `harvestDirectory` (now `importDirectory`) |
+| `KOMPOU0207` | warning | `importDirectory` found `kompou-out`, the folder of the packages that kompou-gui builds: its files are left out, or the import is of that folder itself |
 | `KOMPOU0211` | error | the deferred scripts or the native action settings could not be embedded in the CA host |
 | `KOMPOU0212` | error | the `--cahost` DLL is too old for deferred script actions or native actions |
 
@@ -495,7 +496,7 @@ keep their codes there: `KOMPOU1011` (a macOS folder is redefined), `KOMPOU1013`
 | ---- | -------- | ------- |
 | `KOMPOU4101` | error | a file of 8 GiB or more, which a `.pkg` cannot carry |
 | `KOMPOU4102` | error | two files, or a file and a folder, install to the same path in one package, or to paths that are the same to a Mac: they differ only in upper and lower case or in how a letter with an accent is written |
-| `KOMPOU4103` | error | the `.pkg` could not be written (a source file cannot be read, the output folder is missing or not writable) |
+| `KOMPOU4103` | error | the `.pkg` could not be written (a source file cannot be read, the output folder cannot be made or is not writable) |
 | `KOMPOU4104` | error | `SOURCE_DATE_EPOCH` is not a number of seconds since 1970 |
 | `KOMPOU4105` | error | the `.dmg` could not be written (a file for the volume cannot be read, the output folder is missing or not writable) |
 | `KOMPOU4106` | error | a name on the disk image is empty or longer than 255 UTF-16 code units (`macos.dmg.volumeName`, `product.name`, the picture of `macos.dmg.background`) |

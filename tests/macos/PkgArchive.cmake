@@ -7,8 +7,8 @@
 # The time in the packages comes from SOURCE_DATE_EPOCH, which this script sets.
 cmake_minimum_required(VERSION 3.25)
 
+# The build makes the folder of the package.
 file(REMOVE_RECURSE "${WORK}")
-file(MAKE_DIRECTORY "${WORK}")
 set(ENV{SOURCE_DATE_EPOCH} 1700000000)
 foreach(_n 1 2)
   execute_process(COMMAND "${KOMPOU}" build "${ENTRY}" --target pkg -o "${WORK}/${_n}.pkg"

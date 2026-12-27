@@ -113,9 +113,10 @@ std::optional<std::string> showOpenDialog(void* owner, FileDialogKind kind, cons
                 extensions = {"json"};
                 break;
             case FileDialogKind::Folder:
-                panel.message = @"Add a folder of practices";
+                panel.message = @"Choose a folder";
                 panel.canChooseFiles = NO;
                 panel.canChooseDirectories = YES;
+                panel.canCreateDirectories = YES;
                 break;
         }
         NSMutableArray<UTType*>* types = [NSMutableArray array];

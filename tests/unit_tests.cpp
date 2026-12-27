@@ -768,6 +768,41 @@ TEST(missing_folder_of_a_definition_names_the_path) {
     std::filesystem::remove_all(work, ec);
 }
 
+TEST(import_directory_leaves_out_the_packages_of_kompou_gui) {
+    auto work = std::filesystem::temp_directory_path() / ("kompou-unit-" + formatGuid(uuidV4()));
+    for (auto file : {"app.txt", "sub/tool.txt", "kompou-out/msi/installer.msi", "sub/Kompou-Out/pkg/installer.pkg", "my-kompou-out/kept.txt"}) {
+        std::filesystem::create_directories((work / file).parent_path());
+        std::ofstream(work / file, std::ios::binary) << "x";
+    }
+    // The warnings of a definition that imports `source`, and what it imports as JSON.
+    std::string json;
+    auto warningsOf = [&](const std::string& source, const std::string& options) {
+        std::ofstream(work / "installer.js", std::ios::binary)
+            << "const k = require(\"kompou\");\nmodule.exports = k.defineProduct(k.importDirectory(\"" << source
+            << "\", { directory: \"D\", feature: \"F\"" << options << " }));\n";
+        frontend::Options opt;
+        opt.entry = (work / "installer.js").u8string();
+        Diagnostics d;
+        CHECK(frontend::evaluateDefinition(opt, json, d));
+        std::string messages;
+        for (auto& i : d.items)
+            if (i.code == "KOMPOU0207") messages += i.message + "\n";
+        return messages;
+    };
+    CHECK(warningsOf(".", "").find("2 file(s)") != std::string::npos);
+    CHECK(json.find("app.txt") != std::string::npos && json.find("tool.txt") != std::string::npos && json.find("kept.txt") != std::string::npos);
+    CHECK(json.find("installer.msi") == std::string::npos && json.find("installer.pkg") == std::string::npos);
+    CHECK(json.find("\"kompou-out\"") == std::string::npos && json.find("\"Kompou-Out\"") == std::string::npos);  // nor its folders
+    // Left out by the definition itself, or not included: nothing to say.
+    CHECK_EQ(warningsOf(".", ", exclude: [\"kompou-out\"]"), std::string());
+    CHECK_EQ(warningsOf(".", ", include: [\"*.txt\"]"), std::string());
+    // The folder itself: imported as the definition says, with a warning.
+    CHECK(warningsOf("kompou-out/msi", "").find("earlier builds") != std::string::npos);
+    CHECK(json.find("installer.msi") != std::string::npos);
+    std::error_code ec;
+    std::filesystem::remove_all(work, ec);
+}
+
 TEST(multi_file_component_needs_key_path) {
     auto json = definition("1.0.0", R"(, "tables": {})");
     json = replaceAll(json, R"("file": "hello.txt")", R"("files": ["hello.txt", { "source": "hello.txt", "name": "copy.txt" }])");

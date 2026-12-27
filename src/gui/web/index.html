@@ -80,12 +80,16 @@
           <label title="Check the .msi with the ICE rules of the Windows SDK (on Windows only)"><input type="checkbox" id="opt-validate"> ICE validation</label>
           <label><input type="checkbox" id="opt-autobuild"> Build on save</label>
         </div>
-        <div class="build-output" id="build-output-path"></div>
+        <div class="build-output">
+          <span id="build-output-path"></span>
+          <button class="link" id="choose-output" title="Choose the folder the package is written to">change</button>
+          <button class="link" id="default-output" title="Write the package to a folder next to the definition again" hidden>reset</button>
+        </div>
         <div class="esbuild" id="esbuild-status"></div>
         <div class="build-status" id="build-status"></div>
         <div class="build-actions" id="build-actions" hidden>
           <button id="show-in-previewer"><span class="icon" aria-hidden="true">&#xE890;</span>Show in Previewer</button>
-          <button id="reveal-package"><span class="icon" aria-hidden="true">&#xE838;</span>Show in Explorer</button>
+          <button id="reveal-output"><span class="icon" aria-hidden="true">&#xE838;</span>Show in Explorer</button>
         </div>
         <div class="pane-title small">Diagnostics</div>
         <ul class="diagnostics" id="diagnostics"></ul>

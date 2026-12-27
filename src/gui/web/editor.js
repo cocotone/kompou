@@ -455,7 +455,24 @@
     els.target.value = target;
     els.validate.disabled = !ice;
     els.validate.checked = ice && settings.get("validate", false);
-    els.outputPath.textContent = "Output: " + E.root + "\\" + basename(E.entry).replace(/\.[^.]+$/, "") + "." + target;
+    els.outputPath.textContent = "Output: " + outputs.package(E.entry);
+    els.defaultOutput.hidden = outputs.chosen.get(E.entry) === null;
+  }
+
+  /// Shows a new choice of the package or of its folder: the last build was of another one.
+  function targetChanged() {
+    showTarget();
+    E.lastBuild = null;
+    renderBuild(null);
+  }
+
+  async function chooseOutput() {
+    const entry = E.entry;
+    const r = await host.job("pickFile", "folder", outputs.folder(entry), []);
+    if (!r.path) return;
+    outputs.chosen.set(entry, r.path.replace(/\//g, "\\")); // as the page writes paths, on macOS and Linux too
+    if (E.entry === entry && !E.building) targetChanged();
+    else if (E.entry === entry) showTarget();
   }
 
   async function updateEsbuild() {
@@ -547,7 +564,7 @@
     if (!(await saveAll())) return;
     E.building = true;
     els.build.disabled = true;
-    els.target.disabled = true;
+    els.target.disabled = els.chooseOutput.disabled = els.defaultOutput.disabled = true;
     const entry = E.entry;
     const target = targets.get(entry);
     els.buildStatus.innerHTML = `<span class="running"><span class="spinner small" role="progressbar" aria-label="Building"></span>Building…</span>`;
@@ -557,6 +574,7 @@
       result = await host.job("build", {
         entry,
         target,
+        output: outputs.package(entry),
         validate: els.validate.checked,
         esbuild: settings.get("esbuild", ""),
       });
@@ -565,7 +583,7 @@
     }
     E.building = false;
     els.build.disabled = false;
-    els.target.disabled = false;
+    els.target.disabled = els.chooseOutput.disabled = els.defaultOutput.disabled = false;
     // Another definition opened during the build: the result is not about the one shown now.
     if (E.entry === entry) {
       result.target = target;
@@ -662,6 +680,8 @@
         validate: $("#opt-validate"),
         autobuild: $("#opt-autobuild"),
         outputPath: $("#build-output-path"),
+        chooseOutput: $("#choose-output"),
+        defaultOutput: $("#default-output"),
         esbuild: $("#esbuild-status"),
         buildStatus: $("#build-status"),
         buildActions: $("#build-actions"),
@@ -673,9 +693,12 @@
       els.target.hidden = !App.info.macosTargets; // a kompou built without them (KOMPOU_MACOS_TARGETS)
       els.target.onchange = () => {
         targets.set(E.entry, els.target.value);
-        showTarget();
-        E.lastBuild = null; // the last build was of another package
-        renderBuild(null);
+        targetChanged();
+      };
+      els.chooseOutput.onclick = chooseOutput;
+      els.defaultOutput.onclick = () => {
+        outputs.chosen.set(E.entry, null);
+        targetChanged();
       };
       els.autobuild.checked = settings.get("autobuild", true);
       els.validate.onchange = () => settings.set("validate", els.validate.checked);
@@ -700,7 +723,7 @@
       els.showInPreviewer.onclick = () => {
         App.setMode("previewer");
       };
-      $("#reveal-package").onclick = () => E.lastBuild && host.call("reveal", E.lastBuild.output);
+      $("#reveal-output").onclick = () => E.lastBuild && host.call("reveal", E.lastBuild.output);
       document.addEventListener("keydown", e => {
         if (App.mode !== "editor") return;
         if (e.ctrlKey && e.key.toLowerCase() === "b") (e.preventDefault(), build());
