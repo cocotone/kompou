@@ -140,6 +140,8 @@
   // rules. A glyph missing here keeps its box and is reported once on the console; porting.gui-icons
   // (porting/common/gui/CheckIcons.cmake) lists the ones the page uses without a drawing.
   const ICONS = {
+    E706: '<circle cx="8" cy="8" r="3"/><path d="M8 1.5v1.5M8 13v1.5M1.5 8H3M13 8h1.5M3.4 3.4l1.1 1.1M11.5 11.5l1.1 1.1M3.4 12.6l1.1-1.1M11.5 4.5l1.1-1.1"/>', // Brightness (the sun)
+    E708: '<path d="M13.5 9.75A6 6 0 1 1 6.25 2.5a4.75 4.75 0 0 0 7.25 7.25z"/>', // QuietHours (the moon)
     E711: '<path d="M4 4l8 8M12 4l-8 8"/>', // Cancel
     E713: // Setting
       '<path d="M12.81 6.62L14.67 6.94L14.67 9.06L12.81 9.38L12.37 10.42L13.46 11.97L11.97 13.46L10.42 12.37L9.38 12.81' +
@@ -153,6 +155,7 @@
     E76C: '<path d="M6 3.5L10.5 8L6 12.5"/>', // ChevronRight
     E7B8: '<path d="M8 1.5l6 3v7l-6 3l-6-3v-7z"/><path d="M2 4.5l6 3l6-3M8 7.5v7"/>', // Package
     E7BA: '<path d="M8 2L1.5 13.5h13z"/><path d="M8 6.5V10M8 12v.01"/>', // Warning
+    E7F4: '<path d="M1.5 2.5h13v8.5h-13zM8 11v2.5M5 13.5h6"/>', // TVMonitor
     E838: '<path d="M1.5 12.5v-9h4L7 5h5v2"/><path d="M1.5 12.5l2-5.5h11l-2 5.5z"/>', // FolderOpen
     E890: '<path d="M1.5 8S4 3.5 8 3.5S14.5 8 14.5 8S12 12.5 8 12.5S1.5 8 1.5 8z"/><circle cx="8" cy="8" r="2"/>', // View
     E897: '<path d="M5.25 5.5a2.75 2.75 0 1 1 4.6 2.05C8.7 8.5 8 9 8 10.25M8 13v.01"/>', // Help

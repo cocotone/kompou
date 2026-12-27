@@ -8,7 +8,6 @@
   const language = new CM.Compartment();
   const whitespace = new CM.Compartment();
   const darkTheme = new CM.Compartment();
-  const darkQuery = matchMedia("(prefers-color-scheme: dark)");
 
   const highlightStyle = CM.HighlightStyle.define([
     { tag: [CM.tags.keyword, CM.tags.controlKeyword, CM.tags.operatorKeyword, CM.tags.definitionKeyword, CM.tags.moduleKeyword,
@@ -21,7 +20,7 @@
   ]);
 
   // The page's colours (style.css), light or dark; `dark` only picks CodeMirror's defaults for what is not set here.
-  const theme = dark => CM.EditorView.theme({
+  const editorTheme = dark => CM.EditorView.theme({
     "&": { height: "100%", color: "var(--text)", backgroundColor: "var(--code-bg)", fontSize: "13px" },
     "&.cm-focused": { outline: "none" },
     ".cm-scroller": { fontFamily: "var(--mono)", lineHeight: "var(--line)" },
@@ -138,7 +137,7 @@
         ]),
         language.of(languageFor(path)),
         whitespace.of(whitespaceExtension()),
-        darkTheme.of(theme(darkQuery.matches)),
+        darkTheme.of(editorTheme(theme.dark())),
         targetLine,
         CM.EditorView.updateListener.of(onUpdate),
       ],
@@ -147,7 +146,7 @@
 
   // The settings that are the same for every file, applied to the state the view shows.
   function applySettings() {
-    view.dispatch({ effects: [whitespace.reconfigure(whitespaceExtension()), darkTheme.reconfigure(theme(darkQuery.matches))] });
+    view.dispatch({ effects: [whitespace.reconfigure(whitespaceExtension()), darkTheme.reconfigure(editorTheme(theme.dark()))] });
   }
 
   let view = null;
@@ -711,7 +710,7 @@
         applySettings();
         view.focus();
       };
-      darkQuery.addEventListener("change", applySettings);
+      theme.changed.push(applySettings);
       $("#completion-settings").onclick = () => completion.showSettings(prepareCompletion, () => view.focus());
 
       $("#save-file").onclick = () => save();

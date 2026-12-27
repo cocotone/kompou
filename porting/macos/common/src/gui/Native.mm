@@ -185,16 +185,23 @@ bool systemUsesDarkTheme() {
     }
 }
 
-void setWindowTheme(void* window, bool dark) {
+void setWindowTheme(void* window, bool dark, bool chosen) {
     @autoreleasepool {
         NSWindow* w = (__bridge NSWindow*)window;
         if (!w) return;
-        w.appearance = [NSAppearance appearanceNamed:dark ? NSAppearanceNameDarkAqua : NSAppearanceNameAqua];
+        // The page gets the window's appearance as prefers-color-scheme. Without one of its own the window follows macOS,
+        // and the page learns of a change.
+        w.appearance = chosen ? [NSAppearance appearanceNamed:dark ? NSAppearanceNameDarkAqua : NSAppearanceNameAqua] : nil;
         // The title bar shows the window's background, the page's base layer (--base in style.css), so that the
         // title bar and the page's title area read as one surface (the caption colour of Windows 11).
         w.titlebarAppearsTransparent = YES;
-        w.backgroundColor = dark ? [NSColor colorWithSRGBRed:0x20 / 255.0 green:0x20 / 255.0 blue:0x20 / 255.0 alpha:1]
-                                 : [NSColor colorWithSRGBRed:0xf3 / 255.0 green:0xf3 / 255.0 blue:0xf3 / 255.0 alpha:1];
+        w.backgroundColor = [NSColor colorWithName:nil
+                                   dynamicProvider:^NSColor*(NSAppearance* appearance) {
+                                       NSAppearanceName name = [appearance
+                                           bestMatchFromAppearancesWithNames:@[ NSAppearanceNameAqua, NSAppearanceNameDarkAqua ]];
+                                       double v = ([name isEqualToString:NSAppearanceNameDarkAqua] ? 0x20 : 0xf3) / 255.0;
+                                       return [NSColor colorWithSRGBRed:v green:v blue:v alpha:1];
+                                   }];
     }
 }
 

@@ -4,6 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Kompou</title>
+<script>
+  // The theme before the page is drawn; then theme in app.js.
+  document.documentElement.dataset.theme = (choice =>
+    choice === '"dark"' || (choice !== '"light"' && matchMedia("(prefers-color-scheme: dark)").matches) ? "dark" : "light"
+  )(localStorage.getItem("setting.theme"));
+</script>
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
@@ -21,6 +27,7 @@
     <button id="open-msi" title="Open a .msi in the Previewer (Ctrl+Shift+O)"><span class="icon" aria-hidden="true">&#xE7B8;</span>Open .msi…</button>
     <button class="subtle pane-toggle" id="toggle-left" aria-label="Left pane" title="The left pane (Ctrl+3)" disabled><span class="icon" aria-hidden="true">&#xE90C;</span></button>
     <button class="subtle pane-toggle" id="toggle-right" aria-label="Right pane" title="The right pane (Ctrl+4)" disabled><span class="icon" aria-hidden="true">&#xE90D;</span></button>
+    <button class="subtle" id="theme-button" aria-haspopup="menu" aria-label="Theme" title="Theme: light, dark or the system's"><span class="icon" aria-hidden="true">&#xE7F4;</span></button>
     <button class="subtle" id="help-button" aria-haspopup="menu" aria-label="Help" title="Help: documentation, updates and the version of Kompou"><span class="icon" aria-hidden="true">&#xE897;</span></button>
   </div>
 </header>
@@ -140,6 +147,7 @@
 </div>
 <div class="menu" id="examples-menu" role="menu" aria-label="Examples" hidden></div>
 <div class="menu help-menu" id="help-menu" role="menu" aria-label="Help" hidden></div>
+<div class="menu help-menu theme-menu" id="theme-menu" role="menu" aria-label="Theme" hidden></div>
 <div class="menu help-menu" id="context-menu" role="menu" aria-label="Commands of the file" hidden></div>
 <div class="toast" id="toast" role="status" hidden></div>
 

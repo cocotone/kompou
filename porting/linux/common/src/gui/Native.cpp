@@ -151,6 +151,9 @@ void setPreferDark(bool dark) {
         g_object_set(settings, "gtk-application-prefer-dark-theme", dark ? TRUE : FALSE, nullptr);
 }
 
+/// The user chose the theme in the app (setWindowTheme): the desktop's changes wait until the choice is the system's again.
+bool themeChosen = false;
+
 /// Follows the portal's color-scheme while kompou-gui runs: GTK 3 does not, and the page follows GTK (its
 /// prefers-color-scheme), which then tells setWindowTheme.
 void followColorScheme() {
@@ -169,7 +172,7 @@ void followColorScheme() {
             if (std::strcmp(ns, "org.freedesktop.appearance") == 0 && std::strcmp(key, "color-scheme") == 0 &&
                 g_variant_is_of_type(value, G_VARIANT_TYPE_UINT32)) {
                 guint32 scheme = g_variant_get_uint32(value);
-                setPreferDark(scheme == 1 || (scheme == 0 && gtkSettingsDark()));
+                if (!themeChosen) setPreferDark(scheme == 1 || (scheme == 0 && gtkSettingsDark()));
             }
             if (value) g_variant_unref(value);
         },
@@ -329,12 +332,13 @@ bool systemUsesDarkTheme() {
     return scheme == 1 || (scheme == 0 && gtkSettingsDark());
 }
 
-void setWindowTheme(void* window, bool dark) {
+void setWindowTheme(void* window, bool dark, bool chosen) {
     // The window's title bar and decorations are GTK's (client-side on GNOME): the theme's dark variant, which
     // WebKitGTK also gives the page as prefers-color-scheme. GTK has the setting for the whole application, and
-    // kompou-gui has one window.
+    // kompou-gui has one window. With the system's theme, `dark` can still be the choice before: the page asked GTK.
     (void)window;
-    setPreferDark(dark);
+    themeChosen = chosen;
+    setPreferDark(chosen ? dark : systemUsesDarkTheme());
 }
 
 std::vector<std::string> systemAccentPalette() {

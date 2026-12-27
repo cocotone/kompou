@@ -132,7 +132,7 @@ function closeModal() {
   closed?.();
 }
 
-// The menus: those of the top bar (Examples, Help), under their button, and the one of a right click, at the pointer. One is
+// The menus: those of the top bar (Examples, Theme, Help), under their button, and the one of a right click, at the pointer. One is
 // open at a time; a click elsewhere or Esc closes it.
 const menus = {
   /// The button opens the menu with the HTML of `html()` (its items are .menu-item buttons), which `bind(menu)` connects.
@@ -469,18 +469,60 @@ const folders = {
 };
 
 // The user's accent colour (Light3 … Dark3 of the system palette) replaces the default Windows blue
-// in style.css, and the title bar follows the page's light or dark theme.
+// in style.css.
 function applySystemLook(palette) {
   const names = ["light3", "light2", "light1", "", "dark1", "dark2", "dark3"];
   (palette || []).forEach((c, i) => {
     if (i < names.length && /^#[0-9a-f]{6}$/i.test(c))
       document.documentElement.style.setProperty("--sys-accent" + (names[i] ? "-" + names[i] : ""), c);
   });
-  const dark = matchMedia("(prefers-color-scheme: dark)");
-  const sync = () => host.call("setTheme", dark.matches);
-  dark.addEventListener("change", sync);
-  sync();
 }
+
+// The light or dark theme: the user's choice in the Theme menu, or the system's, also when that changes while the app runs.
+// style.css reads it from data-theme; the host gives it to the title bar.
+const theme = {
+  choices: [["system", "&#xE7F4;", "System setting"], ["light", "&#xE706;", "Light"], ["dark", "&#xE708;", "Dark"]],
+  system: matchMedia("(prefers-color-scheme: dark)"),
+  changed: [], // functions to call after a change
+
+  choice() {
+    const saved = settings.get("theme", "system");
+    return this.choices.some(([id]) => id === saved) ? saved : "system";
+  },
+  dark() {
+    return this.choice() === "system" ? this.system.matches : this.choice() === "dark";
+  },
+  choose(id) {
+    settings.set("theme", id);
+    this.apply();
+  },
+
+  apply() {
+    document.documentElement.dataset.theme = this.dark() ? "dark" : "light";
+    // On macOS and Linux the title bar's theme is also what the page gets as the system's. With "system" the host gives the
+    // window the system's theme back, and the query changes after this call.
+    host.call("setTheme", this.dark(), this.choice() !== "system");
+    $("#theme-button .icon").innerHTML = this.choices.find(([id]) => id === this.choice())[1];
+    for (const f of this.changed) f();
+  },
+
+  init() {
+    this.system.addEventListener("change", () => this.apply());
+    menus.attach(
+      $("#theme-button"),
+      $("#theme-menu"),
+      () =>
+        this.choices
+          .map(([id, glyph, text]) => `<button class="menu-item" role="menuitemradio" aria-checked="${id === this.choice()}" data-theme-choice="${id}"><span class="icon" aria-hidden="true">${glyph}</span>${text}` +
+            (id === this.choice() ? `<span class="icon check" aria-hidden="true">&#xE73E;</span></button>` : "</button>"))
+          .join(""),
+      menu => {
+        for (const b of $$("[data-theme-choice]", menu)) b.onclick = () => (menus.close(), this.choose(b.dataset.themeChoice));
+      },
+    );
+    this.apply();
+  },
+};
 
 // ---------------------------------------------------------------- examples
 // The examples of the release (examples/ next to the program; the host finds them), in the Examples menu of the top
@@ -1090,6 +1132,7 @@ const App = {
     await host.ready();
     this.info = await host.call("init");
     applySystemLook(this.info.accentPalette);
+    theme.init();
     for (const b of $$(".mode")) b.onclick = () => this.setMode(b.dataset.mode);
     $("#open-definition").onclick = () => this.pick("definition");
     $("#open-msi").onclick = () => this.pick("msi");

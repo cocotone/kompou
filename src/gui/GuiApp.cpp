@@ -509,7 +509,8 @@ struct App::Impl {
         });
 
         wv.bind("kompou_setTheme", [this](const ValueView& args) -> Value {
-            setWindowTheme(window->getWindowHandle(), args.size() > 0 && args[0].isBool() && args[0].getBool());
+            auto flag = [&](uint32_t i) { return args.size() > i && args[i].isBool() && args[i].getBool(); };
+            setWindowTheme(window->getWindowHandle(), flag(0), flag(1));
             return choc::value::createBool(true);
         });
 
@@ -967,7 +968,7 @@ bool App::start() {
     d.window = std::make_unique<choc::ui::DesktopWindow>(choc::ui::Bounds{100, 100, 1360, 880});
     d.window->setWindowTitle("Kompou");
     setWindowIcon(d.window->getWindowHandle());
-    setWindowTheme(d.window->getWindowHandle(), systemUsesDarkTheme());  // the page updates it
+    setWindowTheme(d.window->getWindowHandle(), systemUsesDarkTheme(), false);  // the page updates it
     d.window->setResizable(true);
     d.window->setMinimumSize(960, 600);
     d.window->centreWithSize(1360, 880);

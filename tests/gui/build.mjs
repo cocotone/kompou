@@ -61,14 +61,14 @@ const element = (find = () => element()) => ({
 function start({ storage = new Map(), macosTargets = true, os = "Windows", innerWidth = 1360 } = {}) {
   const elements = new Map();
   const $ = (selector) => elements.get(selector) ?? elements.set(selector, element($)).get(selector);
-  const page = { $, builds: [], previews: [], revealed: [], asked: [], picked: null, data: new Map(), storage };
+  const page = { $, builds: [], previews: [], revealed: [], asked: [], picked: null, themes: [], system: { matches: false, addEventListener: (_, f) => (page.system.changed = f) }, data: new Map(), storage };
   $("#editor-layout").hidden = $("#previewer-layout").hidden = true; // as in index.html
   const context = vm.createContext({
     console, CM, innerWidth,
     document: { querySelector: $, querySelectorAll: () => [], getElementById: (id) => $("#" + id), createElement: element,
                 addEventListener() {}, documentElement: element() },
     localStorage: { getItem: (k) => storage.get(k) ?? null, setItem: (k, v) => storage.set(k, v), removeItem: (k) => storage.delete(k) },
-    matchMedia: () => ({ matches: false, addEventListener() {} }),
+    matchMedia: () => page.system,
     addEventListener() {}, setTimeout: () => 0, clearTimeout() {}, confirm: () => true, navigator: { language: "en" },
     fetch: async (url) => ({ json: async () => page.data.get(url) }),
     // The host. A build waits for page.finish().
@@ -85,6 +85,7 @@ function start({ storage = new Map(), macosTargets = true, os = "Windows", inner
     kompou_stat: async () => ({}),
     kompou_findEsbuild: async () => "esbuild",
     kompou_setTitle: async () => {},
+    kompou_setTheme: async (...args) => page.themes.push(args),
     kompou_probe: async () => ({ exists: true }),
     kompou_createFromPractice: async (_, answers, folder) => ({ path: `${folder}\\installer.ts` }),
   });
@@ -92,14 +93,15 @@ function start({ storage = new Map(), macosTargets = true, os = "Windows", inner
   vm.runInContext(web("app.js"), context, { filename: "app.js" });
   vm.runInContext("const completion = { enabled: () => false, source: () => null, prepare() {} };", context);
   vm.runInContext(web("editor.js"), context, { filename: "editor.js" });
-  const { App, practiceForm, panes, recent, ownPath } = vm.runInContext("({ App, practiceForm, panes, recent, ownPath })", context);
+  const { App, practiceForm, panes, recent, ownPath, theme } = vm.runInContext("({ App, practiceForm, panes, recent, ownPath, theme })", context);
   App.info = { macosTargets, os, cwd: "C:\\" };
   App.mode = "editor";
   App.views.previewer = { open: (path, opts) => page.previews.push([path, opts.fromBuild]) };
   App.views.editor.init();
   panes.init();
   Object.assign(page, {
-    App, practiceForm, recent, ownPath,
+    App, practiceForm, recent, ownPath, theme,
+    look: () => [context.document.documentElement.dataset.theme, page.themes.at(-1)],
     resize: (width) => ((context.innerWidth = width), panes.update()),
     /// The width of a pane of the Editor, null when it is hidden.
     width: (id) => ($(`#${id}-pane`).hidden ? null : parseInt($("#editor-layout").style["--" + id])),
@@ -222,6 +224,25 @@ const last = (page) => page.builds.at(-1) && { target: page.builds.at(-1).target
   p.recent.clear("definitions");
   check("one list of Recent is cleared, not the other", [p.recent.list("definitions"), p.recent.list("packages")], [[], ["C:\\a\\x.msi"]]);
   check("a path is copied as the OS writes it", [p.ownPath(A), start({ os: "macOS" }).ownPath("\\Users\\me\\installer.ts")], [A, "/Users/me/installer.ts"]);
+}
+
+{
+  const storage = new Map();
+  const p = start({ storage });
+  p.theme.init();
+  check("the system's theme at first", p.look(), ["light", [false, false]]);
+  p.system.matches = true;
+  p.system.changed();
+  check("a change of the system's theme is followed", p.look(), ["dark", [true, false]]);
+  p.theme.choose("light");
+  p.system.changed();
+  check("a theme chosen stays, whatever the system's", p.look(), ["light", [false, true]]);
+  const again = start({ storage });
+  again.theme.init();
+  check("it is kept for the next start", again.look(), ["light", [false, true]]);
+  again.system.matches = true;
+  again.theme.choose("system");
+  check("the system's theme again", again.look(), ["dark", [true, false]]);
 }
 
 {

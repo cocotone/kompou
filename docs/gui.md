@@ -26,6 +26,9 @@ side of the window hides the pane. While the Build pane is hidden, Ctrl+B still 
 shows the result; click it to show the pane. The app keeps the panes and their widths for the next start. In a window too
 narrow for these widths, the panes are shown narrower.
 
+**Theme.** The menu left of the Help menu chooses the light theme, the dark theme or the system's (the default, which also
+follows a change while the app runs). The app keeps the choice for the next start.
+
 **What opens.** The app opens package definitions (`.ts`, `.mts`, `.cts`, `.js`, `.mjs`, `.cjs` and
 `.json`) in the Editor and `.msi` packages in the Previewer. The Open dialogs show only these files.
 Other files, dropped or given on the command line, are refused with a message. So are the project's

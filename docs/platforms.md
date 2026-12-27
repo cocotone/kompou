@@ -111,7 +111,7 @@ $ open kompou-gui.app --args "$PWD/installer.ts"
   or inside Visual Studio Code.app) when it is installed, otherwise the default text editor (without the line).
 - The commands of the Help menu are in the menu bar too: **About Kompou** and **Check for Updates…** in the Kompou
   menu, the links in the Help menu.
-- The dark theme and the accent colour follow macOS.
+- The accent colour follows macOS, and so does the theme unless the Theme menu chooses one.
 - Open a definition or a package from the window (drop it or use the file dialog) or as an argument. Opening
   files from the Finder or the Dock is not supported yet.
 - The Previewer reports for the Windows target of `inspect` (above), not for the Mac.
@@ -159,7 +159,8 @@ installed. Its `share/` has the desktop file and the icons: copy them into `~/.l
 - "Show in Folder" takes the place of "Show in Explorer": the file manager opens with the file selected (Files,
   Dolphin, Nemo and others that support it), or the folder opens. "Open in editor" uses Visual Studio Code (`code`
   on the `PATH`) when it is installed, otherwise the default text editor (without the line).
-- The dark theme and the accent colour follow the desktop's settings (the desktop portal), or else the GTK theme.
+- The accent colour and the theme follow the desktop's settings (the desktop portal), or else the GTK theme; the Theme menu
+  can choose a theme instead.
 - The Previewer reports for the Windows target of `inspect` (above), not for the Linux machine.
 
 ## How it works

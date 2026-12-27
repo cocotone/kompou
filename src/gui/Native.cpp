@@ -154,7 +154,7 @@ bool systemUsesDarkTheme() {
     return light == 0;
 }
 
-void setWindowTheme(void* window, bool dark) {
+void setWindowTheme(void* window, bool dark, bool /*chosen: the page tells every change*/) {
     auto hwnd = static_cast<HWND>(window);
     if (!hwnd) return;
     // DWMWA_USE_IMMERSIVE_DARK_MODE is 20 from Windows 10 20H1 on and 19 before it.
