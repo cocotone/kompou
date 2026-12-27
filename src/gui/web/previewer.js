@@ -202,12 +202,15 @@
     const r = P.report, p = r.package;
     const scopeText = r.scope.effective === "machine" ? "per-machine" : "per-user";
     $("#package-card").innerHTML =
+      `<button class="subtle close" id="close-package" title="Close package (Ctrl+W)" aria-label="Close package"><span class="icon" aria-hidden="true">&#xE711;</span></button>` +
       `<div class="name">${esc(p.productName || basename(P.path))}</div>` +
       `<div class="meta">${esc(p.productVersion)} · ${esc(p.manufacturer)}</div>` +
       `<div class="meta mono" title="${esc(P.path)}">${esc(basename(P.path))}</div>` +
       `<div class="badges">${badge(p.platform, "accent")}${badge(scopeText, "accent")}` +
       `${r.scope.effective === "machine" ? badge("admin (UAC)", "warn") : r.scope.elevationRequired ? badge("may ask for UAC", "warn", "Summary Word Count bit 3 (elevation not required) is not set") : badge("no admin", "ok")}` +
       `${P.fromBuild ? badge("built here", "ok", P.fromBuild) : ""}</div>`;
+
+    $("#close-package").onclick = () => App.close();
 
     const c = counts();
     $("#section-nav").innerHTML = SECTIONS.map(([id, label]) => {

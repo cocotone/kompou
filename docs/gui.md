@@ -14,8 +14,8 @@
 ```
 
 You can also drop a file on the window. Ctrl+1 and Ctrl+2 switch modes, Ctrl+O opens a definition,
-and Ctrl+Shift+O opens a package. Ctrl+W, or the × after the file's name in the top bar, closes the project or the package
-shown and goes back to the start page of its mode; the other mode keeps what it has open. The app asks first when the project
+and Ctrl+Shift+O opens a package. Ctrl+W, or the × next to the project's or the package's name at the top of the left pane, closes the project or
+the package shown and goes back to the start page of its mode; the other mode keeps what it has open. The app asks first when the project
 has unsaved changes, and so it does when the window is closed. A build that runs goes on, but its result is not shown. Before a file is open, each mode lists the files opened last (up to
 eight definitions and eight packages); click one to open it again. A right click on one opens it, shows it in Explorer,
 copies its path or removes it from the list, and **Clear** empties the list. The files themselves are not touched.
@@ -98,7 +98,7 @@ WebKitGTK and is built from source for now ([platforms.md](platforms.md#kompou-g
 
 | Part | What it does |
 | ---- | ------------ |
-| Project | The files of the entry's folder as a tree, without the names that start with a dot. A click opens and closes a folder; the ones with files to edit are open at first. The definition files (`.ts`, `.js` and the like, in the entry's folder and two levels below it, without `node_modules`) open in the code editor. The other files are dimmed and only to be seen. The tree follows the disk; to add, rename, move or delete files, use Explorer (Finder on macOS). |
+| Project | The name of the entry's folder, its path, and its files as a tree, without the names that start with a dot. A click opens and closes a folder; the ones with files to edit are open at first. The definition files (`.ts`, `.js` and the like, in the entry's folder and two levels below it, without `node_modules`) open in the code editor. The other files are dimmed and only to be seen. The tree follows the disk; to add, rename, move or delete files, use Explorer (Finder on macOS). |
 | Code | A code editor ([CodeMirror 6](https://codemirror.net/)) with TypeScript, JavaScript and JSON highlighting, line numbers, bracket matching, folding, search and replace (Ctrl+F), multiple cursors and undo per file. **Whitespace** shows spaces as dots and tabs as arrows, and marks trailing whitespace. Tab indents, Enter keeps the indentation, Ctrl+S saves, Ctrl+B builds. The diagnostics of the last build are underlined in the code and marked next to the line numbers; hover over them to read them. Files keep their line ends (CRLF or LF) when saved. **Open in external editor** opens the file in VS Code at the cursor line (`code -g`). Without VS Code, it uses the file's default editor. |
 | Build | **Build** runs the same pipeline as `kompou build` and writes `<entry name>.msi` ([where](#where-the-package-goes)). The list next to it chooses the package, as `--target` does: `.msi`, `.pkg` or `.dmg` ([below](#macos-packages)). **ICE validation** adds `--validate` (`.msi` only, on Windows only). With **Build on save**, every save rebuilds the package, including changes saved in another editor. After a build, **Show in Previewer** switches to the package (`.msi` only) and **Show in Explorer** selects it in a folder window. **Log**, closed by default, holds the full output of the build. |
 | Diagnostics | Every error and warning, with its code, location, message and fix. **line N** jumps to the line it is about. For esbuild errors that line comes from the message. For definition errors the app searches the entry file for the keys in the location, such as `directories.BINFOLDER.parent`. |

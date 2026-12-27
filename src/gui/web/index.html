@@ -19,17 +19,16 @@
     <button class="mode" role="tab" data-mode="editor" title="Edit and build a package definition (Ctrl+1)">Editor</button>
     <button class="mode" role="tab" data-mode="previewer" title="See what a package does to the system (Ctrl+2)">Previewer</button>
   </nav>
-  <div class="topbar-file">
-    <span class="topbar-title" id="topbar-title"></span>
-    <button class="subtle" id="close-file" hidden><span class="icon" aria-hidden="true">&#xE711;</span></button>
-  </div>
   <div class="topbar-actions">
     <button class="subtle" id="examples-button" hidden aria-haspopup="menu" title="Open a copy of an example that comes with Kompou"><span class="icon" aria-hidden="true">&#xE8F1;</span>Examples</button>
     <button class="subtle" id="practices-button" title="How kinds of products are installed: Kompou's practices and yours"><span class="icon" aria-hidden="true">&#xE73E;</span>Practices</button>
+    <span class="divider" role="separator"></span>
     <button id="open-definition" title="Open installer.ts (Ctrl+O)"><span class="icon" aria-hidden="true">&#xE8E5;</span>Open definition…</button>
     <button id="open-msi" title="Open a .msi in the Previewer (Ctrl+Shift+O)"><span class="icon" aria-hidden="true">&#xE7B8;</span>Open .msi…</button>
+    <span class="divider" role="separator"></span>
     <button class="subtle pane-toggle" id="toggle-left" aria-label="Left pane" title="The left pane (Ctrl+3)" disabled><span class="icon" aria-hidden="true">&#xE90C;</span></button>
     <button class="subtle pane-toggle" id="toggle-right" aria-label="Right pane" title="The right pane (Ctrl+4)" disabled><span class="icon" aria-hidden="true">&#xE90D;</span></button>
+    <span class="divider" role="separator"></span>
     <button class="subtle" id="theme-button" aria-haspopup="menu" aria-label="Theme" title="Theme: light, dark or the system's"><span class="icon" aria-hidden="true">&#xE7F4;</span></button>
     <button class="subtle" id="help-button" aria-haspopup="menu" aria-label="Help" title="Help: documentation, updates and the version of Kompou"><span class="icon" aria-hidden="true">&#xE897;</span></button>
   </div>
@@ -50,7 +49,10 @@
 
     <div class="editor-layout" id="editor-layout" hidden>
       <aside class="sources" id="project-pane">
-        <div class="pane-title">Project</div>
+        <div class="pane-head">
+          <div class="pane-title" id="project-name"></div>
+          <button class="subtle close" id="close-project" title="Close project (Ctrl+W)" aria-label="Close project"><span class="icon" aria-hidden="true">&#xE711;</span></button>
+        </div>
         <div class="project-root" id="project-root"></div>
         <ul class="source-list" id="source-list"></ul>
       </aside>

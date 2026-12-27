@@ -1077,12 +1077,6 @@ const App = {
   updateTitle() {
     const view = this.views[this.mode];
     const t = view?.title?.() || "";
-    $("#topbar-title").textContent = t;
-    const close = $("#close-file");
-    close.hidden = !t;
-    const label = this.mode === "previewer" ? "Close package" : "Close project";
-    close.title = label + " (Ctrl+W)";
-    close.setAttribute("aria-label", label);
     // The host asks before the window is closed with unsaved changes, whichever mode is shown.
     host.call("setUnsaved", !!this.views.editor?.unsaved?.());
     host.call("setTitle", t ? `${t} — Kompou` : "Kompou");
@@ -1150,7 +1144,7 @@ const App = {
     for (const b of $$(".mode")) b.onclick = () => this.setMode(b.dataset.mode);
     $("#open-definition").onclick = () => this.pick("definition");
     $("#open-msi").onclick = () => this.pick("msi");
-    $("#close-file").onclick = () => this.close();
+    $("#close-project").onclick = () => this.close();
     document.addEventListener("click", e => {
       const a = e.target.closest("[data-action]");
       if (a?.dataset.action === "open-definition") this.pick("definition");

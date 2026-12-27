@@ -499,6 +499,7 @@
     els.welcome.hidden = true;
     els.layout.hidden = false;
     panes.update();
+    els.projectName.textContent = basename(E.root) || E.root;
     els.projectRoot.textContent = E.root;
     showTarget();
     renderBuild(null);
@@ -751,6 +752,7 @@
       Object.assign(els, {
         welcome: $("#editor-welcome"),
         layout: $("#editor-layout"),
+        projectName: $("#project-name"),
         projectRoot: $("#project-root"),
         sourceList: $("#source-list"),
         fileName: $("#file-name"),

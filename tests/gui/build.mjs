@@ -87,7 +87,7 @@ function start({ storage = new Map(), macosTargets = true, os = "Windows", inner
     kompou_listFolder: async (_, folder) => page.disk[folder] ?? [],
     kompou_stat: async () => ({}),
     kompou_findEsbuild: async (_, chosen) => chosen || page.esbuild,
-    kompou_setTitle: async () => {},
+    kompou_setTitle: async (title) => (page.title = title),
     kompou_setUnsaved: async (unsaved) => (page.unsaved = unsaved),
     kompou_setTheme: async (...args) => page.themes.push(args),
     kompou_probe: async () => ({ exists: true }),
@@ -228,9 +228,9 @@ const last = (page) => page.builds.at(-1) && { target: page.builds.at(-1).target
   p.$("#modal").hidden = true;
   p.$("#editor-welcome").hidden = false;
   p.App.updateTitle();
-  check("nothing to close on the start page", [p.$("#close-file").hidden, p.App.close(), p.questions], [true, undefined, []]);
+  check("nothing to close on the start page", [p.title, p.App.close(), p.questions], ["Kompou", undefined, []]);
   await p.open(A);
-  check("an open project can be closed", [p.$("#close-file").hidden, p.$("#close-file").title], [false, "Close project (Ctrl+W)"]);
+  check("an open project has its name", [p.title, p.$("#project-name").textContent], ["installer.ts  —  C:\\a — Kompou", "a"]);
   p.$("#modal").hidden = false;
   check("not under a dialog of the page", p.close(), false);
   p.$("#modal").hidden = true;
@@ -243,15 +243,15 @@ const last = (page) => page.builds.at(-1) && { target: page.builds.at(-1).target
   check("while the Previewer is shown too", p.unsaved, true);
   p.App.mode = "editor";
   p.App.updateTitle();
-  check("unsaved changes: the project stays open unless the user agrees", [p.close(), p.questions.length, p.$("#topbar-title").textContent], [false, 1, "installer.ts ●  —  C:\\a"]);
+  check("unsaved changes: the project stays open unless the user agrees", [p.close(), p.questions.length, p.title], [false, 1, "installer.ts ●  —  C:\\a — Kompou"]);
   p.agree = true;
-  check("and is closed when the user does", [p.close(), p.questions.length, p.$("#topbar-title").textContent, p.$("#close-file").hidden, p.unsaved], [true, 2, "", true, false]);
+  check("and is closed when the user does", [p.close(), p.questions.length, p.title, p.unsaved], [true, 2, "Kompou", false]);
   check("the start page has no panes to hide", [p.$("#toggle-left").disabled, p.$("#toggle-right").disabled], [true, true]);
   await p.build();
   check("nothing to build there", p.builds, []);
   await p.open(A);
-  check("the project opens again without its changes, with its settings", [p.$("#topbar-title").textContent, p.$("#opt-target").value, p.recent.list("definitions")],
-        ["installer.ts  —  C:\\a", "pkg", [A]]);
+  check("the project opens again without its changes, with its settings", [p.title, p.$("#opt-target").value, p.recent.list("definitions")],
+        ["installer.ts  —  C:\\a — Kompou", "pkg", [A]]);
   p.choose("msi");
   await p.build();
   await p.build(); // asked for again during the build
@@ -264,12 +264,12 @@ const last = (page) => page.builds.at(-1) && { target: page.builds.at(-1).target
   check("a project is closed while it is read", p.close(), true);
   read();
   await settle();
-  check("and stays closed", [p.$("#topbar-title").textContent, p.$("#editor-layout").hidden, p.$("#file-name").textContent], ["", true, "installer.ts"]);
+  check("and stays closed", [p.title, p.$("#editor-layout").hidden, p.$("#file-name").textContent], ["Kompou", true, "installer.ts"]);
   await p.open(A);
   p.App.mode = "previewer";
   p.App.views.previewer.close = () => true;
   p.App.close();
-  check("closing the package keeps the project", [p.$("#close-file").title, p.$("#editor-layout").hidden], ["Close package (Ctrl+W)", false]);
+  check("closing the package keeps the project", p.$("#editor-layout").hidden, false);
 }
 
 {

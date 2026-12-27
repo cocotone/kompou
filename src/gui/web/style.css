@@ -367,14 +367,12 @@ label:has(> input[type=checkbox]) { display: inline-flex; align-items: center; g
   border-radius: 2px;
   background: var(--accent);
 }
-/* The file shown, with the button that closes it right after its name. */
-.topbar-file { flex: 1; min-width: 0; display: flex; align-items: center; gap: 4px; }
-#close-file { flex: none; min-height: 24px; width: 24px; padding: 0; }
-#close-file .icon { font-size: 12px; }
-.topbar-title { min-width: 0; color: var(--muted); font-size: 12px; line-height: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.topbar-actions { display: flex; gap: 8px; }
+/* What is for the whole app only: what belongs to the open project or package, with the button that closes it, is in its
+   own pane. In groups: to learn from, to open, the panes, the app. */
+.topbar-actions { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+.topbar .divider { width: 1px; height: 20px; margin: 0 4px; background: var(--stroke-divider); }
 /* In a narrow window, Examples and Practices are icons only (their title says what they are): every button fits. */
-@media (max-width: 1160px) {
+@media (max-width: 1200px) {
   .topbar-actions { flex: none; gap: 4px; }
   #examples-button, #practices-button { font-size: 0; gap: 0; }
 }
@@ -547,6 +545,13 @@ main { flex: 1; min-height: 0; position: relative; }
   padding: 12px 16px 8px;
 }
 .pane-title.small { padding-top: 20px; }
+/* The name of the open project, or of the package, with the button that closes it. */
+.pane-head { display: flex; align-items: flex-start; }
+.pane-head .pane-title { flex: 1; min-width: 0; margin: 0; padding-bottom: 4px; overflow-wrap: anywhere; }
+button.close { flex: none; min-height: 28px; width: 28px; padding: 0; }
+button.close .icon { font-size: 12px; }
+.pane-head .close { margin: 8px 8px 0 0; }
+.package-card .close { float: right; margin: -4px -8px 0 4px; }
 
 /* Navigation list items (Project files, Previewer sections, tables): inset, rounded, with the
    accent selection indicator on the left edge. */

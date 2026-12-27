@@ -27,21 +27,21 @@
   <text class="n" x="140" y="91">Editor</text>
   <rect x="148" y="104" width="16" height="3" rx="1.5" fill="#2f6fb3"/>
   <text class="s" x="202" y="91">Previewer</text>
-  <text class="s" x="290" y="91">installer.ts — My App</text>
   <rect x="670" y="74" width="122" height="24" rx="4" fill="#ffffff" stroke="#d0d5da"/>
   <text class="s" x="682" y="90">Open definition…</text>
   <rect x="800" y="74" width="116" height="24" rx="4" fill="#ffffff" stroke="#d0d5da"/>
   <text class="s" x="812" y="90">Open .msi…</text>
   <rect x="44" y="122" width="170" height="340" rx="10" fill="#f3f5f7" stroke="#9aa5b1" stroke-width="1.4"/>
-  <text class="n" x="58" y="148">Project</text>
-  <text class="s" x="58" y="168">installer.ts</text>
-  <text class="s" x="58" y="183">ca/check.ts</text>
-  <text class="s" x="58" y="198">strings/en-US.json</text>
-  <text class="s" x="58" y="213">strings/ja-JP.json</text>
+  <text class="n" x="58" y="148">My App</text>
+  <path d="M193 139l8 8M201 139l-8 8" fill="none" stroke="#5b6775" stroke-width="1.25" stroke-linecap="round"/>
+  <text class="s" x="58" y="168">› bin</text>
+  <text class="s" x="58" y="183">⌄ ca</text>
+  <text class="s" x="58" y="198">      check.ts</text>
+  <text class="s" x="58" y="213">   installer.ts</text>
   <text class="s" x="58" y="228"></text>
-  <text class="s" x="58" y="243">the definition files</text>
-  <text class="s" x="58" y="258">of the entry's folder</text>
-  <text class="s" x="58" y="273">and two levels below</text>
+  <text class="s" x="58" y="243">the project's folder: the</text>
+  <text class="s" x="58" y="258">definition files open,</text>
+  <text class="s" x="58" y="273">the others are only seen</text>
   <rect x="226" y="122" width="450" height="340" rx="10" fill="#e7f0fa" stroke="#2f6fb3" stroke-width="1.4"/>
   <text class="n" x="240" y="148">Code (CodeMirror 6)</text>
   <text class="s" x="638" y="147" text-anchor="end">code completion settings</text>
