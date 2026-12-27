@@ -220,25 +220,30 @@ void setWindowTheme(void* window, bool dark, bool chosen) {
     }
 }
 
+bool confirmDiscard(void*, const std::string& question) {
+    @autoreleasepool {
+        static bool asking = false;
+        if (asking) return false;
+        asking = true;
+        [NSApp activateIgnoringOtherApps:YES];  // Quit in the Dock's menu does not bring the app to the front
+        NSAlert* alert = [[NSAlert alloc] init];
+        alert.messageText = @"Kompou";
+        alert.informativeText = ns(question);
+        alert.alertStyle = NSAlertStyleWarning;
+        [alert addButtonWithTitle:@"Cancel"];
+        [alert addButtonWithTitle:@"Discard Changes"].hasDestructiveAction = YES;
+        bool discard = [alert runModal] == NSAlertSecondButtonReturn;
+        asking = false;
+        return discard;
+    }
+}
+
 void askBeforeClosing(void* window, std::function<bool()> unsaved) {
     @autoreleasepool {
         NSWindow* w = (__bridge NSWindow*)window;
         if (!w) return;
-        auto mayClose = [unsaved = std::move(unsaved)] {
-            static bool asking = false;
-            if (asking) return false;
-            if (!unsaved()) return true;
-            asking = true;
-            [NSApp activateIgnoringOtherApps:YES];  // Quit in the Dock's menu does not bring the app to the front
-            NSAlert* alert = [[NSAlert alloc] init];
-            alert.messageText = @"Kompou";
-            alert.informativeText = ns(closeQuestion);
-            alert.alertStyle = NSAlertStyleWarning;
-            [alert addButtonWithTitle:@"Cancel"];
-            [alert addButtonWithTitle:@"Discard Changes"].hasDestructiveAction = YES;
-            bool close = [alert runModal] == NSAlertSecondButtonReturn;
-            asking = false;
-            return close;
+        auto mayClose = [window, unsaved = std::move(unsaved)] {
+            return !unsaved() || confirmDiscard(window, closeQuestion);
         };
         static KompouAppDelegate* application = [[KompouAppDelegate alloc] init];  // NSApp does not retain its delegate
         application->mayClose = mayClose;

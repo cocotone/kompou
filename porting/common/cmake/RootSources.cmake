@@ -118,7 +118,7 @@ kompou_root_source(gui/GuiApp.cpp               GUI AS_IS)
 kompou_root_source(gui/Native.cpp               GUI REPLACED
     macos:macos/common/src/gui/Native.mm        # AppKit
     linux:linux/common/src/gui/Native.cpp       # GTK 3, GIO and the desktop portal
-    dc7de8d2048dca44a25a17efa3930a56e28b27689d8002dc414280efa65677cd)
+    bb27b75ab0b9c6a98b706e6a4b2767d792cc6a00e7fa4eecb9208508f9c56455)
 kompou_root_source(gui/main.cpp                 GUI REPLACED
     macos:macos/common/src/gui/main.cpp         # main(), the application menu
     linux:linux/common/src/gui/main.cpp         # main(), the program's name for the desktop file

@@ -825,6 +825,17 @@ struct App::Impl {
             return choc::value::createBool(true);
         });
 
+        wv.bind("kompou_confirmDiscard", [this](const ValueView& args) -> Value {
+            int64_t id = argInt(args, 0);
+            choc::messageloop::postMessage([this, id, question = argString(args, 1)] {
+                bool discard = confirmDiscard(window->getWindowHandle(), question);
+                JsonWriter w;
+                w.beginObject().field("discard", discard).endObject();
+                complete(id, true, w.take());
+            });
+            return choc::value::createBool(true);
+        });
+
         wv.bind("kompou_build", [this](const ValueView& args) -> Value {
             int64_t id = argInt(args, 0);
             auto req = args.size() > 1 ? args[1] : ValueView();

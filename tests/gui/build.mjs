@@ -70,7 +70,7 @@ function start({ storage = new Map(), macosTargets = true, os = "Windows", inner
                 addEventListener() {}, documentElement: element() },
     localStorage: { getItem: (k) => storage.get(k) ?? null, setItem: (k, v) => storage.set(k, v), removeItem: (k) => storage.delete(k) },
     matchMedia: () => page.system,
-    addEventListener() {}, setTimeout: () => 0, clearTimeout() {}, confirm: (question) => (page.questions.push(question), page.agree), navigator: { language: "en" },
+    addEventListener() {}, setTimeout: () => 0, clearTimeout() {}, navigator: { language: "en" },
     fetch: async (url) => ({ json: async () => page.data.get(url) }),
     // The host. A build waits for page.finish().
     kompou_build: (id, request) => page.builds.push({ id, ...request }),
@@ -79,6 +79,12 @@ function start({ storage = new Map(), macosTargets = true, os = "Windows", inner
     kompou_pickFile: (id, kind, folder) => {
       page.asked.push([kind, folder]);
       page.data.set(`/data/${id}`, { path: page.picked });
+      setImmediate(() => context.kompouHost.complete(id, true));
+    },
+    // The question about unsaved changes: page.agree is the answer. There is no confirm(): choc shows none on macOS.
+    kompou_confirmDiscard: (id, question) => {
+      page.questions.push(question);
+      page.data.set(`/data/${id}`, { discard: page.agree });
       setImmediate(() => context.kompouHost.complete(id, true));
     },
     // A file is read at once, or when the promise page.read is fulfilled.
@@ -120,7 +126,7 @@ function start({ storage = new Map(), macosTargets = true, os = "Windows", inner
     /// Types into the file shown.
     edit: ((view) => (doc) => ((view.state = { ...view.state, doc: text(doc) }), App.updateTitle()))(View.last),
     /// Closes what is shown, and tells whether the start page of the Editor is there.
-    close: () => (App.close(), !$("#editor-welcome").hidden && $("#editor-layout").hidden),
+    close: async () => (await App.close(), !$("#editor-welcome").hidden && $("#editor-layout").hidden),
     choose: (target) => (($("#opt-target").value = target), $("#opt-target").onchange()),
     build: async () => ($("#build").onclick(), settle()),
     /// The host's answer to the last build.
@@ -228,11 +234,11 @@ const last = (page) => page.builds.at(-1) && { target: page.builds.at(-1).target
   p.$("#modal").hidden = true;
   p.$("#editor-welcome").hidden = false;
   p.App.updateTitle();
-  check("nothing to close on the start page", [p.title, p.App.close(), p.questions], ["Kompou", undefined, []]);
+  check("nothing to close on the start page", [p.title, await p.App.close(), p.questions], ["Kompou", undefined, []]);
   await p.open(A);
   check("an open project has its name", [p.title, p.$("#project-name").textContent], ["installer.ts  —  C:\\a — Kompou", "a"]);
   p.$("#modal").hidden = false;
-  check("not under a dialog of the page", p.close(), false);
+  check("not under a dialog of the page", await p.close(), false);
   p.$("#modal").hidden = true;
   p.choose("pkg");
   p.edit("changed");
@@ -243,9 +249,11 @@ const last = (page) => page.builds.at(-1) && { target: page.builds.at(-1).target
   check("while the Previewer is shown too", p.unsaved, true);
   p.App.mode = "editor";
   p.App.updateTitle();
-  check("unsaved changes: the project stays open unless the user agrees", [p.close(), p.questions.length, p.title], [false, 1, "installer.ts ●  —  C:\\a — Kompou"]);
+  check("unsaved changes: the project stays open unless the user agrees", [await p.close(), p.questions.length, p.title], [false, 1, "installer.ts ●  —  C:\\a — Kompou"]);
+  await p.open(B);
+  check("nor is another definition opened", [p.questions.length, p.title], [2, "installer.ts ●  —  C:\\a — Kompou"]);
   p.agree = true;
-  check("and is closed when the user does", [p.close(), p.questions.length, p.title, p.unsaved], [true, 2, "Kompou", false]);
+  check("and is closed when the user does", [await p.close(), p.questions.length, p.title, p.unsaved], [true, 3, "Kompou", false]);
   check("the start page has no panes to hide", [p.$("#toggle-left").disabled, p.$("#toggle-right").disabled], [true, true]);
   await p.build();
   check("nothing to build there", p.builds, []);
@@ -255,20 +263,20 @@ const last = (page) => page.builds.at(-1) && { target: page.builds.at(-1).target
   p.choose("msi");
   await p.build();
   await p.build(); // asked for again during the build
-  check("a project without changes is closed without a question, during a build too", [p.close(), p.questions.length], [true, 2]);
+  check("a project without changes is closed without a question, during a build too", [await p.close(), p.questions.length], [true, 3]);
   await p.finish();
   check("the build ends, and its result is not shown", [p.previews, p.$("#build-actions").hidden, p.builds.length, p.$("#build").disabled], [[], true, 1, false]);
   let read;
   p.read = new Promise((resolve) => (read = resolve));
   await p.open(B);
-  check("a project is closed while it is read", p.close(), true);
+  check("a project is closed while it is read", await p.close(), true);
   read();
   await settle();
   check("and stays closed", [p.title, p.$("#editor-layout").hidden, p.$("#file-name").textContent], ["Kompou", true, "installer.ts"]);
   await p.open(A);
   p.App.mode = "previewer";
   p.App.views.previewer.close = () => true;
-  p.App.close();
+  await p.App.close();
   check("closing the package keeps the project", p.$("#editor-layout").hidden, false);
 }
 
@@ -428,7 +436,7 @@ for (const os of ["macOS", "Linux"]) {
   p.$("#choose-missing-esbuild").onclick();
   await settle();
   p.$("#modal").hidden = true;
-  p.close();
+  await p.close();
   await settle();
   check("a closed project has no esbuild of its own", p.compiler.entry, "");
   await p.open(B);
@@ -480,7 +488,7 @@ for (const os of ["macOS", "Linux"]) {
   await click({ rel: "lib/deep/b.ts" });
   check("a click on a definition file shows it", p.$("#file-name").textContent, "b.ts");
   p.$("#modal").hidden = true;
-  p.close();
+  await p.close();
   check("a closed project has no tree", tree(), []);
 }
 

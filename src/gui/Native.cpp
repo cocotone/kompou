@@ -174,19 +174,24 @@ WNDPROC windowProcedure = nullptr;  // choc's
 std::function<bool()> unsavedChanges;
 
 LRESULT CALLBACK closingProcedure(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam) {
-    if (message == WM_CLOSE) {
-        static bool asking = false;
-        if (asking) return 0;
-        asking = true;
-        bool close = !unsavedChanges() || MessageBoxW(hwnd, widen(closeQuestion).c_str(), L"Kompou",
-                                                      MB_ICONWARNING | MB_YESNO | MB_DEFBUTTON2) == IDYES;
-        asking = false;
-        if (!close) return 0;
-    }
+    if (message == WM_CLOSE && unsavedChanges() && !confirmDiscard(hwnd, closeQuestion)) return 0;
     return CallWindowProcW(windowProcedure, hwnd, message, wParam, lParam);
 }
 
 } // namespace
+
+bool confirmDiscard(void* window, const std::string& question) {
+    static bool asking = false;
+    if (asking) return false;
+    asking = true;
+    // The message box gives the focus back to the window, not to the page in it.
+    HWND focus = GetFocus();
+    bool discard = MessageBoxW(static_cast<HWND>(window), widen(question).c_str(), L"Kompou",
+                               MB_ICONWARNING | MB_YESNO | MB_DEFBUTTON2) == IDYES;
+    if (focus) SetFocus(focus);
+    asking = false;
+    return discard;
+}
 
 void askBeforeClosing(void* window, std::function<bool()> unsaved) {
     unsavedChanges = std::move(unsaved);

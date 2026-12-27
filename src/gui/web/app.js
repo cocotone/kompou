@@ -1233,8 +1233,8 @@ const App = {
   },
 
   /// Closes the project or the package shown, back to the start page of its mode. The other mode keeps what it has open.
-  close() {
-    if (!$("#modal").hidden || !this.views[this.mode]?.close?.()) return;
+  async close() {
+    if (!$("#modal").hidden || !(await this.views[this.mode]?.close?.())) return;
     menus.close();
     this.setMode(this.mode); // the start page, with its recent files
   },

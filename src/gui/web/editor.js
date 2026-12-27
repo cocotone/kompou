@@ -495,9 +495,14 @@
     renderSources();
   }
 
+  /// Whether the unsaved changes, if there are any, may be discarded: asked in the dialog that closing the window shows.
+  async function mayDiscard(question) {
+    return !unsaved() || (await host.job("confirmDiscard", question)).discard;
+  }
+
   async function open(path) {
-    if (E.entry && unsaved() && E.entry.toLowerCase() !== path.toLowerCase()) {
-      if (!confirm("There are unsaved changes. Open another definition and discard them?")) return;
+    if (E.entry && E.entry.toLowerCase() !== path.toLowerCase()) {
+      if (!(await mayDiscard("There are unsaved changes. Open another definition and discard them?"))) return;
     }
     E.entry = path;
     E.root = dirname(path);
@@ -525,9 +530,9 @@
   }
 
   /// Closes the project: back to the start page. A build that runs goes on, and its result is not shown.
-  function close() {
+  async function close() {
     if (!E.entry) return false;
-    if (unsaved() && !confirm("There are unsaved changes. Close the project and discard them?")) return false;
+    if (!(await mayDiscard("There are unsaved changes. Close the project and discard them?"))) return false;
     clearTimeout(E.pollTimer);
     E.entry = E.root = E.current = E.lastBuild = null;
     E.sources = [];

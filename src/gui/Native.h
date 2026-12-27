@@ -50,8 +50,12 @@ bool systemUsesDarkTheme();
 /// window follows the system (macOS and Linux, where the page gets the window's theme as prefers-color-scheme).
 void setWindowTheme(void* window, bool dark, bool chosen);
 
-/// Asks the user before the window is closed, or the app quit (macOS), while `unsaved()` is true; it stays open when the
-/// user does not agree. Both run on the message thread. For the app's one window.
+/// Asks in a dialog of the OS, modal to the window, whether to discard the unsaved changes. True when the user agrees.
+/// False without a dialog while another of these questions is open. On the message thread.
+bool confirmDiscard(void* window, const std::string& question);
+
+/// Asks with confirmDiscard before the window is closed, or the app quit (macOS), while `unsaved()` is true; it stays open
+/// when the user does not agree. `unsaved()` runs on the message thread. For the app's one window.
 void askBeforeClosing(void* window, std::function<bool()> unsaved);
 
 /// The question of askBeforeClosing.
