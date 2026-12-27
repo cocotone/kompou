@@ -8,17 +8,27 @@ needs on a fresh PC. The PC itself is not changed.
 ```
 Kompou sandbox E2E
 [1/5] Checking this PC ............. ok (Windows 11 Pro 26200, Windows Sandbox 0.8.114.0)
-[2/5] Preparing the packages ....... ok (1 .msi)
+[2/5] Preparing the packages ....... ok (1 scenario(s), 1 .msi)
 [3/5] Starting Windows Sandbox ..... ok (14 s)
 [4/5] Running the scenarios
       app
         1/2 install app.msi ............ ok (exit 0, 17 checked, 2.3 s)
         2/2 uninstall .................. ok (exit 0, 17 checked, 2 s)
         leftovers ...................... ok (none)
+      Smart App Control turned off in the sandbox (it makes every installation wait 2 minutes there)
 [5/5] Closing the sandbox .......... ok
 
 PASSED  1 scenario(s), 2 step(s)   Results: C:\Users\me\AppData\Local\kompou-e2e\runs\20261207-101500
 ```
+
+- [Requirements](#requirements)
+- [Use](#use)
+- [What is checked](#what-is-checked)
+- [Scenarios](#scenarios)
+- [Results](#results)
+- [Limits](#limits)
+- [Troubleshooting](#troubleshooting)
+- [Sources](#sources)
 
 ## Requirements
 
@@ -131,7 +141,7 @@ package's (a key of Windows itself), add a regular expression for it to `noise.j
 
 A scenario is a JSON file ([schema/scenario.schema.json](schema/scenario.schema.json), format
 `kompou-sandbox-scenario/1`) with steps that run in order in one sandbox.
-[scenarios/example.json](scenarios/example.json) uses every action:
+[scenarios/example.json](scenarios/example.json) uses every action except `exec`. A shorter one:
 
 ```json
 {
@@ -154,6 +164,7 @@ A scenario is a JSON file ([schema/scenario.schema.json](schema/scenario.schema.
 | Key | Meaning |
 | --- | ------- |
 | `name` | shown in the output and used for the results folder (default: the file name) |
+| `description` | what the scenario is about, for the reader |
 | `networking` | `true` turns networking on |
 | `stopOnFailure` | stop at the first failing step (default: go on, so that the last uninstallation still runs) |
 | `failOnLeftovers` | fail when leftovers are found (default: a warning) |

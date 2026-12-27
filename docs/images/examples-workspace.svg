@@ -23,18 +23,18 @@
   <text class="k" x="30" y="96">WITH KOMPOU (CAN BE READ-ONLY)</text>
   <rect x="30" y="106" width="250" height="200" rx="10" fill="#f3f5f7" stroke="#9aa5b1" stroke-width="1.2"/>
   <text class="c" x="46" y="132">examples/</text>
-  <text class="c" x="62" y="152">hello/</text>
-  <text class="c" x="62" y="170">full/</text>
-  <text class="c" x="62" y="188">start-menu/</text>
-  <text class="c" x="62" y="206">multi-folder/</text>
-  <text class="c" x="62" y="224">localized-msi/</text>
-  <text class="c" x="62" y="242">ui-showcase/</text>
+  <text class="c" x="62" y="152">hello/</text><text class="c" x="166" y="152">localized-msi/</text>
+  <text class="c" x="62" y="172">full/</text><text class="c" x="166" y="172">localized-pkg/</text>
+  <text class="c" x="62" y="192">start-menu/</text><text class="c" x="166" y="192">ui-showcase/</text>
+  <text class="c" x="62" y="212">multi-folder/</text><text class="c" x="166" y="212">audio-plugin/</text>
+  <text class="c" x="62" y="232">desktop-app/</text>
   <text class="c" x="46" y="268">msi.d.ts</text>
   <text class="s" x="112" y="268">(types/ in the repository)</text>
-  <text class="s" x="30" y="326">Windows zip, Linux tar.gz: next to the program</text>
+  <text class="s" x="30" y="326">Windows zip: next to the program</text>
   <text class="s" x="30" y="344">macOS: kompou-gui.app/Contents/Resources</text>
-  <text class="s" x="30" y="362">.deb, .rpm: /usr/share/kompou/examples</text>
-  <text class="s" x="30" y="380">KOMPOU_EXAMPLES: another folder</text>
+  <text class="s" x="30" y="362">Linux tar.gz: next to bin/</text>
+  <text class="s" x="30" y="380">.deb, .rpm: /usr/share/kompou/examples</text>
+  <text class="s" x="30" y="398">KOMPOU_EXAMPLES: another folder</text>
 
   <!-- column 2: where to open -->
   <text class="k" x="330" y="96">OPEN ONE</text>
@@ -42,10 +42,10 @@
   <text class="n" x="346" y="130">Examples menu in the top bar</text>
   <rect x="346" y="142" width="238" height="44" rx="6" fill="#ffffff" stroke="#c9d1da"/>
   <text class="b" x="356" y="160" font-weight="600">hello</text>
-  <text class="s" x="356" y="177">The smallest useful package: one file…</text>
+  <text class="s" x="356" y="177">The smallest useful package, for Win…</text>
   <rect x="330" y="212" width="270" height="56" rx="10" fill="#e7f0fa" stroke="#2f6fb3" stroke-width="1.4"/>
   <text class="n" x="346" y="236">or the Editor's start page</text>
-  <text class="s" x="346" y="254">a card for each, with the same first line</text>
+  <text class="s" x="346" y="254">a card for each, with the same text</text>
 
   <path class="line" d="M280 200 L326 160" marker-end="url(#a)"/>
   <path class="line" d="M280 220 L326 238" marker-end="url(#a)"/>

@@ -1,7 +1,21 @@
 # porting/ — macOS / Linux 版
 
 Kompou の macOS / Linux 版のコードとビルドの定義を置く場所です。Windows がファーストクラスで、macOS / Linux は
-副次的な対応です。
+副次的な対応です。利用者向けの説明は [docs/platforms.md](../docs/platforms.md) に、リリースとテストのワークフローは
+[docs/build.md](../docs/build.md) と [docs/releasing.md](../docs/releasing.md) に、どれも英語で書いています。
+
+- [規則](#規則)
+- [構成](#構成)
+- [ビルドとテスト](#ビルドとテスト)
+- [ライセンス文と SBOM](#ライセンス文と-sbom)
+- [CLI の Windows との違い](#cli-の-windows-との違い)
+- [GUI（macOS）](#guimacos)、[GUI（Linux）](#guilinux)
+- [配布物（Phase 7）](#配布物phase-7)
+- 段階ごとの記録（日付のときの状態）: [Phase 6](#phase-6-の状態2026-12-10)、[Phase 5](#phase-5-の状態2026-12-09)、
+  [Phase 3](#phase-3-の状態2026-12-09)（gnome バックエンドの範囲）、[Phase 2](#phase-2-の状態2026-12-09)（rust バックエンドの
+  範囲）、[Phase 1](#phase-1-の状態2026-12-08)
+- [互換層の関数](#互換層の関数互換層が大きくなりすぎないための一覧)
+- [ルートへの提案](#ルートへの提案)
 
 ## 規則
 
@@ -34,11 +48,11 @@ porting/
     cmake/         RootSources.cmake（ルートの .cpp の分類と置き換えの元の記録。OS ごとの置き換えは `macos:`・`linux:`
                    を前に付ける）、Porting.cmake、CheckRoot.cmake、GuiPage.cmake（kompou-gui のページの埋め込み）
     winapi/        Win32 互換層（include/ に windows.h・msi.h・fci.h など、src/ に実装）
-    src/           ルートのファイルの置き換え（core/Process.cpp、frontend/Frontend.cpp、msi/Validate.cpp など）と、
-                   kompou-gui の WebView2 の確認の代わり（gui/SystemWebView.h）
+    src/           ルートのファイルの置き換え（core/Process.cpp、frontend/Frontend.cpp、msi/Validate.cpp）と、
+                   `kompou` の入口（cli/PosixMain.cpp）、kompou-gui の WebView2 の確認の代わり（gui/SystemWebView.h）
     gui/           kompou-gui のページへの追加のうち両方の OS のもの（posix.js。パス、文言、アイコン、フォント）と、
                    アイコンの描画の検査（CheckIcons.cmake）
-    include/       ルートのヘッダーの置き換え
+    include/       ルートのヘッダーの置き換え（今は空）
     data/          Windows で生成した表（LCID、既知のフォルダー、フォントの文字幅（fonts/）、コードページの補正）
     tools/         third-party.mjs（ライセンス文と SBOM を書く）、package.mjs（配布物を作る）
     licenses/      ビルドの中から取れないライセンス文（静的にリンクする musl の COPYRIGHT）
@@ -46,7 +60,7 @@ porting/
     backend/       両方のバックエンドで共有する部分（ハンドル・レコード・最後のエラーの Records.cpp、SQL の解釈の
                    Sql.cpp）
     gnome/         gnome バックエンド（libmsi・libgcab）。src/ に互換層の msi.h・fci.h・コードページの実装、deps/ に
-                   依存をビルドするスクリプト（build-deps.sh。版とハッシュ）、patches/ に msitools への修正、
+                   依存をビルドするスクリプト（build-deps.sh。版とハッシュ）と msitools への修正（deps/patches/）、
                    bundle.sh（インストールで共有ライブラリを kompou の横に置く）、source-offer.sh（LGPL のソースの
                    添付物）
     rust/          rust バックエンド（msi・cab crate）。kompou-native/ にラッパー crate（C の ABI と手書きのヘッダー）、
@@ -64,7 +78,8 @@ porting/
                    （IcoPng.h）、gui/ にページへの追加（linux.js。posix.js への設定）、デスクトップファイル
                    （kompou-gui.desktop）、アイコンを書き出すビルドの道具（IcoPng.cpp）。build-static.sh（Alpine の中で
                    musl の静的な kompou をビルドし、テストして配布物を作る）と check-static.sh（その配布物を Alpine の
-                   外で動かす）、check-gui.sh（kompou-gui の入った配布物を、使うシステムで動かす）。どれも CI から
+                   外で動かす）、check-gui.sh（kompou-gui の入った配布物を、使うシステムで動かす）、
+                   sign-rpm.sh（.rpm に GPG で署名する）。どれも CI から
     gnome/  rust/  入口とバックエンドごとの同梱の手順
   phase0/          Phase 0 の確認の道具（一時的なもの。phase0/README.md）
 ```
@@ -96,13 +111,14 @@ ctest --test-dir build/macos-rust --output-on-failure
 porting/build.sh はこの 3 つを 1 度に実行します（`sh porting/build.sh [プリセット] [--cahost-dir <dir>]
 [--skip-tests] [--package [--incomplete] [--sign <identity>]]`。既定のプリセットは OS の rust）。node_modules に
 esbuild がなければ `npm ci` を実行し、gnome のプリセットで meson・ninja・pkg-config が PATH になければ pip で
-build/gnome-tools に入れます。`--cahost-dir` には windows-tables の成果物の cahost-out/ のようなフォルダーを渡し、
-そこにある kompou-cahost-<arch>.dll を埋め込みます。`--package` は下の「配布物」を .out/porting/ に作ります（macOS は
+build/gnome-tools に入れます。`--cahost-dir` には 3 つの kompou-cahost-<arch>.dll のある
+フォルダーを渡し、それを埋め込みます（成果物 cahost の中身。`sh scripts/workflow-macos.sh --fetch-cahosts` が
+.secrets/cahost/ に取ってくる）。`--package` は下の「配布物」を .out/porting/ に作ります（macOS は
 既定で ad-hoc の署名。Linux は `--deb` で .deb、`--rpm` で .rpm も作る）。
 
 CA ホスト DLL（Windows でビルドするもの）を埋め込むときは、configure に `-DKOMPOU_CAHOST_X64=<dll>`（`_X86`・
 `_ARM64` も）を渡します。渡した DLL は、ルートが kompou.exe に埋め込むのと同じ RCDATA の名前で互換層の自分のリソースになり、
-`build` がスクリプトのカスタムアクションに使います。CI の windows のジョブが x64 のものを成果物に上げます。
+`build` がスクリプトのカスタムアクションに使います。CI では cahosts.yml が 3 つとも作り、成果物 cahost に上げます。
 埋め込まないビルドは、Windows で CA ホストなしでビルドしたものと同じく、スクリプトのカスタムアクションのある
 定義をビルドできません。
 
@@ -155,7 +171,7 @@ examples/ui-showcase の .msi を、Windows の kompou.exe と porting の各入
 比べます（common/tests/cross/preview.mjs。埋め込んだ画像は PNG のバイト列でなく画素で比べる）。full では porting の各入口で、各 .msi の `import` から
 ビルドし直して同じ .msi になることも確かめます（ルートの tests/import-roundtrip.cmake）。チェックアウトは LF にそろえます（ペイロードの
 テキストのバイト列を同じにする）。認める差分は common/tests/cross/known-differences.txt に理由とともに書きます
-（今は空）。手元では `sh scripts/test.sh produce check` で同じことをするほか、2 つの入口の出力どうしを同じ
+（今は LZX を使う keys-product の 2 行だけ）。手元では `sh scripts/test.sh produce check` で同じことをするほか、2 つの入口の出力どうしを同じ
 スクリプトで比べられます。
 
 ```sh
@@ -185,12 +201,17 @@ macos-universal、macos-gnome）は、push の前に Mac でビルドしてテ�
 | porting.rust.cargo-test | ラッパー crate（kompou-native）の `cargo test`（rust だけ） |
 | porting.gui-icons | GUI のページ（ルートの src/gui/web）が使うアイコンのフォントの文字に、common/gui/posix.js の描画が全部あるか。kompou-gui をビルドするときだけ（macOS と、Linux の rust） |
 | porting.third-party | ライセンス文と SBOM を書く（下の「ライセンス文と SBOM」）。ライセンス文のない部品や、許容型でないライセンスがあれば失敗。Node.js がなければ足さない |
-| cli.* | `--version`、`--help`、`guid`、`init` |
+| cli.* | `--version`、`--help`、`guid`、`init`、`targets` |
 | cli.package | .json の定義（esbuild が要らない）から `build`、その .msi の `dump`・`diff`・`import`、`validate`（KOMPOU5003）、LZX（KOMPOU4004）、コードページの補正（KOMPOU3001）、2 つのプロファイルでの `inspect`（`--target`。未知の名前は終了コード 2）（CliPackage.cmake） |
 | porting.install | `cmake --install` で一時的なフォルダーに入れ、入れた kompou で cli.package を回す（Install.cmake）。gnome では、入れた kompou がライブラリを <dir>/lib から読み、ビルドの prefix から何も読まないことも確かめる。kompou-gui があれば、macOS では kompou-gui.app の中身・署名・ライブラリの参照を、Linux では kompou-gui のライブラリが全部見つかり WebKitGTK 4.1 を読むこと、デスクトップファイル（`desktop-file-validate` があればそれも）、6 つの大きさのアイコンが PNG であることを確かめる（ウィンドウは開かない） |
 | cli.options | 全コマンドの `--help` と、知らないオプション・余分な引数・値の過不足が終了コード 2 になり、何も書かないこと（ルートの tests/CliOptions.cmake） |
 | cli.init-targets | `init` のひな形（ルートの tests/CliInit.cmake）。1 つの installer.ts から msi・pkg・dmg をビルドし、`--target` で 1 つだけの定義も作る。型チェックと、この OS に合った「next:」の表示も確かめる。ルートで `npm ci` をしてあるときだけ足す |
 | cli.typescript | TypeScript の定義の `build`（CliTypeScript.cmake）。定義のフォルダーの node_modules から esbuild を見つけて起動し、`importRegFile` で UTF-16LE・UTF-8 の .reg を読む。Shift_JIS の .reg は KOMPOU0202、TypeScript の誤りは esbuild の出力つきの KOMPOU0201。ルートで `npm ci` をしてあるときだけ足す |
+| init.practice | `init --practice` で書いた定義のビルド（ルートの tests/CliPractice.cmake） |
+| porting.examples-build-all | 配布物の examples/build-all.sh で全部の例をビルドする。x64 の CA ホストを埋め込んだビルドだけ |
+| extras.tart-e2e | extras/tart-e2e のスクリプトの構文と、VM を起動する前の入力の検査。Mac だけ |
+| release.macos-targets・source.line-ends・practices.check・gui.completion・gui.build | ルートと同じテスト（docs/build.md の「Tests」） |
+| macos.not-built-pkg | KOMPOU_MACOS_TARGETS なしのビルドで、`--target pkg` が KOMPOU0005 で止まる |
 | macos.*・init.practice-macos | `.pkg` と `.dmg` の `build`。KOMPOU_MACOS_TARGETS のビルドだけ。ルートと同じテスト（tests/macos/PkgTests.cmake をルートの tests/CMakeLists.txt とここの両方が読む）と、ここだけの macos.uninstall-script（アンインストーラーのスクリプトを、pkgutil の代わりを置いて実行する。bsdtar があるときだけ）。`.dmg` を 7-Zip で読み戻すのはルートの方だけ。多くは `npm ci` をしてあるときだけ足す |
 | sign.* | 署名。sign.unit（ルートの tests/sign_tests.cpp）と、KOMPOU_MACOS_TARGETS のビルドでは macOS のパッケージの署名（ルートと同じ tests/macos/SignTests.cmake）。sign.pkg-apple は `codesign` を使うので Mac だけ |
 
@@ -433,8 +454,10 @@ node porting/common/tools/package.mjs --build build/linux-rust --out dist --deb 
   package-lock.json の版。node_modules になければ `npm pack` で build/esbuild/ に取り、ルートの
   tools/verify-npm-tarball.mjs で integrity を確かめる。macOS のユニバーサルは arm64 と x64 を lipo でまとめる）を
   bin/esbuild と kompou-gui.app/Contents/MacOS/esbuild に（kompou-gui は自分の横の esbuild を探し、.app は単体で
-  /Applications に移されるので、2 つ持つ）、msi.d.ts・LICENSE・README.md・docs/・examples/（Windows の zip と同じく
-  tsconfig.json の msi.d.ts の場所を直し、.bat は外す。代わりの build-all.sh は Windows の zip に入れない。macOS には extras/ の README.md と tart-e2e も入れる。macOS / Linux の説明は docs/platforms.md）、licenses/ と
+  /Applications に移されるので、2 つ持つ）、msi.d.ts・signing.schema.json・LICENSE・README.md・docs/・examples/（Windows の zip と同じく
+  tsconfig.json の msi.d.ts の場所を直し、.bat は外す。代わりの build-all.sh は Windows の zip に入れない）・practices/
+  （kompou-gui.app の Contents/Resources にも、examples/・msi.d.ts と一緒に入れる）、macOS では extras/ の README.md と
+  tart-e2e、licenses/ と
   sbom.spdx.json（third-party.mjs に esbuild と、kompou と kompou-gui の 2 つを渡す）。`<arch>` は x64・arm64・
   universal。配布するのは rust（2026-12-09 に決めた）で、gnome のビルドを作ると名前の `<arch>` の後に
   `-gnome` が付く（手元で確かめるとき）。
@@ -446,9 +469,9 @@ node porting/common/tools/package.mjs --build build/linux-rust --out dist --deb 
 - `--deb`（Linux）: 同じものを `kompou_<版>_<amd64|arm64>.deb` にもする。本体は /usr/lib/kompou/（kompou、kompou-gui、
   esbuild）に置き、/usr/bin には kompou と kompou-gui へのリンクだけを置く（Debian には esbuild のパッケージがあり、
   /usr/bin/esbuild はそれのもの。kompou は /proc/self/exe で本当の場所を知り、その横の esbuild を使う）。
-  /usr/share/applications と /usr/share/icons にデスクトップファイルとアイコン、/usr/share/kompou/ にプログラムが読む
-  practices/・examples/・msi.d.ts（/usr/share/doc は dpkg の path-exclude で入らないことがあるため）、/usr/share/doc/kompou/ に
-  copyright（Debian の書式。LICENSE の MIT の文）・README.md・docs/・licenses/・sbom.spdx.json と examples/・msi.d.ts へのリンク。
+  /usr/share/applications と /usr/share/icons にデスクトップファイルとアイコン、/usr/share/kompou/ にプログラムやエディターが読む
+  practices/・examples/・msi.d.ts・signing.schema.json（/usr/share/doc は dpkg の path-exclude で入らないことがあるため）、/usr/share/doc/kompou/ に
+  copyright（Debian の書式。LICENSE の MIT の文）・README.md・docs/・licenses/・sbom.spdx.json と examples/・msi.d.ts・signing.schema.json へのリンク。
   Depends はビルドしたマシンの `dpkg-shlibdeps`（dpkg-dev）が出すもので、そのディストリビューションのパッケージ名と
   版になるので、対象のうち一番古いもの（Ubuntu 22.04）でビルドする。Maintainer は環境変数 `KOMPOU_DEB_MAINTAINER`
   （「名前 <アドレス>」。なければ `Kompou <https://github.com/cocotone/kompou>`）。`--incomplete` の版は
@@ -501,33 +524,33 @@ node porting/common/tools/package.mjs --build build/linux-rust --out dist --deb 
   入れて同じく動かし、削除も確かめる。キャプチャー（PPM）は成果物 capture-* に上げる。.deb の Maintainer と .rpm の Packager は
   リポジトリの変数 `KOMPOU_DEB_MAINTAINER` と `KOMPOU_RPM_PACKAGER`（Settings → Secrets and variables → Actions → Variables。
   どちらも省ける。フォークには引き継がれない）。gnome は test.yml の full でビルドとテストを続ける（クロステストの相手、予備）。
-  - macOS の署名と公証は、シークレット（docs/releasing.md）があるときだけ行う。なければ ad-hoc の署名にして警告を出す。
+  - macOS の署名と公証は、シークレット（docs/releasing.md）があるときだけ行う。なければ、公開する実行は止まる
+    （`allow-unsigned` を選んだときと、公開しない実行では、ad-hoc の署名にして警告を出す）。
     macOS の署名と公証は scripts/workflow-macos.sh が行う（手元と同じスクリプト）。
   - Linux は、linux-sign のジョブが SHA256SUMS-linux.txt を作る。GPG の鍵があれば、その前に .rpm に署名して
     ルートの公開鍵 kompou.asc で確かめ（違う鍵なら止まる）、後で SHA256SUMS-linux.txt と各パッケージの .asc も作る。
   - macOS は package.mjs が SHA256SUMS-macos.txt を作る（手元の build.sh `--package` でも同じ名前。Linux は
     SHA256SUMS-linux.txt）。Windows の zip の SHA256SUMS-windows.txt と並ぶ名前。
   - その OS のジョブが通ったら、publish のジョブがタグの GitHub リリースに上げる（なければ下書きのリリースを作る）。
-    3 つの OS のチェックサムのファイルがそろった時点で下書きを公開し、タグができる（入力 `incomplete` ならすぐに公開）。
+    3 つの OS のチェックサムのファイルがそろった時点で下書きを公開し、タグができる。
     macOS と Linux の publish は、cahosts.yml が表を Windows と比べ終えた印（成果物 `tables-checked`）も待つ。
 
 手元（arm64 の Mac）では、macos-universal と macos-gnome を `--incomplete --sign -` で作り、展開したものの
 bin/kompou が隣の esbuild で定義をコンパイルすること、gnome の kompou が lib/ のライブラリを読むこと、署名の検証、
-kompou-gui の起動までを確かめました。Developer ID の署名・公証と、ワークフロー自体はまだ動かしていません。
+kompou-gui の起動までを確かめました。Developer ID の署名と公証は手元では確かめていません（release-macos.yml が行う）。
 
 Linux の -gui の tar.gz と .deb は、手元の WSL2（Ubuntu 26.04、x64）で `--deb --incomplete` で作り、`dpkg-deb` で
 中身と control を見て、展開した tar.gz と、`dpkg-deb -x` で展開した .deb の木のそれぞれに check-gui.sh を通し
 （WSLg の X11 で kompou-gui のウィンドウの画素まで）、/usr/bin のリンクからの kompou が esbuild を見つけて
 .msi を作ることを確かめました（2026-12-10）。apt での導入と削除、Ubuntu 22.04 の g++ 12 でのビルド、Xvfb、
-ほかのディストリビューションは、release-linux.yml を動かすまで確かめていません。
+ほかのディストリビューションは、release-linux.yml の linux-gui・linux-deb・linux-rpm のジョブが確かめます。
 
-### 署名と公証のシークレット（保留中）
+### 署名と公証のシークレット
 
-今は用意していないので、macOS の配布物は ad-hoc の署名で、公証はしていません（docs/platforms.md と
-docs/security.md にもそう書いている。用意したらそこも直す）。用意する手順と、シークレットの名前は
-docs/releasing.md の「macOS: KOMPOU_MACOS_* and KOMPOU_NOTARY_*」にあります。公証は App Store Connect の API キーか、
-Apple ID とアプリ用パスワードのどちらかです。登録した後の release-macos.yml は、Developer ID で署名して公証し、
-.app に staple します。
+release-macos.yml は、環境 `signing-macos` のシークレットで署名と公証をし、.app と .dmg に staple します。用意する手順と
+シークレットの名前は docs/releasing.md の「macOS: KOMPOU_MACOS_* and KOMPOU_NOTARY_*」にあります。公証は
+App Store Connect の API キーか、Apple ID とアプリ用パスワードのどちらかです。シークレットがないときは、公開する実行は
+止まります。`allow-unsigned`（release.yml では `macos-allow-unsigned`）を選ぶと、ad-hoc の署名で公証なしのものを公開します。
 
 ## Phase 6 の状態（2026-12-10）
 

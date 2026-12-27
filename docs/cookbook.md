@@ -1,7 +1,8 @@
 # Cookbook
 
-Recipes for common products. Each recipe is a complete definition in [cookbook/](cookbook/) that
-builds with 0 ICE errors and 0 warnings (the test suite builds all of them):
+Recipes for Windows Installer packages (.msi) of common products. For macOS packages see
+[macos.md](macos.md) and the [examples](../examples/README.md). Each recipe is a complete definition in
+[cookbook/](cookbook/) that builds with 0 ICE errors and 0 warnings (the test suite builds all of them):
 
 ```console
 > kompou build docs/cookbook/service-product.ts -o out/service.msi --validate
@@ -14,30 +15,23 @@ application, the service and the COM server install small real programs that the
 `SAMPLE_BIN_DIR` to that folder). Replace them with your program. Every key is described in
 [definition.md](definition.md).
 
-**Product shapes.** Five recipes are complete products of a common shape. Start from the one closest
-to yours. CI installs and uninstalls each of them ([tests/smoke/roundtrip.ps1](../tests/smoke/roundtrip.ps1))
-and checks what they install and that nothing is left behind:
+| Recipe | Definition | What it shows |
+| ------ | ---------- | ------------- |
+| [Desktop application](#desktop-application) * | [desktop-app.ts](cookbook/desktop-app.ts) | Start menu and desktop shortcuts, a file type, wizard with license and folder, "Launch" on the last page |
+| [Service product](#service-product) * | [service-product.ts](cookbook/service-product.ts) | A Windows service with its account and permissions, a protected data folder |
+| [COM server](#com-server) * | [com-server.ts](cookbook/com-server.ts) | An in-process server registered by Windows Installer (Class and ProgId tables) |
+| [Per-user product](#per-user-product) * | [per-user-product.ts](cookbook/per-user-product.ts) | Installs without administrator rights |
+| [Multi-feature product](#multi-feature-product) * | [multi-feature-product.ts](cookbook/multi-feature-product.ts) | A feature tree with optional, conditional and relocatable features |
+| [VC++ runtime](#vc-runtime) | [vcredist-check.ts](cookbook/vcredist-check.ts) | Three ways to deliver the runtime; a check that stops when it is missing or too old |
+| [Conditional install](#conditional-install) | [conditional-install.ts](cookbook/conditional-install.ts) | Parts installed only with another application, on Windows Server, or on Windows 11 |
+| [Shared components](#shared-components) | [shared-product-a.ts](cookbook/shared-product-a.ts), [shared-product-b.ts](cookbook/shared-product-b.ts), [_shared-runtime.ts](cookbook/_shared-runtime.ts) | Two products that install the same library, with one component GUID |
+| [Keep the install folder on upgrades](#keep-the-install-folder-on-upgrades) | [keep-install-folder.ts](cookbook/keep-install-folder.ts) | An upgrade installs into the folder that the user chose before |
 
-| Shape | Recipe | What it shows |
-| ----- | ------ | ------------- |
-| Desktop application | [desktop-app.ts](cookbook/desktop-app.ts) | Start menu and desktop shortcuts, a file type, wizard with license and folder, "Launch" on the last page |
-| Service | [service-product.ts](cookbook/service-product.ts) | A Windows service with its account and permissions, a protected data folder |
-| COM server | [com-server.ts](cookbook/com-server.ts) | An in-process server registered by Windows Installer (Class and ProgId tables) |
-| Per-user application | [per-user-product.ts](cookbook/per-user-product.ts) | Installs without administrator rights |
-| Multi-feature product | [multi-feature-product.ts](cookbook/multi-feature-product.ts) | A feature tree with optional, conditional and relocatable features |
+The five with * are complete products of a common shape: start from the one closest to yours. CI installs
+and uninstalls each of them ([tests/smoke/roundtrip.ps1](../tests/smoke/roundtrip.ps1)) and checks what they
+install and that nothing is left behind.
 
-| Recipe | Definition |
-| ------ | ---------- |
-| [VC++ runtime](#vc-runtime) | [vcredist-check.ts](cookbook/vcredist-check.ts) |
-| [Desktop application](#desktop-application) | [desktop-app.ts](cookbook/desktop-app.ts) |
-| [Service product](#service-product) | [service-product.ts](cookbook/service-product.ts) |
-| [COM server](#com-server) | [com-server.ts](cookbook/com-server.ts) |
-| [Per-user product](#per-user-product) | [per-user-product.ts](cookbook/per-user-product.ts) |
-| [Multi-feature product](#multi-feature-product) | [multi-feature-product.ts](cookbook/multi-feature-product.ts) |
-| [Conditional install](#conditional-install) | [conditional-install.ts](cookbook/conditional-install.ts) |
-| [Shared components](#shared-components) | [shared-product-a.ts](cookbook/shared-product-a.ts), [shared-product-b.ts](cookbook/shared-product-b.ts), [_shared-runtime.ts](cookbook/_shared-runtime.ts) |
-| [Keep the install folder on upgrades](#keep-the-install-folder-on-upgrades) | [keep-install-folder.ts](cookbook/keep-install-folder.ts) |
-| [What Kompou does not build](#what-kompou-does-not-build) | |
+[What Kompou does not build](#what-kompou-does-not-build) lists what is out of scope and what to use instead.
 
 ## VC++ runtime
 
@@ -243,7 +237,7 @@ folder name; never change the files of an existing GUID. See
 
 ## What Kompou does not build
 
-Kompou builds one .msi per product. These are out of scope for v1.0.0
+Kompou builds one .msi per product (one per language), and a .pkg or .dmg for macOS. These are out of scope
 ([architecture.md](architecture.md#out-of-scope)):
 
 | Not built | Instead |

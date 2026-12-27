@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 723" width="1100" height="723" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="13">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 739" width="1100" height="739" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="13">
   <title>macos-pkg.yml: the .pkg and .dmg of every kompou, compared, read, installed and signed</title>
   <style>
     text { white-space: pre; }
@@ -43,7 +43,7 @@
       <path d="M0 0 L10 5 L0 10 z" fill="#2e8b6e"/>
     </marker>
   </defs>
-  <rect width="1100" height="723" rx="14" fill="#ffffff"/>
+  <rect width="1100" height="739" rx="14" fill="#ffffff"/>
   <text class="t" x="30" y="38">macos-pkg.yml: the .pkg and .dmg of every kompou, compared, read, installed and signed</text>
   <text class="sub" x="30" y="60">The packages of tests/macos/ci/build-pkgs.sh, with a fixed SOURCE_DATE_EPOCH. Called by test.yml at the level full, it leaves out the four signing jobs on the right.</text>
   <text class="k" x="30" y="94">BUILD THEM WITH EVERY KOMPOU</text>
@@ -72,51 +72,51 @@
   <text class="s" x="42" y="284"></text>
   <rect class="ar" x="42" y="266" width="127.4" height="18" rx="4"/>
   <text class="cs" x="49" y="278.5">pkgs-windows-arm64</text>
-  <rect class="li" x="30" y="300" width="318" height="104" rx="10"/>
-  <rect class="gh" x="260.35" y="306" width="79.65" height="18" rx="9"/>
-  <text class="tag" x="267.35" y="318.5" fill="#4a5563">ubuntu-24.04</text>
-  <text class="n" x="42" y="319">linux</text>
-  <text class="s" x="42" y="336">linux-rust; reads them with pkg-reader, the lsbom</text>
-  <text class="s" x="42" y="351">of stuckliste, 7-Zip, fsck.hfsplus; signs</text>
-  <text class="s" x="42" y="366">with throwaway certificates (rcodesign)</text>
-  <text class="s" x="42" y="381"></text>
-  <text class="s" x="42" y="396"></text>
-  <rect class="ar" x="42" y="378" width="77" height="18" rx="4"/>
-  <text class="cs" x="49" y="390.5">pkgs-linux</text>
-  <rect class="ar" x="124" y="378" width="83.3" height="18" rx="4"/>
-  <text class="cs" x="131" y="390.5">pkgs-signed</text>
-  <rect class="ar" x="212.3" y="378" width="102.2" height="18" rx="4"/>
-  <text class="cs" x="219.3" y="390.5">listings-linux</text>
-  <rect class="li" x="30" y="412" width="318" height="74" rx="10"/>
-  <rect class="gh" x="236.45" y="418" width="103.55" height="18" rx="9"/>
-  <text class="tag" x="243.45" y="430.5" fill="#4a5563">ubuntu-24.04-arm</text>
-  <text class="n" x="42" y="431">linux-arm64</text>
-  <text class="s" x="42" y="448">linux-rust on Arm64</text>
+  <rect class="li" x="30" y="382" width="318" height="104" rx="10"/>
+  <rect class="gh" x="260.35" y="388" width="79.65" height="18" rx="9"/>
+  <text class="tag" x="267.35" y="400.5" fill="#4a5563">ubuntu-24.04</text>
+  <text class="n" x="42" y="401">linux</text>
+  <text class="s" x="42" y="418">linux-rust; reads them with pkg-reader, the lsbom</text>
+  <text class="s" x="42" y="433">of stuckliste, 7-Zip, fsck.hfsplus; signs</text>
+  <text class="s" x="42" y="448">with throwaway certificates (rcodesign)</text>
   <text class="s" x="42" y="463"></text>
   <text class="s" x="42" y="478"></text>
-  <rect class="ar" x="42" y="460" width="114.8" height="18" rx="4"/>
-  <text class="cs" x="49" y="472.5">pkgs-linux-arm64</text>
-  <rect class="li" x="30" y="494" width="318" height="89" rx="10"/>
-  <rect class="gh" x="230.25" y="500" width="109.75" height="18" rx="9"/>
-  <text class="tag" x="237.25" y="512.5" fill="#4a5563">ubuntu-24.04(-arm)</text>
-  <text class="n" x="42" y="513">linux-musl</text>
-  <text class="s" x="42" y="530">the static kompou of the Linux packages,</text>
-  <text class="s" x="42" y="545">x64 and arm64</text>
+  <rect class="ar" x="42" y="460" width="77" height="18" rx="4"/>
+  <text class="cs" x="49" y="472.5">pkgs-linux</text>
+  <rect class="ar" x="124" y="460" width="83.3" height="18" rx="4"/>
+  <text class="cs" x="131" y="472.5">pkgs-signed</text>
+  <rect class="ar" x="212.3" y="460" width="102.2" height="18" rx="4"/>
+  <text class="cs" x="219.3" y="472.5">listings-linux</text>
+  <rect class="li" x="30" y="494" width="318" height="74" rx="10"/>
+  <rect class="gh" x="236.45" y="500" width="103.55" height="18" rx="9"/>
+  <text class="tag" x="243.45" y="512.5" fill="#4a5563">ubuntu-24.04-arm</text>
+  <text class="n" x="42" y="513">linux-arm64</text>
+  <text class="s" x="42" y="530">linux-rust on Arm64</text>
+  <text class="s" x="42" y="545"></text>
   <text class="s" x="42" y="560"></text>
-  <text class="s" x="42" y="575"></text>
-  <rect class="ar" x="42" y="557" width="152.6" height="18" rx="4"/>
-  <text class="cs" x="49" y="569.5">pkgs-linux-musl-&lt;arch&gt;</text>
-  <rect class="ma" x="30" y="591" width="318" height="74" rx="10"/>
-  <rect class="gh" x="260.25" y="597" width="79.75" height="18" rx="9"/>
-  <text class="tag" x="267.25" y="609.5" fill="#4a5563">macos-latest</text>
-  <text class="n" x="42" y="610">macos-universal</text>
-  <text class="s" x="42" y="627">both halves of the universal kompou</text>
+  <rect class="ar" x="42" y="542" width="114.8" height="18" rx="4"/>
+  <text class="cs" x="49" y="554.5">pkgs-linux-arm64</text>
+  <rect class="li" x="30" y="576" width="318" height="89" rx="10"/>
+  <rect class="gh" x="230.25" y="582" width="109.75" height="18" rx="9"/>
+  <text class="tag" x="237.25" y="594.5" fill="#4a5563">ubuntu-24.04(-arm)</text>
+  <text class="n" x="42" y="595">linux-musl</text>
+  <text class="s" x="42" y="612">the static kompou of the Linux packages,</text>
+  <text class="s" x="42" y="627">x64 and arm64</text>
   <text class="s" x="42" y="642"></text>
   <text class="s" x="42" y="657"></text>
-  <rect class="ar" x="42" y="639" width="114.8" height="18" rx="4"/>
-  <text class="cs" x="49" y="651.5">pkgs-macos-arm64</text>
-  <rect class="ar" x="161.8" y="639" width="121.1" height="18" rx="4"/>
-  <text class="cs" x="168.8" y="651.5">pkgs-macos-x86_64</text>
+  <rect class="ar" x="42" y="639" width="152.6" height="18" rx="4"/>
+  <text class="cs" x="49" y="651.5">pkgs-linux-musl-&lt;arch&gt;</text>
+  <rect class="ma" x="30" y="300" width="318" height="74" rx="10"/>
+  <rect class="gh" x="260.25" y="306" width="79.75" height="18" rx="9"/>
+  <text class="tag" x="267.25" y="318.5" fill="#4a5563">macos-latest</text>
+  <text class="n" x="42" y="319">macos-universal</text>
+  <text class="s" x="42" y="336">both halves of the universal kompou</text>
+  <text class="s" x="42" y="351"></text>
+  <text class="s" x="42" y="366"></text>
+  <rect class="ar" x="42" y="348" width="114.8" height="18" rx="4"/>
+  <text class="cs" x="49" y="360.5">pkgs-macos-arm64</text>
+  <rect class="ar" x="161.8" y="348" width="121.1" height="18" rx="4"/>
+  <text class="cs" x="168.8" y="360.5">pkgs-macos-x86_64</text>
   <rect class="gh" x="384" y="412" width="188" height="93" rx="10"/>
   <text class="n" x="396" y="431">same-bytes</text>
   <text class="s" x="396" y="448">compare-pkgs.sh: what every</text>
@@ -125,11 +125,11 @@
   <text class="s" x="396" y="493">(on ubuntu-24.04)</text>
   <path class="d" d="M348 158 L366 158"/>
   <path class="d" d="M348 255 L366 255"/>
-  <path class="d" d="M348 352 L366 352"/>
-  <path class="d" d="M348 449 L366 449"/>
-  <path class="d" d="M348 538.5 L366 538.5"/>
-  <path class="d" d="M348 628 L366 628"/>
-  <path class="d" d="M366 158 L366 628"/>
+  <path class="d" d="M348 434 L366 434"/>
+  <path class="d" d="M348 531 L366 531"/>
+  <path class="d" d="M348 620.5 L366 620.5"/>
+  <path class="d" d="M348 337 L366 337"/>
+  <path class="d" d="M366 158 L366 620.5"/>
   <path class="d" d="M366 458.5 L384 458.5" marker-end="url(#ad)"/>
   <rect class="ma" x="598" y="106" width="226" height="168" rx="10"/>
   <text class="n" x="610" y="125">macos</text>
@@ -145,27 +145,27 @@
   <text class="s" x="598" y="292">on macos-latest (arm64), macos-15 and</text>
   <text class="s" x="598" y="307">macos-15-intel</text>
   <path class="d" d="M356 120 L584 120 L584 136 L598 136" marker-end="url(#ad)"/>
-  <path class="d" d="M356 314 L584 314 L584 136"/>
+  <path class="d" d="M356 396 L584 396 L584 136"/>
   <path class="d" d="M348 120 L356 120"/>
-  <path class="d" d="M348 314 L356 314"/>
+  <path class="d" d="M348 396 L356 396"/>
   <rect class="err" x="846" y="106" width="224" height="183" rx="10"/>
-  <text class="n" x="858" y="125">sign, sign-windows, sign-apple</text>
+  <text class="n" x="858" y="125">sign-windows, sign-apple, sign</text>
   <text class="s" x="858" y="142">after an approval, when everything</text>
   <text class="s" x="858" y="157">else has passed (or with</text>
   <text class="s" x="858" y="172">only-signing): the same packages</text>
   <text class="s" x="858" y="187">with the Developer ID,</text>
   <text class="s" x="858" y="202">notarized with the notary secrets</text>
   <text class="s" x="858" y="217"></text>
-  <text class="s" x="858" y="232">sign: rcodesign on Linux</text>
-  <text class="s" x="858" y="247">sign-windows: rcodesign on Windows</text>
-  <text class="s" x="858" y="262">sign-apple: codesign, productsign,</text>
-  <text class="s" x="858" y="277">notarytool on macOS</text>
-  <rect class="err" x="858" y="297" width="88.25" height="18" rx="9"/>
-  <text class="tag" x="865" y="309.5" fill="#b3261e">signing-macos</text>
+  <text class="s" x="858" y="232">sign-windows: rcodesign on Windows</text>
+  <text class="s" x="858" y="247">sign-apple: codesign, productsign,</text>
+  <text class="s" x="858" y="262">notarytool on macOS</text>
+  <text class="s" x="858" y="277">sign: rcodesign on Linux</text>
+  <rect class="err" x="846" y="297" width="88.25" height="18" rx="9"/>
+  <text class="tag" x="853" y="309.5" fill="#b3261e">signing-macos</text>
   <path class="l" d="M572 458.5 L832 458.5 L832 152 L846 152" marker-end="url(#a)"/>
   <path class="l" d="M824 136 L846 136" marker-end="url(#a)"/>
-  <rect class="ar" x="954.25" y="297" width="127.4" height="18" rx="4"/>
-  <text class="cs" x="961.25" y="309.5">pkgs-developer-id*</text>
+  <rect class="ar" x="942.6" y="297" width="127.4" height="18" rx="4"/>
+  <text class="cs" x="949.6" y="309.5">pkgs-developer-id*</text>
   <rect class="ma" x="846" y="359" width="224" height="78" rx="10"/>
   <text class="n" x="858" y="378">macos-signed</text>
   <text class="s" x="858" y="395">signature-check.sh on the packages</text>
@@ -174,4 +174,5 @@
   <path class="d" d="M958 315 L958 359" marker-end="url(#ad)"/>
   <text class="s" x="30" y="689">None of these tools is part of kompou: they are run here, not shipped. tests/macos/local/run.sh runs the linux and macos jobs on a Mac (Docker, and a Tart VM it deletes).</text>
   <text class="s" x="30" y="705">install-check.sh, uninstall-check.sh, dmg-check.sh and signature-check.sh install into /Library with sudo: run them only on a runner or in a VM.</text>
+  <text class="s" x="30" y="721">The input large-packages (on by default) builds the file over 4 GiB and the 100,000 files; without it, no release accepts the run of test.yml.</text>
 </svg>

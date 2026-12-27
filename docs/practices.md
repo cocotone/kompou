@@ -65,7 +65,10 @@ create my-plugin/installer.ts
 create my-plugin/msi.d.ts
 create my-plugin/tsconfig.json
 create my-plugin/package.json
+
+esbuild: C:\tools\kompou\esbuild.exe
 next: kompou build --validate
+optional, with Node.js: npm install (pins esbuild in the project, adds npm run typecheck)
 ```
 
 When an answer is missing or wrong, nothing is written. `init` exits with code 2 and lists what is
@@ -96,10 +99,10 @@ over files that are there (without it, `init` skips them). All the options: [cli
 Open **Practices** in the top bar and choose **New installer…** on a practice. The form asks the same
 questions. A question that belongs to one format (the AAX folder) appears only while that format is
 checked, and a format of another platform, such as Audio Unit, is not offered: the form says why.
-Choose the project folder and **Create**. The app writes `installer.ts`, `msi.d.ts` and
-`tsconfig.json` there and opens `installer.ts` in the Editor, which builds a definition from a practice for macOS
-into a `.pkg` (or a `.dmg`, if you choose it next to **Build**). It does not write over an `installer.ts`
-that is there already.
+
+Choose the project folder and **Create**. The app writes `installer.ts`, `msi.d.ts` and `tsconfig.json` there and
+opens `installer.ts` in the Editor. It does not write over an `installer.ts` that is there already. The Editor builds a
+definition from a practice for macOS into a `.pkg` (or a `.dmg`, if you choose it next to **Build**).
 
 ![kompou-gui: Practices › New installer…, the form, and the new installer.ts in the Editor](images/gui-new-installer.svg)
 
@@ -221,9 +224,10 @@ Kompou's practices are files next to the program, not built into it:
 
 | Release | Folder |
 | ------- | ------ |
-| Windows zip, Linux `tar.gz` | `practices\` next to `kompou.exe` |
-| macOS | `kompou-gui.app/Contents/Resources/practices` |
-| Debian package | `/usr/share/kompou/practices` |
+| Windows zip | `practices\` next to `kompou.exe` |
+| macOS | `kompou-gui.app/Contents/Resources/practices`, and `practices/` at the root of the disk image for `bin/kompou` |
+| Linux `tar.gz` | `practices/` at the package's root |
+| `.deb` and `.rpm` | `/usr/share/kompou/practices` |
 | the source tree | `practices/` |
 
 `KOMPOU_PRACTICES_DIRECTORY` names another folder for them.

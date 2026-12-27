@@ -85,12 +85,14 @@
   <text class="s" x="714" y="266">its kompou.exe,</text>
   <text class="s" x="714" y="282">kompou-gui.exe and</text>
   <text class="s" x="714" y="298">esbuild.exe with</text>
-  <text class="s" x="714" y="314">msi.d.ts, docs and</text>
-  <text class="s" x="714" y="330">licenses, then zip</text>
-  <text class="s" x="714" y="362">SHA256SUMS-</text>
-  <text class="s" x="714" y="378">windows.txt over</text>
-  <text class="s" x="714" y="394">every zip</text>
-  <text class="s" x="714" y="426">no npm package</text>
+  <text class="s" x="714" y="314">msi.d.ts, docs,</text>
+  <text class="s" x="714" y="330">examples, practices,</text>
+  <text class="s" x="714" y="346">extras and licenses,</text>
+  <text class="s" x="714" y="362">then zip</text>
+  <text class="s" x="714" y="390">SHA256SUMS-</text>
+  <text class="s" x="714" y="406">windows.txt over</text>
+  <text class="s" x="714" y="422">every zip</text>
+  <text class="s" x="714" y="450">no npm package</text>
 
   <!-- release files -->
   <g class="l" marker-end="url(#a)">

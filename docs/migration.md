@@ -4,8 +4,8 @@ This guide is for a product that already ships as an `.msi` built with another t
 Advanced Installer, a script around `msidb.exe`, …). It explains how to turn the last released package
 into a Kompou definition without breaking upgrades for the people who have it installed.
 
-Upgrades from one release of a Kompou product to the next are a different subject: [majorUpgrade](definition.md#majorupgrade--upgrade-table) for `.msi`,
-[macos-upgrades.md](macos-upgrades.md) for `.pkg`.
+Upgrades from one release of a Kompou product to the next are a different subject:
+[majorUpgrade](definition.md#majorupgrade--upgrade-table) for `.msi`, [macos-upgrades.md](macos-upgrades.md) for `.pkg`.
 
 In short:
 

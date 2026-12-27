@@ -18,10 +18,12 @@ shows and how to build it.
 | [ui-showcase](ui-showcase/README.md) | eight packages, one per dialog set and three customisations, to compare the installer dialogs | various | `msi` |
 | [audio-plugin](audio-plugin/installer.ts) | one definition for Windows and macOS: an audio plug-in as a `.msi` (VST3, CLAP), a `.pkg` and a `.dmg` (VST3, Audio Unit, CLAP), with `target()` choosing the folders | per machine | `msi`, `pkg`, `dmg` |
 
-**Targets** are the values of `--target` that the example builds with. The ones with `msi` alone install into
-Windows folders, and most show features that only Windows Installer has; with `--target pkg` or `dmg` they stop
-with an error. `localized-pkg` is for macOS alone: it stops without `--target pkg` or `dmg` (in kompou-gui, choose
-`.pkg` or `.dmg` next to **Build**).
+**Targets** are the values of `--target` that the example builds with:
+
+- The ones with `msi` alone install into Windows folders, and most show features that only Windows Installer has. With
+  `--target pkg` or `dmg` they stop with an error.
+- `localized-pkg` is for macOS alone. It stops without `--target pkg` or `dmg` (in kompou-gui, choose `.pkg` or `.dmg`
+  next to **Build**).
 
 Languages have an example per format, because the formats differ: an `.msi` has one language, so there is one for each, and
 its files and folders can differ too; a `.pkg` has all of them and installs the same in each.
@@ -41,8 +43,8 @@ From the repository (after `npm ci` at its root, for esbuild) or from the releas
 ```
 
 `--target pkg` and `--target dmg` build the macOS installer package and disk image of a definition written for
-macOS too ([macos.md](../docs/macos.md)), here `hello`, `desktop-app`, `audio-plugin` and `localized-pkg`. They work on every platform. The
-releases have them from v1.3.0.
+macOS too ([macos.md](../docs/macos.md)), here `hello`, `desktop-app`, `audio-plugin` and `localized-pkg`. They work on
+Windows, macOS and Linux, from v1.3.0.
 
 All at once:
 

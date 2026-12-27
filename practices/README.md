@@ -28,9 +28,10 @@ built into it, so they can be read, and corrected between releases:
 
 | Release | Folder |
 | ------- | ------ |
-| Windows zip, Linux `tar.gz` | `practices\` at the package's root |
+| Windows zip | `practices\` at the package's root |
 | macOS | `kompou-gui.app/Contents/Resources/practices` (and `practices/` at the disk image's root for `bin/kompou`) |
-| Debian package | `/usr/share/kompou/practices` |
+| Linux `tar.gz` | `practices/` at the package's root |
+| `.deb` and `.rpm` | `/usr/share/kompou/practices` |
 | a build of the source tree | `practices/` of the source tree |
 
 `KOMPOU_PRACTICES_DIRECTORY` names another folder for them.

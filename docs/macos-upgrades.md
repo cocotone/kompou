@@ -93,7 +93,8 @@ any earlier release, also one that another tool built with the same package ids,
 
 It is the script of the [uninstaller](macos.md#uninstalling). An upgrade that removes a feature is an uninstallation of a part of
 the product, so the same rules apply to both: what another package has stays, a folder goes only when it is empty, and a receipt
-goes last.
+goes last. As root, it does not follow a link that a user can have made ([macos.md](macos.md#uninstalling)): a file behind one stays,
+and the log says so.
 
 ![Why the script compares files by inode: two names can be one file](images/macos-same-file.svg)
 

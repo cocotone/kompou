@@ -1,20 +1,19 @@
 # macOS installer packages (pkg, dmg)
 
-Kompou builds Windows Installer packages (`.msi`). The same definition can also describe the macOS
-installer package (`.pkg`) and the disk image that carries it (`.dmg`) of a product: `kompou build
---target pkg` and `--target dmg`.
+Kompou also builds the macOS installer package (`.pkg`) of a product, and the disk image that carries it (`.dmg`), from the
+definition of its `.msi`. This page describes the folders and the `macos` section of such a definition, what a `.pkg` does differently
+from an `.msi`, how a product is uninstalled, and what is inside the two files.
+
+- `kompou build --target pkg` writes an installer package and its uninstaller.
+- `kompou build --target dmg` writes a disk image with both.
+- With `--signing` they are signed and notarized ([signing.md](signing.md#macos-packages)).
+
+The packages work on [macOS 13 and later](#supported-versions-of-macos), and every platform that `kompou` runs on can build them.
+Kompou's tests read them back, and a workflow installs them on macOS ([How the packages are checked](#how-the-packages-are-checked)).
 
 The releases have the macOS targets from v1.3.0, and [compatibility.md](compatibility.md) says what stays the same in 1.x. A kompou
-built without them ([how](#a-kompou-without-the-macos-targets)) refuses `--target pkg` and `--target dmg` (`KOMPOU0005`).
+[built without them](#a-kompou-without-the-macos-targets) refuses `--target pkg` and `--target dmg` (`KOMPOU0005`).
 
-`--target pkg` writes an installer package with its uninstaller, and `--target dmg` a disk image with both; with `--signing` they are
-signed and notarized ([signing.md](signing.md#macos-packages)). The packages work on [macOS 13 and later](#supported-versions-of-macos).
-They are read back in Kompou's tests (libarchive, and 7-Zip where it is installed), and the workflow
-[macos-pkg.yml](../.github/workflows/macos-pkg.yml) reads them with other readers, checks their
-signatures, mounts the disk images and installs the packages with macOS Installer
-([How the packages are checked](#how-the-packages-are-checked)).
-
-- [A kompou without the macOS targets](#a-kompou-without-the-macos-targets)
 - [Building for macOS](#building-for-macos)
 - [One definition, three targets](#one-definition-three-targets)
 - [The macos section](#the-macos-section)
@@ -27,30 +26,10 @@ signatures, mounts the disk images and installs the packages with macOS Installe
 - [Uninstalling](#uninstalling)
 - [Inside a .pkg](#inside-a-pkg)
 - [Inside a .dmg](#inside-a-dmg)
+  - [How the packages are checked](#how-the-packages-are-checked)
+- [A kompou without the macOS targets](#a-kompou-without-the-macos-targets)
 - [Working on the macOS targets](#working-on-the-macos-targets)
 - [Diagnostics](#diagnostics)
-
-## A kompou without the macOS targets
-
-kompou has the macOS targets by default. The CMake option `KOMPOU_MACOS_TARGETS` leaves them out:
-
-```console
-cmake --preset x64 -DKOMPOU_MACOS_TARGETS=OFF                                     # Windows
-cmake --preset macos-rust -S porting/macos/rust -DKOMPOU_MACOS_TARGETS=OFF        # macOS
-cmake --preset linux-rust -S porting/linux/rust -DKOMPOU_MACOS_TARGETS=OFF        # Linux
-```
-
-With `OFF`, kompou contains neither the writers of `.pkg` and `.dmg` files nor the signing of them, does not link miniz and
-has no table from the Unicode Character Database (src/dmg/HfsUnicodeTable.inc, src/pkg/NameTable.inc); its license texts and
-SBOM do not list those two. `kompou build --target pkg|dmg`, `kompou stage --target pkg` and `kompou sign --stage pkg` stop with
-`KOMPOU0005`. `--target` still knows the names, `kompou targets` lists them as `not in this build`, `target()` in a definition
-works, and `kompou init --practice audio-plugin-macos` writes its definition. Windows Installer packages are the same either way.
-
-A build with the targets has their tests (`macos.*`, `sign.pkg-*`, `sign.dmg-dry-run`, `init.practice-macos`); one without them
-has `macos.not-built-*`, which check the refusal. [test.yml](../.github/workflows/test.yml) (level `full`, job `windows-no-macos`) builds the x64
-kompou without them and runs those tests, so that the option keeps working. The releases have the targets (the test `release.macos-targets`).
-
-Until v1.2.0 the option was `KOMPOU_EXPERIMENTAL_MACOS`, `OFF` by default. The old name stops the configure step.
 
 ## Building for macOS
 
@@ -73,7 +52,8 @@ kompou build installer.ts --target dmg --signing signing.json   # the signed pac
 kompou build installer.ts --target pkg --signing signing.json --dry-run   # what would be signed
 ```
 
-The `kompou` of every platform takes `--target`: a `.pkg` can be checked on Windows and Linux too.
+The `kompou` of every platform takes `--target`: a `.pkg` can be checked on Windows and Linux too. `kompou-gui` builds all three
+as well ([gui.md](gui.md)).
 
 ## One definition, three targets
 
@@ -337,7 +317,7 @@ and `include` apply to them as to files, and a link to a folder is one entry. Th
   `core.symlinks` is off, the default on Windows without the developer mode. Build a package with links on macOS or Linux,
   or turn on the developer mode and `core.symlinks` before the checkout.
 
-Other files in the place of links are a warning (`KOMPOU1715`): a `.dylib`, or a file in a framework, that is a text with the
+Other files in the place of links are a warning (`KOMPOU1715`): a `.dylib` or `.so`, or a file in a framework, that is a text with the
 name of another file, as Git writes it; and a folder `Versions/Current` in a framework. Some programs that copy or unpack
 files write what a link points to instead of the link: such a framework has its files twice, and its signature does not hold.
 
@@ -633,102 +613,149 @@ on its own, so a `.dmg` can be built on Windows and Linux; `hdiutil` is not need
 ### How the packages are checked
 
 To test a package of your own, [extras/tart-e2e](../extras/tart-e2e/README.md) installs, checks and uninstalls it in a
-disposable macOS VM. This is how Kompou's own packages are checked:
+disposable macOS VM. The rest of this section is about Kompou's own test packages.
 
-The tests of every build (`ctest -R macos`) build test packages and disk images twice, compare them,
-and read them back: the packages with libarchive (`bsdtar`), the disk images with 7-Zip where it is
-installed (the image's checksums, its volume, and the `.pkg` on it, which must be the `.pkg` of
-`--target pkg`). The workflow
-[.github/workflows/macos-pkg.yml](../.github/workflows/macos-pkg.yml), started by hand, goes
-further with the packages of [tests/macos/ci/build-pkgs.sh](../tests/macos/ci/build-pkgs.sh) (the key test, an audio
-plug-in in three formats, a package for one user, two releases of five products, one with a framework, and a package in three
-languages):
+The tests of every build (`ctest -R macos`) build test packages and disk images twice, compare them, and read them back: the packages
+with libarchive (`bsdtar`), the disk images with 7-Zip where it is installed (the image's checksums, its volume, and the `.pkg` on it,
+which must be the `.pkg` of `--target pkg`).
+
+The workflow [macos-pkg.yml](../.github/workflows/macos-pkg.yml) goes further. It is started by hand, and is a part of
+[test.yml](../.github/workflows/test.yml) at the level `full`, there without the signing with the Developer ID.
 
 ![macos-pkg.yml: the packages built by every kompou, compared, read and installed on macOS, then signed with the Developer ID](images/macos-pkg.svg)
 
-- The `kompou` of every release build makes them, and the disk images of two of them: Windows x64, x86 and ARM64, Linux x64 and
-  arm64, each with glibc and with musl, and macOS arm64 and x86_64. All must be the same bytes
-  ([tests/macos/ci/compare-pkgs.sh](../tests/macos/ci/compare-pkgs.sh)). The x86 and the x64 `kompou.exe` also build
-  packages with a file of more than 4 GiB and with 100,000 files
-  ([tests/macos/ci/large-pkgs.sh](../tests/macos/ci/large-pkgs.sh)).
-- On Linux, [tests/macos/pkg-reader](../tests/macos/pkg-reader/src/main.rs) reads the Distribution,
-  each PackageInfo and Payload with the Rust crate `apple-flat-package`, and the `lsbom` of
-  stuckliste lists each Bom, which must name what its Payload holds. stuckliste is GPL-3.0: the
-  workflow installs and runs it, and Kompou neither contains nor links its code.
-- On macOS, Apple's `pkgutil` expands them and Apple's `lsbom` lists the Boms, and `installer`
-  installs them, for the whole computer and into the home folder
-  ([tests/macos/ci/install-check.sh](../tests/macos/ci/install-check.sh)): where the files go, their
-  modes and owners, the choices selected by default and changed, the scripts before and after the
-  files, and the receipts. An upgrade must install the features that were installed, with files of a feature above
-  another one, for the whole computer and in the home folder, must remove those that are cleared, and must remove, rename and
-  split the features of `previousFeatures` and stop their jobs of launchd. It also installs a release over an older one, and the
-  older one over it, which is refused unless the definition allows it: the files of the other release must be gone, in folders and in bundles, and a file of the user's
-  kept. The same for a bundle with a framework, whose links, files and folders must be those of the release. For users of
-  several languages, the title, the names of the features and the message of an older package must be in the right one.
-- The uninstallers ([tests/macos/ci/uninstall-check.sh](../tests/macos/ci/uninstall-check.sh)), on macOS: what goes
-  and what stays (files of the user and of other products, the folders of macOS), daemons and agents, the home
-  folder, a product for either destination, symbolic links, the receipts, a script or a deletion that fails, a release that `pkgbuild` built, and a
-  damaged receipt of another package. `macos.uninstall-script`, a test of the builds for macOS and Linux, runs the
-  script of an uninstaller with a stand-in for `pkgutil`
-  ([tests/macos/UninstallScript.cmake](../tests/macos/UninstallScript.cmake)).
-- The disk images: on Linux, 7-Zip tests them and unpacks their volumes, and `fsck.hfsplus` of
-  hfsprogs checks the volumes ([tests/macos/ci/check-dmgs.sh](../tests/macos/ci/check-dmgs.sh)).
-  On macOS, `hdiutil` verifies and mounts them, the Python packages `ds_store` and `mac_alias` read
-  the `.DS_Store` (the window, the icons, the picture), and `installer` installs the package from the
-  mounted volume and removes it with the uninstaller there ([tests/macos/ci/dmg-check.sh](../tests/macos/ci/dmg-check.sh)). 7-Zip, hfsprogs
-  and the Python packages are run by the workflow only.
+[tests/macos/ci/build-pkgs.sh](../tests/macos/ci/build-pkgs.sh) builds its packages:
 
-Signing is checked the same way. `ctest -R sign.pkg` signs the plug-in package with
-[rcodesign](signing.md#macos-packages) and throwaway certificates, in one build and step by step, and reads the
-signatures back (when rcodesign is installed: CI downloads it). `sign.pkg-nested` signs a bundle with a framework, helpers and an app
-inside with rcodesign, and looks for the hardened runtime in each ([tests/macos/SignNested.cmake](../tests/macos/SignNested.cmake)).
-On macOS, `sign.pkg-apple` signs a bundle with a framework,
-helpers and an app inside ad hoc with Apple's `codesign`, which then verifies what is in the package, and expects the app
-to keep its entitlements ([tests/macos/SignApple.cmake](../tests/macos/SignApple.cmake)). In the workflow, Linux builds the plug-in package and
-a bundle with a framework and an app with an entitlement signed ([tests/macos/ci/sign-pkgs.sh](../tests/macos/ci/sign-pkgs.sh)) with self-signed
-certificates, and ad hoc, and a signed disk image of the plug-in package. Started from main, the workflow then waits for an approval and signs them again
-with the Developer ID certificates of the environment `signing-macos`: on Linux and Windows with rcodesign, and on macOS with Apple's tools
-(`"signer": "apple"`). rcodesign notarizes when the App Store Connect API key is there too (`KOMPOU_NOTARY_KEY`,
-`KOMPOU_NOTARY_KEY_ID` and `KOMPOU_NOTARY_ISSUER`); it does not take an Apple ID. Apple's tools take the key or the Apple ID
-(`KOMPOU_NOTARY_APPLE_ID`, `KOMPOU_NOTARY_TEAM_ID` and `KOMPOU_NOTARY_PASSWORD`). Without them the job passes with a warning, and
-its packages are not notarized. With the input `only-signing` the workflow does only this part, on any branch that the environment
-allows ([releasing.md](releasing.md#the-signing-environments)).
-On macOS, `pkgutil --check-signature` and `spctl` check the `.pkg` (Gatekeeper accepts only a notarized one), and
-`codesign` checks the bundles that `installer` installs: the hardened runtime, and the certificate or the ad hoc
-signature, and the framework inside a bundle. The app in that bundle has to keep its entitlement and to run; it is in the repository,
-signed ad hoc ([tests/macos/tools/make-entitled-app.sh](../tests/macos/tools/make-entitled-app.sh) makes it). The uninstaller is checked like the `.pkg`, and has to remove those
-bundles. `codesign`, `spctl` and `stapler` check the `.dmg`
-([tests/macos/ci/signature-check.sh](../tests/macos/ci/signature-check.sh)).
+- the key test, with pages, scripts and one file;
+- an audio plug-in in three formats, and six products for upgrades, one of them a bundle with a framework: each in two releases;
+- a package for one user;
+- two products with a file in common, for the uninstaller;
+- a package in three languages;
+- the disk images of the key test and of the plug-in.
 
-The checks on macOS passed on macOS 26.6 and 13.7 on arm64, with the command `installer` in a VM. On macOS 26.6, the pages of
-Installer were looked at too: the destination (the computer or the home folder), the check boxes of an upgrade in the home folder,
-a feature that is cleared, and an older package that is refused. Packages with files of more than 4 GiB, and one with 300,000 files,
-were installed there as well. The workflow runs the checks on the newest macOS of GitHub, and on macOS 15 on arm64 and on Intel; they passed on
-all three on 2026-12-20. macOS 14 was not checked, nor anything older than 13.
+What the workflow does with them:
 
-The packages signed with Developer ID certificates and notarized by Apple passed on 2026-12-20, on macOS 26 on arm64 and on macOS 15 on arm64 and
-on Intel, whether rcodesign signed them on Linux or on Windows, or Apple's tools on macOS: the plug-in package, its uninstaller, its disk image, and
-the bundle with a framework, symbolic links and an app. Gatekeeper accepted them with the ticket stapled, `codesign --verify --deep --strict`
-accepted the bundle after the installation, and the app kept its entitlement and ran.
+- **The same bytes.** The `kompou` of every release build makes them: Windows x64, x86 and ARM64, macOS arm64 and x86_64, and Linux x64
+  and arm64, each with glibc and with musl. All must be the same
+  ([compare-pkgs.sh](../tests/macos/ci/compare-pkgs.sh)). The x86 and the x64 `kompou.exe` also build packages with a file of more
+  than 4 GiB and with 100,000 files ([large-pkgs.sh](../tests/macos/ci/large-pkgs.sh)).
+- **Other readers, on Linux.** [tests/macos/pkg-reader](../tests/macos/pkg-reader/src/main.rs) reads the Distribution, each PackageInfo
+  and Payload with the Rust crate `apple-flat-package`, and the `lsbom` of stuckliste lists each Bom, which must name what its Payload
+  holds. stuckliste is GPL-3.0: the workflow installs and runs it, and Kompou neither contains nor links its code.
+- **Installations, on macOS** ([install-check.sh](../tests/macos/ci/install-check.sh)). Apple's `pkgutil` expands the packages, its
+  `lsbom` lists the Boms, and `installer` installs them, for the whole computer and into the home folder. This checks
+  - where the files go, their modes and owners, the choices selected by default and changed, the scripts before and after the files,
+    and the receipts;
+  - an upgrade: it must install the features that were installed, with the files of a feature above another one, remove those that are
+    cleared, and remove, rename and split the features of `previousFeatures` and stop their jobs of launchd;
+  - a release over an older one, and the older one over it, which is refused unless the definition allows it. The files of the other
+    release must be gone, in folders and in bundles, and a file of the user's kept. In a bundle with a framework, the links, files and
+    folders must be those of the release;
+  - the languages: the title, the names of the features and the message of an older package must be in the user's.
+- **The uninstallers, on macOS** ([uninstall-check.sh](../tests/macos/ci/uninstall-check.sh)): what goes and what stays (files of the
+  user and of other products, the folders of macOS), daemons and agents, the home folder, a product for either destination, symbolic
+  links, the receipts, a script or a deletion that fails, a release that `pkgbuild` built, and a damaged receipt of another package.
+  `macos.uninstall-script`, a test of the builds for macOS and Linux, runs the script of an uninstaller with a stand-in for `pkgutil`
+  ([UninstallScript.cmake](../tests/macos/UninstallScript.cmake)).
+- **The disk images.** On macOS, `hdiutil` verifies and mounts them, the Python packages `ds_store` and `mac_alias` read the `.DS_Store`
+  (the window, the icons, the picture), and `installer` installs the package from the mounted volume and removes it with the
+  uninstaller there ([dmg-check.sh](../tests/macos/ci/dmg-check.sh)). On Linux, 7-Zip tests them and unpacks their volumes, and
+  `fsck.hfsplus` of hfsprogs checks the volumes ([check-dmgs.sh](../tests/macos/ci/check-dmgs.sh)). 7-Zip, hfsprogs and the Python
+  packages are run by the workflow only.
 
-A whole product passed on 2026-12-20, in VMs with macOS 26.6.2: Kompou Tremolo, an audio effect made up for this with JUCE (VST3, Audio Unit, a standalone app that
-uses the microphone, and presets, each a feature; not in the repository). Signed ad hoc, it was installed, upgraded, refused when older, and uninstalled. Signed
-with the Developer ID by `"signer": "apple"` and notarized, its `.dmg` was downloaded with Safari and used by hand: Gatekeeper accepted the image and the app, the
-app kept its entitlement on arm64 and x86_64, `auval` validated the Audio Unit, and the uninstaller kept the user's presets and settings.
+#### Signing
+
+The tests of a build (`ctest -R sign.pkg`) sign with throwaway certificates or ad hoc:
+
+- `sign.pkg-e2e` signs the plug-in package with [rcodesign](signing.md#macos-packages), in one build and step by step, and reads the
+  signatures back.
+- `sign.pkg-nested` signs a bundle with a framework, helpers and an app inside with rcodesign, and looks for the hardened runtime in
+  each ([SignNested.cmake](../tests/macos/SignNested.cmake)). Both need rcodesign, which CI downloads.
+- `sign.pkg-apple`, on macOS only, signs such a bundle ad hoc with Apple's `codesign`, which then verifies what is in the package, and
+  expects the app to keep its entitlements ([SignApple.cmake](../tests/macos/SignApple.cmake)).
+
+In the workflow, [sign-pkgs.sh](../tests/macos/ci/sign-pkgs.sh) builds the plug-in package, its disk image, and a bundle with a
+framework and an app with an entitlement. The windows and linux jobs sign them with self-signed certificates, and ad hoc. Started from
+main, the workflow then waits for an approval and signs them again with the Developer ID certificates of the environment
+`signing-macos`: on Windows with rcodesign, on macOS with Apple's tools (`"signer": "apple"`), and on Linux with rcodesign. With the
+input `only-signing` it does only this part, on any branch that the environment allows
+([releasing.md](releasing.md#the-signing-environments)).
+
+They are notarized when the environment has the secrets for it. Without them the job passes with a warning, and its packages are not
+notarized.
+
+| Secrets | Used by |
+| ------- | ------- |
+| App Store Connect API key: `KOMPOU_NOTARY_KEY`, `KOMPOU_NOTARY_KEY_ID`, `KOMPOU_NOTARY_ISSUER` | rcodesign and Apple's tools |
+| Apple ID: `KOMPOU_NOTARY_APPLE_ID`, `KOMPOU_NOTARY_TEAM_ID`, `KOMPOU_NOTARY_PASSWORD` | Apple's tools only |
+
+[signature-check.sh](../tests/macos/ci/signature-check.sh) then checks the signed files on macOS:
+
+- the `.pkg` and its uninstaller with `pkgutil --check-signature` and `spctl` (Gatekeeper accepts only a notarized one);
+- the bundles that `installer` installs with `codesign`: the hardened runtime, the certificate or the ad hoc signature, and the
+  framework inside a bundle. The uninstaller has to remove them;
+- the app in the bundle: it has to keep its entitlement and to run. It is in the repository, signed ad hoc
+  ([make-entitled-app.sh](../tests/macos/tools/make-entitled-app.sh) makes it);
+- the `.dmg` with `codesign`, `spctl` and `stapler`.
+
+#### What has passed
+
+| Checked | On |
+| ------- | -- |
+| the checks on macOS, with the command `installer` in a VM | macOS 26.6 and 13.7 on arm64 |
+| the workflow, on 2026-12-20 | the newest macOS of GitHub, and macOS 15 on arm64 and on Intel |
+| packages with files of more than 4 GiB, and one with 300,000 files | macOS 26.6 |
+| the packages signed with Developer ID certificates and notarized by Apple, on 2026-12-20 | macOS 26 on arm64, macOS 15 on arm64 and on Intel |
+
+macOS 14 was not checked, nor anything older than 13.
+
+- On macOS 26.6, the pages of Installer were looked at too: the destination (the computer or the home folder), the check boxes of an
+  upgrade in the home folder, a feature that is cleared, and an older package that is refused.
+- The notarized files were the plug-in package, its uninstaller, its disk image, and the bundle with a framework, symbolic links and an
+  app, signed by rcodesign on Windows and on Linux, and by Apple's tools on macOS. Gatekeeper accepted them with the ticket stapled,
+  `codesign --verify --deep --strict` accepted the bundle after the installation, and the app kept its entitlement and ran.
+- A whole product passed on 2026-12-20, in VMs with macOS 26.6.2: Kompou Tremolo, an audio effect made up for this with JUCE (VST3, Audio
+  Unit, a standalone app that uses the microphone, and presets, each a feature; not in the repository). Signed ad hoc, it was installed,
+  upgraded, refused when older, and uninstalled. Signed with the Developer ID by `"signer": "apple"` and notarized, its `.dmg` was
+  downloaded with Safari and used by hand: Gatekeeper accepted the image and the app, the app kept its entitlement on arm64 and x86_64,
+  `auval` validated the Audio Unit, and the uninstaller kept the user's presets and settings.
+
+#### The checks in a VM
+
+The linux and macos jobs also run without GitHub Actions, on a Mac with Apple silicon:
+[tests/macos/local/run.sh](../tests/macos/local/run.sh) runs the steps of the linux job in Docker (`linux.sh`), then those of the macos
+job in a fresh macOS VM of [Tart](https://tart.run) (`macos.sh`, which deletes the VM at the end), and writes the logs and
+`install.log` to `build/macos-local`. Docker and Tart may be on two machines: `linux.sh` on one, `macos.sh` on the Mac with what it
+wrote. The windows job has no local counterpart.
 
 In such a VM:
 
 - `auval` finds an Audio Unit only in the session of the screen, not over SSH: `sudo launchctl asuser <uid> sudo -u <user> auval ...`.
-- The image has Gatekeeper off, and `spctl --global-enable` turns it on for the App Store only (`spctl --status --verbose`: "developer id disabled"): it then
-  rejects notarized software too. Choose "App Store & Known Developers" in System Settings, Privacy & Security, the default of a Mac. `macos.sh` below uses the
-  command only, which is enough for its self-signed packages.
+- The image has Gatekeeper off, and `spctl --global-enable` turns it on for the App Store only (`spctl --status --verbose`: "developer id
+  disabled"): it then rejects notarized software too. Choose "App Store & Known Developers" in System Settings, Privacy & Security, the
+  default of a Mac. `macos.sh` uses the command only, which is enough for its self-signed packages.
 
-The linux and macos jobs also run without GitHub Actions, on a Mac with Apple silicon:
-[tests/macos/local/run.sh](../tests/macos/local/run.sh) runs the steps of the linux job in Docker
-(`linux.sh`), then those of the macos job in a fresh macOS VM of [Tart](https://tart.run) (`macos.sh`,
-which deletes the VM at the end), and writes the logs and `install.log` to `build/macos-local`. Docker
-and Tart may be on two machines: `linux.sh` on one, `macos.sh` on the Mac with what it wrote. The windows
-job has no local counterpart.
+## A kompou without the macOS targets
+
+kompou has the macOS targets by default. The CMake option `KOMPOU_MACOS_TARGETS` leaves them out:
+
+```console
+cmake --preset x64 -DKOMPOU_MACOS_TARGETS=OFF                                     # Windows
+cmake --preset macos-rust -S porting/macos/rust -DKOMPOU_MACOS_TARGETS=OFF        # macOS
+cmake --preset linux-rust -S porting/linux/rust -DKOMPOU_MACOS_TARGETS=OFF        # Linux
+```
+
+With `OFF`, kompou contains neither the writers of `.pkg` and `.dmg` files nor the signing of them, does not link miniz and
+has no table from the Unicode Character Database (src/dmg/HfsUnicodeTable.inc, src/pkg/NameTable.inc); its license texts and
+SBOM do not list those two. `kompou build --target pkg|dmg`, `kompou stage --target pkg` and `kompou sign --stage pkg` stop with
+`KOMPOU0005`. `--target` still knows the names, `kompou targets` lists them as `not in this build`, `target()` in a definition
+works, and `kompou init --practice audio-plugin-macos` writes its definition. Windows Installer packages are the same either way.
+
+A build with the targets has their tests (`macos.*`, `sign.pkg-*`, `sign.dmg-dry-run`, `init.practice-macos`); one without them
+has `macos.not-built-*`, which check the refusal. [test.yml](../.github/workflows/test.yml) (level `full`, job `windows-no-macos`) builds the x64
+kompou without them and runs those tests, so that the option keeps working. The releases have the targets (the test `release.macos-targets`).
+
+Until v1.2.0 the option was `KOMPOU_EXPERIMENTAL_MACOS`, `OFF` by default. The old name stops the configure step.
 
 ## Working on the macOS targets
 

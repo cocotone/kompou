@@ -1,8 +1,9 @@
 # Packages a release from built binaries. Used by .github/workflows/release-windows.yml and
 # scripts/build-release.bat, so both produce the same files:
 #   <Out>\kompou-<version>-win-<arch>.zip  one per -Arch (x64, x86, arm64): kompou.exe, kompou-gui.exe,
-#                                         esbuild.exe, msi.d.ts, LICENSE, README.md, docs\, examples\,
-#                                         practices\, extras\, licenses\, sbom.spdx.json (tools\make-sbom.mjs)
+#                                         esbuild.exe, msi.d.ts, signing.schema.json, LICENSE, README.md, docs\,
+#                                         examples\, practices\, extras\, licenses\, sbom.spdx.json
+#                                         (tools\make-sbom.mjs)
 #   <Out>\SHA256SUMS-windows.txt          every zip (LF line ends, for shasum -c and sha256sum -c)
 #
 #   powershell -File tools\package-release.ps1 [-Version x.y.z] [-Arch x64,x86,arm64] [-BuildDir build] [-Out dist]

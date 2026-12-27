@@ -51,7 +51,7 @@
   <text class="k" x="806" y="94">IN CI, THE ARTIFACT</text>
   <rect class="lane" x="24" y="104" width="1052" height="32" rx="6"/>
   <text class="h2" x="30" y="124">The tests</text>
-  <text class="s" x="103.75" y="124">sh scripts/test.sh, scripts\test.bat: the commands of scripts/test/main.mjs; test.yml runs the same</text>
+  <text class="s" x="103.75" y="124">scripts\test.bat, sh scripts/test.sh: the commands of scripts/test/main.mjs; test.yml runs the same</text>
   <rect class="gh" x="30" y="146" width="270" height="34" rx="8"/>
   <text class="c" x="42" y="161">build</text>
   <text class="s" x="42" y="175">kompou for this OS, and its tests</text>

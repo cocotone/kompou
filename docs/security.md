@@ -135,18 +135,19 @@ What Kompou does and does not do with signing credentials:
   itself is refused (`KOMPOU0417`, `KOMPOU0427`), and the placeholders of `signing.json`
   (`{env:NAME}`) are not replaced in texts that come from the definition.
 
-`kompou.exe` and `kompou-gui.exe` in the release zips are Authenticode-signed when release-windows.yml has the
-project's certificate, and unsigned otherwise (the zips of test.yml are never signed, and never published). Check a download against
-`SHA256SUMS-windows.txt` of the release, and `sbom.spdx.json` in the zip for what the binaries contain.
+The release files of Kompou itself are signed as follows, when the release workflow of the system has the certificate or key:
 
-The macOS package is signed with a Developer ID and notarized when release-macos.yml has the signing secrets,
-and signed ad hoc otherwise. The Linux packages are not signed themselves; `SHA256SUMS-linux.txt` and each package have
-a detached GPG signature (`.asc`) when release-linux.yml has the key. Check them against `SHA256SUMS-macos.txt` and
-`SHA256SUMS-linux.txt` of the release ([platforms.md](platforms.md#getting-started),
-[releasing.md](releasing.md#checking-a-release)).
+| Release files | Signature | Without the certificate or key |
+| ------------- | --------- | ------------------------------ |
+| Windows zips (release-windows.yml) | Authenticode, on `kompou.exe` and `kompou-gui.exe` | unsigned |
+| macOS package (release-macos.yml) | Developer ID, notarized | signed ad hoc |
+| Linux packages (release-linux.yml) | GPG: a detached signature (`.asc`) of each package and of `SHA256SUMS-linux.txt`, and one inside each `.rpm` | unsigned |
 
-Each file of the releases after 1.3.2 has an attestation that a release workflow of this repository made it
-([install.md](install.md#trust)).
+To check a download, compare it with `SHA256SUMS-windows.txt`, `SHA256SUMS-macos.txt` or `SHA256SUMS-linux.txt` of the release
+([releasing.md](releasing.md#checking-a-release)). [install.md](install.md#checking-the-signature) says how to check the GPG
+signatures. Each file of the releases after 1.3.2 also has an attestation that a release workflow of this repository made it
+([install.md](install.md#trust)). `sbom.spdx.json` in each package lists what the binaries contain. The zips of test.yml are never
+signed, and never published.
 
 ## License texts in packages
 
@@ -209,6 +210,9 @@ install time, possibly as LocalSystem. Pin them with a lockfile and keep them fe
   but a folder that administrators own and that grants users write access (some applications set
   that up) lets users change the file's content before the edit. Edit files in folders that only
   administrators can change.
+- **Registry keys that users may change.** A definition can give users write access to a key. Kompou
+  warns when that reaches further than your own key (`KOMPOU1172`, `KOMPOU1173`, `KOMPOU1174`,
+  [diagnostics.md](diagnostics.md)).
 - **`closeApplications` closes programs by name.** A name without a folder matches every process of
   that name. Give a full path (`"[#app.exe]"`) to close only your program.
 - **Same-name rules and tasks are replaced.** A firewall rule or a scheduled task with the name of

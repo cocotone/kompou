@@ -16,6 +16,10 @@ With `--json-diagnostics`, each diagnostic is one JSON line on stderr:
 
 Errors stop the build (exit code 1). Warnings and info messages do not.
 
+This page explains the [code ranges](#code-ranges), [ICE validation](#ice-validation), the
+[lint rules](#lint-rules-for-custom-actions) for custom actions and how [stable](#stability) the codes are, and lists
+[all codes](#all-codes) with their meaning.
+
 ![Diagnostic codes by stage, and the parts of a diagnostic](images/diagnostics.svg)
 
 ## Code ranges
@@ -56,7 +60,7 @@ Every `KOMPOU` code is listed with its meaning under [All codes](#all-codes).
 definition. For example:
 
 ```
-error ICE38 at table Component, row StartMenu: Component StartMenu installs to user profile. It must use a registry key under HKCU as its KeyPath, not a file.
+error ICE38 at table Component.Component [StartMenu]: Component StartMenu installs to user profile. It must use a registry key under HKCU as its KeyPath, not a file.
   fix: Why: A component installed into the user profile must use a HKCU registry value as key path.
        How: add registry: [{ root: "HKCU", key: "Software\\<Mfr>\\<Product>", name: "<id>", type: "integer", value: 1, keyPath: true }].
 ```
@@ -82,8 +86,9 @@ error ICE38 at table Component, row StartMenu: Component StartMenu installs to u
     `extensions` / `classes` on the component instead (Extension, ProgId, Verb, MIME, Class tables).
   - Any ICE caused by rows you add through `tables` / `product.table()`.
 
-ICEs that Kompou does not apply: ICEs that only concern UI tables (Dialog, Control, …), merge
-modules or patches. Those features are out of scope and their tables are never generated.
+Kompou runs every ICE of the `.cub` file, those of the dialog tables (Dialog, Control, …) included, and
+leaves out only their informational messages (`kompou validate --verbose` prints those). It does not build
+merge modules or patches, so the ICEs that only concern these find nothing to check.
 
 ## Lint rules for custom actions
 
@@ -109,7 +114,7 @@ Standard tables get rollback, uninstall, repair and logging from Windows Install
 | `LINT-CA041` | warning | scheduled tasks (`schtasks`, `Register-ScheduledTask`, `Schedule.Service`) | `scheduledTasks: [...]` on a component |
 | `LINT-CA042` | warning | ending processes (`taskkill`, `Stop-Process`) | `closeApplications` |
 
-The lint tokenizes the bundled script and only looks at function calls (`copyFileSync(...)`,
+The lint tokenizes the script file as you wrote it (not the modules it imports) and only looks at function calls (`copyFileSync(...)`,
 `RegSetValueEx(...)`) and at the contents of string and template literals (`"reg add HKLM\\..."`,
 `"sc create ..."`, `"settings.ini"`). Comments, variable names and regular expressions are ignored,
 so `const copy = ...` or a comment about moving files does not trigger a rule. It is still a
@@ -138,8 +143,8 @@ test (or a reason in `tests/diagnostics-untested.txt`).
 | ---- | -------- | ------- |
 | `KOMPOU0001` | error | a pipe to a child process could not be created (out of system resources) |
 | `KOMPOU0002` | error | a program such as esbuild could not be started |
-| `KOMPOU0003` | error | `--target` (of `build` or `init`) is not `msi`, `pkg` or `dmg` |
-| `KOMPOU0004` | error | an option of Windows Installer packages (`--validate`, `--signing`, …) with `--target pkg` or `dmg` |
+| `KOMPOU0003` | error | `--target` is not `msi`, `pkg` or `dmg` (`build`, `init`), or not `msi` or `pkg` (`stage`) |
+| `KOMPOU0004` | error | an option of Windows Installer packages (`--validate`, `--cub`, `--baseline`, `--dump-tables`, `--cahost`) with `--target pkg` or `dmg` |
 | `KOMPOU0005` | error | `--target pkg` or `dmg`, `stage --target pkg` or `sign --stage pkg` in a kompou built without the macOS targets (`KOMPOU_MACOS_TARGETS=OFF`, [macos.md](macos.md#a-kompou-without-the-macos-targets)) |
 
 ### Reading the definition (`KOMPOU0100`–`0199`)
@@ -179,7 +184,7 @@ test (or a reason in `tests/diagnostics-untested.txt`).
 | ---- | -------- | ------- |
 | `KOMPOU0200` | error | the definition or a script file was not found |
 | `KOMPOU0201` | error | esbuild could not compile a file (with file:line:column) |
-| `KOMPOU0202` | error | evaluating the definition failed (an exception in installer.ts) |
+| `KOMPOU0202` | error | evaluating the definition failed (an exception in installer.ts, such as a folder that `importDirectory` cannot find) |
 | `KOMPOU0203` | error | esbuild was not found |
 | `KOMPOU0204` | error | the definition is not a `.ts`, `.js` or `.json` file |
 | `KOMPOU0205` | error | the definition did not evaluate to an object (no `export default defineProduct(...)`) |
@@ -209,7 +214,7 @@ See [signing.md](signing.md).
 
 | Code | Severity | Meaning |
 | ---- | -------- | ------- |
-| `KOMPOU0400` | error | `signing.json` was not found or is not valid JSON |
+| `KOMPOU0400` | error | `signing.json` was not found or is not valid JSON, or the package of `kompou sign --stage pkg` was not found |
 | `KOMPOU0401` | error | `signing.json` has an unknown key (with the closest key) |
 | `KOMPOU0402` | error | `signing.json` holds a secret (a `password`, `token`, ... key), or an `...Env` key holds something that is not a variable name |
 | `KOMPOU0403` | error | a value in `signing.json` has the wrong type, or the signer and the keystore type do not go together; for macOS packages, a Developer ID certificate or `notarization` that the signer cannot use, notarization without both certificates or without timestamps, a `.pkg` to sign without `developerIdInstaller` |
@@ -227,7 +232,7 @@ See [signing.md](signing.md).
 | `KOMPOU0415` | warning | `alreadySigned: "replace"` keeps the signature of a kernel-mode driver |
 | `KOMPOU0416` | warning | a PE file to sign has data after its last section (self-extracting or packed programs) |
 | `KOMPOU0417` | error | the staging folder is not empty and not a staging folder, or cannot be written; or its plan or a link in it leads outside the folder |
-| `KOMPOU0418` | error | the staging folder does not match the definition (a file was added, or its source changed after staging, or a symbolic link of a bundle is gone), or it was made for the other target (`.msi` or `.pkg`) |
+| `KOMPOU0418` | error | the staging folder does not match the definition (a file was added or removed, or its source changed after staging, or a symbolic link of a bundle is gone), or it was made for the other target (`.msi` or `.pkg`) |
 | `KOMPOU0419` | error | the package is built with `--payload` before `kompou sign --stage payload` |
 | `KOMPOU0420` | error | the signer certificate of an external cabinet could not be read, or could not be recorded in the package |
 | `KOMPOU0421` | error | the signer cannot sign this kind of file or this target (jsign and signtool sign Windows files, rcodesign and apple macOS code and packages, quill Mach-O files only), cannot notarize, `alreadySigned: "append"` meets signed macOS code, or the `.pkg` to sign is signed already |
@@ -290,7 +295,7 @@ See [signing.md](signing.md).
 | `KOMPOU1061` | error | the target file of a shortcut does not exist |
 | `KOMPOU1062` | error | a shortcut has no target |
 | `KOMPOU1070` | error | the directory of a `removeFiles` entry does not exist |
-| `KOMPOU1071` | error | the directory of a `createFolders` entry does not exist, or is a macOS folder in a `.msi` build |
+| `KOMPOU1071` | error | the directory of a `createFolders` or `duplicateFiles` entry does not exist, or is a macOS folder in a `.msi` build |
 | `KOMPOU1080` | error | an icon file was not found |
 | `KOMPOU1081` | warning | an icon id does not end in `.ico`, `.exe` or `.dll` |
 | `KOMPOU1082` | error | `arp.icon` is not defined under `icons` |
@@ -346,7 +351,7 @@ See also [ui.md](ui.md#diagnostics).
 | `KOMPOU1202` | error | the directory the user may change does not have an UPPERCASE id |
 | `KOMPOU1203` | error | the `scope` dialogs need `product.scope: "perUserOrMachine"` |
 | `KOMPOU1204` | error | with the `scope` dialogs, the install directory must be below Program Files |
-| `KOMPOU1205` | error | unknown text id in `ui.strings` (with the closest id) |
+| `KOMPOU1205` | error | unknown text id in `ui.strings` or the strings file (with the closest id) |
 | `KOMPOU1206` | error | a dialog text cannot be written in the database code page |
 | `KOMPOU1207` | error | the `ui.launch` file is not installed by the package |
 | `KOMPOU1208` | error | the license file was not found or is not usable |
@@ -443,7 +448,7 @@ keep their codes there: `KOMPOU1011` (a macOS folder is redefined), `KOMPOU1013`
 | `KOMPOU1712` | error | `macos.pkg.preinstall`, `postinstall` or `uninstaller.script` has Windows line endings (CR LF) |
 | `KOMPOU1713` | warning | there is a `macos.pkg.postinstall`, but no `uninstaller.script` that undoes what it does |
 | `KOMPOU1714` | error | an entry of `macos.pkg.previousFeatures` is not a feature id, is a feature of this definition or is listed twice, or it names a feature that does not exist or has no components |
-| `KOMPOU1715` | warning | a file is in the place of a symbolic link: a text file that Git wrote instead of the link (a `.dylib`, or in a framework), or a folder `Versions/Current` of a framework, which a tool copied without its links ([macos.md](macos.md#features-components-and-files)) |
+| `KOMPOU1715` | warning | a file is in the place of a symbolic link: a text file that Git wrote instead of the link (a `.dylib` or `.so`, or in a framework), or a folder `Versions/Current` of a framework, which a tool copied without its links ([macos.md](macos.md#features-components-and-files)) |
 | `KOMPOU1716` | error | the version of a macOS package (`macos.pkg.version`, else `product.version`) is not one to four numbers separated by `.` |
 | `KOMPOU1717` | error | a culture is listed twice in `macos.pkg.cultures` |
 | `KOMPOU1718` | error | a `loc()` text changes what a package with several languages installs: a directory, a component, an identifier or a script ([macos.md](macos.md#several-languages)) |

@@ -67,8 +67,9 @@
   <rect x="350" y="430" width="300" height="146" rx="10" fill="#fff8e6" stroke="#c99a1e" stroke-width="1.3"/>
   <text class="n" x="366" y="456">Moved: bin\x64\app.exe</text>
   <text class="s" x="366" y="480">→ a new GUID (a new component)</text>
-  <text class="s" x="366" y="510">kompou diff / --baseline:</text>
-  <text class="c" x="366" y="530">KOMPOU6011</text><text class="s" x="440" y="530">warning, check it</text>
+  <text class="s" x="366" y="510">Same place, but guid: changed by hand:</text>
+  <text class="s" x="366" y="530">kompou diff / --baseline</text>
+  <text class="c" x="366" y="550">KOMPOU6011</text><text class="s" x="440" y="550">warning, check it</text>
 
   <rect x="670" y="430" width="300" height="146" rx="10" fill="#fdecea" stroke="#c0392b" stroke-width="1.3"/>
   <text class="n" x="686" y="456">guid: "{…}" fixed by hand</text>

@@ -1,107 +1,119 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540" width="960" height="540" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="13">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 600" width="960" height="600" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="13">
   <title>The kompou commands and what they read and write</title>
   <style>
     text { white-space: pre; }
     .n { font-size: 14px; font-weight: 600; fill: #1d2733; }
     .s { font-size: 11.5px; fill: #5b6775; }
-    .c { font-family: Consolas, 'Cascadia Mono', monospace; font-size: 12px; fill: #1d2733; }
-    .cw { font-family: Consolas, 'Cascadia Mono', monospace; font-size: 12px; fill: #ffffff; }
-    .h { font-size: 13px; font-weight: 700; fill: #1d2733; }
+    .c { font-family: Consolas, 'Cascadia Mono', Menlo, monospace; font-size: 12px; fill: #1d2733; }
     .k { font-size: 11px; font-weight: 700; fill: #5b6775; letter-spacing: 0.06em; }
     .line { fill: none; stroke: #6b7785; stroke-width: 1.6; }
-    .dash { fill: none; stroke: #6b7785; stroke-width: 1.4; stroke-dasharray: 5 4; }
   </style>
   <defs>
     <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
       <path d="M0 0 L10 5 L0 10 z" fill="#6b7785"/>
     </marker>
   </defs>
-  <rect width="960" height="540" rx="14" fill="#ffffff"/>
+  <rect width="960" height="600" rx="14" fill="#ffffff"/>
   <text x="30" y="38" font-size="18" font-weight="700" fill="#1d2733">The kompou commands</text>
-  <text class="k" x="30" y="74">WRITE</text>
-  <rect x="30" y="84" width="220" height="60" rx="10" fill="#e7f0fa" stroke="#2f6fb3" stroke-width="1.4"/>
-  <text class="n" x="44" y="110">kompou init</text>
-  <text class="s" x="44" y="130">a new project, or from a practice</text>
-  <rect x="30" y="156" width="220" height="60" rx="10" fill="#e7f0fa" stroke="#2f6fb3" stroke-width="1.4"/>
-  <text class="n" x="44" y="182">kompou guid</text>
-  <text class="s" x="44" y="202">new GUIDs (upgradeCode, guid)</text>
-  <rect x="30" y="228" width="220" height="60" rx="10" fill="#e7f0fa" stroke="#2f6fb3" stroke-width="1.4"/>
-  <text class="n" x="44" y="254">kompou strings &lt;culture&gt;</text>
-  <text class="s" x="44" y="274">a strings file to translate</text>
-  <path d="M300 140 h132 l18 18 v74 h-150 z" fill="#f3f5f7" stroke="#9aa5b1" stroke-width="1.4"/>
-  <path d="M432 140 v18 h18" fill="none" stroke="#9aa5b1" stroke-width="1.4"/>
-  <text class="n" x="312" y="164">installer.ts</text>
-  <text class="s" x="312" y="183">+ strings/*.json</text>
-  <text class="s" x="312" y="198">+ payload files</text>
+  <g font-size="11.5" fill="#1d2733">
+    <rect x="600" y="26" width="12" height="12" rx="3" fill="#e7f0fa" stroke="#2f6fb3"/><text x="617" y="36">write</text>
+    <rect x="670" y="26" width="12" height="12" rx="3" fill="#e3f4ee" stroke="#2e8b6e"/><text x="687" y="36">build and sign</text>
+    <rect x="796" y="26" width="12" height="12" rx="3" fill="#fdf0e2" stroke="#c8701e"/><text x="813" y="36">check</text>
+    <rect x="866" y="26" width="12" height="12" rx="3" fill="#efeaf8" stroke="#6b4fa3"/><text x="883" y="36">import</text>
+  </g>
+  <text class="k" x="30" y="74">WRITE A DEFINITION</text>
+  <rect x="30" y="84" width="220" height="58" rx="10" fill="#e7f0fa" stroke="#2f6fb3" stroke-width="1.4"/>
+  <text class="n" x="44" y="109">kompou init</text>
+  <text class="s" x="44" y="129">a new project, or from a practice</text>
+  <rect x="30" y="152" width="220" height="58" rx="10" fill="#e7f0fa" stroke="#2f6fb3" stroke-width="1.4"/>
+  <text class="n" x="44" y="177">kompou guid</text>
+  <text class="s" x="44" y="197">new GUIDs (upgradeCode, guid)</text>
+  <rect x="30" y="220" width="220" height="58" rx="10" fill="#e7f0fa" stroke="#2f6fb3" stroke-width="1.4"/>
+  <text class="n" x="44" y="245">kompou strings &lt;culture&gt;</text>
+  <text class="s" x="44" y="265">a strings file to translate</text>
+  <path d="M300 130 h132 l18 18 v84 h-150 z" fill="#f3f5f7" stroke="#9aa5b1" stroke-width="1.4"/>
+  <path d="M432 130 v18 h18" fill="none" stroke="#9aa5b1" stroke-width="1.4"/>
+  <text class="n" x="314" y="155">installer.ts</text>
+  <text class="s" x="314" y="175">+ strings/*.json</text>
+  <text class="s" x="314" y="191">+ payload files</text>
+  <rect x="300" y="264" width="220" height="74" rx="10" fill="#e7f0fa" stroke="#2f6fb3" stroke-width="1.4"/>
+  <text class="n" x="314" y="289">kompou practices</text>
+  <text class="s" x="314" y="309">how a kind of product is installed:</text>
+  <text class="s" x="314" y="325">list them, add or remove your own</text>
   <text class="k" x="500" y="74">BUILD</text>
-  <rect x="500" y="84" width="170" height="46" rx="10" fill="#e3f4ee" stroke="#2e8b6e" stroke-width="1.4"/>
-  <text class="n" x="514" y="104">kompou targets</text>
-  <text class="s" x="514" y="121">what this kompou builds</text>
-  <rect x="500" y="140" width="170" height="92" rx="10" fill="#e3f4ee" stroke="#2e8b6e" stroke-width="1.4"/>
-  <text class="n" x="514" y="166">kompou build</text>
-  <text class="s" x="514" y="186">--validate  --culture</text>
-  <text class="s" x="514" y="201">--baseline  --dump-tables</text>
-  <text class="s" x="514" y="216">--signing  --dry-run</text>
-  <path d="M720 140 h102 l18 18 v74 h-120 z" fill="#f3f5f7" stroke="#9aa5b1" stroke-width="1.4"/>
-  <path d="M822 140 v18 h18" fill="none" stroke="#9aa5b1" stroke-width="1.4"/>
-  <text class="n" x="732" y="164">package.msi</text>
-  <text class="s" x="732" y="183">one per culture</text>
-  <text class="k" x="30" y="300">MOVE AN EXISTING PRODUCT</text>
-  <path d="M30 312 h132 l18 18 v46 h-150 z" fill="#f3f5f7" stroke="#9aa5b1" stroke-width="1.4"/>
-  <path d="M162 312 v18 h18" fill="none" stroke="#9aa5b1" stroke-width="1.4"/>
-  <text class="n" x="42" y="336">existing.msi</text>
-  <text class="s" x="42" y="355">any tool's package</text>
-  <rect x="220" y="312" width="250" height="64" rx="10" fill="#efeaf8" stroke="#6b4fa3" stroke-width="1.4"/>
-  <text class="n" x="234" y="338">kompou import</text>
-  <text class="s" x="234" y="358">installer.ts + files/, binary/, icons/, streams/</text>
-  <rect x="500" y="262" width="250" height="62" rx="10" fill="#e7f0fa" stroke="#2f6fb3" stroke-width="1.4"/>
-  <text class="n" x="514" y="286">kompou practices</text>
-  <text class="s" x="514" y="306">how a kind of product is installed;</text>
-  <text class="s" x="514" y="320">list them, add or remove your own</text>
-  <text class="s" x="430" y="284">init --practice</text>
-  <text class="k" x="30" y="414">CHECK A PACKAGE (yours or anyone's)</text>
-  <rect x="30" y="424" width="168" height="60" rx="10" fill="#fdf0e2" stroke="#c8701e" stroke-width="1.4"/>
-  <text class="n" x="44" y="450">kompou validate</text>
-  <text class="s" x="44" y="470">ICE rules (darice.cub)</text>
-  <rect x="212" y="424" width="168" height="60" rx="10" fill="#fdf0e2" stroke="#c8701e" stroke-width="1.4"/>
-  <text class="n" x="226" y="450">kompou dump</text>
-  <text class="s" x="226" y="470">every table as JSON</text>
-  <rect x="394" y="424" width="168" height="60" rx="10" fill="#fdf0e2" stroke="#c8701e" stroke-width="1.4"/>
-  <text class="n" x="408" y="450">kompou diff</text>
-  <text class="s" x="408" y="470">two packages; upgrade rules</text>
-  <rect x="576" y="424" width="168" height="60" rx="10" fill="#fdf0e2" stroke="#c8701e" stroke-width="1.4"/>
-  <text class="n" x="590" y="450">kompou preview</text>
-  <text class="s" x="590" y="470">the dialogs as SVG</text>
-  <rect x="758" y="424" width="168" height="60" rx="10" fill="#fdf0e2" stroke="#c8701e" stroke-width="1.4"/>
-  <text class="n" x="772" y="450">kompou inspect</text>
-  <text class="s" x="772" y="470">what it does to this PC</text>
+  <rect x="500" y="84" width="180" height="146" rx="10" fill="#e3f4ee" stroke="#2e8b6e" stroke-width="1.4"/>
+  <text class="n" x="514" y="109">kompou build</text>
+  <text class="s" x="514" y="129">.msi, .pkg or .dmg</text>
+  <text class="c" x="514" y="145">--target  --culture</text>
+  <text class="c" x="514" y="161">--validate</text>
+  <text class="c" x="514" y="177">--baseline</text>
+  <text class="c" x="514" y="193">--signing  --dry-run</text>
+  <text class="c" x="514" y="209">--dump-tables</text>
+  <path d="M730 84 h182 l18 18 v40 h-200 z" fill="#f3f5f7" stroke="#9aa5b1" stroke-width="1.4"/>
+  <path d="M912 84 v18 h18" fill="none" stroke="#9aa5b1" stroke-width="1.4"/>
+  <text class="n" x="744" y="109">package.msi</text>
+  <text class="s" x="744" y="129">one per culture</text>
+  <rect x="730" y="152" width="200" height="78" rx="10" fill="#f3f5f7" stroke="#9aa5b1" stroke-width="1.4"/>
+  <text class="n" x="744" y="177">package.pkg, .dmg</text>
+  <text class="s" x="744" y="197">with an uninstaller;</text>
+  <text class="s" x="744" y="213">all languages in one</text>
+  <rect x="560" y="264" width="150" height="74" rx="10" fill="#e3f4ee" stroke="#2e8b6e" stroke-width="1.4"/>
+  <text class="n" x="574" y="289">kompou targets</text>
+  <text class="s" x="574" y="309">what --target takes</text>
+  <rect x="730" y="264" width="200" height="74" rx="10" fill="#e3f4ee" stroke="#2e8b6e" stroke-width="1.4"/>
+  <text class="n" x="744" y="289">kompou stage, sign</text>
+  <text class="s" x="744" y="309">the build in steps, with the</text>
+  <text class="s" x="744" y="325">signing in a CI job of its own</text>
+  <text class="k" x="30" y="368">MOVE AN EXISTING PRODUCT</text>
+  <path d="M30 378 h152 l18 18 v44 h-170 z" fill="#f3f5f7" stroke="#9aa5b1" stroke-width="1.4"/>
+  <path d="M182 378 v18 h18" fill="none" stroke="#9aa5b1" stroke-width="1.4"/>
+  <text class="n" x="44" y="403">existing.msi</text>
+  <text class="s" x="44" y="423">any tool's package</text>
+  <rect x="250" y="378" width="270" height="62" rx="10" fill="#efeaf8" stroke="#6b4fa3" stroke-width="1.4"/>
+  <text class="n" x="264" y="403">kompou import</text>
+  <text class="s" x="264" y="423">installer.ts + files/, binary/, icons/, streams/</text>
+  <text class="k" x="30" y="462">CHECK A .MSI (YOURS OR ANYONE'S)</text>
+  <rect x="30" y="488" width="172" height="60" rx="10" fill="#fdf0e2" stroke="#c8701e" stroke-width="1.4"/>
+  <text class="n" x="44" y="513">kompou validate</text>
+  <text class="s" x="44" y="533">ICE rules (Windows only)</text>
+  <rect x="212" y="488" width="172" height="60" rx="10" fill="#fdf0e2" stroke="#c8701e" stroke-width="1.4"/>
+  <text class="n" x="226" y="513">kompou dump</text>
+  <text class="s" x="226" y="533">every table as JSON</text>
+  <rect x="394" y="488" width="172" height="60" rx="10" fill="#fdf0e2" stroke="#c8701e" stroke-width="1.4"/>
+  <text class="n" x="408" y="513">kompou diff</text>
+  <text class="s" x="408" y="533">two packages; upgrade rules</text>
+  <rect x="576" y="488" width="172" height="60" rx="10" fill="#fdf0e2" stroke="#c8701e" stroke-width="1.4"/>
+  <text class="n" x="590" y="513">kompou preview</text>
+  <text class="s" x="590" y="533">the dialogs as SVG</text>
+  <rect x="758" y="488" width="172" height="60" rx="10" fill="#fdf0e2" stroke="#c8701e" stroke-width="1.4"/>
+  <text class="n" x="772" y="513">kompou inspect</text>
+  <text class="s" x="772" y="533">what it does to a PC</text>
   <g class="line" marker-end="url(#a)">
-    <path d="M250 114 H275 V170 H298"/>
-    <path d="M250 186 H298"/>
-    <path d="M250 258 H275 V202 H298"/>
-    <path d="M450 186 H498"/>
-    <path d="M670 186 H718"/>
-    <path d="M180 344 H218"/>
-    <path d="M375 312 V234"/>
-    <path d="M500 293 H425 V234"/>
+    <path d="M250 113 H275 V160 H298"/>
+    <path d="M250 181 H298"/>
+    <path d="M250 249 H275 V202 H298"/>
+    <path d="M450 181 H498"/>
+    <path d="M680 113 H728"/>
+    <path d="M680 191 H728"/>
+    <path d="M200 409 H248"/>
+  </g>
+  <g class="line" marker-end="url(#a)">
+    <path d="M375 264 V234"/>
+  </g>
+  <g class="line" marker-end="url(#a)">
+  </g>
+  <g class="line" marker-end="url(#a)">
+    <path d="M520 409 H540 V250 H425 V234"/>
   </g>
   <g class="line">
-    <path d="M780 232 V400 H114"/>
-    <path d="M780 400 H842"/>
+    <path d="M930 113 H946 V470 H116"/>
   </g>
   <g class="line" marker-end="url(#a)">
-    <path d="M114 400 V422"/>
-    <path d="M296 400 V422"/>
-    <path d="M478 400 V422"/>
-    <path d="M660 400 V422"/>
-    <path d="M842 400 V422"/>
+    <path d="M116 470 V486"/>
+    <path d="M298 470 V486"/>
+    <path d="M480 470 V486"/>
+    <path d="M662 470 V486"/>
+    <path d="M844 470 V486"/>
   </g>
-  <text class="s" x="30" y="516">kompou-gui runs build (Editor) and inspect (Previewer) in one window. Every command prints KOMPOUnnnn diagnostics; --json-diagnostics prints JSON lines.</text>
-  <g font-size="11.5" fill="#1d2733">
-    <rect x="560" y="26" width="12" height="12" rx="3" fill="#e7f0fa" stroke="#2f6fb3"/><text x="577" y="36">write</text>
-    <rect x="626" y="26" width="12" height="12" rx="3" fill="#e3f4ee" stroke="#2e8b6e"/><text x="643" y="36">build</text>
-    <rect x="692" y="26" width="12" height="12" rx="3" fill="#fdf0e2" stroke="#c8701e"/><text x="709" y="36">check</text>
-    <rect x="758" y="26" width="12" height="12" rx="3" fill="#efeaf8" stroke="#6b4fa3"/><text x="775" y="36">import</text>
-  </g>
-
+  <text class="s" x="30" y="578">kompou-gui has the Editor (build) and the Previewer (inspect, preview) in one window. Every command reports KOMPOUnnnn diagnostics.</text>
 </svg>

@@ -22,7 +22,7 @@ export default defineProduct({
   media:
     layout === "uncompressed"
       ? { layout }
-      : // Two files per cabinet only to show the split; the defaults are 1024 MB and 65535 files.
+      : // Two files per cabinet only to show the split; the defaults are 65535 files and 16 MB, or 512 MB external.
         { layout, cabinet: "media.cab", maxCabinetFiles: 2 },
   directories: {
     INSTALLFOLDER: { parent: "ProgramFiles64Folder", name: "Sample Media" },

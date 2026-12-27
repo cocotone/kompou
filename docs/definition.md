@@ -1,13 +1,40 @@
 # Definition reference
 
+Every key of a product definition: what it writes into the package, its default, and the rules behind it.
+For a first package start with [getting-started.md](getting-started.md); for whole examples see
+[samples/](samples/README.md) and the [cookbook](cookbook.md).
+
 `installer.ts` (or `.js` / `.json`) exports one product definition:
 
 ```ts
 import { defineProduct } from "kompou";
 export default defineProduct({ product, arp, majorUpgrade, media, directories, features, components,
   properties, secureProperties, hiddenProperties, searches, launchConditions, icons, binaries, customActions,
-  closeApplications, sequences, ui, tables });
+  closeApplications, sequences, ui, signing, macos, tables });
 ```
+
+- The product: [product](#product--property-table-summary-information), [arp](#arp--arp-properties),
+  [majorUpgrade](#majorupgrade--upgrade-table), [media](#media--media-table)
+- What it installs: [directories](#directories--directory-table), [features](#features--feature-table),
+  [components](#components--component-featurecomponents-and-resource-tables)
+- In a component: [shared components](#shared-components), [registry](#registry), [permissions](#permissions),
+  [services](#services), [iniFiles](#inifiles), [extensions and classes](#extensions-and-classes),
+  [duplicateFiles and moveFiles](#duplicatefiles-and-movefiles),
+  [fonts and type libraries](#fonts-and-type-libraries),
+  [firewall, configEdits and scheduledTasks](#firewall-configedits-and-scheduledtasks)
+- Properties and conditions:
+  [properties](#properties-secureproperties-hiddenproperties--property-table-securecustomproperties-msihiddenproperties),
+  [searches](#searches--appsearch-reglocator-drlocator-signature),
+  [launchConditions](#launchconditions--launchcondition-table)
+- Actions: [customActions](#customactions--customaction-binary-sequence-tables),
+  [closeApplications](#closeapplications--a-ca-host-action-before-installvalidate),
+  [sequences](#sequences--sequence-tables)
+- [icons and binaries](#icons-binaries--icon-binary-tables), [ui](#ui--dialog-control-controlevent--tables),
+  [signing](#signing--which-files-are-signed),
+  [macos](#macos--the-macos-installer-package-and-disk-image),
+  [raw table rows](#tables--producttable-escape-hatch)
+- [Helpers](#helpers): `target()`, `loc()`, `env()`, [importDirectory](#importdirectory),
+  [importRegFile](#importregfile), …
 
 ![Which definition key writes which table](images/definition-to-tables.svg)
 
@@ -25,7 +52,7 @@ The authoritative types are in [types/msi.d.ts](../types/msi.d.ts). Unknown keys
 | -------------- | --------------------------------- | ------------------------------------------------------------------ |
 | `name`         | `ProductName`                     | required                                                           |
 | `manufacturer` | `Manufacturer`                    | required                                                           |
-| `version`      | `ProductVersion`                  | required; `major.minor.build` (≤255.≤255.≤65535)                   |
+| `version`      | `ProductVersion`                  | required; `major.minor.build` (≤255.≤255.≤65535). Windows Installer ignores a fourth field (`KOMPOU1003`) |
 | `upgradeCode`  | `UpgradeCode`                     | required; one GUID per product line, forever                       |
 | `productCode`  | `ProductCode`                     | derived (UUID v5 of upgradeCode + version + platform)              |
 | `language`     | `ProductLanguage`                 | the LCID of the build's culture (1033 for en-US); without `--culture` it selects the culture, see [localization.md](localization.md) |
@@ -46,10 +73,15 @@ below `ProgramFiles64Folder` and registry keys under `HKMU`; Windows Installer r
 
 ## arp → ARP* properties
 
-`contact` (ARPCONTACT), `helpLink` (ARPHELPLINK), `helpTelephone`, `aboutLink` (ARPURLINFOABOUT),
-`updateLink` (ARPURLUPDATEINFO), `comments`, `readme`, `icon` (ARPPRODUCTICON, an id from `icons`),
-`noModify` (default **true**, except with `ui.dialogs` `features`, `setupType` or `scope`, whose
-maintenance pages can change features), `noRepair`, `noRemove`.
+The entry of the product in Windows' list of installed apps:
+
+| Key | Property | Notes |
+| --- | -------- | ----- |
+| `contact`, `helpTelephone`, `comments`, `readme` | `ARPCONTACT`, `ARPHELPTELEPHONE`, `ARPCOMMENTS`, `ARPREADME` | |
+| `helpLink`, `aboutLink`, `updateLink` | `ARPHELPLINK`, `ARPURLINFOABOUT`, `ARPURLUPDATEINFO` | |
+| `icon` | `ARPPRODUCTICON` | an id from `icons` |
+| `noModify` | `ARPNOMODIFY` | default **true**, except with `ui.dialogs` `features`, `setupType` or `scope`, whose maintenance pages can change features |
+| `noRepair`, `noRemove` | `ARPNOREPAIR`, `ARPNOREMOVE` | |
 
 ## majorUpgrade → Upgrade table
 
@@ -57,7 +89,7 @@ On by default. `false` disables it. Options:
 
 | Key                        | Effect                                                                 |
 | -------------------------- | ---------------------------------------------------------------------- |
-| `downgradeErrorMessage`    | LaunchCondition message when a newer version is installed              |
+| `downgradeErrorMessage`    | LaunchCondition message when a newer version is installed; default `"A newer version of [ProductName] is already installed."`. `""` leaves the check out |
 | `allowDowngrades`          | remove a newer version instead of blocking                             |
 | `allowSameVersionUpgrades` | treat the same version as an upgrade                                   |
 | `migrateFeatures`          | keep the user's feature selection (default true)                       |
@@ -65,9 +97,9 @@ On by default. `false` disables it. Options:
 
 Detected products go into `KOMPOU_UPGRADE_DETECTED` / `KOMPOU_DOWNGRADE_DETECTED`.
 
-For `--target pkg` and `dmg`, `downgradeErrorMessage` and `allowDowngrades` say what an older package does to a newer
-release ([macos.md](macos.md#an-older-package-over-a-newer-one)); the other options have no effect there. [macos-upgrades.md](macos-upgrades.md) compares the
-upgrades of both formats.
+For `--target pkg` and `dmg`, `downgradeErrorMessage` and `allowDowngrades` say what an older package does to a
+newer release ([macos.md](macos.md#an-older-package-over-a-newer-one)); the other options have no effect there.
+[macos-upgrades.md](macos-upgrades.md) compares the upgrades of both formats.
 
 ![Identity and upgrades](images/upgrades.svg)
 
@@ -87,16 +119,20 @@ media: { layout: "external", cabinet: "app.cab", compression: "lzx", maxCabinetS
 
 - `cabinet`: 8.3 name, default `product.cab`. With several cabinets they are numbered
   (`product1.cab`, `product2.cab`, … `produc12.cab`).
-- `compression`: `"mszip"` (default), `"lzx"` (smaller, slower), `"none"`.
+- `compression`: `"mszip"` (default), `"lzx"` (smaller, slower; only when building on Windows,
+  `KOMPOU4004` elsewhere), `"none"`.
 - `maxCabinetSize`: a new cabinet starts before the file data of one cabinet would exceed this
-  many MB (uncompressed sizes; 1–2047). A larger file gets a cabinet of its own. The default is
-  16 for embedded cabinets: cabinet.dll compresses MSZIP at about 2 MB/s, and Kompou builds the
-  cabinets in parallel, one per thread (10,000 files, 250 MB: 110 s in one cabinet, 16 s in 16 on
-  24 threads; the package is 0.05% larger). External cabinets default to 512, so there are fewer
-  files to ship; set a smaller value to build them faster. The split depends only on the files,
-  not on the machine.
+  many MB (uncompressed sizes; 1–2047). A larger file gets a cabinet of its own. The split depends
+  only on the files, not on the machine.
+  - Embedded cabinets default to 16, because Kompou builds the cabinets in parallel, one per
+    thread. On Windows, cabinet.dll compresses MSZIP at about 2 MB/s: 10,000 files (250 MB) take
+    110 s in one cabinet and 16 s in 16 on 24 threads. The package is 0.05% larger.
+  - External cabinets default to 512, so there are fewer files to ship. Set a smaller value to
+    build them faster.
 - `maxCabinetFiles`: a new cabinet starts after this many files (1–65535, the cabinet format's
   limit and the default).
+
+With `"uncompressed"` there are no cabinets, and these keys have no effect (`KOMPOU1504`).
 
 Files are stored under their File key, in `File.Sequence` order; each Media row's `LastSequence`
 is the sequence of its last file. `kompou build` writes external cabinets and uncompressed files
@@ -277,9 +313,10 @@ The rules:
 - **Do not use `permanent`** to share a file. A permanent file is never removed, even when no
   product uses it any more.
 
-`kompou build --baseline previous.msi` reports a component whose GUID or key path changed between
-two versions of one product ([cli.md](cli.md#diff)). Files that are installed next to the
-program (app-local), each in its own product folder, are not shared and need none of this.
+`kompou build --baseline previous.msi` reports a GUID that now belongs to another key path, and a key
+path that got another GUID, between two versions of one product ([cli.md](cli.md#diff)). Files that are
+installed next to the program (app-local), each in its own product folder, are not shared and need none
+of this.
 
 ### registry
 
@@ -382,9 +419,14 @@ The value is a security descriptor string (SDDL). `D:` starts the access list; e
 The descriptor replaces the object's explicit permissions. The permissions inherited from the parent
 still apply unless the access list is protected (`D:P...`). Keep SYSTEM (`SY`) in a protected list:
 Windows Installer runs as LocalSystem and could not repair, upgrade or remove the object otherwise
-(warning `KOMPOU1171`). Kompou checks each descriptor with Windows when it builds (`KOMPOU1170`);
-descriptors with `[PROPERTY]` references are checked at install time. A service's descriptor
-replaces its whole access list, so start from the default one (see
+(warning `KOMPOU1171`).
+
+Kompou checks each descriptor when it builds (`KOMPOU1170`); descriptors with `[PROPERTY]` references
+are checked at install time. On Windows the check is Windows' own. Kompou for macOS and Linux has a
+parser of its own, which does not take conditional ACEs or the aliases of a domain or machine
+(`DA`, `LA`, …).
+
+A service's descriptor replaces its whole access list, so start from the default one (see
 [samples/09-service-file-types.ts](samples/09-service-file-types.ts)).
 [samples/12-permissions.ts](samples/12-permissions.ts) shows the other three, and `kompou inspect`
 lists every descriptor with the path it applies to.
@@ -400,10 +442,25 @@ App: {
 ```
 
 The service executable is the component's key path file (`KOMPOU1110`); services need a per-machine
-package (`KOMPOU1111`). Defaults: own process, `start: "auto"`, `errorControl: "normal"`,
-LocalSystem. `startOn` (default `"install"` for auto start), `stopOn` (default `"both"`) and
-`removeOn` (default `"uninstall"`) become ServiceControl events; `wait` (default true) waits for the
-service. `start: "delayedAuto"` adds an MsiServiceConfig row (MsiConfigureServices).
+package (`KOMPOU1111`).
+
+| Key | Default / notes |
+| --- | --------------- |
+| `name` | required; the name of the service |
+| `displayName`, `description`, `arguments` | `displayName` defaults to `name` |
+| `type` | `"ownProcess"`; also `"shareProcess"` |
+| `start` | `"auto"`; also `"demand"`, `"disabled"`, `"delayedAuto"` (adds an MsiServiceConfig row, MsiConfigureServices) |
+| `errorControl` | `"normal"`; also `"ignore"`, `"critical"` |
+| `vital` | false; `true` fails the installation when the service cannot be installed |
+| `account`, `password` | LocalSystem; `password` is formatted: use a property from `hiddenProperties` |
+| `dependencies` | services or load-order groups that must start first |
+| `startOn` | `"install"` for auto start, otherwise `"none"` |
+| `stopOn`, `removeOn` | `"both"`, `"uninstall"` |
+| `wait` | true: wait until the service has started or stopped |
+| `permissions` | who may start, stop or configure it ([permissions](#permissions)) |
+
+`startOn`, `stopOn` and `removeOn` become ServiceControl events: `"none"`, `"install"`, `"uninstall"` or
+`"both"`.
 
 ### iniFiles
 
@@ -518,11 +575,14 @@ and `[DirId]` references, resolved at install time.
 
 **`firewall`** adds Windows Firewall rules (INetFwPolicy2) for a `program`, a `port` (`8080`,
 `"80,443"`, `"5000-5010"`; TCP unless `protocol: "udp"`) or both. Defaults: inbound, allow, every
-network profile, any remote address. A rule replaces the rules of the same `name`, except rules
-of Windows (whose group is an `@` resource string): a name of those fails the installation. A
-`program` or `port` that resolves to an empty value fails it too, rather than add a rule for every
-program or port. Rules need a per-machine installation (`KOMPOU1604`); in a `perUserOrMachine`
-package they are added only when the user installs for all users.
+network profile, any remote address.
+
+* A rule replaces the rules of the same `name`, except rules of Windows (whose group is an `@`
+  resource string): a name of those fails the installation.
+* A `program`, `port` or `remoteAddresses` that resolves to an empty value fails it too, rather than
+  add a rule for every program, port or address.
+* Rules need a per-machine installation (`KOMPOU1604`); in a `perUserOrMachine` package they are
+  added only when the user installs for all users.
 
 **`configEdits`** set or remove one value of an XML or JSON file each, after the files are
 installed: a file of the package or one already on the machine.
@@ -538,12 +598,14 @@ installed: a file of the package or one already on the machine.
 * The rest of the file stays as it was: indentation, member order, line breaks, byte order mark,
   the XML declaration and `<empty />` elements.
 * On uninstall the old value is put back, a created node is removed and a removed node is added
-  again (`onUninstall: "keep"` leaves the edit). What was there before the first installation is
-  recorded under `Software\Kompou\ConfigEdits\<UpgradeCode>` (HKLM for per-machine installations,
-  HKCU for per-user ones), so repairs and upgrades, which edit the file again, still restore the
-  original on the final uninstall. While an installation runs, a copy of each edited file is kept
-  in the same key for the rollback (files of up to 4 MB); it is deleted when the installation
-  succeeds. The per-machine key is readable by SYSTEM and Administrators only.
+  again (`onUninstall: "keep"` leaves the edit).
+* What was there before the first installation is recorded under
+  `Software\Kompou\ConfigEdits\<UpgradeCode>` (HKLM for per-machine installations, HKCU for per-user
+  ones), so repairs and upgrades, which edit the file again, still restore the original on the final
+  uninstall. The per-machine key is readable by SYSTEM and Administrators only.
+* While an installation runs, a copy of each edited file is kept in the same key for the rollback;
+  it is deleted when the installation succeeds. The limit is 4 MB: a larger file fails the
+  installation, unless rollback is disabled on the PC.
 * A per-machine installation edits only files that a user cannot redirect: on a local fixed drive,
   with no junction or symbolic link on the path, no second hard link, and SYSTEM, Administrators or
   TrustedInstaller as the owner of the file and of every folder above it. Files of the package
@@ -553,30 +615,34 @@ installed: a file of the package or one already on the machine.
 
 **`scheduledTasks`** registers Task Scheduler tasks: `program` with `arguments`, in a `folder`
 (created as needed, removed again when empty), with `daily`, `weekly`, `logon` and `boot`
-triggers. `runAs` is `"system"` (default for per-machine packages), `"localService"`,
-`"networkService"`, `"users"` (whoever signs in) or `"installingUser"` (the only choice for
-per-user packages, `KOMPOU1620`; it cannot have a boot trigger, `KOMPOU1625`). In a
-`perUserOrMachine` package the default is `"system"`, and such a task is registered only when the
-user installs for all users. Durations
-(`timeLimit`, `repeat`, `delay`) are ISO 8601: `"PT1H"`, `"PT30S"`. The `name` is one name (no
-`\`), and the `folder` may not contain `.` or `..` or be under `\Microsoft`, which holds the tasks
-of Windows; those, and a `program` that resolves to an empty value, fail the installation. So does,
-in a per-machine installation, a task or a folder of that name that a user made
-([security.md](security.md#native-actions)).
+triggers.
 
-**How it runs.** Each entry gets a deferred action that installs it and a rollback action that
-undoes it, and the same pair for the removal (`kompou inspect` lists them as `Kompou_<id>_I`,
-`_IR`, `_R`, `_RR`). Installations run after InstallFiles: before InstallServices when the package
-has services (a service starts with its configuration and firewall rule), otherwise before
-RegisterUser. Removals run after UnpublishFeatures, before services stop and files go. They run as
-LocalSystem in per-machine packages and as the installing user in per-user ones. The settings are
-embedded in the package's copy of the CA host; only the values with references travel in
-CustomActionData, set by Type 51 actions right before the deferred ones, so no immediate custom
-action can change what an elevated action does. A failed installation step fails the
-installation; a failed removal or rollback step is logged and the uninstall goes on. A rollback puts
-back the firewall rule or the task that was there before the step, or leaves none if there was none. With
-`majorUpgrade.schedule` `"afterInstallExecute"` or `"afterInstallFinalize"`, the old version's
-removals are skipped during the upgrade (the new version has already made its own).
+* `runAs` is `"system"` (default for per-machine packages), `"localService"`, `"networkService"`,
+  `"users"` (whoever signs in) or `"installingUser"` (the only choice for per-user packages,
+  `KOMPOU1620`; it cannot have a boot trigger, `KOMPOU1625`). In a `perUserOrMachine` package the
+  default is `"system"`, and such a task is registered only when the user installs for all users.
+* Durations (`timeLimit`, `repeat`, `delay`) are ISO 8601: `"PT1H"`, `"PT30S"`.
+* The `name` is one name (no `\`), and the `folder` may not contain `.` or `..` or be under
+  `\Microsoft`, which holds the tasks of Windows; those, and a `program` that resolves to an empty
+  value, fail the installation. So does, in a per-machine installation, a task or a folder of that
+  name that a user made ([security.md](security.md#native-actions)).
+
+**How it runs.**
+
+* Each entry gets a deferred action that installs it and a rollback action that undoes it, and the
+  same pair for the removal (`kompou inspect` lists them as `Kompou_<id>_I`, `_IR`, `_R`, `_RR`).
+* Installations run after InstallFiles: before InstallServices when the package has services (a
+  service starts with its configuration and firewall rule), otherwise before RegisterUser. Removals
+  run after UnpublishFeatures, before services stop and files go.
+* They run as LocalSystem in per-machine packages and as the installing user in per-user ones. The
+  settings are embedded in the package's copy of the CA host; only the values with references travel
+  in CustomActionData, set by Type 51 actions right before the deferred ones, so no immediate custom
+  action can change what an elevated action does.
+* A failed installation step fails the installation; a failed removal or rollback step is logged and
+  the uninstall goes on. A rollback puts back the firewall rule or the task that was there before the
+  step, or leaves none if there was none.
+* With `majorUpgrade.schedule` `"afterInstallExecute"` or `"afterInstallFinalize"`, the old version's
+  removals are skipped during the upgrade (the new version has already made its own).
 
 [samples/16-config-edits.ts](samples/16-config-edits.ts) edits XML and JSON files of a per-user
 package; [samples/17-firewall-tasks.ts](samples/17-firewall-tasks.ts) adds a firewall rule and two
@@ -591,8 +657,10 @@ properties: { ARPNOREPAIR: "1", MYSETTING: "default" },
 secureProperties: ["MYSETTING"],
 ```
 
-Identity properties (ProductName, ProductCode, …) come from `product` (`KOMPOU1005`). Public
-properties a user passes on the command line must be listed in `secureProperties` to reach the
+Identity properties (ProductName, ProductCode, …) come from `product` (`KOMPOU1005`). A value cannot be
+empty (`KOMPOU1008`): Windows Installer does not store empty properties.
+
+Public properties a user passes on the command line must be listed in `secureProperties` to reach the
 elevated part of a per-machine install. Kompou adds the ones it needs itself (`KOMPOU_UPGRADE_DETECTED`,
 `KOMPOU_DOWNGRADE_DETECTED`, `MSIINSTALLPERUSER`, search and dialog properties); listing one of them
 in `secureProperties` puts it at that place instead (`kompou import` uses this to keep the order of a
@@ -689,6 +757,24 @@ Generates the installer dialogs. `dialogs` is `"simple"`, `"folder"`, `"features
 that set public properties ([ui.md](ui.md#pages-of-your-own)). The dialog texts follow the
 culture of the build ([localization.md](localization.md)).
 
+## signing → which files are signed
+
+```ts
+signing: { url: "https://example.com", exclude: ["vendor/**"], alreadySigned: "skip" }
+```
+
+Used only by a build that signs (`kompou build --signing signing.json`).
+
+| Key | Default / notes |
+| --- | --------------- |
+| `description`, `url` | text in the signature; `description` defaults to `product.name` |
+| `include`, `exclude` | globs of source paths: signed although they are skipped otherwise (`.js`), or never signed |
+| `alreadySigned` | `"skip"` keeps an existing signature; also `"replace"`, `"append"` |
+| `verifyExternalCabinets` | true: Windows Installer refuses an external cabinet that was changed (MsiDigitalSignature) |
+
+[signing.md](signing.md#what-is-signed-the-definitions-signing) says which files are signed, and
+[signing.json](signing.md#who-signs-signingjson) who signs them.
+
 ## macos → the macOS installer package and disk image
 
 ```ts
@@ -696,11 +782,14 @@ macos: { pkg: { identifier: "com.example.synth", minimumSystemVersion: "13.0" },
 ```
 
 Read only by `kompou build --target pkg` and `--target dmg`; a Windows Installer build ignores it.
-`pkg` names the packages (`identifier`, required for the macOS targets), sets the languages, pages and scripts of
-the installer and can move a macOS folder (`installLocations`); `dmg` sets the volume and its Finder
-window. The definition says per target what to install with `target()`: directories below `Mac...`
-folders for macOS, and the Windows-only declarations (`registry`, `services`, custom actions, ...)
-only for `"msi"`. See [macos.md](macos.md).
+
+- `pkg` names the packages (`identifier`, required for the macOS targets), sets the languages, pages and
+  scripts of the installer and can move a macOS folder (`installLocations`).
+- `dmg` sets the volume and its Finder window.
+
+The definition says per target what to install with `target()`: the Windows-only declarations (`registry`,
+`services`, custom actions, ...) only for `"msi"`, and directories below `Mac...` folders for macOS.
+See [macos.md](macos.md).
 
 ## tables / product.table() (escape hatch)
 
@@ -732,6 +821,7 @@ export default product;
 | `loc(id)` | a text of the strings file of the build's culture (`strings/<culture>.json`), see [localization.md](localization.md) |
 | `shortcutComponent({ directory, feature, registryKey, registryName?, shortcuts })` | component for shortcuts in a per-user folder, with the HKCU key path |
 | `env(name, fallback?)` | build-time environment variable |
+| `target()` | what this build writes (`--target`): `"msi"`, `"pkg"` or `"dmg"`, see [macos](#macos--the-macos-installer-package-and-disk-image) |
 | `version` | the Kompou version |
 
 ### importDirectory
@@ -754,10 +844,11 @@ const bin = importDirectory("build/Release", {
   matches the name at any depth. An excluded folder takes its contents along; folders left
   without files are dropped.
 - `kompou-out` is a reserved name: kompou-gui writes its packages to a folder of that name
-  ([gui.md](gui.md#where-the-package-goes)). One below `source` is left out at any depth, with warning KOMPOU0207 unless
-  `exclude` names it. A `source` in `kompou-out` is imported, with the same warning.
-- With `--target pkg` and `dmg`, a symbolic link below `source` is packaged as a link, when what it points to is in
-  the package too (`KOMPOU1711`, [macos.md](macos.md#features-components-and-files)).
+  ([gui.md](gui.md#where-the-package-goes)). One below `source` is left out at any depth, with
+  warning KOMPOU0207 unless `exclude` names it. A `source` in `kompou-out` is imported, with the
+  same warning.
+- With `--target pkg` and `dmg`, a symbolic link below `source` is packaged as a link, when what it
+  points to is in the package too (`KOMPOU1711`, [macos.md](macos.md#features-components-and-files)).
 - `file` is merged into every file (`readOnly`, `hidden`, `system`, `vital`, `permissions`, …),
   `component` into every component (`condition`, `permanent`, `neverOverwrite`,
   `sharedDllRefCount`, `transitive`).

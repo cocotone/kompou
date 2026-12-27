@@ -33,8 +33,9 @@ compare the wizards side by side.
 
 The pictures on this page come from `kompou preview`, which renders the Dialog and Control tables
 without installing anything. Text is measured with the Windows fonts and the controls follow the
-Windows 11 look, so the pictures match the real dialogs closely (anti-aliasing aside). To regenerate them, run `node tools/make-ui-previews.mjs` after building kompou.
-CI also walks through the real dialogs of these packages (`ui-walk` job) and uploads screenshots.
+Windows 11 look, so the pictures match the real dialogs closely (anti-aliasing aside). To regenerate them, run
+`node tools/make-ui-previews.mjs` after building kompou. The full test run also walks through the real dialogs of these
+packages (`ui-walk` job) and uploads screenshots.
 
 ## simple
 

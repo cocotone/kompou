@@ -1,45 +1,79 @@
 # Kompou documentation
 
+New to Kompou? [Install it](install.md), then follow [Getting started](getting-started.md).
+
+## Start
+
 | Page | |
 | ---- | - |
-| [install.md](install.md) | installing Kompou with one line (`install.sh`, `install.ps1`): what goes where, options, CI, uninstalling |
-| [getting-started.md](getting-started.md) | first package, build, install, upgrade |
-| [definition.md](definition.md) | every key of `defineProduct()` and the MSI table it maps to |
-| [cookbook.md](cookbook.md) | recipes: desktop application, service, COM server, per-user and multi-feature products, VC++ runtime, conditional install, shared components, keeping the install folder; what Kompou does not build |
-| [ui.md](ui.md) | installer dialogs: dialog sets, options, branding, texts, `kompou preview` |
-| [localization.md](localization.md) | one package per language: `--culture`, strings files, `loc()`, dialog texts for other languages |
-| [custom-actions.md](custom-actions.md) | JavaScript/TypeScript custom actions |
-| [cli.md](cli.md) | `kompou` commands and options |
-| [signing.md](signing.md) | code signing: what is signed and in which order, signing.json, secrets, timestamps, signing in CI |
-| [signing-agents.md](signing-agents.md) | code signing with a coding agent: secrets, pinned tool versions, what to confirm with the user before signing or notarizing, checking the result |
-| [migration.md](migration.md) | moving a product built with another tool to Kompou (`kompou import`), without breaking upgrades |
-| [gui.md](gui.md) | `kompou-gui`: the Editor (edit and build) and the Previewer (what a package does to the system); the Examples menu, the Practices dialog and the check for updates |
-| [practices.md](practices.md) | practices: how a kind of product is installed, with sources; `installer.ts` from a practice (`kompou init --practice`, **New installer…**); audio plug-ins for Windows and macOS; your own practices |
-| [diagnostics.md](diagnostics.md) | error codes, ICE validation policy, custom action lint rules |
-| [compatibility.md](compatibility.md) | what stays compatible in 1.x, deprecated names, how the API may change |
-| [security.md](security.md) | the security model: custom actions and native actions as LocalSystem, signing, license texts, pinned dependencies and the SBOM |
-| [architecture.md](architecture.md) | how it works, design decisions, limitations |
-| [build.md](build.md) | build and user environments, presets, release files of the three OSes, the tests and the cross test, local release scripts |
-| [releasing.md](releasing.md) | how Kompou is released: the release workflows, and the signing secrets for Windows, macOS and Linux |
-| [macos.md](macos.md) | macOS installer packages and disk images from the same definition: `--target pkg`/`dmg`, `target()`, the `macos` section, pages with pictures, several languages in one `.pkg`, macOS folders, what a `.pkg` cannot install, what is inside a `.pkg` and a `.dmg`, how they are checked |
-| [macos-upgrades.md](macos-upgrades.md) | what happens when a `.pkg` is installed over another release: features and files that are kept, moved and removed, how it is implemented, compared with `.msi` and `.deb` |
-| [uninstall.md](uninstall.md) | which package formats Windows, macOS and Linux can uninstall themselves, and what stays, with sources |
-| [platforms.md](platforms.md) | Kompou on macOS and Linux: packages, what differs from Windows, building from source |
-| [samples/](samples/) | short buildable samples |
-| [llms.txt](llms.txt) | compact overview for AI assistants and tools |
-| [../examples/](../examples/README.md) | complete sample projects and what each one shows, with [build-all.bat](../examples/build-all.bat) and [build-all.sh](../examples/build-all.sh); the [dialog showcase](../examples/ui-showcase/README.md) |
-| [../practices/](../practices/README.md) | Kompou's practices and their format (`kompou-practice/1`) |
-| [../extras/sandbox-e2e/](../extras/sandbox-e2e/README.md) | install, check and uninstall a package in Windows Sandbox, and list what stays |
-| [../extras/tart-e2e/](../extras/tart-e2e/README.md) | install, check and uninstall a `.pkg` or `.dmg` in a macOS VM, and list what stays |
-| [../extras/vcredist/](../extras/vcredist/README.md) | which Visual C++ runtime a program needs, and five ways to deliver it |
-| [../porting/](../porting/README.md) | the macOS and Linux builds: how the Windows-only parts are replaced (in Japanese) |
+| [install.md](install.md) | installing with one line or by hand, options, CI, updating, uninstalling |
+| [getting-started.md](getting-started.md) | the first package, step by step, up to its second version |
+| [../examples/](../examples/README.md) | nine complete projects to build and copy from |
+| [cookbook.md](cookbook.md) | recipes: desktop application, service, COM server, per-user and multi-feature products, VC++ runtime, conditions, shared components; what Kompou does not build |
+| [practices.md](practices.md) | an `installer.ts` for a kind of product, such as an audio plug-in, from a few answers; your own practices |
+| [migration.md](migration.md) | moving a released product from another tool, without breaking upgrades |
 
-The API itself is documented in [types/msi.d.ts](../types/msi.d.ts).
+## Write the definition
+
+| Page | |
+| ---- | - |
+| [definition.md](definition.md) | every key of `defineProduct()` and the table it maps to |
+| [ui.md](ui.md) | installer dialogs: dialog sets, options, branding, texts, preview |
+| [localization.md](localization.md) | packages in several languages: `--culture`, strings files, `loc()` |
+| [custom-actions.md](custom-actions.md) | your own JavaScript or TypeScript code during the installation |
+| [macos.md](macos.md) | `.pkg` and `.dmg`: `target()`, the `macos` section, folders, languages, what is inside the files |
+| [macos-upgrades.md](macos-upgrades.md) | what an upgrade of a `.pkg` keeps, moves and removes, compared with `.msi` and `.deb` |
+| [samples/](samples/) | short samples, one subject each |
+| [types/msi.d.ts](../types/msi.d.ts) | the API itself: every type, with comments |
+
+## Build, check, sign
+
+| Page | |
+| ---- | - |
+| [cli.md](cli.md) | the commands and their options |
+| [gui.md](gui.md) | `kompou-gui`: the Editor and the Previewer |
+| [diagnostics.md](diagnostics.md) | the error codes, the ICE validation policy, the lint rules |
+| [signing.md](signing.md) | code signing and notarization: signing.json, secrets, timestamps, CI |
+| [platforms.md](platforms.md) | Kompou on macOS and Linux, and what differs from Windows |
+| [../extras/sandbox-e2e/](../extras/sandbox-e2e/README.md) | installing and uninstalling a `.msi` in Windows Sandbox, and what stays |
+| [../extras/tart-e2e/](../extras/tart-e2e/README.md) | the same for a `.pkg` or `.dmg`, in a macOS VM |
+| [../extras/vcredist/](../extras/vcredist/README.md) | which Visual C++ runtime a program needs, and five ways to deliver it |
+
+## With a coding agent
+
+| Page | |
+| ---- | - |
+| [llms.txt](llms.txt) | the rules for writing `installer.ts`, in a compact form |
+| [signing-agents.md](signing-agents.md) | signing with an agent: secrets, pinned tools, what to confirm with the user first |
+
+## Before you adopt it
+
+| Page | |
+| ---- | - |
+| [security.md](security.md) | the security model: custom actions as LocalSystem, signing, dependencies and the SBOM |
+| [compatibility.md](compatibility.md) | what stays compatible in 1.x, and what is deprecated |
+| [uninstall.md](uninstall.md) | which package formats each system can uninstall itself, and what stays, with sources |
+
+## Work on Kompou
+
+| Page | |
+| ---- | - |
+| [architecture.md](architecture.md) | how Kompou works inside, its design decisions and limitations |
+| [build.md](build.md) | building from source, the release files, the tests |
+| [releasing.md](releasing.md) | the release workflows and their signing secrets |
+| [../practices/](../practices/README.md) | Kompou's practices and their format (`kompou-practice/1`) |
+| [../porting/](../porting/README.md) | how the Windows-only parts are replaced on macOS and Linux (in Japanese) |
 
 ## Pictures
 
+Each picture is shown in the page it belongs to. This is the whole list.
+
+<details>
+<summary>All pictures</summary>
+
 | | |
 | - | - |
+| [overview.svg](images/overview.svg) | from one `installer.ts` to a `.msi`, a `.pkg` and a `.dmg` |
 | [getting-started.svg](images/getting-started.svg) | the first package, step by step |
 | [commands.svg](images/commands.svg) | the `kompou` commands and what each one reads and writes |
 | [pipeline.svg](images/pipeline.svg) | how `kompou build` turns installer.ts into a package: a `.msi`, or a `.pkg` and a `.dmg` for macOS |
@@ -96,3 +130,5 @@ The API itself is documented in [types/msi.d.ts](../types/msi.d.ts).
 | [sandbox-e2e.svg](images/sandbox-e2e.svg) | the Windows Sandbox end-to-end test of extras/sandbox-e2e |
 | [vcredist.svg](images/vcredist.svg) | the tools of extras/vcredist and the ways to deliver the VC++ runtime |
 | [images/ui/](images/ui/) | previews of the showcase dialogs (`kompou preview`) |
+
+</details>

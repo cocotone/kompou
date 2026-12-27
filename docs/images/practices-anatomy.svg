@@ -21,10 +21,10 @@
   <text class="k" x="30" y="96">SOURCES</text>
   <rect x="30" y="106" width="230" height="112" rx="10" fill="#e3f4ee" stroke="#2e8b6e" stroke-width="1.4"/>
   <text class="n" x="44" y="132">public</text>
-  <text class="s" x="44" y="152">the owner's documentation: SDK pages,</text>
-  <text class="s" x="44" y="168">developer portals (Steinberg, CLAP,</text>
-  <text class="s" x="44" y="184">LV2, Microsoft), with url and the date</text>
-  <text class="s" x="44" y="200">it was read (checkedOn)</text>
+  <text class="s" x="44" y="152">the owner's documentation: SDK</text>
+  <text class="s" x="44" y="168">pages, developer portals (Steinberg,</text>
+  <text class="s" x="44" y="184">CLAP, LV2, Microsoft, …), with url</text>
+  <text class="s" x="44" y="200">and the date it was read (checkedOn)</text>
   <rect x="30" y="232" width="230" height="112" rx="10" fill="#fdf0e2" stroke="#c8701e" stroke-width="1.4"/>
   <text class="n" x="44" y="258">restricted</text>
   <text class="s" x="44" y="278">an SDK for registered developers</text>
@@ -34,7 +34,7 @@
 
   <!-- facts -->
   <text class="k" x="330" y="96">FACTS</text>
-  <rect x="330" y="106" width="260" height="238" rx="10" fill="#e7f0fa" stroke="#2f6fb3" stroke-width="1.4"/>
+  <rect x="330" y="106" width="260" height="246" rx="10" fill="#e7f0fa" stroke="#2f6fb3" stroke-width="1.4"/>
   <text class="c" x="344" y="132">"id": "vst3-folders",</text>
   <text class="c" x="344" y="150">"source": "vst3-locations",</text>
   <text class="c" x="344" y="168">"en": "Hosts look for VST3</text>
@@ -52,7 +52,7 @@
   <text class="k" x="660" y="96">WHAT REFERS TO FACTS</text>
   <g>
     <rect x="660" y="106" width="270" height="44" rx="8" fill="#f3f5f7" stroke="#9aa5b1" stroke-width="1.2"/>
-    <text class="c" x="672" y="126">parameters</text><text class="s" x="752" y="126">names, choices, a folder</text>
+    <text class="c" x="672" y="126">parameters</text><text class="s" x="756" y="126">names, choices, a folder</text>
     <text class="s" x="672" y="142">what the user is asked</text>
     <rect x="660" y="158" width="270" height="44" rx="8" fill="#f3f5f7" stroke="#9aa5b1" stroke-width="1.2"/>
     <text class="c" x="672" y="178">scopes</text><text class="s" x="724" y="178">per machine, per user</text>

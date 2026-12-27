@@ -19,7 +19,7 @@
   <rect class="card" x="30" y="78" width="290" height="186" rx="10"/>
   <rect x="30" y="78" width="6" height="186" rx="3" fill="#2f6fb3"/>
   <text class="name" x="50" y="104">hello</text>
-  <rect x="230" y="90" width="76" height="20" rx="10" fill="#e7f0fa"/><text class="pill" x="241" y="104" fill="#2f6fb3">per machine</text>
+  <rect x="222" y="90" width="84" height="20" rx="10" fill="#e7f0fa"/><text class="pill" x="264" y="104" text-anchor="middle" fill="#2f6fb3">per machine</text>
   <text class="n" x="50" y="130">The smallest useful package</text>
   <text class="s" x="50" y="150">One file into Program Files, or into</text>
   <text class="s" x="50" y="168">/Library/Application Support on macOS</text>
@@ -32,7 +32,7 @@
   <rect class="card" x="335" y="78" width="290" height="186" rx="10"/>
   <rect x="335" y="78" width="6" height="186" rx="3" fill="#2e8b6e"/>
   <text class="name" x="355" y="104">full</text>
-  <rect x="547" y="90" width="64" height="20" rx="10" fill="#e3f4ee"/><text class="pill" x="558" y="104" fill="#2e8b6e">per user</text>
+  <rect x="547" y="90" width="64" height="20" rx="10" fill="#e3f4ee"/><text class="pill" x="579" y="104" text-anchor="middle" fill="#2e8b6e">per user</text>
   <text class="n" x="355" y="130">Most features, no admin rights</text>
   <text class="s" x="355" y="150">Nested folders, multi-file components,</text>
   <text class="s" x="355" y="168">registry, environment variables, a Start</text>
@@ -45,7 +45,7 @@
   <rect class="card" x="640" y="78" width="290" height="186" rx="10"/>
   <rect x="640" y="78" width="6" height="186" rx="3" fill="#2f6fb3"/>
   <text class="name" x="660" y="104">start-menu</text>
-  <rect x="840" y="90" width="76" height="20" rx="10" fill="#e7f0fa"/><text class="pill" x="851" y="104" fill="#2f6fb3">per machine</text>
+  <rect x="832" y="90" width="84" height="20" rx="10" fill="#e7f0fa"/><text class="pill" x="874" y="104" text-anchor="middle" fill="#2f6fb3">per machine</text>
   <text class="n" x="660" y="130">A folder in the Start menu</text>
   <text class="s" x="660" y="150">Two shortcuts, to the program and to its</text>
   <text class="s" x="660" y="168">README, made with shortcutComponent().</text>
@@ -58,7 +58,7 @@
   <rect class="card" x="30" y="278" width="290" height="186" rx="10"/>
   <rect x="30" y="278" width="6" height="186" rx="3" fill="#2f6fb3"/>
   <text class="name" x="50" y="304">multi-folder</text>
-  <rect x="230" y="290" width="76" height="20" rx="10" fill="#e7f0fa"/><text class="pill" x="241" y="304" fill="#2f6fb3">per machine</text>
+  <rect x="222" y="290" width="84" height="20" rx="10" fill="#e7f0fa"/><text class="pill" x="264" y="304" text-anchor="middle" fill="#2f6fb3">per machine</text>
   <text class="n" x="50" y="330">Three folders and HKLM</text>
   <text class="s" x="50" y="350">Program Files: the program</text>
   <text class="s" x="50" y="368">Common Files: a shared library (DLL)</text>
@@ -71,7 +71,7 @@
   <rect class="card" x="335" y="278" width="290" height="186" rx="10"/>
   <rect x="335" y="278" width="6" height="186" rx="3" fill="#6b4fa3"/>
   <text class="name" x="355" y="304">localized-msi</text>
-  <rect x="525" y="290" width="86" height="20" rx="10" fill="#efeaf8"/><text class="pill" x="536" y="304" fill="#6b4fa3">3 languages</text>
+  <rect x="525" y="290" width="86" height="20" rx="10" fill="#efeaf8"/><text class="pill" x="568" y="304" text-anchor="middle" fill="#6b4fa3">3 languages</text>
   <text class="n" x="355" y="330">One .msi per language</text>
   <text class="s" x="355" y="350">Texts come from strings/&lt;culture&gt;.json</text>
   <text class="s" x="355" y="368">through loc("Id"); the culture also sets</text>
@@ -84,7 +84,7 @@
   <rect class="card" x="640" y="278" width="290" height="186" rx="10"/>
   <rect x="640" y="278" width="6" height="186" rx="3" fill="#c8701e"/>
   <text class="name" x="660" y="304">ui-showcase</text>
-  <rect x="830" y="290" width="86" height="20" rx="10" fill="#fdf0e2"/><text class="pill" x="841" y="304" fill="#c8701e">8 packages</text>
+  <rect x="830" y="290" width="86" height="20" rx="10" fill="#fdf0e2"/><text class="pill" x="873" y="304" text-anchor="middle" fill="#c8701e">8 packages</text>
   <text class="n" x="660" y="330">The installer dialogs, side by side</text>
   <text class="s" x="660" y="350">simple · folder · features · setupType</text>
   <text class="s" x="660" y="368">scope · japanese · branded · pages</text>
@@ -97,7 +97,7 @@
   <rect class="card" x="30" y="478" width="900" height="132" rx="10"/>
   <rect x="30" y="478" width="6" height="132" rx="3" fill="#b8325a"/>
   <text class="name" x="50" y="504">desktop-app</text>
-  <rect x="796" y="490" width="120" height="20" rx="10" fill="#fbe8ee"/><text class="pill" x="807" y="504" fill="#b8325a">Windows and macOS</text>
+  <rect x="784" y="490" width="132" height="20" rx="10" fill="#fbe8ee"/><text class="pill" x="850" y="504" text-anchor="middle" fill="#b8325a">Windows and macOS</text>
   <text class="n" x="50" y="530">A program for Windows, an .app for macOS</text>
   <text class="s" x="50" y="550">Windows: Program Files and a shortcut in the Start menu. macOS: the .app in /Applications.</text>
   <text class="s" x="50" y="568">One definition for the .msi, the .pkg and the .dmg, with upgrades: a start for your own application.</text>
@@ -108,7 +108,7 @@
   <rect class="card" x="30" y="624" width="900" height="132" rx="10"/>
   <rect x="30" y="624" width="6" height="132" rx="3" fill="#b8325a"/>
   <text class="name" x="50" y="650">audio-plugin</text>
-  <rect x="796" y="636" width="120" height="20" rx="10" fill="#fbe8ee"/><text class="pill" x="807" y="650" fill="#b8325a">Windows and macOS</text>
+  <rect x="784" y="636" width="132" height="20" rx="10" fill="#fbe8ee"/><text class="pill" x="850" y="650" text-anchor="middle" fill="#b8325a">Windows and macOS</text>
   <text class="n" x="50" y="676">One definition, three targets: .msi, .pkg and .dmg</text>
   <text class="s" x="50" y="696">VST3 and CLAP on Windows; VST3, Audio Unit and CLAP bundles on macOS; factory presets with VST3.</text>
   <text class="s" x="50" y="714">target() picks the folders: Common Files and ProgramData, or /Library/Audio. A feature per format.</text>
@@ -119,7 +119,7 @@
   <rect class="card" x="30" y="770" width="900" height="132" rx="10"/>
   <rect x="30" y="770" width="6" height="132" rx="3" fill="#6b4fa3"/>
   <text class="name" x="50" y="796">localized-pkg</text>
-  <rect x="830" y="782" width="86" height="20" rx="10" fill="#efeaf8"/><text class="pill" x="841" y="796" fill="#6b4fa3">3 languages</text>
+  <rect x="830" y="782" width="86" height="20" rx="10" fill="#efeaf8"/><text class="pill" x="873" y="796" text-anchor="middle" fill="#6b4fa3">3 languages</text>
   <text class="n" x="50" y="822">One .pkg in three languages, with pictures</text>
   <text class="s" x="50" y="842">macOS Installer shows the language that the Mac prefers: names, pages and license, from strings/&lt;culture&gt;.json.</text>
   <text class="s" x="50" y="860">A picture in a page (.rtfd), and one behind the pages for the light and the dark appearance.</text>

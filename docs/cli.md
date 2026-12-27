@@ -1,7 +1,15 @@
 # Command line
 
+`kompou` makes a project, builds its definition into a package, and reads, compares and signs packages. This page has
+every command with its options and exit code.
+
+[init](#init) · [build](#build) · [stage](#stage) · [sign](#sign) · [strings](#strings) · [validate](#validate) ·
+[dump](#dump) · [diff](#diff) · [preview](#preview) · [inspect](#inspect) · [import](#import) ·
+[practices](#practices) · [targets](#targets) · [guid](#guid)
+
 ```
 kompou init [dir] [--target msi|pkg|dmg] [--force] [--types-only]
+kompou init [dir] --practice <id|file> [--set <parameter>=<value>]... [--lang en|ja] [--force]
 kompou build [installer.ts] [-o out.msi] [options]
 kompou stage [installer.ts] -o <staging dir> [--target msi|pkg]
 kompou sign --stage payload <staging dir> --signing <signing.json> [--dry-run]
@@ -21,18 +29,27 @@ kompou <command> --help
 kompou --version
 ```
 
-Exit code: `0` on success, `1` when there are errors (warnings do not fail a command), `2` when the command
-line is wrong: an unknown command, a missing argument, or an option or argument that the command does not take.
+| Exit code | When |
+| --------- | ---- |
+| `0` | success; warnings do not fail a command, except in `kompou practices` ([below](#practices)) |
+| `1` | there are errors |
+| `2` | the command line is wrong: an unknown command, a missing argument, or an option or argument that the command does not take |
 
 `kompou <command> --help` (or `-h`, or `kompou help <command>`) prints the usage and the options of a command and does
-nothing else; `kompou --help` prints those of all commands. An option takes its value after a space or `=`
-(`--out app.msi`, `--out=app.msi`); a value that starts with `-` needs the `=`. A command stops at the first option it does
-not know, before it writes anything, and names the closest one:
+nothing else; `kompou --help` prints those of all commands.
+
+An option takes its value after a space or `=` (`--out app.msi`, `--out=app.msi`); a value that starts with `-` needs the
+`=`. A command stops at the first option it does not know, before it writes anything, names the closest one and prints its
+usage:
 
 ```console
 > kompou build --validat
 kompou build: unknown option '--validat', did you mean '--validate'?
+...
 ```
+
+`build`, `stage`, `sign`, `strings`, `validate`, `dump`, `diff` and `import` also take `--json-diagnostics`: each
+diagnostic is one JSON object on a line of stderr ([diagnostics.md](diagnostics.md)).
 
 Before v1.4.0, most commands ignored what they did not know: `--validat` built without the validation, `--validate=false`
 validated, and `kompou init --help` wrote a project.
@@ -60,11 +77,12 @@ init then looks for esbuild the way `build` does. When it finds one, such as the
 next to `kompou.exe` from the release zip, it prints its path and the command to build with as the
 next step: `kompou build --validate` on Windows, `kompou build --target pkg` on macOS and `kompou build`
 on Linux, or the one for `--target`. When it keeps an `installer.ts` that was there, the next step is
-that of a `.msi`. `package.json` is for projects that use Node.js: it lists esbuild (pinned to the
-version Kompou is tested with) and TypeScript as devDependencies, so `npm install` puts that
-esbuild in the project and `npm run typecheck` runs `tsc`. An existing `package.json` is kept as
-it is, and init prints the `npm install --save-dev` command that adds esbuild to it. When no
-esbuild is found, init says so and prints the npm command as the next step.
+that of a `.msi`. When no esbuild is found, init says so and prints the npm command as the next step.
+
+`package.json` is for projects that use Node.js: it lists esbuild (pinned to the version Kompou is
+tested with) and TypeScript as devDependencies, so `npm install` puts that esbuild in the project and
+`npm run typecheck` runs `tsc`. An existing `package.json` is kept as it is, and init prints the
+`npm install --save-dev` command that adds esbuild to it.
 
 ### init from a practice
 
@@ -79,7 +97,7 @@ practice Kompou finds (`kompou practices` lists them) or a practice file. Each `
 of the practice's parameters; a parameter with several values takes them separated by commas. A
 parameter that is not given takes its default; names and folders have none. When an answer is
 missing or wrong, init writes nothing, exits with code 2, and lists what is missing and every
-parameter with its values and default.
+parameter with its values and default. A practice that Kompou does not find is exit code 1.
 
 ```
 kompou init my-plugin --practice audio-plugin --set "vendor=My Company" --set "plugin=My Plug-in" \
@@ -113,13 +131,13 @@ kompou init my-plugin-mac --practice audio-plugin-macos --set "vendor=My Company
 | ------ | ------- |
 | `installer.ts` | entry file: `.ts`, `.js` (CommonJS or ESM) or `.json`; default `installer.ts` |
 | `-o, --out <file>` | output package; default `<entry name>.msi` (`.pkg`, `.dmg` with `--target`) next to the entry |
-| `--target msi\|pkg\|dmg` | what to build: a Windows Installer package (`msi`, the default), a macOS installer package (`pkg`) or a macOS disk image with it (`dmg`). The definition sees the target through `target()`. With `pkg` the definition is checked for macOS and an installer package is written, with its uninstaller (`Uninstall <output>`, [macos.md](macos.md#uninstalling)) next to it; with `dmg` a disk image with the package and the uninstaller. Both are signed and notarized with `--signing` ([signing.md](signing.md#macos-packages)). `SOURCE_DATE_EPOCH` sets the time written into a `.pkg` and a `.dmg`. The options of Windows Installer packages (`--validate`, `--cub`, `--baseline`, `--dump-tables`, `--cahost`) are refused with them (`KOMPOU0004`). A kompou built without `pkg` and `dmg` ([how](macos.md#a-kompou-without-the-macos-targets)) refuses them (`KOMPOU0005`). See [macos.md](macos.md) |
+| `--target msi\|pkg\|dmg` | what to build: a Windows Installer package (`msi`, the default), a macOS installer package (`pkg`) or a macOS disk image with it (`dmg`); see [below](#macos-targets) |
 | `--culture <name>[,...]` | build for this culture (`ja-JP`), or once per culture (`en-US,ja-JP,de-DE`); default: from `product.language`, else `en-US` (see [localization.md](localization.md)) |
 | `--strings <dir>` | folder of the strings files `<culture>.json`; default `strings` next to the entry |
 | `--validate` | run ICE validation afterwards; ICE errors fail the build |
 | `--cub <file>` | ICE rules file for `--validate` |
-| `--dump-tables [file]` | write all tables as JSON (default `<out>.tables.json`, e.g. `installer.msi.tables.json`) |
-| `--dump-ir [file]` | write the evaluated definition as JSON (default `<entry name>.ir.json` next to the entry) |
+| `--dump-tables[=<file>]` | write all tables as JSON (default `<out>.tables.json`, e.g. `installer.msi.tables.json`) |
+| `--dump-ir[=<file>]` | write the evaluated definition as JSON (default `<entry name>.ir.json` next to the entry) |
 | `--esbuild <exe>` | esbuild executable |
 | `--cahost <dll>` | custom action host DLL to embed instead of the built-in one (from the same Kompou version, `KOMPOU0212`) |
 | `--baseline <old.msi>` | check that the new package upgrades the previous release cleanly (see [diff](#diff)) |
@@ -129,6 +147,9 @@ kompou init my-plugin-mac --practice audio-plugin-macos --set "vendor=My Company
 | `--dry-run` | print which files would be signed and why the others are not; builds nothing |
 | `--json-diagnostics` | one JSON object per diagnostic on stderr |
 
+The file of `--dump-tables` and `--dump-ir` can also follow after a space when its name ends in `.json`; any other
+argument there is taken as the entry file, not as the output.
+
 The build runs these steps:
 
 1. esbuild bundles the entry (`--bundle --format=cjs --platform=neutral --target=es2020`). The
@@ -137,6 +158,7 @@ The build runs these steps:
 3. Custom action scripts are bundled separately and checked by the lint rules. The code of the
    deferred, rollback and commit actions is embedded in a private copy of the custom action host
    DLL.
+
    With `--signing`, the definition is checked first (nothing is signed for a package that cannot
    be built); then copies of the files to sign, the private custom action host among them, are
    signed in a staging folder and take the place of the originals. The input files are not changed.
@@ -167,32 +189,56 @@ signing plan for My App 1.2.0:
 > kompou build --signing signing.json
 ```
 
-**Finding esbuild:** `--esbuild`, then `KOMPOU_ESBUILD`, then `node_modules/@esbuild/win32-*/esbuild.exe`
-in the entry's folder or a parent, up to the project's folder, then `esbuild.exe` in the folder of
-`kompou.exe`, then `node_modules` in that folder or a parent by the same rule, then `PATH`. The
-project's folder is the nearest one with a `.git`, else the nearest one with a `package.json`; without
+**Finding esbuild:** `.ts` definitions need esbuild; plain CommonJS `.js` and `.json` definitions do not. Kompou takes
+the first one of:
+
+1. `--esbuild`;
+2. `KOMPOU_ESBUILD`;
+3. `node_modules/@esbuild/win32-*/esbuild.exe` (macOS: `darwin-*/bin/esbuild`, Linux: `linux-*/bin/esbuild`) in the
+   entry's folder or a parent, up to the project's folder;
+4. `esbuild.exe` in the folder of `kompou.exe`;
+5. `node_modules` in that folder or a parent, by the same rule;
+6. `PATH`.
+
+The project's folder is the nearest one with a `.git`, else the nearest one with a `package.json`; without
 either, only the entry's folder is searched. Kompou does not look above it, nor in folders where every
-user can make files (`/tmp`, `/Users/Shared`): an esbuild there could be another user's. For an esbuild
-elsewhere, give `--esbuild` or `KOMPOU_ESBUILD`. The project's own esbuild comes first
-because its `package-lock.json` pins the version, so every machine and CI bundle with the same
-esbuild. The release zip has `esbuild.exe` next to `kompou.exe`, and `scripts/build-cli.bat`,
-`scripts/build-gui.bat` and `scripts/build-release.bat` put it there too, so projects without `node_modules` (and
-machines without Node.js) compile `.ts` definitions with it. Plain CommonJS `.js` and `.json`
-definitions do not need esbuild.
+user can make files (`/tmp`, `/Users/Shared`): an esbuild there could be another user's.
+
+The project's own esbuild comes before the one next to `kompou.exe` because its `package-lock.json` pins the
+version, so every machine and CI bundle with the same esbuild. The release zip has `esbuild.exe` next to
+`kompou.exe`, and `scripts/build-cli.bat`, `scripts/build-gui.bat` and `scripts/build-release.bat` put it there
+too, so projects without `node_modules` (and machines without Node.js) compile with it.
 
 **Environment:** `env("NAME")` in a definition reads the build environment.
 
 **Cultures:** `{culture}` in `--out`, `--dump-tables`, `--dump-ir` and `--baseline` is replaced by
 the culture of the build (`-o out/{culture}/app.msi`). When `--culture` names several cultures and
-a path has no `{culture}`, `-<culture>` is added before its extension: `-o app.msi --culture
-en-US,de-DE` writes `app-en-US.msi` and `app-de-DE.msi`. Each culture is a complete build.
+the path of an output (`--out`, `--dump-tables`, `--dump-ir`) has no `{culture}`, `-<culture>` is added
+before its extension: `-o app.msi --culture en-US,de-DE` writes `app-en-US.msi` and `app-de-DE.msi`. The path
+of `--baseline` is used as it is, so give it a `{culture}`. Each culture is a complete build.
+
+### macOS targets
+
+With `--target pkg` or `dmg`, the definition is checked for macOS and sees the target through `target()`
+([macos.md](macos.md)):
+
+- `pkg` writes an installer package, with its uninstaller (`Uninstall <output>`,
+  [macos.md](macos.md#uninstalling)) next to it; `dmg` writes a disk image with both in it.
+- `--signing` signs and notarizes them ([signing.md](signing.md#macos-packages)).
+- `SOURCE_DATE_EPOCH` sets the time written into them.
+- The options of Windows Installer packages (`--validate`, `--cub`, `--baseline`, `--dump-tables`, `--cahost`) are
+  refused (`KOMPOU0004`).
+- A kompou built without `pkg` and `dmg` ([how](macos.md#a-kompou-without-the-macos-targets)) refuses them
+  (`KOMPOU0005`).
 
 ## stage
 
 `kompou stage [installer.ts] -o <dir>` evaluates the definition, checks it, and copies the files to
 sign into the staging folder `dir`, with the plan in `dir/kompou-stage.json`. It takes the build's
-`--culture`, `--strings` and `--esbuild` options. The folder must be empty or an earlier staging
-folder (`KOMPOU0417`). With `--target pkg` it stages the bundles and Mach-O files of the macOS
+`--culture`, `--strings`, `--esbuild` and `--cahost` options. The folder must be empty or an earlier staging
+folder (`KOMPOU0417`).
+
+With `--target pkg` it stages the bundles and Mach-O files of the macOS
 package instead ([signing.md](signing.md#macos-packages)); the staging folder then serves only
 `kompou build --target pkg --payload` (`KOMPOU0418`).
 
@@ -291,7 +337,7 @@ package's properties.
 | `--dialog <name>` | render only this dialog (repeatable), e.g. `--dialog LicenseDlg` |
 | `--state <state>` | `install` (default), `change`, `repair`, `remove` or `resume`: sets `Installed`, `KompouUIMode`, `REMOVE`, `RESUME` |
 | `--set <Property=Value>` | override a property, e.g. `--set LicenseAccepted=1` (repeatable) |
-| `--dpi <n>` | lay the dialogs out for a display scale: `96` (100 %, default), `120`, `144` or `192` (200 %) |
+| `--dpi <n>` | lay the dialogs out for a display scale: `96` (100 %, default), `120`, `144` or `192` (200 %); any number from 72 to 480 works |
 
 ```console
 > kompou preview out/app.msi -o out/app-preview
@@ -300,7 +346,11 @@ kompou preview: 22 dialog(s) -> out/app-preview/index.html
 
 Directories are resolved like a fresh install on a typical machine (per-user folders for per-user
 packages). Progress and feature-tree texts are sample values. Text is measured with the
-Windows fonts, so line breaks and sizes match the real dialogs; anti-aliasing differs. `KOMPOU7001` means the package has no dialogs, `KOMPOU7004` that a file cannot be written or that a dialog has a name that leads out of the output folder; files are not written through links. See [ui.md](ui.md#previewing-dialogs).
+Windows fonts, so line breaks and sizes match the real dialogs; anti-aliasing differs. See
+[ui.md](ui.md#previewing-dialogs).
+
+`KOMPOU7001` means the package has no dialogs, `KOMPOU7004` that a file cannot be written or that a
+dialog has a name that leads out of the output folder. Files are not written through links.
 
 ## inspect
 
@@ -320,11 +370,12 @@ The report has these top-level fields:
 | Field | Contents |
 | ----- | -------- |
 | `package`, `scope`, `properties` | product information, the package scope and the scope used, and the property values the report was evaluated with |
+| `overrides`, `installLevel` | the properties given with `--set`, and the `INSTALLLEVEL` that selects the features |
 | `directories` | every Directory row and the path it resolves to on this PC (`origin`: standard folder, property, table) |
 | `features`, `components` | the feature tree with the default selection, and every component with its condition, attributes and features |
-| `files`, `duplicateFiles`, `fonts`, `createFolders`, `removeFiles` | files and folders with their target paths |
+| `files`, `duplicateFiles`, `moveFiles`, `fonts`, `createFolders`, `removeFiles`, `permissions` | files and folders with their target paths, and the permissions set on them |
 | `registry`, `removeRegistry` | registry values with the actual key (including WOW6432Node), type, resolved data and key actions |
-| `shortcuts`, `environment`, `services`, `fileAssociations`, `comClasses`, `iniFiles` | the other changes to the system, resolved |
+| `shortcuts`, `environment`, `services`, `fileAssociations`, `comClasses`, `typeLibraries`, `iniFiles` | the other changes to the system, resolved |
 | `customActions`, `sequences` | every custom action (kind, execution, SYSTEM or not, script, where it is scheduled) and the UI and execute sequences, each with `onInstall` and `onUninstall` |
 | `launchConditions`, `searches`, `upgrade`, `arp` | launch conditions (`passesHere`), AppSearch, upgrade rules, the Programs and Features entry |
 | `uninstall` | what stays on the system after uninstallation |
@@ -333,7 +384,9 @@ The report has these top-level fields:
 Directories are resolved with this PC's known folders. A dual-purpose package installed per-user
 goes to `%LOCALAPPDATA%\Programs`. Type 51 and type 35 custom actions that run before CostFinalize
 are applied. Conditions are evaluated with this PC's properties (`VersionNT`, `VersionNT64`, …).
-Properties found by AppSearch are unknown. A reference to an environment variable (`[%NAME]`) is
+Properties found by AppSearch are unknown.
+
+A reference to an environment variable (`[%NAME]`) is
 resolved only when it names a folder of Windows or of the user, such as `[%ProgramFiles]`: the report can be
 passed on, and a package does not get to put other variables into it. A value that grows to more than 64 KB
 when its properties are filled in is cut, and ends with `[...]`.
@@ -391,8 +444,17 @@ lists the differences that remain and why.
 | ---- | -------- | ------- |
 | `KOMPOU8001` | error | the file is not a Windows Installer package |
 | `KOMPOU8002` | error | the definition already exists (pass `--force`) |
-| `KOMPOU8003` | warning | files could not be extracted (no cabinet next to the package, a cached package from `C:\Windows\Installer`), or the package names files outside of its own folder or links, which are not read; or the files take more than 1 GB and more than 200 times the size of the package, and the rest is left out. The definition is written, with each `source` where the file should be |
-| `KOMPOU8004` | error | a file cannot be written, or the package has one that would go outside of the output folder: through `..` in a name, through a link in the output folder, or, on Windows, with a name that is a path (`\`, `:`) or a device (`NUL`, `con.txt`) |
+| `KOMPOU8003` | warning | files could not be extracted; the definition is written, with each `source` where the file should be |
+| `KOMPOU8004` | error | a file cannot be written, or would go outside of the output folder |
+
+`KOMPOU8003` has one of these causes:
+
+- there is no cabinet next to the package, or it is a cached package from `C:\Windows\Installer`;
+- the package names files outside of its own folder, or links: they are not read;
+- the files take more than 1 GB and more than 200 times the size of the package: the rest is left out.
+
+A file would go outside of the output folder (`KOMPOU8004`) when its name in the package has `..`, when a link in that
+folder leads elsewhere, or, on Windows, when the name is a path (`\`, `:`) or a device (`NUL`, `con.txt`).
 
 ## practices
 

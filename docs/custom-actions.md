@@ -1,10 +1,21 @@
 # Custom actions in JavaScript / TypeScript
 
-Prefer standard tables. Registry values, files, folders, shortcuts, environment variables,
-services, file associations, COM classes and .ini files all have tables (`registry`, `files`,
-`shortcuts`, `environment`, `services`, `extensions`, `classes`, `iniFiles`) that Windows Installer
-rolls back and removes on uninstall for you, and `searches` reads the registry and file system
-before the install. `kompou build` lints scripts that look like they do one of those things (see
+A custom action runs your own code during an installation. Most installations need none: look for a
+key of the [definition](definition.md) first. What these keys write is rolled back when the
+installation fails and removed on uninstall, without code of yours.
+
+| To do this | Use |
+| ---------- | --- |
+| Install, copy or remove files and folders | `files`, `createFolders`, `duplicateFiles`, `removeFiles`, `moveFiles` (what `removeFiles` and `moveFiles` do is not undone on uninstall) |
+| Write registry values, .ini lines, environment variables | `registry`, `iniFiles`, `environment` |
+| Remove old registry values | `removeRegistry` (not undone on uninstall) |
+| Set values in XML or JSON files | `configEdits` |
+| Create shortcuts, services, scheduled tasks, firewall rules | `shortcuts`, `services`, `scheduledTasks`, `firewall` |
+| Register file types, COM classes, type libraries, fonts | `extensions`, `classes`, `typeLibs`, `files[].font` |
+| Read the registry or the file system before the installation | `searches` |
+| Close a running program | `closeApplications` |
+
+`kompou build` lints scripts that look like they do one of those things (see
 [diagnostics.md](diagnostics.md#lint-rules-for-custom-actions)).
 
 Script actions work in x64, x86 and ARM64 packages: Kompou embeds the host DLL that matches
@@ -51,8 +62,8 @@ See [Security](#security) for where deferred code comes from.
 
 Return values: `"success"` (or nothing), `"failure"` (the install fails and rolls back),
 `"skip"` (skip the remaining actions), `"cancel"` (user cancel). A thrown exception counts as
-`"failure"`, and its message is written to the log as `script error: …`. Returning a Promise is an error. Scripts are synchronous: there is no
-event loop, timers or I/O beyond the session API.
+`"failure"`, and its message is written to the log as `script error: …`. Scripts are synchronous:
+there is no event loop, timers or I/O beyond the session API, and returning a Promise is an error.
 
 ## Execution modes
 

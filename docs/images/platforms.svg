@@ -48,10 +48,15 @@
   <text class="s" x="460" y="335">tables made on Windows</text>
   <text class="s" x="460" y="350">(code pages, folders,</text>
   <text class="s" x="460" y="365">text widths)</text>
-  <path d="M690 170 h122 l18 18 v54 h-140 z" fill="#f3f5f7" stroke="#9aa5b1" stroke-width="1.4"/>
-  <path d="M812 170 v18 h18" fill="none" stroke="#9aa5b1" stroke-width="1.4"/>
-  <text class="n" x="702" y="194">package.msi</text>
-  <text class="s" x="702" y="213">the same tables</text>
+  <path d="M690 64 h222 l18 18 v54 h-240 z" fill="#f3f5f7" stroke="#9aa5b1" stroke-width="1.4"/>
+  <path d="M912 64 v18 h18" fill="none" stroke="#9aa5b1" stroke-width="1.4"/>
+  <text class="n" x="704" y="92">package.msi</text>
+  <text class="s" x="704" y="112">for Windows: the same tables</text>
+  <path d="M690 154 h222 l18 18 v74 h-240 z" fill="#f3f5f7" stroke="#9aa5b1" stroke-width="1.4"/>
+  <path d="M912 154 v18 h18" fill="none" stroke="#9aa5b1" stroke-width="1.4"/>
+  <text class="n" x="704" y="182">package.pkg, package.dmg</text>
+  <text class="s" x="704" y="202">for macOS: the same bytes, written</text>
+  <text class="s" x="704" y="217">by src/ without the Windows API</text>
   <rect x="690" y="270" width="240" height="114" rx="10" fill="#fbe9e7" stroke="#b3261e" stroke-width="1.4"/>
   <text class="n" x="704" y="296">Not on macOS and Linux</text>
   <text class="s" x="704" y="316">ICE validation (--validate),</text>
@@ -63,9 +68,11 @@
     <path d="M190 222 H215 V326 H252"/>
     <path d="M434 153 H444"/>
     <path d="M434 329 H444"/>
-    <path d="M626 153 H660 V200 H688"/>
-    <path d="M626 329 H660 V214 H688"/>
+    <path d="M660 153 V100 H688"/>
+    <path d="M660 200 H688"/>
   </g>
+  <path class="line" d="M626 153 H660"/>
+  <path class="line" d="M626 329 H660 V153"/>
   <text class="s" x="30" y="420">test.yml builds every sample on all three and checks that the tables match, that each reads the others' packages, and that previews match.</text>
   <g font-size="11.5" fill="#1d2733">
     <rect x="620" y="26" width="12" height="12" rx="3" fill="#e7f0fa" stroke="#2f6fb3"/><text x="637" y="36">shared code</text>

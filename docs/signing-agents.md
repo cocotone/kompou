@@ -26,8 +26,8 @@ An agent works in two files:
   `description`, `url`, `verifyExternalCabinets`; [signing.md](signing.md#what-is-signed-the-definitions-signing));
 - signing.json: who signs (`signer`, `keystore`, `developerIdApplication`, `developerIdInstaller`,
   `notarization`, `timestamp`, `verify`; [signing.md](signing.md#who-signs-signingjson)). Point
-  `"$schema"` at `signing.schema.json` (`types/signing.schema.json` in the repository, next to
-  `kompou.exe` in the release zip). Unknown keys are errors (`KOMPOU0401`).
+  `"$schema"` at `signing.schema.json` ([where it is](signing.md#a-first-signed-build)). Unknown
+  keys are errors (`KOMPOU0401`).
 
 The agent then runs `kompou build --signing`, or `kompou stage` and `kompou sign`. It does not run
 the signing tool itself on files that Kompou would sign: that skips [the order](signing.md#the-order),

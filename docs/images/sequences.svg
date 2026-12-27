@@ -30,7 +30,7 @@
     <rect x="44" y="136" width="420" height="62" rx="9" fill="#ffffff" stroke="#2f6fb3" stroke-width="1.2"/>
     <circle cx="66" cy="158" r="11" fill="#2f6fb3"/><text class="num" x="66" y="162">1</text>
     <text class="n" x="86" y="162">Read the machine</text>
-    <text class="c" x="86" y="184">AppSearch · LaunchConditions · FindRelatedProducts</text>
+    <text class="c" x="86" y="184">FindRelatedProducts · AppSearch · LaunchConditions</text>
 
     <rect x="44" y="210" width="420" height="62" rx="9" fill="#ffffff" stroke="#2f6fb3" stroke-width="1.2"/>
     <circle cx="66" cy="232" r="11" fill="#2f6fb3"/><text class="num" x="66" y="236">2</text>
@@ -45,7 +45,7 @@
     <rect x="44" y="358" width="420" height="62" rx="9" fill="#ffffff" stroke="#2f6fb3" stroke-width="1.2"/>
     <circle cx="66" cy="380" r="11" fill="#2f6fb3"/><text class="num" x="66" y="384">4</text>
     <text class="n" x="86" y="384">ExecuteAction</text>
-    <text class="s" x="86" y="406">hands the install over; ProgressDlg stays open</text>
+    <text class="s" x="86" y="406">hands over the public properties; ProgressDlg stays open</text>
 
     <rect x="44" y="432" width="420" height="62" rx="9" fill="#ffffff" stroke="#9aa5b1" stroke-width="1.2" stroke-dasharray="5 3"/>
     <text class="n" x="86" y="458">ProgressDlg</text>
@@ -85,9 +85,6 @@
     <path d="M464 389 H534"/>
     <path d="M536 552 H466"/>
   </g>
-  <text x="470" y="350" font-size="11" fill="#5b6775">public properties;</text>
-  <text x="470" y="364" font-size="11" fill="#5b6775">secure ones when</text>
-  <text x="470" y="378" font-size="11" fill="#5b6775">elevated</text>
 
   <!-- note on the side of the service lane top -->
   <rect x="536" y="136" width="420" height="208" rx="9" fill="#ffffff" stroke="#c5ccd4"/>
@@ -97,6 +94,6 @@
   <text x="552" y="226" font-size="12" fill="#1d2733">execute: "deferred" — step 6, sees only session.data</text>
   <text x="552" y="250" font-size="12" fill="#1d2733">execute: "rollback" — step 7, only when the install fails</text>
   <text x="552" y="274" font-size="12" fill="#1d2733">execute: "commit" — step 7, after success</text>
-  <text x="552" y="304" font-size="11.5" fill="#5b6775">Steps 1–2 run again in the service. Only properties listed in</text>
-  <text x="552" y="322" font-size="11.5" fill="#5b6775">SecureCustomProperties keep the values the dialogs set.</text>
+  <text x="552" y="304" font-size="11.5" fill="#5b6775">Steps 1–2 run again in the service. For an elevated installation, only</text>
+  <text x="552" y="322" font-size="11.5" fill="#5b6775">properties in SecureCustomProperties keep the values the dialogs set.</text>
 </svg>

@@ -33,12 +33,13 @@
   <!-- secrets -->
   <text class="k" x="30" y="126">SECRETS</text>
   <rect class="wi" x="160" y="106" width="290" height="124" rx="10"/>
-  <text class="c" x="174" y="128">KOMPOU_WINDOWS_CERTIFICATE</text>
-  <text class="s" x="174" y="144">  the .pfx with its key, base64</text>
-  <text class="c" x="174" y="166">KOMPOU_WINDOWS_CERTIFICATE_PASSWORD</text>
-  <text class="s" x="174" y="182">  (none for a .pfx without one)</text>
-  <text class="s" x="174" y="210">new certificates often keep the key in</text>
-  <text class="s" x="174" y="224">hardware: no .pfx (releasing.md)</text>
+  <text class="s" x="174" y="125">one of two sets. Azure Artifact Signing:</text>
+  <text class="c" x="174" y="141">KOMPOU_AZURE_SIGNING_ENDPOINT,</text>
+  <text class="c" x="174" y="155">  _ACCOUNT, _PROFILE</text>
+  <text class="c" x="174" y="169">KOMPOU_AZURE_CLIENT_ID, _TENANT_ID,</text>
+  <text class="c" x="174" y="183">  _SUBSCRIPTION_ID</text>
+  <text class="s" x="174" y="204">or a .pfx with its key, base64:</text>
+  <text class="c" x="174" y="220">KOMPOU_WINDOWS_CERTIFICATE, _PASSWORD</text>
 
   <rect class="ma" x="470" y="106" width="290" height="124" rx="10"/>
   <text class="c" x="484" y="128">KOMPOU_MACOS_CERTIFICATE  .p12</text>
@@ -60,9 +61,10 @@
   <text class="k" x="30" y="268">FOR THIS JOB</text>
   <text class="k" x="30" y="284">ONLY</text>
   <rect class="wi" x="160" y="250" width="290" height="60" rx="10"/>
-  <text class="c" x="174" y="274">.secrets/codesign.pfx</text>
-  <text class="c" x="174" y="292">.secrets/workflow.json</text>
-  <text class="s" x="340" y="283">ignored by git</text>
+  <text class="c" x="174" y="269">.secrets/artifact-signing.json,</text>
+  <text class="c" x="174" y="284">  or .secrets/codesign.pfx</text>
+  <text class="c" x="174" y="299">.secrets/workflow.json</text>
+  <text class="s" x="352" y="299">ignored by git</text>
 
   <rect class="ma" x="470" y="250" width="290" height="60" rx="10"/>
   <text class="b" x="484" y="274">a keychain in $RUNNER_TEMP</text>
@@ -84,8 +86,8 @@
   <text class="b" x="484" y="352">codesign, inside out: the app's esbuild,</text>
   <text class="b" x="484" y="368">  kompou-gui.app, bin/esbuild, bin/kompou</text>
   <text class="s" x="484" y="384">  hardened runtime, secure timestamp</text>
-  <text class="b" x="484" y="404">notarytool, then the ticket stapled</text>
-  <text class="b" x="484" y="420">  to kompou-gui.app</text>
+  <text class="b" x="484" y="404">notarytool, the ticket stapled to the app;</text>
+  <text class="b" x="484" y="420">then the .dmg: signed, notarized, stapled</text>
 
   <rect class="li" x="780" y="330" width="290" height="100" rx="10"/>
   <text class="b" x="794" y="352">rpmsign: the .rpm, in the file</text>

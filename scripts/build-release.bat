@@ -1,6 +1,7 @@
 @echo off
 rem Builds the release files the same way as .github/workflows/release-windows.yml, into .out\release\:
-rem   kompou-<version>-win-x64.zip    kompou.exe, kompou-gui.exe, esbuild.exe, msi.d.ts, docs, examples, licenses
+rem   kompou-<version>-win-x64.zip    kompou.exe, kompou-gui.exe, esbuild.exe, msi.d.ts, signing.schema.json, LICENSE,
+rem                                   README.md, docs, examples, practices, extras, licenses, sbom.spdx.json
 rem   kompou-<version>-win-x86.zip    the same files, with the 32-bit kompou.exe, kompou-gui.exe, esbuild.exe
 rem   kompou-<version>-win-arm64.zip  the same files, with the ARM64 kompou.exe, kompou-gui.exe, esbuild.exe
 rem   SHA256SUMS-windows.txt

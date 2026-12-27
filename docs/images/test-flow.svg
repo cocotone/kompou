@@ -85,6 +85,7 @@
   <text class="tag" x="47" y="280.5" fill="#4a5563">windows-latest</text>
   <rect class="wi" x="186" y="248" width="260" height="88" rx="10"/>
   <text class="n" x="198" y="267">build and test</text>
+  <text class="si" x="298" y="267">waits for cahost first</text>
   <text x="198" y="284"><tspan class="bb">minimum: </tspan><tspan class="s">x64, ctest -L minimum,</tspan></text>
   <text class="s" x="198" y="299">install round trips -Level minimum</text>
   <text x="198" y="314"><tspan class="bb">full: </tspan><tspan class="s">x64, x86, ARM64, every test,</tspan></text>
@@ -107,28 +108,28 @@
   <text class="cs" x="193" y="354.5">windows-release</text>
   <rect class="ar" x="300.5" y="342" width="121.1" height="18" rx="4"/>
   <text class="cs" x="307.5" y="354.5">windows-x64-build</text>
-  <rect class="ar" x="427.6" y="342" width="114.8" height="18" rx="4"/>
-  <text class="cs" x="434.6" y="354.5">sample-bin-arm64</text>
-  <rect class="warn" x="548.4" y="342" width="29.15" height="18" rx="9"/>
-  <text class="tag" x="555.4" y="354.5" fill="#8a6d00">full</text>
-  <text class="s" x="588.4" y="355">for the jobs of full below</text>
-  <path class="d" d="M226 336 L226 342" marker-end="url(#ad)"/>
+  <rect class="ar" x="482" y="342" width="114.8" height="18" rx="4"/>
+  <text class="cs" x="489" y="354.5">sample-bin-arm64</text>
+  <rect class="warn" x="602.8" y="342" width="29.15" height="18" rx="9"/>
+  <text class="tag" x="609.8" y="354.5" fill="#8a6d00">full</text>
+  <text class="s" x="643" y="355">for the jobs of full below</text>
+  <path class="d" d="M226 336 L226 342"/>
   <rect class="lane" x="24" y="380" width="1052" height="120" rx="8"/>
   <rect class="gh" x="24" y="380" width="6" height="120" rx="3"/>
   <text class="n" x="40" y="402">porting</text>
-  <rect class="gh" x="40" y="412" width="79.65" height="18" rx="9"/>
-  <text class="tag" x="47" y="424.5" fill="#4a5563">ubuntu-24.04</text>
-  <rect class="gh" x="40" y="434" width="103.55" height="18" rx="9"/>
-  <text class="tag" x="47" y="446.5" fill="#4a5563">ubuntu-24.04-arm</text>
-  <rect class="gh" x="40" y="456" width="79.75" height="18" rx="9"/>
-  <text class="tag" x="47" y="468.5" fill="#4a5563">macos-latest</text>
+  <rect class="gh" x="40" y="434" width="79.65" height="18" rx="9"/>
+  <text class="tag" x="47" y="446.5" fill="#4a5563">ubuntu-24.04</text>
+  <rect class="gh" x="40" y="456" width="103.55" height="18" rx="9"/>
+  <text class="tag" x="47" y="468.5" fill="#4a5563">ubuntu-24.04-arm</text>
+  <rect class="gh" x="40" y="412" width="79.75" height="18" rx="9"/>
+  <text class="tag" x="47" y="424.5" fill="#4a5563">macos-latest</text>
   <rect class="gh" x="186" y="392" width="260" height="104" rx="10"/>
   <text class="n" x="198" y="411">build, no tests</text>
-  <text x="198" y="428"><tspan class="bb">minimum: </tspan><tspan class="s">linux-rust (x64),</tspan></text>
-  <text class="s" x="198" y="443">macos-rust (arm64)</text>
-  <text x="198" y="458"><tspan class="bb">full: </tspan><tspan class="s">also linux-rust (arm64),</tspan></text>
-  <text class="s" x="198" y="473">linux-gnome, macos-universal,</text>
-  <text class="s" x="198" y="488">macos-gnome</text>
+  <text x="198" y="428"><tspan class="bb">minimum: </tspan><tspan class="s">macos-rust (arm64),</tspan></text>
+  <text class="s" x="198" y="443">linux-rust (x64)</text>
+  <text x="198" y="458"><tspan class="bb">full: </tspan><tspan class="s">also macos-universal,</tspan></text>
+  <text class="s" x="198" y="473">macos-gnome, linux-gnome,</text>
+  <text class="s" x="198" y="488">linux-rust (arm64)</text>
   <rect class="gh" x="486" y="392" width="220" height="70" rx="10"/>
   <text class="n" x="498" y="411">build with them, the tests</text>
   <text class="s" x="498" y="428">ctest (-L minimum at minimum);</text>
@@ -145,9 +146,9 @@
   <rect class="ar" x="718" y="472" width="89.6" height="18" rx="4"/>
   <text class="cs" x="725" y="484.5">cross-&lt;name&gt;</text>
   <path class="d" d="M738 462 L738 472"/>
-  <path class="d" d="M807.6 481 L884 481"/>
-  <rect class="ar" x="815.6" y="472" width="108.5" height="18" rx="4"/>
-  <text class="cs" x="822.6" y="484.5">cross-macos-x64</text>
+  <path class="d" d="M807.6 481 L894 481"/>
+  <rect class="ar" x="894" y="472" width="108.5" height="18" rx="4"/>
+  <text class="cs" x="901" y="484.5">cross-macos-x64</text>
   <rect class="lane" x="24" y="512" width="1052" height="92" rx="8"/>
   <rect class="li" x="24" y="512" width="6" height="92" rx="3"/>
   <text class="n" x="40" y="534">linux-musl</text>
@@ -186,7 +187,7 @@
   <rect class="ar" x="947.6" y="630" width="83.3" height="18" rx="4"/>
   <text class="cs" x="954.6" y="642.5">test-report</text>
   <path class="d" d="M935.6 639 L947.6 639"/>
-  <text class="s" x="186" y="714">consumers: windows-x64 (windows-latest), linux-x64 (ubuntu-24.04), macos-arm64 (macos-latest, macos on); full: linux-arm64 (ubuntu-24.04-arm)</text>
+  <text class="s" x="186" y="714">consumers: windows-x64 (windows-latest), macos-arm64 (macos-latest, macos on), linux-x64 (ubuntu-24.04); full: linux-arm64 (ubuntu-24.04-arm)</text>
   <path class="d" d="M884 259 L884 622 L421 622 L421 628" marker-end="url(#ad)"/>
   <text class="k" x="30" y="748">BESIDE THEM, AT THE LEVEL FULL</text>
   <rect class="wi" x="30" y="760" width="252" height="62" rx="10"/>
@@ -231,9 +232,9 @@
   <text class="si" x="562" y="886">out</text>
   <rect class="ar" x="586" y="874" width="102.2" height="18" rx="4"/>
   <text class="cs" x="593" y="886.5">ui-screenshots</text>
-  <rect class="wi" x="828" y="760" width="252" height="62" rx="10"/>
-  <rect class="gh" x="981.4" y="766" width="90.6" height="18" rx="9"/>
-  <text class="tag" x="988.4" y="778.5" fill="#4a5563">windows-latest</text>
+  <rect class="wi" x="828" y="760" width="242" height="62" rx="10"/>
+  <rect class="gh" x="971.4" y="766" width="90.6" height="18" rx="9"/>
+  <text class="tag" x="978.4" y="778.5" fill="#4a5563">windows-latest</text>
   <text class="n" x="840" y="779">porting-windows</text>
   <text class="s" x="840" y="796">code page tables; Pe.cpp, Sddl.cpp,</text>
   <text class="s" x="840" y="811">FontTable.cpp against Windows</text>
@@ -252,7 +253,7 @@
   <text class="s" x="42" y="942">kompou built without the macOS targets refuses them (ctest -R macos.not-built-)</text>
   <rect class="ma" x="562" y="906" width="508" height="44" rx="10"/>
   <rect class="gh" x="926.9" y="912" width="135.1" height="18" rx="9"/>
-  <text class="tag" x="933.9" y="924.5" fill="#4a5563">Windows, Linux, macOS</text>
+  <text class="tag" x="933.9" y="924.5" fill="#4a5563">Windows, macOS, Linux</text>
   <text class="n" x="574" y="925">macos-pkg.yml</text>
   <text class="s" x="574" y="942">without its signing jobs (macos on): the .pkg and .dmg of every kompou</text>
   <path class="l" d="M30 976 L64 976" marker-end="url(#a)"/>

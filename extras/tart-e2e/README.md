@@ -21,6 +21,16 @@ Kompou Tart E2E
 PASSED   Results: /Users/me/Library/Logs/kompou-e2e/20261225-101500
 ```
 
+- [Requirements](#requirements)
+- [Use](#use)
+- [What is checked](#what-is-checked)
+  - [Upgrades](#upgrades)
+  - [By hand](#by-hand)
+  - [Folders and files of macOS](#folders-and-files-of-macos)
+  - [Not checked](#not-checked)
+- [Results](#results)
+- [How it works](#how-it-works)
+
 ## Requirements
 
 - A Mac with Apple silicon.
@@ -126,7 +136,9 @@ shows the folder in the window of the VM. The rest is yours, with the mouse:
 #### Gatekeeper
 
 `--hand --quarantine` shows what somebody sees who downloaded the files with a browser. The test turns on Gatekeeper in the VM (it is
-off in the default image), with the setting of a new Mac, "App Store & Known Developers", and gives the files the mark of a download (`com.apple.quarantine`).
+off in the default image), with the setting of a new Mac, "App Store & Known Developers", and gives the files the mark of a download
+(`com.apple.quarantine`). In an image of your own, this needs System Integrity Protection turned off, or Gatekeeper already set as on a
+new Mac; otherwise the test ends with exit code 2.
 
 - A package that is signed and notarized ([signing.md](../../docs/signing.md)) opens as usual.
 - For any other, macOS says that it was not opened. The test waits: allow it in System Settings, Privacy & Security, "Open
@@ -143,9 +155,11 @@ On a fresh Mac some of them do not exist before the installation, so a package f
 
 ### Not checked
 
-Choices other than the default ones and the pages of the installer (go through them yourself with `--hand`), whether a job of launchd runs after
-the installation, and Gatekeeper (try it with `--hand --quarantine`). The signature of the package is shown, but a package without one passes: macOS refuses to open such a
-package when it was downloaded ([signing.md](../../docs/signing.md)).
+- Choices other than the default ones, and the pages of the installer: go through them yourself with `--hand`.
+- Whether a job of launchd runs after the installation.
+- Gatekeeper: try it with `--hand --quarantine`.
+- The signature. It is shown, but a package without one passes; macOS refuses to open such a package when it was downloaded
+  ([signing.md](../../docs/signing.md)).
 
 The VM has network access, and the package runs its scripts as root in it.
 
@@ -161,5 +175,10 @@ The VM has network access, and the package runs its scripts as root in it.
 
 ## How it works
 
-`tart-e2e.sh` clones the image, starts the clone without a window, copies the package and [guest/](guest/) into it over SSH, runs
-`guest/guest.sh` there (with `--hand`, the clone has a window), copies the results back, and deletes the clone. The image itself stays as it is.
+`tart-e2e.sh`
+
+1. clones the image and starts the clone, with a window only for `--hand` and `--window`;
+2. copies the package and [guest/](guest/) into it over SSH, and runs `guest/guest.sh` there;
+3. copies the results back, and deletes the clone.
+
+The image itself stays as it is.

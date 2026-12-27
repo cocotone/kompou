@@ -1607,7 +1607,7 @@ std::vector<DialogPreview> renderDialogPreviews(const std::string& msiPath, cons
     auto bins = readBinaryStreams(msiPath, bitmapNames);
     if (opt.dpi < 72 || opt.dpi > 480)
         throw FatalError("KOMPOU7003", "--dpi " + std::to_string(opt.dpi) + " is out of range",
-                         "Give the DPI of a display scale: 96 (100%), 120 (125%), 144 (150%) or 192 (200%).");
+                         "Give a DPI from 72 to 480, e.g. that of a display scale: 96 (100%), 120 (125%), 144 (150%) or 192 (200%).");
     ScaleFor scale(opt.dpi);
     Renderer r(snap, bins, opt);
 

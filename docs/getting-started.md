@@ -1,9 +1,24 @@
 # Getting started
 
-This guide builds a per-machine package that installs one program and a Start menu shortcut, then
-upgrades it.
+This guide builds a `.msi` that installs one program and a Start menu shortcut, then upgrades it.
+For a macOS package, do steps 1 and 3 and go on with [macos.md](macos.md).
 
-![Your first package, step by step: create, describe, build, check, install, ship](images/getting-started.svg)
+![Your first package, step by step: install Kompou, create, describe, build, install, add dialogs, ship](images/getting-started.svg)
+
+Install Kompou first. Windows (PowerShell):
+
+```powershell
+irm https://raw.githubusercontent.com/cocotone/kompou/main/install.ps1 | iex
+```
+
+macOS and Linux:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/cocotone/kompou/main/install.sh | sh
+```
+
+Open a new terminal, and `kompou --version` prints the version. [install.md](install.md) has the options
+and the other ways to install.
 
 ## 1. Create a project
 
@@ -22,20 +37,17 @@ optional, with Node.js: npm install (pins esbuild in the project, adds npm run t
 > cd my-installer
 ```
 
-Kompou compiles `installer.ts` with esbuild. The release zip has `esbuild.exe` next to `kompou.exe`,
-so you do not need Node.js. `msi.d.ts` declares the `"kompou"` module, so editors such as VS Code
-check your definition without any install.
+`installer.ts` is the definition. `msi.d.ts` declares the `"kompou"` module, so editors such as VS Code
+check it without any install.
 
-The `installer.ts` of init builds as a `.msi` and as a macOS package (`--target pkg`, `--target dmg`);
-`kompou init my-installer --target msi` writes one for Windows alone, as in this guide. On macOS and
-Linux the next step that init prints is another: ICE validation (`--validate`) needs Windows
-([platforms.md](platforms.md)).
-
-Node.js is optional. With it, `npm install` installs the esbuild version that `package.json` pins
-(the version Kompou is tested with) into the project, so every machine and CI compiles
-`installer.ts` with the same esbuild, and `npm run typecheck` runs `tsc`. Kompou finds esbuild in
-`node_modules` (from the folder of `installer.ts` up to the project's folder) before the copy next to `kompou.exe`; see
-[cli.md](cli.md#build) for the full order.
+- **Targets.** This `installer.ts` builds as a `.msi` and as a macOS package (`--target pkg`,
+  `--target dmg`). `kompou init my-installer --target msi` writes one for Windows alone, as in this guide.
+- **The next step it prints** depends on the system: ICE validation (`--validate`) needs Windows, so macOS and
+  Linux get another command ([platforms.md](platforms.md)).
+- **Node.js is optional.** Kompou compiles `installer.ts` with the esbuild next to it. With Node.js,
+  `npm install` puts the esbuild version that `package.json` pins (the one Kompou is tested with) into the
+  project, so every machine and CI compiles with the same one, and `npm run typecheck` runs `tsc`.
+  Kompou uses an esbuild in `node_modules` before its own; [cli.md](cli.md#build) has the full order.
 
 ## 2. Describe the product
 
@@ -83,17 +95,25 @@ How the definition maps to the package:
 
 ```console
 > kompou build --validate --dump-tables
-built installer.msi (2 components, 1 files)
+built C:\work\my-installer\installer.msi (2 components, 1 files)
 ICE validation: 0 error(s), 0 warning(s)
 ```
 
 - `--validate` runs the ICE rules (`darice.cub` from the Windows SDK). Errors fail the build.
+  On macOS and Linux, build without it.
 - `--dump-tables` writes `installer.msi.tables.json`, every table as JSON. Diff it between builds or
   read it to check exactly what was generated.
+
+For macOS, build the project of step 1 as it was, or a definition with macOS folders:
+
+```console
+$ kompou build --target pkg         # installer.pkg and "Uninstall installer.pkg"
+```
 
 ## 4. Install, inspect, uninstall
 
 ```console
+> kompou inspect installer.msi -o report.json      # what it would do to this PC, without installing it
 > msiexec /i installer.msi /l*v install.log
 > msiexec /x installer.msi /l*v uninstall.log
 ```
@@ -124,6 +144,13 @@ ui: { dialogs: "folder", license: "LICENSE.rtf" },
 Change `product.version` (the first three fields matter) and rebuild. Kompou gives every version a
 new ProductCode and keeps component GUIDs stable, so installing 1.1.0 removes 1.0.0 (major
 upgrade). Installing 1.0.0 over 1.1.0 stops with the `majorUpgrade.downgradeErrorMessage`.
+
+Keep the released package, and compare the new one with it: `--baseline` reports changes that would break the
+upgrade.
+
+```console
+> kompou build --baseline releases/installer-1.0.0.msi
+```
 
 A version from CI:
 

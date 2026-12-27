@@ -17,7 +17,7 @@
     <text x="30" y="186">ProgramFiles64Folder</text>
     <text x="30" y="234">HKMU registry</text>
     <text x="30" y="282">UAC prompt</text>
-    <text x="30" y="330">services</text>
+    <text x="30" y="330">services, firewall</text>
     <text x="30" y="378">dialogs</text>
   </g>
   <g stroke="#e3e7eb">
@@ -40,8 +40,8 @@
   <text class="c" x="456" y="138">ALLUSERS=2 MSIINSTALLPERUSER=1</text>
   <text class="v" x="456" y="186">%LOCALAPPDATA%\Programs\</text>
   <text class="v" x="456" y="234">HKCU</text>
-  <text class="v" x="456" y="282">no (Word Count bit 8)</text>
-  <text class="v" x="456" y="330">KOMPOU1111 error</text>
+  <text class="v" x="456" y="282">no (Word Count bit 3)</text>
+  <text class="v" x="456" y="330">errors KOMPOU1111, KOMPOU1604</text>
   <text class="v" x="456" y="378">any set except "scope"</text>
 
   <!-- dual -->
@@ -52,7 +52,8 @@
   <text class="v" x="726" y="186">follows the choice</text>
   <text class="v" x="726" y="234">follows the choice</text>
   <text class="v" x="726" y="282">only for "all users"</text>
-  <text class="v" x="726" y="330">KOMPOU1111 error</text>
+  <text class="v" x="726" y="320">services: error KOMPOU1111</text>
+  <text class="v" x="726" y="336">firewall: only for "all users"</text>
   <text class="v" x="726" y="378">any set; "scope" lets the user pick</text>
 
   <rect x="30" y="400" width="940" height="52" rx="10" fill="#f5f2fb"/>

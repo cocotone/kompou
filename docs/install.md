@@ -1,28 +1,33 @@
 # Installing Kompou
 
-Two scripts install the package of a GitHub release in your user folder and put `kompou` on PATH. They
-need no administrator rights, sudo, or Node.js.
+One line downloads the latest release, unpacks it into your user folder and puts `kompou` on PATH. It needs no
+administrator rights, sudo, or Node.js.
 
-```sh
-# macOS and Linux
-curl -fsSL https://raw.githubusercontent.com/cocotone/kompou/main/install.sh | sh
-```
+Windows (PowerShell):
 
 ```powershell
-# Windows (PowerShell)
 irm https://raw.githubusercontent.com/cocotone/kompou/main/install.ps1 | iex
 ```
 
-To install by hand instead, download the package from the release yourself (see
-[Getting started](../README.md#getting-started)). For `kompou-gui` on Linux, there are packages for apt
-and dnf ([The .deb and .rpm packages](#the-deb-and-rpm-packages)).
+macOS and Linux:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/cocotone/kompou/main/install.sh | sh
+```
+
+Open a new terminal, then make your first package: `kompou init my-installer`
+([getting-started.md](getting-started.md)). To update, run the same line again.
+
+For `kompou-gui` on Linux, use [the .deb and .rpm packages](#the-deb-and-rpm-packages) or a `-gui` package
+([by hand](#installing-by-hand)): the scripts do not install them.
 
 - [What the scripts install](#what-the-scripts-install)
-- [How the scripts work](#how-the-scripts-work)
 - [Options](#options)
 - [In CI](#in-ci)
 - [Updating and uninstalling](#updating-and-uninstalling)
+- [Installing by hand](#installing-by-hand)
 - [The .deb and .rpm packages](#the-deb-and-rpm-packages)
+- [How the scripts work](#how-the-scripts-work)
 - [Trust](#trust)
 
 ## What the scripts install
@@ -31,78 +36,38 @@ and dnf ([The .deb and .rpm packages](#the-deb-and-rpm-packages)).
 
 | System | Package | Folder (default) | On PATH |
 | ------ | ------- | ---------------- | ------- |
-| Windows x64, x86, Arm64 | `kompou-<version>-win-<cpu>.zip`: `kompou.exe`, `kompou-gui.exe`, `esbuild.exe`, docs, examples, extras | `%LOCALAPPDATA%\Programs\Kompou` | the folder |
+| Windows x64, x86, Arm64 | `kompou-<version>-win-<cpu>.zip`: `kompou.exe`, `kompou-gui.exe`, `esbuild.exe` | `%LOCALAPPDATA%\Programs\Kompou` | the folder |
 | macOS 11 or later | `kompou-<version>-macos-universal.dmg`: `bin/kompou`, `bin/esbuild`, `kompou-gui.app` | `~/.kompou` | `~/.kompou/bin` |
 | Linux x64, Arm64 | `kompou-<version>-linux-<cpu>.tar.gz`: the static build, `kompou` and `esbuild` (no `kompou-gui`) | `~/.kompou` | `~/.kompou/bin` |
 
-The package is unpacked whole, as it is in the release: kompou finds esbuild next to itself, and the docs
-and examples come with it. On Windows, `esbuild.exe` sits next to `kompou.exe` and is on PATH with it;
-Kompou uses that copy whatever else is on PATH. On macOS, open `kompou-gui.app` from the folder, or move
-it to `/Applications`. On Linux, `kompou-gui` comes with the `-gui`, `.deb` and `.rpm` packages of
-the release ([platforms.md](platforms.md)), which the scripts do not install.
+The package is unpacked whole, as it is in the release, with the docs, the examples, the practices and
+`msi.d.ts`; on Windows and macOS also with the tools of [extras/](../extras/README.md) that run there.
 
-## How the scripts work
-
-![How install.sh and install.ps1 install Kompou: the steps, and where they stop](images/install-flow.svg)
-
-`install.sh` and `install.ps1` take the same steps. Steps 1 to 7 change nothing in the install folder,
-so a stop there (a red box) leaves an earlier installation as it was.
-
-- **The package for the system (2).** `install.sh` reads `uname`: macOS 11 or later gets the universal
-  disk image (`.dmg`; the zip for releases that have no disk image, 0.18.0 and earlier), Linux on x86_64 or aarch64 the static tar.gz of that CPU. `install.ps1` reads the CPU of Windows
-  from the registry (`PROCESSOR_ARCHITECTURE` of the system), not of the PowerShell that runs it, so a
-  32-bit PowerShell, or an x64 one emulated on Windows on Arm, still gets the native zip.
-- **The folder (3).** The scripts replace only what they made: a folder that holds `.kompou-install`,
-  or one that is empty or does not exist. Any other folder stops the script before the download, so
-  `--dir` pointed at the wrong place cannot remove anything.
-- **The version (4).** Without a version, the scripts ask GitHub where `releases/latest` leads (one
-  `HEAD` request, no API call and so no API rate limit) and read the version from the tag in the
-  redirect.
-- **Download and check (5, 6).** The package and the checksum file of the same release go to a
-  temporary folder. A package missing from the release stops the script with "is there a … package
-  in release v<version>?" ([releasing.md](releasing.md#making-a-release) says when each package
-  appears). The SHA-256 must match the package's line in the checksum file: `SHA256SUMS-windows.txt`,
-  `SHA256SUMS-macos.txt` or `SHA256SUMS-linux.txt` (install.ps1 reads `SHA256SUMS.txt` for releases
-  1.3.0 and earlier, which have that name).
-- **Unpack and swap (7, 8).** The package is unpacked into a staging folder next to the install
-  folder, on the same disk (on macOS the disk image is mounted read-only without a Finder window, its
-  folder is copied out with `ditto`, and it is unmounted: nothing to do by hand), so that moving it into place is a rename. The old folder moves into the
-  staging folder, then the new one takes its place; if that fails, the old one is moved back. On
-  Windows a running `kompou-gui.exe` keeps its folder in use: close it and run the script again.
-- **Run it (9).** `kompou --version` must run from the new folder.
-- **PATH (10).** The first case that applies: in GitHub Actions, the folder goes into
-  `$GITHUB_PATH` for the next steps of the job (the startup files and the registry are left alone);
-  `install.sh` does nothing when the folder is already on PATH; `--no-modify-path` only prints it;
-  otherwise `install.sh` adds one line to the startup file of your shell (`~/.zshrc`, `~/.bashrc`, on
-  macOS `~/.bash_profile`, `~/.config/fish/conf.d/kompou.fish`, or `~/.profile`), and `install.ps1`
-  adds the folder to the user `Path` in `HKCU\Environment`. It keeps the value's type
-  (`REG_EXPAND_SZ`) and the other entries as they are, tells Windows the environment changed, and
-  updates the PowerShell that ran it.
-
-The temporary and staging folders are removed in every case, also after a stop. The scripts write
-nothing outside the install folder except that PATH entry.
-
-The files come from the GitHub release that the release workflows make
-([releasing.md](releasing.md)); the scripts read them as they are named there.
+- **esbuild** compiles the `.ts` definitions. Kompou uses the copy next to itself, whatever else is on PATH, unless the
+  project has its own ([cli.md](cli.md#build)). On Windows that copy is on PATH too, because it is in the same folder as
+  `kompou.exe`.
+- **kompou-gui** on macOS: open `kompou-gui.app` from the folder, or move it to `/Applications`.
 
 ## Options
 
-| `install.sh` (after `sh -s --` when piped) | `install.ps1` (as a file) | Environment variable | |
+| `install.ps1` (as a file) | `install.sh` (after `sh -s --` when piped) | Environment variable | |
 | --- | --- | --- | --- |
-| `--version 0.14.0` | `-Version 0.14.0` | `KOMPOU_VERSION` | the release to install (default: the latest) |
-| `--dir <folder>` | `-Dir <folder>` | `KOMPOU_INSTALL` | where to install |
-| | `-Arch x64` | `KOMPOU_ARCH` | the Windows zip: `x64`, `x86` or `arm64` |
-| `--no-modify-path` | `-NoModifyPath` | `KOMPOU_NO_MODIFY_PATH=1` | do not change PATH (GitHub Actions still gets `$GITHUB_PATH`) |
+| `-Version 1.4.0` | `--version 1.4.0` | `KOMPOU_VERSION` | the release to install (default: the latest) |
+| `-Dir <folder>` | `--dir <folder>` | `KOMPOU_INSTALL` | where to install |
+| `-Arch x64` | | `KOMPOU_ARCH` | the Windows zip: `x64`, `x86` or `arm64` |
+| `-NoModifyPath` | `--no-modify-path` | `KOMPOU_NO_MODIFY_PATH=1` | do not change PATH (GitHub Actions still gets `$GITHUB_PATH`) |
 | | | `KOMPOU_RELEASES_URL` | a mirror of `https://github.com/cocotone/kompou/releases` with the same layout |
 
-`irm | iex` takes no arguments, so set environment variables first:
-
-```sh
-curl -fsSL https://raw.githubusercontent.com/cocotone/kompou/main/install.sh | sh -s -- --version 0.14.0
-```
+`irm | iex` takes no arguments. Set environment variables first:
 
 ```powershell
-$env:KOMPOU_VERSION = "0.14.0"; irm https://raw.githubusercontent.com/cocotone/kompou/main/install.ps1 | iex
+$env:KOMPOU_VERSION = "1.4.0"; irm https://raw.githubusercontent.com/cocotone/kompou/main/install.ps1 | iex
+```
+
+Piped, `install.sh` takes its options after `sh -s --`:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/cocotone/kompou/main/install.sh | sh -s -- --version 1.4.0
 ```
 
 ## In CI
@@ -111,14 +76,14 @@ Pin the version, so that a build does not change when a release is published:
 
 ```yaml
 - name: Install Kompou
-  if: runner.os != 'Windows'
-  run: curl -fsSL https://raw.githubusercontent.com/cocotone/kompou/main/install.sh | sh -s -- --version 0.14.0
-- name: Install Kompou
   if: runner.os == 'Windows'
   shell: pwsh
   run: |
-    $env:KOMPOU_VERSION = "0.14.0"
+    $env:KOMPOU_VERSION = "1.4.0"
     irm https://raw.githubusercontent.com/cocotone/kompou/main/install.ps1 | iex
+- name: Install Kompou
+  if: runner.os != 'Windows'
+  run: curl -fsSL https://raw.githubusercontent.com/cocotone/kompou/main/install.sh | sh -s -- --version 1.4.0
 - run: kompou build installer.ts
 ```
 
@@ -127,9 +92,31 @@ Pin the version, so that a build does not change when a release is published:
 Run the script again to update: it replaces the folder with the release it installs. **Check for updates…** in the
 Help menu of kompou-gui says whether there is a newer release ([gui.md](gui.md)).
 
-To uninstall, remove the folder. Then remove the PATH entry the script added: on macOS and Linux, the line under
-`# Kompou (install.sh)` in the startup file. On Windows, remove the folder from the user `Path` under
-Settings > System > About > Advanced system settings > Environment Variables.
+To uninstall, remove the folder. Then remove the PATH entry the script added:
+
+- Windows: remove the folder from the user `Path` under Settings > System > About > Advanced system settings >
+  Environment Variables.
+- macOS and Linux: remove the line under `# Kompou (install.sh)` in the startup file.
+
+## Installing by hand
+
+Download the package of your system from the [releases](https://github.com/cocotone/kompou/releases), unpack it where you
+like, and put the folder in the last column on PATH.
+
+| System | File | On PATH |
+| ------ | ---- | ------- |
+| Windows on x64 | `kompou-<version>-win-x64.zip` | the folder itself |
+| Windows on Arm64 | `kompou-<version>-win-arm64.zip` | the folder itself |
+| 32-bit Windows 10 | `kompou-<version>-win-x86.zip` | the folder itself |
+| macOS 11 or later, Apple silicon and Intel | `kompou-<version>-macos-universal.dmg`: open it and copy its folder out | `bin` |
+| Linux on x64, Arm64 | `kompou-<version>-linux-x64.tar.gz`, `-linux-arm64.tar.gz` | `bin` |
+| Linux on x64, Arm64, with `kompou-gui` | `kompou-<version>-linux-x64-gui.tar.gz`, `-linux-arm64-gui.tar.gz` | `bin` |
+
+Every one of them builds packages for x64, x86 and ARM64 Windows, and for macOS. Keep the files of a package together:
+Kompou compiles `.ts` definitions with the `esbuild` next to it. [build.md](build.md#user-environments) has the Windows
+versions each zip runs on, and [platforms.md](platforms.md#requirements-and-packages) the Linux distributions.
+
+The `examples` folder of the package is ready to build: `kompou build examples/hello/installer.ts`.
 
 ## The .deb and .rpm packages
 
@@ -182,6 +169,53 @@ $ rpm --checksig kompou-<version>-1.x86_64.rpm
 The answer must be `digests signatures OK`. For a package without a signature it is `digests OK` alone on Fedora 44, and
 `digests SIGNATURES NOT OK` on Fedora 45, as for a package whose key was not imported. `rpm -i` and `rpm -U` of Fedora 45
 and later refuse both.
+
+## How the scripts work
+
+![How install.ps1 and install.sh install Kompou: the steps, and where they stop](images/install-flow.svg)
+
+`install.ps1` and `install.sh` take the same steps. Steps 1 to 7 change nothing in the install folder,
+so a stop there (a red box) leaves an earlier installation as it was.
+
+- **The package for the system (2).**
+  - `install.ps1` reads the CPU of Windows from the registry (`PROCESSOR_ARCHITECTURE` of the system), not of the
+    PowerShell that runs it. So a 32-bit PowerShell, or an x64 one emulated on Windows on Arm, still gets the native zip.
+  - `install.sh` reads `uname`. macOS 11 or later gets the universal disk image (`.dmg`; the zip for releases that have
+    no disk image, 0.18.0 and earlier). Linux on x86_64 or aarch64 gets the static tar.gz of that CPU.
+- **The folder (3).** The scripts replace only what they made: a folder that holds `.kompou-install`,
+  or one that is empty or does not exist. Any other folder stops the script before the download, so
+  `--dir` pointed at the wrong place cannot remove anything.
+- **The version (4).** Without a version, the scripts ask GitHub where `releases/latest` leads (one
+  `HEAD` request, no API call and so no API rate limit) and read the version from the tag in the
+  redirect.
+- **Download and check (5, 6).** The package and the checksum file of the same release go to a
+  temporary folder. A package missing from the release stops the script with "is there a … package
+  in release v<version>?" ([releasing.md](releasing.md#making-a-release) says when each package
+  appears). The SHA-256 must match the package's line in the checksum file: `SHA256SUMS-windows.txt`,
+  `SHA256SUMS-macos.txt` or `SHA256SUMS-linux.txt` (install.ps1 reads `SHA256SUMS.txt` for releases
+  1.3.0 and earlier, which have that name).
+- **Unpack and swap (7, 8).** The package is unpacked into a staging folder next to the install
+  folder, on the same disk (on macOS the disk image is mounted read-only without a Finder window, its
+  folder is copied out with `ditto`, and it is unmounted: nothing to do by hand), so that moving it into place is a rename. The old folder moves into the
+  staging folder, then the new one takes its place; if that fails, the old one is moved back. On
+  Windows a running `kompou-gui.exe` keeps its folder in use: close it and run the script again.
+- **Run it (9).** `kompou --version` must run from the new folder.
+- **PATH (10).** The first case that applies:
+  1. In GitHub Actions, the folder goes into `$GITHUB_PATH` for the next steps of the job. The registry and the startup
+     files are left alone.
+  2. `install.sh` changes nothing when the folder is already on PATH.
+  3. `-NoModifyPath` or `--no-modify-path` only prints the folder.
+  4. `install.ps1` adds the folder to the user `Path` in `HKCU\Environment`, unless it is there. It writes the
+     value as `REG_EXPAND_SZ` with the other entries as they are, tells Windows the environment changed, and updates
+     the PowerShell that ran it.
+  5. `install.sh` adds one line to the startup file of your shell: `~/.zshrc`, `~/.bashrc` (on macOS
+     `~/.bash_profile`), `~/.config/fish/conf.d/kompou.fish`, or `~/.profile`.
+
+The temporary and staging folders are removed in every case, also after a stop. The scripts write
+nothing outside the install folder except that PATH entry.
+
+The files come from the GitHub release that the release workflows make
+([releasing.md](releasing.md)); the scripts read them as they are named there.
 
 ## Trust
 

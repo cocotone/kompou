@@ -76,9 +76,10 @@ signing plan for My App 1.2.0:
   then: the package C:\work\out\installer.msi (msi)
 ```
 
-`"$schema"` points at `signing.schema.json` (next to `kompou.exe` in the release zip,
-`types/signing.schema.json` in the repository), which gives editors completion and checks for
-signing.json. JSON has no comments: write them as `"$comment"` keys.
+`"$schema"` points at `signing.schema.json`, which gives editors completion and checks for
+signing.json. It is next to `kompou.exe` in the Windows zips, in the folder above `bin/` in the macOS and
+Linux packages (from 1.4.2), in `/usr/share/kompou/` with the `.deb` and `.rpm`, and `types/signing.schema.json`
+in the repository. JSON has no comments: write them as `"$comment"` keys.
 
 ## What is signed: the definition's `signing`
 
@@ -143,7 +144,7 @@ given to `--signing`. Relative paths in it are relative to signing.json.
 
 | Key | Meaning |
 | --- | ------- |
-| `signer` | `"jsign"` (default), `"signtool"` or `"command"`; for macOS packages `"rcodesign"`, `"apple"` or `"quill"` ([macOS packages](#macos-packages)) |
+| `signer` | **required.** `"jsign"`, `"signtool"` or `"command"`; for macOS packages `"rcodesign"`, `"apple"` or `"quill"` ([macOS packages](#macos-packages)) |
 | `jsign` | `jar` (or the `KOMPOU_JSIGN_JAR` environment variable), `java` (default: `JAVA_HOME`, then `PATH`), or `executable` for a jsign launcher |
 | `signtool` | `path` of signtool.exe (default: `PATH`, then the newest Windows SDK) |
 | `command` | `sign` and optionally `timestamp`: argument templates (see [Any signing command](#any-signing-command)) |
@@ -161,8 +162,9 @@ Which keystore each signer takes:
 | `artifactSigning` | yes | yes, with `dlib` | `endpoint`, `account`, `profile`; jsign: `accessTokenEnv`; signtool: `dlib` |
 | `esigner` | yes | no | `credentialId`, `usernameEnv`, `passwordEnv`, `totpSecretEnv`, `endpoint` |
 
-jsign is the default because it runs everywhere Java runs (Windows, macOS, Linux, any CI image), reads
-passwords from the environment, and covers PE files, scripts, cabinets and packages with one tool.
+jsign is the recommended signer for Windows files: it runs everywhere Java runs (Windows, macOS,
+Linux, any CI image), reads passwords from the environment, and covers PE files, scripts, cabinets and
+packages with one tool.
 
 Signatures use SHA-256 (jsign `--alg SHA-256`, signtool `/fd SHA256`), and timestamps RFC 3161 with
 SHA-256.

@@ -33,7 +33,7 @@
   <text class="n" x="442" y="94">installer.ts</text>
   <text class="s" x="442" y="113">declarations for what</text>
   <text class="s" x="442" y="128">Kompou knows; the other</text>
-  <text class="s" x="442" y="143">rows as tables[…]</text>
+  <text class="s" x="442" y="143">rows in `tables`</text>
   <text class="s" x="442" y="158">+ files/ binary/ icons/</text>
   <text class="s" x="442" y="173">  streams/</text>
   <rect x="650" y="90" width="130" height="86" rx="10" fill="#e3f4ee" stroke="#2e8b6e" stroke-width="1.4"/>
