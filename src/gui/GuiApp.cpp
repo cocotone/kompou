@@ -13,6 +13,7 @@
 #include "pipeline/BuildPipeline.h"
 #include "practice/Generate.h"
 #include "practice/Practices.h"
+#include "project/NewProject.h"
 
 #include <choc/gui/choc_DesktopWindow.h>
 #include <choc/gui/choc_MessageLoop.h>
@@ -340,6 +341,23 @@ void copyExampleTree(const fs::path& from, const fs::path& to) {
         fs::copy_file(it->path(), target, fs::copy_options::overwrite_existing);
         fs::permissions(target, fs::perms::owner_read | fs::perms::owner_write, fs::perm_options::add);
     }
+}
+
+/// { errors: [...] }: why a new project was not made.
+Value projectErrors(const std::vector<std::string>& messages) {
+    auto o = choc::value::createObject("Failed");
+    auto list = choc::value::createEmptyArray();
+    for (const auto& m : messages) list.addArrayElement(choc::value::createString(m));
+    o.addMember("errors", list);
+    return o;
+}
+
+/// What the page gets for a new project: { path } of its installer.ts, or { errors }.
+Value projectAnswer(const project::Created& created) {
+    if (!created.errors.empty()) return projectErrors(created.errors);
+    auto o = choc::value::createObject("Created");
+    o.addMember("path", choc::value::createString(created.installer));
+    return o;
 }
 
 /// The copy's tsconfig.json refers to the msi.d.ts of the workspace (one folder up) instead of the release's.
@@ -714,11 +732,11 @@ struct App::Impl {
             return choc::json::parse(practice::toJson(practice::readForm(argString(args, 0))));
         });
 
-        // A new project from a practice: (practice file, { parameter: value }, folder, "en" | "ja"). Writes installer.ts
-        // (not over one that is there), the msi.d.ts of this version and a tsconfig.json, as `kompou init --practice`
-        // does, and answers { path } of the installer.ts, or { errors: [...] } for what the answers lack.
+        // A new project from a practice: (practice file, { parameter: value }, location, "en" | "ja", project name). Makes the
+        // project's folder in the location with installer.ts, the msi.d.ts of this version and a tsconfig.json, as
+        // `kompou init --practice` does, and answers { path } of the installer.ts, or { errors: [...] } for what the answers lack.
         wv.bind("kompou_createFromPractice", [](const ValueView& args) -> Value {
-            std::string file = argString(args, 0), folder = argString(args, 2), lang = argString(args, 3);
+            std::string file = argString(args, 0), location = argString(args, 2), lang = argString(args, 3);
             std::map<std::string, std::string> answers;
             if (args.isArray() && args.size() > 1 && args[1].isObject()) {
                 // Held in a local: a member's name points into its view's own copy of the type, which a temporary
@@ -729,32 +747,20 @@ struct App::Impl {
                     if (m.value.isString()) answers[m.name] = std::string(m.value.getString());
                 }
             }
-            auto fail = [](const std::vector<std::string>& messages) {
-                auto o = choc::value::createObject("Failed");
-                auto list = choc::value::createEmptyArray();
-                for (const auto& m : messages) list.addArrayElement(choc::value::createString(m));
-                o.addMember("errors", list);
-                return o;
-            };
             auto g = practice::generate(file, answers, lang);
-            if (!g.errors.empty()) return fail(g.errors);
-            if (folder.empty()) return fail({"choose the folder for the new project"});
-            fs::path dir = fs::u8path(folder), installer = dir / "installer.ts";
-            std::error_code ec;
-            if (fs::exists(installer, ec))
-                return fail({installer.u8string() + " is there already: choose an empty folder, or a new one"});
-            try {
-                fs::create_directories(dir);
-                std::ofstream(installer, std::ios::binary) << g.installerTs;
-                std::string dts(reinterpret_cast<const char*>(kompou_types_dts), size_t(kompou_types_dts_size));
-                std::ofstream(dir / "msi.d.ts", std::ios::binary | std::ios::trunc) << dts;
-                if (!fs::exists(dir / "tsconfig.json", ec)) std::ofstream(dir / "tsconfig.json", std::ios::binary) << practice::kProjectTsconfig;
-                if (!fs::is_regular_file(installer, ec)) return fail({"cannot write " + installer.u8string()});
-            } catch (const std::exception& e) {
-                return fail({std::string("cannot write the project in ") + folder + ": " + e.what()});
-            }
-            auto o = choc::value::createObject("Created");
-            o.addMember("path", choc::value::createString(installer.u8string()));
+            if (!g.errors.empty()) return projectErrors(g.errors);
+            return projectAnswer(project::createProject(location, argString(args, 4), g.installerTs));
+        });
+
+        // A new project with the example definition of `kompou init`: (target, or "" for all of them, location, project name). Answers as
+        // kompou_createFromPractice, with the target to build first.
+        wv.bind("kompou_createProject", [](const ValueView& args) -> Value {
+            std::string name = argString(args, 0);
+            auto target = pipeline::parseTarget(name);
+            if (!name.empty() && !target) return projectErrors({"unknown package '" + name + "'"});
+            auto o = projectAnswer(project::createProject(argString(args, 1), argString(args, 2), project::exampleInstaller(target), project::kExampleReadme));
+            if (o.hasObjectMember("path"))
+                o.addMember("target", choc::value::createString(pipeline::targetName(target ? *target : project::hostTarget())));
             return o;
         });
 

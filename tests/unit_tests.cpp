@@ -24,6 +24,7 @@
 #include "pkg/Folders.h"
 #include "practice/Generate.h"
 #include "practice/Practices.h"
+#include "project/NewProject.h"
 #if KOMPOU_MACOS_TARGETS
 #include "core/Compress.h"
 #include "core/Sha1.h"
@@ -342,6 +343,47 @@ TEST(zlib_and_gzip_round_trip) {
     CHECK(!zlibDecompress(zlibCompress(text).substr(0, 20)));
 }
 #endif
+
+TEST(new_project_has_a_folder_of_its_own) {
+    namespace fs = std::filesystem;
+    auto work = fs::temp_directory_path() / ("kompou-unit-" + formatGuid(uuidV4()));
+    fs::create_directories(work / "empty");
+    fs::create_directories(work / "used");
+    std::ofstream(work / "used" / "mine.txt") << "mine";
+    std::ofstream(work / "file") << "mine";
+    auto names = [](const fs::path& dir) {
+        std::set<std::string> out;
+        for (const auto& e : fs::directory_iterator(dir)) out.insert(e.path().filename().u8string());
+        return out;
+    };
+    const auto before = names(work);
+    const std::string location = work.u8string();
+
+    // Refused, and nothing written.
+    for (const char* name : {"", ".", "..", "a/b", "a\\b", "../up", "C:", "a?", "a\tb", "end.", "end ", "con", "NUL.txt", "used", "file"}) {
+        auto r = project::createProject(location, name, "x");
+        CHECK(r.installer.empty());
+        CHECK_EQ(r.errors.size(), size_t(1));
+    }
+    CHECK_EQ(project::createProject("", "", "x").errors.size(), size_t(2));
+    CHECK_EQ(project::createProject("relative", "app", "x").errors.size(), size_t(1));
+    CHECK(names(work) == before);
+    CHECK(names(work / "used") == std::set<std::string>{"mine.txt"});
+
+    // Made in its own folder, also in a location that is not there yet and in a folder that is empty.
+    const std::set<std::string> files = {"installer.ts", "msi.d.ts", "tsconfig.json"};
+    auto r = project::createProject((work / "new").u8string(), "\xE8\xA3\xBD\xE5\x93\x81 1.0", "x");  // 製品 1.0
+    CHECK(r.errors.empty());
+    CHECK(names(work / "new").size() == 1);
+    CHECK(fs::is_regular_file(fs::u8path(r.installer)));
+    CHECK(names(fs::u8path(r.installer).parent_path()) == files);
+    r = project::createProject(location, "empty", "x", project::kExampleReadme);
+    CHECK_EQ(r.installer, (work / "empty" / "installer.ts").u8string());
+    CHECK_EQ(names(work / "empty").size(), files.size() + 1);
+    CHECK_EQ(project::createProject(location, "empty", "x").errors.size(), size_t(1));
+    std::error_code ec;
+    fs::remove_all(work, ec);
+}
 
 TEST(uuid_v4_is_random_and_versioned) {
     auto a = uuidV4(), b = uuidV4();

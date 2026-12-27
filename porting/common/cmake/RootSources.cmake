@@ -92,6 +92,7 @@ kompou_root_source(dmg/Udif.cpp                 LIB MACOS)
 # before the package is written, and works).
 kompou_root_source(practice/Generate.cpp        LIB AS_IS)
 kompou_root_source(practice/Practices.cpp       LIB AS_IS)
+kompou_root_source(project/NewProject.cpp       LIB AS_IS)
 kompou_root_source(sign/Config.cpp              LIB AS_IS)
 kompou_root_source(sign/Detect.cpp              LIB AS_IS)
 kompou_root_source(sign/DetectApple.cpp         LIB AS_IS)
