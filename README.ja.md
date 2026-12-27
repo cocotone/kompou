@@ -82,7 +82,7 @@ export default defineProduct({
 
 - **キーは Windows Installer のテーブルに対応します。** `directories` は Directory、`components` は Component、`registry` は Registry に入ります。Windows Installer のリファレンスの知識がそのまま使え、専用のキーがないテーブルにも `product.table("AnyTable")` で書き込めます。
 - **アップグレードに特別な設定は要りません。** コンポーネントの GUID はバージョンが変わっても同じで、新しいバージョンは古いバージョンを置き換えます。
-- **1 つの定義ですべての OS に対応できます。** どのパッケージをビルドしているかは `target()` でわかるので、フォルダーやファイルを OS ごとに変えられます。[examples/desktop-app](examples/desktop-app/installer.ts) は、Windows にはプログラムとスタートメニューのショートカットを、macOS には `.app` をインストールします。
+- **1 つの定義ですべての OS に対応できます。** どのパッケージをビルドしているかは `target()` でわかるので、フォルダーやファイルを OS ごとに変えられます。[examples/desktop-app](examples/desktop-app/installer.ts) は、Windows にはプログラムとスタートメニューのショートカットを、macOS には `.app` を、Linux にはプログラムとメニューの項目をインストールします。
 
 ## やりたいことから探す
 

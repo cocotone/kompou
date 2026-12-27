@@ -99,8 +99,8 @@ When the platforms have different folders or features, not only different values
 `{ [id: string]: FeatureSpec<string, string> }`: an object literal must have the same keys on both
 sides of a `?:`. [examples/audio-plugin](../examples/audio-plugin/installer.ts) does so for an audio
 plug-in (VST3 and CLAP on Windows; VST3, Audio Unit and CLAP on macOS).
-[examples/desktop-app](../examples/desktop-app/installer.ts) is a simpler one: an `.app`, or a Windows program with a
-Start menu shortcut. For a new audio plug-in,
+[examples/desktop-app](../examples/desktop-app/installer.ts) is a simpler one: a Windows program with a
+Start menu shortcut, an `.app`, or a Linux program with a menu entry. For a new audio plug-in,
 `kompou init --practice audio-plugin-macos` writes a definition for macOS from the folders that the
 formats document ([practices.md](practices.md#audio-plug-ins-for-macos)).
 

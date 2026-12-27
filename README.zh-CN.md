@@ -82,7 +82,7 @@ export default defineProduct({
 
 - **键对应 Windows Installer 的表。** `directories` 写入 Directory，`components` 写入 Component，`registry` 写入 Registry。你对 Windows Installer 参考文档的了解可以直接使用；没有专用键的表，可以用 `product.table("AnyTable")` 写入。
 - **升级不需要额外设置。** 组件 GUID 在各版本之间保持不变，新版本会替换旧版本。
-- **一个定义可以用于所有系统。** `target()` 返回正在构建哪种安装包，因此文件夹和文件可以按系统区分：[examples/desktop-app](examples/desktop-app/installer.ts) 在 Windows 上安装程序及其开始菜单快捷方式，在 macOS 上安装 `.app`。
+- **一个定义可以用于所有系统。** `target()` 返回正在构建哪种安装包，因此文件夹和文件可以按系统区分：[examples/desktop-app](examples/desktop-app/installer.ts) 在 Windows 上安装程序及其开始菜单快捷方式，在 macOS 上安装 `.app`，在 Linux 上安装程序及其菜单项。
 
 ## 按目的查找
 

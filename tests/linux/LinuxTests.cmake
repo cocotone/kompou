@@ -17,6 +17,19 @@ foreach(_name Deb Rpm)
                    "-DBSDTAR=${KOMPOU_BSDTAR}" -P "${CMAKE_CURRENT_LIST_DIR}/${_name}Archive.cmake")
   list(APPEND _linux_tests linux.keys-${_format})
 endforeach()
+# examples/hello and examples/desktop-app for Linux (build.hello and build.desktop-app-example are the .msi).
+foreach(_format deb rpm)
+  add_test(NAME linux.example-hello-${_format}
+           COMMAND kompou build "${_linux_root}/examples/hello/installer.ts" --target ${_format} -o "${_linux_out}/example-hello.${_format}")
+  set_tests_properties(linux.example-hello-${_format} PROPERTIES
+                       PASS_REGULAR_EXPRESSION "built [^\n]*example-hello\\.${_format} \\(kompou-hello 1\\.0\\.0 for [a-z0-9_]+, 1 files\\)")
+  add_test(NAME linux.example-desktop-${_format}
+           COMMAND kompou build "${_linux_root}/examples/desktop-app/installer.ts" --target ${_format} -o "${_linux_out}/example-desktop.${_format}")
+  set_tests_properties(linux.example-desktop-${_format} PROPERTIES
+                       PASS_REGULAR_EXPRESSION "built [^\n]*example-desktop\\.${_format} \\(kompou-desktop-example 1\\.0\\.0 for [a-z0-9_]+, 3 files\\)"
+                       FAIL_REGULAR_EXPRESSION "warning KOMPOU")
+  list(APPEND _linux_tests linux.example-hello-${_format} linux.example-desktop-${_format})
+endforeach()
 add_test(NAME linux.source-date-epoch
          COMMAND ${CMAKE_COMMAND} -E env SOURCE_DATE_EPOCH=yesterday
                  $<TARGET_FILE:kompou> build "${_linux_keys}" --target deb -o "${_linux_out}/sde.deb")

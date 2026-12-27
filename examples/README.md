@@ -8,11 +8,11 @@ shows and how to build it.
 
 | Example | What it shows | Scope | Targets |
 | ------- | ------------- | ----- | ------- |
-| [hello](hello/installer.ts) | the smallest useful package: one file into Program Files, or into `/Library/Application Support` on macOS | per machine | `msi`, `pkg`, `dmg` |
+| [hello](hello/installer.ts) | the smallest useful package: one file into Program Files, into `/Library/Application Support` on macOS, or into `/opt` on Linux | per machine | `msi`, `pkg`, `dmg`, `deb`, `rpm` |
 | [full](full/installer.ts) | most features: nested folders, multi-file components, registry, environment variables, a Start menu shortcut, major upgrades, raw table rows, JavaScript custom actions | per user | `msi` |
 | [start-menu](start-menu/installer.ts) | a Start menu folder with two shortcuts, to the program and to its README | per machine | `msi` |
 | [multi-folder](multi-folder/installer.ts) | one package, three folders (Program Files, Common Files, ProgramData) recorded in HKLM | per machine | `msi` |
-| [desktop-app](desktop-app/installer.ts) | one definition for Windows and macOS: a program in Program Files with a Start menu shortcut, or an `.app` in `/Applications`; major upgrades | per machine | `msi`, `pkg`, `dmg` |
+| [desktop-app](desktop-app/installer.ts) | one definition for Windows, macOS and Linux: a program in Program Files with a Start menu shortcut, an `.app` in `/Applications`, or a program in `/opt` with an entry in the menu and a command; major upgrades | per machine | `msi`, `pkg`, `dmg`, `deb`, `rpm` |
 | [localized-msi](localized-msi/installer.ts) | one `.msi` per language from `strings/<culture>.json` and `loc()`: en-US, ja-JP, de-DE | per machine | `msi` |
 | [localized-pkg](localized-pkg/installer.ts) | one `.pkg` in three languages: the installer follows the language of the Mac, with a picture in a page (`.rtfd`) and a background for the light and the dark appearance | per machine | `pkg`, `dmg` |
 | [ui-showcase](ui-showcase/README.md) | eight packages, one per dialog set and three customisations, to compare the installer dialogs | various | `msi` |
@@ -21,7 +21,7 @@ shows and how to build it.
 **Targets** are the values of `--target` that the example builds with:
 
 - The ones with `msi` alone install into Windows folders, and most show features that only Windows Installer has. With
-  `--target pkg` or `dmg` they stop with an error.
+  another `--target` they stop with an error.
 - `localized-pkg` is for macOS alone. It stops without `--target pkg` or `dmg` (in kompou-gui, choose `.pkg` or `.dmg`
   next to **Build**).
 
@@ -39,12 +39,15 @@ From the repository (after `npm ci` at its root, for esbuild) or from the releas
 > kompou preview out/setup-type.msi -o out/setup-type-preview
 > kompou build examples/hello/installer.ts --target pkg
 > kompou build examples/desktop-app/installer.ts --target dmg
+> kompou build examples/desktop-app/installer.ts --target deb
+> kompou build examples/desktop-app/installer.ts --target rpm
 > kompou build examples/localized-pkg/installer.ts --target pkg
 ```
 
 `--target pkg` and `--target dmg` build the macOS installer package and disk image of a definition written for
-macOS too ([macos.md](../docs/macos.md)), here `hello`, `desktop-app`, `audio-plugin` and `localized-pkg`. They work on
-Windows, macOS and Linux, from v1.3.0.
+macOS too ([macos.md](../docs/macos.md)), here `hello`, `desktop-app`, `audio-plugin` and `localized-pkg`. `--target deb` and
+`--target rpm` build the packages for Linux ([linux.md](../docs/linux.md)), here those of `hello` and `desktop-app`. All of them
+work on Windows, macOS and Linux.
 
 All at once:
 
@@ -52,7 +55,7 @@ All at once:
 | ----- | ------- | -------------- |
 | the release zip | `examples\build-all.bat [--validate]` | `examples\out\` |
 | the macOS and Linux packages | `examples/build-all.sh` | `examples/out/`, or the folder in `OUT` |
-| the repository, on Windows | `scripts\build-examples.bat` (always with `--validate`) | `.out\examples\<platform>\`, the macOS ones in `.out\examples\macos\` |
+| the repository, on Windows | `scripts\build-examples.bat` (always with `--validate`) | `.out\examples\<platform>\`, those for macOS and Linux in `.out\examples\macos\` and `.out\examples\linux\` |
 
 The examples are read-only in the macOS disk image and in the `.deb` and `.rpm`: give another folder, as in
 `OUT=~/kompou-examples examples/build-all.sh`. In the repository on macOS and Linux, `KOMPOU` says which `kompou` to
@@ -73,7 +76,7 @@ copy or to make a new one (`hello 2`, …).
 
 ## Start your own
 
-- `kompou init my-installer` writes a project like `hello`, for Windows and macOS
+- `kompou init my-installer` writes a project like `hello`, for Windows, macOS and Linux
   ([getting-started.md](../docs/getting-started.md)).
 - `kompou init my-plugin --practice audio-plugin --set …` writes one for a kind of product, from a
   practice ([practices.md](../docs/practices.md)); `--practice audio-plugin-macos` one for macOS.

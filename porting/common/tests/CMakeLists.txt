@@ -160,7 +160,7 @@ if(_esbuild)
     set_tests_properties(cli.init-targets PROPERTIES ENVIRONMENT "KOMPOU_ESBUILD=${_esbuild}")
     # Every example with the script of the macOS and Linux packages. examples/full has a script custom action, which needs
     # the x64 CA host (KOMPOU1300 without it).
-    if(KOMPOU_MACOS_TARGETS AND KOMPOU_CAHOST_X64)
+    if(KOMPOU_MACOS_TARGETS AND KOMPOU_LINUX_TARGETS AND KOMPOU_CAHOST_X64)
         add_test(NAME porting.examples-build-all COMMAND sh "${KOMPOU_ROOT}/examples/build-all.sh")
         set_tests_properties(porting.examples-build-all PROPERTIES
             ENVIRONMENT "KOMPOU=$<TARGET_FILE:kompou>;OUT=${CMAKE_CURRENT_BINARY_DIR}/examples;KOMPOU_ESBUILD=${_esbuild}")

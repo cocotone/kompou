@@ -98,7 +98,7 @@ export default defineProduct({
   replaces the old one.
 - **One definition can serve every system.** `target()` tells which package is being built, so that folders and files
   can differ: [examples/desktop-app](examples/desktop-app/installer.ts) installs a program with a Start menu
-  shortcut on Windows and an `.app` on macOS.
+  shortcut on Windows, an `.app` on macOS, and a program with an entry in the menu on Linux.
 
 ## What do you want to do?
 

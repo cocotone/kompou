@@ -285,7 +285,9 @@ components: {
 }
 ```
 
-Icons go below `LinuxIconsFolder`, e.g. into `256x256/apps`. The package needs no script for any of this: the systems
+Icons go below `LinuxIconsFolder`, e.g. into `256x256/apps`, or an `.svg` into `scalable/apps`;
+[examples/desktop-app](../examples/desktop-app/installer.ts) has a menu entry with one. The package needs no script for any of this:
+the systems
 update their databases themselves when a package changes these folders.
 
 ## Configuration files
