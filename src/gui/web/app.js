@@ -301,6 +301,18 @@ const targets = {
   },
 };
 
+// What the Editor does for a definition: ICE validation, and a build after every save. A definition without a choice of its own
+// has the one that was for every definition up to v1.4.0, if there is one.
+const buildOption = (name, first) => {
+  const chosen = perDefinition(name + "ByDefinition", "on");
+  const common = () => settings.get(name, first);
+  return {
+    get: path => chosen.get(path) ?? common(),
+    set: (path, on) => chosen.set(path, on === common() ? null : on),
+  };
+};
+const buildOptions = { validate: buildOption("validate", false), autobuild: buildOption("autobuild", true) };
+
 // The folder a package is written to: the one the user chose for the definition, or kompou-out\msi, pkg or dmg next to the
 // definition. Not msi, pkg or dmg alone: a definition can have a folder of that name with files to install, and would then
 // install the packages of the builds before; importDirectory() leaves kompou-out out (src/frontend/runtime.js). The build makes

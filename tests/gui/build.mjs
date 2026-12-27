@@ -304,6 +304,24 @@ const last = (page) => page.builds.at(-1) && { target: page.builds.at(-1).target
 }
 
 {
+  const storage = new Map([["setting.validate", "true"]]); // of a version that had one choice for every definition
+  const p = start({ storage });
+  const options = (page) => ["#opt-validate", "#opt-autobuild"].map((id) => page.$(id).checked);
+  const tick = (id, on) => ((p.$(id).checked = on), p.$(id).onchange());
+  await p.open(A);
+  check("the choices for the build at first, with the one from before", options(p), [true, true]);
+  tick("#opt-validate", false);
+  tick("#opt-autobuild", false);
+  await p.open(B);
+  check("another definition has its own", options(p), [true, true]);
+  const again = start({ storage });
+  await again.open(A);
+  check("they are kept for the next start", options(again), [false, false]);
+  await again.build();
+  check("the build gets them", last(again).validate, false);
+}
+
+{
   const storage = new Map([["setting.showWhitespace", "false"]]);
   const p = start({ storage });
   const look = ({ codeText }) => ["size", "spacing", "line", "wrap", "whitespace"].map((name) => codeText.get(name));

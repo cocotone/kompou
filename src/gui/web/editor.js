@@ -546,13 +546,14 @@
   }
 
   /// Shows what the open definition is built into. ICE validation is for an .msi and needs Windows (msi.dll): its check
-  /// box is off otherwise, and gets the user's choice back with .msi.
+  /// box is off otherwise, and gets the choice for the definition back with .msi.
   function showTarget() {
     const target = targets.get(E.entry);
     const ice = target === "msi" && App.info.os === "Windows";
     els.target.value = target;
     els.validate.disabled = !ice;
-    els.validate.checked = ice && settings.get("validate", false);
+    els.validate.checked = ice && buildOptions.validate.get(E.entry);
+    els.autobuild.checked = buildOptions.autobuild.get(E.entry);
     els.outputPath.textContent = outputs.package(E.entry);
     // The build that runs has its package and its folder already.
     els.target.disabled = els.chooseOutput.disabled = E.building;
@@ -784,9 +785,8 @@
       };
       $("#choose-missing-esbuild").onclick = () => esbuild.choose();
       esbuild.changed.push(showEsbuild);
-      els.autobuild.checked = settings.get("autobuild", true);
-      els.validate.onchange = () => settings.set("validate", els.validate.checked);
-      els.autobuild.onchange = () => settings.set("autobuild", els.autobuild.checked);
+      els.validate.onchange = () => buildOptions.validate.set(E.entry, els.validate.checked);
+      els.autobuild.onchange = () => buildOptions.autobuild.set(E.entry, els.autobuild.checked);
 
       view = new CM.EditorView({ state: newState("", ""), parent: els.code });
       theme.changed.push(applySettings);
