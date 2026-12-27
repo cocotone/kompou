@@ -370,12 +370,16 @@ label:has(> input[type=checkbox]) { display: inline-flex; align-items: center; g
    own pane. In groups: to learn from, to open, the panes, the app. */
 .topbar-actions { display: flex; align-items: center; gap: 8px; margin-left: auto; }
 .topbar .divider { width: 1px; height: 20px; margin: 0 4px; background: var(--stroke-divider); }
-/* In a narrow window, Examples, Practices and New installer… are icons only (their title says what they are): every button fits. */
+/* In a narrower window, Examples and Practices are icons only, and in a narrow one the three buttons of the definition and
+   the package too, all of them at once (their title says what they are): every button fits. */
 @media (max-width: 1320px) {
   .topbar { gap: 12px; padding: 0 12px; }
   .topbar .divider { margin: 0; }
   .topbar-actions { flex: none; gap: 4px; }
-  #examples-button, #practices-button, #new-installer { font-size: 0; gap: 0; }
+  #examples-button, #practices-button { font-size: 0; gap: 0; }
+}
+@media (max-width: 1120px) {
+  #new-installer, #open-definition, #open-msi { font-size: 0; gap: 0; }
 }
 
 main { flex: 1; min-height: 0; position: relative; }
