@@ -841,6 +841,7 @@ const App = {
       }
       return toast(`${name} was not found.`, 6000);
     }
+    if (/\.(pkg|dmg)$/i.test(name)) return toast("Kompou builds .pkg and .dmg files but does not open them. The Previewer shows .msi packages.", 6000);
     if (!kind) {
       const project = /\.(d\.[mc]?ts|json)$/i.test(name);
       return toast(

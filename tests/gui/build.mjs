@@ -158,6 +158,15 @@ const last = (page) => page.builds.at(-1) && { target: page.builds.at(-1).target
   check("its package goes to the Previewer", p.previews, [["C:\\b\\installer.msi", B]]);
 }
 
+{
+  const p = start();
+  for (const name of ["installer.pkg", "Installer.DMG"]) {
+    p.$("#toast").textContent = "";
+    await p.App.openPath("C:\\a\\" + name);
+    check(`${name} is refused, with what the Previewer shows`, /does not open them/.test(p.$("#toast").textContent), true);
+  }
+}
+
 for (const [platform, target] of [["macos", "pkg"], ["windows", "msi"]]) {
   const p = start();
   p.practiceForm.form = { platform, questions: [] };
