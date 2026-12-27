@@ -529,7 +529,7 @@ for (const os of ["macOS", "Linux"]) {
   check("a click on it shows the Build pane", p.width("build"), 380);
 }
 
-for (const [platform, target] of [["macos", "pkg"], ["windows", "msi"]]) {
+for (const [platform, target] of [["macos", "pkg"], ["linux", "deb"], ["windows", "msi"]]) {
   const p = start();
   p.practiceForm.form = { platform, questions: [] };
   p.practiceForm.practice = { path: "practice.json" };

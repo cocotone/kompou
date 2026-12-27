@@ -175,9 +175,10 @@ int initFromPractice(const ParsedArgs& a) {
     std::error_code ec;
     fs::create_directories(dir, ec);
     fprintf(stderr, "practice: %s\n", file.c_str());
-    // A practice for macOS makes a definition for the macOS targets.
-    bool mac = practice::readForm(file).platform == "macos";
-    return scaffold(dir, g.installerTs, false, a.has("--force"), buildCommand(mac ? Target::Pkg : Target::Msi));
+    // A practice for macOS or Linux makes a definition for the targets of that system.
+    const std::string platform = practice::readForm(file).platform;
+    return scaffold(dir, g.installerTs, false, a.has("--force"),
+                    buildCommand(platform == "macos" ? Target::Pkg : platform == "linux" ? Target::Deb : Target::Msi));
 }
 
 } // namespace

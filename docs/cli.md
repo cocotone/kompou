@@ -127,6 +127,15 @@ kompou init my-plugin-mac --practice audio-plugin-macos --set "vendor=My Company
     --set identifier=com.mycompany.myplugin --set formats=vst3,au,clap
 ```
 
+A practice for Linux, such as `audio-plugin-linux`, writes a definition for `kompou build --target deb` and `rpm`: Linux folders,
+the processor of the package and the `linux` section, from the answers. Its folder answers are Linux paths below a folder that
+Kompou knows ([linux.md](linux.md#folders)).
+
+```
+kompou init my-plugin-linux --practice audio-plugin-linux --set "vendor=My Company" --set "plugin=My Plug-in" \
+    --set packageName=my-plugin --set "maintainer=My Company <support@example.com>" --set license=MIT --set formats=vst3,clap,lv2
+```
+
 ## build
 
 | Option | Meaning |

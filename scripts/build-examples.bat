@@ -4,7 +4,7 @@ rem to .out\examples\<platform>\ (x64, x86 or arm64, read from each package):
 rem   hello.msi, full.msi, start-menu.msi, multi-folder.msi, desktop-app.msi, ui-<name>.msi (one per examples\ui-showcase\*.ts),
 rem   localized-msi-en-US.msi, localized-msi-ja-JP.msi, localized-msi-de-DE.msi, audio-plugin.msi;
 rem the macOS packages and disk images of hello, desktop-app, audio-plugin and localized-pkg to .out\examples\macos\;
-rem and the .deb and .rpm of hello and desktop-app to .out\examples\linux\.
+rem and the .deb and .rpm of hello, desktop-app and audio-plugin to .out\examples\linux\.
 rem Uses a kompou.exe that is already built, whichever architecture that is: build\<arch>\src\Release\kompou.exe
 rem for an <arch> this PC runs, this PC's own first (ARM64 PC: arm64, x64, x86; x64 PC: x64, x86;
 rem x86 PC: x86). build-cli.bat builds the x64 one, build-release.bat all three. It does not rebuild
@@ -59,6 +59,8 @@ call :other examples\hello\installer.ts hello deb linux
 call :other examples\hello\installer.ts hello rpm linux
 call :other examples\desktop-app\installer.ts desktop-app deb linux
 call :other examples\desktop-app\installer.ts desktop-app rpm linux
+call :other examples\audio-plugin\installer.ts audio-plugin deb linux
+call :other examples\audio-plugin\installer.ts audio-plugin rpm linux
 for %%f in (examples\ui-showcase\*.ts) do (
   set "NAME=%%~nf"
   rem Files starting with "_" are shared modules, not packages.

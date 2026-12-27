@@ -4,7 +4,7 @@ rem   hello.msi, full.msi, start-menu.msi, multi-folder.msi, desktop-app.msi,
 rem   ui-<name>.msi (one per ui-showcase\*.ts),
 rem   localized-msi-en-US.msi, localized-msi-ja-JP.msi, localized-msi-de-DE.msi,
 rem   audio-plugin.msi, the .pkg and .dmg of hello, desktop-app, audio-plugin and localized-pkg for macOS, and the .deb
-rem   and .rpm of hello and desktop-app for Linux
+rem   and .rpm of hello, desktop-app and audio-plugin for Linux
 rem
 rem   examples\build-all.bat [--validate] [other kompou build options]
 rem
@@ -47,6 +47,8 @@ call :other hello\installer.ts hello deb
 call :other hello\installer.ts hello rpm
 call :other desktop-app\installer.ts desktop-app deb
 call :other desktop-app\installer.ts desktop-app rpm
+call :other audio-plugin\installer.ts audio-plugin deb
+call :other audio-plugin\installer.ts audio-plugin rpm
 for %%f in (ui-showcase\*.ts) do call :showcase "%%f"
 
 echo.

@@ -1,0 +1,448 @@
+{
+  "$schema": "practice.schema.json",
+  "format": "kompou-practice/1",
+  "id": "audio-plugin-linux",
+  "title": {
+    "en": "Audio plug-ins for Linux (VST3, CLAP, LV2)",
+    "ja": "Linux 向けオーディオプラグイン（VST3・CLAP・LV2）"
+  },
+  "summary": {
+    "en": "Each format goes to the folder below /usr/lib that its hosts scan, for all users of the computer. VST3 and LV2 are bundles (folders) installed as a whole; CLAP is one shared library. Factory VST3 presets go to /usr/share/vst3/presets. A package is for one processor and names the libraries that the code loads. The definition builds as a .deb (Debian, Ubuntu) and as an .rpm (Fedora, RHEL, openSUSE).",
+    "ja": "形式ごとに、ホストが探す /usr/lib の下のフォルダーに、コンピューターの全ユーザー向けに入れる。VST3 と LV2 はバンドル（フォルダー）で、まるごと入れる。CLAP は 1 つの共有ライブラリ。VST3 のファクトリープリセットは /usr/share/vst3/presets に入れる。パッケージは 1 つのプロセッサー用で、コードが読み込むライブラリを示す。定義は .deb（Debian、Ubuntu）と .rpm（Fedora、RHEL、openSUSE）にビルドできる。"
+  },
+  "checkedOn": "2026-12-27",
+  "product": {
+    "name": "${plugin}",
+    "manufacturer": "${vendor}",
+    "packageName": "${packageName}",
+    "maintainer": "${maintainer}",
+    "license": "${license}"
+  },
+  "sources": {
+    "vst3-locations": {
+      "url": "https://steinbergmedia.github.io/vst3_dev_portal/pages/Technical+Documentation/Locations+Format/Plugin+Locations.html",
+      "checkedOn": "2026-12-27",
+      "kind": "public"
+    },
+    "vst3-format": {
+      "url": "https://steinbergmedia.github.io/vst3_dev_portal/pages/Technical+Documentation/Locations+Format/Plugin+Format.html",
+      "checkedOn": "2026-12-27",
+      "kind": "public"
+    },
+    "vst3-presets": {
+      "url": "https://steinbergmedia.github.io/vst3_dev_portal/pages/Technical+Documentation/Locations+Format/Preset+Locations.html",
+      "checkedOn": "2026-12-27",
+      "kind": "public"
+    },
+    "vst3-moduleinfo": {
+      "url": "https://steinbergmedia.github.io/vst3_dev_portal/pages/Technical+Documentation/VST+Module+Architecture/ModuleInfo-JSON.html",
+      "checkedOn": "2026-12-27",
+      "kind": "public"
+    },
+    "clap-entry": {
+      "url": "https://github.com/free-audio/clap/blob/main/include/clap/entry.h",
+      "checkedOn": "2026-12-27",
+      "kind": "public"
+    },
+    "lv2-locations": {
+      "url": "https://lv2plug.in/pages/filesystem-hierarchy-standard.html",
+      "checkedOn": "2026-12-27",
+      "kind": "public"
+    },
+    "lv2-bundle": {
+      "url": "https://lv2plug.in/pages/bundle-definition.html",
+      "checkedOn": "2026-12-27",
+      "kind": "public"
+    },
+    "lilv-paths": {
+      "url": "https://gitlab.com/lv2/lilv/-/blob/main/meson.build",
+      "checkedOn": "2026-12-27",
+      "kind": "public"
+    },
+    "debian-dependencies": {
+      "url": "https://www.debian.org/doc/debian-policy/ch-binary.html#dependencies",
+      "checkedOn": "2026-12-27",
+      "kind": "public"
+    },
+    "debian-sharedlibs": {
+      "url": "https://www.debian.org/doc/debian-policy/ch-sharedlibs.html#dependencies-between-the-library-and-other-packages",
+      "checkedOn": "2026-12-27",
+      "kind": "public"
+    },
+    "debian-usr-local": {
+      "url": "https://www.debian.org/doc/debian-policy/ch-opersys.html#site-specific-programs",
+      "checkedOn": "2026-12-27",
+      "kind": "public"
+    },
+    "au-folders": {
+      "url": "https://developer.apple.com/library/archive/documentation/MusicAudio/Conceptual/AudioUnitProgrammingGuide/AudioUnitDevelopmentFundamentals/AudioUnitDevelopmentFundamentals.html",
+      "checkedOn": "2026-12-27",
+      "kind": "public"
+    }
+  },
+  "parameters": {
+    "vendor": {
+      "type": "name",
+      "title": {
+        "en": "Company, as the plug-in reports it",
+        "ja": "会社名（プラグインが報告する名前）"
+      },
+      "example": "My Company"
+    },
+    "plugin": {
+      "type": "name",
+      "title": {
+        "en": "Plug-in name (the name of its files)",
+        "ja": "プラグイン名（ファイルの名前）"
+      },
+      "example": "My Plug-in"
+    },
+    "packageName": {
+      "type": "name",
+      "title": {
+        "en": "Package name",
+        "ja": "パッケージ名"
+      },
+      "example": "my-plugin",
+      "note": {
+        "en": "The name that apt and dnf know the product by: two or more lowercase letters, digits, +, - and ., with a letter or digit first. Never change it after a release: a package with another name does not replace this one.",
+        "ja": "apt と dnf がこの製品を呼ぶ名前。英小文字・数字・+・-・. を 2 文字以上、先頭は英小文字か数字。リリースの後は変えない。別の名前のパッケージはこれを置き換えない。"
+      }
+    },
+    "maintainer": {
+      "type": "name",
+      "title": {
+        "en": "Maintainer (a name and an address)",
+        "ja": "メンテナー（名前とアドレス）"
+      },
+      "example": "My Company <support@example.com>",
+      "note": {
+        "en": "Who users can write to. Everyone who has the package can read it.",
+        "ja": "利用者の連絡先。パッケージを持つ人は誰でも読める。"
+      }
+    },
+    "license": {
+      "type": "name",
+      "title": {
+        "en": "License of the plug-in",
+        "ja": "プラグインのライセンス"
+      },
+      "example": "LicenseRef-Proprietary",
+      "note": {
+        "en": "An SPDX expression, such as MIT or GPL-3.0-or-later; LicenseRef-Proprietary for a license that SPDX does not list.",
+        "ja": "MIT や GPL-3.0-or-later のような SPDX の式。SPDX の一覧にないライセンスは LicenseRef-Proprietary。"
+      }
+    },
+    "formats": {
+      "type": "choices",
+      "title": {
+        "en": "Formats",
+        "ja": "形式"
+      },
+      "values": [
+        "vst3",
+        "clap",
+        "lv2"
+      ],
+      "default": [
+        "vst3",
+        "clap"
+      ]
+    },
+    "arch": {
+      "type": "choice",
+      "title": {
+        "en": "Processor of the package",
+        "ja": "パッケージのプロセッサー"
+      },
+      "values": [
+        "x64",
+        "arm64"
+      ],
+      "default": "x64",
+      "note": {
+        "en": "A package is for one processor. Build one package for each processor that you support.",
+        "ja": "パッケージは 1 つのプロセッサー用。対応するプロセッサーごとに 1 つビルドする。"
+      }
+    }
+  },
+  "scopes": {
+    "perMachine": {
+      "facts": [
+        "linux-all-users",
+        "usr-local"
+      ]
+    }
+  },
+  "folderNames": {
+    "replace": "\"\\*?/:<>|",
+    "with": "_",
+    "source": "vst3-presets"
+  },
+  "targets": {
+    "vst3": {
+      "title": "VST3",
+      "supported": true,
+      "platform": "linux",
+      "artifact": {
+        "kind": "bundle",
+        "name": "${plugin}.vst3",
+        "binary": "Contents/${archFolder}/${plugin}.so",
+        "archFolders": {
+          "x64": "x86_64-linux",
+          "arm64": "aarch64-linux"
+        },
+        "optional": [
+          "Contents/Resources/moduleinfo.json"
+        ]
+      },
+      "install": {
+        "perMachine": {
+          "parent": "LinuxVST3Folder",
+          "path": []
+        }
+      },
+      "facts": [
+        "vst3-folders",
+        "vst3-bundle",
+        "vst3-archs",
+        "vst3-moduleinfo"
+      ]
+    },
+    "clap": {
+      "title": "CLAP",
+      "supported": true,
+      "platform": "linux",
+      "artifact": {
+        "kind": "file",
+        "name": "${plugin}.clap"
+      },
+      "install": {
+        "perMachine": {
+          "parent": "LinuxCLAPFolder",
+          "path": []
+        }
+      },
+      "facts": [
+        "clap-folders",
+        "clap-file"
+      ]
+    },
+    "lv2": {
+      "title": "LV2",
+      "supported": true,
+      "platform": "linux",
+      "artifact": {
+        "kind": "bundle",
+        "name": "${plugin}.lv2"
+      },
+      "install": {
+        "perMachine": {
+          "parent": "LinuxLV2Folder",
+          "path": []
+        }
+      },
+      "facts": [
+        "lv2-folders",
+        "lv2-libdir",
+        "lv2-bundle"
+      ]
+    },
+    "au": {
+      "title": "Audio Unit",
+      "supported": false,
+      "platform": "macos",
+      "facts": [
+        "au-macos"
+      ]
+    }
+  },
+  "content": {
+    "factoryPresets": {
+      "title": {
+        "en": "Factory presets",
+        "ja": "ファクトリープリセット"
+      },
+      "for": [
+        "vst3"
+      ],
+      "install": {
+        "perMachine": {
+          "parent": "LinuxUsrShareFolder",
+          "path": [
+            "vst3",
+            "presets",
+            "${vendor}",
+            "${plugin}"
+          ]
+        }
+      },
+      "facts": [
+        "vst3-presets",
+        "vst3-preset-names"
+      ]
+    }
+  },
+  "facts": [
+    {
+      "id": "vst3-folders",
+      "source": "vst3-locations",
+      "en": "On Linux, hosts look for VST3 plug-ins in $HOME/.vst3 (this user, first), /usr/lib64/vst3 (defined in Fedora), /usr/lib/vst3, /usr/local/lib64/vst3, /usr/local/lib/vst3 (all users) and the application's vst3 folder, scanning each recursively. The first plug-in found for a processor UID is used.",
+      "ja": "Linux では、ホストは VST3 プラグインを $HOME/.vst3（このユーザー、最初）、/usr/lib64/vst3（Fedora で定義）、/usr/lib/vst3、/usr/local/lib64/vst3、/usr/local/lib/vst3（全ユーザー）、アプリケーションの vst3 フォルダーで、それぞれ再帰的に探す。同じプロセッサー UID では最初に見つけたものを使う。"
+    },
+    {
+      "id": "vst3-bundle",
+      "source": "vst3-format",
+      "en": "On Linux a VST3 plug-in is a bundle-like folder, MyPlugin.vst3: the shared library in a folder per architecture below Contents (Contents/x86_64-linux/MyPlugin.so), and its resources in Contents/Resources. The folder and the .so file must have the same name.",
+      "ja": "Linux では VST3 プラグインはバンドル形式のフォルダー MyPlugin.vst3。共有ライブラリは Contents の下のアーキテクチャごとのフォルダー（Contents/x86_64-linux/MyPlugin.so）に、リソースは Contents/Resources に入れる。フォルダーと .so ファイルは同じ名前でなければならない。"
+    },
+    {
+      "id": "vst3-archs",
+      "source": "vst3-format",
+      "en": "The architecture folder is the output of `uname -m` with -linux: x86_64-linux for x64, and by the same rule aarch64-linux for 64-bit Arm.",
+      "ja": "アーキテクチャのフォルダーは `uname -m` の出力に -linux を付けた名前。x64 は x86_64-linux、同じ規則で 64 ビット Arm は aarch64-linux。"
+    },
+    {
+      "id": "vst3-moduleinfo",
+      "source": "vst3-moduleinfo",
+      "en": "moduleinfo.json (JSON5, optional) describes the module's classes, so that a host knows them without loading the plug-in. Since VST SDK 3.7.8 it is in Contents/Resources; before, since 3.7.5, it was in Contents.",
+      "ja": "moduleinfo.json（JSON5、任意）はモジュールのクラスを説明し、ホストはプラグインを読み込まずにクラスを知ることができる。VST SDK 3.7.8 から Contents/Resources にある。それより前は、3.7.5 から Contents にあった。"
+    },
+    {
+      "id": "vst3-presets",
+      "source": "vst3-presets",
+      "en": "Preset folders on Linux, first to last: $HOME/.vst3/presets/<company>/<plug-in> (the user's own, writable), /usr/share/vst3/presets/<company>/<plug-in> (factory, installed by the plug-in's installer), the same below /usr/local/share, and the host's folder.",
+      "ja": "Linux のプリセットのフォルダー（優先順）: $HOME/.vst3/presets/<会社>/<プラグイン>（ユーザー自身のもの、書き込み可）、/usr/share/vst3/presets/<会社>/<プラグイン>（ファクトリー、プラグインのインストーラーが入れる）、/usr/local/share の下の同じフォルダー、ホストのフォルダー。"
+    },
+    {
+      "id": "vst3-preset-names",
+      "source": "vst3-presets",
+      "en": "In the company and plug-in folder names, each of the characters \"\\*?/:<>| is replaced with _.",
+      "ja": "会社とプラグインのフォルダー名では、\"\\*?/:<>| の各文字を _ にする。"
+    },
+    {
+      "id": "clap-folders",
+      "source": "clap-entry",
+      "en": "On Linux, hosts look for CLAP plug-ins in ~/.clap (this user) and /usr/lib/clap (all users), recursively, and in the folders of the CLAP_PATH environment variable (separated by : as PATH is).",
+      "ja": "Linux では、ホストは CLAP プラグインを ~/.clap（このユーザー）と /usr/lib/clap（全ユーザー）で再帰的に探し、環境変数 CLAP_PATH のフォルダー（PATH と同じく : 区切り）も探す。"
+    },
+    {
+      "id": "clap-file",
+      "source": "clap-entry",
+      "en": "On Linux a .clap is the shared library itself: the host passes the path of the library to the plug-in's entry (on macOS, of the bundle).",
+      "ja": "Linux では .clap は共有ライブラリそのもの。ホストはプラグインのエントリーにライブラリのパスを渡す（macOS ではバンドルのパス）。"
+    },
+    {
+      "id": "lv2-folders",
+      "source": "lv2-locations",
+      "en": "On Unix, LV2 bundles (named like foo.lv2) go in $HOME/.lv2 (this user) and $PREFIX/lib/lv2 (all users); by default hosts search $HOME/.lv2, /usr/local/lib/lv2 and /usr/lib/lv2, or the folders of LV2_PATH (separated by :).",
+      "ja": "Unix では、LV2 のバンドル（foo.lv2 のような名前）を $HOME/.lv2（このユーザー）と $PREFIX/lib/lv2（全ユーザー）に置く。ホストは既定で $HOME/.lv2、/usr/local/lib/lv2、/usr/lib/lv2 を探し、LV2_PATH があればそのフォルダー（: 区切り）を探す。"
+    },
+    {
+      "id": "lv2-libdir",
+      "source": "lilv-paths",
+      "en": "Lilv, the library of the LV2 project with which hosts find plug-ins, searches the lv2 folder of the library folder that it was built for: /usr/lib64/lv2 on a system whose 64-bit libraries are in /usr/lib64, as Fedora's are. LinuxLV2Folder is that folder in an .rpm for x64 and Arm64, and /usr/lib/lv2 in a .deb.",
+      "ja": "ホストがプラグインを見つけるのに使う LV2 プロジェクトのライブラリ Lilv は、ビルド時に指定されたライブラリフォルダーの lv2 を探す。Fedora のように 64 ビットのライブラリが /usr/lib64 にあるシステムでは /usr/lib64/lv2。LinuxLV2Folder は、x64 と Arm64 の .rpm ではそのフォルダー、.deb では /usr/lib/lv2 になる。"
+    },
+    {
+      "id": "lv2-bundle",
+      "source": "lv2-bundle",
+      "en": "An LV2 bundle is a folder with manifest.ttl (Turtle) at its top. Put each plug-in, and each set of presets, in its own bundle. Users must be able to rename installed bundles: nothing may give a bundle's name long-term significance.",
+      "ja": "LV2 のバンドルは最上位に manifest.ttl（Turtle）を持つフォルダー。プラグインごと、プリセットのまとまりごとに別のバンドルにする。ユーザーはインストールしたバンドルの名前を変えられなければならず、バンドルの名前に長く意味を持たせてはならない。"
+    },
+    {
+      "id": "linux-all-users",
+      "source": "vst3-locations",
+      "en": "The plug-in folders below $HOME are for one user, those below /usr/lib for all users of the system. A .deb and an .rpm are installed for the whole system, so everything goes to the folders for all users.",
+      "ja": "$HOME の下のプラグインフォルダーは 1 人のユーザー用、/usr/lib の下はシステムの全ユーザー用。.deb と .rpm はシステム全体に入るので、すべて全ユーザー用のフォルダーに入れる。"
+    },
+    {
+      "id": "usr-local",
+      "source": "debian-usr-local",
+      "en": "Packages must not put files in /usr/local, which is for what the administrator installs: the folders below /usr/local/lib that hosts scan are not for a package.",
+      "ja": "パッケージは /usr/local にファイルを置いてはならない。/usr/local は管理者が入れるもののための場所。ホストが探す /usr/local/lib の下のフォルダーは、パッケージ用ではない。"
+    },
+    {
+      "id": "dependencies",
+      "source": "debian-dependencies",
+      "en": "A package must name the packages that it needs to work, among them those with the shared libraries that its code is linked with.",
+      "ja": "パッケージは、動作に必要なパッケージを示さなければならない。コードがリンクしている共有ライブラリのパッケージも含む。"
+    },
+    {
+      "id": "library-versions",
+      "source": "debian-sharedlibs",
+      "en": "Code needs at least the version of a shared library in which the symbols that it uses were introduced, so what it needs changes with the version that it was linked with.",
+      "ja": "コードは、使うシンボルが導入された版以降の共有ライブラリを必要とする。必要な版は、リンクしたライブラリの版によって変わる。"
+    },
+    {
+      "id": "au-macos",
+      "source": "au-folders",
+      "en": "Audio Units are macOS plug-ins: .component bundles in ~/Library/Audio/Plug-Ins/Components (for the owner of the home folder) or /Library/Audio/Plug-Ins/Components (for all users). A Linux package cannot install them: ship them in a macOS installer package (the practice audio-plugin-macos).",
+      "ja": "Audio Unit は macOS のプラグインで、~/Library/Audio/Plug-Ins/Components（ホームフォルダーの持ち主用）か /Library/Audio/Plug-Ins/Components（全ユーザー用）の .component バンドル。Linux のパッケージでは入れられない。macOS のインストーラーパッケージで配る（プラクティス audio-plugin-macos）。"
+    }
+  ],
+  "checks": [
+    {
+      "id": "vst3-bundle-layout",
+      "kind": "bundleLayout",
+      "severity": "error",
+      "targets": [
+        "vst3"
+      ],
+      "fact": "vst3-bundle",
+      "path": "Contents/${archFolder}/${plugin}.so",
+      "en": "The VST3 bundle has its shared library in the folder of the package's processor, with the bundle's name.",
+      "ja": "VST3 バンドルに、パッケージのプロセッサーのフォルダーがあり、共有ライブラリがバンドルと同じ名前で入っている。"
+    },
+    {
+      "id": "vst3-moduleinfo-place",
+      "kind": "fileNotAt",
+      "severity": "warning",
+      "targets": [
+        "vst3"
+      ],
+      "fact": "vst3-moduleinfo",
+      "path": "Contents/moduleinfo.json",
+      "en": "moduleinfo.json is in Contents/Resources since VST SDK 3.7.8, not in Contents.",
+      "ja": "moduleinfo.json は VST SDK 3.7.8 から Contents/Resources にあり、Contents ではない。"
+    },
+    {
+      "id": "lv2-manifest",
+      "kind": "fileAt",
+      "severity": "error",
+      "targets": [
+        "lv2"
+      ],
+      "fact": "lv2-bundle",
+      "path": "manifest.ttl",
+      "en": "The LV2 bundle has manifest.ttl at its top.",
+      "ja": "LV2 のバンドルの最上位に manifest.ttl がある。"
+    },
+    {
+      "id": "dependencies-named",
+      "kind": "manual",
+      "severity": "error",
+      "targets": [
+        "vst3",
+        "clap",
+        "lv2"
+      ],
+      "fact": "dependencies",
+      "en": "Name the packages with the libraries that the code loads in linux.deb.depends: ldd lists the libraries. In an .rpm Kompou names them itself (docs/linux.md#dependencies).",
+      "ja": "コードが読み込むライブラリのパッケージを linux.deb.depends に書く。ライブラリは ldd で一覧できる。.rpm では Kompou が自分で書く（docs/linux.md#dependencies）。"
+    },
+    {
+      "id": "oldest-system",
+      "kind": "manual",
+      "severity": "warning",
+      "targets": [
+        "vst3",
+        "clap",
+        "lv2"
+      ],
+      "fact": "library-versions",
+      "en": "Build the code on the oldest system that you support, and load the plug-in there: code that was linked with newer libraries may not load.",
+      "ja": "コードは、対応する最も古いシステムでビルドし、そこでプラグインを読み込んで確かめる。より新しいライブラリとリンクしたコードは読み込めないことがある。"
+    }
+  ]
+}

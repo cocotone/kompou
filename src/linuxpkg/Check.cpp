@@ -33,13 +33,6 @@ bool isFolderName(const std::string& n) {
     return !n.empty() && n != ".." && n.size() <= 255 && n.find('/') == std::string::npos && !hasControlCharacter(n);
 }
 
-/// "Name <address>", as dpkg and rpm have it.
-bool isMaintainer(const std::string& s) {
-    auto open = s.find('<');
-    return !hasControlCharacter(s) && open != std::string::npos && open >= 2 && s[open - 1] == ' ' && s.back() == '>' &&
-           s.size() > open + 2 && s.find('<', open + 1) == std::string::npos && s.find('>') == s.size() - 1;
-}
-
 std::string trimmed(const std::string& s) {
     auto from = s.find_first_not_of(' '), to = s.find_last_not_of(' ');
     return from == std::string::npos ? std::string() : s.substr(from, to - from + 1);
@@ -291,6 +284,12 @@ bool isInstallPath(const std::string& p) {
 bool isPackageName(const std::string& n) {
     return n.size() >= 2 && (isLower(n[0]) || isDigit(n[0])) &&
            std::all_of(n.begin(), n.end(), [](char c) { return isLower(c) || isDigit(c) || c == '+' || c == '-' || c == '.'; });
+}
+
+bool isMaintainer(const std::string& s) {
+    auto open = s.find('<');
+    return !hasControlCharacter(s) && open != std::string::npos && open >= 2 && s[open - 1] == ' ' && s.back() == '>' &&
+           s.size() > open + 2 && s.find('<', open + 1) == std::string::npos && s.find('>') == s.size() - 1;
 }
 
 bool isVersion(const std::string& v) {

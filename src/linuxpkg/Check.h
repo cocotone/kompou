@@ -30,6 +30,9 @@ bool isInstallPath(const std::string& path);
 /// A name that dpkg and rpm both take: lowercase letters, digits, "+", "-" and ".", two or more, a letter or digit first.
 bool isPackageName(const std::string& name);
 
+/// Who users can write to, "Name <address>", as dpkg and rpm have it.
+bool isMaintainer(const std::string& s);
+
 /// A version that dpkg and rpm both take without a revision: a digit first, then letters, digits, ".", "+" and "~".
 bool isVersion(const std::string& version);
 

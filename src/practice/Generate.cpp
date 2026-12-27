@@ -3,6 +3,8 @@
 #include "core/JsonWriter.h"
 #include "core/Text.h"
 #include "core/Uuid.h"
+#include "linuxpkg/Check.h"
+#include "linuxpkg/Folders.h"
 #include "pkg/Check.h"
 #include "pkg/Folders.h"
 #include "practice/Practices.h"
@@ -149,7 +151,7 @@ std::vector<Question> questionsOf(const ValueView& p) {
         }
         if ((q.type == "choice" || q.type == "choices") && valuesAreMembersOf(q.values, targets)) q.role = "targets";
         else if (q.type == "choice" && valuesAreMembersOf(q.values, scopes)) q.role = "scope";
-        else if (q.type == "choices" && !q.values.empty() &&
+        else if ((q.type == "choice" || q.type == "choices") && !q.values.empty() &&
                  std::all_of(q.values.begin(), q.values.end(), [&](const std::string& a) { return archs.count(a) != 0; }))
             q.role = "archs";
         for (const auto& value : q.values) {
@@ -299,16 +301,21 @@ bool isProfileFolder(const std::string& standard) {
 }
 
 struct Location {
-    std::string parent;              // a StandardDirectory, or a MacFolder in a practice for macOS
+    std::string parent;              // a StandardDirectory, a MacFolder in a practice for macOS, a LinuxFolder in one for Linux
     std::vector<std::string> names;  // the folders below it
 };
 
 /// A location as the user reads it: CommonFiles64Folder\VST3 on Windows; on macOS the path, /Library/Audio/Plug-Ins/VST3
-/// (~/Library/... for a package per user, which the installer puts below the home folder).
+/// (~/Library/... for a package per user, which the installer puts below the home folder), and on Linux /usr/lib/vst3.
 std::string describe(const Location& l, bool perUser = false) {
     if (const auto* mac = pkg::findMacFolder(l.parent)) {
         std::string s = mac->path;
         if (perUser && startsWith(s, "/Library")) s = "~" + s;
+        for (const auto& n : l.names) s += "/" + n;
+        return s;
+    }
+    if (const auto* folder = linuxpkg::findLinuxFolder(l.parent)) {
+        std::string s = folder->path;
         for (const auto& n : l.names) s += "/" + n;
         return s;
     }
@@ -427,9 +434,37 @@ std::optional<Location> parseMacFolder(std::string s, std::string& error) {
     return l;
 }
 
-/// A folder of a `folder` parameter: a Windows path, or a macOS path in a practice for macOS.
+/// A folder the user entered as a Linux path, below a folder of Linux that Kompou knows (the LinuxFolder ids of msi.d.ts):
+/// "/usr/lib/vst3/Example" or "LinuxVST3Folder/Example". The deepest folder that contains it is the parent.
+std::optional<Location> parseLinuxFolder(std::string s, std::string& error) {
+    while (!s.empty() && (s.front() == ' ' || s.front() == '"')) s.erase(0, 1);
+    while (!s.empty() && (s.back() == ' ' || s.back() == '"' || s.back() == '/')) s.pop_back();
+    Location l;
+    size_t rest = 0;
+    for (const auto& f : linuxpkg::linuxFolders())
+        for (const std::string& prefix : {std::string(f.path), std::string(f.id)})
+            if (prefix.size() > rest && startsWith(s, prefix) && (s.size() == prefix.size() || s[prefix.size()] == '/')) {
+                rest = prefix.size();
+                l.parent = f.id;
+            }
+    if (l.parent.empty()) {
+        error = "give it below a folder of Linux that Kompou knows, such as /opt/... or /usr/lib/... (docs/linux.md#folders)";
+        return std::nullopt;
+    }
+    for (const auto& part : split(s.substr(rest), '/')) {
+        if (part.empty()) continue;
+        if (part == "." || part == "..") {
+            error = "\"" + part + "\" is not a folder name";
+            return std::nullopt;
+        }
+        l.names.push_back(part);
+    }
+    return l;
+}
+
+/// A folder of a `folder` parameter: a Windows path, or a path of the practice's platform.
 std::optional<Location> parseFolderOf(const std::string& platform, const std::string& s, std::string& error) {
-    return platform == "macos" ? parseMacFolder(s, error) : parseFolder(s, error);
+    return platform == "macos" ? parseMacFolder(s, error) : platform == "linux" ? parseLinuxFolder(s, error) : parseFolder(s, error);
 }
 
 /// The id of a folder from its name: "VST3 Presets" -> "VST3PresetsFolder"; "SubFolder" for a name without ASCII
@@ -488,7 +523,7 @@ struct Generator {
     std::map<std::string, std::vector<std::string>> multi;   // choices
     std::vector<std::string> chosenTargets;
     std::string scope = "perMachine";
-    std::string platform = "windows";  // of the practice's targets: "macos" gives a definition for --target pkg / dmg
+    std::string platform = "windows";  // of the practice's targets: "macos" gives a definition for --target pkg / dmg, "linux" for deb / rpm
     std::vector<std::string> archs;
     std::string replaceChars, replaceWith = "_";
 
@@ -497,6 +532,7 @@ struct Generator {
 
     bool ja() const { return lang == "ja"; }
     bool mac() const { return platform == "macos"; }
+    bool linux_() const { return platform == "linux"; }
     const char* pick(const char* en, const char* jaText) const { return ja() ? jaText : en; }
 
     std::string text(const ValueView& v) const {
@@ -575,7 +611,7 @@ struct Generator {
             if (!q.target.empty() && !contains(chosenTargets, q.target)) continue;
             resolve(q);
             if (q.role == "scope" && single.count(q.id)) scope = single[q.id];
-            if (q.role == "archs" && multi.count(q.id)) archs = multi[q.id];
+            if (q.role == "archs") archs = q.type == "choice" ? std::vector<std::string>{single[q.id]} : multi[q.id];
         }
         auto names = member(p, "folderNames");
         replaceChars = str(names, "replace");
@@ -670,7 +706,8 @@ struct Generator {
         for (const auto& t : chosenTargets) {
             auto target = member(targets, t.c_str());
             if (member(target, "supported").isBool() && !member(target, "supported").getBool())
-                errors.push_back(str(target, "title") + (mac() ? " cannot be installed by a macOS installer package"
+                errors.push_back(str(target, "title") + (mac()      ? " cannot be installed by a macOS installer package"
+                                                    : linux_() ? " cannot be installed by a Linux package"
                                                                : " cannot be installed by a Windows Installer package"));
         }
         if (!errors.empty()) {
@@ -692,6 +729,25 @@ struct Generator {
         else if (mac() && !pkg::isReverseDnsIdentifier(identifier))
             errors.push_back("the package identifier \"" + identifier + "\" is not a reverse-DNS name: use two or more parts "
                              "of letters, digits and -, separated by ., such as com.example.synth");
+        // Linux: what the `linux` section needs, which a practice for Linux gives, and the processor of the package.
+        auto product = [&](const char* key) { return expand(str(member(p, "product"), key), false); };
+        std::string packageName = product("packageName"), maintainer = product("maintainer"), license = product("license"), arch;
+        if (linux_()) {
+            if (packageName.empty() || maintainer.empty() || license.empty())
+                errors.push_back("the practice does not give product.packageName, product.maintainer and product.license, which Linux packages need");
+            else {
+                if (!linuxpkg::isPackageName(packageName))
+                    errors.push_back("\"" + packageName + "\" is not a package name: use two or more lowercase letters, digits, +, - and ., "
+                                     "with a letter or digit first, such as example-synth");
+                if (!linuxpkg::isMaintainer(maintainer))
+                    errors.push_back("\"" + maintainer + "\" is not a maintainer: give a name and an address, such as "
+                                     "Example, Inc. <support@example.com>");
+            }
+            if (scope == "perUser") errors.push_back("a Linux package installs for the whole computer, not per user");
+            if (!archs.empty()) arch = archs.front();
+            if (archs.size() > 1 || (!arch.empty() && arch != "x64" && arch != "arm64" && arch != "x86"))
+                errors.push_back("a Linux package is for one processor: x64, arm64 or x86, not " + join(archs, ", "));
+        }
 
         // A component in the profile gets a value under HKCU as its key path (ICE38): userKeyPaths().
         auto keyPaths = [&](const std::string& dirId, const std::string& components) {
@@ -717,7 +773,7 @@ struct Generator {
 
             std::string folderId = dirs.chain(*loc, base + "Folder");
             std::string constName = constant(t) + (kind == "bundle" ? "_BUNDLE" : "_FILE");
-            sections += "\n// ---- " + commentText(title + ": " + describe(*loc, scope == "perUser") + (mac() ? "/" : "\\") + name) + "\n";
+            sections += "\n// ---- " + commentText(title + ": " + describe(*loc, scope == "perUser") + (mac() || linux_() ? "/" : "\\") + name) + "\n";
             facts(sections, member(target, "facts"));
             for (const auto& r : strings(member(target, "requires"))) {
                 if (auto f = fact(r)) comment(sections, std::string(pick("Before the build: ", "ビルドの前に: ")) + f->text, "// ! ", "//   ");
@@ -850,6 +906,15 @@ struct Generator {
                               "macOS: its folders are macOS folders, so it does not build a .msi.",
                               "署名と公証は --signing で行う（docs/signing.md#macos-packages）。この定義は macOS 用で、フォルダーは "
                               "macOS のフォルダーなので、.msi はビルドできない。"));
+        } else if (linux_()) {
+            out += std::string("//   kompou build installer.ts --target deb   ") +
+                   pick("(for Debian and Ubuntu, installer.deb)", "（Debian と Ubuntu 用の installer.deb）") + "\n";
+            out += std::string("//   kompou build installer.ts --target rpm   ") +
+                   pick("(for Fedora, RHEL and openSUSE, installer.rpm)", "（Fedora、RHEL、openSUSE 用の installer.rpm）") + "\n";
+            comment(out, pick("This definition is for Linux: its folders are Linux folders, so it does not build a .msi. A package "
+                              "has every format below; docs/linux.md describes the packages.",
+                              "この定義は Linux 用で、フォルダーは Linux のフォルダーなので、.msi はビルドできない。パッケージには下の"
+                              "すべての形式が入る。パッケージの説明は docs/linux.md。"));
         } else {
             out += "//   kompou build installer.ts --validate\n";
         }
@@ -904,9 +969,11 @@ struct Generator {
         out += "    manufacturer: " + tsString(manufacturer) + ",\n";
         out += "    version: \"1.0.0\",\n";
         out += "    upgradeCode: " + tsString(formatGuid(uuidV4())) + ", " +
-               (mac() ? pick("// a .msi of the product uses it; a .pkg does not", "// 製品の .msi が使う。.pkg は使わない")
-                      : pick("// keep this GUID forever: it ties versions together", "// この GUID は変えない: 版どうしをつなぐもの")) +
+               (mac()      ? pick("// a .msi of the product uses it; a .pkg does not", "// 製品の .msi が使う。.pkg は使わない")
+                : linux_() ? pick("// a .msi of the product uses it; a .deb and an .rpm do not", "// 製品の .msi が使う。.deb と .rpm は使わない")
+                           : pick("// keep this GUID forever: it ties versions together", "// この GUID は変えない: 版どうしをつなぐもの")) +
                "\n";
+        if (!arch.empty()) out += "    platform: " + tsString(arch) + ", " + pick("// the processor of the package", "// パッケージのプロセッサー") + "\n";
         out += "    scope: " + tsString(scope) + ",\n  },\n";
         out += "  directories: {\n";
         for (const auto& r : dirs.rows)
@@ -919,6 +986,17 @@ struct Generator {
                    pick("// never change it after a release: macOS keeps the receipts under it",
                         "// リリース後は変えない: macOS はこの名前でレシートを残す") +
                    "\n  },\n";
+        if (linux_()) {
+            out += "  linux: {\n    packageName: " + tsString(packageName) + ", " +
+                   pick("// never change it after a release: a package with another name does not replace this one",
+                        "// リリース後は変えない: 別の名前のパッケージはこれを置き換えない") + "\n";
+            out += "    maintainer: " + tsString(maintainer) + ",\n";
+            out += "    deb: {\n      " +
+                   std::string(pick("// The packages with the libraries that your code loads (docs/linux.md#in-a-deb), for example:",
+                                    "// コードが読み込むライブラリのあるパッケージ（docs/linux.md#in-a-deb）。例:")) +
+                   "\n      // depends: [\"libc6 (>= 2.35)\", \"libstdc++6 (>= 12)\"],\n    },\n";
+            out += "    rpm: { license: " + tsString(license) + " },\n  },\n";
+        }
         out += "});\n";
         g.installerTs = out;
         return g;

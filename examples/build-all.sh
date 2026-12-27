@@ -4,7 +4,7 @@
 #   ui-<name>.msi (one per ui-showcase/*.ts),
 #   localized-msi-en-US.msi, localized-msi-ja-JP.msi, localized-msi-de-DE.msi,
 #   audio-plugin.msi, the .pkg and .dmg of hello, desktop-app, audio-plugin and localized-pkg for macOS, and the .deb and
-#   .rpm of hello and desktop-app for Linux
+#   .rpm of hello, desktop-app and audio-plugin for Linux
 #
 #   examples/build-all.sh [kompou build options]
 #
@@ -56,7 +56,7 @@ for name in hello desktop-app audio-plugin localized-pkg; do
   build "$name/installer.ts" "$name.pkg" --target pkg
   build "$name/installer.ts" "$name.dmg" --target dmg
 done
-for name in hello desktop-app; do
+for name in hello desktop-app audio-plugin; do
   build "$name/installer.ts" "$name.deb" --target deb
   build "$name/installer.ts" "$name.rpm" --target rpm
 done

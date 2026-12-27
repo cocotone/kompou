@@ -6,10 +6,12 @@
 // next to what follows them. `kompou init --practice` and kompou-gui's Practices dialog make it.
 //
 // A practice is for one platform, that of its targets. For Windows the definition builds a .msi; for macOS it uses the
-// macOS folders (MacVST3Folder, ...), has macos.pkg.identifier and builds with `kompou build --target pkg` or `dmg`.
+// macOS folders (MacVST3Folder, ...), has macos.pkg.identifier and builds with `kompou build --target pkg` or `dmg`; for
+// Linux it uses the Linux folders (LinuxVST3Folder, ...), has the `linux` section and builds with --target deb or rpm.
 //
 // What a parameter is for comes from its values: a choice or choices among the practice's targets chooses the targets,
-// a choice among its scopes the scope, choices among the architecture folders of a target the architectures.
+// a choice among its scopes the scope, a choice or choices among the architecture folders of a target the architectures (in a
+// practice for Linux the one of the package: product.platform).
 #pragma once
 
 #include <map>
@@ -43,8 +45,8 @@ struct Unsupported {
 /// The questions of a practice.
 struct Form {
     std::string id, titleEn, titleJa, summaryEn, summaryJa, checkedOn, path;
-    std::string platform = "windows";     // of the targets it installs: "windows" (a .msi) or "macos" (a .pkg, .dmg)
-    std::string platformName = "Windows";  // "Windows", "macOS"
+    std::string platform = "windows";     // of the targets it installs: "windows" (a .msi), "macos" (a .pkg, .dmg) or "linux" (a .deb, .rpm)
+    std::string platformName = "Windows";  // "Windows", "macOS", "Linux"
     std::vector<Question> questions;
     std::vector<Unsupported> unsupported;
     std::string error;  // the file cannot be read as a practice

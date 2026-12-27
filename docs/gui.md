@@ -125,7 +125,7 @@ also lists the practices that are not used and the files it could not read, with
 folder only an SDK documents when that format is chosen. A format of another platform, such as Audio Unit in a
 practice for Windows, is not offered, and the form says why. The app then writes `installer.ts`, `msi.d.ts` and
 `tsconfig.json` into the project's folder, as `kompou init --practice` does (without its `package.json`), and opens the definition. A definition from a practice for macOS (`audio-plugin-macos`)
-opens with `.pkg` chosen as the package to build.
+opens with `.pkg` chosen as the package to build, and one from a practice for Linux (`audio-plugin-linux`) with `.deb`.
 
 ![kompou-gui: Practices › New installer…, the form, and the new installer.ts in the Editor](images/gui-new-installer.svg)
 

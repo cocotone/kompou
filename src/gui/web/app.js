@@ -1037,7 +1037,8 @@ const practiceForm = {
 
   html() {
     const f = this.form;
-    const mac = f.platform === "macos"; // a practice for macOS: macOS folders, a .pkg
+    // How a folder is written on the system that the practice is for.
+    const folder = { macos: "/Library/…", linux: "/usr/lib/…" }[f.platform] ?? "%CommonProgramFiles%\\…";
     const lang = settings.get("practice.lang", navigator.language?.startsWith("ja") ? "ja" : "en");
     let h =
       `<p class="question">Kompou writes an <code>installer.ts</code> that installs your product as this practice says, with ` +
@@ -1054,10 +1055,10 @@ const practiceForm = {
         h += `<input type="text" id="${esc(id)}" placeholder="${esc(q.example ? "e.g. " + q.example : "")}" spellcheck="false">`;
       } else if (q.type === "folder") {
         h +=
-          `<input type="text" id="${esc(id)}" placeholder="${mac ? "/Library/…" : "%CommonProgramFiles%\\…"}" spellcheck="false">` +
+          `<input type="text" id="${esc(id)}" placeholder="${folder}" spellcheck="false">` +
           `<span class="hint">Kompou does not know this folder: look it up in ` +
           (q.sourceUrl ? `<button class="link" data-url="${esc(q.sourceUrl)}">${esc(q.sourceUrl)}</button>` : "the SDK") +
-          ` and enter it as a ${mac ? "macOS" : "Windows"} path.</span>`;
+          ` and enter it as a ${esc(f.platformName || "Windows")} path.</span>`;
       } else if (q.type === "choice") {
         h +=
           `<select id="${esc(id)}">` +
@@ -1124,18 +1125,17 @@ const practiceForm = {
     body.onchange = () => this.update();
     for (const b of $$("button[data-url]", body)) b.onclick = () => host.call("openExternal", b.dataset.url);
     $('button[data-command="back"]', body).onclick = () => practices.show();
-    const mac = this.form.platform === "macos";
+    // A practice is for one system: the first package of it, and what else can be chosen next to Build.
+    const { target, more } = {
+      macos: { target: "pkg", more: " This definition is for macOS: it builds a .pkg, or a .dmg if you choose that next to Build." },
+      linux: { target: "deb", more: " This definition is for Linux: it builds a .deb, or an .rpm if you choose that next to Build." },
+    }[this.form.platform] ?? { target: "msi", more: "" };
     newProject.bind(
       (location, name) => {
         settings.set("practice.lang", $("#pq-lang").value);
         return host.call("createFromPractice", this.practice.path, this.answers(), location, $("#pq-lang").value, name);
       },
-      () => ({
-        target: mac ? "pkg" : "msi",
-        message: mac
-          ? "Put the files your build makes where the paths at the top of installer.ts say, then build. This definition is for macOS: it builds a .pkg, or a .dmg if you choose that next to Build."
-          : "Put the files your build makes where the paths at the top of installer.ts say, then build.",
-      }),
+      () => ({ target, message: "Put the files your build makes where the paths at the top of installer.ts say, then build." + more }),
     );
   },
 };

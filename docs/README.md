@@ -122,7 +122,7 @@ Each picture is shown in the page it belongs to. This is the whole list.
 | [practices-search.svg](images/practices-search.svg) | where Kompou finds practices, in order |
 | [practice-installer.svg](images/practice-installer.svg) | the parts of the `installer.ts` made from a practice |
 | [gui-new-installer.svg](images/gui-new-installer.svg) | `kompou-gui`: a new installer from a practice |
-| [audio-plugin-folders.svg](images/audio-plugin-folders.svg) | where each audio plug-in format goes, per machine and per user |
+| [audio-plugin-folders.svg](images/audio-plugin-folders.svg) | where each audio plug-in format goes on Windows, per machine and per user |
 | [migration.svg](images/migration.svg) | moving a released product to Kompou: import, rebuild and diff, next release |
 | [diagnostics.svg](images/diagnostics.svg) | diagnostic codes by stage, and the parts of a diagnostic |
 | [security.svg](images/security.svg) | the security model: build time, the package, install time |

@@ -16,7 +16,7 @@ shows and how to build it.
 | [localized-msi](localized-msi/installer.ts) | one `.msi` per language from `strings/<culture>.json` and `loc()`: en-US, ja-JP, de-DE | per machine | `msi` |
 | [localized-pkg](localized-pkg/installer.ts) | one `.pkg` in three languages: the installer follows the language of the Mac, with a picture in a page (`.rtfd`) and a background for the light and the dark appearance | per machine | `pkg`, `dmg` |
 | [ui-showcase](ui-showcase/README.md) | eight packages, one per dialog set and three customisations, to compare the installer dialogs | various | `msi` |
-| [audio-plugin](audio-plugin/installer.ts) | one definition for Windows and macOS: an audio plug-in as a `.msi` (VST3, CLAP), a `.pkg` and a `.dmg` (VST3, Audio Unit, CLAP), with `target()` choosing the folders | per machine | `msi`, `pkg`, `dmg` |
+| [audio-plugin](audio-plugin/installer.ts) | one definition for Windows, macOS and Linux: an audio plug-in as a `.msi` (VST3, CLAP), a `.pkg` and a `.dmg` (VST3, Audio Unit, CLAP), a `.deb` and an `.rpm` (VST3, CLAP, LV2), with `target()` choosing the folders | per machine | `msi`, `pkg`, `dmg`, `deb`, `rpm` |
 
 **Targets** are the values of `--target` that the example builds with:
 
@@ -46,7 +46,7 @@ From the repository (after `npm ci` at its root, for esbuild) or from the releas
 
 `--target pkg` and `--target dmg` build the macOS installer package and disk image of a definition written for
 macOS too ([macos.md](../docs/macos.md)), here `hello`, `desktop-app`, `audio-plugin` and `localized-pkg`. `--target deb` and
-`--target rpm` build the packages for Linux ([linux.md](../docs/linux.md)), here those of `hello` and `desktop-app`. All of them
+`--target rpm` build the packages for Linux ([linux.md](../docs/linux.md)), here `hello`, `desktop-app` and `audio-plugin`. All of them
 work on Windows, macOS and Linux.
 
 All at once:
@@ -79,5 +79,6 @@ copy or to make a new one (`hello 2`, …).
 - `kompou init my-installer` writes a project like `hello`, for Windows, macOS and Linux
   ([getting-started.md](../docs/getting-started.md)).
 - `kompou init my-plugin --practice audio-plugin --set …` writes one for a kind of product, from a
-  practice ([practices.md](../docs/practices.md)); `--practice audio-plugin-macos` one for macOS.
+  practice ([practices.md](../docs/practices.md)); `--practice audio-plugin-macos` one for macOS, and
+  `--practice audio-plugin-linux` one for Linux.
 - Short samples of single features are in [docs/samples](../docs/samples/).

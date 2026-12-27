@@ -127,6 +127,8 @@ Key facts for writing definitions:
   AAX/LV2 audio plug-ins; Audio Unit is macOS-only). Missing answers: exit 2 and a list of the parameters.
   `--practice audio-plugin-macos --set identifier=com.example.plugin [--set formats=vst3,au,clap,aax,lv2]` writes one for
   `kompou build --target pkg|dmg` (MacVST3Folder, MacComponentsFolder, ...; aaxFolder as a macOS path).
+  `--practice audio-plugin-linux --set packageName=example-plugin --set "maintainer=Name <address>" --set license=MIT
+  [--set formats=vst3,clap,lv2] [--set arch=x64|arm64]` writes one for `kompou build --target deb|rpm`.
 - `kompou <command> --help` prints the options of a command. An option that a command does not take is an error
   (exit code 2; releases before v1.4.0 ignored it).
 - `kompou targets --json` lists the targets; `available` is false for them in a kompou built without them (and in releases before v1.3.0).

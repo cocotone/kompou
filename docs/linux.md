@@ -177,6 +177,9 @@ linux: {
 The Filesystem Hierarchy Standard gives `/opt` to software that does not come with the system, so its files do not meet those of a
 package of the system. A folder of Windows or macOS is an error in a Linux build (`KOMPOU1804`).
 
+Audio plug-ins are not found in `/opt`: they go to the folders that their hosts scan. `kompou init --practice audio-plugin-linux`
+writes such a definition, with the source of each folder ([practices.md](practices.md#audio-plug-ins-for-linux)).
+
 A Linux package installs for the whole computer: `product.scope` has to be `"perMachine"` (the default) or `"perUserOrMachine"`
 (`KOMPOU1807`).
 
@@ -475,7 +478,7 @@ cmake --preset linux-rust -S porting/linux/rust -DKOMPOU_LINUX_TARGETS=OFF      
 ```
 
 `kompou build --target deb` and `rpm` then stop with `KOMPOU0005`. `kompou targets` lists the targets as `not in this build`, and `target()` and
-the `linux` section of a definition work. With `KOMPOU_MACOS_TARGETS=OFF` too, kompou does not contain miniz
+the `linux` section of a definition work, and `kompou init --practice audio-plugin-linux` writes its definition. With `KOMPOU_MACOS_TARGETS=OFF` too, kompou does not contain miniz
 ([macos.md](macos.md#a-kompou-without-the-macos-targets)).
 
 ## Working on the Linux targets

@@ -2,7 +2,7 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "https://github.com/cocotone/kompou/practices/practice.schema.json",
   "title": "Kompou practice (kompou-practice/1)",
-  "description": "How a kind of product is installed on Windows or on macOS: where its parts go, what it depends on, and what to check, with the source of every fact. Kompou turns a practice and the values of its parameters into a definition (installer.ts) and checks a build against it. A practice is for one platform, the platform of its supported targets: a .msi for windows, a .pkg or .dmg for macos. tools/check-practices.mjs checks a practice for what this schema cannot: references, placeholders and standard folders.",
+  "description": "How a kind of product is installed on Windows, macOS or Linux: where its parts go, what it depends on, and what to check, with the source of every fact. Kompou turns a practice and the values of its parameters into a definition (installer.ts) and checks a build against it. A practice is for one platform, the platform of its supported targets: a .msi for windows, a .pkg or .dmg for macos, a .deb or .rpm for linux. tools/check-practices.mjs checks a practice for what this schema cannot: references, placeholders and standard folders.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -53,7 +53,7 @@
       "uniqueItems": true
     },
     "location": {
-      "description": "A folder: a standard folder (a StandardDirectory of msi.d.ts in a practice for Windows, a MacFolder in one for macOS) and the names of the folders below it, which may hold ${parameter} placeholders. Or, where no public documentation gives the folder, a parameter of type folder: the user enters the folder they looked up in the SDK.",
+      "description": "A folder: a standard folder (a StandardDirectory of msi.d.ts in a practice for Windows, a MacFolder in one for macOS, a LinuxFolder in one for Linux) and the names of the folders below it, which may hold ${parameter} placeholders. Or, where no public documentation gives the folder, a parameter of type folder: the user enters the folder they looked up in the SDK.",
       "oneOf": [
         {
           "type": "object",
@@ -169,7 +169,7 @@
       }
     },
     "parameters": {
-      "description": "What the user answers. name: a name used in folder names (made safe with folderNames). choice: one of values. choices: some of values. folder: a folder the user looks up in the documentation of source (an SDK that is not public), entered as a path of the practice's platform (C:\\Program Files\\..., /Library/...); it has no default and no example, so that no folder is given without a source. target: the parameter is asked only when that target is chosen.",
+      "description": "What the user answers. name: a name used in folder names (made safe with folderNames). choice: one of values. choices: some of values. folder: a folder the user looks up in the documentation of source (an SDK that is not public), entered as a path of the practice's platform (C:\\Program Files\\..., /Library/..., /usr/lib/...); it has no default and no example, so that no folder is given without a source. target: the parameter is asked only when that target is chosen.",
       "type": "object",
       "minProperties": 1,
       "additionalProperties": {
@@ -258,14 +258,17 @@
       }
     },
     "product": {
-      "description": "The product of a definition made from this practice (kompou init --practice, kompou-gui): its name and its manufacturer, with ${parameter} placeholders of name parameters. A practice for macOS also gives identifier, macos.pkg.identifier of the definition (a reverse-DNS name such as com.example.synth).",
+      "description": "The product of a definition made from this practice (kompou init --practice, kompou-gui): its name and its manufacturer, with ${parameter} placeholders of name parameters. A practice for macOS also gives identifier, macos.pkg.identifier of the definition (a reverse-DNS name such as com.example.synth). A practice for Linux gives packageName, maintainer and license, those of the linux section.",
       "type": "object",
       "additionalProperties": false,
       "required": ["name", "manufacturer"],
       "properties": {
         "name": { "type": "string", "minLength": 1 },
         "manufacturer": { "type": "string", "minLength": 1 },
-        "identifier": { "type": "string", "minLength": 1 }
+        "identifier": { "type": "string", "minLength": 1 },
+        "packageName": { "type": "string", "minLength": 1 },
+        "maintainer": { "type": "string", "minLength": 1 },
+        "license": { "type": "string", "minLength": 1 }
       }
     },
     "folderNames": {

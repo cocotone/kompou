@@ -2,6 +2,7 @@
 # porting/common/tests/CMakeLists.txt (include()), so that they run on Windows, macOS and Linux. They need an esbuild.
 #   _linux_out      the folder for what they write
 #   _linux_env      optional: environment variables of kompou (KOMPOU_ESBUILD, where it does not find esbuild itself)
+#   _practice_tsc   optional: -DNODE= and -DTSC= for PracticeLinux.cmake
 #   KOMPOU_BSDTAR   optional: the program that reads the packages back
 # Installing the packages, by hand in a throwaway system: tests/linux/install-check.sh (Debian, Ubuntu) and
 # install-check-rpm.sh (Fedora, RHEL).
@@ -16,6 +17,21 @@ foreach(_name Deb Rpm)
            COMMAND ${CMAKE_COMMAND} -DKOMPOU=$<TARGET_FILE:kompou> "-DENTRY=${_linux_keys}" "-DWORK=${_linux_out}/keys-${_format}"
                    "-DBSDTAR=${KOMPOU_BSDTAR}" -P "${CMAKE_CURRENT_LIST_DIR}/${_name}Archive.cmake")
   list(APPEND _linux_tests linux.keys-${_format})
+endforeach()
+# `kompou init --practice audio-plugin-linux`: a definition for the Linux targets, built and read back.
+add_test(NAME init.practice-linux
+         COMMAND ${CMAKE_COMMAND} -DKOMPOU=$<TARGET_FILE:kompou> "-DPRACTICE=${_linux_root}/practices/audio-plugin-linux.json"
+                 "-DWORK=${_linux_out}/init-practice-linux" ${_practice_tsc} "-DBSDTAR=${KOMPOU_BSDTAR}"
+                 -P "${CMAKE_CURRENT_LIST_DIR}/PracticeLinux.cmake")
+list(APPEND _linux_tests init.practice-linux)
+# examples/audio-plugin: the bundles of VST3 and LV2, the CLAP file and the presets.
+foreach(_format deb rpm)
+  add_test(NAME linux.example-audio-plugin-${_format}
+           COMMAND kompou build "${_linux_root}/examples/audio-plugin/installer.ts" --target ${_format} -o "${_linux_out}/example-audio-plugin.${_format}")
+  set_tests_properties(linux.example-audio-plugin-${_format} PROPERTIES
+                       PASS_REGULAR_EXPRESSION "built [^\n]*example-audio-plugin\\.${_format} \\(kompou-example-synth 1\\.0\\.0 for [a-z0-9_]+, 7 files\\)"
+                       FAIL_REGULAR_EXPRESSION "warning KOMPOU")
+  list(APPEND _linux_tests linux.example-audio-plugin-${_format})
 endforeach()
 # examples/hello and examples/desktop-app for Linux (build.hello and build.desktop-app-example are the .msi).
 foreach(_format deb rpm)
