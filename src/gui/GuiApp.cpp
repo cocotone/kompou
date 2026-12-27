@@ -366,6 +366,7 @@ struct App::Impl {
     std::unique_ptr<choc::ui::DesktopWindow> window;
     std::unique_ptr<choc::ui::WebView> webview;
     bool pageBound = false;
+    bool unsaved = false;  // the Editor has unsaved changes (kompou_setUnsaved)
 
     // Results waiting to be fetched by the page (/data/<id>).
     std::mutex resultsMutex;
@@ -516,6 +517,11 @@ struct App::Impl {
 
         wv.bind("kompou_setTitle", [this](const ValueView& args) -> Value {
             window->setWindowTitle(argString(args, 0));
+            return choc::value::createBool(true);
+        });
+
+        wv.bind("kompou_setUnsaved", [this](const ValueView& args) -> Value {
+            unsaved = args.size() > 0 && args[0].isBool() && args[0].getBool();
             return choc::value::createBool(true);
         });
 
@@ -973,6 +979,7 @@ bool App::start() {
     d.window->setMinimumSize(960, 600);
     d.window->centreWithSize(1360, 880);
     d.window->windowClosed = [] { choc::messageloop::stop(); };
+    askBeforeClosing(d.window->getWindowHandle(), [&d] { return d.unsaved; });
 
     choc::ui::WebView::Options opts;
 #ifndef NDEBUG

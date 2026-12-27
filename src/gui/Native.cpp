@@ -12,6 +12,8 @@
 #include <chrono>
 #include <cstdio>
 #include <filesystem>
+#include <functional>
+#include <utility>
 
 namespace fs = std::filesystem;
 
@@ -164,6 +166,32 @@ void setWindowTheme(void* window, bool dark, bool /*chosen: the page tells every
     // --base in style.css (SolidBackgroundFillColorBase).
     COLORREF caption = dark ? RGB(0x20, 0x20, 0x20) : RGB(0xf3, 0xf3, 0xf3);
     DwmSetWindowAttribute(hwnd, 35, &caption, sizeof(caption));
+}
+
+namespace {
+
+WNDPROC windowProcedure = nullptr;  // choc's
+std::function<bool()> unsavedChanges;
+
+LRESULT CALLBACK closingProcedure(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam) {
+    if (message == WM_CLOSE) {
+        static bool asking = false;
+        if (asking) return 0;
+        asking = true;
+        bool close = !unsavedChanges() || MessageBoxW(hwnd, widen(closeQuestion).c_str(), L"Kompou",
+                                                      MB_ICONWARNING | MB_YESNO | MB_DEFBUTTON2) == IDYES;
+        asking = false;
+        if (!close) return 0;
+    }
+    return CallWindowProcW(windowProcedure, hwnd, message, wParam, lParam);
+}
+
+} // namespace
+
+void askBeforeClosing(void* window, std::function<bool()> unsaved) {
+    unsavedChanges = std::move(unsaved);
+    windowProcedure = reinterpret_cast<WNDPROC>(
+        SetWindowLongPtrW(static_cast<HWND>(window), GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(closingProcedure)));
 }
 
 std::vector<std::string> systemAccentPalette() {

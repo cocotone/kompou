@@ -33,7 +33,9 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <functional>
 #include <string>
+#include <utility>
 #include <vector>
 
 // src/res/kompou.ico, embedded by porting/linux/common/Gui.cmake.
@@ -339,6 +341,27 @@ void setWindowTheme(void* window, bool dark, bool chosen) {
     (void)window;
     themeChosen = chosen;
     setPreferDark(chosen ? dark : systemUsesDarkTheme());
+}
+
+void askBeforeClosing(void* window, std::function<bool()> unsaved) {
+    if (!window) return;
+    static std::function<bool()> unsavedChanges;
+    unsavedChanges = std::move(unsaved);
+    // Without a handler of delete-event, GTK destroys the window, which ends the app (choc).
+    g_signal_connect(G_OBJECT(window), "delete-event",
+                     G_CALLBACK(+[](GtkWidget* widget, GdkEvent*, gpointer) -> gboolean {
+                         if (!unsavedChanges()) return FALSE;
+                         GtkWidget* dialog = gtk_message_dialog_new(GTK_WINDOW(widget), GTK_DIALOG_MODAL, GTK_MESSAGE_WARNING,
+                                                                    GTK_BUTTONS_NONE, "%s", closeQuestion);
+                         gtk_window_set_title(GTK_WINDOW(dialog), "Kompou");
+                         gtk_dialog_add_buttons(GTK_DIALOG(dialog), "_Cancel", GTK_RESPONSE_CANCEL, "_Discard Changes",
+                                                GTK_RESPONSE_ACCEPT, nullptr);
+                         gtk_dialog_set_default_response(GTK_DIALOG(dialog), GTK_RESPONSE_CANCEL);
+                         gint response = gtk_dialog_run(GTK_DIALOG(dialog));
+                         gtk_widget_destroy(dialog);
+                         return response == GTK_RESPONSE_ACCEPT ? FALSE : TRUE;  // TRUE: handled, the window stays
+                     }),
+                     nullptr);
 }
 
 std::vector<std::string> systemAccentPalette() {

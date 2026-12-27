@@ -20,6 +20,7 @@
 
 #import <AppKit/AppKit.h>
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
+#import <objc/runtime.h>
 
 #include <fcntl.h>
 #include <spawn.h>
@@ -30,9 +31,23 @@
 #include <cstdio>
 #include <functional>
 #include <string>
+#include <utility>
 #include <vector>
 
 extern char** environ;
+
+/// Quit (the menu, the Dock, logging out) goes past the window: it asks here (askBeforeClosing).
+@interface KompouAppDelegate : NSObject <NSApplicationDelegate> {
+@public
+    std::function<bool()> mayClose;
+}
+@end
+
+@implementation KompouAppDelegate
+- (NSApplicationTerminateReply)applicationShouldTerminate:(NSApplication*)sender {
+    return mayClose() ? NSTerminateNow : NSTerminateCancel;
+}
+@end
 
 /// The target of the menu items that run a command of the page (installApplicationMenu): the command is the item's
 /// representedObject.
@@ -202,6 +217,40 @@ void setWindowTheme(void* window, bool dark, bool chosen) {
                                        double v = ([name isEqualToString:NSAppearanceNameDarkAqua] ? 0x20 : 0xf3) / 255.0;
                                        return [NSColor colorWithSRGBRed:v green:v blue:v alpha:1];
                                    }];
+    }
+}
+
+void askBeforeClosing(void* window, std::function<bool()> unsaved) {
+    @autoreleasepool {
+        NSWindow* w = (__bridge NSWindow*)window;
+        if (!w) return;
+        auto mayClose = [unsaved = std::move(unsaved)] {
+            static bool asking = false;
+            if (asking) return false;
+            if (!unsaved()) return true;
+            asking = true;
+            [NSApp activateIgnoringOtherApps:YES];  // Quit in the Dock's menu does not bring the app to the front
+            NSAlert* alert = [[NSAlert alloc] init];
+            alert.messageText = @"Kompou";
+            alert.informativeText = ns(closeQuestion);
+            alert.alertStyle = NSAlertStyleWarning;
+            [alert addButtonWithTitle:@"Cancel"];
+            [alert addButtonWithTitle:@"Discard Changes"].hasDestructiveAction = YES;
+            bool close = [alert runModal] == NSAlertSecondButtonReturn;
+            asking = false;
+            return close;
+        };
+        static KompouAppDelegate* application = [[KompouAppDelegate alloc] init];  // NSApp does not retain its delegate
+        application->mayClose = mayClose;
+        NSApp.delegate = application;
+        // The window's delegate is choc's, whose windowShouldClose: always closes: ask first.
+        SEL selector = @selector(windowShouldClose:);
+        Method method = class_getInstanceMethod([(NSObject*)w.delegate class], selector);
+        if (!method) return;
+        auto original = reinterpret_cast<BOOL (*)(id, SEL, id)>(method_getImplementation(method));
+        method_setImplementation(method, imp_implementationWithBlock(^BOOL(id self, id sender) {
+            return mayClose() ? original(self, selector, sender) : NO;
+        }));
     }
 }
 

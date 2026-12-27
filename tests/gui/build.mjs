@@ -87,6 +87,7 @@ function start({ storage = new Map(), macosTargets = true, os = "Windows", inner
     kompou_stat: async () => ({}),
     kompou_findEsbuild: async (_, chosen) => chosen || page.esbuild,
     kompou_setTitle: async () => {},
+    kompou_setUnsaved: async (unsaved) => (page.unsaved = unsaved),
     kompou_setTheme: async (...args) => page.themes.push(args),
     kompou_probe: async () => ({ exists: true }),
     kompou_createFromPractice: async (_, answers, folder) => ({ path: `${folder}\\installer.ts` }),
@@ -235,9 +236,15 @@ const last = (page) => page.builds.at(-1) && { target: page.builds.at(-1).target
   p.choose("pkg");
   p.edit("changed");
   p.agree = false;
+  check("the host is told of unsaved changes", p.unsaved, true);
+  p.App.mode = "previewer";
+  p.App.updateTitle();
+  check("while the Previewer is shown too", p.unsaved, true);
+  p.App.mode = "editor";
+  p.App.updateTitle();
   check("unsaved changes: the project stays open unless the user agrees", [p.close(), p.questions.length, p.$("#topbar-title").textContent], [false, 1, "installer.ts ●  —  C:\\a"]);
   p.agree = true;
-  check("and is closed when the user does", [p.close(), p.questions.length, p.$("#topbar-title").textContent, p.$("#close-file").hidden], [true, 2, "", true]);
+  check("and is closed when the user does", [p.close(), p.questions.length, p.$("#topbar-title").textContent, p.$("#close-file").hidden, p.unsaved], [true, 2, "", true, false]);
   check("the start page has no panes to hide", [p.$("#toggle-left").disabled, p.$("#toggle-right").disabled], [true, true]);
   await p.build();
   check("nothing to build there", p.builds, []);

@@ -280,6 +280,8 @@
     return !!b && !docOf(path).eq(b.saved);
   }
 
+  const unsaved = () => [...E.buffers.keys()].some(isDirty);
+
   /// The file's text as it is written: with the line ends it had when read (CRLF or LF).
   function textOf(path) {
     const b = E.buffers.get(path);
@@ -429,7 +431,7 @@
   }
 
   async function open(path) {
-    if (E.entry && [...E.buffers.keys()].some(isDirty) && E.entry.toLowerCase() !== path.toLowerCase()) {
+    if (E.entry && unsaved() && E.entry.toLowerCase() !== path.toLowerCase()) {
       if (!confirm("There are unsaved changes. Open another definition and discard them?")) return;
     }
     E.entry = path;
@@ -445,6 +447,7 @@
     els.projectRoot.textContent = E.root;
     showTarget();
     renderBuild(null);
+    App.updateTitle();
     await refreshSources();
     if (E.entry === path) await show(path);
     await updateEsbuild();
@@ -457,7 +460,7 @@
   /// Closes the project: back to the start page. A build that runs goes on, and its result is not shown.
   function close() {
     if (!E.entry) return false;
-    if ([...E.buffers.keys()].some(isDirty) && !confirm("There are unsaved changes. Close the project and discard them?")) return false;
+    if (unsaved() && !confirm("There are unsaved changes. Close the project and discard them?")) return false;
     clearTimeout(E.pollTimer);
     E.entry = E.root = E.current = E.lastBuild = null;
     E.sources = [];
@@ -770,9 +773,10 @@
     },
     open,
     close,
+    unsaved,
     title() {
       if (!E.entry) return "";
-      return basename(E.entry) + ([...E.buffers.keys()].some(isDirty) ? " ●" : "") + "  —  " + E.root;
+      return basename(E.entry) + (unsaved() ? " ●" : "") + "  —  " + E.root;
     },
     lastDir() {
       return E.root || "";

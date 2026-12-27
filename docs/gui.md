@@ -16,7 +16,7 @@
 You can also drop a file on the window. Ctrl+1 and Ctrl+2 switch modes, Ctrl+O opens a definition,
 and Ctrl+Shift+O opens a package. Ctrl+W, or the × after the file's name in the top bar, closes the project or the package
 shown and goes back to the start page of its mode; the other mode keeps what it has open. The app asks first when the project
-has unsaved changes. A build that runs goes on, but its result is not shown. Before a file is open, each mode lists the files opened last (up to
+has unsaved changes, and so it does when the window is closed. A build that runs goes on, but its result is not shown. Before a file is open, each mode lists the files opened last (up to
 eight definitions and eight packages); click one to open it again. A right click on one opens it, shows it in Explorer,
 copies its path or removes it from the list, and **Clear** empties the list. The files themselves are not touched.
 

@@ -1083,6 +1083,8 @@ const App = {
     const label = this.mode === "previewer" ? "Close package" : "Close project";
     close.title = label + " (Ctrl+W)";
     close.setAttribute("aria-label", label);
+    // The host asks before the window is closed with unsaved changes, whichever mode is shown.
+    host.call("setUnsaved", !!this.views.editor?.unsaved?.());
     host.call("setTitle", t ? `${t} — Kompou` : "Kompou");
   },
 

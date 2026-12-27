@@ -1,6 +1,7 @@
 // Win32 helpers for kompou-gui that choc does not provide: file dialogs and shell integration.
 #pragma once
 
+#include <functional>
 #include <optional>
 #include <string>
 #include <vector>
@@ -48,6 +49,13 @@ bool systemUsesDarkTheme();
 /// read as one surface (as with Mica). `chosen`: the user chose the theme in the app; false: it is the system's, and the
 /// window follows the system (macOS and Linux, where the page gets the window's theme as prefers-color-scheme).
 void setWindowTheme(void* window, bool dark, bool chosen);
+
+/// Asks the user before the window is closed, or the app quit (macOS), while `unsaved()` is true; it stays open when the
+/// user does not agree. Both run on the message thread. For the app's one window.
+void askBeforeClosing(void* window, std::function<bool()> unsaved);
+
+/// The question of askBeforeClosing.
+inline constexpr char closeQuestion[] = "There are unsaved changes. Close Kompou and discard them?";
 
 /// The user's accent colour palette as "#rrggbb" strings, from the lightest to the darkest:
 /// Light3, Light2, Light1, Accent, Dark1, Dark2, Dark3. Empty if Windows does not provide one.
