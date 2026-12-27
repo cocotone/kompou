@@ -253,7 +253,7 @@ See [signing.md](signing.md).
 | `KOMPOU1010` | error | a directory id is not an identifier |
 | `KOMPOU1011` | error | a standard folder is redefined |
 | `KOMPOU1012` | error | a directory is defined twice |
-| `KOMPOU1013` | error | the parent of a directory does not exist |
+| `KOMPOU1013` | error | the parent of a directory does not exist, or is a macOS folder in a `.msi` build |
 | `KOMPOU1014` | error | a directory is its own ancestor |
 | `KOMPOU1015` | error | a directory name is not a valid folder name |
 | `KOMPOU1016` | error | an x86 package uses a 64-bit folder |
@@ -268,7 +268,7 @@ See [signing.md](signing.md).
 | `KOMPOU1030` | error | there are components but no features |
 | `KOMPOU1031` | error | a component id is not an identifier |
 | `KOMPOU1032` | error | a component is defined twice |
-| `KOMPOU1033` | error | the directory of a component does not exist |
+| `KOMPOU1033` | error | the directory of a component does not exist, or is a macOS folder in a `.msi` build |
 | `KOMPOU1034` | error | a component is not part of any feature |
 | `KOMPOU1035` | error | a feature of a component does not exist |
 | `KOMPOU1036` | error | a component marks more than one key path |

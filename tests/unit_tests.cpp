@@ -711,6 +711,27 @@ TEST(bad_version_is_reported) {
     CHECK(hasCode(l.diags, "KOMPOU1002"));
 }
 
+// A macOS folder in a .msi build: the message says so, and the fix names the targets, not the folders of Windows.
+TEST(mac_folder_in_msi_names_the_target) {
+    auto check = [](const Lowered& l, const std::string& code, const std::string& choice) {
+        CHECK(!l.ok);
+        bool found = false;
+        for (auto& i : l.diags.items)
+            if (i.code == code)
+                found = i.message.find("is a folder of macOS") != std::string::npos && i.fix.find("--target pkg") != std::string::npos &&
+                        i.fix.find(choice) != std::string::npos;
+        CHECK(found);
+    };
+    check(lowerJson(replaceAll(definition("1.0.0"), "ProgramFiles64Folder", "MacVST3Folder")), "KOMPOU1013",
+          R"(parent: target() === "msi" ? "ProgramFiles64Folder" : "MacVST3Folder")");
+    check(lowerJson(replaceAll(definition("1.0.0"), R"("directory": "INSTALLFOLDER")", R"("directory": "MacVST3Folder")")), "KOMPOU1033",
+          R"(directory: target() === "msi" ? "ProgramFiles64Folder" : "MacVST3Folder")");
+    // A folder that is not known at all is reported as before.
+    auto typo = lowerJson(replaceAll(definition("1.0.0"), "ProgramFiles64Folder", "ProgramFilez64Folder"));
+    CHECK(hasCode(typo.diags, "KOMPOU1013"));
+    for (auto& i : typo.diags.items) CHECK(i.fix.find("--target") == std::string::npos);
+}
+
 TEST(multi_file_component_needs_key_path) {
     auto json = definition("1.0.0", R"(, "tables": {})");
     json = replaceAll(json, R"("file": "hello.txt")", R"("files": ["hello.txt", { "source": "hello.txt", "name": "copy.txt" }])");

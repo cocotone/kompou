@@ -5,6 +5,7 @@
 #include "msi/Sequences.h"
 #include "msi/Ui.h"
 #include "msi/ShortNames.h"
+#include "pkg/Folders.h"
 
 #include <choc/text/choc_JSON.h>
 
@@ -445,6 +446,17 @@ private:
         if (findStdDir(id)) referencedStdDirs.insert(id);
     }
 
+    /// Reports a folder of macOS used as `key` ("parent", "directory") where a .msi needs a folder of Windows: most
+    /// likely the definition is for macOS and the target is the wrong one. False when `folder` is no macOS folder.
+    bool macFolder(const char* code, const std::string& where, const std::string& what, const char* key, const std::string& folder) {
+        if (!kompou::pkg::findMacFolder(folder)) return false;
+        diags.error(code, where, what + " is a folder of macOS, which a .msi cannot install into",
+                    "For a macOS package, build with --target pkg or dmg (in kompou-gui, choose .pkg or .dmg next to Build).\n"
+                    "For both, choose the folder per target:\n" +
+                        std::string(key) + ": target() === \"msi\" ? \"ProgramFiles64Folder\" : \"" + folder + "\".");
+        return true;
+    }
+
     void directories() {
         for (auto& d : pkg.directories) {
             if (!isMsiIdentifier(d.id)) {
@@ -467,6 +479,8 @@ private:
         // Parent validation + cycle detection.
         for (auto& [id, d] : userDirs) {
             if (!isKnownDirectory(d->parent)) {
+                if (macFolder("KOMPOU1013", d->where, "parent '" + d->parent + "' of directory '" + id + "'", "parent", d->parent))
+                    continue;
                 diags.error("KOMPOU1013", d->where, "parent '" + d->parent + "' of directory '" + id + "' does not exist",
                             "Use another directory id or a standard folder such as ProgramFiles64Folder, ProgramFilesFolder,\n"
                             "ProgramMenuFolder, DesktopFolder, CommonAppDataFolder, LocalAppDataFolder.");
@@ -672,6 +686,7 @@ private:
                 continue;
             }
             if (!isKnownDirectory(c.directory)) {
+                if (macFolder("KOMPOU1033", w + ".directory", "directory '" + c.directory + "'", "directory", c.directory)) continue;
                 diags.error("KOMPOU1033", w + ".directory", "directory '" + c.directory + "' does not exist",
                             "Define it under `directories` or use a standard folder id.");
                 continue;
