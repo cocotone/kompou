@@ -7,6 +7,7 @@
 #include "core/Text.h"
 #include "core/TsText.h"
 #include "core/Uuid.h"
+#include "frontend/Frontend.h"
 #include "ir/FromJson.h"
 #include "ir/Localization.h"
 #include "js/QuickJS.h"
@@ -743,6 +744,28 @@ TEST(mac_folder_in_msi_names_the_target) {
     auto typo = lowerJson(replaceAll(definition("1.0.0"), "ProgramFiles64Folder", "ProgramFilez64Folder"));
     CHECK(hasCode(typo.diags, "KOMPOU1013"));
     for (auto& i : typo.diags.items) CHECK(i.fix.find("--target") == std::string::npos);
+}
+
+TEST(missing_folder_of_a_definition_names_the_path) {
+    auto work = std::filesystem::temp_directory_path() / ("kompou-unit-" + formatGuid(uuidV4()));
+    std::filesystem::create_directories(work);
+    // The fix of KOMPOU0202 for a plain CommonJS definition, which needs no esbuild.
+    auto fixOf = [&](const std::string& statement) {
+        std::ofstream(work / "installer.js", std::ios::binary) << "const k = require(\"kompou\");\n" << statement << "\n";
+        frontend::Options opt;
+        opt.entry = (work / "installer.js").u8string();
+        std::string json, fix;
+        Diagnostics d;
+        CHECK(!frontend::evaluateDefinition(opt, json, d));
+        for (auto& i : d.items)
+            if (i.code == "KOMPOU0202") fix = i.fix;
+        return fix;
+    };
+    for (auto statement : {R"(k.importDirectory("build/App.vst3", { directory: "D", feature: "F" });)", R"(k.importRegFile("app.reg");)"})
+        CHECK(fixOf(statement).find("relative to the folder of installer.js") != std::string::npos);
+    CHECK(fixOf("throw new Error(\"mine\");").find("Fix the error above") != std::string::npos);
+    std::error_code ec;
+    std::filesystem::remove_all(work, ec);
 }
 
 TEST(multi_file_component_needs_key_path) {

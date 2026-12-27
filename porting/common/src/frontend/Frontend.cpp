@@ -323,8 +323,14 @@ bool evaluateDefinition(const Options& opt, std::string& json, Diagnostics& d) {
         }
         json = std::string(result.getString());
     } catch (const choc::javascript::Error& e) {
-        d.error("KOMPOU0202", entry.filename().u8string(), std::string("evaluating the definition failed: ") + e.what(),
-                "Fix the error above. Only the \"kompou\" module is available at evaluation time (no Node.js APIs).");
+        // A folder or a file that the definition reads and that is not there (listFiles, readText): often the output of a
+        // build that has not run yet.
+        const std::string what = e.what();
+        const bool missing = what.find("importDirectory(): folder not found: ") != std::string::npos || what.find("file not found: ") != std::string::npos;
+        d.error("KOMPOU0202", entry.filename().u8string(), "evaluating the definition failed: " + what,
+                missing ? "Check the path: it is relative to the folder of " + entry.filename().u8string() +
+                              ". If your build makes the files, run that build first."
+                        : "Fix the error above. Only the \"kompou\" module is available at evaluation time (no Node.js APIs).");
         return false;
     }
     return true;
