@@ -365,7 +365,11 @@ label:has(> input[type=checkbox]) { display: inline-flex; align-items: center; g
   border-radius: 2px;
   background: var(--accent);
 }
-.topbar-title { flex: 1; min-width: 0; color: var(--muted); font-size: 12px; line-height: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* The file shown, with the button that closes it right after its name. */
+.topbar-file { flex: 1; min-width: 0; display: flex; align-items: center; gap: 4px; }
+#close-file { flex: none; min-height: 24px; width: 24px; padding: 0; }
+#close-file .icon { font-size: 12px; }
+.topbar-title { min-width: 0; color: var(--muted); font-size: 12px; line-height: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .topbar-actions { display: flex; gap: 8px; }
 /* In a narrow window, Examples and Practices are icons only (their title says what they are): every button fits. */
 @media (max-width: 1160px) {

@@ -265,7 +265,9 @@ void installApplicationMenu(std::function<void(const std::string&)> command) {
         [window addItemWithTitle:@"Minimize" action:@selector(performMiniaturize:) keyEquivalent:@"m"];
         [window addItemWithTitle:@"Zoom" action:@selector(performZoom:) keyEquivalent:@""];
         [window addItem:[NSMenuItem separatorItem]];
-        [window addItemWithTitle:@"Close" action:@selector(performClose:) keyEquivalent:@"w"];
+        // Command-W is the page's: it closes the project or the package shown.
+        NSMenuItem* closeWindow = [window addItemWithTitle:@"Close Window" action:@selector(performClose:) keyEquivalent:@"W"];
+        closeWindow.keyEquivalentModifierMask = NSEventModifierFlagCommand | NSEventModifierFlagShift;
         NSApp.windowsMenu = window;
 
         NSMenu* help = submenu(@"Help");

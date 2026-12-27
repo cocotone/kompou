@@ -103,8 +103,8 @@ Examples menu).
 $ open kompou-gui.app --args "$PWD/installer.ts"
 ```
 
-- Paths are shown with `/`. The shortcuts use ⌘ where Windows uses Ctrl (⌘1 to ⌘4, ⌘O, ⌘⇧O, ⌘S, ⌘B); copy,
-  paste and undo are in the Edit menu. The code editor's own keys are the Mac ones too (⌘F to search, ⌘Z to undo).
+- Paths are shown with `/`. The shortcuts use ⌘ where Windows uses Ctrl (⌘1 to ⌘4, ⌘O, ⌘⇧O, ⌘W, ⌘S, ⌘B), and
+  ⌘⇧W closes the window; copy, paste and undo are in the Edit menu. The code editor's own keys are the Mac ones too (⌘F to search, ⌘Z to undo).
 - The icons are drawn for macOS, which does not have the Windows icon font the page uses, and the text is in the
   Mac's fonts (the system font, SF Mono for code).
 - "Show in Finder" takes the place of Explorer. "Open in editor" uses Visual Studio Code (`code` on the `PATH`
@@ -152,8 +152,8 @@ installed. Its `share/` has the desktop file and the icons: copy them into `~/.l
 
 - `cmake --install build/linux-rust --prefix ~/.local` also installs a desktop file and the icons, so Kompou
   appears with the desktop's applications.
-- Paths are shown with `/`. The shortcuts are the Windows ones (Ctrl+1 to Ctrl+4, Ctrl+O, Ctrl+Shift+O, Ctrl+S,
-  Ctrl+B).
+- Paths are shown with `/`. The shortcuts are the Windows ones (Ctrl+1 to Ctrl+4, Ctrl+O, Ctrl+Shift+O, Ctrl+W,
+  Ctrl+S, Ctrl+B).
 - The icons are drawn for Linux, as on the Mac, and the text is in the desktop's font; code is in Cascadia Mono when
   it is installed, otherwise in the distribution's monospace font (DejaVu Sans Mono and so on).
 - "Show in Folder" takes the place of "Show in Explorer": the file manager opens with the file selected (Files,

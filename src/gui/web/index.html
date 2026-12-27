@@ -19,7 +19,10 @@
     <button class="mode" role="tab" data-mode="editor" title="Edit and build a package definition (Ctrl+1)">Editor</button>
     <button class="mode" role="tab" data-mode="previewer" title="See what a package does to the system (Ctrl+2)">Previewer</button>
   </nav>
-  <div class="topbar-title" id="topbar-title"></div>
+  <div class="topbar-file">
+    <span class="topbar-title" id="topbar-title"></span>
+    <button class="subtle" id="close-file" hidden><span class="icon" aria-hidden="true">&#xE711;</span></button>
+  </div>
   <div class="topbar-actions">
     <button class="subtle" id="examples-button" hidden aria-haspopup="menu" title="Open a copy of an example that comes with Kompou"><span class="icon" aria-hidden="true">&#xE8F1;</span>Examples</button>
     <button class="subtle" id="practices-button" title="How kinds of products are installed: Kompou's practices and yours"><span class="icon" aria-hidden="true">&#xE73E;</span>Practices</button>

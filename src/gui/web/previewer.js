@@ -156,6 +156,17 @@
     App.updateTitle();
   }
 
+  /// Closes the package, or stops waiting for the one being read: back to the start page.
+  function close() {
+    if (!P.path) return false;
+    ++P.loadSeq;
+    Object.assign(P, { path: null, report: null, fromBuild: null, scope: "", overrides: {}, selected: new Set(), dialogs: {}, tables: null });
+    $("#previewer-busy").hidden = true;
+    $("#previewer-layout").hidden = true;
+    $("#previewer-welcome").hidden = false;
+    return true;
+  }
+
   function reinspect() {
     if (P.path) load(P.path);
   }
@@ -755,6 +766,7 @@
           })
           .catch(e => (P.dialogs[state] = { dialogs: [], message: e.message }))
           .finally(() => {
+            if (P.path !== path || !P.report) return; // closed, or another package opened, meanwhile
             renderSidebar();
             if (P.section === "dialogs" && P.dialogState === state) renderSection();
           });
@@ -774,7 +786,7 @@
             if (P.path === path) P.tables = res;
           })
           .catch(e => toast(e.message))
-          .finally(() => P.section === "tables" && renderSection());
+          .finally(() => P.path === path && P.report && P.section === "tables" && renderSection());
         return;
       }
       for (const b of $$("[data-table]", body))
@@ -817,6 +829,7 @@
       }
       load(path, opts);
     },
+    close,
     title() {
       if (!P.report) return "";
       const p = P.report.package;

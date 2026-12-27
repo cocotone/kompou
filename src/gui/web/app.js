@@ -1078,7 +1078,19 @@ const App = {
     const view = this.views[this.mode];
     const t = view?.title?.() || "";
     $("#topbar-title").textContent = t;
+    const close = $("#close-file");
+    close.hidden = !t;
+    const label = this.mode === "previewer" ? "Close package" : "Close project";
+    close.title = label + " (Ctrl+W)";
+    close.setAttribute("aria-label", label);
     host.call("setTitle", t ? `${t} — Kompou` : "Kompou");
+  },
+
+  /// Closes the project or the package shown, back to the start page of its mode. The other mode keeps what it has open.
+  close() {
+    if (!$("#modal").hidden || !this.views[this.mode]?.close?.()) return;
+    menus.close();
+    this.setMode(this.mode); // the start page, with its recent files
   },
 
   /// Opens a path in the view that fits it: a package in the Previewer, a definition in the Editor, a folder by the
@@ -1136,6 +1148,7 @@ const App = {
     for (const b of $$(".mode")) b.onclick = () => this.setMode(b.dataset.mode);
     $("#open-definition").onclick = () => this.pick("definition");
     $("#open-msi").onclick = () => this.pick("msi");
+    $("#close-file").onclick = () => this.close();
     document.addEventListener("click", e => {
       const a = e.target.closest("[data-action]");
       if (a?.dataset.action === "open-definition") this.pick("definition");
@@ -1154,6 +1167,7 @@ const App = {
       if (e.ctrlKey && e.key === "4") (e.preventDefault(), panes.toggle("right"));
       if (e.ctrlKey && !e.shiftKey && e.key.toLowerCase() === "o") (e.preventDefault(), this.pick("definition"));
       if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === "o") (e.preventDefault(), this.pick("msi"));
+      if (e.ctrlKey && !e.shiftKey && e.key.toLowerCase() === "w") (e.preventDefault(), this.close());
     });
     // Dropping a file on the window: the host turns the navigation into this event.
     host.on("fileDropped", path => this.openPath(path));

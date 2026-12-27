@@ -332,8 +332,11 @@
   }
 
   // ---------------------------------------------------------------- files
+  /// Reads a file of the project; null when the project was closed or another one opened meanwhile.
   async function loadBuffer(path) {
+    const entry = E.entry;
     const r = await host.call("readText", path);
+    if (E.entry !== entry) return null;
     if (r.error) throw new Error(r.error);
     const state = newState(path, r.text);
     const b = { state, saved: state.doc, eol: /\r\n/.test(r.text) ? "\r\n" : "\n", mtime: r.mtime };
@@ -352,6 +355,7 @@
         toast(e.message);
         return;
       }
+      if (!b) return;
     }
     E.current = path;
     view.setState(b.state);
@@ -403,8 +407,11 @@
   }
 
   async function refreshSources() {
-    E.sources = await host.call("listSources", E.entry);
-    const entryRel = basename(E.entry);
+    const entry = E.entry;
+    const sources = await host.call("listSources", entry);
+    if (E.entry !== entry) return;
+    E.sources = sources;
+    const entryRel = basename(entry);
     if (!E.sources.includes(entryRel)) E.sources.unshift(entryRel);
     renderSources();
   }
@@ -439,11 +446,31 @@
     showTarget();
     renderBuild(null);
     await refreshSources();
-    await show(path);
+    if (E.entry === path) await show(path);
     await updateEsbuild();
+    if (E.entry !== path) return; // closed, or another one opened, meanwhile
     for (const rel of E.sources) if (!(abs(rel) in E.times)) E.times[abs(rel)] = undefined;
     poll(true);
     if (settings.get("buildOnOpen", false)) build();
+  }
+
+  /// Closes the project: back to the start page. A build that runs goes on, and its result is not shown.
+  function close() {
+    if (!E.entry) return false;
+    if ([...E.buffers.keys()].some(isDirty) && !confirm("There are unsaved changes. Close the project and discard them?")) return false;
+    clearTimeout(E.pollTimer);
+    E.entry = E.root = E.current = E.lastBuild = null;
+    E.sources = [];
+    E.buffers.clear();
+    E.times = {};
+    E.buildAgain = false;
+    view.setState(newState("", ""));
+    renderBuild(null);
+    els.sourceList.innerHTML = "";
+    els.banner.hidden = true;
+    els.layout.hidden = true;
+    els.welcome.hidden = false;
+    return true;
   }
 
   /// Shows what the open definition is built into. ICE validation is for an .msi and needs Windows (msi.dll): its check
@@ -503,8 +530,9 @@
   /// Reads the file shown again, keeping the cursor and the scroll position where they can be.
   async function reload(path) {
     const r = await host.call("readText", path);
-    if (r.error) return toast(r.error);
     const b = E.buffers.get(path);
+    if (!b || path !== E.current) return; // closed, or another file shown, meanwhile
+    if (r.error) return toast(r.error);
     const scroll = view.scrollSnapshot();
     const head = view.state.selection.main.head;
     view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: r.text }, effects: scroll });
@@ -521,11 +549,13 @@
   // ---------------------------------------------------------------- watch
   async function poll(initial = false) {
     clearTimeout(E.pollTimer);
-    if (!E.entry) return;
+    const entry = E.entry;
+    if (!entry) return;
     try {
       if (++E.pollCount % 4 === 0) await refreshSources();
       const paths = E.sources.map(abs);
       const times = await host.call("stat", paths);
+      if (E.entry !== entry) return; // open() polls the project opened meanwhile
       let changed = false;
       for (const p of paths) {
         const t = times[p];
@@ -550,21 +580,21 @@
     } catch (e) {
       console.warn(e);
     }
-    E.pollTimer = setTimeout(() => poll(), 1500);
+    if (E.entry === entry) E.pollTimer = setTimeout(() => poll(), 1500);
   }
 
   // ---------------------------------------------------------------- build
   async function build() {
-    if (!E.entry) return;
+    const entry = E.entry;
+    if (!entry) return;
     if (E.building) {
       E.buildAgain = true;
       return;
     }
-    if (!(await saveAll())) return;
+    if (!(await saveAll()) || E.entry !== entry) return;
     E.building = true;
     els.build.disabled = true;
     els.target.disabled = els.chooseOutput.disabled = els.defaultOutput.disabled = true;
-    const entry = E.entry;
     const target = targets.get(entry);
     els.buildStatus.innerHTML = `<span class="running"><span class="spinner small" role="progressbar" aria-label="Building"></span>Building…</span>`;
     summary(`<span class="spinner small" aria-hidden="true"></span>Building…`);
@@ -583,7 +613,7 @@
     E.building = false;
     els.build.disabled = false;
     els.target.disabled = els.chooseOutput.disabled = els.defaultOutput.disabled = false;
-    // Another definition opened during the build: the result is not about the one shown now.
+    // Closed, or another definition opened, during the build: the result is not about the one shown now.
     if (E.entry === entry) {
       result.target = target;
       E.lastBuild = result;
@@ -735,6 +765,7 @@
       else view.focus();
     },
     open,
+    close,
     title() {
       if (!E.entry) return "";
       return basename(E.entry) + ([...E.buffers.keys()].some(isDirty) ? " ●" : "") + "  —  " + E.root;

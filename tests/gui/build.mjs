@@ -37,6 +37,7 @@ const text = (s) => {
 class View {
   constructor({ state }) {
     this.state = state;
+    View.last = this;
   }
   setState(state) {
     this.state = state;
@@ -61,7 +62,7 @@ const element = (find = () => element()) => ({
 function start({ storage = new Map(), macosTargets = true, os = "Windows", innerWidth = 1360 } = {}) {
   const elements = new Map();
   const $ = (selector) => elements.get(selector) ?? elements.set(selector, element($)).get(selector);
-  const page = { $, builds: [], previews: [], revealed: [], asked: [], picked: null, themes: [], system: { matches: false, addEventListener: (_, f) => (page.system.changed = f) }, data: new Map(), storage };
+  const page = { $, questions: [], agree: true, read: null, builds: [], previews: [], revealed: [], asked: [], picked: null, themes: [], system: { matches: false, addEventListener: (_, f) => (page.system.changed = f) }, data: new Map(), storage };
   $("#editor-layout").hidden = $("#previewer-layout").hidden = true; // as in index.html
   const context = vm.createContext({
     console, CM, innerWidth,
@@ -69,7 +70,7 @@ function start({ storage = new Map(), macosTargets = true, os = "Windows", inner
                 addEventListener() {}, documentElement: element() },
     localStorage: { getItem: (k) => storage.get(k) ?? null, setItem: (k, v) => storage.set(k, v), removeItem: (k) => storage.delete(k) },
     matchMedia: () => page.system,
-    addEventListener() {}, setTimeout: () => 0, clearTimeout() {}, confirm: () => true, navigator: { language: "en" },
+    addEventListener() {}, setTimeout: () => 0, clearTimeout() {}, confirm: (question) => (page.questions.push(question), page.agree), navigator: { language: "en" },
     fetch: async (url) => ({ json: async () => page.data.get(url) }),
     // The host. A build waits for page.finish().
     kompou_build: (id, request) => page.builds.push({ id, ...request }),
@@ -80,7 +81,8 @@ function start({ storage = new Map(), macosTargets = true, os = "Windows", inner
       page.data.set(`/data/${id}`, { path: page.picked });
       setImmediate(() => context.kompouHost.complete(id, true));
     },
-    kompou_readText: async () => ({ text: "export default 1;", mtime: 1 }),
+    // A file is read at once, or when the promise page.read is fulfilled.
+    kompou_readText: async () => (await page.read, { text: "export default 1;", mtime: 1 }),
     kompou_listSources: async () => ["installer.ts"],
     kompou_stat: async () => ({}),
     kompou_findEsbuild: async () => "esbuild",
@@ -113,6 +115,10 @@ function start({ storage = new Map(), macosTargets = true, os = "Windows", inner
     },
     key: (id, key) => $(`#${id}-splitter`).onkeydown({ key, preventDefault() {} }),
     open: async (path) => (App.views.editor.open(path), settle()),
+    /// Types into the file shown.
+    edit: ((view) => (doc) => ((view.state = { ...view.state, doc: text(doc) }), App.updateTitle()))(View.last),
+    /// Closes what is shown, and tells whether the start page of the Editor is there.
+    close: () => (App.close(), !$("#editor-welcome").hidden && $("#editor-layout").hidden),
     choose: (target) => (($("#opt-target").value = target), $("#opt-target").onchange()),
     build: async () => ($("#build").onclick(), settle()),
     /// The host's answer to the last build.
@@ -212,6 +218,50 @@ const last = (page) => page.builds.at(-1) && { target: page.builds.at(-1).target
   await mac.open("\\Users\\me\\installer.ts");
   await mac.chooseOutput("/Users/me/out");
   check("a folder of macOS or Linux, as the page writes paths", mac.output(), "Output: \\Users\\me\\out\\installer.msi");
+}
+
+{
+  const storage = new Map();
+  const p = start({ storage });
+  p.$("#modal").hidden = true;
+  p.$("#editor-welcome").hidden = false;
+  p.App.updateTitle();
+  check("nothing to close on the start page", [p.$("#close-file").hidden, p.App.close(), p.questions], [true, undefined, []]);
+  await p.open(A);
+  check("an open project can be closed", [p.$("#close-file").hidden, p.$("#close-file").title], [false, "Close project (Ctrl+W)"]);
+  p.$("#modal").hidden = false;
+  check("not under a dialog of the page", p.close(), false);
+  p.$("#modal").hidden = true;
+  p.choose("pkg");
+  p.edit("changed");
+  p.agree = false;
+  check("unsaved changes: the project stays open unless the user agrees", [p.close(), p.questions.length, p.$("#topbar-title").textContent], [false, 1, "installer.ts ●  —  C:\\a"]);
+  p.agree = true;
+  check("and is closed when the user does", [p.close(), p.questions.length, p.$("#topbar-title").textContent, p.$("#close-file").hidden], [true, 2, "", true]);
+  check("the start page has no panes to hide", [p.$("#toggle-left").disabled, p.$("#toggle-right").disabled], [true, true]);
+  await p.build();
+  check("nothing to build there", p.builds, []);
+  await p.open(A);
+  check("the project opens again without its changes, with its settings", [p.$("#topbar-title").textContent, p.$("#opt-target").value, p.recent.list("definitions")],
+        ["installer.ts  —  C:\\a", "pkg", [A]]);
+  p.choose("msi");
+  await p.build();
+  await p.build(); // asked for again during the build
+  check("a project without changes is closed without a question, during a build too", [p.close(), p.questions.length], [true, 2]);
+  await p.finish();
+  check("the build ends, and its result is not shown", [p.previews, p.$("#build-actions").hidden, p.builds.length, p.$("#build").disabled], [[], true, 1, false]);
+  let read;
+  p.read = new Promise((resolve) => (read = resolve));
+  await p.open(B);
+  check("a project is closed while it is read", p.close(), true);
+  read();
+  await settle();
+  check("and stays closed", [p.$("#topbar-title").textContent, p.$("#editor-layout").hidden, p.$("#file-name").textContent], ["", true, "installer.ts"]);
+  await p.open(A);
+  p.App.mode = "previewer";
+  p.App.views.previewer.close = () => true;
+  p.App.close();
+  check("closing the package keeps the project", [p.$("#close-file").title, p.$("#editor-layout").hidden], ["Close package (Ctrl+W)", false]);
 }
 
 {
