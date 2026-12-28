@@ -1,6 +1,6 @@
 #!/bin/sh
-# Installs, upgrades and removes the .rpm files of tests/integration/keys-linux.ts on this Fedora or RHEL system, and checks what
-# is there after each step: what install-check.sh does for the .deb files. It changes the system: run it as root in a throwaway VM.
+# Installs, upgrades and removes the .rpm files of tests/integration/keys-linux.ts on this Fedora, RHEL or openSUSE system, and
+# checks what is there after each step: what install-check.sh does for the .deb files. It changes the system: run it as root in a throwaway VM.
 #
 #   KEYS_LINUX_VERSION=1.2.3 KEYS_LINUX_PLATFORM=arm64 kompou build tests/integration/keys-linux.ts --target rpm -o 1.rpm
 #   KEYS_LINUX_VERSION=1.3.0 KEYS_LINUX_PLATFORM=arm64 kompou build tests/integration/keys-linux.ts --target rpm -o 2.rpm
@@ -19,9 +19,20 @@ check() { # check <what> <command>...
 is() { # is <what> <expected> <actual>
     if [ "$2" = "$3" ]; then echo "ok    $1"; else echo "FAIL  $1: expected '$2', got '$3'"; failures=$((failures + 1)); fi
 }
-dnf_() { # dnf_ <arguments>: its output only when it fails or a script did
-    dnf -y --setopt=localpkg_gpgcheck=0 "$@" > /tmp/dnf.log 2>&1 || { cat /tmp/dnf.log; failures=$((failures + 1)); }
-    if grep -iE 'scriptlet.*(fail|error)|(fail|error).*scriptlet|conflicts with file' /tmp/dnf.log; then failures=$((failures + 1)); fi
+if command -v zypper > /dev/null; then
+    manager() { # manager install|reinstall|remove <package>
+        case $1 in
+            install) zypper --non-interactive install --allow-unsigned-rpm "$2" ;;
+            reinstall) zypper --non-interactive install --allow-unsigned-rpm --force "$2" ;;
+            remove) zypper --non-interactive remove "$2" ;;
+        esac
+    }
+else
+    manager() { dnf -y --setopt=localpkg_gpgcheck=0 "$@"; }
+fi
+manage() { # manage <arguments of manager>: its output only when it fails or a script did
+    manager "$@" > /tmp/manager.log 2>&1 || { cat /tmp/manager.log; failures=$((failures + 1)); }
+    if grep -iE 'script(let)?s?.*(fail|error)|(fail|error).*script|conflicts with file' /tmp/manager.log; then failures=$((failures + 1)); fi
 }
 version() { rpm -q --qf '%{VERSION}' $name 2> /dev/null || true; }
 pid() { systemctl show -p MainPID --value $name; }
@@ -30,7 +41,7 @@ rm -f $log
 
 echo "== installation"
 check "the digests" rpm -K --nosignature "$old"
-dnf_ install "$old"
+manage install "$old"
 is "version" 1.2.3 "$(version)"
 is "the command" "kompou-keys works" "$(kompou-keys)"
 is "the link" /opt/$name/$name "$(readlink /usr/bin/$name)"
@@ -55,7 +66,7 @@ fi
 
 echo "== upgrade, with changed configuration files"
 echo changed > /etc/$name/keys.conf; echo changed > /opt/$name/settings.conf; : > $log
-dnf_ install "$new"
+manage install "$new"
 is "version" 1.3.0 "$(version)"
 is "the scripts" "preinstall upgrade,postinstall upgrade," "$(tr '\n' ',' < $log)"
 is "/etc keeps the change" changed "$(cat /etc/$name/keys.conf)"
@@ -66,7 +77,7 @@ if [ $systemd = yes ]; then
     is "the service runs" active "$(systemctl is-active $name)"
     check "the service was restarted" test "$(pid)" != "$before"
     systemctl disable --now $name > /dev/null 2>&1
-    dnf_ reinstall "$new"
+    manage reinstall "$new"
     is "a service that the administrator disabled stays disabled" disabled "$(systemctl is-enabled $name)"
     is "and stopped" inactive "$(systemctl is-active $name)"
     systemctl enable --now $name > /dev/null 2>&1
@@ -74,7 +85,7 @@ fi
 
 echo "== removal"
 : > $log
-dnf_ remove $name
+manage remove $name
 is "version" "package $name is not installed" "$(rpm -q $name)"
 is "the scripts" "preremove remove,postremove remove," "$(tr '\n' ',' < $log)"
 check "the program is gone" test ! -e /opt/$name/$name
@@ -88,9 +99,9 @@ fi
 rm -rf /etc/$name /opt/$name $log
 
 echo "== installation again, without changes, then removal"
-dnf_ install "$new"
+manage install "$new"
 [ $systemd = yes ] && is "the service runs" active "$(systemctl is-active $name)"
-dnf_ remove $name
+manage remove $name
 check "nothing is left in /opt" test ! -e /opt/$name
 check "nothing is left in /etc" test ! -e /etc/$name
 rm -f $log
