@@ -88,10 +88,10 @@ pane. The esbuild dialog starts in the folder of the esbuild in use.
 - **Project name** and **Location**: the app makes a folder with the project's name in the location, and writes only into
   that folder. The form shows its path. A folder of that name with files in it is not used: the form says so. The name is one that
   Windows, macOS and Linux all take. The location stays for the next project.
-- **Package**: one definition for Windows, macOS and Linux (`.msi`, `.pkg`, `.dmg`, `.deb` and `.rpm`), or one for a single package, as
-  `kompou init` and its `--target` ([cli.md](cli.md#init)). A kompou-gui without
-  the [macOS](macos.md#a-kompou-without-the-macos-targets) or the [Linux targets](linux.md#enabling-the-linux-targets) does not
-  offer their packages.
+- **Package**: one definition for Windows and macOS (`.msi`, `.pkg` and `.dmg`), or one for a single package, as
+  `kompou init` and its `--target` ([cli.md](cli.md#init)). A kompou-gui with the experimental
+  [Linux targets](linux.md#enabling-the-linux-targets) offers `.deb` and `.rpm` too, and one without the
+  [macOS targets](macos.md#a-kompou-without-the-macos-targets) no macOS packages.
 
 The app writes `installer.ts` with a new `upgradeCode`, `msi.d.ts`, `tsconfig.json` and the `README.txt` that the
 definition installs, and opens the definition. It does not write `package.json`, which only projects that use
@@ -125,7 +125,8 @@ also lists the practices that are not used and the files it could not read, with
 folder only an SDK documents when that format is chosen. A format of another platform, such as Audio Unit in a
 practice for Windows, is not offered, and the form says why. The app then writes `installer.ts`, `msi.d.ts` and
 `tsconfig.json` into the project's folder, as `kompou init --practice` does (without its `package.json`), and opens the definition. A definition from a practice for macOS (`audio-plugin-macos`)
-opens with `.pkg` chosen as the package to build, and one from a practice for Linux (`audio-plugin-linux`) with `.deb`.
+opens with `.pkg` chosen as the package to build, and one from a practice for Linux (`audio-plugin-linux`) with `.deb` in a kompou-gui that has the
+experimental [Linux targets](linux.md#enabling-the-linux-targets).
 
 ![kompou-gui: Practices › New installer…, the form, and the new installer.ts in the Editor](images/gui-new-installer.svg)
 
@@ -163,7 +164,7 @@ line numbers, bracket matching, folding, search and replace (Ctrl+F), multiple c
 ([where](#where-the-package-goes)).
 
 - The list next to **Build** chooses the package, as `--target` does: `.msi`, `.pkg` or `.dmg` ([macOS](#macos-packages)),
-  `.deb` or `.rpm` ([Linux](#linux-packages)).
+  and `.deb` or `.rpm` in a kompou-gui that has these experimental targets ([Linux](#linux-packages)).
 - **ICE validation** adds `--validate` (`.msi` only, on Windows only). It is off at first.
 - With **Build on save**, every save rebuilds the package, including changes saved in another editor. It is on at first.
 - The package and these two choices are kept for each definition.
@@ -230,13 +231,15 @@ lacks is in the diagnostics.
 
 ### Linux packages
 
+The Linux targets are experimental: the released kompou-gui is built without them and does not list them
+([linux.md](linux.md#enabling-the-linux-targets)).
+
 With `.deb` or `.rpm` chosen, the Editor builds the package for Debian and Ubuntu or for Fedora, RHEL and openSUSE, on Windows, macOS
 and Linux alike, as `kompou build --target deb` or `rpm` does ([linux.md](linux.md)). The definition needs `linux.packageName`,
 `linux.maintainer` and Linux folders, and for an `.rpm` also `linux.rpm.license`.
 
 - The packages are not signed. Sign an `.rpm` on the command line, with `--signing` ([linux.md](linux.md#signing)).
 - The Previewer does not read them. **Show in Explorer** selects the file.
-- These targets are experimental, and the released kompou-gui is built without them and does not list them ([linux.md](linux.md#enabling-the-linux-targets)).
 
 ### Finding esbuild
 

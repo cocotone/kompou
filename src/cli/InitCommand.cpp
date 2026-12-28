@@ -37,7 +37,7 @@ std::string buildCommand(Target target) {
     std::string command = std::string("kompou build --target ") + pipeline::targetName(target);
     // A kompou without the target writes the definition, but cannot build it.
     if (!pipeline::hasTarget(target))
-        command += pipeline::isLinux(target) ? ", with a kompou that has the Linux targets (KOMPOU_LINUX_TARGETS, docs/linux.md)"
+        command += pipeline::isLinux(target) ? ", with a kompou that has the experimental Linux targets (KOMPOU_LINUX_TARGETS, docs/linux.md)"
                                              : ", with a kompou that has the macOS targets (KOMPOU_MACOS_TARGETS, docs/macos.md)";
     return command;
 }

@@ -190,11 +190,11 @@ const last = (page) => page.builds.at(-1) && { target: page.builds.at(-1).target
   await again.open("c:\\A\\installer.ts");
   check("the choice is kept for the next start, whatever the case of the path", again.$("#opt-target").value, "dmg");
   const options = (page) => [...page.$("#opt-target").innerHTML.matchAll(/<option value="(\w+)">(.*?)<\/option>/g)].map((m) => m[2]);
-  check("the list has every target with its system", options(p), [".msi (Windows)", ".pkg (macOS)", ".dmg (macOS)", ".deb (Linux)", ".rpm (Linux)"]);
+  check("the list has every target with its system", options(p), [".msi (Windows)", ".pkg (macOS)", ".dmg (macOS)", ".deb (Linux, experimental)", ".rpm (Linux, experimental)"]);
   const linuxOnly = start({ storage, targets: ["msi", "deb", "rpm"] });
   await linuxOnly.open(A);
   check("without the macOS targets, the list has the others and a .msi is chosen",
-        [options(linuxOnly), linuxOnly.$("#opt-target").hidden, linuxOnly.$("#opt-target").value], [[".msi (Windows)", ".deb (Linux)", ".rpm (Linux)"], false, "msi"]);
+        [options(linuxOnly), linuxOnly.$("#opt-target").hidden, linuxOnly.$("#opt-target").value], [[".msi (Windows)", ".deb (Linux, experimental)", ".rpm (Linux, experimental)"], false, "msi"]);
   const without = start({ storage, targets: ["msi"] });
   await without.open(A);
   await without.build();
@@ -541,12 +541,26 @@ for (const [platform, target] of [["macos", "pkg"], ["linux", "deb"], ["windows"
   check(`a definition from a practice for ${platform} is built into a .${target}`, p.$("#opt-target").value, target);
 }
 
+// The released kompou-gui does not have the experimental Linux targets.
+for (const [targets, words] of [[["msi", "pkg", "dmg"], "built without the Linux targets"], [["msi", "deb", "rpm"], "it builds a .deb"]]) {
+  const p = start({ targets });
+  p.practiceForm.form = { platform: "linux", questions: [] };
+  p.practiceForm.practice = { path: "practice.json" };
+  p.practiceForm.bind();
+  p.$("#pq-project").value = "new";
+  p.$("#pq-location").value = "C:\\work";
+  await p.$('button[data-command="create"]').onclick();
+  await settle();
+  check(`a practice for Linux with the targets ${targets.join(", ")} says: ${words}`, p.$("#toast").textContent.includes(words), true);
+}
+
 // New installer…: the example project, for every package or for one.
 {
   const options = (p) => [...p.newInstaller.html().matchAll(/<option value="(\w*)"/g)].map((m) => m[1]);
   check("a new installer is for every package, or for one", options(start()), ["", "msi", "pkg", "dmg", "deb", "rpm"]);
   check("and says which systems every package is for", /<option value="">(.*?)<\/option>/.exec(start().newInstaller.html())[1], "Windows, macOS and Linux (.msi, .pkg, .dmg, .deb, .rpm)");
   check("without the macOS targets it is for the other systems", /<option value="">(.*?)<\/option>/.exec(start({ targets: ["msi", "deb", "rpm"] }).newInstaller.html())[1], "Windows and Linux (.msi, .deb, .rpm)");
+  check("without the Linux targets, as in the releases, it is for Windows and macOS", /<option value="">(.*?)<\/option>/.exec(start({ targets: ["msi", "pkg", "dmg"] }).newInstaller.html())[1], "Windows and macOS (.msi, .pkg, .dmg)");
   check("with one target it is for a .msi", options(start({ targets: ["msi"] })), ["msi"]);
   check("what to replace in the example depends on the package", ["msi", "pkg", "rpm", ""].map((t) => (start().newInstaller.placeholders(t).match(/identifier|license/g) ?? []).join(" ")),
         ["", "identifier", "license", "identifier license"]);

@@ -205,7 +205,7 @@ macos-universal、macos-gnome）は、push の前に Mac でビルドしてテ�
 | cli.package | .json の定義（esbuild が要らない）から `build`、その .msi の `dump`・`diff`・`import`、`validate`（KOMPOU5003）、LZX（KOMPOU4004）、コードページの補正（KOMPOU3001）、2 つのプロファイルでの `inspect`（`--target`。未知の名前は終了コード 2）（CliPackage.cmake） |
 | porting.install | `cmake --install` で一時的なフォルダーに入れ、入れた kompou で cli.package を回す（Install.cmake）。gnome では、入れた kompou がライブラリを <dir>/lib から読み、ビルドの prefix から何も読まないことも確かめる。kompou-gui があれば、macOS では kompou-gui.app の中身・署名・ライブラリの参照を、Linux では kompou-gui のライブラリが全部見つかり WebKitGTK 4.1 を読むこと、デスクトップファイル（`desktop-file-validate` があればそれも）、6 つの大きさのアイコンが PNG であることを確かめる（ウィンドウは開かない） |
 | cli.options | 全コマンドの `--help` と、知らないオプション・余分な引数・値の過不足が終了コード 2 になり、何も書かないこと（ルートの tests/CliOptions.cmake） |
-| cli.init-targets | `init` のひな形（ルートの tests/CliInit.cmake）。1 つの installer.ts から msi・pkg・dmg・deb をビルドし、`--target` で 1 つだけの定義も作る。型チェックと、この OS に合った「next:」の表示も確かめる。ルートで `npm ci` をしてあるときだけ足す |
+| cli.init-targets | `init` のひな形（ルートの tests/CliInit.cmake）。1 つの installer.ts から msi・pkg・dmg（Linux のターゲットがあるビルドでは deb・rpm も）をビルドし、`--target` で 1 つだけの定義も作る。型チェックと、この OS に合った「next:」の表示も確かめる。ルートで `npm ci` をしてあるときだけ足す |
 | cli.typescript | TypeScript の定義の `build`（CliTypeScript.cmake）。定義のフォルダーの node_modules から esbuild を見つけて起動し、`importRegFile` で UTF-16LE・UTF-8 の .reg を読む。Shift_JIS の .reg は KOMPOU0202、TypeScript の誤りは esbuild の出力つきの KOMPOU0201。ルートで `npm ci` をしてあるときだけ足す |
 | init.practice | `init --practice` で書いた定義のビルド（ルートの tests/CliPractice.cmake） |
 | porting.examples-build-all | 配布物の examples/build-all.sh で全部の例をビルドする。x64 の CA ホストを埋め込んだビルドだけ |

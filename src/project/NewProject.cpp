@@ -44,11 +44,14 @@ const char* kInstallerTemplate = R"(import { @IMPORTS@ } from "kompou";
 
 const char* kBuildAll = R"(// Windows:  kompou build --validate      installer.msi, checked with the ICE rules (--validate works on Windows only)
 // macOS:    kompou build --target pkg    installer.pkg and its uninstaller; --target dmg: a disk image with both
-// Linux:    kompou build --target deb    installer.deb for Debian and Ubuntu; --target rpm: for Fedora, RHEL and openSUSE
-const mac = target() === "pkg" || target() === "dmg";
-const linux = target() === "deb" || target() === "rpm";
-
+@LINUX_BUILD@const mac = target() === "pkg" || target() === "dmg";
+@LINUX_CONST@
 )";
+
+// Only in the definition of a kompou that has the experimental Linux targets.
+const char* kBuildAllLinux =
+    "// Linux:    kompou build --target deb    installer.deb for Debian and Ubuntu; --target rpm: for Fedora, RHEL and openSUSE (experimental)\n";
+const char* kLinuxConst = "const linux = target() === \"deb\" || target() === \"rpm\";\n";
 
 const char* kBuildMsi = R"(// Build:    kompou build installer.ts --dump-tables --validate    (--validate works on Windows only)
 // Install:  msiexec /i installer.msi /l*v install.log
@@ -88,7 +91,8 @@ const char* kRpmSection = R"(    rpm: { license: "LicenseRef-Proprietary" }, // 
 } // namespace
 
 std::string exampleInstaller(std::optional<Target> target) {
-    const bool msi = !target || *target == Target::Msi, mac = !target || pipeline::isMacos(*target), linux_ = !target || pipeline::isLinux(*target);
+    const bool msi = !target || *target == Target::Msi, mac = !target || pipeline::isMacos(*target);
+    const bool linux_ = target ? pipeline::isLinux(*target) : pipeline::kLinuxTargets;
     std::string s = replaceAll(kInstallerTemplate, "@IMPORTS@", target ? "defineProduct" : "defineProduct, target");
     s = replaceAll(s, "@HOW_TO_BUILD@", !target                  ? kBuildAll
                                         : *target == Target::Msi ? kBuildMsi
@@ -96,14 +100,16 @@ std::string exampleInstaller(std::optional<Target> target) {
                                         : *target == Target::Dmg ? kBuildDmg
                                         : *target == Target::Deb ? kBuildDeb
                                                                  : kBuildRpm);
+    s = replaceAll(s, "@LINUX_BUILD@", linux_ ? kBuildAllLinux : "");
+    s = replaceAll(s, "@LINUX_CONST@", linux_ ? kLinuxConst : "");
     s = replaceAll(s, "@UPGRADE_CODE@", formatGuid(uuidV4()));
     s = replaceAll(s, "@UPGRADE_CODE_NOTE@", msi ? "keep this GUID forever: it ties versions together"
                                                  : "a .msi of the product uses it; the other packages do not");
-    s = replaceAll(s, "@PARENT@", !target  ? "linux ? \"LinuxOptFolder\" : mac ? \"MacApplicationSupportFolder\" : \"ProgramFiles64Folder\""
+    s = replaceAll(s, "@PARENT@", !target  ? std::string(linux_ ? "linux ? \"LinuxOptFolder\" : " : "") + "mac ? \"MacApplicationSupportFolder\" : \"ProgramFiles64Folder\""
                                   : msi    ? "\"ProgramFiles64Folder\""
                                   : linux_ ? "\"LinuxOptFolder\""
                                            : "\"MacApplicationSupportFolder\"");
-    s = replaceAll(s, "@FOLDER@", !target ? "linux ? \"my-app\" : \"My App\"" : linux_ ? "\"my-app\"" : "\"My App\"");
+    s = replaceAll(s, "@FOLDER@", !target && linux_ ? "linux ? \"my-app\" : \"My App\"" : linux_ ? "\"my-app\"" : "\"My App\"");
     s = replaceAll(s, "@MACOS@", mac ? kMacosSection : "");
     s = replaceAll(s, "@LINUX@", linux_ ? kLinuxSection : "");
     return replaceAll(s, "@RPM@", !target || *target == Target::Rpm ? kRpmSection : "");

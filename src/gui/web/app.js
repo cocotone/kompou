@@ -295,8 +295,9 @@ const perDefinition = (name, field) => {
 // this kompou-gui was built with (KOMPOU_MACOS_TARGETS, KOMPOU_LINUX_TARGETS); a choice that it cannot build is kept, but not used.
 const targets = {
   systems: { msi: "Windows", pkg: "macOS", dmg: "macOS", deb: "Linux", rpm: "Linux" },
+  experimental: ["deb", "rpm"], // docs/linux.md
   label(target) {
-    return `.${target} (${this.systems[target]})`;
+    return `.${target} (${this.systems[target]}${this.experimental.includes(target) ? ", experimental" : ""})`;
   },
   chosen: perDefinition("targets", "target"),
   get(path) {
@@ -1130,12 +1131,16 @@ const practiceForm = {
       macos: { target: "pkg", more: " This definition is for macOS: it builds a .pkg, or a .dmg if you choose that next to Build." },
       linux: { target: "deb", more: " This definition is for Linux: it builds a .deb, or an .rpm if you choose that next to Build." },
     }[this.form.platform] ?? { target: "msi", more: "" };
+    const system = targets.systems[target];
+    const how = App.info.targets.includes(target)
+      ? more
+      : ` This definition is for ${system}, and this kompou-gui is built without the ${system} targets: build it with a kompou that has them.`;
     newProject.bind(
       (location, name) => {
         settings.set("practice.lang", $("#pq-lang").value);
         return host.call("createFromPractice", this.practice.path, this.answers(), location, $("#pq-lang").value, name);
       },
-      () => ({ target, message: "Put the files your build makes where the paths at the top of installer.ts say, then build." + more }),
+      () => ({ target, message: "Put the files your build makes where the paths at the top of installer.ts say, then build." + how }),
     );
   },
 };

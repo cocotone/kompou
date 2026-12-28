@@ -67,10 +67,11 @@ payload and `package.json` in `dir` (default: the current directory). Existing f
 unless you pass `--force`, except `msi.d.ts`, which is always refreshed. `--types-only` writes only
 `msi.d.ts`, which is how you update the types after upgrading kompou.
 
-The `installer.ts` builds as every target (`msi`, `pkg`, `dmg`, `deb`, `rpm`): it chooses the folder with `target()`
-and has a `macos` and a `linux` section ([macos.md](macos.md#one-definition-three-targets),
-[linux.md](linux.md#one-definition-for-every-system)). Replace the example `macos.pkg.identifier`, `linux.packageName`,
-`linux.maintainer` and `linux.rpm.license` with your own before the first release of such a package. `--target` writes an
+The `installer.ts` builds as `msi`, `pkg` and `dmg`: it chooses the folder with `target()` and has a `macos` section
+([macos.md](macos.md#one-definition-three-targets)). Replace the example `macos.pkg.identifier` with your own before the first
+release of such a package. A kompou that has the experimental [Linux targets](linux.md#enabling-the-linux-targets) writes one that
+also builds as `deb` and `rpm`, with a `linux` section ([linux.md](linux.md#one-definition-for-every-system)) whose `packageName`,
+`maintainer` and `rpm.license` are yours to replace too. `--target` writes an
 `installer.ts` for one target instead, without the parts of the others; `pkg` and `dmg` differ only in
 the comments that say how to build. An unknown target is `KOMPOU0003`. With `--practice` there is no
 `--target`: the practice says what it is for.
@@ -128,7 +129,8 @@ kompou init my-plugin-mac --practice audio-plugin-macos --set "vendor=My Company
 ```
 
 A practice for Linux, such as `audio-plugin-linux`, writes a definition for `kompou build --target deb` and `rpm`: Linux folders,
-the processor of the package and the `linux` section, from the answers. Its folder answers are Linux paths below a folder that
+the processor of the package and the `linux` section, from the answers. Building it needs a kompou with the experimental
+[Linux targets](linux.md#enabling-the-linux-targets). Its folder answers are Linux paths below a folder that
 Kompou knows ([linux.md](linux.md#folders)).
 
 ```

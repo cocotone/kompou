@@ -237,7 +237,8 @@ const std::vector<Command>& commands() {
   kompou init [dir] --practice <id|file> [--set <parameter>=<value>]... [--lang en|ja] [--force]
                                                        the same, with an installer.ts made from a practice
 )",
-         R"(  --target <target>         write an installer.ts for this target alone: msi, pkg, dmg, deb or rpm
+         R"(  --target <target>         write an installer.ts for this target alone: msi, pkg, dmg, deb or rpm (deb and
+                            rpm: experimental)
   --force                   overwrite files that exist (msi.d.ts is always written)
   --types-only              write msi.d.ts only, e.g. after an upgrade of kompou
   --practice <id|file>      make installer.ts from this practice (`kompou practices` lists them)
