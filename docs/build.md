@@ -490,7 +490,7 @@ that need no sandbox.
 ## Who runs what
 
 The test and release workflows are started by hand ([releasing.md](releasing.md#the-workflows) lists every
-workflow). The test workflows (test.yml, macos-pkg.yml) leave their results as artifacts of the run; the release
+workflow). The test workflows (test.yml, macos-pkg.yml, linux-pkg.yml) leave their results as artifacts of the run; the release
 workflows write to the GitHub release of a tag, which the install scripts ([install.md](install.md)) read. The
 scripts that run on your machine write the same files under `.out/` as the jobs upload:
 
@@ -563,6 +563,9 @@ is the version that `package.json` pins, checked against the integrity of `packa
 [.github/workflows/macos-pkg.yml](../.github/workflows/macos-pkg.yml) checks the `.pkg` and `.dmg` files of the macOS targets: built
 by the `kompou` of every system and CPU that has a release, compared, read by other readers, and installed with macOS Installer
 ([macos.md](macos.md#how-the-packages-are-checked)).
+[.github/workflows/linux-pkg.yml](../.github/workflows/linux-pkg.yml) does so for the `.deb` and `.rpm` files of the experimental Linux
+targets, with a `kompou` built with `KOMPOU_LINUX_TARGETS`, and installs them on the distributions
+([linux.md](linux.md#working-on-the-linux-targets)). No other workflow calls it, and a release does not need it.
 
 ## Local signed releases
 

@@ -4,8 +4,8 @@
 #   _linux_env      optional: environment variables of kompou (KOMPOU_ESBUILD, where it does not find esbuild itself)
 #   _practice_tsc   optional: -DNODE= and -DTSC= for PracticeLinux.cmake
 #   KOMPOU_BSDTAR   optional: the program that reads the packages back
-# Installing the packages, by hand in a throwaway system: tests/linux/install-check.sh (Debian, Ubuntu) and
-# install-check-rpm.sh (Fedora, RHEL).
+# Installing the packages, in a throwaway system: tests/linux/install-check.sh (Debian, Ubuntu) and install-check-rpm.sh
+# (Fedora, RHEL, openSUSE), which .github/workflows/linux-pkg.yml runs.
 get_filename_component(_linux_root "${CMAKE_CURRENT_LIST_DIR}/../.." ABSOLUTE)
 set(_linux_keys "${_linux_root}/tests/integration/keys-linux.ts")
 

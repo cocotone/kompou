@@ -512,8 +512,17 @@ and read it back with libarchive (`bsdtar`). A build without them has `linux.not
 [tests/linux/install-check.sh](../tests/linux/install-check.sh) (`.deb`) and
 [install-check-rpm.sh](../tests/linux/install-check-rpm.sh) (`.rpm`) install, upgrade and remove two releases of that package and check
 the files, the configuration files, the service, the file type and the arguments of the scripts. They change the system and need root:
-run them in a throwaway VM, of Debian or Ubuntu and of Fedora. The comment at the start of each says how to build the two packages. They
-are run by hand; no workflow runs them.
+run them in a throwaway VM. [build-packages.sh](../tests/linux/ci/build-packages.sh) builds the packages, and
+[check-in-container.sh](../tests/linux/ci/check-in-container.sh) runs the checks on another distribution, in a container with systemd:
+
+```sh
+sh tests/linux/ci/build-packages.sh <kompou> packages
+sudo sh tests/linux/install-check.sh packages/keys-1.2.3-x64.deb packages/keys-1.3.0-x64.deb
+sudo sh tests/linux/ci/check-in-container.sh fedora:45 packages
+```
+
+[linux-pkg.yml](../.github/workflows/linux-pkg.yml), started by hand, does this for a kompou built on Windows, macOS and Linux: the packages
+of all of them have to be the same bytes, and are installed on Debian, Ubuntu, Fedora, AlmaLinux and openSUSE. test.yml does not call it.
 
 ## Diagnostics
 

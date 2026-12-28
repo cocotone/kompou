@@ -23,7 +23,7 @@ release-linux.yml runs the build, packaging and signing steps itself, since it a
 
 The test and release workflows run only when started by hand (Actions tab → the workflow → Run
 workflow); pages.yml also runs by itself when `site/` changes on main. The test workflows (test.yml,
-macos-pkg.yml) never publish anything; the release workflows write to the GitHub release of a tag,
+macos-pkg.yml, linux-pkg.yml) never publish anything; the release workflows write to the GitHub release of a tag,
 and the install scripts read from it.
 
 ![What starts each workflow, which workflows it calls, and where its results go](images/workflows.svg)
@@ -32,6 +32,7 @@ and the install scripts read from it.
 | -------- | ------------ | ------------ | ------- |
 | [test.yml](../.github/workflows/test.yml) | any branch, the level `minimum` or `full` | builds and tests kompou on Windows, macOS and Linux, and runs the cross test: the packages each OS writes are read, validated and installed on the others ([build.md](build.md#tests)) | none |
 | [macos-pkg.yml](../.github/workflows/macos-pkg.yml) | any branch (test.yml calls it at the level `full`) | checks the `.pkg` and `.dmg` files with readers that are not kompou's and with Apple's installer ([macos.md](macos.md#how-the-packages-are-checked)) | Developer ID, only when started on its own |
+| [linux-pkg.yml](../.github/workflows/linux-pkg.yml) | any branch (no other workflow calls it) | builds kompou with the experimental Linux targets, compares the `.deb` and `.rpm` files of every OS, and installs them on Debian, Ubuntu, Fedora, AlmaLinux and openSUSE ([linux.md](linux.md#working-on-the-linux-targets)) | none |
 | [release.yml](../.github/workflows/release.yml) | main, the version and the tests | the release of every OS in one run: calls the three workflows below at the same time, and builds the custom action hosts once for macOS and Linux | (in the three) |
 | [release-windows.yml](../.github/workflows/release-windows.yml) | main, the version and the tests (or release.yml) | the Windows zips and `SHA256SUMS-windows.txt`, signed and checked, to the release of the tag `v<version>` | Authenticode |
 | [release-macos.yml](../.github/workflows/release-macos.yml) | the same | the `.dmg` and `SHA256SUMS-macos.txt` | Developer ID and notarization |
