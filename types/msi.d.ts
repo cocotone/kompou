@@ -82,6 +82,7 @@ declare module "kompou" {
 
   /**
    * Folders of Linux that a `--target deb` or `rpm` build installs into (docs/linux.md). A package is for the whole computer.
+   * @experimental May change in a minor version (docs/compatibility.md#experimental).
    */
   export type LinuxFolder =
     | "LinuxOptFolder" // /opt: a folder of the product's own below it, e.g. /opt/example-synth
@@ -1034,6 +1035,8 @@ declare module "kompou" {
     macos?: MacosSpec<NoInfer<F>>;
     /**
      * The Linux packages (`--target deb`, `--target rpm`; docs/linux.md).
+     * @experimental May change in a minor version (docs/compatibility.md#experimental). Released versions of kompou
+     * read it but do not build these targets.
      */
     linux?: LinuxSpec;
   }
@@ -1041,6 +1044,7 @@ declare module "kompou" {
   /**
    * What only the Linux targets read: `kompou build --target deb`, a package for Debian, Ubuntu and the systems made from
    * them, and `--target rpm`, one for Fedora, RHEL, openSUSE and theirs. A package has the files of all features. The other targets ignore this section.
+   * @experimental May change in a minor version (docs/compatibility.md#experimental).
    */
   export interface LinuxSpec {
     /**
@@ -1087,7 +1091,10 @@ declare module "kompou" {
     rpm?: LinuxRpmSpec;
   }
 
-  /** The relations of a .deb to other packages, as Debian writes them, and its section. */
+  /**
+   * The relations of a .deb to other packages, as Debian writes them, and its section.
+   * @experimental May change in a minor version (docs/compatibility.md#experimental).
+   */
   export interface LinuxDebSpec {
     /**
      * The packages that the product needs, which apt installs with it, e.g. `["libc6 (>= 2.35)", "libgtk-3-0t64 | libgtk-3-0"]`.
@@ -1104,7 +1111,10 @@ declare module "kompou" {
     section?: string;
   }
 
-  /** The license of an .rpm and its relations to other packages, as rpm writes them: "gtk3 >= 3.24", or "(a or b)". */
+  /**
+   * The license of an .rpm and its relations to other packages, as rpm writes them: "gtk3 >= 3.24", or "(a or b)".
+   * @experimental May change in a minor version (docs/compatibility.md#experimental).
+   */
   export interface LinuxRpmSpec {
     /** The license of the product as an SPDX expression, e.g. "MIT" or "LicenseRef-Proprietary". Required for `--target rpm`. */
     license?: string;
@@ -1356,8 +1366,8 @@ declare module "kompou" {
 
   /**
    * What this build writes: "msi" (a Windows Installer package, the default), "pkg" (a macOS installer
-   * package), "dmg" (a macOS disk image with the installer package), "deb" (a package for Debian and Ubuntu) or
-   * "rpm" (a package for Fedora, RHEL and openSUSE), from
+   * package), "dmg" (a macOS disk image with the installer package), "deb" (a package for Debian and Ubuntu; experimental)
+   * or "rpm" (a package for Fedora, RHEL and openSUSE; experimental), from
    * `kompou build --target`. One definition says per target what to install (docs/macos.md, docs/linux.md). A new release of
    * Kompou can add a target: ask for the ones you mean, not for "not msi".
    * `parent: target() === "msi" ? "ProgramFiles64Folder" : "MacApplicationsFolder"`.

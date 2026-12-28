@@ -145,7 +145,7 @@ given to `--signing`. Relative paths in it are relative to signing.json.
 
 | Key | Meaning |
 | --- | ------- |
-| `signer` | **required.** `"jsign"`, `"signtool"` or `"command"`; for macOS packages `"rcodesign"`, `"apple"` or `"quill"` ([macOS packages](#macos-packages)); for an `.rpm` `"gpg"` ([linux.md](linux.md#signing)) |
+| `signer` | **required.** `"jsign"`, `"signtool"` or `"command"`; for macOS packages `"rcodesign"`, `"apple"` or `"quill"` ([macOS packages](#macos-packages)); for an `.rpm` `"gpg"` ([experimental](compatibility.md#experimental); [linux.md](linux.md#signing)) |
 | `jsign` | `jar` (or the `KOMPOU_JSIGN_JAR` environment variable), `java` (default: `JAVA_HOME`, then `PATH`), or `executable` for a jsign launcher |
 | `signtool` | `path` of signtool.exe (default: `PATH`, then the newest Windows SDK) |
 | `command` | `sign` and optionally `timestamp`: argument templates (see [Any signing command](#any-signing-command)) |

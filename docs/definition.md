@@ -803,7 +803,8 @@ linux: {
 }
 ```
 
-Read only by `kompou build --target deb` and `rpm`; the other builds ignore it.
+Read only by `kompou build --target deb` and `rpm`; the other builds ignore it. These targets and this section are
+[experimental](compatibility.md#experimental): the released kompou does not build them ([linux.md](linux.md#enabling-the-linux-targets)).
 
 - `packageName` and `maintainer` are required for the Linux targets. `version`, `summary`, `description` and `homepage` describe the
   package.

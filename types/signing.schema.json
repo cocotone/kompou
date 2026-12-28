@@ -20,7 +20,7 @@
     "$schema": { "type": "string" },
     "$comment": { "type": "string" },
     "signer": {
-      "description": "The signing tool (required). jsign and signtool sign Windows files; rcodesign and apple sign macOS code and packages (apple only on a Mac), quill (experimental) Mach-O files only; gpg signs .rpm packages; command runs any tool.",
+      "description": "The signing tool (required). jsign and signtool sign Windows files; rcodesign and apple sign macOS code and packages (apple only on a Mac), quill (experimental) Mach-O files only; gpg (experimental) signs .rpm packages; command runs any tool.",
       "enum": ["jsign", "signtool", "command", "rcodesign", "quill", "apple", "gpg"]
     },
     "jsign": {
@@ -72,7 +72,7 @@
       "type": "object",
       "additionalProperties": false,
       "required": ["key"],
-      "description": "The key that signs an .rpm (gpg), from a keyring of GnuPG.",
+      "description": "The key that signs an .rpm (gpg, experimental), from a keyring of GnuPG.",
       "properties": {
         "$comment": { "type": "string" },
         "key": { "type": "string", "description": "The key: its fingerprint (best), key ID or user ID, as gpg --local-user takes it. A ! after the fingerprint of a subkey uses exactly this one." },
