@@ -133,7 +133,8 @@ From v1.0.0 the codes are stable:
 - A warning becomes an error, or an error becomes a warning, only in a new major version.
 - The codes of macOS packages are stable from v1.3.0.
 - The codes of Linux packages are [experimental](compatibility.md#experimental): their meaning and severity may change in a minor
-  version. They are not reused either.
+  version. They are not reused either. So are those of reading `.pkg` and `.dmg` files: `KOMPOU6020`, `KOMPOU6021` and
+  `KOMPOU8005`–`8014`.
 
 The ctest `diagnostics.coverage` keeps this list, the code and the tests in step: every code that
 Kompou reports is listed here, every code listed here is reported by Kompou, and every code has a
@@ -149,7 +150,7 @@ test (or a reason in `tests/diagnostics-untested.txt`).
 | `KOMPOU0002` | error | a program such as esbuild could not be started |
 | `KOMPOU0003` | error | `--target` is not `msi`, `pkg`, `dmg`, `deb` or `rpm` (`build`, `init`), or not `msi` or `pkg` (`stage`) |
 | `KOMPOU0004` | error | an option of Windows Installer packages (`--validate`, `--cub`, `--baseline`, `--dump-tables`, `--cahost`) with `--target pkg`, `dmg`, `deb` or `rpm`; `--staging` or `--payload` with `deb` or `rpm`, or `--signing` or `--dry-run` with `deb` ([linux.md](linux.md#signing)) |
-| `KOMPOU0005` | error | `--target pkg` or `dmg`, `stage --target pkg`, `sign --stage pkg`, or `import` or `diff` of a `.pkg` or `.dmg` in a kompou built without the macOS targets (`KOMPOU_MACOS_TARGETS=OFF`, [macos.md](macos.md#a-kompou-without-the-macos-targets)); `--target deb` or `rpm` or `sign --stage rpm` in one built without the experimental Linux targets, such as the released one ([linux.md](linux.md#enabling-the-linux-targets)) |
+| `KOMPOU0005` | error | `--target pkg` or `dmg`, `stage --target pkg`, or `sign --stage pkg` in a kompou built without the macOS targets (`KOMPOU_MACOS_TARGETS=OFF`, [macos.md](macos.md#a-kompou-without-the-macos-targets)); `import` or `diff` of a `.pkg` or `.dmg` in one built without this experimental import, such as the released one ([macos.md](macos.md#enabling-the-import)); `--target deb` or `rpm` or `sign --stage rpm` in one built without the experimental Linux targets, such as the released one ([linux.md](linux.md#enabling-the-linux-targets)) |
 
 ### Reading the definition (`KOMPOU0100`–`0199`)
 

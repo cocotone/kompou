@@ -26,6 +26,13 @@ option(KOMPOU_MACOS_TARGETS "Build the macOS targets (--target pkg, dmg)" ON)
 # The Linux targets (kompou build --target deb / rpm, docs/linux.md) are experimental: OFF by default and in the releases, and kompou
 # then refuses them the same way. Nothing of the other packages depends on their writers (tests/linux/Separation.cmake).
 option(KOMPOU_LINUX_TARGETS "Build the experimental Linux targets (--target deb, rpm)" OFF)
+# Reading .pkg and .dmg files (kompou import of both, kompou diff of two .pkg files; docs/macos.md) is experimental too: OFF by default
+# and in the releases, and kompou then refuses these files (KOMPOU0005). Nothing else depends on the readers
+# (tests/macos/ImportSeparation.cmake).
+option(KOMPOU_MACOS_IMPORT "Build the experimental import and comparison of .pkg and .dmg files" OFF)
+if(KOMPOU_MACOS_IMPORT AND NOT KOMPOU_MACOS_TARGETS)
+    message(FATAL_ERROR "KOMPOU_MACOS_IMPORT=ON needs KOMPOU_MACOS_TARGETS=ON: the import uses the code of the macOS targets.")
+endif()
 
 include(cmake/Dependencies.cmake)
 include(cmake/EmbedFile.cmake)

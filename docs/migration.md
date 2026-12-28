@@ -172,8 +172,9 @@ changed:
 Packages built by Kompou carry their script custom actions as rows too (the scripts are bundled in
 `binary/KompouJs.*`); declare them in `customActions` with their sources again.
 
-A `.pkg` of another tool is imported with the files that it installs and the identifiers of its packages. Its scripts are kept in a
-folder but not carried over: [macos.md](macos.md#importing-a-pkg-of-another-tool) says what to look at.
+The experimental [import of a `.pkg`](macos.md#enabling-the-import), which the released kompou does not have, reads one of another tool
+with the files that it installs and the identifiers of its packages. Its scripts are kept in a folder but not carried over:
+[macos.md](macos.md#importing-a-pkg-of-another-tool) says what to look at.
 
 ## What does not move
 

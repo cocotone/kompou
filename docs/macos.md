@@ -14,6 +14,8 @@ Kompou's tests read them back, and a workflow installs them on macOS ([How the p
 The releases have the macOS targets from v1.3.0, and [compatibility.md](compatibility.md) says what stays the same in 1.x. A kompou
 [built without them](#a-kompou-without-the-macos-targets) refuses `--target pkg` and `--target dmg` (`KOMPOU0005`).
 
+Reading such files back, with `kompou import` and `kompou diff`, is [experimental](#importing-a-pkg-or-a-dmg), and the releases are built without it.
+
 - [Building for macOS](#building-for-macos)
 - [One definition, three targets](#one-definition-three-targets)
 - [The macos section](#the-macos-section)
@@ -384,8 +386,8 @@ do not have. It is then removed before the new files are installed.
 
 A product that you shipped as a `.pkg` of another tool (`pkgbuild`, Packages, ...) can go on as one of Kompou. macOS knows its
 packages by their identifiers. With others, the first release of Kompou is a first installation: the old receipts and the files
-that are gone stay, and the features that the user left out come back. `kompou import` writes a definition with the identifiers of
-the old package ([below](#importing-a-pkg-of-another-tool)); `pkgutil --pkgs` lists those on a Mac with the product. In a definition of your own, give them to
+that are gone stay, and the features that the user left out come back. The experimental `kompou import` of a `.pkg` writes a definition
+with the identifiers of the old package ([below](#importing-a-pkg-of-another-tool)); `pkgutil --pkgs` lists those on a Mac with the product. In a definition of your own, give them to
 the features that have the same files now:
 
 ```ts
@@ -780,6 +782,10 @@ In such a VM:
 
 ## Importing a .pkg or a .dmg
 
+> **Status: experimental.** `kompou import` of a `.pkg` or `.dmg`, and `kompou diff` of two `.pkg` files, are built only into a kompou
+> configured with the CMake option `KOMPOU_MACOS_IMPORT` ([Enabling the import](#enabling-the-import)). The released kompou is built
+> without it, and refuses these files (`KOMPOU0005`). A minor version may change them ([compatibility.md](compatibility.md#experimental)).
+
 `kompou import` turns a `.pkg` or `.dmg` that Kompou built back into a definition, with the files it installs
 ([cli.md](cli.md#a-pkg-or-a-dmg)); one of another tool is [below](#importing-a-pkg-of-another-tool). Built again by the same version of Kompou with the time of the original (the import prints
 it; set the environment variable `SOURCE_DATE_EPOCH` to it), the definition gives the same bytes: the package, its uninstaller
@@ -792,6 +798,28 @@ $ cmp "Unit Synth.dmg" rebuilt.dmg
 ```
 
 When the bytes of two `.pkg` files differ, `kompou diff` says where ([cli.md](cli.md#two-pkg-files)).
+
+### Enabling the import
+
+The readers of `.pkg` and `.dmg` files are compiled only with `-DKOMPOU_MACOS_IMPORT=ON`:
+
+```console
+cmake --preset x64 -DKOMPOU_MACOS_IMPORT=ON                                       # Windows
+cmake --preset macos-rust -S porting/macos/rust -DKOMPOU_MACOS_IMPORT=ON          # macOS
+cmake --preset linux-rust -S porting/linux/rust -DKOMPOU_MACOS_IMPORT=ON          # Linux
+```
+
+It needs the [macOS targets](#a-kompou-without-the-macos-targets), which are on by default: `KOMPOU_MACOS_TARGETS=OFF` with
+`KOMPOU_MACOS_IMPORT=ON` stops the configure step.
+
+Without the option (the default, and the release presets `*-all-hosts`), `kompou import` of a `.pkg` or `.dmg` and `kompou diff` with one
+stop with `KOMPOU0005`. Everything else is the same either way:
+
+- the `.msi`, `.pkg` and `.dmg` files that kompou builds and signs, byte for byte;
+- `kompou import` and `kompou diff` of `.msi` files;
+- definitions: also `macos.pkg.packageIdentifiers`, which the import writes, works in every kompou with the macOS targets.
+
+### What comes back
 
 | From | To |
 | ---- | -- |
@@ -882,7 +910,10 @@ product that goes on with Kompou, see also [Packages of another tool](#packages-
 
 The tests `import.pkg-*` and `import.dmg-*` build test definitions, import them, build them again and compare the bytes
 ([tests/macos/ImportRoundtrip.cmake](../tests/macos/ImportRoundtrip.cmake)); `import.pkg-other-tools` does it with packages of Apple's tools, on a Mac,
-and `kompou diff`; `macos.readers` imports crafted ones.
+and `kompou diff`; `macos.readers` imports crafted ones. They are in a build with `KOMPOU_MACOS_IMPORT`; one without it has
+`macos.not-built-import`, `macos.not-built-import-dmg` and `macos.not-built-diff`, which check the refusal. `macos.import-separation`, in every build, keeps the readers apart from the
+rest of Kompou: only `src/cli/Commands.cpp` calls them, inside `#if KOMPOU_MACOS_IMPORT`, and a kompou without the option has none of
+their code. [macos-import.yml](../.github/workflows/macos-import.yml), started by hand, runs all of them on Windows, macOS and Linux.
 
 ## A kompou without the macOS targets
 
@@ -897,7 +928,7 @@ cmake --preset linux-rust -S porting/linux/rust -DKOMPOU_MACOS_TARGETS=OFF      
 With `OFF`, kompou contains neither the writers of `.pkg` and `.dmg` files nor the signing of them, and has no table from the
 Unicode Character Database (src/dmg/HfsUnicodeTable.inc, src/pkg/NameTable.inc). It does not link miniz either, unless it has the
 [Linux targets](linux.md#enabling-the-linux-targets). Its license texts and SBOM do not list what is left out. `kompou build --target pkg|dmg`, `kompou stage --target pkg` and `kompou sign --stage pkg` stop with
-`KOMPOU0005`, and so do `kompou import` and `kompou diff` of a `.pkg` or `.dmg`. `--target` still knows the names, `kompou targets`
+`KOMPOU0005`, and so do `kompou import` and `kompou diff` of a `.pkg` or `.dmg`, which need [an option of their own](#enabling-the-import) as well. `--target` still knows the names, `kompou targets`
 lists them as `not in this build`, `target()` in a definition works, and `kompou init --practice audio-plugin-macos` writes its definition.
 Windows Installer packages are the same either way.
 
@@ -928,6 +959,8 @@ deleted afterwards, as `tests/macos/local/run.sh` does. Builds and `ctest` insta
 | `kompou import` of a `.pkg` or `.dmg`; what it takes from one of another tool | `src/pkg/Import.cpp`; `src/pkg/OtherTools.cpp` |
 | `kompou diff` of two `.pkg` files | `src/pkg/Compare.cpp` |
 | the packages for the checks; the checks | `tests/macos/ci/build-pkgs.sh`; `tests/macos/ci/*-check.sh` |
+
+The files that read are compiled with `KOMPOU_MACOS_IMPORT` only ([Enabling the import](#enabling-the-import)). The writers must not use them.
 
 What is easy to get wrong:
 

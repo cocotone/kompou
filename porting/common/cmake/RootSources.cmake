@@ -18,6 +18,7 @@
 #                                  put the new hash here (`cmake -DPRINT_HASHES=ON -P porting/common/cmake/CheckRoot.cmake`).
 #   MACOS                          compiled unchanged as AS_IS, but only with KOMPOU_MACOS_TARGETS (the macOS
 #                                  targets, the root's CMakeLists.txt); left out otherwise
+#   MACOS_IMPORT                   the same with KOMPOU_MACOS_IMPORT (reading .pkg and .dmg files)
 #   LINUX                          the same with KOMPOU_LINUX_TARGETS (the Linux targets)
 #   MACOS_OR_LINUX                 the same with either of them
 #   PENDING <phase>                not built yet; the phase that adds it
@@ -43,8 +44,8 @@ kompou_root_source(core/Uuid.cpp                LIB AS_IS)
 kompou_root_source(core/TsText.cpp              LIB AS_IS)
 kompou_root_source(core/Sha1.cpp                LIB MACOS_OR_LINUX)
 kompou_root_source(core/Compress.cpp            LIB MACOS_OR_LINUX)   # miniz
-kompou_root_source(core/Inflate.cpp             LIB MACOS)   # miniz
-kompou_root_source(core/Xml.cpp                 LIB MACOS)
+kompou_root_source(core/Inflate.cpp             LIB MACOS_IMPORT)   # miniz
+kompou_root_source(core/Xml.cpp                 LIB MACOS_IMPORT)
 kompou_root_source(core/Diagnostics.cpp         LIB AS_IS)
 kompou_root_source(core/Process.cpp             LIB REPLACED common/src/core/Process.cpp
     46de45e606e329f853348f98bd87756b1246f24190479e4dd49a15297f6f038d)   # posix_spawn, PATH search, no shell, environment overrides
@@ -76,29 +77,30 @@ kompou_root_source(msi/Import.cpp               LIB AS_IS)
 kompou_root_source(pipeline/BuildPipeline.cpp   LIB AS_IS)
 # The macOS packages (--target pkg / dmg): plain C++, no Windows API. The writers can be left out (as in the root's
 # src/CMakeLists.txt); pkg/Check, pkg/Folders and pkg/Identifiers are built always (`kompou init`, the macOS practices).
+# The readers (`kompou import` and `kompou diff` of these files) have an option of their own.
 kompou_root_source(pkg/Bom.cpp                  LIB MACOS)
 kompou_root_source(pkg/Build.cpp                LIB MACOS)
 kompou_root_source(pkg/Check.cpp                LIB AS_IS)
-kompou_root_source(pkg/Compare.cpp              LIB MACOS)
+kompou_root_source(pkg/Compare.cpp              LIB MACOS_IMPORT)
 kompou_root_source(pkg/Cpio.cpp                 LIB MACOS)
-kompou_root_source(pkg/CpioReader.cpp           LIB MACOS)
+kompou_root_source(pkg/CpioReader.cpp           LIB MACOS_IMPORT)
 kompou_root_source(pkg/Distribution.cpp         LIB MACOS)
 kompou_root_source(pkg/Folders.cpp              LIB AS_IS)
 kompou_root_source(pkg/Identifiers.cpp          LIB AS_IS)
-kompou_root_source(pkg/Import.cpp               LIB MACOS)
+kompou_root_source(pkg/Import.cpp               LIB MACOS_IMPORT)
 kompou_root_source(pkg/Languages.cpp            LIB MACOS)
-kompou_root_source(pkg/LanguagesReader.cpp      LIB MACOS)
+kompou_root_source(pkg/LanguagesReader.cpp      LIB MACOS_IMPORT)
 kompou_root_source(pkg/Lower.cpp                LIB MACOS)
 kompou_root_source(pkg/Names.cpp                LIB MACOS)
-kompou_root_source(pkg/OtherTools.cpp           LIB MACOS)
-kompou_root_source(pkg/Read.cpp                 LIB MACOS)
+kompou_root_source(pkg/OtherTools.cpp           LIB MACOS_IMPORT)
+kompou_root_source(pkg/Read.cpp                 LIB MACOS_IMPORT)
 kompou_root_source(pkg/Uninstaller.cpp          LIB MACOS)
 kompou_root_source(pkg/Xar.cpp                  LIB MACOS)
-kompou_root_source(pkg/XarReader.cpp            LIB MACOS)
+kompou_root_source(pkg/XarReader.cpp            LIB MACOS_IMPORT)
 kompou_root_source(dmg/Build.cpp                LIB MACOS)
 kompou_root_source(dmg/DsStore.cpp              LIB MACOS)
 kompou_root_source(dmg/Hfs.cpp                  LIB MACOS)
-kompou_root_source(dmg/Read.cpp                 LIB MACOS)
+kompou_root_source(dmg/Read.cpp                 LIB MACOS_IMPORT)
 kompou_root_source(dmg/Udif.cpp                 LIB MACOS)
 # The Linux packages (--target deb, rpm): as the macOS ones.
 kompou_root_source(linuxpkg/Check.cpp           LIB AS_IS)

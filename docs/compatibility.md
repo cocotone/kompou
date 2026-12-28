@@ -41,8 +41,19 @@ Kompou version never depends on another version at install time.
 
 ## Experimental
 
-The Linux targets ([linux.md](linux.md)) are experimental, and the releases are built without them. The promises above do not cover
-these parts yet, and a minor version may change, rename or remove them:
+Reading `.pkg` and `.dmg` files ([macos.md](macos.md#importing-a-pkg-or-a-dmg)) and the Linux targets ([linux.md](linux.md)) are
+experimental, and the releases are built without them. The promises above do not cover these parts yet, and a minor version may change,
+rename or remove them.
+
+Reading `.pkg` and `.dmg` files:
+
+- on the command line: `kompou import` of a `.pkg` or `.dmg` with `--uninstaller`, and `kompou diff` of two `.pkg` files, with their output
+- the definition and the files that such an import writes. What is in them (`macos.pkg.packageIdentifiers` for one) is not
+  experimental: a definition keeps building
+- its diagnostics: `KOMPOU6020`, `KOMPOU6021` and `KOMPOU8005`–`8014`. Their meaning and severity may change; a retired code is still not
+  reused
+
+The Linux targets:
 
 - in a definition: the `linux` section (`LinuxSpec`, `LinuxDebSpec`, `LinuxRpmSpec`), the folders of `LinuxFolder`, and the values
   `"deb"` and `"rpm"` of `target()`

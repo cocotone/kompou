@@ -121,7 +121,8 @@ Key facts for writing definitions:
   productCode, upgradeCode, component guids and table keys; rows without a declarative form in `tables`). Check with
   `kompou build installer.ts -o rebuilt.msi` + `kompou diff old.msi rebuilt.msi --no-upgrade-check`. Moving a product:
   docs/migration.md (keep upgradeCode, scope and component GUIDs; drop productCode for the next version).
-- `kompou import app.pkg|app.dmg -o installer.ts` reads back a .pkg/.dmg that Kompou built;
+- Experimental, only in a kompou built with the CMake option KOMPOU_MACOS_IMPORT=ON (the released one refuses these files, KOMPOU0005):
+  `kompou import app.pkg|app.dmg -o installer.ts` reads back a .pkg/.dmg that Kompou built;
   `kompou build installer.ts --target pkg|dmg` with SOURCE_DATE_EPOCH=<time it prints> gives the same bytes. A package in
   several languages comes back with `macos.pkg.cultures`, loc() and strings/<culture>.json
   (docs/macos.md#importing-a-pkg-or-a-dmg). `kompou diff old.pkg new.pkg` compares two .pkg files (docs/cli.md#two-pkg-files).

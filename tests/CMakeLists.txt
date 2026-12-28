@@ -75,7 +75,7 @@ target_link_libraries(kompou_sign_tests PRIVATE kompou_lib)
 add_test(NAME sign.unit COMMAND kompou_sign_tests "${CMAKE_CURRENT_BINARY_DIR}/out/sign-unit")
 
 # The readers of .pkg and .dmg files, with crafted and damaged ones.
-if(KOMPOU_MACOS_TARGETS)
+if(KOMPOU_MACOS_IMPORT)
     add_executable(kompou_reader_tests reader_tests.cpp)
     target_link_libraries(kompou_reader_tests PRIVATE kompou_lib)
     add_test(NAME macos.readers COMMAND kompou_reader_tests "${CMAKE_CURRENT_BINARY_DIR}/out/readers")
@@ -513,16 +513,12 @@ else()
   add_test(NAME macos.not-built-dmg COMMAND kompou build "${_keys_macos}" --target dmg -o "${_out}/keys-macos.dmg")
   add_test(NAME macos.not-built-stage COMMAND kompou stage "${_keys_macos}" --target pkg -o "${_out}/keys-macos-staging")
   add_test(NAME macos.not-built-sign COMMAND kompou sign --stage pkg "${_out}/keys-macos.pkg" --dry-run)
-  # ... and reading them: `kompou import` and `kompou diff` of a file that starts as a .pkg does.
-  file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/not-built/x.pkg" "xar!")
-  add_test(NAME macos.not-built-import
-           COMMAND kompou import "${CMAKE_CURRENT_BINARY_DIR}/not-built/x.pkg" -o "${_out}/not-built-import/installer.ts")
-  add_test(NAME macos.not-built-diff
-           COMMAND kompou diff "${CMAKE_CURRENT_BINARY_DIR}/not-built/x.pkg" "${CMAKE_CURRENT_BINARY_DIR}/not-built/x.pkg")
-  set_tests_properties(macos.not-built-pkg macos.not-built-dmg macos.not-built-stage macos.not-built-sign macos.not-built-import
-                       macos.not-built-diff
+  set_tests_properties(macos.not-built-pkg macos.not-built-dmg macos.not-built-stage macos.not-built-sign
                        PROPERTIES PASS_REGULAR_EXPRESSION "error KOMPOU0005")
 endif()
+# Reading them (KOMPOU_MACOS_IMPORT, experimental): apart from the rest, and refused without the option; shared with the ports too.
+set(_import_out "${_out}")
+include("${CMAKE_CURRENT_SOURCE_DIR}/macos/ImportTests.cmake")
 
 # Nothing of the other packages depends on the writers of the Linux ones, and a build without these has none of their code.
 add_test(NAME linux.separation

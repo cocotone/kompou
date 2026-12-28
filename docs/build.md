@@ -184,6 +184,9 @@ in this order:
 - The Linux targets (`--target deb`, `--target rpm`) are experimental and built only with `-DKOMPOU_LINUX_TARGETS=ON`
   ([linux.md](linux.md#enabling-the-linux-targets)). The `*-all-hosts` presets set it `OFF` (`release.targets` checks this too), so
   the release zips do not have them. They need miniz as well.
+- `kompou import` of `.pkg` and `.dmg` files and `kompou diff` of `.pkg` files are experimental too, and built only with
+  `-DKOMPOU_MACOS_IMPORT=ON` ([macos.md](macos.md#enabling-the-import)). The `*-all-hosts` presets set it `OFF`, which `release.targets`
+  checks.
 
 ## Tests
 
@@ -193,19 +196,19 @@ many of the same tests ([porting/README.md](../porting/README.md)).
 | Tests | What they check |
 | ----- | --------------- |
 | `build.*`, `ui-showcase.*`, `platform.*` | every sample, cookbook recipe, example and `tests/integration` definition builds with `--validate`: 0 ICE errors and 0 warnings |
-| `import.*` | `kompou import` of the `build.*` and `ui-showcase.*` packages, rebuilt, has no differences (`kompou diff`); an existing output file, a file that is not a package and missing cabinets are reported; `import.pkg-*` and `import.dmg-*`: a `.pkg` and a `.dmg` of test definitions, rebuilt with the time of the original, have the same bytes |
+| `import.*` | `kompou import` of the `build.*` and `ui-showcase.*` packages, rebuilt, has no differences (`kompou diff`); an existing output file, a file that is not a package and missing cabinets are reported; `import.pkg-*` and `import.dmg-*`, in a build with the [import of these files](macos.md#enabling-the-import): a `.pkg` and a `.dmg` of test definitions, rebuilt with the time of the original, have the same bytes |
 | `fail.*` | each definition in `tests/fail` is rejected with the code on its first line |
 | `warn.*` | each definition in `tests/warn` builds and reports the code on its first line (an `ICE` code with `--validate`) |
 | `cli.*` | the options of every command, `kompou targets`, and errors of the command line, of `.json` definitions and of output that cannot be written |
 | `init.*`, `cli.init-targets` | the projects that `kompou init` writes, for every target and with `--practice`, and that they build |
-| `diff.*`, `upgrade.*` | the warnings of `kompou diff` and of `--baseline`, such as a broken component rule; `diff.pkg`: two `.pkg` files |
+| `diff.*`, `upgrade.*` | the warnings of `kompou diff` and of `--baseline`, such as a broken component rule; `diff.pkg`, in a build with the same option: two `.pkg` files |
 | `inspect.*`, `preview.*` | the report of `kompou inspect` (scopes, conditions, permissions, scripts) and the pages that `kompou preview` draws |
 | `localized-msi.*`, `culture.*`, `strings.*` | the texts and code page of a language, `--culture`, and `kompou strings` |
 | `media.*`, `import-directory.*` | external cabinets, the uncompressed layout, and the files that `importDirectory` leaves out |
 | `validate.*` | validation refuses a package that brings ICE tables or actions of its own |
 | `security.*`, `lint.*` | hidden data stays hidden and an old custom action host is refused; the lint of scripts reports what it should and nothing else |
 | `sign.*` | code signing: the unit tests, the plan of a dry run, errors of `signing.json`, the staging folder, and real signing tools with a throwaway certificate (`sign.e2e`, skipped when a tool is missing) |
-| `macos.*` | the `.pkg` and `.dmg` files; `macos.not-built-*` instead in a build without the [macOS targets](macos.md#a-kompou-without-the-macos-targets) |
+| `macos.*` | the `.pkg` and `.dmg` files; `macos.not-built-*` instead in a build without the [macOS targets](macos.md#a-kompou-without-the-macos-targets); `macos.readers`, or `macos.not-built-import*` and `macos.not-built-diff` without the [import](macos.md#enabling-the-import), the default; `macos.import-separation` in both: nothing else depends on the readers |
 | `linux.*` | the `.deb` and `.rpm` files: the same bytes on every system, what is in them, and the definitions that are refused; `linux.not-built-*` instead in a build without the [Linux targets](linux.md#enabling-the-linux-targets), the default; `linux.separation` in both: the other packages do not depend on their writers |
 | `practices.check` | the files of `practices/` match their schema and `types/msi.d.ts`; needs Node.js |
 | `m1_hardcoded*` | a package assembled in C++, without a definition, passes ICE validation |
@@ -213,7 +216,7 @@ many of the same tests ([porting/README.md](../porting/README.md)).
 | `definition.keys` | every key of the definition reader is used by a definition that builds, or has a reason in `tests/definition-keys-untested.txt` |
 | `api.surface` | the declarations of `types/msi.d.ts` match the frozen API in `tests/api/msi.d.ts.api` ([compatibility.md](compatibility.md)); needs Node.js and `npm ci` |
 | `release.sbom` | `tools/make-sbom.mjs` writes the SBOM of the release zip for the binaries of this tree; needs Node.js |
-| `release.targets` | the release presets, and the options by default, have the [macOS targets](macos.md#a-kompou-without-the-macos-targets) and not the experimental [Linux targets](linux.md#enabling-the-linux-targets) |
+| `release.targets` | the release presets, and the options by default, have the [macOS targets](macos.md#a-kompou-without-the-macos-targets) and not the experimental [import of `.pkg` and `.dmg` files](macos.md#enabling-the-import) and [Linux targets](linux.md#enabling-the-linux-targets) |
 | `source.line-ends` | the files `cmd.exe` runs (`*.bat`, `*.cmd`, except the payloads of `examples\`) have CR LF line ends in this checkout, whatever its `core.eol` and `core.autocrlf` (the CI checks out with LF line ends): `.gitattributes` must give each `eol=crlf`; needs git and a clone |
 | `gui.codemirror` | `src/gui/web/codemirror.js` and `third_party/licenses/CodeMirror.txt` are what `node tools/bundle-codemirror.mjs` makes from `package-lock.json` ([gui.md](gui.md)); needs Node.js and `npm ci` |
 | `gui.typescript` | likewise `src/gui/web/typescript.js`, `third_party/licenses/TypeScript.txt` and `node tools/bundle-typescript.mjs` |
@@ -490,7 +493,7 @@ that need no sandbox.
 ## Who runs what
 
 The test and release workflows are started by hand ([releasing.md](releasing.md#the-workflows) lists every
-workflow). The test workflows (test.yml, macos-pkg.yml, linux-pkg.yml) leave their results as artifacts of the run; the release
+workflow). The test workflows (test.yml, macos-pkg.yml, macos-import.yml, linux-pkg.yml) leave their results as artifacts of the run; the release
 workflows write to the GitHub release of a tag, which the install scripts ([install.md](install.md)) read. The
 scripts that run on your machine write the same files under `.out/` as the jobs upload:
 
@@ -563,6 +566,8 @@ is the version that `package.json` pins, checked against the integrity of `packa
 [.github/workflows/macos-pkg.yml](../.github/workflows/macos-pkg.yml) checks the `.pkg` and `.dmg` files of the macOS targets: built
 by the `kompou` of every system and CPU that has a release, compared, read by other readers, and installed with macOS Installer
 ([macos.md](macos.md#how-the-packages-are-checked)).
+[.github/workflows/macos-import.yml](../.github/workflows/macos-import.yml) builds `kompou` with the experimental `KOMPOU_MACOS_IMPORT` and
+tests it on Windows, macOS and Linux. No other workflow calls it, and a release does not need it.
 [.github/workflows/linux-pkg.yml](../.github/workflows/linux-pkg.yml) does so for the `.deb` and `.rpm` files of the experimental Linux
 targets, with a `kompou` built with `KOMPOU_LINUX_TARGETS`, and installs them on the distributions
 ([linux.md](linux.md#working-on-the-linux-targets)). No other workflow calls it, and a release does not need it.

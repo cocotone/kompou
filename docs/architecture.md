@@ -381,7 +381,9 @@ so they can be reviewed.
     UDIF, HFS+ and `.DS_Store`) are separate from the writers: a package can be of anyone, so they
     check sizes and checksums, have limits, and refuse what they do not know. The import reads each
     payload twice: first to check every name, link and size, then to write the files. The rebuild must
-    have the same bytes, so the ctest `import.pkg-*` and `import.dmg-*` compare files.
+    have the same bytes, so the ctest `import.pkg-*` and `import.dmg-*` compare files. This import is
+    experimental ([macos.md](macos.md#enabling-the-import)): only `KOMPOU_MACOS_IMPORT=ON` compiles the readers, and nothing
+    but the command line calls them (the test `macos.import-separation`).
 
 ## Out of scope
 

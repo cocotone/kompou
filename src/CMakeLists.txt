@@ -51,32 +51,22 @@ add_library(kompou_lib STATIC
 )
 target_include_directories(kompou_lib PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(kompou_lib PUBLIC kompou_quickjs choc msi cabinet version bcrypt ole32 shell32 windowscodecs)
-# The macOS targets (KOMPOU_MACOS_TARGETS, the root's CMakeLists.txt): the writers and the readers of .pkg and
+# The macOS targets (KOMPOU_MACOS_TARGETS, the root's CMakeLists.txt): the writers of .pkg and
 # .dmg files, and the signing of their code (sign/MacStage). pkg/Check, pkg/Folders and pkg/Identifiers, which
 # read definitions for macOS, are built either way.
 set(KOMPOU_MACOS_SOURCES
-    core/Inflate.cpp
-    core/Xml.cpp
     pkg/Bom.cpp
     pkg/Build.cpp
-    pkg/Compare.cpp
     pkg/Cpio.cpp
-    pkg/CpioReader.cpp
     pkg/Distribution.cpp
-    pkg/Import.cpp
     pkg/Languages.cpp
-    pkg/LanguagesReader.cpp
     pkg/Lower.cpp
     pkg/Names.cpp
-    pkg/OtherTools.cpp
-    pkg/Read.cpp
     pkg/Uninstaller.cpp
     pkg/Xar.cpp
-    pkg/XarReader.cpp
     dmg/Build.cpp
     dmg/DsStore.cpp
     dmg/Hfs.cpp
-    dmg/Read.cpp
     dmg/Udif.cpp
     sign/MacStage.cpp)
 if(KOMPOU_MACOS_TARGETS)
@@ -84,6 +74,24 @@ if(KOMPOU_MACOS_TARGETS)
     target_compile_definitions(kompou_lib PUBLIC KOMPOU_MACOS_TARGETS=1)
 else()
     target_compile_definitions(kompou_lib PUBLIC KOMPOU_MACOS_TARGETS=0)
+endif()
+# Reading .pkg and .dmg files, for `kompou import` and `kompou diff` (KOMPOU_MACOS_IMPORT, experimental; it needs the macOS targets).
+set(KOMPOU_MACOS_IMPORT_SOURCES
+    core/Inflate.cpp
+    core/Xml.cpp
+    dmg/Read.cpp
+    pkg/Compare.cpp
+    pkg/CpioReader.cpp
+    pkg/Import.cpp
+    pkg/LanguagesReader.cpp
+    pkg/OtherTools.cpp
+    pkg/Read.cpp
+    pkg/XarReader.cpp)
+if(KOMPOU_MACOS_IMPORT)
+    target_sources(kompou_lib PRIVATE ${KOMPOU_MACOS_IMPORT_SOURCES})
+    target_compile_definitions(kompou_lib PUBLIC KOMPOU_MACOS_IMPORT=1)
+else()
+    target_compile_definitions(kompou_lib PUBLIC KOMPOU_MACOS_IMPORT=0)
 endif()
 # The experimental Linux targets (KOMPOU_LINUX_TARGETS): the writers of .deb and .rpm files, and the signing of an .rpm (sign/RpmPackage). linuxpkg/Check and linuxpkg/Folders are built either way.
 set(KOMPOU_LINUX_SOURCES

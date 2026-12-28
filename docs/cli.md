@@ -353,6 +353,9 @@ error (`KOMPOU6010`).
 
 ### Two .pkg files
 
+This comparison is experimental: only a kompou built with `KOMPOU_MACOS_IMPORT` has it, and the released one refuses `.pkg` files
+(`KOMPOU0005`, [macos.md](macos.md#enabling-the-import)).
+
 Two macOS packages, of Kompou or another tool, are compared by what they install and show. The output has a section for each
 part that differs:
 
@@ -524,6 +527,9 @@ folder leads elsewhere, or, on Windows, when the name is a path (`\`, `:`) or a 
 
 ### A .pkg or a .dmg
 
+This import is experimental: only a kompou built with `KOMPOU_MACOS_IMPORT` has it, and the released one refuses `.pkg` and `.dmg` files
+(`KOMPOU0005`, [macos.md](macos.md#enabling-the-import)).
+
 `kompou import` reads the `.pkg` and `.dmg` files that `kompou build --target pkg|dmg` writes, and gives a
 definition that builds them again with the same bytes. The kind of the file is found from its content, not from its
 name. What comes back and what does not is in [macos.md](macos.md#importing-a-pkg-or-a-dmg).
@@ -565,8 +571,6 @@ output folder (`A` and `a` on most Macs).
 | `KOMPOU8012` | warning | items of a `.pkg` of another tool are left out: special files, files at the root of the disk, links to something that is not in the same package |
 | `KOMPOU8013` | warning | the Distribution of a `.pkg` of another tool names packages that are not in the file |
 | `KOMPOU8014` | warning | packages of a `.pkg` of another tool get another version in the definition, which has one for all of them |
-
-A kompou built without the macOS targets refuses a `.pkg` and a `.dmg` (`KOMPOU0005`), also in `kompou diff`.
 
 ## practices
 

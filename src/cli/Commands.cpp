@@ -11,8 +11,7 @@
 #include "msi/Inspect.h"
 #include "msi/Preview.h"
 #include "msi/Validate.h"
-#include "pipeline/BuildPipeline.h"
-#if KOMPOU_MACOS_TARGETS
+#if KOMPOU_MACOS_IMPORT
 #include "pkg/Compare.h"
 #include "pkg/Import.h"
 #endif
@@ -78,10 +77,13 @@ int cmdDump(const Args& a) {
     return 0;
 }
 
+bool isMacosPackage(FileKind kind) { return kind == FileKind::Pkg || kind == FileKind::Dmg; }
+
+#if KOMPOU_MACOS_IMPORT
 /// `kompou diff` when one of the files, or both, is a .pkg or .dmg (pkg/Compare.h).
 void diffMacos(const Args& a, FileKind first, FileKind second, Diagnostics& d) {
     if (first != second) {
-        const auto& other = a.positional[first == FileKind::Pkg || first == FileKind::Dmg ? 1 : 0];
+        const auto& other = a.positional[isMacosPackage(first) ? 1 : 0];
         std::error_code ec;
         if (!fs::exists(fs::u8path(other), ec))
             d.error("KOMPOU6020", other, "there is no such file", "Give two complete installer packages (.pkg).");
@@ -89,7 +91,6 @@ void diffMacos(const Args& a, FileKind first, FileKind second, Diagnostics& d) {
             d.error("KOMPOU6021", other, "the two files are not packages of the same kind", "Compare a .msi with a .msi, and a .pkg with a .pkg.");
         return;
     }
-#if KOMPOU_MACOS_TARGETS
     if (first == FileKind::Dmg) {
         d.error("KOMPOU6020", a.positional[0], "kompou diff does not compare disk images",
                 "Compare the .pkg files that they hold: open the images and copy the packages out.");
@@ -97,18 +98,26 @@ void diffMacos(const Args& a, FileKind first, FileKind second, Diagnostics& d) {
     }
     if (pkg::PackageDiff diff; pkg::diffPackages(a.positional[0], a.positional[1], diff, d))
         fwrite(diff.text.data(), 1, diff.text.size(), stdout);
-#else
-    const pipeline::Target target = first == FileKind::Pkg ? pipeline::Target::Pkg : pipeline::Target::Dmg;
-    pipeline::refuseTarget(std::string("kompou diff of a .") + pipeline::targetName(target), target, d);
-#endif
 }
+#else
+/// KOMPOU0005: `what` needs the readers of .pkg and .dmg files, which this kompou was built without.
+void refuseMacosPackage(const std::string& what, const std::string& path, Diagnostics& d) {
+    d.error("KOMPOU0005", path, what + " is experimental, and this kompou is built without it",
+            "Build kompou with the CMake option KOMPOU_MACOS_IMPORT=ON, which is OFF by default and in the releases\n"
+            "(docs/macos.md#enabling-the-import).");
+}
+#endif
 
 int cmdDiff(const Args& a) {
     if (a.positional.size() != 2) return usageError("diff", "give the two packages to compare");
     Diagnostics d;
     const auto first = fileKind(a.positional[0]), second = fileKind(a.positional[1]);
-    if (first == FileKind::Pkg || first == FileKind::Dmg || second == FileKind::Pkg || second == FileKind::Dmg) {
+    if (isMacosPackage(first) || isMacosPackage(second)) {
+#if KOMPOU_MACOS_IMPORT
         diffMacos(a, first, second, d);
+#else
+        refuseMacosPackage("comparing macOS packages (.pkg)", a.positional[isMacosPackage(first) ? 0 : 1], d);
+#endif
         return finish(d, a.has("--json-diagnostics"));
     }
     try {
@@ -126,7 +135,7 @@ int cmdDiff(const Args& a) {
     return finish(d, a.has("--json-diagnostics"));
 }
 
-#if KOMPOU_MACOS_TARGETS
+#if KOMPOU_MACOS_IMPORT
 /// `kompou import` of a .pkg or .dmg (pkg/Import.h).
 int importMacos(const Args& a, const std::string& outPath) {
     pkg::ImportOptions opt;
@@ -171,12 +180,11 @@ int cmdImport(const Args& a) {
         d.error("KOMPOU8004", opt.outPath, "the output folder is a link", "Delete the link, or give the definition to write with -o.");
         return finish(d, json);
     }
-    if (auto kind = fileKind(a.positional[0]); kind == FileKind::Pkg || kind == FileKind::Dmg) {
-#if KOMPOU_MACOS_TARGETS
+    if (isMacosPackage(fileKind(a.positional[0]))) {
+#if KOMPOU_MACOS_IMPORT
         return importMacos(a, opt.outPath);
 #else
-        const pipeline::Target target = kind == FileKind::Pkg ? pipeline::Target::Pkg : pipeline::Target::Dmg;
-        pipeline::refuseTarget(std::string("kompou import of a .") + pipeline::targetName(target), target, d);
+        refuseMacosPackage("importing macOS packages (.pkg, .dmg)", a.positional[0], d);
         return finish(d, json);
 #endif
     }
@@ -403,7 +411,7 @@ const std::vector<Command>& commands() {
         {"diff", cmdDiff, 2, {"--all", "--no-upgrade-check", "--json-diagnostics"}, {}, {},
          R"(  kompou diff <old.msi> <new.msi> [--all] [--no-upgrade-check]
                                                        compare two packages and check the upgrade
-  kompou diff <old.pkg> <new.pkg>                      compare two macOS packages
+  kompou diff <old.pkg> <new.pkg>                      compare two macOS packages (experimental)
 )",
          R"(  --all                     (msi) include _Validation and volatile summary fields
   --no-upgrade-check        (msi) only list differences
@@ -434,7 +442,9 @@ const std::vector<Command>& commands() {
 #endif
         },
         {"import", cmdImport, 1, {"--force", "--json-diagnostics"}, {"--out", "--uninstaller"}, {},
-         R"(  kompou import <package> [-o installer.ts]            turn a package (.msi, .pkg, .dmg) into a definition and its files
+         R"(  kompou import <package.msi> [-o installer.ts]        turn a package into a definition and its files
+  kompou import <package.pkg|image.dmg> [-o installer.ts] [--uninstaller <file>]
+                                                       the same for a macOS package (experimental)
 )",
          R"(  -o, --out <file>          definition to write (default: <package name>/installer.ts); the files
                             go into folders next to it (files/, binary/, macos/, ...)

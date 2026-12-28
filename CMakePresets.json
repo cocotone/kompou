@@ -29,6 +29,7 @@
       "inherits": "x64",
       "cacheVariables": {
         "KOMPOU_MACOS_TARGETS": "ON",
+        "KOMPOU_MACOS_IMPORT": "OFF",
         "KOMPOU_LINUX_TARGETS": "OFF",
         "KOMPOU_CAHOST_X86": "${sourceDir}/build/x86/cahost/Release/kompou-cahost-x86.dll",
         "KOMPOU_CAHOST_ARM64": "${sourceDir}/build/arm64/cahost/Release/kompou-cahost-arm64.dll"
@@ -42,6 +43,7 @@
       "cacheVariables": {
         "KOMPOU_BUILD_TESTS": "ON",
         "KOMPOU_MACOS_TARGETS": "ON",
+        "KOMPOU_MACOS_IMPORT": "OFF",
         "KOMPOU_LINUX_TARGETS": "OFF",
         "KOMPOU_CAHOST_X64": "${sourceDir}/build/x64/cahost/Release/kompou-cahost-x64.dll",
         "KOMPOU_CAHOST_ARM64": "${sourceDir}/build/arm64/cahost/Release/kompou-cahost-arm64.dll"
@@ -55,6 +57,7 @@
       "cacheVariables": {
         "KOMPOU_BUILD_TESTS": "ON",
         "KOMPOU_MACOS_TARGETS": "ON",
+        "KOMPOU_MACOS_IMPORT": "OFF",
         "KOMPOU_LINUX_TARGETS": "OFF",
         "KOMPOU_CAHOST_X64": "${sourceDir}/build/x64/cahost/Release/kompou-cahost-x64.dll",
         "KOMPOU_CAHOST_X86": "${sourceDir}/build/x86/cahost/Release/kompou-cahost-x86.dll"

@@ -1,0 +1,85 @@
+name: macOS import
+
+# `kompou import` of .pkg and .dmg files and `kompou diff` of .pkg files (docs/macos.md, "Importing a .pkg or a .dmg"), on each OS.
+# They are experimental: this is the one workflow that builds kompou with them (KOMPOU_MACOS_IMPORT=ON), and test.yml does not call
+# it, so that they do not hold back a release, which has none of their code.
+#
+# - windows: the readers with crafted and damaged files, the import of test packages, built again and compared, and kompou diff.
+# - porting: every test of kompou for macOS (arm64) and Linux (x64, arm64). On macOS also with packages of pkgbuild and productbuild.
+#
+# Runs when started by hand: Actions tab -> macOS import -> Run workflow, or `gh workflow run macos-import.yml --ref <branch>`.
+# It needs no secrets and publishes nothing.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    name: windows / test
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install esbuild
+        run: npm ci
+
+      - name: Build kompou with the import, and the unit tests
+        run: |
+          cmake --preset x64 -DKOMPOU_MACOS_IMPORT=ON -DKOMPOU_BUILD_GUI=OFF
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          cmake --build build/x64 --config Release --parallel --target kompou kompou_unit_tests kompou_reader_tests
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+        shell: pwsh
+
+      - name: Test (unit, macos.*, the import and the comparison)
+        run: ctest --test-dir build/x64 -C Release -R "^(unit$|macos\.|import\.(pkg|dmg)-|diff\.pkg$)" --output-on-failure --no-tests=error
+
+  porting:
+    name: ${{ matrix.name }} / test
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: macos-arm64, os: macos, runner: macos-latest }
+          - { name: linux-x64, os: linux, runner: ubuntu-24.04 }
+          - { name: linux-arm64, os: linux, runner: ubuntu-24.04-arm }
+    steps:
+      - uses: actions/checkout@v7.0.1
+
+      # The toolchain of rust-toolchain.toml. The channel is passed explicitly: rustup before 1.28 needs it.
+      - name: Rust toolchain
+        working-directory: porting/common/rust
+        run: rustup toolchain install "$(sed -n 's/^channel *= *"\(.*\)"/\1/p' rust-toolchain.toml)" --profile minimal
+
+      # bsdtar reads the packages back.
+      - name: bsdtar (Linux)
+        if: matrix.os == 'linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends libarchive-tools
+
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install esbuild
+        run: npm ci
+
+      - name: Build kompou with the import
+        run: |
+          cmake --preset ${{ matrix.os }}-rust -S porting/${{ matrix.os }}/rust -DKOMPOU_MACOS_IMPORT=ON \
+            -DKOMPOU_PORTING_STRICT=ON -DKOMPOU_BUILD_GUI=OFF
+          cmake --build build/${{ matrix.os }}-rust --parallel
+
+      - name: Test
+        run: ctest --test-dir build/${{ matrix.os }}-rust --parallel 3 --output-on-failure --no-tests=error
