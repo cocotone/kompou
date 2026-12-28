@@ -1147,6 +1147,9 @@ void testOtherTools() {
     CHECK((pkg::readAnyStringsFile("\xEF\xBB\xBF// c\n\"a\\\"\" = \"b\\n\\U00e9\\\\\";\nk=v ; \"alone\";/* e */") == Strings{{"a\"", "b\n\xC3\xA9\\"}, {"k", "v"}, {"alone", "alone"}}));
     CHECK(pkg::readAnyStringsFile("").empty());
     CHECK((pkg::readAnyStringsFile(std::string("\0a\0=\0\"\xD8\x3D\xDE\x00\0\"\0;", 14)) == Strings{{"a", "\xF0\x9F\x98\x80"}}));  // UTF-16 without a mark
+    // Half of a surrogate pair, in UTF-16 and escaped.
+    CHECK((pkg::readAnyStringsFile(std::string("\0a\0=\0\"\xD8\x3D\0\"\0;", 12)) == Strings{{"a", "\xEF\xBF\xBD"}}));
+    CHECK((pkg::readAnyStringsFile("a = \"\\Ude00\";") == Strings{{"a", "\xEF\xBF\xBD"}}));
     for (auto* bad : {"\"a\"", "\"a\" = ", "\"a\" = \"b", "\"a\" = \"b\"", "/* c", "= b;", "\"\\", "\"\\U\";", "bplist00", "<?xml"}) CHECK_REFUSED("Localizable.strings is", pkg::readAnyStringsFile(bad));
     CHECK(pkg::installRoot("") == "/" && pkg::installRoot("//Library/./Unit/") == "/Library/Unit");
     CHECK_REFUSED("a bad install-location", pkg::installRoot("a/.."));

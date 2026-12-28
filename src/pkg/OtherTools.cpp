@@ -1,5 +1,6 @@
 #include "pkg/OtherTools.h"
 
+#include "core/Bytes.h"
 #include "core/Text.h"
 #include "core/Xml.h"
 #include "ir/Localization.h"
@@ -103,14 +104,6 @@ std::string cultureOf(const std::string& name) {
         ir::Culture c;
         return ir::cultureFromName(language, c) && c.name.find('_') == std::string::npos ? c.name : std::string();
     }
-}
-
-void appendUtf8(std::string& out, uint32_t c) {
-    if (c > 0x10FFFF || (c >= 0xD800 && c < 0xE000)) c = 0xFFFD;
-    if (c < 0x80) out += char(c);
-    else if (c < 0x800) out += {char(0xC0 | c >> 6), char(0x80 | (c & 0x3F))};
-    else if (c < 0x10000) out += {char(0xE0 | c >> 12), char(0x80 | (c >> 6 & 0x3F)), char(0x80 | (c & 0x3F))};
-    else out += {char(0xF0 | c >> 18), char(0x80 | (c >> 12 & 0x3F)), char(0x80 | (c >> 6 & 0x3F)), char(0x80 | (c & 0x3F))};
 }
 
 /// The text of a file in UTF-8 or UTF-16, in UTF-8.

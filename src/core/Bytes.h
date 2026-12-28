@@ -43,8 +43,9 @@ inline std::string base64Decode(std::string_view in) {
     return out;
 }
 
-/// Adds the character `cp` in UTF-8.
+/// Adds the character `cp` in UTF-8. What is no character, such as half of a surrogate pair, becomes U+FFFD.
 inline void appendUtf8(std::string& out, uint32_t cp) {
+    if (cp > 0x10FFFF || (cp >= 0xD800 && cp < 0xE000)) cp = 0xFFFD;
     if (cp < 0x80) {
         out += char(cp);
         return;
