@@ -7,7 +7,7 @@ choose does the signing: jsign, signtool, or any command. Kompou never holds a c
 private key or cloud credentials.
 
 macOS installer packages (`--target pkg`) are signed the same way, with Apple's certificates and
-notarization: see [macOS packages](#macos-packages). An `.rpm` (`--target rpm`) is signed with a GPG key:
+notarization: see [macOS packages](#macos-packages). An `.rpm` (`--target rpm`, experimental) is signed with a GPG key:
 see [linux.md](linux.md#signing). For a coding agent that sets up signing in a
 project, [signing-agents.md](signing-agents.md) covers secrets, tool versions, what to ask the user
 first and how to check the result.

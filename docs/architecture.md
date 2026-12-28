@@ -55,7 +55,7 @@ ir::Package ──▶ pkg::check (macOS folders, features → packages) ──�
                                                  package.dmg
 ```
 
-For Linux (`--target deb`, `--target rpm`, [linux.md](linux.md)) a third backend, which uses no API of the OS either:
+For Linux (`--target deb`, `--target rpm`, experimental, [linux.md](linux.md)) a third backend, which uses no API of the OS either:
 
 ```
 ir::Package ──▶ linuxpkg::check (Linux folders) ──▶ linuxpkg::lower()   src/linuxpkg/Check.cpp, Lower.cpp
@@ -380,7 +380,7 @@ so they can be reviewed.
 ## Out of scope
 
 Kompou builds one Windows Installer package (.msi) per product, for macOS one installer package
-(.pkg) and the disk image that carries it (.dmg), and for Linux one package per format (.deb, .rpm). These are out of scope;
+(.pkg) and the disk image that carries it (.dmg), and for Linux, as an experiment, one package per format (.deb, .rpm). These are out of scope;
 [cookbook.md](cookbook.md#what-kompou-does-not-build) lists what to do instead.
 
 - **Bundles / bootstrappers** (a setup.exe that installs prerequisites and chains packages). This is
@@ -406,7 +406,8 @@ writes the disk image (an HFS+ volume with the `.pkg`, its uninstaller and a `.D
 every platform builds the same bytes. Signing and notarization go through the macOS signers of
 `src/sign` (rcodesign, apple, quill).
 
-The Linux packages (`--target deb`, `--target rpm`, [linux.md](linux.md)) are a third one, `src/linuxpkg`. It writes the archives itself, so that no
+The Linux packages (`--target deb`, `--target rpm`, [linux.md](linux.md)) are a third one, `src/linuxpkg`. They are experimental: only `KOMPOU_LINUX_TARGETS=ON` compiles it, and nothing of the
+other two depends on it (the test `linux.separation`). It writes the archives itself, so that no
 `dpkg-deb` or `rpmbuild` is needed and every platform builds the same bytes. An `.rpm` is signed without `rpmsign`: `gpg` signs the header, and
 `src/sign/RpmPackage` puts the signature into the package.
 

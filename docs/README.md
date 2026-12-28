@@ -23,7 +23,7 @@ New to Kompou? [Install it](install.md), then follow [Getting started](getting-s
 | [custom-actions.md](custom-actions.md) | your own JavaScript or TypeScript code during the installation |
 | [macos.md](macos.md) | `.pkg` and `.dmg`: `target()`, the `macos` section, folders, languages, what is inside the files |
 | [macos-upgrades.md](macos-upgrades.md) | what an upgrade of a `.pkg` keeps, moves and removes, compared with `.msi` and `.deb` |
-| [linux.md](linux.md) | `.deb` for Debian and Ubuntu, `.rpm` for Fedora, RHEL and openSUSE: the `linux` section, folders, dependencies, services, scripts |
+| [linux.md](linux.md) | experimental: `.deb` for Debian and Ubuntu, `.rpm` for Fedora, RHEL and openSUSE: the `linux` section, folders, dependencies, services, scripts |
 | [samples/](samples/) | short samples, one subject each |
 | [types/msi.d.ts](../types/msi.d.ts) | the API itself: every type, with comments |
 
@@ -74,10 +74,10 @@ Each picture is shown in the page it belongs to. This is the whole list.
 
 | | |
 | - | - |
-| [overview.svg](images/overview.svg) | from one `installer.ts` to a `.msi`, a `.pkg`, a `.dmg`, a `.deb` and an `.rpm` |
+| [overview.svg](images/overview.svg) | from one `installer.ts` to a `.msi`, a `.pkg` and a `.dmg`, and the experimental `.deb` and `.rpm` |
 | [getting-started.svg](images/getting-started.svg) | the first package, step by step |
 | [commands.svg](images/commands.svg) | the `kompou` commands and what each one reads and writes |
-| [pipeline.svg](images/pipeline.svg) | how `kompou build` turns installer.ts into a package: a `.msi`, a `.pkg` and a `.dmg` for macOS, or a `.deb` and an `.rpm` for Linux |
+| [pipeline.svg](images/pipeline.svg) | how `kompou build` turns installer.ts into a package: a `.msi`, a `.pkg` and a `.dmg` for macOS, or an experimental `.deb` and `.rpm` for Linux |
 | [definition-to-tables.svg](images/definition-to-tables.svg) | which definition key writes which table |
 | [sequences.svg](images/sequences.svg) | what runs when during an installation |
 | [custom-actions.svg](images/custom-actions.svg) | how a script custom action is packaged and run |

@@ -140,7 +140,8 @@ Then:
 
 For macOS: `kompou build --target pkg`, or `--target dmg` for the package in a disk image. A definition
 from a practice for macOS builds no `.msi`: its folders are macOS folders. For Linux: `kompou build --target deb` and
-`--target rpm`, from the same definition; it builds no `.msi` either.
+`--target rpm`, from the same definition, with a kompou that has the experimental
+[Linux targets](linux.md#enabling-the-linux-targets); it builds no `.msi` either.
 
 The definition is yours from here: add a license and dialogs (`ui`), shortcuts, or anything else of
 [definition.md](definition.md). Running `init --practice` again skips the `installer.ts` that is there, or writes over it with
@@ -221,6 +222,9 @@ Avid's pages, as for Windows.
   [examples/audio-plugin](../examples/audio-plugin/installer.ts) does.
 
 ## Audio plug-ins for Linux
+
+The Linux targets are experimental: building this definition needs a kompou
+[built with them](linux.md#enabling-the-linux-targets), which the released one is not. `kompou init` writes it with any kompou.
 
 The practice `audio-plugin-linux` puts each format in the folder for all users that its hosts scan. Its sources are
 Steinberg's pages, those of the CLAP and LV2 projects, and the Debian Policy Manual.

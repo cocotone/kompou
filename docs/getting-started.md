@@ -1,7 +1,7 @@
 # Getting started
 
 This guide builds a `.msi` that installs one program and a Start menu shortcut, then upgrades it.
-For a macOS or Linux package, do steps 1 and 3 and go on with [macos.md](macos.md) or [linux.md](linux.md).
+For a macOS package, do steps 1 and 3 and go on with [macos.md](macos.md); for an experimental Linux one, with [linux.md](linux.md).
 
 ![Your first package, step by step: install Kompou, create, describe, build, install, add dialogs, ship](images/getting-started.svg)
 
@@ -40,9 +40,9 @@ optional, with Node.js: npm install (pins esbuild in the project, adds npm run t
 `installer.ts` is the definition. `msi.d.ts` declares the `"kompou"` module, so editors such as VS Code
 check it without any install.
 
-- **Targets.** This `installer.ts` builds as a `.msi`, as a macOS package (`--target pkg`,
-  `--target dmg`) and as a Linux package (`--target deb` for Debian and Ubuntu,
-  `--target rpm` for Fedora, RHEL and openSUSE). `kompou init my-installer --target msi` writes one for Windows alone, as in this guide.
+- **Targets.** This `installer.ts` builds as a `.msi` and as a macOS package (`--target pkg`,
+  `--target dmg`). Packages for Linux are experimental, and the released kompou does not build them
+  ([linux.md](linux.md#enabling-the-linux-targets)). `kompou init my-installer --target msi` writes one for Windows alone, as in this guide.
 - **In kompou-gui**, **New installer…** makes the same project without the command line, except `package.json`
   ([gui.md](gui.md#the-window)).
 - **The next step it prints** depends on the system: ICE validation (`--validate`) needs Windows, so macOS and
@@ -107,12 +107,10 @@ ICE validation: 0 error(s), 0 warning(s)
 - `--dump-tables` writes `installer.msi.tables.json`, every table as JSON. Diff it between builds or
   read it to check exactly what was generated.
 
-For macOS or Linux, build the project of step 1 as it was, or a definition with folders of that system:
+For macOS, build the project of step 1 as it was, or a definition with macOS folders:
 
 ```console
 $ kompou build --target pkg         # installer.pkg and "Uninstall installer.pkg"
-$ kompou build --target deb         # installer.deb
-$ kompou build --target rpm         # installer.rpm
 ```
 
 ## 4. Install, inspect, uninstall
