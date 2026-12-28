@@ -27,6 +27,7 @@ build\.(01-minimal|02-per-user-shortcut|03-registry-env|06-custom-actions|07-upg
 platform\..*
 inspect\.per-user
 import\.01-minimal
+import\.(pkg|dmg)-keys
 preview\.one-dialog
 
 # macOS packages

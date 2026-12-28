@@ -5,6 +5,7 @@
 #include "linuxpkg/Folders.h"
 #include "msi/Lower.h"
 #include "pkg/Folders.h"
+#include "pkg/Identifiers.h"
 
 #include <algorithm>
 #include <cctype>
@@ -172,6 +173,7 @@ private:
                          "Save the script with LF line endings. In a Git checkout on Windows, keep them with a line\n"
                          "such as `macos/scripts/* text eol=lf` in .gitattributes.");
         previousFeatures();
+        checkPackageIdentifiers(pkg_, d_);
         uninstaller();
         if (target_ == "dmg") needFile(pkg_.macos.dmg.background, pkg_.macos.dmg.where + ".background");
     }

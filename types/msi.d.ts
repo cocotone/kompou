@@ -1188,6 +1188,12 @@ declare module "kompou" {
      */
     previousFeatures?: { [id: string]: F[] };
     /**
+     * The identifiers of the packages of features, or of those in `previousFeatures`, instead of "<identifier>.<feature id in
+     * lowercase>": for a product whose earlier packages another tool built, so that an upgrade and the uninstaller find what
+     * those installed (docs/macos.md#packages-of-another-tool). `pkgutil --pkgs` lists the identifiers of the installed packages.
+     */
+    packageIdentifiers?: { [id: string]: string };
+    /**
      * The uninstaller that the build writes next to the package, or into the disk image, "Uninstall <name>.pkg": a package that
      * removes what this one installed (docs/macos.md#uninstalling). Default: written. `false`: not written.
      */

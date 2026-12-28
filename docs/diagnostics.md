@@ -46,9 +46,9 @@ This page explains the [code ranges](#code-ranges), [ICE validation](#ice-valida
 | `KOMPOU4100`–`4199` | writing macOS packages (`--target pkg`, `--target dmg`; [macos.md](macos.md)) |
 | `KOMPOU4200`–`4299` | writing Linux packages (`--target deb`, `rpm`; [linux.md](linux.md)) |
 | `KOMPOU5000`–`5099` | ICE validation setup |
-| `KOMPOU6000`–`6099` | upgrade checks (`kompou diff`, `--baseline`) |
+| `KOMPOU6000`–`6099` | comparing packages, upgrade checks (`kompou diff`, `--baseline`) |
 | `KOMPOU7000`–`7099` | `kompou preview` |
-| `KOMPOU8000`–`8099` | `kompou import` |
+| `KOMPOU8000`–`8099` | `kompou import` of a `.msi`, `.pkg` or `.dmg` |
 | `KOMPOU9000`–`9099` | internal errors |
 | `ICExx` | ICE validation (`--validate`), see [ICE validation](#ice-validation) |
 | `LINT-CAxxx` | custom action lint, see [Lint rules](#lint-rules-for-custom-actions) |
@@ -133,7 +133,8 @@ From v1.0.0 the codes are stable:
 - A warning becomes an error, or an error becomes a warning, only in a new major version.
 - The codes of macOS packages are stable from v1.3.0.
 - The codes of Linux packages are [experimental](compatibility.md#experimental): their meaning and severity may change in a minor
-  version. They are not reused either.
+  version. They are not reused either. So are those of reading `.pkg` and `.dmg` files: `KOMPOU6020`, `KOMPOU6021` and
+  `KOMPOU8005`–`8014`.
 
 The ctest `diagnostics.coverage` keeps this list, the code and the tests in step: every code that
 Kompou reports is listed here, every code listed here is reported by Kompou, and every code has a
@@ -149,7 +150,7 @@ test (or a reason in `tests/diagnostics-untested.txt`).
 | `KOMPOU0002` | error | a program such as esbuild could not be started |
 | `KOMPOU0003` | error | `--target` is not `msi`, `pkg`, `dmg`, `deb` or `rpm` (`build`, `init`), or not `msi` or `pkg` (`stage`) |
 | `KOMPOU0004` | error | an option of Windows Installer packages (`--validate`, `--cub`, `--baseline`, `--dump-tables`, `--cahost`) with `--target pkg`, `dmg`, `deb` or `rpm`; `--staging` or `--payload` with `deb` or `rpm`, or `--signing` or `--dry-run` with `deb` ([linux.md](linux.md#signing)) |
-| `KOMPOU0005` | error | `--target pkg` or `dmg`, `stage --target pkg` or `sign --stage pkg` in a kompou built without the macOS targets (`KOMPOU_MACOS_TARGETS=OFF`, [macos.md](macos.md#a-kompou-without-the-macos-targets)); `--target deb` or `rpm` or `sign --stage rpm` in one built without the experimental Linux targets, such as the released one ([linux.md](linux.md#enabling-the-linux-targets)) |
+| `KOMPOU0005` | error | `--target pkg` or `dmg`, `stage --target pkg`, or `sign --stage pkg` in a kompou built without the macOS targets (`KOMPOU_MACOS_TARGETS=OFF`, [macos.md](macos.md#a-kompou-without-the-macos-targets)); `import` or `diff` of a `.pkg` or `.dmg` in one built without this experimental import, such as the released one ([macos.md](macos.md#enabling-the-import)); `--target deb` or `rpm` or `sign --stage rpm` in one built without the experimental Linux targets, such as the released one ([linux.md](linux.md#enabling-the-linux-targets)) |
 
 ### Reading the definition (`KOMPOU0100`–`0199`)
 
@@ -449,7 +450,7 @@ keep their codes there: `KOMPOU1011` (a macOS folder is redefined), `KOMPOU1013`
 | `KOMPOU1707` | error | `macos.pkg.minimumSystemVersion` is not a macOS version |
 | `KOMPOU1708` | error | a folder of the whole computer (`MacLaunchDaemonsFolder`, `MacUsrLocalBinFolder`) in a per-user package |
 | `KOMPOU1709` | error | a file of `macos.pkg` or `macos.dmg` (a page, a picture, a script) was not found, or an `.rtfd` page has no `TXT.rtf` |
-| `KOMPOU1710` | error | two features (or a feature and a script of `macos.pkg`) would have the same package identifier: ids that differ only in case, or `preinstall` / `postinstall` / `uninstaller`. Also two features whose ids differ only in `.` and `_`, which the installer of macOS takes for one choice |
+| `KOMPOU1710` | error | two features (or a feature and a script of `macos.pkg`) would have the same package identifier: ids that differ only in case, or `preinstall` / `postinstall` / `uninstaller`, or an entry of `macos.pkg.packageIdentifiers` that another package has. Also two features whose ids differ only in `.` and `_`, which the installer of macOS takes for one choice |
 | `KOMPOU1711` | error | a symbolic link points to something that the package of its feature does not install or that has another name there in upper and lower case, has an absolute path, or points to a folder that it is in; or a framework has a file in the place of its link `Versions/Current` ([macos.md](macos.md#features-components-and-files)) |
 | `KOMPOU1712` | error | `macos.pkg.preinstall`, `postinstall` or `uninstaller.script` has Windows line endings (CR LF) |
 | `KOMPOU1713` | warning | there is a `macos.pkg.postinstall`, but no `uninstaller.script` that undoes what it does |
@@ -460,6 +461,7 @@ keep their codes there: `KOMPOU1011` (a macOS folder is redefined), `KOMPOU1013`
 | `KOMPOU1718` | error | a `loc()` text changes what a package with several languages installs: a directory, a component, an identifier or a script ([macos.md](macos.md#several-languages)) |
 | `KOMPOU1719` | error | a page of the installer or its background has files of different types in the languages of `macos.pkg.cultures`, or none in some |
 | `KOMPOU1720` | warning | an `.html` page of the installer has an `<img>`, which Installer does not show ([macos.md](macos.md#pages-and-pictures)) |
+| `KOMPOU1721` | error | an entry of `macos.pkg.packageIdentifiers` names no feature with components and none of `previousFeatures`, or is not an identifier that Kompou writes ([macos.md](macos.md#packages-of-another-tool)) |
 
 ### Linux packages (`KOMPOU1800`–`1899`)
 
@@ -575,6 +577,8 @@ needs Windows Installer ([platforms.md](platforms.md)). It is not in the table b
 | `KOMPOU6010` | error | a component GUID now describes another key path |
 | `KOMPOU6011` | warning | a key path has a new component GUID |
 | `KOMPOU6012` | warning | a file version went down |
+| `KOMPOU6020` | error | `kompou diff`: a `.pkg` cannot be read, or the files are disk images, which are not compared |
+| `KOMPOU6021` | error | `kompou diff`: the two files are not packages of the same kind (a `.msi` and a `.pkg`) |
 
 ### `kompou preview` (`KOMPOU7000`–`7099`)
 
@@ -591,10 +595,20 @@ See also [cli.md](cli.md#import).
 
 | Code | Severity | Meaning |
 | ---- | -------- | ------- |
-| `KOMPOU8001` | error | the file cannot be read as a package |
+| `KOMPOU8001` | error | the file cannot be read as a package, or the files of a `.pkg` are far larger than it, or have a path or link that leads elsewhere |
 | `KOMPOU8002` | error | the definition exists (use `--force`) |
 | `KOMPOU8003` | warning | files could not be extracted, the package names files outside of its own folder or links, which are not read, or its files are far larger than the package |
-| `KOMPOU8004` | error | a file or folder of the output cannot be written, or would be outside of the output folder (through `..` in a name, a link, or a name that Windows takes as a path or a device) |
+| `KOMPOU8004` | error | a file or folder of the output cannot be written, or would be outside of the output folder (through `..` in a name, a link, or a name that Windows takes as a path or a device), or two files of the package are the same file on this disk |
+| `KOMPOU8005` | error | the `.pkg` installs no files that a definition can have: it has only scripts, or names packages that are not in the file |
+| `KOMPOU8006` | error | the `.dmg` holds no installer package (an application to drag into a folder, for one) |
+| `KOMPOU8007` | warning | the uninstaller of the `.pkg` was not found, cannot be read or is that of another product: the definition gets the default one |
+| `KOMPOU8008` | error | the `.pkg` is the uninstaller of a product: import its installer package |
+| `KOMPOU8009` | warning | a symbolic link of the package cannot be made in the output folder |
+| `KOMPOU8010` | error | the disk image cannot be read: APFS, compressed other than with zlib, encrypted, or damaged |
+| `KOMPOU8011` | warning | the scripts of a `.pkg` of another tool are in `macos/scripts/`, and the definition does not run them |
+| `KOMPOU8012` | warning | items of a `.pkg` of another tool are left out: special files, files at the root of the disk, links to something that is not in the same package |
+| `KOMPOU8013` | warning | a `.pkg` of another tool names packages that are not in the file |
+| `KOMPOU8014` | warning | packages of a `.pkg` of another tool get another version: they have different ones, or one that is not one to four numbers, and a definition has one for all |
 
 ### Internal errors (`KOMPOU9000`–`9099`)
 

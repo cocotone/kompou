@@ -65,7 +65,7 @@ write_choices() {
 }
 
 echo "== unsigned"
-for p in keys plugin plugin-1.1 per-user upgrade-1.0 upgrade-1.0-downgrades upgrade-1.1 features-1.0 features-1.1 previous-1.0 previous-1.1 jobs-1.0 jobs-1.1 either-1.0 either-1.1 framework-1.0 framework-1.1 languages; do
+for p in keys plugin plugin-1.1 per-user upgrade-1.0 upgrade-1.0-downgrades upgrade-1.1 features-1.0 features-1.1 previous-1.0 previous-1.1 jobs-1.0 jobs-1.1 either-1.0 either-1.1 framework-1.0 framework-1.1 identifiers languages; do
   # pkgutil fails on a package without a signature; the text says which it is.
   out=$(pkgutil --check-signature "$pkgs/$p.pkg" 2>&1 || true)
   echo "$out"
@@ -649,5 +649,7 @@ expect_language en-US Uninstall fr-FR         # none that the package has
 remove_languages
 restore_languages
 trap 'rm -rf "$work"' EXIT
+
+sh "$tests/macos/ci/identifiers-check.sh" "$pkgs"
 
 echo "the packages in $pkgs install as expected"

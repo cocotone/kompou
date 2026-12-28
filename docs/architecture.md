@@ -75,8 +75,8 @@ ir::Package ──▶ linuxpkg::check (Linux folders) ──▶ linuxpkg::lower(
 | `src/ir` | the product model (`Model.h`), JSON → model conversion with key checking, and the strings of each language (`Localization.cpp`) |
 | `src/lint` | custom action lint rules |
 | `src/msi` | the `.msi` backend: schema (generated from the Windows Installer `_Validation` table), in-memory tables, lowering, writer, cabinet, ICE runner, installer dialogs (`Ui.cpp`, texts in `UiStrings.cpp`). Also what reads packages: dump/snapshots, package comparison and upgrade checks (`Compare.cpp`), `kompou import` (`Import.cpp`), `kompou inspect` (`Inspect.cpp`), dialog preview (`Preview.cpp`) |
-| `src/pkg` | the macOS installer package: checks of a definition for macOS, lowering to component packages, the Distribution and PackageInfo XML, Bom, cpio and xar, and the uninstaller ([macos.md](macos.md)) |
-| `src/dmg` | the disk image: the HFS+ volume (TN1150), the `.DS_Store` of its Finder window, UDIF (UDZO) |
+| `src/pkg` | the macOS installer package: checks of a definition for macOS, lowering to component packages, the Distribution and PackageInfo XML, Bom, cpio and xar, the uninstaller ([macos.md](macos.md)), and reading packages back (`Read.cpp`, `Import.cpp`) |
+| `src/dmg` | the disk image: the HFS+ volume (TN1150), the `.DS_Store` of its Finder window, UDIF (UDZO), and reading them back (`Read.cpp`) |
 | `src/linuxpkg` | the packages for Linux: checks of a definition for Linux, lowering to files and links, the scripts, tar and ar of a `.deb`, header and cpio of an `.rpm` ([linux.md](linux.md)) |
 | `src/sign` | code signing: `signing.json`, what to sign, the staging folder, the signing tools ([signing.md](signing.md)) |
 | `src/practice` | the practices, and the definitions that `kompou init --practice` writes from them |
@@ -376,6 +376,14 @@ so they can be reviewed.
     are left to it, other actions keep their sequence numbers. The ctest `import.*` imports every
     package the tests build, rebuilds it and requires `kompou diff` to report no differences, so a
     change to lowering that the import does not follow fails there.
+    A `.pkg` or `.dmg` that Kompou built is read back the same way (`src/pkg/Import.cpp`), as the
+    inverse of `pkg::lower`. The readers (`src/pkg/Read.cpp` with xar and cpio, `src/dmg/Read.cpp` for
+    UDIF, HFS+ and `.DS_Store`) are separate from the writers: a package can be of anyone, so they
+    check sizes and checksums, have limits, and refuse what they do not know. The import reads each
+    payload twice: first to check every name, link and size, then to write the files. The rebuild must
+    have the same bytes, so the ctest `import.pkg-*` and `import.dmg-*` compare files. This import is
+    experimental ([macos.md](macos.md#enabling-the-import)): only `KOMPOU_MACOS_IMPORT=ON` compiles the readers, and nothing
+    but the command line calls them (the test `macos.import-separation`).
 
 ## Out of scope
 
@@ -423,3 +431,9 @@ other two depends on it (the test `linux.separation`). It writes the archives it
   the [lifecycle tests](build.md#lifecycle-tests); the other ARM64 packages are built and ICE-validated
   but not installed.
 - Localisation: one `.msi` per language; multi-language packages (transforms) are not supported. A `.pkg` can have several languages (`macos.pkg.cultures`).
+- One version for all component packages of a `.pkg` (`product.version` or `macos.pkg.version`). A `.pkg` of another tool can have
+  one for each, which `kompou import` cannot keep: it takes the highest and warns (`KOMPOU8014`). If a product needs them, a
+  setting like `macos.pkg.packageIdentifiers` could give them, for example `macos.pkg.packageVersions` (feature id → version). What it
+  touches: the PackageInfo and the `pkg-ref` of each package, the check for a newer release, which compares every receipt with
+  one version today, the packages that remove a feature, and the import. Without an entry, a package would keep the version of the product, so
+  that existing definitions give the same bytes.

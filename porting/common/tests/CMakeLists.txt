@@ -175,6 +175,9 @@ if(_esbuild)
 else()
     message(STATUS "porting: no esbuild in ${KOMPOU_ROOT}/node_modules (npm ci): no tests cli.typescript and cli.init-targets, and few of macos.* and sign.*")
 endif()
+# Reading .pkg and .dmg files (KOMPOU_MACOS_IMPORT, experimental): the root's tests (tests/macos/ImportTests.cmake).
+set(_import_out "${CMAKE_CURRENT_BINARY_DIR}")
+include("${KOMPOU_ROOT}/tests/macos/ImportTests.cmake")
 # Building and signing macOS packages: the root's tests (tests/macos/PkgTests.cmake, SignTests.cmake). 7-Zip does not read the
 # disk images back here: the root's tests on Windows and tests/macos/ci/check-dmgs.sh do.
 if(KOMPOU_MACOS_TARGETS)
@@ -247,6 +250,13 @@ set_tests_properties(unit PROPERTIES FIXTURES_REQUIRED versioned_dll)
 add_executable(kompou_sign_tests "${KOMPOU_ROOT}/tests/sign_tests.cpp")
 target_link_libraries(kompou_sign_tests PRIVATE kompou_lib)
 add_test(NAME sign.unit COMMAND kompou_sign_tests "${CMAKE_CURRENT_BINARY_DIR}/sign-unit")
+
+# The readers of .pkg and .dmg files (the root's tests/reader_tests.cpp), with crafted and damaged ones.
+if(KOMPOU_MACOS_IMPORT)
+    add_executable(kompou_reader_tests "${KOMPOU_ROOT}/tests/reader_tests.cpp")
+    target_link_libraries(kompou_reader_tests PRIVATE kompou_lib)
+    add_test(NAME macos.readers COMMAND kompou_reader_tests "${CMAKE_CURRENT_BINARY_DIR}/readers")
+endif()
 
 # The CLI: what works without a backend.
 add_test(NAME cli.version COMMAND kompou --version)

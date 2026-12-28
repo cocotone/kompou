@@ -24,6 +24,7 @@
 #include "msi/Writer.h"
 #include "pkg/Check.h"
 #include "pkg/Folders.h"
+#include "pkg/Identifiers.h"
 #include "practice/Generate.h"
 #include "practice/Practices.h"
 #include "project/NewProject.h"
@@ -1381,6 +1382,39 @@ TEST(mac_previous_features) {
         "upgradeCode": "{2FA96AF0-60F3-47A9-9B86-62996CE2215B}" }, "features": { "Group": {} },
         "macos": { "pkg": { "identifier": "com.example.unit", "previousFeatures": { "Old": ["Group"] } } } })");
     CHECK(hasCode(heading.diags, "KOMPOU1714"));
+}
+
+/// Features One, Two (with files) and Group (without), and these entries of macos.pkg.
+std::string identifiersDefinition(const std::string& pkg) {
+    return R"({ "product": { "name": "Unit", "manufacturer": "Kompou tests", "version": "1.0.0", "upgradeCode": "{2FA96AF0-60F3-47A9-9B86-62996CE2215B}" },
+      "directories": { "D": { "parent": "MacApplicationSupportFolder", "name": "Unit" } }, "features": { "Group": {}, "One": { "parent": "Group" }, "Two": {} },
+      "components": { "One": { "directory": "D", "feature": "One", "file": "hello.txt" },
+                      "Two": { "directory": "D", "feature": "Two", "files": [{ "source": "hello.txt", "name": "two.txt" }] } },
+      "macos": { "pkg": { "identifier": "com.example.unit", )" + pkg + " } } }";
+}
+
+TEST(mac_package_identifiers) {
+    auto with = [](const std::string& entries, const std::string& more = {}) { return macCheck(identifiersDefinition(R"("packageIdentifiers": )" + entries + more)); };
+    CHECK(with("{}").ok);
+    CHECK(with(R"({ "One": "com.example.Unit_One.pkg", "Two": "Unit Two", "Old": "org.example.old+1" }, "previousFeatures": { "Old": ["One"] })").ok);
+    CHECK(hasCode(with(R"({ "One": 1 })").diags, "KOMPOU0104"));
+    for (auto* key : {"Three", "one", "Old", "Group"}) CHECK(hasCode(with(R"({ ")" + std::string(key) + R"(": "com.example.x" })").diags, "KOMPOU1721"));
+    for (auto* id : {"", " a", "a ", "-a", ".a", "a/b", "a'b", R"(a\"b)", R"(a\nb)", "a&b", R"(a\\b)", "\xC3\xA9"})
+        CHECK(hasCode(with(R"({ "One": ")" + std::string(id) + R"(" })").diags, "KOMPOU1721"));
+    CHECK(!pkg::isPackageIdentifier(std::string(201, 'a')) && pkg::isPackageIdentifier(std::string(200, 'a')));
+    // One package each: with another feature, an earlier one, the scripts, the uninstaller and what removes a feature.
+    const std::string clashes[] = {
+        R"({ "One": "a.b", "Two": "A.B" })", R"({ "One": "com.example.unit.TWO" })", R"({ "One": "com.example.unit.uninstaller" })",
+        R"({ "One": "com.example.unit.preinstall" }, "preinstall": "hello.txt")", R"({ "One": "a", "Two": "a-leftout" })",
+        R"({ "Old": "com.example.unit.one" }, "previousFeatures": { "Old": ["Two"] })", R"({ "One": "com.example.unit.old" }, "previousFeatures": { "Old": [] })",
+        R"({ "Old": "a", "One": "A-previous" }, "previousFeatures": { "Old": [] })"};
+    for (auto& entries : clashes) {
+        auto m = with(entries);
+        CHECK(!m.ok && m.diags.count(Severity::Error) == 1 && hasCode(m.diags, "KOMPOU1710"));
+    }
+    // Two features that change places, and one that takes over the package of an earlier one.
+    CHECK(with(R"({ "One": "com.example.unit.two", "Two": "com.example.unit.one" })").ok);
+    CHECK(with(R"({ "One": "com.example.unit.old" })").ok);
 }
 
 TEST(mac_uninstaller_settings) {
@@ -3272,6 +3306,27 @@ TEST(mac_package_ids_are_frozen) {
     CHECK_EQ(u.packages[0].identifier, std::string("com.Example.unit-x.uninstaller"));
     CHECK(u.packages[0].postinstallData.find("\nids='com.Example.unit-x.main\ncom.Example.unit-x.sub_part.one\ncom.Example.unit-x.vst3\n"
                                              "com.Example.unit-x.old'\n") != std::string::npos);
+}
+
+// The receipts have the identifiers of macos.pkg.packageIdentifiers wherever Kompou looks for them; the choices keep theirs.
+TEST(pkg_package_identifiers) {
+    auto m = macCheck(identifiersDefinition(R"("packageIdentifiers": { "One": "Tool One", "Old": "Tool.Old" }, "previousFeatures": { "Old": ["One"], "Older": [] })"));
+    CHECK(m.ok);
+    auto product = pkg::lower(m.pkg, m.layout, m.diags);
+    std::string packages;
+    for (auto& c : product.packages) packages += c.identifier + (c.previous.empty() ? "" : " removes " + c.previous) + " in " + c.fileName + "\n";
+    CHECK_EQ(packages, std::string("Tool One-leftout in One-leftout.pkg\ncom.example.unit.two-leftout in Two-leftout.pkg\n"
+                                   "Tool.Old-leftout in Old-leftout.pkg\nTool One in One.pkg\ncom.example.unit.two in Two.pkg\n"
+                                   "Tool.Old-previous removes Tool.Old in Old-previous.pkg\n"
+                                   "com.example.unit.older-previous removes com.example.unit.older in Older-previous.pkg\n"));
+    const auto dist = pkg::distribution(product);
+    auto has = [&](const std::string& part) { return dist.find(part) != std::string::npos; };
+    CHECK(has("<choice id=\"com.example.unit.one\" ") && !has("<choice id=\"Tool"));
+    CHECK(has("var packages = {\"com.example.unit.one\": \"Tool One\", \"com.example.unit.two\": \"com.example.unit.two\"};"));
+    CHECK(has("var previousPackages = {\"com.example.unit.one\": [\"Tool.Old\"]};"));
+    CHECK(has("leftOut(&apos;Tool One&apos;, [&apos;com.example.unit.one&apos;])"));
+    CHECK(has("var ids = [\"Tool One\", \"com.example.unit.two\"];"));
+    CHECK(pkg::uninstaller(m.pkg, product).packages[0].postinstallData.find("\nids='Tool One\ncom.example.unit.two\nTool.Old\ncom.example.unit.older'\n") != std::string::npos);
 }
 
 TEST(pkg_previous_features) {

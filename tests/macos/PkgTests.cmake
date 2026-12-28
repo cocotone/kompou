@@ -105,6 +105,82 @@ add_test(NAME macos.source-date-epoch
          COMMAND ${CMAKE_COMMAND} -E env SOURCE_DATE_EPOCH=yesterday
                  $<TARGET_FILE:kompou> build "${_mac_root}/tests/integration/keys-macos.ts" --target pkg -o "${_mac_out}/sde.pkg")
 set_tests_properties(macos.source-date-epoch PROPERTIES PASS_REGULAR_EXPRESSION "error KOMPOU4104")
+# Reading the packages (KOMPOU_MACOS_IMPORT, experimental; ImportTests.cmake has the tests of a build without it).
+if(KOMPOU_MACOS_IMPORT)
+  # `kompou import` of a .pkg and a .dmg that Kompou built, built again with the time of the original: the same bytes
+  # (ImportRoundtrip.cmake).
+  foreach(_import IN ITEMS "pkg-keys|pkg|${_mac_root}/tests/integration/keys-macos.ts"
+                           "pkg-audio-plugin|pkg|${CMAKE_CURRENT_LIST_DIR}/audio-plugin.ts"
+                           "pkg-features|pkg|${CMAKE_CURRENT_LIST_DIR}/features.ts"
+                           "pkg-per-user|pkg|${CMAKE_CURRENT_LIST_DIR}/per-user.ts"
+                           "pkg-previous|pkg|${CMAKE_CURRENT_LIST_DIR}/previous.ts"
+                           # The second releases: removed and renamed features (previousFeatures, one of them into a
+                           # feature with features below it), features below others.
+                           "pkg-previous-1.1|pkg|${CMAKE_CURRENT_LIST_DIR}/previous.ts||1.1"
+                           "pkg-features-1.1|pkg|${CMAKE_CURRENT_LIST_DIR}/features.ts||1.1"
+                           "pkg-jobs-1.1|pkg|${CMAKE_CURRENT_LIST_DIR}/jobs.ts|KOMPOU8007|1.1"
+                           # Packages with the identifiers of another tool (packageIdentifiers), one of an earlier feature.
+                           "pkg-identifiers|pkg|${CMAKE_CURRENT_LIST_DIR}/identifiers.ts"
+                           "pkg-uninstall|pkg|${CMAKE_CURRENT_LIST_DIR}/uninstall.ts"
+                           "pkg-upgrade|pkg|${CMAKE_CURRENT_LIST_DIR}/upgrade.ts"
+                           "pkg-either|pkg|${CMAKE_CURRENT_LIST_DIR}/either.ts"
+                           "pkg-example|pkg|${_mac_root}/examples/audio-plugin/installer.ts"
+                           # Several languages, the second definition with what is hard to read back; one of them alone.
+                           "pkg-localized|pkg|${_mac_root}/examples/localized-pkg/installer.ts"
+                           "pkg-languages|pkg|${CMAKE_CURRENT_LIST_DIR}/languages/installer.ts"
+                           "pkg-localized-ja|pkg|${_mac_root}/examples/localized-pkg/installer.ts|||ja-JP"
+                           "dmg-localized|dmg|${_mac_root}/examples/localized-pkg/installer.ts"
+                           "dmg-keys|dmg|${_mac_root}/tests/integration/keys-macos.ts"
+                           "dmg-example|dmg|${_mac_root}/examples/audio-plugin/installer.ts"
+                           "dmg-no-uninstaller|dmg|${CMAKE_CURRENT_LIST_DIR}/jobs.ts"
+                           # `uninstaller: false`: no uninstaller next to the .pkg (KOMPOU8007); the package is the same.
+                           "pkg-no-uninstaller|pkg|${CMAKE_CURRENT_LIST_DIR}/jobs.ts|KOMPOU8007")
+    string(REPLACE "|" ";" _parts "${_import}")
+    list(GET _parts 0 _name)
+    list(GET _parts 1 _target)
+    list(GET _parts 2 _entry)
+    set(_expect "")
+    set(_release "")
+    set(_culture "")
+    list(LENGTH _parts _n)
+    if(_n GREATER 3)
+      list(GET _parts 3 _expect)
+    endif()
+    if(_n GREATER 4)
+      list(GET _parts 4 _release)
+    endif()
+    if(_n GREATER 5)
+      list(GET _parts 5 _culture)
+    endif()
+    add_test(NAME import.${_name}
+             COMMAND ${CMAKE_COMMAND} -DKOMPOU=$<TARGET_FILE:kompou> "-DENTRY=${_entry}" -DKIND=${_target} "-DEXPECT=${_expect}"
+                     "-DRELEASE=${_release}" "-DCULTURE=${_culture}"
+                     "-DWORK=${_mac_out}/import-${_name}" -P "${CMAKE_CURRENT_LIST_DIR}/ImportRoundtrip.cmake")
+    list(APPEND _mac_tests import.${_name})
+  endforeach()
+  # The same with symbolic links, for the packages of macos.import-symlink.
+  add_test(NAME import.pkg-links
+           COMMAND ${CMAKE_COMMAND} -DKOMPOU=$<TARGET_FILE:kompou> "-DPACKAGES=${_mac_out}/import-symlink" "-DWORK=${_mac_out}/import-links"
+                   -P "${CMAKE_CURRENT_LIST_DIR}/ImportLinks.cmake")
+  set_tests_properties(import.pkg-links PROPERTIES DEPENDS macos.import-symlink)
+  list(APPEND _mac_tests import.pkg-links)
+  # Packages that Apple's tools make, on a Mac that has them (ImportOther.cmake).
+  if(CMAKE_HOST_APPLE)
+    find_program(KOMPOU_PKGBUILD pkgbuild)
+    find_program(KOMPOU_PRODUCTBUILD productbuild)
+  endif()
+  if(KOMPOU_PKGBUILD AND KOMPOU_PRODUCTBUILD)
+    add_test(NAME import.pkg-other-tools
+             COMMAND ${CMAKE_COMMAND} -DKOMPOU=$<TARGET_FILE:kompou> "-DPKGBUILD=${KOMPOU_PKGBUILD}" "-DPRODUCTBUILD=${KOMPOU_PRODUCTBUILD}"
+                     "-DWORK=${_mac_out}/import-other" -P "${CMAKE_CURRENT_LIST_DIR}/ImportOther.cmake")
+    list(APPEND _mac_tests import.pkg-other-tools)
+  endif()
+  # `kompou diff` of .pkg files, and of files that are not two packages (DiffPkg.cmake).
+  add_test(NAME diff.pkg
+           COMMAND ${CMAKE_COMMAND} -DKOMPOU=$<TARGET_FILE:kompou> "-DENTRY=${CMAKE_CURRENT_LIST_DIR}/audio-plugin.ts"
+                   "-DWORK=${_mac_out}/diff-pkg" -P "${CMAKE_CURRENT_LIST_DIR}/DiffPkg.cmake")
+  list(APPEND _mac_tests diff.pkg)
+endif()
 # Definitions that the macOS targets reject, as tests/fail (`// expect: CODE ...`), built with --target pkg.
 file(GLOB _macos_failing "${CMAKE_CURRENT_LIST_DIR}/fail/*.ts")
 foreach(_entry IN LISTS _macos_failing)

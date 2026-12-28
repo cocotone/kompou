@@ -34,6 +34,7 @@ add_library(kompou_lib STATIC
     pipeline/BuildPipeline.cpp
     pkg/Check.cpp
     pkg/Folders.cpp
+    pkg/Identifiers.cpp
     practice/Generate.cpp
     practice/Practices.cpp
     project/NewProject.cpp
@@ -50,9 +51,9 @@ add_library(kompou_lib STATIC
 )
 target_include_directories(kompou_lib PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(kompou_lib PUBLIC kompou_quickjs choc msi cabinet version bcrypt ole32 shell32 windowscodecs)
-# The macOS targets (KOMPOU_MACOS_TARGETS, the root's CMakeLists.txt): the writers of .pkg and .dmg
-# files, and the signing of their code (sign/MacStage). pkg/Check and pkg/Folders,
-# which read definitions for macOS, are built either way.
+# The macOS targets (KOMPOU_MACOS_TARGETS, the root's CMakeLists.txt): the writers of .pkg and
+# .dmg files, and the signing of their code (sign/MacStage). pkg/Check, pkg/Folders and pkg/Identifiers, which
+# read definitions for macOS, are built either way.
 set(KOMPOU_MACOS_SOURCES
     pkg/Bom.cpp
     pkg/Build.cpp
@@ -73,6 +74,24 @@ if(KOMPOU_MACOS_TARGETS)
     target_compile_definitions(kompou_lib PUBLIC KOMPOU_MACOS_TARGETS=1)
 else()
     target_compile_definitions(kompou_lib PUBLIC KOMPOU_MACOS_TARGETS=0)
+endif()
+# Reading .pkg and .dmg files, for `kompou import` and `kompou diff` (KOMPOU_MACOS_IMPORT, experimental; it needs the macOS targets).
+set(KOMPOU_MACOS_IMPORT_SOURCES
+    core/Inflate.cpp
+    core/Xml.cpp
+    dmg/Read.cpp
+    pkg/Compare.cpp
+    pkg/CpioReader.cpp
+    pkg/Import.cpp
+    pkg/LanguagesReader.cpp
+    pkg/OtherTools.cpp
+    pkg/Read.cpp
+    pkg/XarReader.cpp)
+if(KOMPOU_MACOS_IMPORT)
+    target_sources(kompou_lib PRIVATE ${KOMPOU_MACOS_IMPORT_SOURCES})
+    target_compile_definitions(kompou_lib PUBLIC KOMPOU_MACOS_IMPORT=1)
+else()
+    target_compile_definitions(kompou_lib PUBLIC KOMPOU_MACOS_IMPORT=0)
 endif()
 # The experimental Linux targets (KOMPOU_LINUX_TARGETS): the writers of .deb and .rpm files, and the signing of an .rpm (sign/RpmPackage). linuxpkg/Check and linuxpkg/Folders are built either way.
 set(KOMPOU_LINUX_SOURCES

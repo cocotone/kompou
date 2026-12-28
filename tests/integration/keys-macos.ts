@@ -44,6 +44,7 @@ export default defineProduct({
       postinstall: "../macos/resources/postinstall",
       installLocations: { MacVST3Folder: "/Library/Audio/Plug-Ins/VST3" },
       previousFeatures: { Extras: [], Docs: ["Main"] },
+      packageIdentifiers: { Docs: "com.example.Keys_Docs" },
       uninstaller: { script: "../macos/resources/uninstall" },
     },
     dmg: {

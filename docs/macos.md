@@ -14,6 +14,8 @@ Kompou's tests read them back, and a workflow installs them on macOS ([How the p
 The releases have the macOS targets from v1.3.0, and [compatibility.md](compatibility.md) says what stays the same in 1.x. A kompou
 [built without them](#a-kompou-without-the-macos-targets) refuses `--target pkg` and `--target dmg` (`KOMPOU0005`).
 
+Reading such files back, with `kompou import` and `kompou diff`, is [experimental](#importing-a-pkg-or-a-dmg), and the releases are built without it.
+
 - [Building for macOS](#building-for-macos)
 - [One definition, three targets](#one-definition-three-targets)
 - [The macos section](#the-macos-section)
@@ -27,6 +29,7 @@ The releases have the macOS targets from v1.3.0, and [compatibility.md](compatib
 - [Inside a .pkg](#inside-a-pkg)
 - [Inside a .dmg](#inside-a-dmg)
   - [How the packages are checked](#how-the-packages-are-checked)
+- [Importing a .pkg or a .dmg](#importing-a-pkg-or-a-dmg)
 - [A kompou without the macOS targets](#a-kompou-without-the-macos-targets)
 - [Working on the macOS targets](#working-on-the-macos-targets)
 - [Diagnostics](#diagnostics)
@@ -110,7 +113,7 @@ formats document ([practices.md](practices.md#audio-plug-ins-for-macos)).
 macos: {
   pkg: { identifier, version, hostArchitectures, minimumSystemVersion, cultures,
          welcome, readme, license, conclusion, background, preinstall, postinstall, installLocations,
-         previousFeatures, uninstaller: { script } },
+         previousFeatures, packageIdentifiers, uninstaller: { script } },
   dmg: { volumeName, background, window: { width, height }, iconSize },
 }
 ```
@@ -132,6 +135,7 @@ Paths are relative to installer.ts, like every path of the definition.
 | `preinstall`, `postinstall` | scripts run before and after the files are installed. The file must be executable (mode 755) |
 | `installLocations` | replaces the path of a [macOS folder](#folders): `{ MacVST3Folder: "/Library/Audio/Plug-Ins/VST3" }`. Keys are MacFolder ids, values absolute paths |
 | `previousFeatures` | the features that only earlier releases had, and what became of them: `{ Presets: ["Sounds"], Legacy: [] }` ([Renamed and removed features](#renamed-and-removed-features)) |
+| `packageIdentifiers` | the identifiers of the packages of features, instead of `<identifier>.<feature id in lowercase>`: `{ VST3: "com.example.synth.VST3.pkg" }`, for a product whose earlier packages [another tool](#packages-of-another-tool) built |
 | `uninstaller` | the [uninstaller](#uninstalling) that the build writes next to the package, or into the disk image: written by default; `false` for none, or `{ script }`, an executable file that runs before the files are deleted |
 
 ### macos.dmg
@@ -267,7 +271,7 @@ background.
 
 | Definition | macOS package |
 | ---------- | ------------- |
-| a feature | a component package `<identifier>.<feature id in lowercase>` and a choice of the installer |
+| a feature | a component package `<identifier>.<feature id in lowercase>` (or its [`packageIdentifiers`](#packages-of-another-tool)) and a choice of the installer |
 | a component | its files, installed into its directory; a component of several features is in each of their packages |
 | `files` | the files, owned by root:wheel: mode 755 for Mach-O files and scripts that start with `#!`, 644 for the others |
 | `createFolders` | empty folders |
@@ -378,6 +382,40 @@ do not have. It is then removed before the new files are installed.
 - When the old files cannot be removed, or a job does not stop within 30 seconds, the installation goes on, and the next
   upgrade tries again. What happened is in `/var/log/install.log`, in lines with `upgrade:`.
 
+### Packages of another tool
+
+A product that you shipped as a `.pkg` of another tool (`pkgbuild`, Packages, ...) can go on as one of Kompou. macOS knows its
+packages by their identifiers. With others, the first release of Kompou is a first installation: the old receipts and the files
+that are gone stay, and the features that the user left out come back. The experimental `kompou import` of a `.pkg` writes a definition
+with the identifiers of the old package ([below](#importing-a-pkg-of-another-tool)); `pkgutil --pkgs` lists those on a Mac with the product. In a definition of your own, give them to
+the features that have the same files now:
+
+```ts
+macos: {
+  pkg: {
+    identifier: "com.example.synth",
+    previousFeatures: { Presets: ["Sounds"] },    // a package that is no feature of its own any more
+    packageIdentifiers: {
+      VST3: "com.example.synth.VST3.pkg",
+      AU: "com.example.synth.Audio_Unit.pkg",
+      Presets: "Synth Presets",                   // that package
+    },
+  },
+},
+```
+
+An upgrade then selects the features whose packages are installed, refuses to replace a newer version, and removes what is not in
+the new release. The uninstaller removes both releases. The folder that the other tool installed a package to need not be `/`.
+
+- Without an entry, a package has the default identifier. A new feature needs none.
+- Keep the entries in all later releases, as `identifier`: the receipts are under them. To give a feature that was released another
+  identifier, name its earlier package in `previousFeatures` under an id that is free: `previousFeatures: { OldVST3: ["VST3"] }` with
+  `packageIdentifiers: { OldVST3: "com.example.synth.VST3.pkg" }`.
+- An identifier has up to 200 letters, digits, spaces, `.`, `_`, `-` and `+`, and starts with a letter or digit (`KOMPOU1721`). Two
+  packages cannot have the same one, and upper and lower case are the same (`KOMPOU1710`).
+- [The choices](#the-ids-of-the-choices) keep the ids of Kompou.
+- What scripts of the old packages did, such as files that they wrote, is in no receipt: undo it in `preinstall` or `postinstall`.
+
 ### Jobs of launchd
 
 A `.plist` in `MacLaunchDaemonsFolder` or `MacLaunchAgentsFolder` is installed like any other file: macOS starts the job at
@@ -444,7 +482,8 @@ An MDM, or another tool that runs as root, installs a package with `installer -p
 
 ### The ids of the choices
 
-The choice of a feature has the id of its package, `<identifier>.<feature id in lowercase>`. This file selects the feature
+The choice of a feature has the id `<identifier>.<feature id in lowercase>`, as its package unless
+[`packageIdentifiers`](#packages-of-another-tool) gives that another one. This file selects the feature
 `Presets` of `com.example.synth`; 0 clears it:
 
 ```xml
@@ -632,6 +671,7 @@ The workflow [macos-pkg.yml](../.github/workflows/macos-pkg.yml) goes further. I
 - the key test, with pages, scripts and one file;
 - an audio plug-in in three formats, and six products for upgrades, one of them a bundle with a framework: each in two releases;
 - a package for one user;
+- a product whose earlier release another tool built, with `packageIdentifiers`;
 - two products with a file in common, for the uninstaller;
 - a package in three languages;
 - the disk images of the key test and of the plug-in.
@@ -654,6 +694,8 @@ What the workflow does with them:
   - a release over an older one, and the older one over it, which is refused unless the definition allows it. The files of the other
     release must be gone, in folders and in bundles, and a file of the user's kept. In a bundle with a framework, the links, files and
     folders must be those of the release;
+  - a product with `packageIdentifiers`, over a release that `pkgbuild` built
+    ([identifiers-check.sh](../tests/macos/ci/identifiers-check.sh));
   - the languages: the title, the names of the features and the message of an older package must be in the user's.
 - **The uninstallers, on macOS** ([uninstall-check.sh](../tests/macos/ci/uninstall-check.sh)): what goes and what stays (files of the
   user and of other products, the folders of macOS), daemons and agents, the home folder, a product for either destination, symbolic
@@ -738,6 +780,143 @@ In such a VM:
   disabled"): it then rejects notarized software too. Choose "App Store & Known Developers" in System Settings, Privacy & Security, the
   default of a Mac. `macos.sh` uses the command only, which is enough for its self-signed packages.
 
+## Importing a .pkg or a .dmg
+
+> **Status: experimental.** `kompou import` of a `.pkg` or `.dmg`, and `kompou diff` of two `.pkg` files, are built only into a kompou
+> configured with the CMake option `KOMPOU_MACOS_IMPORT` ([Enabling the import](#enabling-the-import)). The released kompou is built
+> without it, and refuses these files (`KOMPOU0005`). A minor version may change them ([compatibility.md](compatibility.md#experimental)).
+
+`kompou import` turns a `.pkg` or `.dmg` that Kompou built back into a definition, with the files it installs
+([cli.md](cli.md#a-pkg-or-a-dmg)); one of another tool is [below](#importing-a-pkg-of-another-tool). Built again by the same version of Kompou with the time of the original (the import prints
+it; set the environment variable `SOURCE_DATE_EPOCH` to it), the definition gives the same bytes: the package, its uninstaller
+and the disk image. A product whose definition is lost can be built again from its release this way.
+
+```console
+$ kompou import "Unit Synth.dmg" -o imported/installer.ts
+$ SOURCE_DATE_EPOCH=1700000000 kompou build imported/installer.ts --target dmg -o rebuilt.dmg
+$ cmp "Unit Synth.dmg" rebuilt.dmg
+```
+
+When the bytes of two `.pkg` files differ, `kompou diff` says where ([cli.md](cli.md#two-pkg-files)).
+
+### Enabling the import
+
+The readers of `.pkg` and `.dmg` files are compiled only with `-DKOMPOU_MACOS_IMPORT=ON`:
+
+```console
+cmake --preset x64 -DKOMPOU_MACOS_IMPORT=ON                                       # Windows
+cmake --preset macos-rust -S porting/macos/rust -DKOMPOU_MACOS_IMPORT=ON          # macOS
+cmake --preset linux-rust -S porting/linux/rust -DKOMPOU_MACOS_IMPORT=ON          # Linux
+```
+
+It needs the [macOS targets](#a-kompou-without-the-macos-targets), which are on by default: `KOMPOU_MACOS_TARGETS=OFF` with
+`KOMPOU_MACOS_IMPORT=ON` stops the configure step.
+
+Without the option (the default, and the release presets `*-all-hosts`), `kompou import` of a `.pkg` or `.dmg` and `kompou diff` with one
+stop with `KOMPOU0005`. Everything else is the same either way:
+
+- the `.msi`, `.pkg` and `.dmg` files that kompou builds and signs, byte for byte;
+- `kompou import` and `kompou diff` of `.msi` files;
+- definitions: also `macos.pkg.packageIdentifiers`, which the import writes, works in every kompou with the macOS targets.
+
+### What comes back
+
+| From | To |
+| ---- | -- |
+| the title of the Distribution, the version and the identifiers of the packages | `product.name`, `product.version` (a `macos.pkg.version` becomes it), `macos.pkg.identifier` |
+| the choices: their ids, titles, descriptions, and whether they are selected and can be cleared | `features` with `title`, `description`, `level` and `allowAbsent`, and their tree |
+| the Payload of each feature's package | its files, below `files/<Feature>/` with their paths on the Mac; `directories` below the [macOS folders](#folders) |
+| the scripts packages | `macos.pkg.preinstall` and `postinstall`, in `macos/` |
+| `Resources/` | `welcome`, `readme`, `license`, `conclusion` and `background` (with `dark`, `alignment` and `scaling`), in `macos/`; an `.rtfd` page is a folder there |
+| the languages of a package with [several](#several-languages), `Resources/<language>.lproj/` | `macos.pkg.cultures`; the texts in `strings/<culture>.json`, for [`loc()`](localization.md#loc); the pages and pictures that differ in `macos/<language>/` |
+| the packages of earlier features | `macos.pkg.previousFeatures` |
+| identifiers of packages that are not the default ones | `macos.pkg.packageIdentifiers` |
+| the folders of the uninstaller's script | `macos.pkg.installLocations` |
+| the checks of the Distribution | `product.scope`, `hostArchitectures`, `minimumSystemVersion`, `majorUpgrade` (its message, or `allowDowngrades`) |
+| the uninstaller next to the `.pkg` (`--uninstaller` for another file) | `macos.pkg.uninstaller`: its script in `macos/uninstall`, or `false` when a `.dmg` has none; its language sets `product.language` |
+| the volume of a `.dmg`, its `.background/` and `.DS_Store` | `macos.dmg`: `volumeName`, `background` (in `macos/dmg/`), `window` and `iconSize` |
+
+What a package does not hold is made up, and listed at the top of `installer.ts`:
+
+- `product.manufacturer` (the second part of the identifier) and `product.upgradeCode` (made from the identifier). Give them
+  the values of the product's `.msi` when it has one.
+- The components: one per folder of a feature, named after the folder. A `.pkg` has no components, and they do not change it.
+- The regions of the languages: a package has `en` or `ja`, and `macos.pkg.cultures` gets the usual culture, `en-US` or `ja-JP`
+  (another one when the package has that too). It gives the same package.
+- The ids of the texts in `strings/`: `ProductName`, `MainTitle` for the title of the feature `Main`, and so on.
+- The ids of the directories, and of the macOS folders of `installLocations`: any id gives the same package.
+
+What is not kept:
+
+- The signature of the package. Build with `--signing` to sign the rebuilt one ([signing.md](signing.md#macos-packages)).
+- What another version of Kompou writes differently. The version that built the package is in its PackageInfo
+  (`generator-version`), and the import names it when it is not the running one.
+
+Packages that are not read:
+
+- Packages whose Payload is not compressed with gzip (`KOMPOU8001`): those of `pkgbuild --compression latest`, and Apple's own.
+  `--compression legacy` writes one that is read.
+- Packages with hard links whose data the archive has only once (`KOMPOU8001`): those with a Payload in the `newc` format of cpio.
+  `pkgbuild` stores the data with each name, and its packages are read.
+- Packages that install no files (`KOMPOU8005`), as those that only run a script.
+- The uninstaller itself (`KOMPOU8008`): import the installer package next to it.
+- Disk images with an application to drag into a folder instead of a `.pkg` (`KOMPOU8006`), with an APFS volume, compressed
+  with something other than zlib (bzip2, LZFSE, LZMA), or encrypted (`KOMPOU8010`). `hdiutil convert <image> -format UDZO -o
+  <new image>` gives one that is read, if it has a Mac OS Extended volume; or copy the `.pkg` out of the image and import it.
+
+The import runs nothing of the package, but the definition builds a package with its scripts: read them, in `macos/`, before you
+install one that you made from a package of someone else.
+
+### Importing a .pkg of another tool
+
+A `.pkg` of `pkgbuild` and `productbuild`, or of a program that writes the same format, gives a definition too. A package built from
+it installs the same files, and macOS takes it as an upgrade of the old one, because its packages have the same identifiers. It is
+not the same package: build it and look at what differs.
+
+```console
+$ kompou import "Demo Suite.pkg" -o imported/installer.ts
+$ kompou build imported/installer.ts --target pkg -o rebuilt.pkg
+$ kompou diff "Demo Suite.pkg" rebuilt.pkg
+```
+
+| From | To |
+| ---- | -- |
+| each component package with files | a feature, named after the package (`Main` for a component package alone), with its identifier in `macos.pkg.packageIdentifiers` |
+| the install-location of the package | part of the paths: `./Demo.app` for `/Applications` is `/Applications/Demo.app` |
+| a folder that is under no [macOS folder](#folders), as `/usr/local/lib` | `macos.pkg.installLocations` |
+| choices with a title | features with `title`, `description`, `level` and `allowAbsent`; a choice with several packages is a feature with one below it for each |
+| choices without a title or that are not shown, `customize="never"` | hidden features, or none when they have no package |
+| the version of the packages | `product.version`, one for all: the highest one when they differ |
+| the `<product>` id | `macos.pkg.identifier`; made from the identifiers of the packages when there is none |
+| `Resources/`, also with folders such as `Japanese.lproj` | the pages, `background`, `macos.pkg.cultures` and `strings/` |
+
+The import lists what the definition does not have, and warns about what the product may need:
+
+- Scripts (`KOMPOU8011`). Each component package can have its own, and a package of Kompou has one `preinstall` and one `postinstall` for
+  the whole product. They are in `macos/scripts/<package>/`; write those of the definition ([macos.pkg](#macospkg)) from what is still needed.
+- Special files, files at the root of the disk, and links to something that is not in the same package (`KOMPOU8012`): a `postinstall`
+  can make them.
+- Packages that the Distribution takes from another file or address (`KOMPOU8013`).
+- Versions (`KOMPOU8014`). The packages in one `.pkg` can have versions of their own; a definition has one for all of them, and the import
+  takes the highest. A version such as `1.2b3` becomes `1.2`. The files are the same, but the receipts on the Mac get that version.
+  Give the next release one that is higher than all versions of the old package.
+- Modes and owners. Kompou writes files as `root:wheel` with 0644, programs and scripts with 0755 ([Features, components and files](#features-components-and-files)). The
+  import names the files that had others, those with a set-user-ID bit first.
+- Rules for bundles: a package of `pkgbuild` can follow an application that the user moved, and keep a newer one. One of Kompou
+  always writes its files to their folder.
+- JavaScript of the Distribution, such as checks before the installation. The Distribution is in `macos/scripts/Distribution.xml`.
+- A restart at the end, applications to close, a folder that the user chooses, other conditions on the Mac.
+
+The definition has the [uninstaller](#uninstalling) that Kompou writes by default, which the old product may not have had. For a
+product that goes on with Kompou, see also [Packages of another tool](#packages-of-another-tool).
+
+The tests `import.pkg-*` and `import.dmg-*` build test definitions, import them, build them again and compare the bytes
+([tests/macos/ImportRoundtrip.cmake](../tests/macos/ImportRoundtrip.cmake)); `import.pkg-other-tools` does it with packages of Apple's tools, on a Mac,
+and `kompou diff`; `macos.readers` imports crafted ones. They are in a build with `KOMPOU_MACOS_IMPORT`; one without it has
+`macos.not-built-import`, `macos.not-built-import-dmg` and `macos.not-built-diff`, which check the refusal. `macos.import-separation`, in every build, keeps the readers apart from the
+rest of Kompou: only `src/cli/Commands.cpp` calls them, inside `#if KOMPOU_MACOS_IMPORT`, and a kompou without the option has none of
+their code. [macos-import.yml](../.github/workflows/macos-import.yml), started by hand, runs all of them on Windows, macOS and Linux.
+
 ## A kompou without the macOS targets
 
 kompou has the macOS targets by default. The CMake option `KOMPOU_MACOS_TARGETS` leaves them out:
@@ -751,8 +930,9 @@ cmake --preset linux-rust -S porting/linux/rust -DKOMPOU_MACOS_TARGETS=OFF      
 With `OFF`, kompou contains neither the writers of `.pkg` and `.dmg` files nor the signing of them, and has no table from the
 Unicode Character Database (src/dmg/HfsUnicodeTable.inc, src/pkg/NameTable.inc). It does not link miniz either, unless it has the
 [Linux targets](linux.md#enabling-the-linux-targets). Its license texts and SBOM do not list what is left out. `kompou build --target pkg|dmg`, `kompou stage --target pkg` and `kompou sign --stage pkg` stop with
-`KOMPOU0005`. `--target` still knows the names, `kompou targets` lists them as `not in this build`, `target()` in a definition
-works, and `kompou init --practice audio-plugin-macos` writes its definition. Windows Installer packages are the same either way.
+`KOMPOU0005`, and so do `kompou import` and `kompou diff` of a `.pkg` or `.dmg`, which need [an option of their own](#enabling-the-import) as well. `--target` still knows the names, `kompou targets`
+lists them as `not in this build`, `target()` in a definition works, and `kompou init --practice audio-plugin-macos` writes its definition.
+Windows Installer packages are the same either way.
 
 A build with the targets has their tests (`macos.*`, `sign.pkg-*`, `sign.dmg-dry-run`, `init.practice-macos`); one without them
 has `macos.not-built-*`, which check the refusal. [test.yml](../.github/workflows/test.yml) (level `full`, job `windows-no-macos`) builds the x64
@@ -770,20 +950,28 @@ deleted afterwards, as `tests/macos/local/run.sh` does. Builds and `ctest` insta
 | ---- | ----- |
 | reading the `macos` section; its types | `src/ir/FromJson.cpp`, `src/ir/Model.h`; `types/msi.d.ts` |
 | errors and warnings about the definition | `src/pkg/Check.cpp` |
+| the identifiers of the packages | `src/pkg/Identifiers.cpp` |
 | from the definition to packages, choices and payloads | `src/pkg/Lower.cpp` |
 | the Distribution and its JavaScript | `src/pkg/Distribution.cpp` |
-| the languages of a package | `src/pkg/Languages.cpp` |
+| the languages of a package; reading them back | `src/pkg/Languages.cpp`; `src/pkg/LanguagesReader.cpp` |
 | the uninstaller, the removal of features, and their shell script | `src/pkg/Uninstaller.cpp` |
 | signing | `src/sign/Signer.cpp`, `src/sign/MacStage.cpp` |
+| reading a `.pkg`: xar, cpio, the archive | `src/pkg/XarReader.cpp`, `src/pkg/CpioReader.cpp`, `src/pkg/Read.cpp` |
+| reading a `.dmg`: UDIF, HFS+, `.DS_Store` | `src/dmg/Read.cpp` |
+| `kompou import` of a `.pkg` or `.dmg`; what it takes from one of another tool | `src/pkg/Import.cpp`; `src/pkg/OtherTools.cpp` |
+| `kompou diff` of two `.pkg` files | `src/pkg/Compare.cpp` |
 | the packages for the checks; the checks | `tests/macos/ci/build-pkgs.sh`; `tests/macos/ci/*-check.sh` |
+
+The files that read are compiled with `KOMPOU_MACOS_IMPORT` only ([Enabling the import](#enabling-the-import)). The writers must not use them.
 
 What is easy to get wrong:
 
 - The same definition must give the same bytes on Windows, macOS and Linux.
 - A package has to upgrade one that an earlier 1.x of Kompou built, and the uninstaller of one has to remove what the other
   installed. Both find it by the ids of the packages (unit test `mac_package_ids_are_frozen`). The checks build both releases with
-  one `kompou`. After a change of `Lower.cpp`, `Distribution.cpp` or `Uninstaller.cpp`, run `build-pkgs.sh` with the last release
-  too, and `install-check.sh` and `uninstall-check.sh` on a folder with its `*-1.0.pkg` and the new `*-1.1.pkg`.
+  one `kompou`. After a change of `Lower.cpp`, `Distribution.cpp` or `Uninstaller.cpp`, build the packages of the last release
+  too: run the `build-pkgs.sh` in a checkout of its tag, with its `kompou` (which does not know newer keys of the definitions here).
+  Then run `install-check.sh` and `uninstall-check.sh` on a folder with its `*-1.0.pkg` and the new `*-1.1.pkg`.
 - The installer makes JavaScript names of choice ids. `.`, `-` and `_` are the same there, and most other characters (`:` for one)
   break the script; `$` works.
 - `packageUpgradeAction` knows the receipts of the computer only. For the home folder the script looks for the `.bom`.

@@ -212,7 +212,10 @@ macos-universal、macos-gnome）は、push の前に Mac でビルドしてテ�
 | extras.tart-e2e | extras/tart-e2e のスクリプトの構文と、VM を起動する前の入力の検査。Mac だけ |
 | release.targets・source.line-ends・practices.check・gui.completion・gui.build | ルートと同じテスト（docs/build.md の「Tests」） |
 | macos.not-built-pkg | KOMPOU_MACOS_TARGETS なしのビルドで、`--target pkg` が KOMPOU0005 で止まる |
-| macos.*・init.practice-macos | `.pkg` と `.dmg` の `build`。KOMPOU_MACOS_TARGETS のビルドだけ。ルートと同じテスト（tests/macos/PkgTests.cmake をルートの tests/CMakeLists.txt とここの両方が読む）と、ここだけの macos.uninstall-script（アンインストーラーのスクリプトを、pkgutil の代わりを置いて実行する。bsdtar があるときだけ）。`.dmg` を 7-Zip で読み戻すのはルートの方だけ。多くは `npm ci` をしてあるときだけ足す |
+| macos.*・init.practice-macos | `.pkg` と `.dmg` の `build`。KOMPOU_MACOS_TARGETS のビルドだけ。ルートと同じテスト（tests/macos/PkgTests.cmake をルートの tests/CMakeLists.txt とここの両方が読む）、`.pkg` と `.dmg` を読む処理の macos.readers（KOMPOU_MACOS_IMPORT のビルドだけ。ルートの tests/reader_tests.cpp。作ったファイルと壊したファイルを読む。`npm ci` は要らない。`kompou import` に細工したパッケージを渡すテストも含む）と、ここだけの macos.uninstall-script（アンインストーラーのスクリプトを、pkgutil の代わりを置いて実行する。bsdtar があるときだけ）。`.dmg` を 7-Zip で読み戻すのはルートの方だけ。多くは `npm ci` をしてあるときだけ足す |
+| import.pkg-*・import.dmg-* | `kompou import`。テスト用の定義からビルドした `.pkg` と `.dmg` を取り込み、もう一度ビルドしてバイト列が同じか（ルートと同じ tests/macos/ImportRoundtrip.cmake）。`-DKOMPOU_MACOS_IMPORT=ON` のビルドで、`npm ci` をしてあるときだけ足す。`.pkg` の `kompou diff` の diff.pkg も同じ |
+| macos.not-built-import・macos.not-built-import-dmg・macos.not-built-diff | KOMPOU_MACOS_IMPORT なしのビルド（既定。`.pkg` と `.dmg` の取り込みは Experimental）で、`.pkg`・`.dmg` の `kompou import` と `.pkg` の `kompou diff` が KOMPOU0005 で止まる（ルートの tests/macos/ImportTests.cmake） |
+| macos.import-separation | `.pkg` と `.dmg` を読むコードが、ほかの処理から離れていること（ルートの tests/macos/ImportSeparation.cmake）。KOMPOU_MACOS_IMPORT なしのビルドには、そのコードが入っていないこと |
 | linux.separation | `.deb` と `.rpm` を書くコードが、ほかのパッケージの処理から離れていること（ルートの tests/linux/Separation.cmake）。KOMPOU_LINUX_TARGETS なしのビルドには、そのコードが入っていないこと |
 | linux.not-built-* | KOMPOU_LINUX_TARGETS なしのビルド（既定。Linux のターゲットは Experimental）で、`--target deb`・`--target rpm`・`sign --stage rpm` が KOMPOU0005 で止まる |
 | linux.*・init.practice-linux | `.deb` と `.rpm` の `build`。`-DKOMPOU_LINUX_TARGETS=ON` のビルドだけ。ルートと同じテスト（tests/linux/LinuxTests.cmake をルートの tests/CMakeLists.txt とここの両方が読む）。バイト列はどの OS でも同じはずなので、ハッシュを固定している。`npm ci` をしてあるときだけ足す |

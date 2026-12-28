@@ -20,9 +20,10 @@ kompou strings <culture> [-o strings/<culture>.json]
 kompou validate <package.msi> [--cub darice.cub] [--verbose]
 kompou dump <package.msi> [-o tables.json] [--all]
 kompou diff <old.msi> <new.msi> [--all] [--no-upgrade-check]
+kompou diff <old.pkg> <new.pkg>
 kompou preview <package.msi> [-o dir] [--dialog Name]... [--state State] [--set Property=Value]... [--dpi N]
 kompou inspect <package.msi> [-o report.json] [--scope machine|user] [--set Property=Value]...
-kompou import <package.msi> [-o installer.ts] [--force]
+kompou import <package.msi|package.pkg|image.dmg> [-o installer.ts] [--force] [--uninstaller <file>]
 kompou practices [add|remove <path>] [--path <file|folder>]... [--json]
 kompou targets [--json]
 kompou guid [count]
@@ -350,6 +351,47 @@ it on every release build. `--all` also compares `_Validation` and the fields th
 build; `--no-upgrade-check` only prints the differences. The exit code is 1 when there is an
 error (`KOMPOU6010`).
 
+### Two .pkg files
+
+This comparison is experimental: only a kompou built with `KOMPOU_MACOS_IMPORT` has it, and the released one refuses `.pkg` files
+(`KOMPOU0005`, [macos.md](macos.md#enabling-the-import)).
+
+Two macOS packages, of Kompou or another tool, are compared by what they install and show. The output has a section for each
+part that differs:
+
+- whether the package is signed, and the certificate of the signer (the signature itself is not checked);
+- the Distribution and each PackageInfo, as XML with one element per line and the attributes sorted;
+- `Resources/`: texts line by line, other files by their bytes;
+- each path of a Payload and of the scripts: its kind, mode, owner and size, and its content or the target of a link; the scripts
+  also line by line;
+- the other files of the archive, by their bytes.
+
+Component packages are compared by the names of their folders. Two whose names differ are still compared with each other when
+they have the same identifier. When their install-locations differ, the paths are those on the Mac: `./a` of a package for
+`/Library` is `./Library/a`.
+
+```console
+> kompou diff "1.0/Unit Synth.pkg" "1.1/Unit Synth.pkg"
+Distribution
+  -                     if (!receipt || system.compareVersions(receipt.PackageVersion, "1.0.0") <= 0) continue;
+  +                     if (!receipt || system.compareVersions(receipt.PackageVersion, "1.1.0") <= 0) continue;
+...
+  -   <product id="com.example.kompou.unitsynth" version="1.0.0"/>
+...
+  +   <product id="com.example.kompou.unitsynth" version="1.1.0"/>
+AU-leftout.pkg/PackageInfo
+...
+```
+
+The times and the Bom (the list of the Payload) are not compared. So two builds of one definition at different times give `no
+differences`; to know whether two files are the same, compare their bytes. There are no upgrade checks for a `.pkg`, and `--all`
+and `--no-upgrade-check` change nothing. The exit code is 1 only when the packages cannot be compared:
+
+| Code | Severity | Problem |
+| ---- | -------- | ------- |
+| `KOMPOU6020` | error | a `.pkg` cannot be read: it is damaged, or its Payload is compressed with something other than gzip (`pkgbuild --compression latest`). Two `.dmg` files are not compared: copy the `.pkg` files out of them |
+| `KOMPOU6021` | error | the files are not packages of the same kind, a `.msi` and a `.pkg` for one |
+
 ## preview
 
 Draws the installer dialogs of a package as SVG files, one per dialog, plus an `index.html` that
@@ -426,7 +468,8 @@ kompou inspect: wrote app-report.json
 
 Turns a package into a definition: `installer.ts`, plus the files the package installs and the
 contents of its Binary and Icon tables in folders next to it. It works on any `.msi`, so a product
-built with another tool can move to Kompou ([migration.md](migration.md)).
+built with another tool can move to Kompou ([migration.md](migration.md)). It reads a `.pkg` or `.dmg`
+too: see [A .pkg or a .dmg](#a-pkg-or-a-dmg) below.
 
 | Option | Meaning |
 | ------ | ------- |
@@ -468,7 +511,7 @@ lists the differences that remain and why.
 
 | Code | Severity | Problem |
 | ---- | -------- | ------- |
-| `KOMPOU8001` | error | the file is not a Windows Installer package |
+| `KOMPOU8001` | error | the file is not a package, or it is damaged |
 | `KOMPOU8002` | error | the definition already exists (pass `--force`) |
 | `KOMPOU8003` | warning | files could not be extracted; the definition is written, with each `source` where the file should be |
 | `KOMPOU8004` | error | a file cannot be written, or would go outside of the output folder |
@@ -481,6 +524,53 @@ lists the differences that remain and why.
 
 A file would go outside of the output folder (`KOMPOU8004`) when its name in the package has `..`, when a link in that
 folder leads elsewhere, or, on Windows, when the name is a path (`\`, `:`) or a device (`NUL`, `con.txt`).
+
+### A .pkg or a .dmg
+
+This import is experimental: only a kompou built with `KOMPOU_MACOS_IMPORT` has it, and the released one refuses `.pkg` and `.dmg` files
+(`KOMPOU0005`, [macos.md](macos.md#enabling-the-import)).
+
+`kompou import` reads the `.pkg` and `.dmg` files that `kompou build --target pkg|dmg` writes, and gives a
+definition that builds them again with the same bytes. The kind of the file is found from its content, not from its
+name. What comes back and what does not is in [macos.md](macos.md#importing-a-pkg-or-a-dmg).
+
+A `.pkg` that another tool built (`pkgbuild`, `productbuild`, Packages and others) becomes a definition that installs the same files
+under the same package identifiers, not one with the same bytes ([macos.md](macos.md#importing-a-pkg-of-another-tool)). The import then ends with the
+`kompou diff` that compares a rebuild with the original.
+
+| Option | Meaning |
+| ------ | ------- |
+| `--uninstaller <file>` | the uninstaller of the `.pkg`; default: `Uninstall <name>.pkg` next to it. Only with a `.pkg`: a `.dmg` carries its own |
+
+```console
+> kompou import "out/Unit Synth.pkg" -o imported/installer.ts
+imported out/Unit Synth.pkg -> imported/installer.ts
+  10 directories, 3 features, 7 components, 10 files
+  the uninstaller: out/Uninstall Unit Synth.pkg
+not carried over exactly (also listed at the top of the definition):
+  - product.manufacturer and product.upgradeCode are not in a .pkg: the definition has made-up values
+  - the components are one per folder of a feature: a .pkg has none
+next: build it again with SOURCE_DATE_EPOCH=1700000000 in the environment, the time of the original:
+  kompou build "imported/installer.ts" --target pkg -o rebuilt.pkg
+```
+
+The package is read and checked as a whole before the first file is written. `KOMPOU8001`, `KOMPOU8002` and `KOMPOU8004` are
+as above, and `KOMPOU8001` is also reported for files that take more than 1 GB and more than 200 times the size of the package,
+and for a symbolic link that leads out of the package. `KOMPOU8004` is also reported for two files that are one on the disk of the
+output folder (`A` and `a` on most Macs).
+
+| Code | Severity | Problem |
+| ---- | -------- | ------- |
+| `KOMPOU8005` | error | the `.pkg` installs no files that a definition can have: it has only scripts, or names packages that are not in it |
+| `KOMPOU8006` | error | the `.dmg` holds no installer package (an application to drag into a folder, for one) |
+| `KOMPOU8007` | warning | the uninstaller was not found next to the `.pkg`, cannot be read or is that of another product: the definition gets the one Kompou writes by default |
+| `KOMPOU8008` | error | the `.pkg` is an uninstaller: import the installer package next to it |
+| `KOMPOU8009` | warning | a symbolic link cannot be made in the output folder (Windows without the right to make links) |
+| `KOMPOU8010` | error | the disk image cannot be read: APFS, compressed with something other than zlib (`hdiutil convert -format UDZO`), encrypted or damaged |
+| `KOMPOU8011` | warning | the scripts of a `.pkg` of another tool are in `macos/scripts/`, but the definition does not run them |
+| `KOMPOU8012` | warning | items of a `.pkg` of another tool are left out: special files, files at the root of the disk, links to something that is not in the same package |
+| `KOMPOU8013` | warning | the Distribution of a `.pkg` of another tool names packages that are not in the file |
+| `KOMPOU8014` | warning | packages of a `.pkg` of another tool get another version in the definition, which has one for all of them |
 
 ## practices
 

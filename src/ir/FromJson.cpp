@@ -475,7 +475,8 @@ private:
         if (f.has("pkg")) {
             Fields pf(f.get("pkg"), f.at("pkg"), diags,
                       {"identifier", "version", "hostArchitectures", "minimumSystemVersion", "cultures", "welcome", "readme", "license",
-                       "conclusion", "background", "preinstall", "postinstall", "installLocations", "previousFeatures", "uninstaller"});
+                       "conclusion", "background", "preinstall", "postinstall", "installLocations", "previousFeatures", "packageIdentifiers",
+                       "uninstaller"});
             if (pf.ok()) {
                 auto& p = pkg.macos.pkg;
                 p.where = pf.path();
@@ -517,6 +518,10 @@ private:
                     if (ok) p.previousFeatures.push_back(std::move(previous));
                     else diags.error("KOMPOU0104", path, "expected an array of feature ids",
                                      "List the features of this release that it became, e.g. [\"Sounds\"], or [] when it was removed.");
+                });
+                forEachMember(pf, "packageIdentifiers", [&](const std::string& id, const ValueView& iv, const std::string& path) {
+                    if (!iv.isString()) diags.error("KOMPOU0104", path, "expected a string", "Give the identifier of the package, e.g. \"com.example.synth.vst3.pkg\".");
+                    else p.packageIdentifiers.emplace_back(id, std::string(iv.getString()));
                 });
                 if (pf.has("uninstaller")) {
                     auto& u = p.uninstaller;

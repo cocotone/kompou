@@ -583,6 +583,9 @@ declare module "kompou" {
         previousFeatures?: {
             [id: string]: F[];
         };
+        packageIdentifiers?: {
+            [id: string]: string;
+        };
         uninstaller?: false | MacUninstallerSpec;
     }
     export interface MacBackgroundSpec {

@@ -467,7 +467,7 @@ jobs:
           if-no-files-found: ignore
 
   # The one build without the macOS targets (KOMPOU_MACOS_TARGETS, ON in the release presets), and like every build here
-  # without the experimental Linux targets (KOMPOU_LINUX_TARGETS): kompou still builds without them and refuses them
+  # without what is experimental (KOMPOU_MACOS_IMPORT, KOMPOU_LINUX_TARGETS): kompou still builds without them and refuses them
   # (macos.not-built-*, linux.not-built-*).
   windows-no-macos:
     name: windows / without the macOS and Linux targets

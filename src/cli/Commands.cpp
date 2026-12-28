@@ -1,6 +1,7 @@
 #include "cli/Commands.h"
 
 #include "core/Diagnostics.h"
+#include "core/FileKind.h"
 #include "core/Paths.h"
 #include "core/Text.h"
 #include "core/Uuid.h"
@@ -10,6 +11,10 @@
 #include "msi/Inspect.h"
 #include "msi/Preview.h"
 #include "msi/Validate.h"
+#if KOMPOU_MACOS_IMPORT
+#include "pkg/Compare.h"
+#include "pkg/Import.h"
+#endif
 
 #include <cstdio>
 #include <filesystem>
@@ -72,9 +77,49 @@ int cmdDump(const Args& a) {
     return 0;
 }
 
+bool isMacosPackage(FileKind kind) { return kind == FileKind::Pkg || kind == FileKind::Dmg; }
+
+#if KOMPOU_MACOS_IMPORT
+/// `kompou diff` when one of the files, or both, is a .pkg or .dmg (pkg/Compare.h).
+void diffMacos(const Args& a, FileKind first, FileKind second, Diagnostics& d) {
+    if (first != second) {
+        const auto& other = a.positional[isMacosPackage(first) ? 1 : 0];
+        std::error_code ec;
+        if (!fs::exists(fs::u8path(other), ec))
+            d.error("KOMPOU6020", other, "there is no such file", "Give two complete installer packages (.pkg).");
+        else
+            d.error("KOMPOU6021", other, "the two files are not packages of the same kind", "Compare a .msi with a .msi, and a .pkg with a .pkg.");
+        return;
+    }
+    if (first == FileKind::Dmg) {
+        d.error("KOMPOU6020", a.positional[0], "kompou diff does not compare disk images",
+                "Compare the .pkg files that they hold: open the images and copy the packages out.");
+        return;
+    }
+    if (pkg::PackageDiff diff; pkg::diffPackages(a.positional[0], a.positional[1], diff, d))
+        fwrite(diff.text.data(), 1, diff.text.size(), stdout);
+}
+#else
+/// KOMPOU0005: `what` needs the readers of .pkg and .dmg files, which this kompou was built without.
+void refuseMacosPackage(const std::string& what, const std::string& path, Diagnostics& d) {
+    d.error("KOMPOU0005", path, what + " is experimental, and this kompou is built without it",
+            "Build kompou with the CMake option KOMPOU_MACOS_IMPORT=ON, which is OFF by default and in the releases\n"
+            "(docs/macos.md#enabling-the-import).");
+}
+#endif
+
 int cmdDiff(const Args& a) {
     if (a.positional.size() != 2) return usageError("diff", "give the two packages to compare");
     Diagnostics d;
+    const auto first = fileKind(a.positional[0]), second = fileKind(a.positional[1]);
+    if (isMacosPackage(first) || isMacosPackage(second)) {
+#if KOMPOU_MACOS_IMPORT
+        diffMacos(a, first, second, d);
+#else
+        refuseMacosPackage("comparing macOS packages (.pkg)", a.positional[isMacosPackage(first) ? 0 : 1], d);
+#endif
+        return finish(d, a.has("--json-diagnostics"));
+    }
     try {
         msi::DumpOptions opt;
         opt.includeValidation = a.has("--all");
@@ -90,9 +135,43 @@ int cmdDiff(const Args& a) {
     return finish(d, a.has("--json-diagnostics"));
 }
 
+#if KOMPOU_MACOS_IMPORT
+/// `kompou import` of a .pkg or .dmg (pkg/Import.h).
+int importMacos(const Args& a, const std::string& outPath) {
+    pkg::ImportOptions opt;
+    opt.packagePath = a.positional[0];
+    opt.outPath = outPath;
+    opt.force = a.has("--force");
+    if (a.has("--uninstaller")) opt.uninstallerPath = a.get("--uninstaller");
+    Diagnostics d;
+    pkg::ImportReport rep;
+    if (pkg::importPackage(opt, rep, d)) {
+        const char* target = rep.diskImage ? "dmg" : "pkg";
+        printf("imported %s -> %s\n", opt.packagePath.c_str(), opt.outPath.c_str());
+        printf("  %zu directories, %zu features, %zu components, %zu files\n", rep.directories, rep.features, rep.components, rep.files);
+        if (!rep.uninstaller.empty()) printf("  the uninstaller: %s\n", printable(rep.uninstaller).c_str());
+        if (!rep.notes.empty()) {
+            printf("not carried over exactly (also listed at the top of the definition):\n");
+            for (auto& n : rep.notes) printf("  - %s\n", printable(n).c_str());
+        }
+        if (rep.otherTool.empty())
+            printf("next: build it again with SOURCE_DATE_EPOCH=%lld in the environment, the time of the original:\n"
+                   "  kompou build \"%s\" --target %s -o rebuilt.%s\n",
+                   static_cast<long long>(rep.time), opt.outPath.c_str(), target, target);
+        else
+            printf("next: compare a rebuild with the original, which another tool built (%s):\n"
+                   "  kompou build \"%s\" --target pkg -o rebuilt.pkg\n  kompou diff \"%s\" rebuilt.pkg\n",
+                   printable(rep.otherTool).c_str(), opt.outPath.c_str(), rep.diskImage ? "<the .pkg on the disk image>" : opt.packagePath.c_str());
+    }
+    return finish(d, a.has("--json-diagnostics"));
+}
+#endif
+
 int cmdImport(const Args& a) {
     bool json = a.has("--json-diagnostics");
     if (a.positional.empty()) return usageError("import", "give the package to import");
+    const auto kind = fileKind(a.positional[0]);
+    if (a.has("--uninstaller") && (kind == FileKind::Msi || kind == FileKind::Dmg)) return usageError("import", "--uninstaller goes with a .pkg only");
     msi::ImportOptions opt;
     opt.msiPath = a.positional[0];
     opt.outPath = a.has("--out") ? a.get("--out") : (fs::u8path(a.positional[0]).stem() / "installer.ts").u8string();
@@ -102,6 +181,14 @@ int cmdImport(const Args& a) {
     if (!a.has("--out") && hasLinkBelow(fs::current_path(), fs::u8path(a.positional[0]).stem())) {
         d.error("KOMPOU8004", opt.outPath, "the output folder is a link", "Delete the link, or give the definition to write with -o.");
         return finish(d, json);
+    }
+    if (isMacosPackage(kind)) {
+#if KOMPOU_MACOS_IMPORT
+        return importMacos(a, opt.outPath);
+#else
+        refuseMacosPackage("importing macOS packages (.pkg, .dmg)", a.positional[0], d);
+        return finish(d, json);
+#endif
     }
     msi::ImportReport rep;
     if (msi::importPackage(opt, rep, d)) {
@@ -326,9 +413,10 @@ const std::vector<Command>& commands() {
         {"diff", cmdDiff, 2, {"--all", "--no-upgrade-check", "--json-diagnostics"}, {}, {},
          R"(  kompou diff <old.msi> <new.msi> [--all] [--no-upgrade-check]
                                                        compare two packages and check the upgrade
+  kompou diff <old.pkg> <new.pkg>                      compare two macOS packages (experimental)
 )",
-         R"(  --all                     include _Validation and volatile summary fields
-  --no-upgrade-check        only list differences
+         R"(  --all                     (msi) include _Validation and volatile summary fields
+  --no-upgrade-check        (msi) only list differences
   --json-diagnostics        print diagnostics as JSON lines
 )"},
         {"preview", cmdPreview, 1, {}, {"--out", "--dialog", "--state", "--set", "--dpi"}, {},
@@ -355,12 +443,15 @@ const std::vector<Command>& commands() {
 )"
 #endif
         },
-        {"import", cmdImport, 1, {"--force", "--json-diagnostics"}, {"--out"}, {},
+        {"import", cmdImport, 1, {"--force", "--json-diagnostics"}, {"--out", "--uninstaller"}, {},
          R"(  kompou import <package.msi> [-o installer.ts]        turn a package into a definition and its files
+  kompou import <package.pkg|image.dmg> [-o installer.ts] [--uninstaller <file>]
+                                                       the same for a macOS package (experimental)
 )",
          R"(  -o, --out <file>          definition to write (default: <package name>/installer.ts); the files
-                            go into files/, binary/, icons/ and streams/ next to it
+                            go into folders next to it (files/, binary/, macos/, ...)
   --force                   overwrite an existing definition
+  --uninstaller <file>      (pkg) the uninstaller of the package (default: Uninstall <name>.pkg next to it)
   --json-diagnostics        print diagnostics as JSON lines
 )"},
         {"practices", cmdPractices, kAnyNumber, {"--json"}, {"--path"}, {},

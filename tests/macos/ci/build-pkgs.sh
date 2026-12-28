@@ -24,6 +24,8 @@
 #                 tests/macos/either.ts: two releases for the home folder or the computer, 1.1 without the agent of 1.0
 #   framework-1.0.pkg, framework-1.1.pkg
 #                 tests/macos/framework.ts: two releases of a bundle with a framework and symbolic links
+#   identifiers.pkg
+#                 tests/macos/identifiers.ts: a product whose earlier release another tool built
 #   uninstall-a.pkg, uninstall-b.pkg
 #                 tests/macos/uninstall.ts: two products with a file in common, one with an app, a daemon and two agents
 #   languages.pkg examples/localized-pkg: English, Japanese and German, with pages and pictures for each
@@ -57,6 +59,7 @@ for release in 1.0 1.1; do
   KOMPOU_TEST_BUNDLE="$bundles/$release/Framework.vst3" KOMPOU_TEST_RELEASE=$release \
     "$kompou" build "$tests/macos/framework.ts" --target pkg -o "$out/framework-$release.pkg"
 done
+"$kompou" build "$tests/macos/identifiers.ts" --target pkg -o "$out/identifiers.pkg"
 for product in a b; do
   KOMPOU_TEST_PRODUCT=$product "$kompou" build "$tests/macos/uninstall.ts" --target pkg -o "$out/uninstall-$product.pkg"
 done
