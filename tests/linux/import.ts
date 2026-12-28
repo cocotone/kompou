@@ -18,6 +18,9 @@ const directories: { [id: string]: DirectorySpec<string> } = {
   LIBDATA: { parent: "LIB", name: "data" },
   LINKED: { parent: "LIB", name: "linked" },
   STATE: { parent: "LinuxVarLibFolder", name: "kompou-import" },
+  LOG: { parent: "LinuxVarLogFolder", name: "kompou-import" },
+  LIBEXEC: { parent: "LinuxUsrLibexecFolder", name: "kompou-import" },
+  LOCAL: { parent: "LinuxUsrLocalFolder", name: "kompou-import" },
   BUNDLE: { parent: "LinuxLV2Folder", name: "kompou-import.lv2" },
   ...linked?.directories,
 };
@@ -35,6 +38,12 @@ const components: { [id: string]: ComponentSpec<string, string> } = {
   OptData: { directory: "OPTDATA", feature: "Main", file: `${resources}/keys.conf` },
   LibData: { directory: "LIBDATA", feature: "Extra", files: [`${resources}/keys.conf`, `${resources}/kompou-keys`, ...(program ? [program] : [])] },
   State: { directory: "STATE", feature: "Main", createFolders: ["STATE"] },
+  Log: { directory: "LOG", feature: "Main", createFolders: ["LOG"] },
+  Libexec: { directory: "LIBEXEC", feature: "Main", file: `${resources}/kompou-keys` },
+  Local: { directory: "LOCAL", feature: "Main", file: `${resources}/keys.conf` },
+  Library: { directory: "LinuxLibraryFolder", feature: "Main", files: [{ source: `${resources}/keys.conf`, name: "libkompou-import.so.1" }] },
+  Sbin: { directory: "LinuxUsrSbinFolder", feature: "Main", files: [{ source: `${resources}/kompou-keys`, name: "kompou-import-admin" }] },
+  Cache: { directory: "LinuxVarCacheFolder", feature: "Main", files: [{ source: `${resources}/keys.conf`, name: "kompou-import" }] },
   Bundle: { directory: "BUNDLE", feature: "Extra", file: `${resources}/keys.conf` },
   Etc: { directory: "LinuxEtcFolder", feature: "Main", files: [{ source: `${resources}/keys.conf`, name: "kompou-import.conf" }] },
   Units: {

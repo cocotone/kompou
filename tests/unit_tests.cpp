@@ -2788,6 +2788,11 @@ TEST(linux_rpm_contents) {
     CHECK_EQ(linuxpkg::folderPath(lv2, "rpm", ir::Platform::X86), std::string("/usr/lib/lv2"));
     CHECK_EQ(linuxpkg::folderPath(lv2, "rpm", ir::Platform::Arm64), std::string("/usr/lib64/lv2"));
     CHECK_EQ(linuxpkg::folderPath(*linuxpkg::findLinuxFolder("LinuxVST3Folder"), "rpm", ir::Platform::X64), std::string("/usr/lib/vst3"));
+    // Shared libraries: a folder for the processor in a .deb.
+    std::string folders;
+    for (auto* target : {"deb", "rpm"})
+        for (auto platform : {ir::Platform::X64, ir::Platform::X86, ir::Platform::Arm64}) folders += linuxpkg::folderPath(*linuxpkg::findLinuxFolder("LinuxLibraryFolder"), target, platform) + " ";
+    CHECK_EQ(folders, std::string("/usr/lib/x86_64-linux-gnu /usr/lib/i386-linux-gnu /usr/lib/aarch64-linux-gnu /usr/lib64 /usr/lib /usr/lib64 "));
     // Programs for another processor, and 32-bit ones.
     auto libraries = [](uint16_t machine, bool wide, const char* platform) {
         return join(linuxLower("rpm-elf", {{"app", elfFile(machine, {"libc.so.6"}, "", wide, false, {"GLIBC_2.1"})}}, kRpmNames,
@@ -2797,9 +2802,9 @@ TEST(linux_rpm_contents) {
     CHECK_EQ(libraries(linuxpkg::kElfArm64, true, "x64"), std::string());
     // Folders that other packages have too are left to them.
     linuxpkg::Product p;
-    for (auto path : {"/etc", "/etc/unit", "/opt", "/opt/unit", "/usr", "/usr/lib", "/usr/lib/unit", "/usr/lib/vst3", "/usr/lib/vst3/Unit.vst3", "/usr/lib64/lv2", "/usr/lib64/lv2/unit.lv2", "/usr/local", "/usr/local/bin",
+    for (auto path : {"/etc", "/etc/unit", "/opt", "/opt/unit", "/usr", "/usr/lib", "/usr/lib/unit", "/usr/lib/vst3", "/usr/lib/vst3/Unit.vst3", "/usr/lib64/lv2", "/usr/lib64/lv2/unit.lv2", "/usr/lib64/unit", "/usr/libexec", "/usr/libexec/unit", "/usr/local", "/usr/local/bin", "/usr/local/share/man/man1", "/usr/local/unit", "/usr/sbin",
                       "/usr/share", "/usr/share/icons", "/usr/share/icons/hicolor", "/usr/share/icons/hicolor/48x48", "/usr/share/icons/hicolor/48x48/apps",
-                      "/usr/share/icons/hicolor/48x48/apps/unit", "/usr/share/man", "/usr/share/man/man1", "/var", "/var/lib", "/var/lib/unit"}) {
+                      "/usr/share/icons/hicolor/48x48/apps/unit", "/usr/share/man", "/usr/share/man/man1", "/var", "/var/lib", "/var/lib/unit", "/var/log", "/var/log/unit"}) {
         linuxpkg::Item item;
         item.path = path;
         item.directory = true;
@@ -2807,7 +2812,7 @@ TEST(linux_rpm_contents) {
     }
     std::string own;
     for (auto& item : linuxpkg::rpmItems(p)) own += item.path + " ";
-    CHECK_EQ(own, std::string("/etc/unit /opt/unit /usr/lib/unit /usr/lib/vst3/Unit.vst3 /usr/lib64/lv2/unit.lv2 /usr/share/icons/hicolor/48x48/apps/unit /var/lib/unit "));
+    CHECK_EQ(own, std::string("/etc/unit /opt/unit /usr/lib/unit /usr/lib/vst3/Unit.vst3 /usr/lib64/lv2/unit.lv2 /usr/lib64/unit /usr/libexec/unit /usr/local/unit /usr/share/icons/hicolor/48x48/apps/unit /var/lib/unit /var/log/unit "));
 }
 
 TEST(linux_rpm_scripts) {
@@ -2833,14 +2838,29 @@ TEST(linux_rpm_scripts) {
     CHECK(scripts.posttrans.find("rm -f /run/unit-app.units") != std::string::npos && scripts.posttrans.find("systemctl start $units") != std::string::npos);
 }
 
+// Fedora 42 made /usr/sbin a link to bin: rpm does not install a package there that has one name in both.
+TEST(linux_rpm_sbin) {
+    auto warns = [](const std::string& links, const char* format, const std::map<std::string, std::string>& files = {{"run", "#!/bin/sh\n"}}) {
+        const auto l = linuxLower("rpm-sbin", files, kRpmNames + std::string(", \"links\": { ") + links + " }", {}, "LinuxUsrBinFolder", format);
+        CHECK(l.ok && l.diags.count(Severity::Error) == 0);
+        return hasCode(l.diags, "KOMPOU1818");
+    };
+    CHECK(warns(R"("/usr/sbin/run": "/usr/bin/run")", "rpm"));
+    CHECK(!warns(R"("/usr/sbin/run": "/usr/bin/run")", "deb"));
+    CHECK(!warns(R"("/usr/sbin/run-too": "/usr/bin/run")", "rpm"));
+    CHECK(warns(R"("/usr/local/bin/x": "/usr/bin/run", "/usr/local/sbin/x": "/usr/bin/run")", "rpm"));
+    CHECK(!warns(R"("/usr/local/bin/x": "/usr/bin/run", "/usr/sbin/x": "/usr/bin/run")", "rpm"));
+}
+
 // What an installed product is known by, which a release cannot change any more.
 TEST(linux_package_names_are_frozen) {
     auto l = linuxLower("frozen", {{"a.txt", ""}});
     CHECK(linuxpkg::debControl(l.product).rfind("Package: unit-app\nVersion: 1.0.0\nArchitecture: amd64\n", 0) == 0);
     std::string folders;
     for (auto& f : linuxpkg::linuxFolders()) folders += std::string(f.id) + "=" + f.path + "\n";
-    CHECK_EQ(folders, std::string("LinuxOptFolder=/opt\nLinuxUsrBinFolder=/usr/bin\nLinuxUsrLibFolder=/usr/lib\nLinuxUsrShareFolder=/usr/share\n"
-        "LinuxEtcFolder=/etc\nLinuxVarLibFolder=/var/lib\nLinuxApplicationsFolder=/usr/share/applications\nLinuxIconsFolder=/usr/share/icons/hicolor\n"
+    CHECK_EQ(folders, std::string("LinuxOptFolder=/opt\nLinuxUsrBinFolder=/usr/bin\nLinuxUsrSbinFolder=/usr/sbin\nLinuxUsrLibFolder=/usr/lib\nLinuxLibraryFolder=/usr/lib64\n"
+        "LinuxUsrLibexecFolder=/usr/libexec\nLinuxUsrShareFolder=/usr/share\nLinuxUsrLocalFolder=/usr/local\n"
+        "LinuxEtcFolder=/etc\nLinuxVarLibFolder=/var/lib\nLinuxVarLogFolder=/var/log\nLinuxVarCacheFolder=/var/cache\nLinuxApplicationsFolder=/usr/share/applications\nLinuxIconsFolder=/usr/share/icons/hicolor\n"
         "LinuxMimePackagesFolder=/usr/share/mime/packages\nLinuxFontsFolder=/usr/share/fonts\nLinuxSystemdSystemFolder=/usr/lib/systemd/system\n"
         "LinuxVST3Folder=/usr/lib/vst3\nLinuxCLAPFolder=/usr/lib/clap\nLinuxLV2Folder=/usr/lib/lv2\n"));
 }

@@ -22,8 +22,10 @@ const std::vector<LinuxFolder>& linuxFolders();
 /// The folder with this id, or null.
 const LinuxFolder* findLinuxFolder(const std::string& id);
 
-/// Where the folder is in a package of `target` ("deb" or "rpm") for `platform`: its path, but the LV2 plug-ins of 64-bit programs
-/// are in /usr/lib64/lv2 on the systems of rpm, whose hosts do not look into /usr/lib/lv2.
+/// Where the folder is in a package of `target` ("deb" or "rpm") for `platform`: its path, but
+///   - the libraries of a .deb are in a folder for the processor (/usr/lib/x86_64-linux-gnu, Debian's multiarch), and 32-bit ones of an
+///     .rpm in /usr/lib;
+///   - the LV2 plug-ins of 64-bit programs are in /usr/lib64/lv2 on the systems of rpm, whose hosts do not look into /usr/lib/lv2.
 std::string folderPath(const LinuxFolder& folder, const std::string& target, ir::Platform platform);
 
 /// Where the unit files of systemd's system manager are: those of a package are enabled and started (linuxpkg/Scripts.h).

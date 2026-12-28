@@ -87,10 +87,16 @@ declare module "kompou" {
   export type LinuxFolder =
     | "LinuxOptFolder" // /opt: a folder of the product's own below it, e.g. /opt/example-synth
     | "LinuxUsrBinFolder" // /usr/bin (for a command, linux.links is usually enough)
+    | "LinuxUsrSbinFolder" // /usr/sbin: commands for the administrator
     | "LinuxUsrLibFolder" // /usr/lib
+    | "LinuxLibraryFolder" // shared libraries: /usr/lib64 in an .rpm (x86: /usr/lib), /usr/lib/x86_64-linux-gnu and the like in a .deb
+    | "LinuxUsrLibexecFolder" // /usr/libexec: programs that other programs start
     | "LinuxUsrShareFolder" // /usr/share
+    | "LinuxUsrLocalFolder" // /usr/local: for a product that is there already; the systems leave it to the administrator
     | "LinuxEtcFolder" // /etc: its files are configuration files
     | "LinuxVarLibFolder" // /var/lib
+    | "LinuxVarLogFolder" // /var/log
+    | "LinuxVarCacheFolder" // /var/cache
     | "LinuxApplicationsFolder" // /usr/share/applications: .desktop files
     | "LinuxIconsFolder" // /usr/share/icons/hicolor
     | "LinuxMimePackagesFolder" // /usr/share/mime/packages: XML files that describe file types

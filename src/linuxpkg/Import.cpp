@@ -571,7 +571,7 @@ private:
         std::map<std::string, const std::string*> known;  // the target of a link, "" for the others
         for (auto& e : entries)
             if (!e.leftOut) known[e.place()] = e.kind == 'l' ? &e.link : &none;
-        // The folders above them. One that is there for links alone, such as /usr/sbin, is on the way to those, but it goes with them.
+        // The folders above them. One that is there for links alone, such as /usr/games, is on the way to those, but it goes with them.
         std::set<std::string> ofLinks;
         for (const bool link : {false, true})
             for (auto& e : entries) {

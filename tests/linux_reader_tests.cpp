@@ -661,17 +661,18 @@ std::string otherDeb() {
     c += tarEntry("./", '5', "", "0000755") + tarEntry("./control", '0', control) + tarEntry("./conffiles", '0', "/etc/unit.conf\n/usr/share/unit/unit.conf\nremove-on-upgrade /etc/old\n") +
          tarEntry("./md5sums", '0', "") + tarEntry("./triggers", '0', "# comment\ninterest /usr/share/unit\n") + tarEntry("./shlibs", '0', "libunit 1\n") +
          tarEntry("./postinst", '0', "#! /bin/bash\nadduser unit\n", "0000755") + tarEntry("./prerm", '0', "#!/bin/sh\nexit 0\n", "0000755");
-    for (auto* folder : {"./", "./usr/", "./usr/bin/", "./usr/bin/", "./usr/sbin/", "./usr/share/", "./usr/share/unit/", "./usr/share/unit/empty/", "./etc/", "./lib/", "./lib/systemd/",
-                         "./lib/systemd/system/", "./bin/", "./var/", "./var/log/", "./var/log/unit/", "./srv/", "./run/"})
+    for (auto* folder : {"./", "./usr/", "./usr/bin/", "./usr/bin/", "./usr/games/", "./usr/sbin/", "./usr/lib/", "./usr/lib/x86_64-linux-gnu/", "./usr/share/", "./usr/share/unit/", "./usr/share/unit/empty/", "./etc/", "./lib/", "./lib/systemd/",
+                         "./lib/systemd/system/", "./bin/", "./var/", "./var/log/", "./var/log/unit/", "./var/tmp/unit/", "./srv/", "./run/"})
         d += tarEntry(folder, '5', "", "0000755");
     d += tarEntry("./var/lib/unit/", '5', "", "0000750", "unit");
     d += tarEntry("./usr/bin/unit", '0', "#!/bin/sh\necho unit\n", "0004755") + tarEntry("./usr/bin/unit-again", '1', "./usr/bin/unit", "0004755");
     d += tarEntry("./usr/share/unit/third", '1', "./usr/bin/unit-again", "0000755");
     d += tarEntry("./bin/unit-sh", '0', "#!/bin/sh\n", "0000755") + tarEntry("./bin/unit", '2', "/usr/bin/unit") + tarEntry("./lib/systemd/system/unit.service", '0', kUnit);
     d += tarEntry("./lib/systemd/system/alias.service", '2', "unit.service") + tarEntry("./lib/unit-up", '2', "../usr/bin/unit") + tarEntry("./usr/share/unit/up", '2', "../../bin/unit");
-    d += tarEntry("./usr/sbin/unitd", '0', "#!/bin/sh\n", "0000755") + tarEntry("./usr/sbin/unit-link", '2', "../bin/unit") + tarEntry("./usr/sbin/unit-again", '2', "unit-link");
-    d += tarEntry("./usr/share/unit/copy-of-daemon", '1', "./usr/sbin/unitd", "0000755") + tarEntry("./usr/share/unit/outside", '2', "/etc/alternatives/unit");
-    d += tarEntry("./usr/share/unit/folder-of-links", '2', "../../sbin") + tarEntry("./srv/data", '0', "data") + tarEntry("./etc/unit.conf", '0', "a=1\n");
+    d += tarEntry("./usr/games/unitd", '0', "#!/bin/sh\n", "0000755") + tarEntry("./usr/games/unit-link", '2', "../bin/unit") + tarEntry("./usr/games/unit-again", '2', "unit-link");
+    d += tarEntry("./usr/sbin/unit-admin", '0', "#!/bin/sh\n", "0000755") + tarEntry("./usr/sbin/unit-too", '2', "../bin/unit") + tarEntry("./usr/lib/x86_64-linux-gnu/libunit.so.1", '0', "library");
+    d += tarEntry("./usr/share/unit/copy-of-daemon", '1', "./usr/games/unitd", "0000755") + tarEntry("./usr/share/unit/outside", '2', "/etc/alternatives/unit");
+    d += tarEntry("./usr/share/unit/folder-of-links", '2', "../../games") + tarEntry("./srv/data", '0', "data") + tarEntry("./etc/unit.conf", '0', "a=1\n");
     d += tarEntry("./etc/unit.d", '0', "b") + tarEntry("./usr/share/unit/unit.conf", '0', "c=1\n") + tarEntry("./usr/share/unit/run-me", '0', "data", "0000755");
     d += tarEntry("./usr/share/unit/secret", '0', "s", "0000640", "unit") + tarEntry("./usr/share/unit/null", '3') + tarEntry("./usr/share/unit/caf\xE9", '0', "latin");
     const std::string end(1024, '\0');
@@ -704,17 +705,20 @@ void testOtherDeb() {
     // The files, those of /bin and /lib in /usr, and the other names of one.
     for (auto* path : {"/usr/bin/unit", "/usr/bin/unit-again", "/usr/share/unit/third"}) CHECK(at(path) == "#!/bin/sh\necho unit\n");
     CHECK(at("/usr/bin/unit-sh") == "#!/bin/sh\n" && at("/usr/share/unit/copy-of-daemon") == "#!/bin/sh\n" && at("/usr/lib/systemd/system/unit.service") == kUnit);
-    CHECK(!fs::exists(g_work / "other/files/usr/sbin") && !fs::exists(g_work / "other/files/lib") && !fs::exists(g_work / "other/files/srv"));
+    CHECK(!fs::exists(g_work / "other/files/usr/games") && !fs::exists(g_work / "other/files/lib") && !fs::exists(g_work / "other/files/srv"));
     for (auto* part : {"3 files are another name", "of /bin and /lib are in /usr/bin and /usr/lib", "enable and start the units unit.service",
-                       "/run (1 item), /srv (1 item), /usr/sbin (1 item), /var/log (1 item)", "/usr/share/unit/null (a device or pipe)", "(its name is not UTF-8)",
-                       "/usr/share/unit/outside (a link to /etc/alternatives/unit)", "/usr/share/unit/folder-of-links (a link to ../../sbin)", "is without 8 items"})
+                       "/run (1 item), /srv (1 item), /usr/games (1 item), /var/tmp (1 item)", "/usr/share/unit/null (a device or pipe)", "(its name is not UTF-8)",
+                       "/usr/share/unit/outside (a link to /etc/alternatives/unit)", "/usr/share/unit/folder-of-links (a link to ../../games)", "is without 8 items"})
         says(part);
+    // The folders that are not the same in both formats, and links that stay as they are.
+    CHECK(at("/usr/sbin/unit-admin") == "#!/bin/sh\n" && has(r, "directory: \"LinuxUsrSbinFolder\"") && at("/usr/lib/x86_64-linux-gnu/libunit.so.1") == "library" && has(r, "directory: \"LinuxLibraryFolder\""));
+    if (!kWindows) CHECK(fs::read_symlink(g_work / "other/files/usr/sbin/unit-too") == "../bin/unit");
     // The links: one that lost its place gets an absolute target.
     if (!kWindows) CHECK(fs::read_symlink(g_work / "other/files/usr/share/unit/up") == "../../bin/unit" && fs::read_symlink(g_work / "other/files/usr/lib/systemd/system/alias.service") == "unit.service");
-    CHECK(has(r, "\"/usr/lib/unit-up\": \"/usr/bin/unit\"") && has(r, "\"/usr/sbin/unit-link\": \"/usr/bin/unit\"") && has(r, "\"/usr/sbin/unit-again\": \"/usr/sbin/unit-link\""));
+    CHECK(has(r, "\"/usr/lib/unit-up\": \"/usr/bin/unit\"") && has(r, "\"/usr/games/unit-link\": \"/usr/bin/unit\"") && has(r, "\"/usr/games/unit-again\": \"/usr/games/unit-link\""));
     CHECK(!has(r, "\"/usr/bin/unit\":") && has(r, "configFiles: [\"/usr/share/unit/unit.conf\"]"));
     // The empty folders, and modes.
-    CHECK(has(r, "name: \"empty\"") && !has(r, "name: \"log\""));
+    CHECK(has(r, "name: \"empty\"") && !has(r, "name: \"tmp\"") && has(r, "parent: \"LinuxVarLogFolder\", name: \"unit\""));
     for (auto* part : {"/var/lib/unit 0750 unit:unit -> 0755", "/usr/bin/unit 4755 -> 0755", "/usr/share/unit/secret 0640 unit:unit -> 0644", "/usr/share/unit/run-me 0755 -> 0644",
                        "become configuration files, whose changes an upgrade keeps: /etc/unit.d"})
         says(part);
@@ -811,10 +815,14 @@ std::string otherRpm() {
          {"/usr/bin/b", 0100755, "", 7, 3, 0, "root", "", script},
          {"/usr/bin/ping", 0100755, script, 0, 1, 0, "root", "cap_net_raw=ep"},
          {"/usr/bin/z", 0100755, script, 7, 3},
-         {"/usr/lib/.build-id/12/34", 0120777, "../../../../usr/sbin/unitd"},
+         {"/usr/lib/.build-id/12/34", 0120777, "../../../../usr/games/unitd"},
          {"/usr/lib/systemd/system/unit.service", 0100644, kUnit},
          {"/usr/lib64/libunit.so.1", 0100755, "\x7F" "ELF"},
-         {"/usr/sbin/unitd", 0100755, script},
+         {"/usr/libexec/unit/helper", 0100755, script},
+         {"/usr/local/bin/unit", 0100755, script},
+         {"/usr/sbin/unit-admin", 0100755, script},
+         {"/usr/src/unit.c", 0100644, "int x;"},
+         {"/usr/games/unitd", 0100755, script},
          {"/usr/share/unit", 0040755},
          {"/usr/share/unit/empty", 0100644, "", 8, 2},
          {"/usr/share/unit/empty-too", 0100644, "", 8, 2},
@@ -851,7 +859,7 @@ void testOtherRpm() {
                        "such as Requires(post), are in linux.rpm.requires as those of the package: systemd", "Requires(missingok): maybe", "Requires: bad name",
                        "Provides: libunit.so.1()(64bit)", "Suggests: unit-doc", "Prefix: /usr", "trigger on bash",
                        "post, postun (runs /sbin/ldconfig), pretrans (for <lua>), trigger-1, in linux/scripts/", "2 files are another name",
-                       "/usr/lib/.build-id (1 item), /usr/lib64 (1 item), /usr/sbin (1 item); /var/log/unit.log (%ghost)", "is without 4 items",
+                       "/usr/games (1 item), /usr/lib/.build-id (1 item), /usr/src (1 item); /var/log/unit.log (%ghost)", "is without 4 items",
                        "/usr/bin/ping 0755 cap_net_raw=ep -> 0755", "/etc/unit.keys 0600 -> 0644", "that an upgrade no longer replaces: /etc/unit.conf"})
         says(part);
     CHECK(!has(r, "Provides: Unit_Tool") && !has(r, "config(") && !has(r, "description:"));
@@ -870,7 +878,7 @@ void testOtherRpm() {
         relationsOf(h, kProvides, names);
     }), "other");
     CHECK(r.ok && r.report.notes.size() < 120 && has(r, "left out: 200 more of these properties") && r.message.find("and 295 more") != std::string::npos);
-    CHECK_IMPORT_REFUSED("KOMPOU8005", "/usr/sbin (1 item)", rpmOf({{"/usr/sbin/unitd", 0100755, "x"}}));
+    CHECK_IMPORT_REFUSED("KOMPOU8005", "/usr/games (1 item)", rpmOf({{"/usr/games/unitd", 0100755, "x"}}));
     // A name whose data is nowhere, and files that the header does not have.
     CHECK_IMPORT_REFUSED("KOMPOU8001", "not those of its header", rpmOf({{"/opt/a", 0100644, "", 7, 2, 0, "root", "", "data"}}));
     CHECK_IMPORT_REFUSED("KOMPOU8001", "not those of its header", rpmOf({{"/opt/a", 0100644, "a"}}, [](RpmHeader& h) { h.strings(kBaseNames, {"b"}); }));

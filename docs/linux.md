@@ -178,10 +178,16 @@ A directory of a Linux build has one of these folders as its root:
 | ------ | ---- |
 | `LinuxOptFolder` | `/opt` |
 | `LinuxUsrBinFolder` | `/usr/bin` |
+| `LinuxUsrSbinFolder` | `/usr/sbin`, commands for the administrator |
 | `LinuxUsrLibFolder` | `/usr/lib` |
+| `LinuxLibraryFolder` | the shared libraries of the system: `/usr/lib64` in an `.rpm` for x64 and Arm64, `/usr/lib` in one for x86; `/usr/lib/x86_64-linux-gnu`, `/usr/lib/aarch64-linux-gnu` or `/usr/lib/i386-linux-gnu` in a `.deb` |
+| `LinuxUsrLibexecFolder` | `/usr/libexec`, programs that only other programs start |
 | `LinuxUsrShareFolder` | `/usr/share` |
+| `LinuxUsrLocalFolder` | `/usr/local` |
 | `LinuxEtcFolder` | `/etc` |
 | `LinuxVarLibFolder` | `/var/lib` |
+| `LinuxVarLogFolder` | `/var/log` |
+| `LinuxVarCacheFolder` | `/var/cache` |
 | `LinuxApplicationsFolder` | `/usr/share/applications` (`.desktop` files) |
 | `LinuxIconsFolder` | `/usr/share/icons/hicolor` |
 | `LinuxMimePackagesFolder` | `/usr/share/mime/packages` (XML files that describe file types) |
@@ -204,6 +210,13 @@ linux: {
 
 The Filesystem Hierarchy Standard gives `/opt` to software that does not come with the system, so its files do not meet those of a
 package of the system. A folder of Windows or macOS is an error in a Linux build (`KOMPOU1804`).
+
+- `/usr/local` belongs to the administrator, and Debian's policy forbids its packages to install files there. `LinuxUsrLocalFolder` is for
+  a product whose earlier packages did; a new one goes into `/opt`.
+- In Fedora 42 and later `/usr/sbin` is a link to `bin`. An `.rpm` that has the same name in both, such as a program in `/usr/bin` and a link
+  to it in `/usr/sbin`, does not install there: rpm reports that the file conflicts with itself. The build warns (`KOMPOU1818`). A program in
+  `/usr/sbin` alone installs on every system.
+- Put a library into `LinuxLibraryFolder` when programs of other products load it, and those of your own next to the program.
 
 Audio plug-ins are not found in `/opt`: they go to the folders that their hosts scan. `kompou init --practice audio-plugin-linux`
 writes such a definition, with the source of each folder ([practices.md](practices.md#audio-plug-ins-for-linux)).
@@ -400,7 +413,8 @@ In a `.deb`:
 - `apt` does not install an older version unless it is asked to with `--allow-downgrades`; `dpkg -i` does, with a warning.
 - `apt remove example-synth` deletes the files, except the configuration files; `apt purge example-synth` deletes those too. Delete what
   the user may want back only when the argument of `postremove` is `purge`.
-- When `/opt` is empty after a removal, dpkg deletes it too.
+- When `/opt` is empty after a removal, dpkg deletes it too, and so it does with folders such as `/usr/local/bin` when the package had files
+  there.
 
 In an `.rpm`:
 
@@ -561,7 +575,7 @@ $ kompou build imported/installer.ts --target deb -o rebuilt.deb
 | the maintainer or packager | `linux.maintainer`; with the address `unknown@example.invalid` when it has none |
 | files in the [folders](#folders) of Kompou, also those of a `.deb` that has them in `/bin` and `/lib` | `files/`, with their paths in `/usr/bin` and `/usr/lib`, which are the same folders on the supported systems |
 | hard links | copies of the file |
-| links to something in the package | links in `files/`, or `linux.links`: a relative link outside of the folders of Kompou, as in `/usr/sbin`, gets an absolute target there |
+| links to something in the package | links in `files/`, or `linux.links`: a relative link outside of the folders of Kompou, as in `/usr/games`, gets an absolute target there |
 | `conffiles`, `%config` | `linux.configFiles`, for those that are not below `/etc` |
 | `Depends` and `Pre-Depends`, `Recommends`, `Conflicts`, `Replaces` | `linux.deb.depends`, `recommends`, `conflicts`, `replaces` |
 | `Requires`, `Recommends`, `Conflicts`, `Obsoletes` | `linux.rpm.requires`, `recommends`, `conflicts`, `obsoletes`; the build finds the libraries again that the programs need |
@@ -572,8 +586,8 @@ Look at these warnings before you ship the definition:
   `2.0-3` for apt, and any version without an epoch is older than one with an epoch: a computer that has the original does not upgrade
   to it. A higher `product.version` is enough, unless the original has an epoch. A package whose name changed does not replace the original
   either: name the old one in `linux.deb.conflicts` and `replaces`, or in `linux.rpm.obsoletes`.
-- Files (`KOMPOU8012`). A definition installs into the [folders](#folders) of Kompou. Files elsewhere, such as in `/usr/sbin`, `/usr/lib64`,
-  `/usr/libexec` or `/usr/local`, are left out, and so are devices, files that the package only names (`%ghost`), and links to something
+- Files (`KOMPOU8012`). A definition installs into the [folders](#folders) of Kompou. Files elsewhere, such as in `/usr/include`,
+  `/var/spool` or `/srv`, are left out, and so are devices, files that the package only names (`%ghost`), and links to something
   that is not in the package. When nothing remains, the import refuses the package (`KOMPOU8005`).
 - Scripts (`KOMPOU8011`). They are in `linux/scripts/`, and nothing runs them. The [scripts](#scripts) of a definition get other
   arguments than those of `dpkg` and `rpm`, and Kompou enables and starts the services itself: write what is still needed, and give it as

@@ -96,6 +96,19 @@ public:
                          "the link out (`exclude` of importDirectory).");
     }
 
+    /// Reports what an .rpm has in /usr/sbin and in /usr/bin under one name (KOMPOU1818): Fedora 42 made the first a link to the second.
+    void checkSbin() const {
+        if (target_ != "rpm") return;
+        for (const std::string top : {"/usr/", "/usr/local/"})
+            for (auto it = items_.lower_bound(top + "sbin/"); it != items_.end() && startsWith(it->first, top + "sbin/"); ++it) {
+                const auto other = items_.find(top + "bin/" + it->first.substr(top.size() + 5));
+                if (other == items_.end() || (it->second.directory && other->second.directory)) continue;
+                d_.warning("KOMPOU1818", where_.at(it->first), "the package has both " + it->first + " and " + other->first + ", which Fedora 42 and later refuse to install",
+                           top + "sbin is a link to bin there, so the two are one file. Install one of them, or build a package of its own\n"
+                           "for these systems (docs/linux.md#folders).");
+            }
+    }
+
     void config(const std::vector<std::string>& paths, const std::string& where) {
         for (auto& [path, item] : items_) item.config = path.rfind("/etc/", 0) == 0 && !item.directory && item.link.empty();
         for (size_t i = 0; i < paths.size(); ++i) {
@@ -269,6 +282,7 @@ Product lower(const ir::Package& pkg, const Layout& layout, const std::string& t
     }
     for (auto& [link, to] : l.links) contents.link(link, to, l.where + ".links." + link);
     contents.checkLinks();
+    contents.checkSbin();
     contents.config(l.configFiles, l.where + ".configFiles");
     p.libraries = contents.checkPrograms(p.platform, l.deb);
     p.units = contents.units();

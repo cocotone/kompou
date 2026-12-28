@@ -271,16 +271,17 @@ const char* rpmArchitecture(ir::Platform platform) {
 std::vector<Item> rpmItems(const Product& p) {
     // The folders that other packages have, with owners and modes that can differ between the systems (/usr/bin is 0555 in Fedora):
     // the folders of LinuxFolder with those above them, the sizes and kinds of icons, and others that a link can be in.
-    std::set<std::string> shared = {"/usr/sbin", "/usr/lib64", "/usr/lib64/lv2", "/usr/libexec", "/usr/include", "/usr/local", "/usr/local/bin", "/usr/local/sbin",
+    std::set<std::string> shared = {"/usr/lib64/lv2", "/usr/lib64/cmake", "/usr/lib64/pkgconfig", "/usr/include", "/usr/local/bin", "/usr/local/etc", "/usr/local/games",
+                                    "/usr/local/include", "/usr/local/libexec", "/usr/local/sbin", "/usr/local/src", "/usr/local/share/applications", "/usr/local/share/info",
                                     "/usr/local/lib", "/usr/local/lib64", "/usr/local/share", "/usr/share/doc", "/usr/share/man", "/usr/share/licenses",
                                     "/usr/share/metainfo", "/usr/share/pixmaps", "/usr/lib/udev", "/usr/lib/udev/rules.d", "/usr/lib/systemd/user",
                                     "/etc/xdg", "/etc/xdg/autostart", "/etc/udev", "/etc/udev/rules.d", "/etc/systemd", "/etc/systemd/system"};
     for (auto& f : linuxFolders())
         for (std::string path = f.path; !path.empty(); path.resize(path.rfind('/'))) shared.insert(path);
-    const std::string icons = std::string(findLinuxFolder("LinuxIconsFolder")->path) + "/", manuals = "/usr/share/man/";
+    const std::string icons = std::string(findLinuxFolder("LinuxIconsFolder")->path) + "/", manuals = "/usr/share/man/", localManuals = "/usr/local/share/man";
     auto isShared = [&](const std::string& path) {
         return shared.count(path) || (path.rfind(icons, 0) == 0 && std::count(path.begin() + std::ptrdiff_t(icons.size()), path.end(), '/') <= 1) ||
-               path.rfind(manuals, 0) == 0;
+               path.rfind(manuals, 0) == 0 || path == localManuals || path.rfind(localManuals + "/", 0) == 0;
     };
     std::vector<Item> out;
     for (auto& item : p.items)

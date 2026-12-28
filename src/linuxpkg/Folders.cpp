@@ -8,10 +8,16 @@ const std::vector<LinuxFolder>& linuxFolders() {
     static const std::vector<LinuxFolder> folders = {
         {"LinuxOptFolder", "/opt"},
         {"LinuxUsrBinFolder", "/usr/bin"},
+        {"LinuxUsrSbinFolder", "/usr/sbin"},
         {"LinuxUsrLibFolder", "/usr/lib"},
+        {"LinuxLibraryFolder", "/usr/lib64"},
+        {"LinuxUsrLibexecFolder", "/usr/libexec"},
         {"LinuxUsrShareFolder", "/usr/share"},
+        {"LinuxUsrLocalFolder", "/usr/local"},
         {"LinuxEtcFolder", "/etc"},
         {"LinuxVarLibFolder", "/var/lib"},
+        {"LinuxVarLogFolder", "/var/log"},
+        {"LinuxVarCacheFolder", "/var/cache"},
         {"LinuxApplicationsFolder", "/usr/share/applications"},
         {"LinuxIconsFolder", "/usr/share/icons/hicolor"},
         {"LinuxMimePackagesFolder", "/usr/share/mime/packages"},
@@ -31,7 +37,12 @@ const LinuxFolder* findLinuxFolder(const std::string& id) {
 }
 
 std::string folderPath(const LinuxFolder& folder, const std::string& target, ir::Platform platform) {
-    if (target == "rpm" && platform != ir::Platform::X86 && std::string(folder.id) == "LinuxLV2Folder") return "/usr/lib64/lv2";
+    const std::string id = folder.id;
+    if (id == "LinuxLibraryFolder") {
+        if (target == "deb") return platform == ir::Platform::X86 ? "/usr/lib/i386-linux-gnu" : platform == ir::Platform::Arm64 ? "/usr/lib/aarch64-linux-gnu" : "/usr/lib/x86_64-linux-gnu";
+        if (platform == ir::Platform::X86) return "/usr/lib";
+    }
+    if (target == "rpm" && platform != ir::Platform::X86 && id == "LinuxLV2Folder") return "/usr/lib64/lv2";
     return folder.path;
 }
 

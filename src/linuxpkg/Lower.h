@@ -48,7 +48,7 @@ struct Product {
 constexpr uint64_t kMaxFileSize = 077777777777ull;
 
 /// The product of a definition that linuxpkg::check accepted for `target` (`layout` is its result). Reports what the files show:
-/// two entries at one path (KOMPOU4202), links that lead nowhere, programs for another processor.
+/// two entries at one path (KOMPOU4202), links that lead nowhere, programs for another processor, and what some systems of rpm refuse.
 Product lower(const ir::Package& pkg, const Layout& layout, const std::string& target, Diagnostics& d);
 
 /// The permissions that a file gets which starts with these bytes: the first 64, or all of a shorter one.

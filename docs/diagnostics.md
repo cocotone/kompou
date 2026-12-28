@@ -490,6 +490,7 @@ Reported by `kompou build --target deb` and `rpm` ([linux.md](linux.md)). The ru
 | `KOMPOU1815` | warning | the programs load libraries that the package does not have, and `linux.deb.depends` is empty (`--target deb`; [linux.md](linux.md#dependencies)) |
 | `KOMPOU1816` | error | `linux.summary`, `linux.homepage` or `linux.rpm.license` has a line break, or `linux.deb.section` is not a section |
 | `KOMPOU1817` | error | `linux.rpm.license` is missing (`--target rpm`) |
+| `KOMPOU1818` | warning | an `.rpm` has the same name in `/usr/sbin` and `/usr/bin` (or in `/usr/local/sbin` and `/usr/local/bin`), which Fedora 42 and later refuse to install (`--target rpm`; [linux.md](linux.md#folders)) |
 
 ### Table rows (`KOMPOU2000`–`2099`)
 
