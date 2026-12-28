@@ -2,7 +2,6 @@
 
 #include "core/Text.h"
 #include "linuxpkg/Output.h"
-#include "linuxpkg/Unpack.h"
 
 #include <filesystem>
 #include <stdexcept>
@@ -73,7 +72,7 @@ DebFile readDeb(const std::string& path) {
                 throw std::runtime_error(deb.control.name + ": an unexpected entry: " + e.path);
         },
         [&](const char* p, size_t n) { deb.controls[name].append(p, n); }, [] {});
-    unpackGzip(path, deb.control.offset, deb.control.size, deb.control.name, nullptr, [&](const char* p, size_t n) {
+    deb.control.compression = unpack(path, deb.control.offset, deb.control.size, deb.control.name, nullptr, [&](const char* p, size_t n) {
         if (n > kMaxControl - deb.controlTar.size()) throw std::runtime_error("larger than 16 MB");
         deb.controlTar.append(p, n);
         tar.write(p, n);
@@ -82,14 +81,15 @@ DebFile readDeb(const std::string& path) {
     return deb;
 }
 
-void readDebData(const std::string& path, const DebFile& deb, const TarReader::OnEntry& onEntry, const TarReader::OnData& onData,
-                 const TarReader::OnEnd& onEnd, const TarReader::OnData& raw) {
+Compression readDebData(const std::string& path, const DebFile& deb, const TarReader::OnEntry& onEntry, const TarReader::OnData& onData,
+                        const TarReader::OnEnd& onEnd, const TarReader::OnData& raw) {
     TarReader tar(onEntry, onData, onEnd);
-    unpackGzip(path, deb.data.offset, deb.data.size, deb.data.name, nullptr, [&](const char* p, size_t n) {
+    const auto compression = unpack(path, deb.data.offset, deb.data.size, deb.data.name, nullptr, [&](const char* p, size_t n) {
         if (raw) raw(p, n);
         tar.write(p, n);
     });
     tar.finish();
+    return compression;
 }
 
 } // namespace kompou::linuxpkg

@@ -51,7 +51,8 @@ Without the option (the default, and the release presets `*-all-hosts`):
 - `kompou import` of a `.deb` or `.rpm` stops with `KOMPOU0005` too.
 - `target()` and the `linux` section of a definition work, so that one definition builds with both. `kompou init --practice
   audio-plugin-linux` writes its definition.
-- With `KOMPOU_MACOS_TARGETS=OFF` too, kompou does not contain miniz ([macos.md](macos.md#a-kompou-without-the-macos-targets)).
+- kompou does not contain XZ Embedded and the decoder of zstd, which only the import needs. With `KOMPOU_MACOS_TARGETS=OFF` too, it does
+  not contain miniz either ([macos.md](macos.md#a-kompou-without-the-macos-targets)).
 
 ## Building for Linux
 
@@ -534,8 +535,8 @@ On Windows, making the links needs the developer mode or an administrator; witho
 
 Packages of other tools are not imported (`KOMPOU8001`). Neither is a package of Kompou that this version would write in another way.
 There is no mark in a package that says who built it: the import writes what it read again in memory, and refuses the package when the
-result is different, naming the part. Packages compressed with xz or zstd, which `dpkg-deb` and `rpmbuild` write by default, are not read
-at all.
+result is different, naming the part. The import does read packages compressed with xz or zstd, as `dpkg-deb` and `rpmbuild` write them by
+default, but Kompou writes gzip, so they are refused as those of other tools are.
 
 The package is read and checked as a whole before the first file is written. The import runs nothing of it, but the definition builds
 a package with its scripts: read them, in `linux/`, before you install one that you made from a package of someone else. `kompou diff`
@@ -551,7 +552,8 @@ does not compare `.deb` and `.rpm` files.
 | the scripts of the packages | `src/linuxpkg/Scripts.cpp` |
 | the `.deb` | `src/linuxpkg/Tar.cpp`, `Deb.cpp` |
 | the `.rpm` | `src/linuxpkg/RpmHeader.cpp`, `Rpm.cpp` |
-| reading a `.deb`: ar, tar | `src/linuxpkg/DebReader.cpp`, `TarReader.cpp`, `Unpack.cpp` |
+| decompressing gzip, xz and zstd | `src/linuxpkg/Unpack.cpp` |
+| reading a `.deb`: ar, tar | `src/linuxpkg/DebReader.cpp`, `TarReader.cpp` |
 | reading an `.rpm`: header, cpio | `src/linuxpkg/RpmReader.cpp`, `RpmHeader.cpp`, `src/core/CpioReader.cpp` |
 | `kompou import` of both | `src/linuxpkg/Import.cpp`, `src/core/OutputFolder.cpp` |
 

@@ -112,6 +112,9 @@ later. MSI-only escape hatches (`tables`, `sequences`) live in `Package::msi`.
 - [miniz](https://github.com/richgel999/miniz) (MIT): deflate, inflate and CRC-32 for the macOS
   and Linux packages ([macos.md](macos.md), [linux.md](linux.md)), fetched by CMake as a pinned release. SHA-1 (the checksums of a
   `.pkg`, the header of an `.rpm`) is Kompou's own code (`src/core/Sha1.cpp`), so it does not need an OS API on macOS and Linux.
+- [XZ Embedded](https://github.com/tukaani-project/xz-embedded) (0BSD) and the decoder of
+  [zstd](https://github.com/facebook/zstd) (BSD): decompressing `.deb` and `.rpm` files for `kompou import`, fetched by CMake only
+  with `KOMPOU_LINUX_TARGETS` ([linux.md](linux.md)).
 - esbuild is an external executable. It is not linked and is found at run time.
 - kompou-gui's code editor is [CodeMirror 6](https://codemirror.net/) (MIT), npm packages pinned by
   `package-lock.json` and bundled into `src/gui/web/codemirror.js` by `tools/bundle-codemirror.mjs`.
@@ -309,7 +312,7 @@ so they can be reviewed.
 
 ### Dependencies
 
-38. **choc and miniz are the only C++ dependencies, and QuickJS comes from choc.** QuickJS is not fetched
+38. **choc and miniz are the only C++ dependencies of a release, and QuickJS comes from choc.** QuickJS is not fetched
     separately. `choc/javascript/choc_javascript_QuickJS.h` contains the QuickJS sources (version
     2021-03-27) in a single header, compiled as C++ inside a namespace and patched to build with
     MSVC, which upstream QuickJS does not support. `src/js/QuickJS.cpp` is the only translation
@@ -338,6 +341,13 @@ so they can be reviewed.
     `src/core/Compress.h`. No API for zlib and gzip streams exists on Windows, macOS and Linux alike,
     so a library is needed; miniz is small, has no dependencies and builds the same with MSVC, Clang
     and GCC.
+
+    A build with the experimental `KOMPOU_LINUX_TARGETS` has two more, for reading packages alone (`src/linuxpkg/Unpack.cpp`):
+    XZ Embedded and the decoder of zstd, because the tools of the distributions compress with xz and zstd. Kompou does not write
+    these formats. XZ Embedded is five C files and reads all that `dpkg-deb` and `rpmbuild` write; liblzma would bring an encoder
+    and a build of its own. Of zstd, only `lib/common` and `lib/decompress` are taken out of the archive and built, without assembly and
+    with hidden symbols, so that they cannot clash with a zstd that another library brings. Both decoders refuse data that asks for
+    more memory than the usual tools do: 64 MB for xz (`xz -9`) and 128 MB for zstd.
 
 ### Desktop app
 

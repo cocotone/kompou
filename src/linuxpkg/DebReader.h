@@ -3,6 +3,7 @@
 #pragma once
 
 #include "linuxpkg/TarReader.h"
+#include "linuxpkg/Unpack.h"
 
 #include <cstdint>
 #include <map>
@@ -14,6 +15,7 @@ struct DebFile {
     struct Member {
         std::string name;  // "data.tar.gz"
         uint64_t offset = 0, size = 0;
+        Compression compression = Compression::Gzip;  // of `control`; readDebData finds that of `data`
     };
     int64_t time = 0;  // of the member debian-binary
     Member control, data;
@@ -21,12 +23,12 @@ struct DebFile {
     std::map<std::string, std::string> controls;   // its files: "control", "postinst"
 };
 
-/// Reads everything but the files. Throws std::runtime_error when it is no .deb, is damaged there or compressed with something other
-/// than gzip.
+/// Reads everything but the files. Throws std::runtime_error when it is no .deb, is damaged there or compressed with something that
+/// linuxpkg/Unpack.h does not read.
 DebFile readDeb(const std::string& path);
 
-/// Reads the archive of the files, compressed with gzip, as TarReader does; `raw` gets its bytes. Throws std::runtime_error.
-void readDebData(const std::string& path, const DebFile& deb, const TarReader::OnEntry& onEntry, const TarReader::OnData& onData,
-                 const TarReader::OnEnd& onEnd, const TarReader::OnData& raw = {});
+/// Reads the archive of the files as TarReader does; `raw` gets its bytes. Returns how it is compressed. Throws std::runtime_error.
+Compression readDebData(const std::string& path, const DebFile& deb, const TarReader::OnEntry& onEntry, const TarReader::OnData& onData,
+                        const TarReader::OnEnd& onEnd, const TarReader::OnData& raw = {});
 
 } // namespace kompou::linuxpkg

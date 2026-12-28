@@ -159,12 +159,16 @@ that contains it, as resources of the DLL (`LICENSE_KOMPOU_RUNTIME`, `LICENSE_QU
 
 ## Third-party code and the SBOM
 
-- **choc** (which contains QuickJS) and **miniz** are the only C++ dependencies. CMake downloads
+- **choc** (which contains QuickJS) and **miniz** are the only C++ dependencies of a release. CMake downloads
   choc at a pinned commit and miniz as a pinned release, and checks the SHA-256 of each archive
   (`KOMPOU_CHOC_COMMIT`/`KOMPOU_CHOC_SHA256` and `KOMPOU_MINIZ_VERSION`/`KOMPOU_MINIZ_SHA256` in
   [cmake/Dependencies.cmake](../cmake/Dependencies.cmake)): a different download fails the build.
   To move to another version, change both. miniz (deflate and CRC-32 for the macOS and Linux packages,
   [macos.md](macos.md), [linux.md](linux.md)) is linked into `kompou` and `kompou-gui`, not into the custom action host.
+- **XZ Embedded** and the decoder of **zstd** are pinned in the same way (`KOMPOU_XZ_EMBEDDED_COMMIT`, `KOMPOU_ZSTD_VERSION` and
+  their hashes), and are only in a build with the experimental [Linux targets](linux.md#enabling-the-linux-targets), which the
+  releases do not have. They decompress the packages given to `kompou import`, which can be of anyone: follow the
+  security advisories of both. zstd is 1.6.0 or later because of CVE-2026-124851.
 - **Unicode data.** For the names in the macOS packages, `kompou` contains two tables made from the Unicode
   Character Database, 3.2.0 and 13.0.0. They are committed (`src/dmg/HfsUnicodeTable.inc`, `src/pkg/NameTable.inc`), with
   the scripts that make them ([tools/gen-hfs-unicode.py](../tools/gen-hfs-unicode.py),
@@ -189,7 +193,7 @@ that contains it, as resources of the DLL (`LICENSE_KOMPOU_RUNTIME`, `LICENSE_QU
   ([releasing.md](releasing.md#the-actions-of-the-workflows)).
 - **The SBOM.** Each release zip contains `sbom.spdx.json` (SPDX 2.3, written by
   [tools/make-sbom.mjs](../tools/make-sbom.mjs)): Kompou, the custom action host, choc, QuickJS,
-  miniz, the Unicode data, WebView2Loader, the CodeMirror packages and TypeScript inside `kompou-gui.exe` and esbuild, with versions,
+  miniz, the Unicode data, XZ Embedded and zstd in a build with the Linux targets, WebView2Loader, the CodeMirror packages and TypeScript inside `kompou-gui.exe` and esbuild, with versions,
   licenses, download locations and checksums, and the SHA-1 and SHA-256 of `kompou.exe`,
   `kompou-gui.exe` and `esbuild.exe`.
 

@@ -5,6 +5,7 @@
 
 #include "core/CpioReader.h"
 #include "linuxpkg/RpmHeader.h"
+#include "linuxpkg/Unpack.h"
 
 #include <cstdint>
 #include <string>
@@ -27,12 +28,13 @@ struct RpmFile {
 /// Throws std::runtime_error when the file is no .rpm, is damaged before its payload, or has another SHA-256 of its header.
 RpmFile readRpm(const std::string& path);
 
-/// The SHA-256 of a payload as it is in the file, and decompressed.
+/// The SHA-256 of a payload as it is in the file, and decompressed; and how it is compressed.
 struct PayloadDigests {
     std::string compressed, archive;
+    Compression compression = Compression::Gzip;
 };
 
-/// Reads the payload, compressed with gzip, as CpioReader does. Throws std::runtime_error, also for another compression.
+/// Reads the payload as CpioReader does. Throws std::runtime_error, also for a compression that linuxpkg/Unpack.h does not read.
 PayloadDigests readRpmPayload(const std::string& path, const RpmFile& rpm, const CpioReader::OnEntry& onEntry, const CpioReader::OnData& onData,
                               const CpioReader::OnEnd& onEnd);
 

@@ -29,7 +29,7 @@ Requirements on Windows:
 - Node.js, for esbuild and the type checks.
 - The Windows SDK's `MsiVal2` package for the tests, which validate with the ICE rules.
 
-CMake downloads the C++ dependencies, choc (which includes QuickJS) and miniz. The x86 tree also downloads the
+CMake downloads the C++ dependencies, choc (which includes QuickJS) and miniz, and with `KOMPOU_LINUX_TARGETS` XZ Embedded and zstd. The x86 tree also downloads the
 WebView2 SDK, for the WebView2 loader of the 32-bit `kompou-gui.exe`
 ([cmake/Dependencies.cmake](../cmake/Dependencies.cmake)).
 
@@ -183,7 +183,8 @@ in this order:
   `licenses\Unicode.txt`, and both in `sbom.spdx.json`.
 - The Linux targets (`--target deb`, `--target rpm`, and `kompou import` of these files) are experimental and built only with `-DKOMPOU_LINUX_TARGETS=ON`
   ([linux.md](linux.md#enabling-the-linux-targets)). The `*-all-hosts` presets set it `OFF` (`release.targets` checks this too), so
-  the release zips do not have them. They need miniz as well.
+  the release zips do not have them. They need miniz as well, and XZ Embedded and zstd for the import; a zip of a tree with the option on
+  gets their license texts and SBOM entries too.
 - `kompou import` of `.pkg` and `.dmg` files and `kompou diff` of `.pkg` files are experimental too, and built only with
   `-DKOMPOU_MACOS_IMPORT=ON` ([macos.md](macos.md#enabling-the-import)). The `*-all-hosts` presets set it `OFF`, which `release.targets`
   checks.

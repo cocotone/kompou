@@ -1,5 +1,5 @@
 // Unit tests of `kompou import` of .deb and .rpm files (linuxpkg/Import) and its readers (linuxpkg/TarReader, DebReader, RpmReader,
-// RpmHeader): what the writers make is read back, and packages that are damaged, made to do harm or built by another tool are
+// RpmHeader, Unpack): what the writers make is read back, and packages that are damaged, made to do harm or built by another tool are
 // refused before anything is written. The crafted packages come from the writers of Kompou, which write any path they are given;
 // damaged ones come from a fixed sequence of random numbers, so every run tests the same.
 //
@@ -15,6 +15,7 @@
 #include "linuxpkg/RpmReader.h"
 #include "linuxpkg/Tar.h"
 #include "linuxpkg/TarReader.h"
+#include "linuxpkg/Unpack.h"
 
 #include <algorithm>
 #include <cstdint>
@@ -193,6 +194,150 @@ void testHeader() {
     for (uint32_t i = 0; i < 100; ++i) shared += number(2000 + i) + number(7) + number(0) + number(10000);
     shared += std::string(10000, 'x');
     CHECK(!RpmHeader::parse(shared, kHeaderRegion));
+}
+
+// ------------------------------------------------------------------ xz and zstd
+
+std::string little(uint64_t v, int bytes) {
+    std::string out;
+    for (int i = 0; i < bytes; ++i) out += char(v >> 8 * i);
+    return out;
+}
+
+/// `data` as an .xz file that compresses nothing: a program that compresses is not needed for a test. `dictionary`: the size that
+/// the header asks for, as LZMA2 writes it (22 is 8 MB, 28 is 64 MB).
+std::string xzOf(const std::string& data, char dictionary = 22) {
+    auto pad = [](std::string s) { return s + std::string((4 - s.size() % 4) % 4, '\0'); };
+    auto summed = [](const std::string& s) { return s + little(crc32(s), 4); };
+    auto number = [](uint64_t v) {
+        std::string out;
+        for (; v >= 0x80; v >>= 7) out += char(v | 0x80);
+        return out + char(v);
+    };
+    const std::string flags("\0\x01", 2);  // the check of the data is a CRC-32
+    std::string block = summed(std::string("\x02\0\x21\x01", 4) + dictionary + std::string(3, '\0'));
+    for (size_t at = 0; at < data.size(); at += 1 << 16) {
+        const auto piece = data.substr(at, 1 << 16);
+        block += std::string(1, at ? '\x02' : '\x01') + char((piece.size() - 1) >> 8) + char(piece.size() - 1) + piece;
+    }
+    block += '\0';
+    const auto index = summed(pad(std::string("\0\x01", 2) + number(block.size() + 4) + number(data.size())));
+    const auto end = little(index.size() / 4 - 1, 4) + flags;
+    return std::string("\xFD" "7zXZ\0", 6) + summed(flags) + pad(block) + little(crc32(data), 4) + index + little(crc32(end), 4) + end + "YZ";
+}
+
+/// The same as a zstd frame. `window`: the logarithm of the window that the header asks for.
+std::string zstdOf(const std::string& data, int window = 20) {
+    std::string out = std::string("\x28\xB5\x2F\xFD\0", 5) + char((window - 10) << 3);
+    for (size_t at = 0; at < data.size(); at += 1 << 16) {
+        const auto piece = data.substr(at, 1 << 16);
+        out += little(piece.size() << 3, 3) + piece;
+    }
+    return out + std::string("\x01\0\0", 3);  // the last block, empty
+}
+
+/// The text of the packed data below, made by `xz -9e`, `xz -6 --check=sha256` (the check of rpmbuild) and `zstd -19 --check`.
+std::string packedText() {
+    std::string out;
+    for (int i = 0; i < 12000; ++i)
+        out += std::to_string(i % 40 * 7919 % 1009) + " " + std::string("installed files").substr(size_t(i % 7)) + (i % 1500 ? "" : " " + std::to_string(i * 7)) + "\n";
+    return out;
+}
+const char* const kXz =
+    "fd377a585a000004e6d6b44604c0ea06b5ae0c21011c00000000000069d6ae6de3173403625d00180809a79a183e45a08cd72d819e20f425371945eb607fe58880bcde8aea6a"
+    "787c4bf0ffae22a2a82bf624358603f353e504528bbcccb2dcbd66c4a907305d6fb25d03cb20e48c3b33e6eb6fbb2d16652ec5fc880a46b5ceb29370d3421cc467bb759bdf31"
+    "213cd3164f13c6d747cc21536cca692858d22ea8d14c6f57d9ebefcf7dfd2dcdd62e77c0097104af36e3508812856990449bf9666e5a95c5d542110e4500f60719db02c223df"
+    "9172e6f49d0285c212189aba1b7737d6e0406920701a3c1d1c629d5624956c42d5a48d9d3da11695b961994300805e20ccdcff70ff8e30c5f1c12f078764282304057db26fcf"
+    "cca0b6c48bfbddba2d8e28ab7b8a36ffc8da35671267539c329014482f92d32cba3f541daab704e9ed6b0c7294f2e5dc9c15f9818b51d6b01213ebc972c33122f9d9a49d1388"
+    "04aea9d0dde6e46da70a179a94dc3c36b39b145ff7e95b88b209032f846b5f07c7ef51a57b370e41f76239f0dbc5c1bde313fffacb3cdcf069a174ac7d9d3c918abf3fb29c2d"
+    "14350eec48864b2fd85b5fadbd5c2b3e5866050d4b1acbeff56593f2d9abafcf078a7fe9d97407bce5c5b58cba872307bb6970512f5708d066286a08ad0dfaf8db985fd5cb28"
+    "f8efe3f1c8f98aeb106ea600b3b2d4dd02827901c4225cb48ae054ab1805040b8724cf866d3ed0c6b96fdcf78d01e90fc8b25d956f8c1524dc76c425b0b3f997a0ff5d20f0ab"
+    "b53fbc38ec0adf431d6f15f739eed0136ed1dd14fe23a4d5bfef072362f68b7db0f787a5b5f9d3fc435f2f52745a9aacc1b108e8b1eb4a120d597d1e1d8b9c138c45e7e4eb15"
+    "220685c9d5e0c8907d47fd245789599ed5372cec33fcd02a271a336bf79a95fdb94d0e2bf57d342e4c10768ee1e0012c89c5f89685218b8d20fb30aef1b1d9229de69203c9f8"
+    "7895d9b67bc116080829298b634f1a72e0a6d2184ebbdcb1db01fe5f237e8b53aae8db5ff6afc8298c3e059444f704819db4c73e21d651c5c278959f933416ab561738a2d1da"
+    "bdc0c1774066fc5f3cd14f6a3eaa6c850d7e038a4ca8866f18ed6103ecaed8cfe01527a907785e27f27e2a1b65b3e11fcb4897020d2295be5082f5695524ca492cd2403229a6"
+    "3f78d9a11f2d8c3291f4fe2db95e485f6744712e52bb61c7c294c01b52831ef70eec744439d532d5a3a7b72fb8c93d9c421ff4947d2d34b2a3488736f3034b950000000017bf"
+    "ce7fec9ae0b900018607b5ae0c00c67e63ecb1c467fb020000000004595a";
+const char* const kXzSha256 =
+    "fd377a585a00000ae1fb0ca104c0f006b5ae0c210116000000000000d06f5b7de3173403685d00180809a79a183e45a08cd72d819e20f425371945eb607fe58880bcde8aea6a"
+    "787c4bf0ffae22a2a82bf624358603f353e504528bbcccb2dcbd66c4a907305d6fb25d03cb20e48c3b33e6eb6fbb2d16652ec5fc880a46b5ceb29370d3421cc467bb759bdf31"
+    "213cd3164f13c6d747cc21536cca692858d22ea8d14c6f57d9ebefcf7dfd2dcdd62e77c0097104af36e3508812856990449bf9666e5a95c5d542110e4500f60719db02c223df"
+    "9172e6f49d0285c212189aba1b7737d6e0406920701a3c1d1c629d5624956c42d5a48d9d3da11695b961994300805e20ccdcff70ff8e30c5f1c12f078764282304057db26fcf"
+    "cca0b6c48bfbddba2d8e28ab7b8a36ffc8da35671267539c329014482f92d32cba3f541daab704e9ed6b0c7294f2e5dc9c15f9818b51d6b01213ebc972c33122f9d9a49d1388"
+    "04aea9d0dde6e46da70a179a94dc3c36b39b145ff7e95b88b209032f846b5f07c7ef51a57b370e41f76239f0dbc5c1bde313fffacb3cdcf069a174ac7d9d3c918abf3fb29c2d"
+    "14350eec48864b2fd85b5fadbd5c2b3e5866050d4b1acbeff56593f2d9abafcf078a7fe9d97407bce5c5b58cba872307bb6970512f5708d066286a08ad0dfaf8db985fd5cb28"
+    "f8efe3f1c8f98aeb106ea600b3b2d4dd02827901c4225cb48ae054ab1805040b8724cf866d3ed0c6b96fdcf78d01e90fc8b25d956f8c1524dc76c425b0b3f997a0ff5d20f0ab"
+    "b53fbc38ec0adf431d6f15f739eed0136ed1dd14fe23a4d5bfef072362f68b7db0f787a5b5f9d3fc435f2f52745a9aacc1b108e8b1eb4a120d597d1e1d8b9c138c45e7e4eb15"
+    "220685c9d5e0c8907d47fd245789599ed5372cec33fcd02a271a336bf79a95fdb94d0e2bf57d342e4c10768ee1e0012c89c5f89685218b8d20fb30aef1b1d9229de69203c9f8"
+    "7895d9b67bc116080829298b634f1a72e0a6d2184ebbdcb1db01fe5f237e8b53aae8db5ff6afc8298c3e059444f704819db4c73e21d651c5c278959f933416ab561738a2d1da"
+    "bdc0c1774066fc5f3cd14f6a3eaa6c850d7e038a4ca8866f18ed6103ecaed8cfe01527a907785e27f27ea12cff513423e4474d6105e3257a36c7494628985c6a965a665d3888"
+    "570edfd70521b9a498cf51c916b34221f5749673d9a700bb0d6dca2586efbe9c294777b8d4ab3f82e289bfd77ef78368e69f0859abe850c511fd4b2c96453d1385c18fc57bde"
+    "58002f32d50681d15197b26f377faaf6345e1bfc6d4503b01a3f70bc1ed14be1c8770001a407b5ae0c00fbda07a6b6e9df1c02000000000a595a";
+const char* const kZstd =
+    "28b52ffd04686c1400b69d3e14b025c5068eed04b6b0872988eceede69d6ece4623e0037003700471f9bd6277e67c46a2ab18d2d14e516c5a9ae8f3afd6a1e6376bf79c24c2c"
+    "245743097d1439eb829d61b406d2d850120c0a0401060c0a0580028201021b76bf9925e71356275ad4b2cae38264eee833ad4ffcd26a2ab18d2d14e516c5a9ae8f3a9d6376bf"
+    "79c24c58723e6175482dab3c2e48e602f4497526cab2cae38264ee885653d1168a728be27c8c194b8ed4b2cae38264eee833adf9ce88d554621b5b28ca2d8a535d4ffad53cc6"
+    "02ed7cd8f6c2761c6cebb39d9afc5048c5a3599ed0c6661f753ec6ec7ef3047d526c59e571c1774668630b459957bcdf3c6126968122a8c10da7a7fd339159910427da853112"
+    "f80a8609c48cd7a2f2ff3f0b6366c1c152e9d988b395a9f46cc4d982547a36e26c4daad1b31127c5552d36084fb46f643c1f1b0fe5fe4f94c878a79f7a753fedb27dadff334b"
+    "e93e056f7e9dd7e31abb9fe2f6af946f680ddd2772ef5fe6fa48fb7f53baee09d4f009ad51ee53db6bc6b97ed1fe7dd4c3d2fe2bb45f1783bfbd1a6e535ea5d44f4b6a63caee"
+    "4163dc4390fa93a41ce8f553defbd2fc94d67e20e5a5b4fa694985d83be872b406c77a713ff3492a47118d30a44d1f53ff3ad0c1dd0aec0d682e462ac5f65378a73fdaff7f79"
+    "05af3ec56ea387d2fa556abfaae441db7fa7cb3eee33b70bb3f69fdb7ff877942e02947e17ee051ca59e573ce1a07557872b750fdd33053384a491f71c7e2849a684a43c9629"
+    "22c6602da8f2e8ada49ee70821673b3c11458293b94442e0dc90c2855d3d563c01f9fd466d12ff3985c3980adc18efefcaa15475bb224c525ddd98100d78ca97d3be2cd6ad57"
+    "747184e6bc8b70278f32754cae648f8af080270fd07948e939554f7e50fa5401150100c38001ed44b16d100307f088fa01238ebb4afdb311c75da4fe4727db3ec14f54b5081f"
+    "ce30ce";
+
+std::string bytesOfHex(const std::string& hex) {
+    std::string out;
+    for (size_t i = 0; i < hex.size(); i += 2) out += char(std::stoi(hex.substr(i, 2), nullptr, 16));
+    return out;
+}
+
+/// What `packed` has, read from the middle of a file.
+std::string unpacked(const std::string& packed, Compression expected) {
+    std::string out;
+    const auto path = write("packed", "before" + packed + "after");
+    CHECK(unpack(path, 6, packed.size(), "it", nullptr, [&](const char* p, size_t n) { out.append(p, n); }) == expected);
+    return out;
+}
+
+void testCompression() {
+    const auto text = packedText();
+    const std::string large = text + text + text;
+    const struct {
+        Compression compression;
+        std::string packed, own, empty;
+    } kinds[] = {{Compression::Xz, bytesOfHex(kXz), xzOf(large), xzOf("")}, {Compression::Zstd, bytesOfHex(kZstd), zstdOf(large), zstdOf("")}};
+    CHECK(unpacked(bytesOfHex(kXzSha256), Compression::Xz) == text);
+    CHECK(unpacked(gzipCompress(text), Compression::Gzip) == text);
+    for (auto& [c, packed, own, empty] : kinds) {
+        CHECK(unpacked(packed, c) == text && unpacked(own, c) == large && unpacked(empty, c).empty());
+        // Several after one another are one, as the programs read them.
+        CHECK(unpacked(packed + own + empty + packed, c) == text + large + text);
+        // Damaged at any place: refused, but for a byte that changes nothing (the size of the window in a zstd header). Or not whole.
+        for (size_t at = 6; at < packed.size(); at += 3) {
+            auto changed = packed;
+            changed[at] = char(changed[at] ^ 0x10);
+            const auto why = refusal([&] { CHECK(unpacked(changed, c) == text); });
+            CHECK(startsWith(why, "it: ") || (why == "<not refused>" && c == Compression::Zstd));
+        }
+        for (size_t size : {size_t(6), size_t(7), size_t(20), packed.size() / 2, packed.size() - 1}) CHECK_REFUSED("ends early", unpacked(packed.substr(0, size), c));
+        CHECK_REFUSED("ends early", unpacked(own.substr(0, own.size() - 1), c));
+        CHECK_REFUSED("it: ", unpacked(packed + "x", c));
+        // The limit of the caller.
+        CHECK_REFUSED("enough", unpack(write("packed", own), 0, own.size(), "it", nullptr, [](auto, auto) { throw std::runtime_error("enough"); }));
+    }
+    CHECK(unpacked(xzOf("a") + std::string(8, '\0'), Compression::Xz) == "a");  // the padding of a stream
+    CHECK(unpacked(zstdOf("a") + std::string("\x50\x2A\x4D\x18\x02\0\0\0xx", 10), Compression::Zstd) == "a");  // a frame to skip
+    // The memory that the header asks for.
+    CHECK(unpacked(xzOf("a", 28), Compression::Xz) == "a" && unpacked(zstdOf("a", 27), Compression::Zstd) == "a");
+    CHECK_REFUSED("more than 64 MB of memory", unpacked(xzOf("a", 29), Compression::Xz));
+    CHECK_REFUSED("more than 64 MB of memory", unpacked(xzOf("a", 39), Compression::Xz));
+    CHECK_REFUSED("options of xz", unpacked(xzOf("a", 40), Compression::Xz));
+    CHECK_REFUSED("more than 128 MB of memory", unpacked(zstdOf("a", 28), Compression::Zstd));
+    CHECK_REFUSED("more than 128 MB of memory", unpacked(zstdOf("a", 41), Compression::Zstd));
+    CHECK_REFUSED("compressed with bzip2, which Kompou does not read", unpacked("BZh91AY", Compression::Gzip));
+    CHECK_REFUSED("compressed with lzma, which Kompou does not read", unpacked(std::string("\x5D\0\0\x80\0\xFF", 6), Compression::Gzip));
+    CHECK_REFUSED("not compressed with gzip, xz or zstd", unpacked("", Compression::Gzip));
 }
 
 // ------------------------------------------------------------------ kompou import
@@ -406,11 +551,17 @@ void testOtherTools() {
     CHECK_IMPORT_REFUSED("KOMPOU8001", "the owners, times or order", debOf(gzipCompress(control), gzipCompress(owned)));
     owned.replace(3 * 512, 1024, block({{0, "./opt/unit/a"}, {156, "1"}, {157, "./opt/b"}}));
     CHECK_IMPORT_REFUSED("KOMPOU8001", "the kind of ./opt/unit/a", debOf(gzipCompress(control), gzipCompress(owned)));
-    // Other compressions, named; and what is no .deb.
-    CHECK_IMPORT_REFUSED("KOMPOU8001", "data.tar.xz is compressed with xz", debOf(gzipCompress(control), "\xFD" "7zXZ data", "control.tar.gz", "data.tar.xz"));
-    CHECK_IMPORT_REFUSED("KOMPOU8001", "control.tar.zst is compressed with zstd", debOf("\x28\xB5\x2F\xFD data", "", "control.tar.zst", "data.tar.zst"));
-    CHECK_IMPORT_REFUSED("KOMPOU8001", "not compressed with gzip", debOf(control, gzipCompress(data()), "control.tar"));
+    // Other compressions are read, but they are not what Kompou builds; and what is no .deb.
+    const char *const xz = "(compressed with xz)", *const zstd = "(compressed with zstd)";
+    CHECK_IMPORT_REFUSED("KOMPOU8001", xz, debOf(xzOf(control), xzOf(data()), "control.tar.xz", "data.tar.xz"));
+    CHECK_IMPORT_REFUSED("KOMPOU8001", xz, debOf(gzipCompress(control), xzOf(data()), "control.tar.gz", "data.tar.xz"));
+    CHECK_IMPORT_REFUSED("KOMPOU8001", zstd, debOf(zstdOf(control), zstdOf(data()), "control.tar.zst", "data.tar.zst"));
+    CHECK_IMPORT_REFUSED("KOMPOU8001", zstd, debOf(zstdOf(control), gzipCompress(data()), "control.tar.zst"));
+    CHECK_IMPORT_REFUSED("KOMPOU8001", "data.tar.xz: the compressed data ends early", debOf(gzipCompress(control), xzOf(data()).substr(0, 3000), "control.tar.gz", "data.tar.xz"));
+    CHECK_IMPORT_REFUSED("KOMPOU8001", "data.tar.bz2 is compressed with bzip2, which Kompou does not read", debOf(gzipCompress(control), "BZh9", "control.tar.gz", "data.tar.bz2"));
+    CHECK_IMPORT_REFUSED("KOMPOU8001", "not compressed with gzip, xz or zstd", debOf(control, gzipCompress(data()), "control.tar"));
     CHECK_IMPORT_REFUSED("KOMPOU8001", "unexpected member", debOf(gzipCompress(control), gzipCompress(data()), "control.tar.gz", "more"));
+    CHECK_IMPORT_REFUSED("KOMPOU8001", "larger than 16 MB", debOf(zstdOf(tarOf([](TarWriter& w) { w.file("./postinst", 0755, std::string(20 << 20, '\0')); })), gzipCompress(data())));
     CHECK_IMPORT_REFUSED("KOMPOU8001", "larger than 16 MB", debOf(gzipCompress(tarOf([](TarWriter& w) { w.file("./postinst", 0755, std::string(20 << 20, '\0')); })), gzipCompress(data())));
     CHECK_IMPORT_REFUSED("KOMPOU8001", "no control or data archive", write("only.deb", readBytes(debOf(gzipCompress(control), "")).substr(0, 72)));
 
@@ -423,20 +574,27 @@ void testOtherTools() {
     auto r = import(write("signed.rpm", rpm.lead + rpm.signature.paddedBytes(kSignatureRegion) + rpm.header + bytes.substr(size_t(rpm.payload))), "signed");
     CHECK(r.ok && r.text.find("the package was signed") != std::string::npos);
     // One with another header: its release, its compression, a description of the build.
+    std::string payload = bytes.substr(size_t(rpm.payload));
     auto changed = [&](const std::function<void(RpmHeader&)>& change) {
         auto h = *RpmHeader::parse(rpm.header, kHeaderRegion);
         change(h);
         RpmHeader none;
         none.int32(1000, {1});
-        return write("changed.rpm", rpm.lead + none.paddedBytes(kSignatureRegion) + h.bytes(kHeaderRegion) + bytes.substr(size_t(rpm.payload)));
+        return write("changed.rpm", rpm.lead + none.paddedBytes(kSignatureRegion) + h.bytes(kHeaderRegion) + payload);
     };
     CHECK(import(changed([](RpmHeader&) {}), "unchanged").ok);
     CHECK_IMPORT_REFUSED("KOMPOU8001", "(the header)", changed([](RpmHeader& h) { h.string(1002, "2.fc45"); }));
     CHECK_IMPORT_REFUSED("KOMPOU8001", "(the header)", changed([](RpmHeader& h) { h.string(1007, "builder.example.com"); }));
-    CHECK_IMPORT_REFUSED("KOMPOU8001", "compressed with zstd", changed([](RpmHeader& h) { h.string(1125, "zstd"); }));
+    CHECK_IMPORT_REFUSED("KOMPOU8001", "compressed with gzip, and not as the header says", changed([](RpmHeader& h) { h.string(1125, "zstd"); }));
     CHECK_IMPORT_REFUSED("KOMPOU8001", "the processor noarch", changed([](RpmHeader& h) { h.string(1022, "noarch"); }));
     CHECK_IMPORT_REFUSED("KOMPOU8001", "(the time)", changed([](RpmHeader& h) { h.remove(1006); }));
     CHECK_IMPORT_REFUSED("KOMPOU8001", "a damaged list", changed([](RpmHeader& h) { h.remove(1048); }));
+    std::string cpio;
+    unpack(package, rpm.payload, payload.size(), "it", nullptr, [&](const char* b, size_t n) { cpio.append(b, n); });
+    payload = xzOf(cpio);
+    CHECK_IMPORT_REFUSED("KOMPOU8001", xz, changed([](RpmHeader& h) { h.string(1125, "xz"); }));
+    payload = zstdOf(cpio);
+    CHECK_IMPORT_REFUSED("KOMPOU8001", zstd, changed([](RpmHeader& h) { h.string(1125, "zstd"); }));
     CHECK_IMPORT_REFUSED("KOMPOU8001", "does not match its SHA-256", write("digest.rpm", replaceAll(bytes, "A unit test", "A unit Test")));
 }
 
@@ -481,6 +639,8 @@ void testDamaged() {
         check("damaged.deb", damage(deb, 0));
         check("damaged.deb", readBytes(debOf(gzipCompress(damage(control, 0)), gzipCompress(data))));
         check("damaged.deb", readBytes(debOf(gzipCompress(control), gzipCompress(damage(data, 0)))));
+        check("damaged.deb", readBytes(debOf(damage(xzOf(control), 6), zstdOf(data))));
+        check("damaged.deb", readBytes(debOf(gzipCompress(control), damage(i % 2 ? xzOf(data) : zstdOf(data), 6))));
         check("damaged.rpm", damage(rpm, 0));
         check("damaged.rpm", start + damage(parsed.header, 0) + rpm.substr(size_t(parsed.payload)));
     }
@@ -497,7 +657,7 @@ int main(int argc, char** argv) {
     fs::remove_all(g_work, ec);
     fs::create_directories(g_work);
     const std::pair<const char*, void (*)()> tests[] = {
-        {"tar", testTar}, {"header", testHeader}, {"import", testImport}, {"other tools", testOtherTools}, {"damaged packages", testDamaged}};
+        {"tar", testTar}, {"header", testHeader}, {"compression", testCompression}, {"import", testImport}, {"other tools", testOtherTools}, {"damaged packages", testDamaged}};
     for (auto& [name, run] : tests) {
         const int before = g_failures;
         try {

@@ -1,8 +1,6 @@
 #include "linuxpkg/RpmReader.h"
 
-#include "core/Inflate.h"
 #include "linuxpkg/Output.h"
-#include "linuxpkg/Unpack.h"
 #include "sign/Sha256.h"
 
 #include <filesystem>
@@ -73,12 +71,12 @@ PayloadDigests readRpmPayload(const std::string& path, const RpmFile& rpm, const
     CpioReader cpio(onEntry, onData, onEnd);
     const uint64_t size = fs::file_size(fs::u8path(path));
     if (size < rpm.payload) throw std::runtime_error("it ends too early");
-    unpackGzip(path, rpm.payload, size - rpm.payload, "the payload", &compressed, [&](const char* p, size_t n) {
+    const auto compression = unpack(path, rpm.payload, size - rpm.payload, "the payload", &compressed, [&](const char* p, size_t n) {
         archive.update(p, n);
         cpio.write(p, n);
     });
     cpio.finish();
-    return {compressed.hex(), archive.hex()};
+    return {compressed.hex(), archive.hex(), compression};
 }
 
 } // namespace kompou::linuxpkg

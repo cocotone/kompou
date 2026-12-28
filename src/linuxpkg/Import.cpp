@@ -168,6 +168,11 @@ private:
             throw NotOfKompou{"the folders, or the order of the files"};
     }
 
+    /// The archives of Kompou are compressed with gzip, and a rebuild gives those bytes.
+    static void requireGzip(Compression c) {
+        if (c != Compression::Gzip) throw NotOfKompou{std::string("compressed with ") + compressionName(c)};
+    }
+
     static ir::Platform platformOf(const std::string& name, const char* (*architecture)(ir::Platform)) {
         for (auto p : {ir::Platform::X64, ir::Platform::Arm64, ir::Platform::X86})
             if (name == architecture(p)) return p;
@@ -183,7 +188,7 @@ private:
         sign::Sha256 found, again;
         bool top = false;
         TarWriter tar([&](const char* p, size_t n) { again.update(p, n); }, deb.time);
-        readDebData(
+        const auto compression = readDebData(
             opt.packagePath, deb,
             [&](const TarEntry& e) {
                 using Kind = TarEntry::Kind;
@@ -207,6 +212,7 @@ private:
             },
             [&] { tar.endFile(); }, [&](const char* p, size_t n) { found.update(p, n); });
         tar.finish();
+        for (auto c : {deb.control.compression, compression}) requireGzip(c);
         if (found.hex() != again.hex() || !top) throw NotOfKompou{"the owners, times or order of the files"};
 
         auto text = [&](const char* name) {
@@ -285,8 +291,6 @@ private:
         const auto built = h.numbers(kBuildTime);
         if (built.size() != 1) throw NotOfKompou{"the time"};
         rep.time = int64_t(built[0]);
-        if (const auto compressor = text(kPayloadCompressor); compressor != "gzip")
-            throw std::runtime_error("the payload is compressed with " + (compressor.empty() ? "something other than gzip" : compressor) + ", which Kompou does not read");
 
         RpmPayload payload;
         std::optional<sign::Sha256> digest;
@@ -305,6 +309,9 @@ private:
                 if (digest) digest->update(p, n);
             },
             [&] { payload.fileDigests.push_back(digest ? digest->hex() : std::string()); });
+        if (const auto compressor = text(kPayloadCompressor); !compressor.empty() && compressor != compressionName(digests.compression))
+            throw std::runtime_error("the payload is compressed with " + std::string(compressionName(digests.compression)) + ", and not as the header says");
+        requireGzip(digests.compression);
         if (!same) throw NotOfKompou{"the owners, times or links of the files"};
         payload.digest = digests.compressed;
         payload.archiveDigest = digests.archive;

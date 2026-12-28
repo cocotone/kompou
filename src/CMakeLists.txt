@@ -111,6 +111,7 @@ set(KOMPOU_LINUX_SOURCES
 if(KOMPOU_LINUX_TARGETS)
     target_sources(kompou_lib PRIVATE ${KOMPOU_LINUX_SOURCES})
     target_compile_definitions(kompou_lib PUBLIC KOMPOU_LINUX_TARGETS=1)
+    target_link_libraries(kompou_lib PRIVATE kompou_xz kompou_zstd)  # linuxpkg/Unpack.cpp
 else()
     target_compile_definitions(kompou_lib PUBLIC KOMPOU_LINUX_TARGETS=0)
 endif()

@@ -146,7 +146,8 @@ function(_kompou_porting_build)
     set(CMAKE_CXX_STANDARD_REQUIRED ON)
     set(CMAKE_CXX_EXTENSIONS OFF)
 
-    # choc (with QuickJS) and, with KOMPOU_MACOS_TARGETS or KOMPOU_LINUX_TARGETS, miniz, pinned by the root. Dependencies.cmake only declares the WebView2 SDK; nothing here
+    # choc (with QuickJS) and, with KOMPOU_MACOS_TARGETS or KOMPOU_LINUX_TARGETS, miniz (with the latter also XZ Embedded and
+    # zstd), pinned by the root. Dependencies.cmake only declares the WebView2 SDK; nothing here
     # fetches it.
     include("${KOMPOU_ROOT}/cmake/Dependencies.cmake")
 
@@ -231,6 +232,7 @@ function(_kompou_porting_build)
     endif()
     if(KOMPOU_LINUX_TARGETS)
         target_compile_definitions(kompou_lib PUBLIC KOMPOU_LINUX_TARGETS=1)
+        target_link_libraries(kompou_lib PRIVATE kompou_xz kompou_zstd)  # linuxpkg/Unpack.cpp
     else()
         target_compile_definitions(kompou_lib PUBLIC KOMPOU_LINUX_TARGETS=0)
     endif()

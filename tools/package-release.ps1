@@ -124,7 +124,7 @@ foreach ($a in $Arch) {
   }
   Copy-Item cahost\LICENSE (Join-Path $stage "licenses\kompou-cahost.txt")
   Copy-Item third_party\licenses\* (Join-Path $stage "licenses")
-  # The Unicode data of src/dmg and src/pkg is built in only with the macOS targets, miniz with those or the Linux ones
+  # The Unicode data of src/dmg and src/pkg is built in only with the macOS targets, miniz with those or the Linux ones, XZ Embedded and zstd with the Linux ones
   # (KOMPOU_MACOS_TARGETS, KOMPOU_LINUX_TARGETS, CMakeLists.txt): their license texts and SBOM entries go with them. The build tree's cache says how the binaries were configured.
   $cache = Join-Path $BuildDir "$a\CMakeCache.txt"
   if (-not (Test-Path $cache)) { Fail "$cache not found" }
@@ -135,6 +135,7 @@ foreach ($a in $Arch) {
     $targets[$name] = $option.Matches[0].Groups[1].Value
   }
   if ($targets.KOMPOU_MACOS_TARGETS -eq "OFF") { Remove-Item (Join-Path $stage "licenses\Unicode.txt") }
+  if ($targets.KOMPOU_LINUX_TARGETS -eq "OFF") { Remove-Item (Join-Path $stage "licenses\xz-embedded.txt"), (Join-Path $stage "licenses\zstd.txt") }
   if ($targets.Values -notcontains "ON") { Remove-Item (Join-Path $stage "licenses\miniz.txt") }
   Copy-Item $esbuildLicense (Join-Path $stage "licenses\esbuild.txt")
   # The SBOM (SPDX 2.3): what the binaries contain, with versions, licenses and checksums.

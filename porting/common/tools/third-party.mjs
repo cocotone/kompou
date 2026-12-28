@@ -213,6 +213,23 @@ if (m.miniz) add({
   comment: "Deflate and CRC-32 for the macOS and Linux package formats (.pkg, .dmg, .deb).",
   files: [[join(m.root, "third_party", "licenses", "miniz.txt"), "miniz.txt"]],
 });
+// XZ Embedded and the decoder of zstd: only in a build with the Linux targets.
+if (m.xzEmbedded) add({
+  key: "xz-embedded", name: "XZ Embedded", version: m.xzEmbedded.commit, license: "0BSD", parent: "kompou",
+  download: `https://github.com/tukaani-project/xz-embedded/archive/${m.xzEmbedded.commit}.tar.gz`,
+  checksums: [{ algorithm: "SHA256", checksumValue: m.xzEmbedded.sha256 }],
+  purl: `pkg:github/tukaani-project/xz-embedded@${m.xzEmbedded.commit}`,
+  comment: "Decompresses the parts of .deb and .rpm files for kompou import.",
+  files: [[join(m.root, "third_party", "licenses", "xz-embedded.txt"), "xz-embedded.txt"]],
+});
+if (m.zstd) add({
+  key: "zstd", name: "Zstandard", version: m.zstd.version, license: "BSD-3-Clause", parent: "kompou",
+  download: `https://github.com/facebook/zstd/releases/download/v${m.zstd.version}/zstd-${m.zstd.version}.tar.gz`,
+  checksums: [{ algorithm: "SHA256", checksumValue: m.zstd.sha256 }],
+  purl: `pkg:github/facebook/zstd@v${m.zstd.version}`,
+  comment: "Its decoder only (lib/common, lib/decompress): decompresses the parts of .deb and .rpm files for kompou import.",
+  files: [[join(m.root, "third_party", "licenses", "zstd.txt"), "zstd.txt"]],
+});
 // Unicode data: only with the macOS targets.
 if (m.unicode) add({
   key: "unicode-ucd", name: "Unicode Character Database", version: m.unicode.version, license: "Unicode-3.0",

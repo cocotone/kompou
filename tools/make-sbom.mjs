@@ -1,6 +1,6 @@
 // Writes the SBOM of a release zip (SPDX 2.3 JSON, sbom.spdx.json): kompou.exe and kompou-gui.exe,
 // what they contain (the custom action host, choc, QuickJS, WebView2Loader, miniz and Unicode data in a build with the
-// macOS targets, and the CodeMirror packages and TypeScript of
+// macOS targets, XZ Embedded and zstd in one with the Linux targets, and the CodeMirror packages and TypeScript of
 // kompou-gui.exe's code editor: tools/codemirror-packages.mjs) and the esbuild.exe that
 // ships next to them, with versions, licenses, download locations and checksums. The versions and
 // hashes come from where the build pins them: cmake/Dependencies.cmake, package-lock.json and the
@@ -12,7 +12,7 @@
 // --stage is hashed: kompou.exe (required), kompou-gui.exe and esbuild.exe when present.
 // --macos-targets: ON when the build has KOMPOU_MACOS_TARGETS (CMakeLists.txt), which has the
 // Unicode data of src/dmg/HfsUnicodeTable.inc and src/pkg/NameTable.inc. --linux-targets: the same for
-// KOMPOU_LINUX_TARGETS. A build with either links miniz.
+// KOMPOU_LINUX_TARGETS. A build with either links miniz, one with the latter XZ Embedded and zstd.
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { dirname, join } from "node:path";
@@ -46,6 +46,10 @@ const chocCommit = pin("KOMPOU_CHOC_COMMIT");
 const chocSha256 = pin("KOMPOU_CHOC_SHA256");
 const minizVersion = pin("KOMPOU_MINIZ_VERSION");
 const minizSha256 = pin("KOMPOU_MINIZ_SHA256");
+const xzCommit = pin("KOMPOU_XZ_EMBEDDED_COMMIT");
+const xzSha256 = pin("KOMPOU_XZ_EMBEDDED_SHA256");
+const zstdVersion = pin("KOMPOU_ZSTD_VERSION");
+const zstdSha256 = pin("KOMPOU_ZSTD_SHA256");
 const webview2Version = pin("KOMPOU_WEBVIEW2_VERSION");
 const webview2Sha256 = (deps.match(/Microsoft\.Web\.WebView2[\s\S]*?URL_HASH SHA256=([0-9a-f]+)/) || [])[1] || fail("the WebView2 URL_HASH not found");
 
@@ -119,6 +123,22 @@ const packages = [
         comment: "Deflate and CRC-32 for the macOS and Linux package formats (.pkg, .dmg, .deb, .rpm).",
       })]
     : []),
+  ...(withLinux
+    ? [pkg("xz-embedded", "XZ Embedded", xzCommit, "0BSD", {
+        primaryPackagePurpose: "LIBRARY",
+        downloadLocation: `https://github.com/tukaani-project/xz-embedded/archive/${xzCommit}.tar.gz`,
+        checksums: [{ algorithm: "SHA256", checksumValue: xzSha256 }],
+        externalRefs: [{ referenceCategory: "PACKAGE-MANAGER", referenceType: "purl", referenceLocator: `pkg:github/tukaani-project/xz-embedded@${xzCommit}` }],
+        comment: "Decompresses the parts of .deb and .rpm files for kompou import.",
+      }),
+      pkg("zstd", "Zstandard", zstdVersion, "BSD-3-Clause", {
+        primaryPackagePurpose: "LIBRARY",
+        downloadLocation: `https://github.com/facebook/zstd/releases/download/v${zstdVersion}/zstd-${zstdVersion}.tar.gz`,
+        checksums: [{ algorithm: "SHA256", checksumValue: zstdSha256 }],
+        externalRefs: [{ referenceCategory: "PACKAGE-MANAGER", referenceType: "purl", referenceLocator: `pkg:github/facebook/zstd@v${zstdVersion}` }],
+        comment: "Its decoder only (lib/common, lib/decompress): decompresses the parts of .deb and .rpm files for kompou import.",
+      })]
+    : []),
   ...(withMacos
     ? [pkg("unicode-ucd", "Unicode Character Database", "3.2.0", "Unicode-3.0", {
         primaryPackagePurpose: "OTHER",
@@ -185,8 +205,12 @@ const relationships = [
   rel("SPDXRef-Package-choc", "CONTAINS", "SPDXRef-Package-quickjs"),
   rel("SPDXRef-Package-kompou", "CONTAINS", "SPDXRef-Package-webview2loader"),
 ];
+if (withMacos || withLinux) relationships.push(rel("SPDXRef-Package-kompou", "CONTAINS", "SPDXRef-Package-miniz"));
+if (withLinux) {
+  relationships.push(rel("SPDXRef-Package-kompou", "CONTAINS", "SPDXRef-Package-xz-embedded"));
+  relationships.push(rel("SPDXRef-Package-kompou", "CONTAINS", "SPDXRef-Package-zstd"));
+}
 if (withMacos) {
-  relationships.push(rel("SPDXRef-Package-kompou", "CONTAINS", "SPDXRef-Package-miniz"));
   relationships.push(rel("SPDXRef-Package-kompou", "CONTAINS", "SPDXRef-Package-unicode-ucd"));
   relationships.push(rel("SPDXRef-Package-kompou", "CONTAINS", "SPDXRef-Package-unicode-ucd-names"));
 }
