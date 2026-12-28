@@ -5,7 +5,7 @@
 if(NOT KOMPOU_LINUX_TARGETS)
   string(ASCII 237 171 238 219 _rpm_magic)
   file(WRITE "${_linux_out}/not-built/x.rpm" "${_rpm_magic}")
-  file(WRITE "${_linux_out}/not-built/x.deb" "!<arch>\ndebian-binary   ")
+  file(CONFIGURE OUTPUT "${_linux_out}/not-built/x.deb" CONTENT "!<arch>\ndebian-binary   " @ONLY NEWLINE_STYLE LF)  # WRITE makes CR LF on Windows
   foreach(_format deb rpm)
     add_test(NAME linux.not-built-import-${_format}
              COMMAND kompou import "${_linux_out}/not-built/x.${_format}" -o "${_linux_out}/not-built-import/installer.ts")

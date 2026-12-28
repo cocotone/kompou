@@ -12,6 +12,7 @@
 // back ends (src/pkg, src/dmg) read lives in `MacosExtras`, and what only the Linux one (src/linuxpkg) reads in `LinuxExtras`.
 #pragma once
 
+#include <cstdint>
 #include <map>
 #include <optional>
 #include <string>

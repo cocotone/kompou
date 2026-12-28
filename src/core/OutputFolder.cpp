@@ -4,6 +4,7 @@
 #include "core/Text.h"
 
 #include <algorithm>
+#include <cstring>
 #include <stdexcept>
 
 namespace fs = std::filesystem;
@@ -25,7 +26,9 @@ void OutputFolder::open(const std::string& definition, bool force) {
 }
 
 void OutputFolder::checkPath(const std::string& path, bool link) {
-    if (!isPathBelow(path, kWindows)) {
+    // What Windows refuses in a name besides that would otherwise stop the import after some files are written.
+    const bool refused = kWindows && std::any_of(path.begin(), path.end(), [](unsigned char c) { return c < 0x20 || std::strchr("\"<>|?*", c); });
+    if (refused || !isPathBelow(path, kWindows)) {
         const bool name = isPathBelow(path, false);
         d_.error("KOMPOU8004", package_, "cannot write " + path + (name ? ": Windows does not allow this name" : ": it is not a path in the output folder"),
                  name ? "Import the package on macOS or Linux." : "The package is damaged, or it is not one that Kompou built.");

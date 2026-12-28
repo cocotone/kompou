@@ -572,6 +572,7 @@ lists the differences that remain and why.
 
 A file would go outside of the output folder (`KOMPOU8004`) when its name in the package has `..`, when a link in that
 folder leads elsewhere, or, on Windows, when the name is a path (`\`, `:`) or a device (`NUL`, `con.txt`).
+The import of a `.pkg`, `.dmg`, `.deb` or `.rpm` on Windows also refuses names with `"`, `<`, `>`, `|`, `?` or `*`.
 
 ### A .pkg or a .dmg
 

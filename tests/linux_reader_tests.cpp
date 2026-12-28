@@ -383,11 +383,11 @@ bool has(const Imported& r, const std::string& part) { return r.text.find(part) 
 /// The package is refused with this code before anything is written.
 #define CHECK_IMPORT_REFUSED(code, part, ...)                                                                                  \
     do {                                                                                                                       \
-        auto r = import(__VA_ARGS__, "refused");                                                                               \
+        auto got = import(__VA_ARGS__, "refused");                                                                             \
         ++g_checks;                                                                                                            \
-        if (r.ok || r.codes != std::string(code) + " " || r.message.find(part) == std::string::npos || fs::exists(g_work / "refused")) { \
+        if (got.ok || got.codes != std::string(code) + " " || got.message.find(part) == std::string::npos || fs::exists(g_work / "refused")) { \
             ++g_failures;                                                                                                      \
-            std::fprintf(stderr, "%s(%d): expected %s \"%s\", got %s\"%s\"\n", __FILE__, __LINE__, code, part, r.codes.c_str(), r.message.c_str()); \
+            std::fprintf(stderr, "%s(%d): expected %s \"%s\", got %s\"%s\"\n", __FILE__, __LINE__, code, part, got.codes.c_str(), got.message.c_str()); \
         }                                                                                                                      \
     } while (0)
 
@@ -519,8 +519,8 @@ void testImport() {
         named.name = "u";
         CHECK_IMPORT_REFUSED("KOMPOU8001", "its name 'u' is none", build(named, kind));
 
-        // Names that Windows takes as paths or devices are ordinary ones elsewhere.
-        for (auto* name : {"..\\..\\evil", "C:evil", "NUL", "con.txt"}) {
+        // Names that Windows takes as paths or devices, or does not allow, are ordinary ones elsewhere.
+        for (auto* name : {"..\\..\\evil", "C:evil", "NUL", "con.txt", "a \"b\"", "a?", "a*", "<a>", "a|b"}) {
             if (kWindows) CHECK_IMPORT_REFUSED("KOMPOU8004", "Windows does not allow", with({{kFolder + name, "evil"}}));
             else CHECK(import(with({{kFolder + name, "evil"}}), "name").ok && readBytes(file(std::string("name/files/opt/unit/") + name)) == "evil");
         }
@@ -1002,7 +1002,8 @@ std::string diff(const std::string& a, const std::string& b) {
         }                                                                                                                      \
     } while (0)
 
-/// The crafted packages have the same name each time: this one keeps its bytes.
+/// The crafted packages have the same name each time: this one keeps its bytes. Call it in a statement of its own: which argument of
+/// a call is made first depends on the compiler.
 std::string keep(const std::string& name, const std::string& package) { return write(name, readBytes(package)); }
 
 void testDiff() {
@@ -1134,7 +1135,8 @@ void testDiff() {
     CHECK_DIFF("header\n  + Requires(meta): a\n  - Requires: a\n", needed, needs(1u << 29));
     CHECK_DIFF("header\n  + Requires(preuntrans): a\n  - Requires: a\n", needed, needs(1u << 20));
     // Devices of an .rpm, and an archive that shows another link than the header.
-    CHECK_DIFF("files\n  ~ /opt/a  character device 0644 root:root -> pipe 0644 root:root\n", keep("device.rpm", rpmOf({{"/opt/a", 0020644}})), rpmOf({{"/opt/a", 0010644}}));
+    const auto device = keep("device.rpm", rpmOf({{"/opt/a", 0020644}}));
+    CHECK_DIFF("files\n  ~ /opt/a  character device 0644 root:root -> pipe 0644 root:root\n", device, rpmOf({{"/opt/a", 0010644}}));
     CHECK(diff(first, rpmOf({{"/opt/a", 0120777, "b"}}, [](RpmHeader& h) { h.strings(kFileLinkTos, {"c"}); })).find("its files are not those of its header: /opt/a") != std::string::npos);
     // Parts of a .deb that dpkg does not read.
     CHECK_DIFF("archive\n  + _gpgorigin\n", once, write("parts.deb", readBytes(once) + member("_gpgorigin", "abc")));

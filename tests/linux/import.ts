@@ -3,11 +3,13 @@
 // that look like those around them, several units. tests/linux/LinuxTests.cmake builds, imports and rebuilds it, and compares the bytes.
 //
 //   KOMPOU_TEST_LINKS     optional: a folder with relative symbolic links in it
+//   KOMPOU_TEST_WINDOWS   optional: 1 for the names that Windows can write
 //   KOMPOU_TEST_PROGRAM   optional: a program for Linux, whose libraries an .rpm names
 import { defineProduct, env, importDirectory, target, type ComponentSpec, type DirectorySpec } from "kompou";
 
 const resources = "resources";
 const links = env("KOMPOU_TEST_LINKS", "");
+const quote = env("KOMPOU_TEST_WINDOWS", "") ? "'" : "\"";
 const program = env("KOMPOU_TEST_PROGRAM", "");
 const linked = links ? importDirectory(links, { directory: "LINKED", feature: "Main", prefix: "Linked" }) : undefined;
 
@@ -30,7 +32,7 @@ const components: { [id: string]: ComponentSpec<string, string> } = {
     feature: "Main",
     files: [
       { source: `${resources}/settings.conf`, name: ".hidden" },
-      { source: `${resources}/settings.conf`, name: "a \"quoted\" name.conf" },
+      { source: `${resources}/settings.conf`, name: `a ${quote}quoted${quote} name.conf` },
       { source: `${resources}/keys.conf`, name: "設定.conf" },
       { source: `${resources}/keys.conf`, name: "2nd.conf" },
     ],

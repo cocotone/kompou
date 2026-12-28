@@ -601,7 +601,7 @@ See also [cli.md](cli.md#import).
 | `KOMPOU8001` | error | the file cannot be read as a package, or the files of a `.pkg`, `.deb` or `.rpm` are far larger than it, or have a path or link that leads elsewhere, or no definition can build a `.deb` or `.rpm` like it, which is for another processor for one ([linux.md](linux.md#importing-a-package-of-another-tool)) |
 | `KOMPOU8002` | error | the definition exists (use `--force`) |
 | `KOMPOU8003` | warning | files could not be extracted, the package names files outside of its own folder or links, which are not read, or its files are far larger than the package |
-| `KOMPOU8004` | error | a file or folder of the output cannot be written, or would be outside of the output folder (through `..` in a name, a link, or a name that Windows takes as a path or a device), or two files of the package are the same file on this disk |
+| `KOMPOU8004` | error | a file or folder of the output cannot be written, or would be outside of the output folder (through `..` in a name, a link, or a name that Windows takes as a path or a device, or does not allow), or two files of the package are the same file on this disk |
 | `KOMPOU8005` | error | the package installs no files that a definition can have: a `.pkg` has only scripts, or names packages that are not in the file; a `.deb` or `.rpm` has them outside of the [folders](linux.md#folders) of a definition |
 | `KOMPOU8006` | error | the `.dmg` holds no installer package (an application to drag into a folder, for one) |
 | `KOMPOU8007` | warning | the uninstaller of the `.pkg` was not found, cannot be read or is that of another product: the definition gets the default one |

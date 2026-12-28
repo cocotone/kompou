@@ -39,5 +39,5 @@ endforeach()
 _diff("${WORK}/a.deb" "${WORK}/other.deb" 0 "^control\n.*  ~ Package: .*\nfiles\n.*  [-+] /")
 _diff("${WORK}/a.rpm" "${WORK}/other.rpm" 0 "^header\n.*  ~ Name: .*\nfiles\n.*  [-+] /")
 _diff("${WORK}/a.deb" "${WORK}/a.rpm" 1 "error KOMPOU6021")
-file(WRITE "${WORK}/damaged.deb" "!<arch>\ndebian-binary   ")
+file(CONFIGURE OUTPUT "${WORK}/damaged.deb" CONTENT "!<arch>\ndebian-binary   " @ONLY NEWLINE_STYLE LF)  # WRITE makes CR LF on Windows
 _diff("${WORK}/a.deb" "${WORK}/damaged.deb" 1 "error KOMPOU6020[^\n]*damaged\\.deb")

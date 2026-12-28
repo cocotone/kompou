@@ -48,7 +48,9 @@ foreach(_format deb rpm)
 endforeach()
 # `kompou import`: packages of these definitions, imported and built again with the time of the original, have the same bytes.
 set(_import_variables "")
-if(NOT WIN32)  # Windows makes links only for some users
+if(WIN32)
+  list(APPEND _import_variables "KOMPOU_TEST_WINDOWS=1")
+else()  # Windows makes links only for some users
   file(MAKE_DIRECTORY "${_linux_out}/import-links/lib/inner")
   file(WRITE "${_linux_out}/import-links/lib/libexample.so.1.2" "library")
   file(CREATE_LINK libexample.so.1.2 "${_linux_out}/import-links/lib/libexample.so.1" SYMBOLIC)

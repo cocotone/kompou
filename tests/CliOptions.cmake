@@ -82,7 +82,7 @@ string(ASCII 208 207 17 224 161 177 26 225 _msi)
 string(REPEAT " " 508 _rest)
 file(WRITE "${WORK}/app.msi" "${_msi}")
 file(WRITE "${WORK}/app.dmg" "koly${_rest}")
-file(WRITE "${WORK}/app.deb" "!<arch>\ndebian-binary   ")
+file(CONFIGURE OUTPUT "${WORK}/app.deb" CONTENT "!<arch>\ndebian-binary   " @ONLY NEWLINE_STYLE LF)  # WRITE makes CR LF on Windows
 string(ASCII 237 171 238 219 _rpm)
 file(WRITE "${WORK}/app.rpm" "${_rpm}")
 foreach(_package app.msi app.dmg app.deb app.rpm)
