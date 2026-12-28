@@ -6,10 +6,11 @@ import { defineProduct, importDirectory, target, type DirectorySpec, type Featur
 //   kompou build examples/audio-plugin/installer.ts --validate      a .msi: VST3 and CLAP, for all users
 //   kompou build examples/audio-plugin/installer.ts --target pkg    a .pkg: VST3, Audio Unit and CLAP
 //   kompou build examples/audio-plugin/installer.ts --target dmg    the .pkg in a disk image
-//   kompou build examples/audio-plugin/installer.ts --target deb    a .deb: VST3, CLAP and LV2
-//   kompou build examples/audio-plugin/installer.ts --target rpm    an .rpm with the same
+//   kompou build examples/audio-plugin/installer.ts --target deb    a .deb: VST3, CLAP and LV2 (experimental)
+//   kompou build examples/audio-plugin/installer.ts --target rpm    an .rpm with the same (experimental)
 //
-// The .pkg and the .dmg are described in docs/macos.md, the .deb and the .rpm in docs/linux.md.
+// The .pkg and the .dmg are described in docs/macos.md, the .deb and the .rpm in docs/linux.md: they
+// need a kompou with the Linux targets.
 //
 // Each format is a feature: a feature of the .msi, a package and a choice of the macOS installer. A Linux package has
 // all of them. The factory presets go with VST3. The folders are those of the practices audio-plugin,

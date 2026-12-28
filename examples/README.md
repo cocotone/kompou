@@ -45,9 +45,11 @@ From the repository (after `npm ci` at its root, for esbuild) or from the releas
 ```
 
 `--target pkg` and `--target dmg` build the macOS installer package and disk image of a definition written for
-macOS too ([macos.md](../docs/macos.md)), here `hello`, `desktop-app`, `audio-plugin` and `localized-pkg`. `--target deb` and
-`--target rpm` build the packages for Linux ([linux.md](../docs/linux.md)), here `hello`, `desktop-app` and `audio-plugin`. All of them
-work on Windows, macOS and Linux.
+macOS too ([macos.md](../docs/macos.md)), here `hello`, `desktop-app`, `audio-plugin` and `localized-pkg`. They
+work on Windows, macOS and Linux. `--target deb` and `--target rpm` build the packages for Linux, here `hello`, `desktop-app` and
+`audio-plugin`: they are experimental and need a kompou
+[built with the Linux targets](../docs/linux.md#enabling-the-linux-targets), which the released one is not. The scripts below leave
+these packages out without them.
 
 All at once:
 
@@ -76,9 +78,9 @@ copy or to make a new one (`hello 2`, …).
 
 ## Start your own
 
-- `kompou init my-installer` writes a project like `hello`, for Windows, macOS and Linux
+- `kompou init my-installer` writes a project like `hello`, for Windows and macOS
   ([getting-started.md](../docs/getting-started.md)).
 - `kompou init my-plugin --practice audio-plugin --set …` writes one for a kind of product, from a
   practice ([practices.md](../docs/practices.md)); `--practice audio-plugin-macos` one for macOS, and
-  `--practice audio-plugin-linux` one for Linux.
+  `--practice audio-plugin-linux` one for Linux (experimental).
 - Short samples of single features are in [docs/samples](../docs/samples/).

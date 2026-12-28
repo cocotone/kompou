@@ -3,8 +3,8 @@
 #   hello.msi, full.msi, start-menu.msi, multi-folder.msi, desktop-app.msi,
 #   ui-<name>.msi (one per ui-showcase/*.ts),
 #   localized-msi-en-US.msi, localized-msi-ja-JP.msi, localized-msi-de-DE.msi,
-#   audio-plugin.msi, the .pkg and .dmg of hello, desktop-app, audio-plugin and localized-pkg for macOS, and the .deb and
-#   .rpm of hello, desktop-app and audio-plugin for Linux
+#   audio-plugin.msi, the .pkg and .dmg of hello, desktop-app, audio-plugin and localized-pkg for macOS, and with a kompou
+#   that has the experimental Linux targets (docs/linux.md) the .deb and .rpm of hello, desktop-app and audio-plugin
 #
 #   examples/build-all.sh [kompou build options]
 #
@@ -56,10 +56,15 @@ for name in hello desktop-app audio-plugin localized-pkg; do
   build "$name/installer.ts" "$name.pkg" --target pkg
   build "$name/installer.ts" "$name.dmg" --target dmg
 done
-for name in hello desktop-app audio-plugin; do
-  build "$name/installer.ts" "$name.deb" --target deb
-  build "$name/installer.ts" "$name.rpm" --target rpm
-done
+skipped=
+if "$kompou" targets | grep '^deb ' | grep -q 'not in this build'; then
+  skipped=" (no .deb and .rpm: this kompou is built without the experimental Linux targets)"
+else
+  for name in hello desktop-app audio-plugin; do
+    build "$name/installer.ts" "$name.deb" --target deb
+    build "$name/installer.ts" "$name.rpm" --target rpm
+  done
+fi
 for definition in ui-showcase/*.ts; do
   name=$(basename "$definition" .ts)
   # Files starting with "_" are shared modules, not packages.
@@ -69,4 +74,4 @@ done
 
 echo
 [ "$failed" -eq 0 ] || fail "$failed package(s) failed"
-echo "build-all: all packages are in $out"
+echo "build-all: all packages are in $out$skipped"

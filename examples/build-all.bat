@@ -3,8 +3,8 @@ rem Builds every package in this folder into out\ next to this file:
 rem   hello.msi, full.msi, start-menu.msi, multi-folder.msi, desktop-app.msi,
 rem   ui-<name>.msi (one per ui-showcase\*.ts),
 rem   localized-msi-en-US.msi, localized-msi-ja-JP.msi, localized-msi-de-DE.msi,
-rem   audio-plugin.msi, the .pkg and .dmg of hello, desktop-app, audio-plugin and localized-pkg for macOS, and the .deb
-rem   and .rpm of hello, desktop-app and audio-plugin for Linux
+rem   audio-plugin.msi, the .pkg and .dmg of hello, desktop-app, audio-plugin and localized-pkg for macOS, and with a kompou
+rem   that has the experimental Linux targets (docs\linux.md) the .deb and .rpm of hello, desktop-app and audio-plugin
 rem
 rem   examples\build-all.bat [--validate] [other kompou build options]
 rem
@@ -43,12 +43,15 @@ call :other audio-plugin\installer.ts audio-plugin pkg
 call :other audio-plugin\installer.ts audio-plugin dmg
 call :other localized-pkg\installer.ts localized-pkg pkg
 call :other localized-pkg\installer.ts localized-pkg dmg
-call :other hello\installer.ts hello deb
-call :other hello\installer.ts hello rpm
-call :other desktop-app\installer.ts desktop-app deb
-call :other desktop-app\installer.ts desktop-app rpm
-call :other audio-plugin\installer.ts audio-plugin deb
-call :other audio-plugin\installer.ts audio-plugin rpm
+call :find_linux
+if defined LINUX (
+  call :other hello\installer.ts hello deb
+  call :other hello\installer.ts hello rpm
+  call :other desktop-app\installer.ts desktop-app deb
+  call :other desktop-app\installer.ts desktop-app rpm
+  call :other audio-plugin\installer.ts audio-plugin deb
+  call :other audio-plugin\installer.ts audio-plugin rpm
+)
 for %%f in (ui-showcase\*.ts) do call :showcase "%%f"
 
 echo.
@@ -57,6 +60,13 @@ if %FAILED% neq 0 (
   exit /b 1
 )
 echo build-all: all packages are in %~dp0out\
+if not defined LINUX echo build-all: no .deb and .rpm: this kompou is built without the experimental Linux targets
+exit /b 0
+
+rem Sets LINUX when the kompou has the experimental Linux targets (docs\linux.md); the released one does not.
+:find_linux
+set "LINUX=1"
+"%KOMPOU%" targets | findstr /b /c:"deb " | findstr /c:"not in this build" >nul && set "LINUX="
 exit /b 0
 
 rem Files starting with "_" are shared modules, not packages.

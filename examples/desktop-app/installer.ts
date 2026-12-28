@@ -6,8 +6,9 @@ import { defineProduct, importDirectory, shortcutComponent, target, type Compone
 //   kompou build examples/desktop-app/installer.ts --validate      a .msi (--validate works on Windows only)
 //   kompou build examples/desktop-app/installer.ts --target pkg    a .pkg and its uninstaller
 //   kompou build examples/desktop-app/installer.ts --target dmg    a disk image with both
-//   kompou build examples/desktop-app/installer.ts --target deb    a .deb for Debian and Ubuntu
-//   kompou build examples/desktop-app/installer.ts --target rpm    an .rpm for Fedora, RHEL and openSUSE
+//   kompou build examples/desktop-app/installer.ts --target deb    a .deb for Debian and Ubuntu (experimental)
+//   kompou build examples/desktop-app/installer.ts --target rpm    an .rpm for Fedora, RHEL and openSUSE (experimental)
+// The last two need a kompou with the Linux targets (docs/linux.md).
 //
 // Installed:
 //   Windows   C:\Program Files\Kompou Desktop Example\app.cmd, and Kompou Desktop Example in the Start menu

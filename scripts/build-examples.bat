@@ -4,7 +4,8 @@ rem to .out\examples\<platform>\ (x64, x86 or arm64, read from each package):
 rem   hello.msi, full.msi, start-menu.msi, multi-folder.msi, desktop-app.msi, ui-<name>.msi (one per examples\ui-showcase\*.ts),
 rem   localized-msi-en-US.msi, localized-msi-ja-JP.msi, localized-msi-de-DE.msi, audio-plugin.msi;
 rem the macOS packages and disk images of hello, desktop-app, audio-plugin and localized-pkg to .out\examples\macos\;
-rem and the .deb and .rpm of hello, desktop-app and audio-plugin to .out\examples\linux\.
+rem and, with a kompou that has the experimental Linux targets (docs\linux.md), the .deb and .rpm of hello, desktop-app and
+rem audio-plugin to .out\examples\linux\.
 rem Uses a kompou.exe that is already built, whichever architecture that is: build\<arch>\src\Release\kompou.exe
 rem for an <arch> this PC runs, this PC's own first (ARM64 PC: arm64, x64, x86; x64 PC: x64, x86;
 rem x86 PC: x86). build-cli.bat builds the x64 one, build-release.bat all three. It does not rebuild
@@ -55,12 +56,15 @@ call :other examples\audio-plugin\installer.ts audio-plugin pkg macos
 call :other examples\audio-plugin\installer.ts audio-plugin dmg macos
 call :other examples\localized-pkg\installer.ts localized-pkg pkg macos
 call :other examples\localized-pkg\installer.ts localized-pkg dmg macos
-call :other examples\hello\installer.ts hello deb linux
-call :other examples\hello\installer.ts hello rpm linux
-call :other examples\desktop-app\installer.ts desktop-app deb linux
-call :other examples\desktop-app\installer.ts desktop-app rpm linux
-call :other examples\audio-plugin\installer.ts audio-plugin deb linux
-call :other examples\audio-plugin\installer.ts audio-plugin rpm linux
+call :find_linux
+if defined LINUX (
+  call :other examples\hello\installer.ts hello deb linux
+  call :other examples\hello\installer.ts hello rpm linux
+  call :other examples\desktop-app\installer.ts desktop-app deb linux
+  call :other examples\desktop-app\installer.ts desktop-app rpm linux
+  call :other examples\audio-plugin\installer.ts audio-plugin deb linux
+  call :other examples\audio-plugin\installer.ts audio-plugin rpm linux
+)
 for %%f in (examples\ui-showcase\*.ts) do (
   set "NAME=%%~nf"
   rem Files starting with "_" are shared modules, not packages.
@@ -77,12 +81,19 @@ if %FAILED% neq 0 (
   exit /b 1
 )
 echo build-examples: all packages are in .out\examples\
+if not defined LINUX echo build-examples: no .deb and .rpm: this kompou is built without the experimental Linux targets
 exit /b 0
 
 rem Sets KOMPOU to the first build\<arch>\src\Release\kompou.exe of ARCHS that exists.
 :find_kompou
 set "KOMPOU="
 for %%a in (%ARCHS%) do if not defined KOMPOU if exist "build\%%a\src\Release\kompou.exe" set "KOMPOU=build\%%a\src\Release\kompou.exe"
+exit /b 0
+
+rem Sets LINUX when the kompou has the experimental Linux targets (docs\linux.md); the released one does not.
+:find_linux
+set "LINUX=1"
+"%KOMPOU%" targets | findstr /b /c:"deb " | findstr /c:"not in this build" >nul && set "LINUX="
 exit /b 0
 
 :build

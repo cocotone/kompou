@@ -5,8 +5,9 @@ import { defineProduct, target } from "kompou";
 //   kompou build examples/hello/installer.ts --validate      a .msi (--validate works on Windows only)
 //   kompou build examples/hello/installer.ts --target pkg    a .pkg and its uninstaller
 //   kompou build examples/hello/installer.ts --target dmg    a disk image with both
-//   kompou build examples/hello/installer.ts --target deb    a .deb for Debian and Ubuntu
-//   kompou build examples/hello/installer.ts --target rpm    an .rpm for Fedora, RHEL and openSUSE
+//   kompou build examples/hello/installer.ts --target deb    a .deb for Debian and Ubuntu (experimental)
+//   kompou build examples/hello/installer.ts --target rpm    an .rpm for Fedora, RHEL and openSUSE (experimental)
+// The last two need a kompou with the Linux targets (docs/linux.md).
 const mac = target() === "pkg" || target() === "dmg";
 const linux = target() === "deb" || target() === "rpm";
 
