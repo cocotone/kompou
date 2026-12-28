@@ -856,6 +856,8 @@ Packages that are not read:
 
 - Packages whose Payload is not compressed with gzip (`KOMPOU8001`): those of `pkgbuild --compression latest`, and Apple's own.
   `--compression legacy` writes one that is read.
+- Packages with hard links whose data the archive has only once (`KOMPOU8001`): those with a Payload in the `newc` format of cpio.
+  `pkgbuild` stores the data with each name, and its packages are read.
 - Packages that install no files (`KOMPOU8005`), as those that only run a script.
 - The uninstaller itself (`KOMPOU8008`): import the installer package next to it.
 - Disk images with an application to drag into a folder instead of a `.pkg` (`KOMPOU8006`), with an APFS volume, compressed
@@ -967,8 +969,9 @@ What is easy to get wrong:
 - The same definition must give the same bytes on Windows, macOS and Linux.
 - A package has to upgrade one that an earlier 1.x of Kompou built, and the uninstaller of one has to remove what the other
   installed. Both find it by the ids of the packages (unit test `mac_package_ids_are_frozen`). The checks build both releases with
-  one `kompou`. After a change of `Lower.cpp`, `Distribution.cpp` or `Uninstaller.cpp`, run `build-pkgs.sh` with the last release
-  too, and `install-check.sh` and `uninstall-check.sh` on a folder with its `*-1.0.pkg` and the new `*-1.1.pkg`.
+  one `kompou`. After a change of `Lower.cpp`, `Distribution.cpp` or `Uninstaller.cpp`, build the packages of the last release
+  too: run the `build-pkgs.sh` in a checkout of its tag, with its `kompou` (which does not know newer keys of the definitions here).
+  Then run `install-check.sh` and `uninstall-check.sh` on a folder with its `*-1.0.pkg` and the new `*-1.1.pkg`.
 - The installer makes JavaScript names of choice ids. `.`, `-` and `_` are the same there, and most other characters (`:` for one)
   break the script; `$` works.
 - `packageUpgradeAction` knows the receipts of the computer only. For the home folder the script looks for the `.bom`.

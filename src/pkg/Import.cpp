@@ -219,9 +219,12 @@ public:
         } catch (const Refused&) {
             return false;
         } catch (const std::exception& e) {
-            const bool compression = std::string(e.what()).find("which Kompou does not read") != std::string::npos;
-            diags.error("KOMPOU8001", opt.packagePath, std::string("cannot read the package: ") + e.what(),
-                        compression ? "Kompou reads Payloads compressed with gzip. Build the package again with `pkgbuild --compression legacy`,\n"
+            const std::string what = e.what();
+            const bool compression = what.find("which Kompou does not read") != std::string::npos, hardLink = what.find("is a hard link whose data") != std::string::npos;
+            diags.error("KOMPOU8001", opt.packagePath, "cannot read the package: " + what,
+                        hardLink ? "Kompou reads hard links as pkgbuild stores them, each with its data. Build the package again with pkgbuild, or\n"
+                                   "write the definition by hand from the files that it installs."
+                        : compression ? "Kompou reads Payloads compressed with gzip. Build the package again with `pkgbuild --compression legacy`,\n"
                                       "or write the definition by hand from the files that it installs."
                                     : "Give the path of an installer package (.pkg), or of a disk image (.dmg) with one. If it is one, the file is\n"
                                       "damaged.");

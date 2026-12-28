@@ -540,7 +540,7 @@ under the same package identifiers, not one with the same bytes ([macos.md](maco
 
 | Option | Meaning |
 | ------ | ------- |
-| `--uninstaller <file>` | the uninstaller of the `.pkg`; default: `Uninstall <name>.pkg` next to it. A `.dmg` carries its own |
+| `--uninstaller <file>` | the uninstaller of the `.pkg`; default: `Uninstall <name>.pkg` next to it. Only with a `.pkg`: a `.dmg` carries its own |
 
 ```console
 > kompou import "out/Unit Synth.pkg" -o imported/installer.ts

@@ -260,6 +260,11 @@ void testCpio() {
     CHECK_REFUSED("damaged name", readCpio(newc(std::string("./a\0b", 5), 0100644, "") + end, 100));
     CHECK_REFUSED("size of a name", readCpio(newc(std::string(5000, 'n'), 0100644, "") + end, 100));
     CHECK_REFUSED("too long", readCpio(newc("./l", 0120755, "x", 0x7FFFFFFF), 100));
+    // Hard links: the file with the number `ino` and two names.
+    auto linked = [](const std::string& name, const std::string& data, char ino) { return newc(name, 0100644, data).replace(13, 1, 1, ino).replace(38, 8, "00000002"); };
+    CHECK_REFUSED("./b is a hard link whose data", readCpio(linked("./a", "", '7') + linked("./b", "abc", '7') + end, 100));
+    CHECK_REFUSED("./b is a hard link whose data", readCpio(linked("./a", "abc", '7') + linked("./b", "", '7') + end, 100));
+    CHECK(readCpio(linked("./a", "abc", '7') + linked("./b", "abc", '7') + linked("./c", "", '8') + linked("./d", "", '8') + end, 100).entries.size() == 4);
 }
 
 // ------------------------------------------------------------------ xar and .pkg

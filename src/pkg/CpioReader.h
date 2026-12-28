@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <map>
 #include <string>
 #include <utility>
 
@@ -25,6 +26,8 @@ struct CpioEntry {
 /// a symbolic link is its target), and `onEnd` is called when the entry is complete. The number of entries and the size of
 /// their data have no limit here: the caller stops at its own, by an exception. Throws std::runtime_error when the archive
 /// is damaged; finish() throws when it ends before the TRAILER!!! entry. After that entry only zeros may follow, up to 1 MB.
+/// Of the names of one file (hard links), newc gives the data to the last one only, and the others look empty: such an archive is
+/// refused. odc has the data with each name.
 class CpioReader {
 public:
     using OnEntry = std::function<void(const CpioEntry&)>;
@@ -41,6 +44,7 @@ private:
     /// Fills `pending_` up to `size` bytes; whether it has them all.
     bool collect(const char*& p, size_t& n, size_t size);
     void parseHeader();
+    void checkHardLink();
     void startData();
     void endEntry();
 
@@ -50,6 +54,7 @@ private:
     size_t nameSize_ = 0;
     uint64_t left_ = 0;    // data or padding still to come, or zeros that may
     CpioEntry entry_;
+    std::map<std::pair<uint64_t, uint64_t>, bool> hardLinks_;  // newc: the device and number of a file with several names -> whether it had data
     OnEntry onEntry_;
     OnData onData_;
     OnEnd onEnd_;

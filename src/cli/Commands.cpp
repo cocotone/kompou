@@ -170,6 +170,8 @@ int importMacos(const Args& a, const std::string& outPath) {
 int cmdImport(const Args& a) {
     bool json = a.has("--json-diagnostics");
     if (a.positional.empty()) return usageError("import", "give the package to import");
+    const auto kind = fileKind(a.positional[0]);
+    if (a.has("--uninstaller") && (kind == FileKind::Msi || kind == FileKind::Dmg)) return usageError("import", "--uninstaller goes with a .pkg only");
     msi::ImportOptions opt;
     opt.msiPath = a.positional[0];
     opt.outPath = a.has("--out") ? a.get("--out") : (fs::u8path(a.positional[0]).stem() / "installer.ts").u8string();
@@ -180,7 +182,7 @@ int cmdImport(const Args& a) {
         d.error("KOMPOU8004", opt.outPath, "the output folder is a link", "Delete the link, or give the definition to write with -o.");
         return finish(d, json);
     }
-    if (isMacosPackage(fileKind(a.positional[0]))) {
+    if (isMacosPackage(kind)) {
 #if KOMPOU_MACOS_IMPORT
         return importMacos(a, opt.outPath);
 #else

@@ -66,6 +66,13 @@ void CpioReader::parseHeader() {
     nameSize_ = size_t(nameSize);
 }
 
+void CpioReader::checkHardLink() {
+    if (!newc_ || !entry_.isFile() || entry_.nlink < 2) return;
+    const bool data = entry_.size > 0;
+    if (hardLinks_.emplace(std::pair(entry_.dev, entry_.ino), data).first->second != data)
+        throw std::runtime_error("cpio: " + entry_.path + " is a hard link whose data is stored with one of its names only (newc)");
+}
+
 void CpioReader::startData() {
     left_ = entry_.size;
     state_ = State::Data;
@@ -106,6 +113,7 @@ void CpioReader::write(const char* p, size_t n) {
             }
             if (entry_.isLink() && entry_.size > kMaxLinkTarget) throw std::runtime_error("cpio: the target of the link " + entry_.path + " is too long");
             onEntry_(entry_);
+            checkHardLink();
             left_ = newc_ ? padding(kNewcHeader + nameSize_) : 0;
             if (left_) state_ = State::NamePadding;
             else startData();
