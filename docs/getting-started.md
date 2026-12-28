@@ -17,6 +17,12 @@ macOS and Linux:
 curl -fsSL https://raw.githubusercontent.com/cocotone/kompou/main/install.sh | sh
 ```
 
+Or with [Homebrew](https://brew.sh/), on macOS (with `kompou-gui`) and Linux (the command only):
+
+```sh
+brew install --cask cocotone/tap/kompou
+```
+
 Open a new terminal, and `kompou --version` prints the version. [install.md](install.md) has the options
 and the other ways to install.
 
