@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 310" width="960" height="310" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="13">
-  <title>One installer.ts and your files go into kompou build, which writes a .msi, a .pkg, a .dmg, a .deb and an .rpm</title>
+  <title>One installer.ts and your files go into kompou build, which writes a .msi, a .pkg and a .dmg, and as an experiment a .deb and an .rpm</title>
   <style>
     text { white-space: pre; }
     .n { font-size: 14px; font-weight: 600; fill: #1d2733; }
@@ -43,10 +43,10 @@
   <text class="n" x="674" y="161">installer.pkg, installer.dmg</text>
   <text class="s" x="674" y="181">macOS Installer, or a disk image with</text>
   <text class="s" x="674" y="197">the .pkg; an uninstaller with both</text>
-  <rect x="660" y="218" width="270" height="70" rx="10" fill="#fdf0e2" stroke="#c8701e" stroke-width="1.4"/>
+  <rect x="660" y="218" width="270" height="70" rx="10" fill="#fdf0e2" stroke="#c8701e" stroke-width="1.4" stroke-dasharray="6 4"/>
   <text class="n" x="674" y="243">installer.deb, installer.rpm</text>
-  <text class="s" x="674" y="263">Debian and Ubuntu; Fedora, RHEL</text>
-  <text class="s" x="674" y="279">and openSUSE</text>
+  <text class="s" x="674" y="263">Debian, Ubuntu; Fedora, RHEL, openSUSE</text>
+  <text class="s" x="674" y="279">experimental: not in the releases</text>
   <g class="line" marker-end="url(#a)">
     <path d="M280 105 H340 V148 H398"/>
     <path d="M280 229 H340 V180 H398"/>

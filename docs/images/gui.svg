@@ -110,7 +110,7 @@
   <text class="s" x="702" y="406" font-size="10.5" style="font-size:10.5px">fix: Use another directory id or …</text>
   <text class="s" x="702" y="432">Line 9 jumps to the line. Log holds</text>
   <text class="s" x="702" y="447">the full output of the build.</text>
-  <text class="s" x="30" y="510">The list next to Build chooses the package: .msi (Windows), .pkg or .dmg (macOS), .deb or .rpm (Linux).</text>
+  <text class="s" x="30" y="510">The list next to Build chooses the package: .msi (Windows), .pkg or .dmg (macOS); in a build with the experimental Linux targets also .deb or .rpm.</text>
   <text class="s" x="30" y="526">Previewer (Ctrl+2): opens any .msi and shows, without installing it, the same report as kompou inspect: overview, files &amp; folders, registry,</text>
   <text class="s" x="30" y="542">shortcuts, services, file types &amp; COM, custom actions, sequences, dialogs and what stays after uninstall. Drop a file or a folder on the window to open it.</text>
 

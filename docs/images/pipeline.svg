@@ -161,7 +161,7 @@
   <text class="s" x="30" y="630">No OS API: the same bytes on Windows, macOS and Linux. With --signing the bundles and the .pkg are signed, and the .pkg or the .dmg notarized (rcodesign, codesign, quill).</text>
   <!-- Linux: the third backend -->
   <path d="M30 650 H930" fill="none" stroke="#dde3ea" stroke-width="1.2"/>
-  <text x="30" y="678" font-size="14" font-weight="700" fill="#1d2733">--target deb, --target rpm: the same model, a third backend (src/linuxpkg)</text>
+  <text x="30" y="678" font-size="14" font-weight="700" fill="#1d2733">--target deb, --target rpm (experimental): the same model, a third backend (src/linuxpkg)</text>
   <g>
     <rect x="30" y="696" width="160" height="70" rx="10" fill="#efeaf8" stroke="#6b4fa3" stroke-width="1.4"/>
     <text class="n" x="45" y="726">ir::Package</text>
@@ -190,5 +190,5 @@
     <path d="M560 731 H583"/>
     <path d="M480 766 V780 H850 V768"/>
   </g>
-  <text class="s" x="30" y="802">No dpkg-deb or rpmbuild: the same bytes on Windows, macOS and Linux. With --signing the .rpm is signed (gpg).</text>
+  <text class="s" x="30" y="802">No dpkg-deb or rpmbuild: the same bytes on Windows, macOS and Linux. With --signing the .rpm is signed (gpg). Needs KOMPOU_LINUX_TARGETS=ON.</text>
 </svg>

@@ -95,5 +95,5 @@
     <path d="M860 270 V314"/>
   </g>
   <text class="s" x="30" y="458">Kompou does not check a build against the practice's checks yet: installer.ts lists them at its end, as a reminder before shipping.</text>
-  <text class="s" x="30" y="476">audio-plugin.json is for Windows. audio-plugin-macos.json makes a .pkg or a .dmg in the same way, and audio-plugin-linux.json a .deb or an .rpm.</text>
+  <text class="s" x="30" y="476">audio-plugin.json is for Windows. audio-plugin-macos.json makes a .pkg or a .dmg in the same way, and audio-plugin-linux.json an experimental .deb or .rpm.</text>
 </svg>

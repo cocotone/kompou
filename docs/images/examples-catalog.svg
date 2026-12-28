@@ -100,9 +100,9 @@
   <rect x="766" y="490" width="150" height="20" rx="10" fill="#fbe8ee"/><text class="pill" x="841" y="504" text-anchor="middle" fill="#b8325a">Windows, macOS, Linux</text>
   <text class="n" x="50" y="530">An application for every system, from one definition</text>
   <text class="s" x="50" y="550">Windows: Program Files and a shortcut in the Start menu. macOS: the .app in /Applications. Linux: /opt, an entry in the menu and a command.</text>
-  <text class="s" x="50" y="568">A .msi, a .pkg, a .dmg, a .deb and an .rpm, with upgrades: a start for your own application.</text>
+  <text class="s" x="50" y="568">A .msi, a .pkg, a .dmg, and the experimental .deb and .rpm, with upgrades: a start for your own application.</text>
   <rect class="cmd" x="44" y="576" width="420" height="24" rx="5"/>
-  <text class="c" x="52" y="592">kompou build desktop-app/installer.ts --target deb</text>
+  <text class="c" x="52" y="592">kompou build desktop-app/installer.ts --target pkg</text>
 
   <!-- audio-plugin -->
   <rect class="card" x="30" y="624" width="900" height="132" rx="10"/>

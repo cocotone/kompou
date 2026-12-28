@@ -58,7 +58,7 @@
   <text class="s" x="744" y="175">all languages; an uninstaller</text>
   <rect x="730" y="192" width="200" height="46" rx="10" fill="#f3f5f7" stroke="#9aa5b1" stroke-width="1.4"/>
   <text class="n" x="744" y="212">package.deb, .rpm</text>
-  <text class="s" x="744" y="229">one per culture</text>
+  <text class="s" x="744" y="229">experimental: not in the releases</text>
   <rect x="560" y="264" width="150" height="74" rx="10" fill="#e3f4ee" stroke="#2e8b6e" stroke-width="1.4"/>
   <text class="n" x="574" y="289">kompou targets</text>
   <text class="s" x="574" y="309">what --target takes</text>
