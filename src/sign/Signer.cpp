@@ -82,8 +82,24 @@ protected:
         if (why.empty()) return true;
         d.error("KOMPOU0421", "signing.json.signer", why,
                 "Use a signer for this kind of file: jsign, signtool or command for Windows Installer packages; rcodesign\n"
-                "(or apple on a Mac) for macOS packages; quill only for Mach-O files.");
+                "(or apple on a Mac) for macOS packages; quill only for Mach-O files; gpg for .rpm packages.");
         return false;
+    }
+
+    /// Finds the program of a signer: `configured`, or `name` on PATH (KOMPOU0407, KOMPOU0408).
+    bool findTool(const std::string& configured, const std::string& name, const char* where, std::string& exe, Diagnostics& d,
+                  const std::string& fix) {
+        exe = o_.checkTools ? findExecutable(configured.empty() ? name : configured, c_.dir) : (configured.empty() ? name : configured);
+        if (exe.empty()) {
+            d.error("KOMPOU0407", where, name + " was not found" + (configured.empty() ? std::string() : ": " + configured), fix);
+            return false;
+        }
+        if (isBatchFile(exe)) {
+            d.error("KOMPOU0408", where, "refusing to run " + exe + ": Windows runs .bat and .cmd files through cmd.exe",
+                    "Give the path of the program itself.");
+            return false;
+        }
+        return true;
     }
 
     /// Tries each timestamp server `retries + 1` times until `make(url)` succeeds (KOMPOU0410).
@@ -528,20 +544,6 @@ protected:
                 "Add \"developerIdInstaller\" to signing.json, or build without signing the .pkg.");
         return false;
     }
-    bool findTool(const std::string& configured, const std::string& name, const char* where, std::string& exe, Diagnostics& d,
-                  const std::string& fix) {
-        exe = o_.checkTools ? findExecutable(configured.empty() ? name : configured, c_.dir) : (configured.empty() ? name : configured);
-        if (exe.empty()) {
-            d.error("KOMPOU0407", where, name + " was not found" + (configured.empty() ? std::string() : ": " + configured), fix);
-            return false;
-        }
-        if (isBatchFile(exe)) {
-            d.error("KOMPOU0408", where, "refusing to run " + exe + ": Windows runs .bat and .cmd files through cmd.exe",
-                    "Give the path of the program itself.");
-            return false;
-        }
-        return true;
-    }
     /// Runs `make(url)` once with the default server (url ""), with "none", or with each configured server in turn.
     bool withTimestamp(const std::function<std::vector<Invocation>(const std::string&)>& make, bool timestamped, Diagnostics& d) {
         if (!timestamped || c_.timestamp.none || c_.timestamp.urls.empty()) {
@@ -820,6 +822,57 @@ private:
     std::string codesign_, productsign_, xcrun_;
 };
 
+// ------------------------------------------------------------------------------------------------ gpg
+
+class GpgSigner : public Base {
+public:
+    using Base::Base;
+    const char* name() const override { return "gpg"; }
+
+    bool init(Diagnostics& d) {
+        if (!findTool(c_.gpg.path, "gpg", "signing.json.gpg.path", exe_, d,
+                      "Install GnuPG 2.2 or later (Windows: Gpg4win) and put gpg on PATH, or give \"gpg\": { \"path\": \"...\" }."))
+            return false;
+        std::error_code ec;
+        if (o_.checkTools && !c_.gpg.homedir.empty() && !fs::is_directory(fs::u8path(c_.gpg.homedir), ec)) {
+            d.error("KOMPOU0407", "signing.json.gpg.homedir", "the folder of the keyring was not found: " + c_.gpg.homedir,
+                    "Check \"homedir\" (relative to signing.json), or leave it out for the keyring of this user.");
+            return false;
+        }
+        if (c_.gpg.passphraseEnv.empty()) return true;
+        auto passphrase = secrets_.read(c_.gpg.passphraseEnv, "signing.json.gpg.passphraseEnv", d);
+        passphrase_ = passphrase.value_or("");
+        return passphrase.has_value();
+    }
+
+    /// Only says why it cannot (KOMPOU0421): an .rpm gets a detached signature of its header (sign/RpmPackage.h).
+    bool sign(const std::vector<std::string>&, const SignContext& ctx, Diagnostics& d) override {
+        supports(ctx.kind, d);
+        return false;
+    }
+
+    bool signDetached(const std::string& file, const std::string& signature, Diagnostics& d) override {
+        // --batch: a question of gpg itself fails instead of waiting. gpg-agent still asks for a passphrase that it does not have.
+        std::vector<std::string> args = {"--batch", "--yes", "--no-armor"};
+        if (!c_.gpg.homedir.empty()) args.insert(args.end(), {"--homedir", c_.gpg.homedir});
+        std::unique_ptr<SecretFile> passphrase;
+        if (!c_.gpg.passphraseEnv.empty()) {
+            passphrase = std::make_unique<SecretFile>(o_.workDir, "passphrase", passphrase_);
+            if (!passphrase->ok()) {
+                d.error("KOMPOU0409", "signing.json.signer", "could not write the passphrase file for gpg in " + passphrase->dir(),
+                        "Check that the temp folder can be written.");
+                return false;
+            }
+            args.insert(args.end(), {"--pinentry-mode", "loopback", "--passphrase-file", passphrase->path()});
+        }
+        args.insert(args.end(), {"--local-user", c_.gpg.key, "--output", signature, "--detach-sign", file});
+        return run({exe_, args, {}}, d);
+    }
+
+private:
+    std::string exe_, passphrase_;
+};
+
 } // namespace
 
 bool Signer::notarize(const std::string&, Diagnostics& d) {
@@ -828,7 +881,15 @@ bool Signer::notarize(const std::string&, Diagnostics& d) {
     return false;
 }
 
+bool Signer::signDetached(const std::string&, const std::string&, Diagnostics& d) {
+    d.error("KOMPOU0421", "signing.json.signer", std::string(name()) + " does not make detached signatures", "Use \"signer\": \"gpg\".");
+    return false;
+}
+
 std::string unsupportedKind(const Config& c, Kind kind) {
+    if (c.signer == SignerType::Gpg)
+        return kind == Kind::Rpm ? std::string() : std::string("gpg signs .rpm packages; it cannot sign files of Windows or macOS (") + kindName(kind) + ")";
+    if (kind == Kind::Rpm && c.signer != SignerType::Command) return std::string(signerName(c.signer)) + " cannot sign an .rpm package";
     bool appleKind = isAppleKind(kind);
     switch (c.signer) {
     case SignerType::Jsign:
@@ -935,6 +996,11 @@ std::unique_ptr<Signer> makeSigner(const Config& config, Secrets& secrets, const
     }
     case SignerType::Apple: {
         auto s = std::make_unique<AppleSigner>(config, secrets, options);
+        if (!s->init(d)) return nullptr;
+        return s;
+    }
+    case SignerType::Gpg: {
+        auto s = std::make_unique<GpgSigner>(config, secrets, options);
         if (!s->init(d)) return nullptr;
         return s;
     }

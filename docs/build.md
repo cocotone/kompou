@@ -177,10 +177,13 @@ in this order:
   processes.
 - The macOS targets (`--target pkg`, `dmg`) are built by default. `-DKOMPOU_MACOS_TARGETS=OFF` leaves them out
   ([macos.md](macos.md#a-kompou-without-the-macos-targets)). The `*-all-hosts` presets set it `ON` (the test
-  `release.macos-targets` checks this), so the release zips always have them, even from a tree once configured without.
+  `release.targets` checks this), so the release zips always have them, even from a tree once configured without.
   [tools/package-release.ps1](../tools/package-release.ps1)
   reads the option from each tree's `CMakeCache.txt`: with it on, the zip gets `licenses\miniz.txt` and
   `licenses\Unicode.txt`, and both in `sbom.spdx.json`.
+- The Linux targets (`--target deb`, `--target rpm`) are experimental and built only with `-DKOMPOU_LINUX_TARGETS=ON`
+  ([linux.md](linux.md#enabling-the-linux-targets)). The `*-all-hosts` presets set it `OFF` (`release.targets` checks this too), so
+  the release zips do not have them. They need miniz as well.
 
 ## Tests
 
@@ -203,13 +206,14 @@ many of the same tests ([porting/README.md](../porting/README.md)).
 | `security.*`, `lint.*` | hidden data stays hidden and an old custom action host is refused; the lint of scripts reports what it should and nothing else |
 | `sign.*` | code signing: the unit tests, the plan of a dry run, errors of `signing.json`, the staging folder, and real signing tools with a throwaway certificate (`sign.e2e`, skipped when a tool is missing) |
 | `macos.*` | the `.pkg` and `.dmg` files; `macos.not-built-*` instead in a build without the [macOS targets](macos.md#a-kompou-without-the-macos-targets) |
+| `linux.*` | the `.deb` and `.rpm` files: the same bytes on every system, what is in them, and the definitions that are refused; `linux.not-built-*` instead in a build without the [Linux targets](linux.md#enabling-the-linux-targets), the default; `linux.separation` in both: the other packages do not depend on their writers |
 | `practices.check` | the files of `practices/` match their schema and `types/msi.d.ts`; needs Node.js |
 | `m1_hardcoded*` | a package assembled in C++, without a definition, passes ICE validation |
 | `diagnostics.coverage` | every diagnostic code is reported by a test (or has a reason in `tests/diagnostics-untested.txt`) and is listed in [diagnostics.md](diagnostics.md#all-codes) |
 | `definition.keys` | every key of the definition reader is used by a definition that builds, or has a reason in `tests/definition-keys-untested.txt` |
 | `api.surface` | the declarations of `types/msi.d.ts` match the frozen API in `tests/api/msi.d.ts.api` ([compatibility.md](compatibility.md)); needs Node.js and `npm ci` |
 | `release.sbom` | `tools/make-sbom.mjs` writes the SBOM of the release zip for the binaries of this tree; needs Node.js |
-| `release.macos-targets` | the release presets, and the option by default, have the [macOS targets](macos.md#a-kompou-without-the-macos-targets) |
+| `release.targets` | the release presets, and the options by default, have the [macOS targets](macos.md#a-kompou-without-the-macos-targets) and not the experimental [Linux targets](linux.md#enabling-the-linux-targets) |
 | `source.line-ends` | the files `cmd.exe` runs (`*.bat`, `*.cmd`, except the payloads of `examples\`) have CR LF line ends in this checkout, whatever its `core.eol` and `core.autocrlf` (the CI checks out with LF line ends): `.gitattributes` must give each `eol=crlf`; needs git and a clone |
 | `gui.codemirror` | `src/gui/web/codemirror.js` and `third_party/licenses/CodeMirror.txt` are what `node tools/bundle-codemirror.mjs` makes from `package-lock.json` ([gui.md](gui.md)); needs Node.js and `npm ci` |
 | `gui.typescript` | likewise `src/gui/web/typescript.js`, `third_party/licenses/TypeScript.txt` and `node tools/bundle-typescript.mjs` |
@@ -262,7 +266,7 @@ The build scripts take the level: `scripts\build-release.bat --minimum-tests`,
 | Level | Jobs |
 | ----- | ---- |
 | `minimum` | Windows x64 with the three custom action hosts, `ctest -L minimum` and the install round trips of [tests/smoke/roundtrip-all.ps1](../tests/smoke/roundtrip-all.ps1) `-Level minimum`; `macos-rust` on Apple silicon and `linux-rust` on x64 with `ctest -L minimum`; the cross test of the three |
-| `full` | Windows x64, x86 and ARM64 with every test, every install round trip and the release zips; the ARM64 zip on Arm64 Windows; a build without the macOS targets; the [lifecycle tests](#lifecycle-tests); the installer dialogs clicked through ([tests/smoke/uiwalk-all.ps1](../tests/smoke/uiwalk-all.ps1)) and compared with `kompou preview`; `macos-universal`, `macos-gnome`, `linux-rust` on x64 and Arm64 with kompou-gui, `linux-gnome`, each with the code page corrections against Microsoft's tables; the static Linux programs built in Alpine; the porting layer's PE, SDDL and font code against Windows; [macos-pkg.yml](../.github/workflows/macos-pkg.yml) without its signing jobs (its large package test can be left out: input `large-packages`, then no release accepts the run); the cross test of all of them |
+| `full` | Windows x64, x86 and ARM64 with every test, every install round trip and the release zips; the ARM64 zip on Arm64 Windows; a build without the macOS and Linux targets; the [lifecycle tests](#lifecycle-tests); the installer dialogs clicked through ([tests/smoke/uiwalk-all.ps1](../tests/smoke/uiwalk-all.ps1)) and compared with `kompou preview`; `macos-universal`, `macos-gnome`, `linux-rust` on x64 and Arm64 with kompou-gui, `linux-gnome`, each with the code page corrections against Microsoft's tables; the static Linux programs built in Alpine; the porting layer's PE, SDDL and font code against Windows; [macos-pkg.yml](../.github/workflows/macos-pkg.yml) without its signing jobs (its large package test can be left out: input `large-packages`, then no release accepts the run); the cross test of all of them |
 
 The custom action hosts of the macOS and Linux builds come from
 [cahosts.yml](../.github/workflows/cahosts.yml), built at the same time on Windows: those jobs build
@@ -486,7 +490,7 @@ that need no sandbox.
 ## Who runs what
 
 The test and release workflows are started by hand ([releasing.md](releasing.md#the-workflows) lists every
-workflow). The test workflows (test.yml, macos-pkg.yml) leave their results as artifacts of the run; the release
+workflow). The test workflows (test.yml, macos-pkg.yml, linux-pkg.yml) leave their results as artifacts of the run; the release
 workflows write to the GitHub release of a tag, which the install scripts ([install.md](install.md)) read. The
 scripts that run on your machine write the same files under `.out/` as the jobs upload:
 
@@ -559,6 +563,9 @@ is the version that `package.json` pins, checked against the integrity of `packa
 [.github/workflows/macos-pkg.yml](../.github/workflows/macos-pkg.yml) checks the `.pkg` and `.dmg` files of the macOS targets: built
 by the `kompou` of every system and CPU that has a release, compared, read by other readers, and installed with macOS Installer
 ([macos.md](macos.md#how-the-packages-are-checked)).
+[.github/workflows/linux-pkg.yml](../.github/workflows/linux-pkg.yml) does so for the `.deb` and `.rpm` files of the experimental Linux
+targets, with a `kompou` built with `KOMPOU_LINUX_TARGETS`, and installs them on the distributions
+([linux.md](linux.md#working-on-the-linux-targets)). No other workflow calls it, and a release does not need it.
 
 ## Local signed releases
 

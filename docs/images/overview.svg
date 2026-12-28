@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 310" width="960" height="310" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="13">
-  <title>One installer.ts and your files go into kompou build, which writes a .msi, a .pkg and a .dmg</title>
+  <title>One installer.ts and your files go into kompou build, which writes a .msi, a .pkg and a .dmg, and as an experiment a .deb and an .rpm</title>
   <style>
     text { white-space: pre; }
     .n { font-size: 14px; font-weight: 600; fill: #1d2733; }
@@ -28,23 +28,25 @@
   <text class="n" x="44" y="211">your files</text>
   <text class="s" x="44" y="231">programs, documents, license,</text>
   <text class="s" x="44" y="247">pictures of the installer</text>
-  <rect x="400" y="113" width="170" height="100" rx="10" fill="#e3f4ee" stroke="#2e8b6e" stroke-width="1.4"/>
-  <text class="n" x="414" y="138">kompou build</text>
-  <text class="c" x="414" y="158">--target msi</text>
-  <text class="c" x="414" y="174">--target pkg</text>
-  <text class="c" x="414" y="190">--target dmg</text>
+  <rect x="400" y="97" width="170" height="132" rx="10" fill="#e3f4ee" stroke="#2e8b6e" stroke-width="1.4"/>
+  <text class="n" x="414" y="122">kompou build</text>
+  <text class="c" x="414" y="142">--target msi</text>
+  <text class="c" x="414" y="158">--target pkg</text>
+  <text class="c" x="414" y="174">--target dmg</text>
+  <text class="c" x="414" y="190">--target deb</text>
+  <text class="c" x="414" y="206">--target rpm</text>
   <rect x="660" y="54" width="270" height="70" rx="10" fill="#e7f0fa" stroke="#2f6fb3" stroke-width="1.4"/>
   <text class="n" x="674" y="79">installer.msi</text>
   <text class="s" x="674" y="99">Windows Installer: dialogs, upgrades,</text>
   <text class="s" x="674" y="115">repair and removal</text>
   <rect x="660" y="136" width="270" height="70" rx="10" fill="#efeaf8" stroke="#6b4fa3" stroke-width="1.4"/>
-  <text class="n" x="674" y="161">installer.pkg</text>
-  <text class="s" x="674" y="181">macOS Installer; its uninstaller is</text>
-  <text class="s" x="674" y="197">a second .pkg</text>
-  <rect x="660" y="218" width="270" height="70" rx="10" fill="#efeaf8" stroke="#6b4fa3" stroke-width="1.4"/>
-  <text class="n" x="674" y="243">installer.dmg</text>
-  <text class="s" x="674" y="263">a disk image with the .pkg and</text>
-  <text class="s" x="674" y="279">the uninstaller</text>
+  <text class="n" x="674" y="161">installer.pkg, installer.dmg</text>
+  <text class="s" x="674" y="181">macOS Installer, or a disk image with</text>
+  <text class="s" x="674" y="197">the .pkg; an uninstaller with both</text>
+  <rect x="660" y="218" width="270" height="70" rx="10" fill="#fdf0e2" stroke="#c8701e" stroke-width="1.4" stroke-dasharray="6 4"/>
+  <text class="n" x="674" y="243">installer.deb, installer.rpm</text>
+  <text class="s" x="674" y="263">Debian, Ubuntu; Fedora, RHEL, openSUSE</text>
+  <text class="s" x="674" y="279">experimental: not in the releases</text>
   <g class="line" marker-end="url(#a)">
     <path d="M280 105 H340 V148 H398"/>
     <path d="M280 229 H340 V180 H398"/>

@@ -352,7 +352,7 @@ add_test(NAME init.practice
 # `kompou init`: one installer.ts that builds as every target, and --target for one alone (tests/CliInit.cmake; the
 # porting's tests run it too). Named cli.* for the minimum level (minimum-tests.txt).
 add_test(NAME cli.init-targets
-         COMMAND ${CMAKE_COMMAND} -DKOMPOU=$<TARGET_FILE:kompou> "-DMACOS_TARGETS=${KOMPOU_MACOS_TARGETS}"
+         COMMAND ${CMAKE_COMMAND} -DKOMPOU=$<TARGET_FILE:kompou> "-DMACOS_TARGETS=${KOMPOU_MACOS_TARGETS}" "-DLINUX_TARGETS=${KOMPOU_LINUX_TARGETS}"
                  "-DWORK=${_out}/init-targets" ${_practice_tsc} -P "${CMAKE_CURRENT_SOURCE_DIR}/CliInit.cmake")
 
 # Script custom actions for every platform whose CA host is embedded in kompou.exe
@@ -422,7 +422,8 @@ if(KOMPOU_NODE AND EXISTS "${PROJECT_SOURCE_DIR}/node_modules/typescript")
   add_test(NAME release.sbom
            COMMAND "${KOMPOU_NODE}" "${PROJECT_SOURCE_DIR}/tools/make-sbom.mjs" --version ${PROJECT_VERSION} --arch ${KOMPOU_ARCH}
                    --stage $<TARGET_FILE_DIR:kompou> --choc-dir "${KOMPOU_CHOC_DIR}"
-                   --macos-targets $<IF:$<BOOL:${KOMPOU_MACOS_TARGETS}>,ON,OFF> -o "${_out}/sbom.spdx.json")
+                   --macos-targets $<IF:$<BOOL:${KOMPOU_MACOS_TARGETS}>,ON,OFF>
+                   --linux-targets $<IF:$<BOOL:${KOMPOU_LINUX_TARGETS}>,ON,OFF> -o "${_out}/sbom.spdx.json")
   # 5 packages for kompou.exe alone; with kompou-gui.exe, also the CodeMirror packages and TypeScript of its code editor.
   set_tests_properties(release.sbom PROPERTIES PASS_REGULAR_EXPRESSION "make-sbom: .*sbom\\.spdx\\.json \\([0-9]+ packages, [12] files\\)")
   # kompou-gui's code editor (src/gui/web/codemirror.js) and its license texts are what package-lock.json gives.
@@ -469,8 +470,8 @@ foreach(_entry IN LISTS _failing)
   endif()
 endforeach()
 
-# The release builds have the macOS targets: the option is ON in the release presets and by default.
-add_test(NAME release.macos-targets
+# The release builds have the macOS targets, and not the experimental Linux ones: the options of the release presets and their defaults.
+add_test(NAME release.targets
          COMMAND ${CMAKE_COMMAND} "-DROOT=${PROJECT_SOURCE_DIR}" -P "${CMAKE_CURRENT_SOURCE_DIR}/ReleasePresets.cmake")
 
 # The files cmd.exe runs (*.bat, *.cmd) have CR LF line ends whatever the checkout's settings (tests/LineEnds.cmake):
@@ -485,14 +486,15 @@ else()
 endif()
 
 # macOS packages (--target pkg / dmg, docs/macos.md), in a build with KOMPOU_MACOS_TARGETS.
+# bsdtar reads the packages back (libarchive; the tar.exe of Windows).
+find_program(KOMPOU_BSDTAR NAMES bsdtar)
+if(NOT KOMPOU_BSDTAR AND EXISTS "$ENV{SystemRoot}/System32/tar.exe")
+  file(TO_CMAKE_PATH "$ENV{SystemRoot}/System32/tar.exe" KOMPOU_BSDTAR)
+endif()
 if(KOMPOU_MACOS_TARGETS)
   # Shared with the ports (porting/common/tests/CMakeLists.txt). 7-Zip reads the disk images back where there is one (the
-  # Windows runners of GitHub have it), bsdtar the packages (libarchive; the tar.exe of Windows).
+  # Windows runners of GitHub have it).
   find_program(KOMPOU_7ZIP NAMES 7z 7zz HINTS "$ENV{ProgramFiles}/7-Zip")
-  find_program(KOMPOU_BSDTAR NAMES bsdtar)
-  if(NOT KOMPOU_BSDTAR AND EXISTS "$ENV{SystemRoot}/System32/tar.exe")
-    file(TO_CMAKE_PATH "$ENV{SystemRoot}/System32/tar.exe" KOMPOU_BSDTAR)
-  endif()
   set(_mac_out "${_out}")
   set(_mac_typescript TRUE)
   include("${CMAKE_CURRENT_SOURCE_DIR}/macos/PkgTests.cmake")
@@ -505,6 +507,24 @@ else()
   add_test(NAME macos.not-built-sign COMMAND kompou sign --stage pkg "${_out}/keys-macos.pkg" --dry-run)
   set_tests_properties(macos.not-built-pkg macos.not-built-dmg macos.not-built-stage macos.not-built-sign PROPERTIES
                        PASS_REGULAR_EXPRESSION "error KOMPOU0005")
+endif()
+
+# Nothing of the other packages depends on the writers of the Linux ones, and a build without these has none of their code.
+add_test(NAME linux.separation
+         COMMAND ${CMAKE_COMMAND} "-DROOT=${PROJECT_SOURCE_DIR}" "-DKOMPOU=$<TARGET_FILE:kompou>" "-DLINUX_TARGETS=${KOMPOU_LINUX_TARGETS}"
+                 -P "${CMAKE_CURRENT_SOURCE_DIR}/linux/Separation.cmake")
+# Linux packages (--target deb and rpm, docs/linux.md), in a build with KOMPOU_LINUX_TARGETS; shared with the ports too.
+if(KOMPOU_LINUX_TARGETS)
+  set(_linux_out "${_out}")
+  include("${CMAKE_CURRENT_SOURCE_DIR}/linux/LinuxTests.cmake")
+else()
+  foreach(_format deb rpm)
+    add_test(NAME linux.not-built-${_format} COMMAND kompou build
+             "${CMAKE_CURRENT_SOURCE_DIR}/integration/keys-linux.ts" --target ${_format} -o "${_out}/keys-linux.${_format}")
+    set_tests_properties(linux.not-built-${_format} PROPERTIES PASS_REGULAR_EXPRESSION "error KOMPOU0005")
+  endforeach()
+  add_test(NAME linux.not-built-sign COMMAND kompou sign --stage rpm "${_out}/keys-linux.rpm" --dry-run)
+  set_tests_properties(linux.not-built-sign PROPERTIES PASS_REGULAR_EXPRESSION "error KOMPOU0005")
 endif()
 
 # Definitions that build but must warn; the expected code is on the first line: `// expect: CODE`
@@ -561,7 +581,7 @@ add_test(NAME cli.target-unknown COMMAND kompou build "${_minimal}" --target app
 set_tests_properties(cli.target-unknown PROPERTIES PASS_REGULAR_EXPRESSION "error KOMPOU0003")
 add_test(NAME cli.target-msi-only COMMAND kompou build "${_minimal}" --target pkg --validate -o "${_out}/cli-target.pkg")
 set_tests_properties(cli.target-msi-only PROPERTIES PASS_REGULAR_EXPRESSION "error KOMPOU0004 at --validate")
-# kompou targets: every target, and whether this kompou can build it (KOMPOU_MACOS_TARGETS).
+# kompou targets: every target, and whether this kompou can build it (KOMPOU_MACOS_TARGETS, KOMPOU_LINUX_TARGETS).
 if(KOMPOU_MACOS_TARGETS)
   set(_macos_notes "")
   set(_macos_available "true")
@@ -569,12 +589,19 @@ else()
   set(_macos_notes "[(]not in this build[)]")
   set(_macos_available "false")
 endif()
+if(KOMPOU_LINUX_TARGETS)
+  set(_linux_notes "[(]experimental[)]")
+  set(_linux_available "true")
+else()
+  set(_linux_notes "[(]experimental, not in this build[)]")
+  set(_linux_available "false")
+endif()
 add_test(NAME cli.targets COMMAND kompou targets)
 set_tests_properties(cli.targets PROPERTIES PASS_REGULAR_EXPRESSION
-  "^msi  [^\n]*[(]default[)]\r?\npkg  [^\n(]*${_macos_notes}\r?\ndmg  [^\n(]*${_macos_notes}\r?\n$")
+  "^msi  [^\n]*[(]default[)]\r?\npkg  [^\n(]*${_macos_notes}\r?\ndmg  [^\n(]*${_macos_notes}\r?\ndeb  [^\n(]*${_linux_notes}\r?\nrpm  [^\n(]*${_linux_notes}\r?\n$")
 add_test(NAME cli.targets-json COMMAND kompou targets --json)
 set_tests_properties(cli.targets-json PROPERTIES PASS_REGULAR_EXPRESSION
-  "\"name\":\"msi\"[^}]*\"default\":true,\"experimental\":false,\"available\":true}.*\"name\":\"pkg\"[^}]*\"default\":false,\"experimental\":false,\"available\":${_macos_available}}.*\"name\":\"dmg\"[^}]*\"default\":false,\"experimental\":false,\"available\":${_macos_available}}")
+  "\"name\":\"msi\"[^}]*\"default\":true,\"experimental\":false,\"available\":true}.*\"name\":\"pkg\"[^}]*\"default\":false,\"experimental\":false,\"available\":${_macos_available}}.*\"name\":\"dmg\"[^}]*\"default\":false,\"experimental\":false,\"available\":${_macos_available}}.*\"name\":\"deb\"[^}]*\"default\":false,\"experimental\":true,\"available\":${_linux_available}}.*\"name\":\"rpm\"[^}]*\"default\":false,\"experimental\":true,\"available\":${_linux_available}}")
 add_test(NAME cli.targets-unknown-argument COMMAND kompou targets --all)
 set_tests_properties(cli.targets-unknown-argument PROPERTIES PASS_REGULAR_EXPRESSION "unknown option '--all'")
 # --help of every command, and what a command does not take: exit code 2, and nothing is written (tests/CliOptions.cmake;

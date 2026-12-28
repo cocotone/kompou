@@ -55,6 +55,16 @@ ir::Package ──▶ pkg::check (macOS folders, features → packages) ──�
                                                  package.dmg
 ```
 
+For Linux (`--target deb`, `--target rpm`, experimental, [linux.md](linux.md)) a third backend, which uses no API of the OS either:
+
+```
+ir::Package ──▶ linuxpkg::check (Linux folders) ──▶ linuxpkg::lower()   src/linuxpkg/Check.cpp, Lower.cpp
+                                                      ▼
+              scripts · tar.gz (miniz) · ar   or   header · cpio.gz      src/linuxpkg/Scripts.cpp, Tar.cpp, Deb.cpp, Rpm.cpp
+                                    ▼                     ▼
+                               package.deb           package.rpm
+```
+
 | Directory | Contents |
 | --------- | -------- |
 | `src/cli` | the commands of `kompou` |
@@ -67,6 +77,7 @@ ir::Package ──▶ pkg::check (macOS folders, features → packages) ──�
 | `src/msi` | the `.msi` backend: schema (generated from the Windows Installer `_Validation` table), in-memory tables, lowering, writer, cabinet, ICE runner, installer dialogs (`Ui.cpp`, texts in `UiStrings.cpp`). Also what reads packages: dump/snapshots, package comparison and upgrade checks (`Compare.cpp`), `kompou import` (`Import.cpp`), `kompou inspect` (`Inspect.cpp`), dialog preview (`Preview.cpp`) |
 | `src/pkg` | the macOS installer package: checks of a definition for macOS, lowering to component packages, the Distribution and PackageInfo XML, Bom, cpio and xar, and the uninstaller ([macos.md](macos.md)) |
 | `src/dmg` | the disk image: the HFS+ volume (TN1150), the `.DS_Store` of its Finder window, UDIF (UDZO) |
+| `src/linuxpkg` | the packages for Linux: checks of a definition for Linux, lowering to files and links, the scripts, tar and ar of a `.deb`, header and cpio of an `.rpm` ([linux.md](linux.md)) |
 | `src/sign` | code signing: `signing.json`, what to sign, the staging folder, the signing tools ([signing.md](signing.md)) |
 | `src/practice` | the practices, and the definitions that `kompou init --practice` writes from them |
 | `src/project` | the example definition that `kompou init` and the **New installer…** of `kompou-gui` write |
@@ -99,8 +110,8 @@ later. MSI-only escape hatches (`tables`, `sequences`) live in `Package::msi`.
   CMake at a pinned commit. It is the source of QuickJS and also provides the engine wrapper and
   JSON code (see "Dependencies" under Design decisions).
 - [miniz](https://github.com/richgel999/miniz) (MIT): deflate, inflate and CRC-32 for the macOS
-  packages ([macos.md](macos.md)), fetched by CMake as a pinned release. SHA-1 (the checksums of a
-  `.pkg`) is Kompou's own code (`src/core/Sha1.cpp`), so it does not need an OS API on macOS and Linux.
+  and Linux packages ([macos.md](macos.md), [linux.md](linux.md)), fetched by CMake as a pinned release. SHA-1 (the checksums of a
+  `.pkg`, the header of an `.rpm`) is Kompou's own code (`src/core/Sha1.cpp`), so it does not need an OS API on macOS and Linux.
 - esbuild is an external executable. It is not linked and is found at run time.
 - kompou-gui's code editor is [CodeMirror 6](https://codemirror.net/) (MIT), npm packages pinned by
   `package-lock.json` and bundled into `src/gui/web/codemirror.js` by `tools/bundle-codemirror.mjs`.
@@ -368,8 +379,8 @@ so they can be reviewed.
 
 ## Out of scope
 
-Kompou builds one Windows Installer package (.msi) per product, and for macOS one installer package
-(.pkg) and the disk image that carries it (.dmg). These are out of scope;
+Kompou builds one Windows Installer package (.msi) per product, for macOS one installer package
+(.pkg) and the disk image that carries it (.dmg), and for Linux, as an experiment, one package per format (.deb, .rpm). These are out of scope;
 [cookbook.md](cookbook.md#what-kompou-does-not-build) lists what to do instead.
 
 - **Bundles / bootstrappers** (a setup.exe that installs prerequisites and chains packages). This is
@@ -394,6 +405,11 @@ archive (xar, Bom, cpio and the Distribution XML, in plain C++ with miniz for de
 writes the disk image (an HFS+ volume with the `.pkg`, its uninstaller and a `.DS_Store`, compressed into UDIF), so that
 every platform builds the same bytes. Signing and notarization go through the macOS signers of
 `src/sign` (rcodesign, apple, quill).
+
+The Linux packages (`--target deb`, `--target rpm`, [linux.md](linux.md)) are a third one, `src/linuxpkg`. They are experimental: only `KOMPOU_LINUX_TARGETS=ON` compiles it, and nothing of the
+other two depends on it (the test `linux.separation`). It writes the archives itself, so that no
+`dpkg-deb` or `rpmbuild` is needed and every platform builds the same bytes. An `.rpm` is signed without `rpmsign`: `gpg` signs the header, and
+`src/sign/RpmPackage` puts the signature into the package.
 
 ## Limitations / future work
 

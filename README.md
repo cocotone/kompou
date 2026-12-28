@@ -4,6 +4,7 @@
 
 Kompou builds the installers of your product from one TypeScript file: a `.msi` for Windows, a `.pkg` and a `.dmg`
 for macOS. It is a command-line tool with an optional desktop app, `kompou-gui`, and it runs on Windows, macOS and Linux.
+Packages for Linux, a `.deb` and an `.rpm`, are [experimental](docs/linux.md): the releases do not build them.
 
 ## Quick start
 
@@ -30,7 +31,7 @@ kompou build                # installer.msi, for Windows
 kompou build --target pkg   # installer.pkg and its uninstaller, for macOS
 ```
 
-Both builds work on all three systems. The package installs one text file: open `installer.ts` and put your own
+Every build works on all three systems. The package installs one text file: open `installer.ts` and put your own
 product in its place. [Getting started](docs/getting-started.md) goes on from here, up to the second release.
 
 [docs/install.md](docs/install.md) says what the scripts do, and how to pin a version in CI, update and uninstall.
@@ -63,7 +64,7 @@ This is what we hold to while making it:
 
 ## How it works
 
-![One installer.ts and your files go into kompou build, which writes a .msi, a .pkg and a .dmg](docs/images/overview.svg)
+![One installer.ts and your files go into kompou build, which writes a .msi, a .pkg and a .dmg, and as an experiment a .deb and an .rpm](docs/images/overview.svg)
 
 You describe what to install, and Kompou writes the package. This definition installs one program into Program Files:
 
@@ -93,9 +94,9 @@ export default defineProduct({
   `product.table("AnyTable")` reaches the tables that have no key of their own.
 - **Upgrades work without extra settings.** Component GUIDs stay the same from version to version, and a new version
   replaces the old one.
-- **One definition can serve both systems.** `target()` tells which package is being built, so that folders and files
+- **One definition can serve every system.** `target()` tells which package is being built, so that folders and files
   can differ: [examples/desktop-app](examples/desktop-app/installer.ts) installs a program with a Start menu
-  shortcut on Windows and an `.app` on macOS.
+  shortcut on Windows, an `.app` on macOS, and a program with an entry in the menu on Linux.
 
 ## What do you want to do?
 
@@ -104,6 +105,7 @@ export default defineProduct({
 | **Describe the product** | | |
 | Install files, registry keys, shortcuts, services, file types | `defineProduct()` | [definition.md](docs/definition.md), [cookbook.md](docs/cookbook.md) |
 | Build for macOS | `--target pkg`, `--target dmg` | [macos.md](docs/macos.md) |
+| Build for Linux (experimental) | `--target deb`, `--target rpm`, in a `kompou` you build with `KOMPOU_LINUX_TARGETS` | [linux.md](docs/linux.md) |
 | Show installer dialogs | `ui: { dialogs: "setupType" }` | [ui.md](docs/ui.md) |
 | Ship in several languages | `--culture ja-JP,en-US` | [localization.md](docs/localization.md) |
 | Run your own code during the installation | JavaScript custom actions | [custom-actions.md](docs/custom-actions.md) |
@@ -115,7 +117,7 @@ export default defineProduct({
 | Run the ICE rules of the Windows SDK | `kompou build --validate` | [diagnostics.md](docs/diagnostics.md) |
 | Find a broken upgrade before your users do | `kompou build --baseline old.msi` | [cli.md](docs/cli.md#build) |
 | See what a `.msi` does to a PC, without installing it | `kompou inspect`, `kompou-gui` | [gui.md](docs/gui.md) |
-| Sign the files and the package, notarize for macOS | `kompou build --signing signing.json` | [signing.md](docs/signing.md) |
+| Sign the files and the package (`.msi`, `.pkg`, `.dmg`), notarize for macOS | `kompou build --signing signing.json` | [signing.md](docs/signing.md) |
 | Install and uninstall it in a clean Windows or macOS | `extras/` | [extras/](extras/README.md) |
 | **Automate** | | |
 | Let a coding agent write the definition | `llms.txt`, `--json-diagnostics` | [llms.txt](docs/llms.txt) |
@@ -144,6 +146,7 @@ Every system builds every package. What needs Windows Installer itself stays on 
 | --- | --- | --- | --- |
 | CPU | x64, x86, Arm64 | Apple silicon, Intel | x64, Arm64 |
 | Build `.msi`, `.pkg` and `.dmg` | yes | yes | yes |
+| Build `.deb` and `.rpm` (experimental) | in a build from source | in a build from source | in a build from source |
 | ICE validation (`--validate`) | yes, with the Windows SDK | no | no |
 | Desktop app, `kompou-gui` | included | included | in the `-gui`, `.deb` and `.rpm` packages |
 

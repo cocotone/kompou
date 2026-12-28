@@ -7,7 +7,8 @@ choose does the signing: jsign, signtool, or any command. Kompou never holds a c
 private key or cloud credentials.
 
 macOS installer packages (`--target pkg`) are signed the same way, with Apple's certificates and
-notarization: see [macOS packages](#macos-packages). For a coding agent that sets up signing in a
+notarization: see [macOS packages](#macos-packages). An `.rpm` (`--target rpm`, experimental) is signed with a GPG key:
+see [linux.md](linux.md#signing). For a coding agent that sets up signing in a
 project, [signing-agents.md](signing-agents.md) covers secrets, tool versions, what to ask the user
 first and how to check the result.
 
@@ -144,13 +145,14 @@ given to `--signing`. Relative paths in it are relative to signing.json.
 
 | Key | Meaning |
 | --- | ------- |
-| `signer` | **required.** `"jsign"`, `"signtool"` or `"command"`; for macOS packages `"rcodesign"`, `"apple"` or `"quill"` ([macOS packages](#macos-packages)) |
+| `signer` | **required.** `"jsign"`, `"signtool"` or `"command"`; for macOS packages `"rcodesign"`, `"apple"` or `"quill"` ([macOS packages](#macos-packages)); for an `.rpm` `"gpg"` ([experimental](compatibility.md#experimental); [linux.md](linux.md#signing)) |
 | `jsign` | `jar` (or the `KOMPOU_JSIGN_JAR` environment variable), `java` (default: `JAVA_HOME`, then `PATH`), or `executable` for a jsign launcher |
 | `signtool` | `path` of signtool.exe (default: `PATH`, then the newest Windows SDK) |
 | `command` | `sign` and optionally `timestamp`: argument templates (see [Any signing command](#any-signing-command)) |
 | `keystore` | the key, for jsign and signtool: `type` `"pkcs12"`, `"certStore"`, `"artifactSigning"` or `"esigner"` |
 | `timestamp` | `{ "urls": [...], "retries": 3, "retryWait": 10 }`, or `"none"` |
 | `developerIdApplication`, `developerIdInstaller`, `notarization`, `rcodesign`, `quill` | macOS packages: see [macOS packages](#macos-packages) |
+| `gpg` | `key`, `path`, `homedir`, `passphraseEnv`, for an `.rpm`: see [linux.md](linux.md#signing) |
 | `verify` | an extra check run on every signed file, e.g. `["osslsigncode", "verify", "-CAfile", "root.pem", "-in", "{file}"]` |
 
 Which keystore each signer takes:
@@ -297,7 +299,7 @@ call the program, or `powershell -File script.ps1`.
 | `{files}` | as an argument of its own: one argument per file (several files per run) |
 | `{file}` | one run per file, with this file |
 | `{description}`, `{url}` | the definition's `signing.description` and `signing.url` |
-| `{kind}` | `pe`, `script`, `cab` or `msi` |
+| `{kind}` | `pe`, `script`, `cab` or `msi`; for macOS `macho`, `bundle`, `pkg` or `dmg`; `rpm` |
 | `{timestampUrl}` | the timestamp server being tried |
 | `{env:NAME}` | the environment variable NAME (masked in the log) |
 
@@ -325,6 +327,8 @@ with the next server; with a separate `"timestamp"` template, only that one is.
   their values (`***`) in everything it prints: the command lines it runs, the tools' output,
   the diagnostics.
 - jsign gets passwords as `env:NAME` and reads them itself; nothing secret is on its command line.
+- gpg reads the passphrase of `passphraseEnv` from a file that only the user can read, as rcodesign does with the password of a
+  `.p12`. Kompou removes it when the run ends.
 - External tools get their arguments as an array, never through a shell, and Kompou changes no
   certificate store.
 
@@ -333,7 +337,8 @@ with the next server; with a separate `"timestamp"` template, only that one is.
 A signature without a timestamp stops being valid when the certificate expires; with one, it stays
 valid. A timestamp is therefore required: signing.json without `timestamp` is an error (`KOMPOU0404`).
 `"timestamp": "none"` must be written out, and is reported on every build (`KOMPOU0405`): for test
-certificates only. The macOS signers use Apple's timestamp server when `timestamp` is left out.
+certificates only. The macOS signers use Apple's timestamp server when `timestamp` is left out. The `gpg` signer takes no
+`timestamp`: rpm does not use one.
 
 The servers are tried in order, each `retries + 1` times with `retryWait` seconds between attempts
 (defaults 3 and 10). When every server fails, the build fails (`KOMPOU0410`). signtool signs first and

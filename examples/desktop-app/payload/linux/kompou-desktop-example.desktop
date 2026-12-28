@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Kompou Desktop Example
+Comment=Starts the example program
+Exec=/opt/kompou-desktop-example/kompou-desktop-example
+Icon=kompou-desktop-example
+# For the stand-in, which writes text: leave it out for a program with a window.
+Terminal=true
+Categories=Utility;

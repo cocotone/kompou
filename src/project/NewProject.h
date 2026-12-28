@@ -10,7 +10,8 @@
 
 namespace kompou::project {
 
-/// The example definition for one target, or for all of them (no target), with a new upgradeCode.
+/// The example definition for one target, or for all of them (no target), with a new upgradeCode. That for all of them has the
+/// experimental Linux targets only when this kompou has them.
 std::string exampleInstaller(std::optional<pipeline::Target> target);
 
 /// The README.txt that the example definition installs.

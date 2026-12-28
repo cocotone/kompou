@@ -21,10 +21,10 @@
   <text class="name" x="50" y="104">hello</text>
   <rect x="222" y="90" width="84" height="20" rx="10" fill="#e7f0fa"/><text class="pill" x="264" y="104" text-anchor="middle" fill="#2f6fb3">per machine</text>
   <text class="n" x="50" y="130">The smallest useful package</text>
-  <text class="s" x="50" y="150">One file into Program Files, or into</text>
-  <text class="s" x="50" y="168">/Library/Application Support on macOS</text>
-  <text class="s" x="50" y="186">(.msi, .pkg, .dmg). Start here to see the</text>
-  <text class="s" x="50" y="204">shape of installer.ts.</text>
+  <text class="s" x="50" y="150">One file into Program Files, into</text>
+  <text class="s" x="50" y="168">/Library/Application Support on macOS,</text>
+  <text class="s" x="50" y="186">or into /opt on Linux. Start here to see</text>
+  <text class="s" x="50" y="204">the shape of installer.ts.</text>
   <rect class="cmd" x="44" y="228" width="262" height="24" rx="5"/>
   <text class="c" x="52" y="244">kompou build hello/installer.ts</text>
 
@@ -97,21 +97,21 @@
   <rect class="card" x="30" y="478" width="900" height="132" rx="10"/>
   <rect x="30" y="478" width="6" height="132" rx="3" fill="#b8325a"/>
   <text class="name" x="50" y="504">desktop-app</text>
-  <rect x="784" y="490" width="132" height="20" rx="10" fill="#fbe8ee"/><text class="pill" x="850" y="504" text-anchor="middle" fill="#b8325a">Windows and macOS</text>
-  <text class="n" x="50" y="530">A program for Windows, an .app for macOS</text>
-  <text class="s" x="50" y="550">Windows: Program Files and a shortcut in the Start menu. macOS: the .app in /Applications.</text>
-  <text class="s" x="50" y="568">One definition for the .msi, the .pkg and the .dmg, with upgrades: a start for your own application.</text>
+  <rect x="766" y="490" width="150" height="20" rx="10" fill="#fbe8ee"/><text class="pill" x="841" y="504" text-anchor="middle" fill="#b8325a">Windows, macOS, Linux</text>
+  <text class="n" x="50" y="530">An application for every system, from one definition</text>
+  <text class="s" x="50" y="550">Windows: Program Files and a shortcut in the Start menu. macOS: the .app in /Applications. Linux: /opt, an entry in the menu and a command.</text>
+  <text class="s" x="50" y="568">A .msi, a .pkg, a .dmg, and the experimental .deb and .rpm, with upgrades: a start for your own application.</text>
   <rect class="cmd" x="44" y="576" width="420" height="24" rx="5"/>
-  <text class="c" x="52" y="592">kompou build desktop-app/installer.ts --target dmg</text>
+  <text class="c" x="52" y="592">kompou build desktop-app/installer.ts --target pkg</text>
 
   <!-- audio-plugin -->
   <rect class="card" x="30" y="624" width="900" height="132" rx="10"/>
   <rect x="30" y="624" width="6" height="132" rx="3" fill="#b8325a"/>
   <text class="name" x="50" y="650">audio-plugin</text>
-  <rect x="784" y="636" width="132" height="20" rx="10" fill="#fbe8ee"/><text class="pill" x="850" y="650" text-anchor="middle" fill="#b8325a">Windows and macOS</text>
-  <text class="n" x="50" y="676">One definition, three targets: .msi, .pkg and .dmg</text>
-  <text class="s" x="50" y="696">VST3 and CLAP on Windows; VST3, Audio Unit and CLAP bundles on macOS; factory presets with VST3.</text>
-  <text class="s" x="50" y="714">target() picks the folders: Common Files and ProgramData, or /Library/Audio. A feature per format.</text>
+  <rect x="766" y="636" width="150" height="20" rx="10" fill="#fbe8ee"/><text class="pill" x="841" y="650" text-anchor="middle" fill="#b8325a">Windows, macOS, Linux</text>
+  <text class="n" x="50" y="676">An audio plug-in for every system, from one definition</text>
+  <text class="s" x="50" y="696">VST3 and CLAP on Windows; VST3, Audio Unit and CLAP on macOS; VST3, CLAP and LV2 on Linux; factory presets with VST3.</text>
+  <text class="s" x="50" y="714">target() picks the folders: Common Files and ProgramData, /Library/Audio, or /usr/lib and /usr/share. A feature per format.</text>
   <rect class="cmd" x="44" y="722" width="420" height="24" rx="5"/>
   <text class="c" x="52" y="738">kompou build audio-plugin/installer.ts --target pkg</text>
 

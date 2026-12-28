@@ -23,6 +23,7 @@ New to Kompou? [Install it](install.md), then follow [Getting started](getting-s
 | [custom-actions.md](custom-actions.md) | your own JavaScript or TypeScript code during the installation |
 | [macos.md](macos.md) | `.pkg` and `.dmg`: `target()`, the `macos` section, folders, languages, what is inside the files |
 | [macos-upgrades.md](macos-upgrades.md) | what an upgrade of a `.pkg` keeps, moves and removes, compared with `.msi` and `.deb` |
+| [linux.md](linux.md) | experimental: `.deb` for Debian and Ubuntu, `.rpm` for Fedora, RHEL and openSUSE: the `linux` section, folders, dependencies, services, scripts |
 | [samples/](samples/) | short samples, one subject each |
 | [types/msi.d.ts](../types/msi.d.ts) | the API itself: every type, with comments |
 
@@ -73,10 +74,10 @@ Each picture is shown in the page it belongs to. This is the whole list.
 
 | | |
 | - | - |
-| [overview.svg](images/overview.svg) | from one `installer.ts` to a `.msi`, a `.pkg` and a `.dmg` |
+| [overview.svg](images/overview.svg) | from one `installer.ts` to a `.msi`, a `.pkg` and a `.dmg`, and the experimental `.deb` and `.rpm` |
 | [getting-started.svg](images/getting-started.svg) | the first package, step by step |
 | [commands.svg](images/commands.svg) | the `kompou` commands and what each one reads and writes |
-| [pipeline.svg](images/pipeline.svg) | how `kompou build` turns installer.ts into a package: a `.msi`, or a `.pkg` and a `.dmg` for macOS |
+| [pipeline.svg](images/pipeline.svg) | how `kompou build` turns installer.ts into a package: a `.msi`, a `.pkg` and a `.dmg` for macOS, or an experimental `.deb` and `.rpm` for Linux |
 | [definition-to-tables.svg](images/definition-to-tables.svg) | which definition key writes which table |
 | [sequences.svg](images/sequences.svg) | what runs when during an installation |
 | [custom-actions.svg](images/custom-actions.svg) | how a script custom action is packaged and run |
@@ -121,7 +122,7 @@ Each picture is shown in the page it belongs to. This is the whole list.
 | [practices-search.svg](images/practices-search.svg) | where Kompou finds practices, in order |
 | [practice-installer.svg](images/practice-installer.svg) | the parts of the `installer.ts` made from a practice |
 | [gui-new-installer.svg](images/gui-new-installer.svg) | `kompou-gui`: a new installer from a practice |
-| [audio-plugin-folders.svg](images/audio-plugin-folders.svg) | where each audio plug-in format goes, per machine and per user |
+| [audio-plugin-folders.svg](images/audio-plugin-folders.svg) | where each audio plug-in format goes on Windows, per machine and per user |
 | [migration.svg](images/migration.svg) | moving a released product to Kompou: import, rebuild and diff, next release |
 | [diagnostics.svg](images/diagnostics.svg) | diagnostic codes by stage, and the parts of a diagnostic |
 | [security.svg](images/security.svg) | the security model: build time, the package, install time |

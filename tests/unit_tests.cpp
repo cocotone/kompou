@@ -11,6 +11,8 @@
 #include "ir/FromJson.h"
 #include "ir/Localization.h"
 #include "js/QuickJS.h"
+#include "linuxpkg/Check.h"
+#include "linuxpkg/Folders.h"
 #include "msi/Cabinet.h"
 #include "msi/Compare.h"
 #include "msi/Import.h"
@@ -25,9 +27,20 @@
 #include "practice/Generate.h"
 #include "practice/Practices.h"
 #include "project/NewProject.h"
-#if KOMPOU_MACOS_TARGETS
+#if KOMPOU_MACOS_TARGETS || KOMPOU_LINUX_TARGETS
 #include "core/Compress.h"
 #include "core/Sha1.h"
+#endif
+#if KOMPOU_LINUX_TARGETS
+#include "linuxpkg/Deb.h"
+#include "linuxpkg/Elf.h"
+#include "linuxpkg/Lower.h"
+#include "linuxpkg/Rpm.h"
+#include "linuxpkg/Scripts.h"
+#include "linuxpkg/Tar.h"
+#include "sign/Sha256.h"
+#endif
+#if KOMPOU_MACOS_TARGETS
 #include "dmg/DsStore.h"
 #include "dmg/Hfs.h"
 #include "dmg/Udif.h"
@@ -283,10 +296,10 @@ TEST(pe_meaning_of_a_resource_tree_that_shares_its_directories) {
     CHECK_EQ(msi::peMeaningJson(shared(100, 0)), std::string());    // a million resources
 }
 
-#if KOMPOU_MACOS_TARGETS
+#if KOMPOU_MACOS_TARGETS || KOMPOU_LINUX_TARGETS
 // ---------------------------------------------------------------------------
-// SHA-1 (core/Sha1, the checksums of the macOS package formats). With the macOS targets only, as
-// the writers below.
+// SHA-1 (core/Sha1, the checksums of the macOS package formats and of the header of an .rpm). With one of these targets
+// only, as the writers below.
 
 TEST(sha1_matches_fips_vectors) {
     CHECK_EQ(sha1Hex(""), std::string("da39a3ee5e6b4b0d3255bfef95601890afd80709"));
@@ -2201,6 +2214,603 @@ TEST(msi_import_reads_its_folder_only) {
     CHECK(loose.ok && loose.report.missingFiles == 0);
     CHECK_EQ(readBytes(out / "files" / "INSTALLFOLDER" / "hello.txt"), std::string("loose"));
 }
+
+// ---------------------------------------------------------------------------
+// Linux packages (src/linuxpkg): the folders and the checks of --target deb
+
+struct LinuxChecked {
+    bool ok = false;
+    Diagnostics diags;
+    ir::Package pkg;
+    linuxpkg::Layout layout;
+};
+
+LinuxChecked linuxCheck(const std::string& json, const std::string& target = "deb") {
+    LinuxChecked c;
+    if (!ir::packageFromJson(json, fixtures(), c.pkg, c.diags)) return c;
+    c.ok = linuxpkg::check(c.pkg, target, c.layout, c.diags);
+    return c;
+}
+
+const char* const kLinuxNames = R"("packageName": "unit-app", "maintainer": "Unit <unit@example.com>")";
+
+/// A file in /opt/unit-app; `linux`, `component`, `product` and `more` (top-level keys) are added.
+std::string linuxDefinition(const std::string& linux = kLinuxNames, const std::string& component = {}, const std::string& product = {},
+                            const std::string& more = {}) {
+    return R"({
+      "product": { "name": "Unit", "manufacturer": "Kompou tests", "version": "1.0.0",
+                   "upgradeCode": "{2FA96AF0-60F3-47A9-9B86-62996CE2215B}")" + product + R"( },
+      "directories": { "APP": { "parent": "LinuxOptFolder", "name": "unit-app" } },
+      "features": { "Main": { "title": "Main" } },
+      "components": { "Bin": { "directory": "APP", "feature": "Main", "file": "hello.txt")" + component + R"( } },
+      "linux": { )" + linux + " }" + more + "}";
+}
+
+TEST(linux_names_and_versions) {
+    for (auto good : {"ab", "example-synth", "lib3ds", "g++", "0ad", "a.b"}) CHECK(linuxpkg::isPackageName(good));
+    for (auto bad : {"", "a", "Example", "-a", "a_b", "a b", "a/b", "\xE6\x97\xA5\xE6\x9C\xAC"}) CHECK(!linuxpkg::isPackageName(bad));
+    for (auto good : {"1", "1.2.3", "2.0.0~beta1", "1.0+git5"}) CHECK(linuxpkg::isVersion(good));
+    for (auto bad : {"", "v1", "1.0-1", "1:2", "1 0", "1.0\n"}) CHECK(!linuxpkg::isVersion(bad));
+    for (auto good : {"libc6", "libc6 (>= 2.35)", "libgtk-3-0t64 (>= 3.24) | libgtk-3-0", "python3:any (>= 3.9)", "a1 (= 1:2.3-4ubuntu1)", "x1(<<2)"})
+        CHECK(linuxpkg::isDebRelation(good));
+    for (auto bad : {"", "libc6, libm", "libc6 >= 2", "libc6 (2.35)", "libc6 (>= )", "libc6 (>= 2", "a1 |", "libc6\nX: y", "a1 (>= 1\n)", "a1:"})
+        CHECK(!linuxpkg::isDebRelation(bad));
+    for (auto good : {"/usr/bin/x", "/opt"}) CHECK(linuxpkg::isInstallPath(good));
+    for (auto bad : {"", "/", "usr/bin", "/usr/", "/usr//x", "/usr/../x", "/usr/./x", "/a\nb"}) CHECK(!linuxpkg::isInstallPath(bad));
+}
+
+TEST(linux_rpm_relations) {
+    auto read = [](const std::string& s) {
+        auto r = linuxpkg::parseRpmRelation(s);
+        return r ? r->name + "|" + r->compare + "|" + r->version : "no";
+    };
+    CHECK_EQ(read("gtk3"), std::string("gtk3||"));
+    CHECK_EQ(read("gtk3 >= 1:3.24-2~rc1^git"), std::string("gtk3|>=|1:3.24-2~rc1^git"));
+    CHECK_EQ(read("a = 1"), std::string("a|=|1"));
+    for (auto alone : {"/usr/bin/python3", "libasound.so.2()(64bit)", "libc.so.6(GLIBC_2.34)(64bit)", "pkgconfig(x)", "_x", "(a or b)", "((a and b) or c >= 1)"})
+        CHECK_EQ(read(alone), std::string(alone) + "||");
+    for (auto bad : {"", " a", "a ", "a >=", "a >= x", "a == 1", "a (>= 1)", "a, b", "a>=1", "a b", "a | b", "a\nb", "(a or b", "(a)", "(a or b) c", "(a b))", "-a"})
+        CHECK_EQ(read(bad), std::string("no"));
+    // The section: the license is required, and each target checks its own.
+    const std::string names = kLinuxNames;
+    auto code = [&](const std::string& rpm, const char* target = "rpm") {
+        auto c = linuxCheck(linuxDefinition(names + ", \"rpm\": {" + rpm + "}"), target);
+        return c.diags.items.empty() ? std::string() : c.diags.items[0].code;
+    };
+    CHECK_EQ(code(R"("license": "MIT")"), std::string());
+    CHECK_EQ(code(""), std::string("KOMPOU1817"));
+    CHECK_EQ(code("", "deb"), std::string());
+    CHECK_EQ(code(R"("license": "MIT\nx")"), std::string("KOMPOU1816"));
+    for (auto key : {"requires", "recommends", "conflicts", "obsoletes"})
+        CHECK_EQ(code(R"("license": "MIT", ")" + std::string(key) + R"json(": ["libc6 (>= 2)"])json"), std::string("KOMPOU1812"));
+    CHECK_EQ(code(R"json("license": "MIT", "requires": ["(a or b)"])json"), std::string());
+    CHECK_EQ(code(R"json("license": "MIT", "obsoletes": ["(a or b)"])json"), std::string("KOMPOU1812"));
+}
+
+TEST(linux_folders_and_paths) {
+    auto c = linuxCheck(linuxDefinition());
+    CHECK(c.ok);
+    CHECK_EQ(c.diags.items.size(), size_t(0));
+    CHECK_EQ(c.layout.paths["APP"], std::string("/opt/unit-app"));
+    CHECK_EQ(c.layout.files, size_t(1));
+    CHECK(linuxpkg::findLinuxFolder("ProgramFiles64Folder") == nullptr);
+    CHECK_EQ(std::string(linuxpkg::findLinuxFolder("LinuxSystemdSystemFolder")->path), std::string("/usr/lib/systemd/system"));
+    // Folders of the other systems, here and there.
+    for (auto folder : {"ProgramFiles64Folder", "MacLibraryFolder"}) {
+        auto other = linuxCheck(replaceAll(linuxDefinition(), "LinuxOptFolder", folder));
+        CHECK(!other.ok && hasCode(other.diags, "KOMPOU1804"));
+        CHECK(hasCode(linuxCheck(linuxDefinition(kLinuxNames, R"(, "createFolders": [")" + std::string(folder) + "\"]")).diags, "KOMPOU1804"));
+    }
+    CHECK(hasCode(macCheck(replaceAll(macDefinition(macComponents("")), "MacVST3Folder", "LinuxVST3Folder")).diags, "KOMPOU1704"));
+    // The rules that every target has.
+    CHECK(hasCode(linuxCheck(replaceAll(linuxDefinition(), "LinuxOptFolder", "Nowhere")).diags, "KOMPOU1013"));
+    CHECK(hasCode(linuxCheck(replaceAll(linuxDefinition(), "\"LinuxOptFolder\"", "\"APP\"")).diags, "KOMPOU1014"));
+    CHECK(hasCode(linuxCheck(replaceAll(linuxDefinition(), "\"name\": \"unit-app\"", "\"name\": \"a/b\"")).diags, "KOMPOU1015"));
+    CHECK(hasCode(linuxCheck(replaceAll(linuxDefinition(), "\"APP\": {", "\"LinuxEtcFolder\": {")).diags, "KOMPOU1011"));
+    CHECK(hasCode(linuxCheck(replaceAll(linuxDefinition(), "hello.txt", "gone.txt")).diags, "KOMPOU1043"));
+}
+
+TEST(linux_section) {
+    auto code = [](const std::string& linux) {
+        auto c = linuxCheck(linuxDefinition(linux));
+        return c.diags.items.empty() ? std::string() : c.diags.items[0].code;
+    };
+    const std::string maintainer = R"("maintainer": "Unit <unit@example.com>")", names = kLinuxNames;
+    CHECK_EQ(code(maintainer), std::string("KOMPOU1800"));
+    CHECK_EQ(code(R"("packageName": "Unit App", )" + maintainer), std::string("KOMPOU1801"));
+    CHECK_EQ(code(names + R"(, "version": "1.0-1")"), std::string("KOMPOU1802"));
+    CHECK_EQ(code(R"("packageName": "unit-app")"), std::string("KOMPOU1803"));
+    for (auto bad : {"Unit", "unit@example.com", "Unit <>", "<unit@example.com>", "Unit <a@b> x", R"(Unit <a@b>\nDepends: x)"})
+        CHECK_EQ(code(R"("packageName": "unit-app", "maintainer": ")" + std::string(bad) + "\""), std::string("KOMPOU1803"));
+    CHECK_EQ(code(names + R"(, "summary": "a\nDepends: x")"), std::string("KOMPOU1816"));
+    CHECK_EQ(code(names + R"(, "homepage": "a\nb")"), std::string("KOMPOU1816"));
+    CHECK_EQ(code(names + R"(, "deb": { "section": "Sound\n" })"), std::string("KOMPOU1816"));
+    CHECK_EQ(code(names + R"(, "deb": { "depends": ["libc6, libm"] })"), std::string("KOMPOU1812"));
+    CHECK_EQ(code(names + R"(, "links": { "usr/bin/x": "/opt/unit-app/hello.txt" })"), std::string("KOMPOU1810"));
+    CHECK_EQ(code(names + R"(, "preinstall": "gone.sh")"), std::string("KOMPOU1808"));
+    CHECK_EQ(code(names + R"(, "postremove": "hello.txt")"), std::string("KOMPOU1809"));
+    CHECK_EQ(code(names + R"(, "services": {})"), std::string("KOMPOU0102"));
+    CHECK(hasCode(linuxCheck(linuxDefinition(kLinuxNames, "", R"(, "scope": "perUser")")).diags, "KOMPOU1807"));
+    CHECK(linuxCheck(linuxDefinition(kLinuxNames, "", R"(, "scope": "perUserOrMachine")")).ok);
+}
+
+TEST(linux_windows_only_declarations) {
+    auto c = linuxCheck(linuxDefinition(kLinuxNames, R"(, "condition": "VersionNT",
+        "registry": [{ "key": "Software\\Unit", "name": "x", "value": "1" }],
+        "shortcuts": [{ "directory": "ProgramMenuFolder", "name": "Unit", "target": "[#Bin]" }],
+        "duplicateFiles": [{ "file": "Bin", "name": "copy.txt" }])", "",
+                                        R"(, "launchConditions": [{ "condition": "VersionNT >= 603", "message": "Windows 8.1" }])"));
+    CHECK(!c.ok);
+    size_t windowsOnly = 0;
+    for (auto& i : c.diags.items) windowsOnly += i.code == "KOMPOU1805";
+    CHECK_EQ(windowsOnly, size_t(4));  // condition, registry, shortcuts, launchConditions
+    CHECK(hasCode(c.diags, "KOMPOU1806"));
+    // A feature that is not installed by default is in the package, with a warning.
+    auto optional = linuxCheck(replaceAll(linuxDefinition(), R"("title": "Main")", R"("title": "Main", "level": 3)"));
+    CHECK(optional.ok && hasCode(optional.diags, "KOMPOU1813"));
+}
+
+#if KOMPOU_LINUX_TARGETS
+namespace fs = std::filesystem;
+
+// Writing .deb files. What dpkg makes of them: tests/linux/install-check.sh.
+
+/// Like tar -t and more: "path|mode|type|size|link|data" per entry, GNU long names put together.
+std::vector<std::string> readTar(const std::string& tar) {
+    std::vector<std::string> out;
+    std::string longPath, longLink;
+    for (size_t at = 0; at + 512 <= tar.size() && tar[at];) {
+        auto text = [&](size_t offset, size_t size) { return std::string(tar.substr(at + offset, size).c_str()); };
+        unsigned sum = 0;
+        for (size_t i = 0; i < 512; ++i) sum += i >= 148 && i < 156 ? ' ' : uint8_t(tar[at + i]);
+        CHECK_EQ(std::stoul(text(148, 8), nullptr, 8), (unsigned long)(sum));
+        const size_t size = std::stoul(text(124, 12), nullptr, 8);
+        const std::string data = tar.substr(at + 512, size);
+        const char type = tar[at + 156];
+        if (type == 'L') longPath = data.c_str();
+        else if (type == 'K') longLink = data.c_str();
+        else {
+            out.push_back((longPath.empty() ? text(0, 100) : longPath) + "|" + text(100, 8) + "|" + type + "|" + std::to_string(size) + "|" +
+                          (longLink.empty() ? text(157, 100) : longLink) + "|" + data);
+            longPath.clear(), longLink.clear();
+        }
+        at += 512 + (size + 511) / 512 * 512;
+    }
+    return out;
+}
+
+TEST(linux_tar) {
+    std::string tar;
+    linuxpkg::TarWriter w([&](const char* p, size_t n) { tar.append(p, n); }, 1700000000);
+    const std::string exact(100, 'x'), longer = "./" + std::string(120, 'y');
+    w.directory("./opt/", 0755);
+    w.file("./a", 0644, "hello");
+    w.file(exact, 0755, std::string(512, 'z'));
+    w.link(longer, "/" + longer);
+    w.finish();
+    CHECK_EQ(tar.size() % 512, size_t(0));
+    auto entries = readTar(tar);
+    CHECK_EQ(entries.size(), size_t(4));
+    CHECK_EQ(entries[0], std::string("./opt/|0000755|5|0||"));
+    CHECK_EQ(entries[1], std::string("./a|0000644|0|5||hello"));
+    CHECK_EQ(entries[2], exact + "|0000755|0|512||" + std::string(512, 'z'));
+    CHECK_EQ(entries[3], longer + "|0000777|2|0|/" + longer + "|");
+}
+
+/// A 64-bit or 32-bit ELF file, little or big endian, that loads `needed`, with `versions` of the symbols of the first one.
+std::string elfFile(uint16_t machine, const std::vector<std::string>& needed, const std::string& soname = {}, bool wide = true, bool big = false,
+                    const std::vector<std::string>& versions = {}) {
+    std::string out(0x400, '\0');
+    auto put = [&](size_t at, uint64_t v, int size) {
+        for (int i = 0; i < size; ++i) out[at + size_t(big ? size - 1 - i : i)] = char(v >> (8 * i));
+    };
+    const int word = wide ? 8 : 4;
+    out.replace(0, 4, "\x7F" "ELF");
+    out[4] = wide ? 2 : 1;
+    out[5] = big ? 2 : 1;
+    put(18, machine, 2);
+    put(wide ? 32 : 28, 0x40, word);
+    put(wide ? 54 : 42, wide ? 56 : 32, 2);
+    put(wide ? 56 : 44, 2, 2);
+    auto segment = [&](size_t at, uint32_t type, uint64_t offset, uint64_t address, uint64_t size) {
+        put(at, type, 4);
+        put(at + (wide ? 8 : 4), offset, word);
+        put(at + (wide ? 16 : 8), address, word);
+        put(at + (wide ? 32 : 16), size, word);
+    };
+    segment(0x40, 1, 0x100, 0x10100, 0x300);
+    segment(0x40 + (wide ? 56 : 32), 2, 0x100, 0x10100, 0x100);
+    size_t at = 0x100, text = 0x201;
+    auto entry = [&](uint64_t tag, uint64_t value) {
+        put(at, tag, word);
+        put(at + size_t(word), value, word);
+        at += size_t(2 * word);
+    };
+    auto string = [&](const std::string& s) {
+        out.replace(text, s.size(), s);
+        text += s.size() + 1;
+        return text - s.size() - 1 - 0x200;
+    };
+    for (auto& n : needed) entry(1, string(n));
+    if (!soname.empty()) entry(14, string(soname));
+    if (!versions.empty()) {
+        // One library with a list of versions, after the strings.
+        entry(0x6FFFFFFE, 0x10340);
+        entry(0x6FFFFFFF, 1);
+        put(0x342, versions.size(), 2);
+        put(0x344, 1, 4);  // the first string
+        put(0x348, 16, 4);
+        for (size_t i = 0; i < versions.size(); ++i) {
+            put(0x350 + 16 * i + 8, string(versions[i]), 4);
+            put(0x350 + 16 * i + 12, i + 1 < versions.size() ? 16 : 0, 4);
+        }
+    }
+    entry(5, 0x10200);
+    return out;
+}
+
+TEST(linux_elf) {
+    auto read = [](const std::string& bytes) {
+        std::istringstream in(bytes);
+        return linuxpkg::readElf(in);
+    };
+    for (bool wide : {true, false})
+        for (bool big : {true, false}) {
+            auto elf = read(elfFile(linuxpkg::kElfArm64, {"libc.so.6", "libm.so.6"}, "libunit.so.1", wide, big, {"GLIBC_2.17", "GLIBC_2.34"}));
+            CHECK(elf.has_value());
+            CHECK_EQ(elf->machine, linuxpkg::kElfArm64);
+            CHECK_EQ(elf->soname, std::string("libunit.so.1"));
+            CHECK_EQ(join(elf->needed, " "), std::string("libc.so.6 libm.so.6"));
+            CHECK_EQ(elf->wide, wide);
+            CHECK_EQ(elf->versions.size(), size_t(2));
+            CHECK_EQ(elf->versions[1].first + " " + elf->versions[1].second, std::string("libc.so.6 GLIBC_2.34"));
+        }
+    CHECK(!read("#!/bin/sh\n").has_value());
+    CHECK(!read("").has_value());
+    // Damaged files: cut anywhere, or with offsets that lead nowhere.
+    const auto whole = elfFile(linuxpkg::kElfX64, {"libc.so.6"}, "", true, false, {"GLIBC_2.17", "GLIBC_2.34"});
+    for (size_t n = 0; n < whole.size(); n += 7) read(whole.substr(0, n));
+    for (size_t at = 16; at < 0x380; ++at) {
+        auto bad = whole;
+        bad[at] = '\xFF';
+        read(bad);
+    }
+}
+
+struct LinuxLowered : LinuxChecked {
+    linuxpkg::Product product;
+    const linuxpkg::Item* item(const std::string& path) const {
+        for (auto& i : product.items)
+            if (i.path == path) return &i;
+        return nullptr;
+    }
+};
+
+/// The definition with the files of `files` (name -> content) in /opt/unit-app.
+LinuxLowered linuxLower(const std::string& folder, const std::map<std::string, std::string>& files, const std::string& linux = kLinuxNames,
+                        const std::string& product = {}, const std::string& target = "LinuxOptFolder", const std::string& format = "deb") {
+    const auto dir = scratch("linux-" + folder).u8string();
+    std::string list;
+    for (auto& [name, content] : files) {
+        std::ofstream(fs::u8path(dir) / fs::u8path(name), std::ios::binary) << content;
+        list += (list.empty() ? "\"" : ", \"") + name + "\"";
+    }
+    auto json = replaceAll(linuxDefinition(linux, "", product), R"("file": "hello.txt")", "\"files\": [" + list + "]");
+    if (target != "LinuxOptFolder") json = replaceAll(json, R"("directory": "APP")", "\"directory\": \"" + target + "\"");
+    LinuxLowered l;
+    if (!ir::packageFromJson(json, dir, l.pkg, l.diags)) return l;
+    l.ok = linuxpkg::check(l.pkg, format, l.layout, l.diags);
+    if (l.ok) l.product = linuxpkg::lower(l.pkg, l.layout, format, l.diags);
+    return l;
+}
+
+TEST(linux_lower) {
+    const std::string names = kLinuxNames;
+    auto l = linuxLower("files", {{"run", "#!/bin/sh\n"}, {"empty", ""}, {"a.txt", "text"}, {"app.conf", "x"}},
+                        names + R"(, "links": { "/usr/bin/run": "/opt/unit-app/run" }, "configFiles": ["/opt/unit-app/app.conf"])");
+    CHECK(l.ok && l.diags.items.empty());
+    CHECK_EQ(l.item("/opt/unit-app/run")->mode, 0755u);
+    CHECK_EQ(l.item("/opt/unit-app/a.txt")->mode, 0644u);
+    CHECK_EQ(l.item("/opt/unit-app/empty")->mode, 0644u);
+    CHECK(l.item("/opt/unit-app/app.conf")->config && !l.item("/opt/unit-app/a.txt")->config);
+    CHECK(l.item("/opt")->directory && l.item("/usr/bin")->directory);
+    CHECK_EQ(l.item("/usr/bin/run")->link, std::string("/opt/unit-app/run"));
+    CHECK_EQ(l.product.items.front().path, std::string("/opt"));
+    // Files below /etc are configuration files.
+    CHECK(linuxLower("etc", {{"a.conf", "x"}}, kLinuxNames, "", "LinuxEtcFolder").item("/etc/a.conf")->config);
+    // Links to something that is not in the package, to themselves, and over a file.
+    for (auto to : {"/opt/unit-app/gone", "/opt/unit-app/A.txt", "/usr/bin/run"})
+        CHECK(hasCode(linuxLower("link", {{"a.txt", "x"}}, names + R"(, "links": { "/usr/bin/run": ")" + to + "\" }").diags, "KOMPOU1810"));
+    CHECK(hasCode(linuxLower("over", {{"a.txt", "x"}}, names + R"(, "links": { "/opt/unit-app/a.txt": "/opt/unit-app" })").diags, "KOMPOU4202"));
+    CHECK(hasCode(linuxLower("conf", {{"a.txt", "x"}}, names + R"(, "configFiles": ["/opt/unit-app"])").diags, "KOMPOU1811"));
+}
+
+TEST(linux_source_links) {
+    const auto dir = scratch("linux-links").u8string();
+    std::error_code ec;
+    std::ofstream(fs::u8path(dir) / "libx.so.1.2") << "x";
+    fs::create_symlink("libx.so.1.2", fs::u8path(dir) / "libx.so.1", ec);
+    if (ec) return;  // Windows without the developer mode
+    fs::create_symlink("../gone", fs::u8path(dir) / "gone", ec);
+    auto lower = [&](const std::string& files) {
+        LinuxLowered l;
+        ir::packageFromJson(replaceAll(linuxDefinition(), R"("file": "hello.txt")", "\"files\": [" + files + "]"), dir, l.pkg, l.diags);
+        l.ok = linuxpkg::check(l.pkg, "deb", l.layout, l.diags);
+        l.product = linuxpkg::lower(l.pkg, l.layout, "deb", l.diags);
+        return l;
+    };
+    auto good = lower(R"("libx.so.1.2", "libx.so.1")");
+    CHECK(good.ok && good.diags.items.empty());
+    CHECK_EQ(good.item("/opt/unit-app/libx.so.1")->link, std::string("libx.so.1.2"));
+    CHECK(hasCode(lower(R"("libx.so.1")").diags, "KOMPOU1810"));
+    CHECK(hasCode(lower(R"("gone")").diags, "KOMPOU1810"));
+}
+
+TEST(linux_programs) {
+    const std::string names = kLinuxNames, app = elfFile(linuxpkg::kElfX64, {"libc.so.6", "libown.so.1", "libbeside.so"});
+    const std::map<std::string, std::string> files = {
+        {"app", app}, {"libown.so.1.2", elfFile(linuxpkg::kElfX64, {}, "libown.so.1")}, {"libbeside.so", elfFile(linuxpkg::kElfX64, {})}};
+    auto l = linuxLower("elf", files);
+    CHECK_EQ(l.item("/opt/unit-app/app")->mode, 0755u);
+    CHECK_EQ(l.diags.items.size(), size_t(1));  // the libraries of its own are not missing
+    CHECK(hasCode(l.diags, "KOMPOU1815"));
+    CHECK(l.diags.items[0].message.find("load libc.so.6, and") != std::string::npos);
+    CHECK(linuxLower("elf-depends", files, names + R"(, "deb": { "depends": ["libc6"] })").diags.items.empty());
+    CHECK(hasCode(linuxLower("elf-arm64", files, names, R"(, "platform": "arm64")").diags, "KOMPOU1814"));
+}
+
+TEST(linux_control) {
+    const std::string names = kLinuxNames;
+    auto l = linuxLower("control", {{"a.txt", std::string(1025, 'x')}},
+                        names + R"json(, "version": "2.0~rc1", "description": "One.\n\nTwo.\r\n  code", "homepage": "https://example.com",
+                           "deb": { "depends": ["libc6 (>= 2.35)", "a1 | b1"], "recommends": ["r1"], "conflicts": ["c1"], "replaces": ["c1"], "section": "sound" })json",
+                        R"(, "platform": "arm64", "description": "A unit test\nmore")");
+    CHECK_EQ(linuxpkg::debControl(l.product), std::string("Package: unit-app\nVersion: 2.0~rc1\nArchitecture: arm64\nMaintainer: Unit <unit@example.com>\n"
+        "Installed-Size: 4\nDepends: libc6 (>= 2.35), a1 | b1\nRecommends: r1\nConflicts: c1\nReplaces: c1\nSection: sound\nPriority: optional\n"
+        "Homepage: https://example.com\nDescription: A unit test\n One.\n .\n Two.\n   code\n"));
+    CHECK_EQ(linuxpkg::debControl(linuxLower("control-min", {{"a.txt", ""}}).product),
+             std::string("Package: unit-app\nVersion: 1.0.0\nArchitecture: amd64\nMaintainer: Unit <unit@example.com>\nInstalled-Size: 2\nPriority: optional\n"
+                         "Description: Unit\n"));
+}
+
+TEST(linux_scripts) {
+    CHECK(linuxpkg::debScripts(linuxLower("no-scripts", {{"a.txt", ""}}).product).empty());
+    CHECK(linuxpkg::isManagedUnit("a.service", "[Unit]\n[Install]\r\nWantedBy=x\n"));
+    CHECK(linuxpkg::isManagedUnit("a.timer", "[Install]\n"));
+    CHECK(!linuxpkg::isManagedUnit("a.service", "[Unit]\n# [Install]\n"));
+    CHECK(!linuxpkg::isManagedUnit("a@.service", "[Install]\n"));
+    CHECK(!linuxpkg::isManagedUnit("a.target", "[Install]\n"));
+    CHECK(!linuxpkg::isManagedUnit("a;reboot.service", "[Install]\n"));
+    auto l = linuxLower("units", {{"b.service", "[Install]\n"}, {"a.socket", "[Install]\n"}, {"c.service", "[Service]\n"}}, kLinuxNames, "", "LinuxSystemdSystemFolder");
+    CHECK_EQ(join(l.product.units, " "), std::string("a.socket b.service"));
+    auto scripts = linuxpkg::debScripts(l.product);
+    CHECK_EQ(scripts.size(), size_t(3));  // no preinst
+    CHECK_EQ(scripts[0].first + scripts[1].first + scripts[2].first, std::string("postinstpostrmprerm"));
+    // A script of the definition keeps its own options and ends in a subshell.
+    linuxpkg::Product p;
+    p.preinstall = "#!/bin/sh -eu\nexit 0";
+    scripts = linuxpkg::debScripts(p);
+    CHECK_EQ(scripts.size(), size_t(1));
+    CHECK_EQ(scripts[0].second, std::string("#!/bin/sh\n# Written by Kompou.\nset -e\npreinstall() (\nset +e\nset -eu\nexit 0\n)\ncase \"$1\" in\n"
+                                            "install)\n    preinstall install\n    ;;\nupgrade)\n    preinstall upgrade\n    ;;\nesac\nexit 0\n"));
+    p.preinstall = "#!/bin/sh";  // a first line alone
+    CHECK(linuxpkg::debScripts(p)[0].second.find("preinstall() (\nset +e\n)\n") != std::string::npos);
+}
+
+TEST(linux_build_deb) {
+    const std::string names = kLinuxNames;
+    auto l = linuxLower("deb", {{"run", "#!/bin/sh\n"}, {"app.conf", "x"}}, names + R"(, "configFiles": ["/opt/unit-app/app.conf"])");
+    const auto out = scratch("linux-deb-out");
+    std::vector<std::string> built;
+    for (auto name : {"1.deb", "2.deb"}) {
+        const auto path = (out / name).u8string();
+        CHECK(linuxpkg::buildDeb(l.product, path, 1700000000, l.diags));
+        std::ifstream in(fs::u8path(path), std::ios::binary);
+        built.emplace_back(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+    }
+    CHECK(built[0] == built[1]);
+    // The members of the ar archive, in the order that dpkg needs.
+    std::map<std::string, std::string> members;
+    std::string order;
+    CHECK_EQ(built[0].substr(0, 8), std::string("!<arch>\n"));
+    for (size_t at = 8; at + 60 <= built[0].size();) {
+        auto name = built[0].substr(at, built[0].find(' ', at) - at);
+        size_t size = std::stoul(built[0].substr(at + 48, 10));
+        CHECK_EQ(built[0].substr(at + 58, 2), std::string("`\n"));
+        members[name] = built[0].substr(at + 60, size);
+        order += name + " ";
+        at += 60 + size + size % 2;
+    }
+    CHECK_EQ(order, std::string("debian-binary control.tar.gz data.tar.gz "));
+    CHECK_EQ(members["debian-binary"], std::string("2.0\n"));
+    auto control = readTar(gzipDecompress(members["control.tar.gz"]).value_or(""));
+    CHECK_EQ(control.size(), size_t(3));
+    CHECK_EQ(control[1], std::string("./conffiles|0000644|0|23||/opt/unit-app/app.conf\n"));
+    auto data = readTar(gzipDecompress(members["data.tar.gz"]).value_or(""));
+    CHECK_EQ(data.size(), size_t(5));
+    CHECK_EQ(data[0], std::string("./|0000755|5|0||"));
+    CHECK_EQ(data[4], std::string("./opt/unit-app/run|0000755|0|10||#!/bin/sh\n"));
+    // A file that is gone, and one that grew shorter: an error, and nothing is left behind.
+    for (auto& item : l.product.items)
+        if (item.path == "/opt/unit-app/run") item.size = 11;
+    const auto broken = (out / "broken.deb").u8string();
+    CHECK(!linuxpkg::buildDeb(l.product, broken, 1700000000, l.diags));
+    CHECK(hasCode(l.diags, "KOMPOU4203"));
+    CHECK(!fs::exists(fs::u8path(broken)) && !fs::exists(fs::u8path(broken + ".partial")));
+}
+
+// Writing .rpm files. What rpm makes of them: tests/linux/install-check-rpm.sh.
+
+const char* const kRpmNames = R"("packageName": "unit-app", "maintainer": "Unit <unit@example.com>", "rpm": { "license": "MIT" })";
+
+/// The entries of a header structure at `at`, which is moved behind it: tag -> values, separated by "|".
+std::map<uint32_t, std::string> readRpmHeader(const std::string& rpm, size_t& at) {
+    auto number = [&](size_t p, size_t size) {
+        uint64_t v = 0;
+        for (size_t i = 0; i < size; ++i) v = v << 8 | uint8_t(rpm.at(p + i));
+        return v;
+    };
+    CHECK_EQ(rpm.substr(at, 8), std::string("\x8E\xAD\xE8\x01\0\0\0\0", 8));
+    const size_t entries = number(at + 8, 4), size = number(at + 12, 4), index = at + 16, data = index + 16 * entries;
+    std::map<uint32_t, std::string> out;
+    uint32_t last = 0;
+    for (size_t e = index; e < data; e += 16) {
+        const auto tag = uint32_t(number(e, 4)), type = uint32_t(number(e + 4, 4));
+        const size_t count = number(e + 12, 4), width = type == 3 ? 2 : type == 4 ? 4 : 8;
+        size_t p = data + number(e + 8, 4);
+        CHECK(tag > last);
+        last = tag;
+        std::string text;
+        if (type == 7) {  // the region: its trailer leads back to the start of the index
+            CHECK_EQ(number(p, 4), uint64_t(tag));
+            CHECK_EQ(uint32_t(0 - number(p + 8, 4)), uint32_t(16 * entries));
+            CHECK_EQ(p + 16, data + size);
+        } else if (type == 6 || type == 8 || type == 9) {
+            for (size_t i = 0; i < count; ++i) {
+                text += (i ? "|" : "") + std::string(rpm.c_str() + p);
+                p = rpm.find('\0', p) + 1;
+            }
+        } else {
+            CHECK_EQ((p - data) % width, size_t(0));
+            for (size_t i = 0; i < count; ++i) text += (i ? "|" : "") + std::to_string(number(p + i * width, width));
+        }
+        out[tag] = text;
+    }
+    at = data + size;
+    return out;
+}
+
+TEST(linux_build_rpm) {
+    const std::string names = kLinuxNames;
+    auto l = linuxLower("rpm", {{"run", "#!/bin/sh\n"}, {"app.conf", "x"}, {"app", elfFile(linuxpkg::kElfX64, {"libc.so.6", "plugin.so"}, "", true, false, {"GLIBC_2.34"})}},
+                        names + R"json(, "version": "2.0~rc1", "configFiles": ["/opt/unit-app/app.conf"], "links": { "/usr/bin/run": "/opt/unit-app/run" },
+                           "postinstall": "run", "rpm": { "license": "MIT", "requires": ["gtk3 >= 3.24"], "obsoletes": ["old-app < 2"] })json", "", "LinuxOptFolder", "rpm");
+    CHECK(l.ok && l.diags.items.empty());  // no KOMPOU1815: the libraries are in the package
+    CHECK_EQ(join(l.product.libraries, " "), std::string("libc.so.6()(64bit) libc.so.6(GLIBC_2.34)(64bit)"));
+    const auto out = scratch("linux-rpm-out");
+    std::vector<std::string> built;
+    for (auto name : {"1.rpm", "2.rpm"}) {
+        const auto path = (out / name).u8string();
+        CHECK(linuxpkg::buildRpm(l.product, path, 1700000000, l.diags));
+        std::ifstream in(fs::u8path(path), std::ios::binary);
+        built.emplace_back(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+    }
+    CHECK(built[0] == built[1]);
+    const auto& rpm = built[0];
+    CHECK_EQ(rpm.substr(0, 4), std::string("\xED\xAB\xEE\xDB"));
+    CHECK_EQ(rpm.substr(10, 17), std::string("unit-app-2.0~rc1-1").substr(0, 17));
+    size_t at = 96;
+    auto signature = readRpmHeader(rpm, at);
+    at = (at + 7) / 8 * 8;
+    const size_t start = at;
+    auto h = readRpmHeader(rpm, at);
+    CHECK_EQ(signature[1000], std::to_string(rpm.size() - start));
+    CHECK_EQ(signature[269], sha1Hex(rpm.substr(start, at - start)));
+    CHECK_EQ(signature[273], sign::sha256Hex(rpm.substr(start, at - start)));
+    CHECK_EQ(h[5092], sign::sha256Hex(rpm.substr(at)));
+    const auto payload = gzipDecompress(rpm.substr(at)).value_or("");
+    CHECK_EQ(h[5097], sign::sha256Hex(payload));
+    CHECK_EQ(signature[1007], std::to_string(payload.size()));
+    CHECK_EQ(h[1000] + " " + h[1001] + " " + h[1002] + " " + h[1022] + " " + h[1011], std::string("unit-app 2.0~rc1 1 x86_64 Kompou tests"));
+    CHECK_EQ(h[1044], std::string("unit-app-2.0~rc1-1.src.rpm"));
+    // The folders of the system are not in it, those of the product are.
+    CHECK_EQ(h[1118], std::string("/opt/|/opt/unit-app/|/usr/bin/"));
+    CHECK_EQ(h[1117], std::string("unit-app|app|app.conf|run|run"));
+    CHECK_EQ(h[1116], std::string("0|1|1|1|2"));
+    CHECK_EQ(h[1030], std::string("16877|33261|33188|33261|41471"));  // 040755, 0100755, 0100644, 0100755, 0120777
+    CHECK_EQ(h[1037], std::string("0|0|17|0|0"));
+    CHECK_EQ(h[1036], std::string("||||/opt/unit-app/run"));
+    CHECK_EQ(h[1035].substr(0, 1) + h[1035].substr(h[1035].size() - 1), std::string("||"));  // none for the folder and the link
+    CHECK(h[1035].find(sign::sha256Hex("#!/bin/sh\n")) != std::string::npos);
+    CHECK_EQ(h[1049], std::string("/bin/sh|gtk3|libc.so.6()(64bit)|libc.so.6(GLIBC_2.34)(64bit)|rpmlib(CompressedFileNames)|rpmlib(FileDigests)|"
+                                  "rpmlib(PayloadFilesHavePrefix)|rpmlib(TildeInVersions)"));
+    CHECK_EQ(h[1048], std::string("1280|12|16384|16384|16777226|16777226|16777226|16777226"));
+    CHECK_EQ(h[1090] + h[1115] + h[1114], std::string("old-app22"));
+    CHECK(h.count(1024) && !h.count(1023) && !h.count(1025) && !h.count(1026));
+    // The archive: each entry starts at a multiple of four.
+    std::string entries;
+    for (size_t p = 0; p + 110 <= payload.size();) {
+        CHECK_EQ(payload.substr(p, 6), std::string("070701"));
+        const size_t size = std::stoul(payload.substr(p + 54, 8), nullptr, 16), name = std::stoul(payload.substr(p + 94, 8), nullptr, 16);
+        entries += std::string(payload.c_str() + p + 110) + " ";
+        p = (p + 110 + name + 3) / 4 * 4;
+        p = (p + size + 3) / 4 * 4;
+        if (entries.find("TRAILER") != std::string::npos) CHECK_EQ(p, payload.size());
+    }
+    CHECK_EQ(entries, std::string("./opt/unit-app ./opt/unit-app/app ./opt/unit-app/app.conf ./opt/unit-app/run ./usr/bin/run TRAILER!!! "));
+    // A file that grew shorter: an error, and nothing is left behind.
+    for (auto& item : l.product.items)
+        if (item.path == "/opt/unit-app/run") item.size = 11;
+    const auto broken = (out / "broken.rpm").u8string();
+    CHECK(!linuxpkg::buildRpm(l.product, broken, 1700000000, l.diags));
+    CHECK(hasCode(l.diags, "KOMPOU4203"));
+    CHECK(!fs::exists(fs::u8path(broken)) && !fs::exists(fs::u8path(broken + ".partial")));
+}
+
+TEST(linux_rpm_contents) {
+    // The hosts of Fedora look for LV2 plug-ins in the folder of 64-bit libraries.
+    const auto& lv2 = *linuxpkg::findLinuxFolder("LinuxLV2Folder");
+    CHECK_EQ(linuxpkg::folderPath(lv2, "deb", ir::Platform::X64), std::string("/usr/lib/lv2"));
+    CHECK_EQ(linuxpkg::folderPath(lv2, "rpm", ir::Platform::X86), std::string("/usr/lib/lv2"));
+    CHECK_EQ(linuxpkg::folderPath(lv2, "rpm", ir::Platform::Arm64), std::string("/usr/lib64/lv2"));
+    CHECK_EQ(linuxpkg::folderPath(*linuxpkg::findLinuxFolder("LinuxVST3Folder"), "rpm", ir::Platform::X64), std::string("/usr/lib/vst3"));
+    // Programs for another processor, and 32-bit ones.
+    auto libraries = [](uint16_t machine, bool wide, const char* platform) {
+        return join(linuxLower("rpm-elf", {{"app", elfFile(machine, {"libc.so.6"}, "", wide, false, {"GLIBC_2.1"})}}, kRpmNames,
+                               ", \"platform\": \"" + std::string(platform) + "\"", "LinuxOptFolder", "rpm").product.libraries, " ");
+    };
+    CHECK_EQ(libraries(linuxpkg::kElf386, false, "x86"), std::string("libc.so.6 libc.so.6(GLIBC_2.1)"));
+    CHECK_EQ(libraries(linuxpkg::kElfArm64, true, "x64"), std::string());
+    // Folders that other packages have too are left to them.
+    linuxpkg::Product p;
+    for (auto path : {"/etc", "/etc/unit", "/opt", "/opt/unit", "/usr", "/usr/lib", "/usr/lib/unit", "/usr/lib/vst3", "/usr/lib/vst3/Unit.vst3", "/usr/lib64/lv2", "/usr/lib64/lv2/unit.lv2", "/usr/local", "/usr/local/bin",
+                      "/usr/share", "/usr/share/icons", "/usr/share/icons/hicolor", "/usr/share/icons/hicolor/48x48", "/usr/share/icons/hicolor/48x48/apps",
+                      "/usr/share/icons/hicolor/48x48/apps/unit", "/usr/share/man", "/usr/share/man/man1", "/var", "/var/lib", "/var/lib/unit"}) {
+        linuxpkg::Item item;
+        item.path = path;
+        item.directory = true;
+        p.items.push_back(item);
+    }
+    std::string own;
+    for (auto& item : linuxpkg::rpmItems(p)) own += item.path + " ";
+    CHECK_EQ(own, std::string("/etc/unit /opt/unit /usr/lib/unit /usr/lib/vst3/Unit.vst3 /usr/lib64/lv2/unit.lv2 /usr/share/icons/hicolor/48x48/apps/unit /var/lib/unit "));
+}
+
+TEST(linux_rpm_scripts) {
+    auto none = linuxpkg::rpmScripts(linuxLower("rpm-no-scripts", {{"a.txt", ""}}).product);
+    CHECK((none.pre + none.post + none.preun + none.postun + none.posttrans).empty());
+    linuxpkg::Product p;
+    p.name = "unit-app";
+    p.preremove = "#!/bin/sh -e\necho";
+    auto scripts = linuxpkg::rpmScripts(p);
+    CHECK((scripts.pre + scripts.post + scripts.postun + scripts.posttrans).empty());
+    CHECK_EQ(scripts.preun, std::string("#!/bin/sh\n# Written by Kompou.\nset -e\npreremove() (\nset +e\nset -e\necho\n)\n"
+                                        "if [ \"$1\" -eq 0 ]; then\npreremove remove\nfi\nexit 0\n"));
+    p.units = {"a.service", "b.timer"};
+    scripts = linuxpkg::rpmScripts(p);
+    CHECK(!scripts.pre.empty() && !scripts.post.empty() && !scripts.postun.empty() && scripts.posttrans.empty());
+    CHECK(scripts.pre.find("> /run/unit-app.units") != std::string::npos);
+    CHECK(scripts.post.find("rm -f /run/unit-app.units") != std::string::npos);
+    CHECK(scripts.preun.find("stop a.service b.timer") < scripts.preun.find("preremove remove"));
+    // The package with the earlier name is removed after %post: the list is kept for %posttrans.
+    p.rpm.obsoletes = {"old-app"};
+    scripts = linuxpkg::rpmScripts(p);
+    CHECK(scripts.post.find("rm -f") == std::string::npos);
+    CHECK(scripts.posttrans.find("rm -f /run/unit-app.units") != std::string::npos && scripts.posttrans.find("systemctl start $units") != std::string::npos);
+}
+
+// What an installed product is known by, which a release cannot change any more.
+TEST(linux_package_names_are_frozen) {
+    auto l = linuxLower("frozen", {{"a.txt", ""}});
+    CHECK(linuxpkg::debControl(l.product).rfind("Package: unit-app\nVersion: 1.0.0\nArchitecture: amd64\n", 0) == 0);
+    std::string folders;
+    for (auto& f : linuxpkg::linuxFolders()) folders += std::string(f.id) + "=" + f.path + "\n";
+    CHECK_EQ(folders, std::string("LinuxOptFolder=/opt\nLinuxUsrBinFolder=/usr/bin\nLinuxUsrLibFolder=/usr/lib\nLinuxUsrShareFolder=/usr/share\n"
+        "LinuxEtcFolder=/etc\nLinuxVarLibFolder=/var/lib\nLinuxApplicationsFolder=/usr/share/applications\nLinuxIconsFolder=/usr/share/icons/hicolor\n"
+        "LinuxMimePackagesFolder=/usr/share/mime/packages\nLinuxFontsFolder=/usr/share/fonts\nLinuxSystemdSystemFolder=/usr/lib/systemd/system\n"
+        "LinuxVST3Folder=/usr/lib/vst3\nLinuxCLAPFolder=/usr/lib/clap\nLinuxLV2Folder=/usr/lib/lv2\n"));
+}
+#endif
 
 #if KOMPOU_MACOS_TARGETS
 // ---------------------------------------------------------------------------

@@ -85,11 +85,7 @@
         <div class="pane-title">Build</div>
         <div class="build-controls">
           <button class="primary" id="build" title="Build the package (Ctrl+B)">Build</button>
-          <select id="opt-target" aria-label="Package to build" title="The package to build. A .dmg is a disk image with the .pkg">
-            <option value="msi">.msi (Windows)</option>
-            <option value="pkg">.pkg (macOS)</option>
-            <option value="dmg">.dmg (macOS)</option>
-          </select>
+          <select id="opt-target" aria-label="Package to build" title="The package to build. A .dmg is a disk image with the .pkg. A .deb is for Debian and Ubuntu, an .rpm for Fedora, RHEL and openSUSE"></select>
           <label title="Check the .msi with the ICE rules of the Windows SDK (on Windows only)"><input type="checkbox" id="opt-validate"> ICE validation</label>
           <label><input type="checkbox" id="opt-autobuild"> Build on save</label>
         </div>

@@ -1,0 +1,4 @@
+#!/bin/sh
+# The program of tests/integration/keys-linux.ts: a service that waits, or its version.
+[ "$1" = --serve ] && exec sleep infinity
+echo "kompou-keys works"

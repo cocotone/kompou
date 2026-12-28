@@ -8,7 +8,10 @@ add_library(kompou_lib STATIC
     core/TsText.cpp
     ir/FromJson.cpp
     ir/Localization.cpp
+    ir/WindowsOnly.cpp
     frontend/Frontend.cpp
+    linuxpkg/Check.cpp
+    linuxpkg/Folders.cpp
     lint/Lint.cpp
     msi/Schema.cpp
     msi/Tables.cpp
@@ -48,11 +51,9 @@ add_library(kompou_lib STATIC
 target_include_directories(kompou_lib PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(kompou_lib PUBLIC kompou_quickjs choc msi cabinet version bcrypt ole32 shell32 windowscodecs)
 # The macOS targets (KOMPOU_MACOS_TARGETS, the root's CMakeLists.txt): the writers of .pkg and .dmg
-# files, the signing of their code (sign/MacStage), and what they need (miniz, SHA-1). pkg/Check and pkg/Folders,
+# files, and the signing of their code (sign/MacStage). pkg/Check and pkg/Folders,
 # which read definitions for macOS, are built either way.
 set(KOMPOU_MACOS_SOURCES
-    core/Sha1.cpp
-    core/Compress.cpp
     pkg/Bom.cpp
     pkg/Build.cpp
     pkg/Cpio.cpp
@@ -69,10 +70,31 @@ set(KOMPOU_MACOS_SOURCES
     sign/MacStage.cpp)
 if(KOMPOU_MACOS_TARGETS)
     target_sources(kompou_lib PRIVATE ${KOMPOU_MACOS_SOURCES})
-    target_link_libraries(kompou_lib PUBLIC kompou_miniz)
     target_compile_definitions(kompou_lib PUBLIC KOMPOU_MACOS_TARGETS=1)
 else()
     target_compile_definitions(kompou_lib PUBLIC KOMPOU_MACOS_TARGETS=0)
+endif()
+# The experimental Linux targets (KOMPOU_LINUX_TARGETS): the writers of .deb and .rpm files, and the signing of an .rpm (sign/RpmPackage). linuxpkg/Check and linuxpkg/Folders are built either way.
+set(KOMPOU_LINUX_SOURCES
+    linuxpkg/Deb.cpp
+    linuxpkg/Elf.cpp
+    linuxpkg/Lower.cpp
+    linuxpkg/Output.cpp
+    linuxpkg/Rpm.cpp
+    linuxpkg/RpmHeader.cpp
+    linuxpkg/Scripts.cpp
+    linuxpkg/Tar.cpp
+    sign/RpmPackage.cpp)
+if(KOMPOU_LINUX_TARGETS)
+    target_sources(kompou_lib PRIVATE ${KOMPOU_LINUX_SOURCES})
+    target_compile_definitions(kompou_lib PUBLIC KOMPOU_LINUX_TARGETS=1)
+else()
+    target_compile_definitions(kompou_lib PUBLIC KOMPOU_LINUX_TARGETS=0)
+endif()
+# Both compress with miniz, and have formats with SHA-1 checksums (.pkg, .rpm).
+if(KOMPOU_MACOS_TARGETS OR KOMPOU_LINUX_TARGETS)
+    target_sources(kompou_lib PRIVATE core/Compress.cpp core/Sha1.cpp)
+    target_link_libraries(kompou_lib PUBLIC kompou_miniz)
 endif()
 kompou_embed_text(kompou_lib kompou_runtime_js ${CMAKE_CURRENT_SOURCE_DIR}/frontend/runtime.js)
 kompou_embed_text(kompou_lib kompou_types_dts ${PROJECT_SOURCE_DIR}/types/msi.d.ts)

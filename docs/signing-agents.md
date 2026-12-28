@@ -7,7 +7,7 @@ when it should stop and ask first. What Kompou signs, and how, is in [signing.md
 Kompou has no signing code of its own. It plans what is signed and in which order, and copies the
 files into a staging folder. It then starts the tool that signing.json names as a separate process,
 with an array of arguments and no shell: jsign, signtool, rcodesign, quill, Xcode's `codesign`,
-`productsign`, `notarytool` and `stapler`, or any command. Afterwards it reads the signatures itself.
+`productsign`, `notarytool` and `stapler`, gpg, or any command. Afterwards it reads the signatures itself.
 The tool holds the key, and it talks to the timestamp servers and to Apple's notary service.
 
 - [What the agent changes](#what-the-agent-changes)
@@ -25,7 +25,7 @@ An agent works in two files:
 - the definition's `signing` section: what is signed (`include`, `exclude`, `alreadySigned`,
   `description`, `url`, `verifyExternalCabinets`; [signing.md](signing.md#what-is-signed-the-definitions-signing));
 - signing.json: who signs (`signer`, `keystore`, `developerIdApplication`, `developerIdInstaller`,
-  `notarization`, `timestamp`, `verify`; [signing.md](signing.md#who-signs-signingjson)). Point
+  `notarization`, `gpg`, `timestamp`, `verify`; [signing.md](signing.md#who-signs-signingjson)). Point
   `"$schema"` at `signing.schema.json` ([where it is](signing.md#a-first-signed-build)). Unknown
   keys are errors (`KOMPOU0401`).
 
@@ -47,12 +47,12 @@ reports too.
 ## Secrets
 
 The secrets are the passwords of `.pfx` and `.p12` files, the `.p12` files themselves, the `.p8` file
-of an App Store Connect API key (the key itself, with no password), cloud signing tokens and TOTP
-secrets.
+of an App Store Connect API key (the key itself, with no password), private GPG keys and their
+passphrases, cloud signing tokens and TOTP secrets.
 
 - signing.json never holds a secret. Keys such as `password` or `token` are refused (`KOMPOU0402`).
   Keys ending in `Env` hold the **name** of an environment variable: `passwordEnv`, `keyPasswordEnv`,
-  `accessTokenEnv`, `usernameEnv`, `totpSecretEnv`. A command template reads a variable as
+  `accessTokenEnv`, `usernameEnv`, `totpSecretEnv`, `passphraseEnv`. A command template reads a variable as
   `{env:NAME}`. Kompou reads the variables only when a signer starts (`KOMPOU0406` when one is not
   set), and prints their values as `***`.
 - Files are named by path: `keystore.file`, `developerIdApplication.file`,
@@ -62,6 +62,8 @@ secrets.
 - With the `apple` signer, the identities are in a keychain (`"type": "keychain"`, `identity`) and the
   notary credentials in a keychain profile (`notarization.keychainProfile`, saved by
   `xcrun notarytool store-credentials`). signing.json then holds no path to a key at all.
+- With the `gpg` signer, the key is in a keyring of GnuPG and signing.json names its fingerprint
+  ([linux.md](linux.md#signing)). In CI, import it into a keyring in the job's temporary folder (`gpg.homedir`).
 
 What the agent does:
 
@@ -86,6 +88,7 @@ user's decision.
 | osslsigncode | 2.16 | checks the signatures of `sign.e2e`; usable as `verify` |
 | signtool | the Windows SDK's | runs it in `sign.e2e` when the SDK has it; no version is pinned |
 | `codesign`, `productsign`, `notarytool`, `stapler` | none | runs them with a Developer ID and notarization, with an API key and with a `keychainProfile` (macos-pkg.yml, after an approval) |
+| gpg (GnuPG) | none | runs it with throwaway keys (ctest `sign.rpm-gpg`), when it is installed |
 | quill | none | checks the command lines that Kompou gives it, without running it |
 
 jsign 7.6, the version that test.yml downloads:
@@ -191,6 +194,12 @@ spctl --assess --type install -vv out/plugin.pkg     # accepted, source=Notarize
 xcrun stapler validate out/plugin.pkg
 codesign --verify --verbose=2 out/plugin.dmg
 spctl --assess --type open --context context:primary-signature -vv out/plugin.dmg
+```
+
+For an `.rpm`, on a system with rpm that has the public key (`rpm --import`):
+
+```console
+rpm -Kv out/app.rpm
 ```
 
 The macOS checks need a Mac. When the agent cannot run them, it says so; it does not count the build

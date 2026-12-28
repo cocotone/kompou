@@ -1,7 +1,7 @@
 # Getting started
 
 This guide builds a `.msi` that installs one program and a Start menu shortcut, then upgrades it.
-For a macOS package, do steps 1 and 3 and go on with [macos.md](macos.md).
+For a macOS package, do steps 1 and 3 and go on with [macos.md](macos.md); for an experimental Linux one, with [linux.md](linux.md).
 
 ![Your first package, step by step: install Kompou, create, describe, build, install, add dialogs, ship](images/getting-started.svg)
 
@@ -41,7 +41,8 @@ optional, with Node.js: npm install (pins esbuild in the project, adds npm run t
 check it without any install.
 
 - **Targets.** This `installer.ts` builds as a `.msi` and as a macOS package (`--target pkg`,
-  `--target dmg`). `kompou init my-installer --target msi` writes one for Windows alone, as in this guide.
+  `--target dmg`). Packages for Linux are experimental, and the released kompou does not build them
+  ([linux.md](linux.md#enabling-the-linux-targets)). `kompou init my-installer --target msi` writes one for Windows alone, as in this guide.
 - **In kompou-gui**, **New installer…** makes the same project without the command line, except `package.json`
   ([gui.md](gui.md#the-window)).
 - **The next step it prints** depends on the system: ICE validation (`--validate`) needs Windows, so macOS and

@@ -1,0 +1,29 @@
+// Writes a .deb (deb(5)) from linuxpkg::lower's result: an ar archive with
+//
+//   debian-binary    "2.0"
+//   control.tar.gz   control, conffiles, and the scripts (linuxpkg/Scripts.h)
+//   data.tar.gz      the files, folders and links
+//
+// There is no md5sums: dpkg makes it while it installs a package without one, and `dpkg --verify` works.
+// The same definition, sources and time give the same bytes on Windows, macOS and Linux.
+#pragma once
+
+#include "core/Diagnostics.h"
+#include "linuxpkg/Lower.h"
+
+#include <cstdint>
+#include <string>
+
+namespace kompou::linuxpkg {
+
+/// Writes `p` to `outPath`. Returns false (with KOMPOU4203) when a file cannot be read or the package cannot be written; no
+/// partial package is left behind.
+bool buildDeb(const Product& p, const std::string& outPath, int64_t time, Diagnostics& d);
+
+/// The control file of `p`.
+std::string debControl(const Product& p);
+
+/// "amd64", "arm64" or "i386".
+const char* debArchitecture(ir::Platform platform);
+
+} // namespace kompou::linuxpkg

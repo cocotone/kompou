@@ -57,6 +57,8 @@ inline std::string join(const std::vector<std::string>& parts, std::string_view 
     }
     return out;
 }
+/// A kind of package in a sentence: "a .deb", "an .rpm".
+inline std::string aPackage(std::string_view extension) { return (extension == "rpm" ? "an ." : "a .") + std::string(extension); }
 inline std::string replaceAll(std::string s, std::string_view from, std::string_view to) {
     if (from.empty()) return s;
     size_t pos = 0;

@@ -57,13 +57,13 @@ as well ([gui.md](gui.md)).
 
 ## One definition, three targets
 
-`target()` returns what the build writes: `"msi"`, `"pkg"` or `"dmg"`. Use it where Windows and
-macOS differ, usually the folders and the Windows-only declarations:
+`target()` returns what the build writes: `"msi"`, `"pkg"` or `"dmg"`, or `"deb"` or `"rpm"` for a [Linux package](linux.md). Use it where
+Windows and macOS differ, usually the folders and the Windows-only declarations:
 
 ```ts
 import { defineProduct, target } from "kompou";
 
-const mac = target() !== "msi";
+const mac = target() === "pkg" || target() === "dmg";
 
 export default defineProduct({
   product: { name: "Example Synth", manufacturer: "Example", version: "1.0.0",
@@ -84,6 +84,9 @@ export default defineProduct({
 });
 ```
 
+Up to v1.4, this page had `const mac = target() !== "msi"`. That still works for `msi`, `pkg` and `dmg`, but it takes a Linux build for
+one for macOS ([linux.md](linux.md#one-definition-for-every-system)).
+
 A Windows Installer build reads the `macos` section and ignores it, and a macOS build ignores the
 settings that only `.msi` files have (`media`, `arp`, the dialog sets of `ui`, the GUIDs and codes of the
 product). Of `majorUpgrade` it uses what says whether [an older package may replace a newer one](#an-older-package-over-a-newer-one).
@@ -95,9 +98,9 @@ When the platforms have different folders or features, not only different values
 `directories` and `features` as maps typed `{ [id: string]: DirectorySpec<string> }` and
 `{ [id: string]: FeatureSpec<string, string> }`: an object literal must have the same keys on both
 sides of a `?:`. [examples/audio-plugin](../examples/audio-plugin/installer.ts) does so for an audio
-plug-in (VST3 and CLAP on Windows; VST3, Audio Unit and CLAP on macOS).
-[examples/desktop-app](../examples/desktop-app/installer.ts) is a simpler one: an `.app`, or a Windows program with a
-Start menu shortcut. For a new audio plug-in,
+plug-in (VST3 and CLAP on Windows; VST3, Audio Unit and CLAP on macOS; VST3, CLAP and LV2 on Linux).
+[examples/desktop-app](../examples/desktop-app/installer.ts) is a simpler one: a Windows program with a
+Start menu shortcut, an `.app`, or a Linux program with a menu entry. For a new audio plug-in,
 `kompou init --practice audio-plugin-macos` writes a definition for macOS from the folders that the
 formats document ([practices.md](practices.md#audio-plug-ins-for-macos)).
 
@@ -745,15 +748,15 @@ cmake --preset macos-rust -S porting/macos/rust -DKOMPOU_MACOS_TARGETS=OFF      
 cmake --preset linux-rust -S porting/linux/rust -DKOMPOU_MACOS_TARGETS=OFF        # Linux
 ```
 
-With `OFF`, kompou contains neither the writers of `.pkg` and `.dmg` files nor the signing of them, does not link miniz and
-has no table from the Unicode Character Database (src/dmg/HfsUnicodeTable.inc, src/pkg/NameTable.inc); its license texts and
-SBOM do not list those two. `kompou build --target pkg|dmg`, `kompou stage --target pkg` and `kompou sign --stage pkg` stop with
+With `OFF`, kompou contains neither the writers of `.pkg` and `.dmg` files nor the signing of them, and has no table from the
+Unicode Character Database (src/dmg/HfsUnicodeTable.inc, src/pkg/NameTable.inc). It does not link miniz either, unless it has the
+[Linux targets](linux.md#enabling-the-linux-targets). Its license texts and SBOM do not list what is left out. `kompou build --target pkg|dmg`, `kompou stage --target pkg` and `kompou sign --stage pkg` stop with
 `KOMPOU0005`. `--target` still knows the names, `kompou targets` lists them as `not in this build`, `target()` in a definition
 works, and `kompou init --practice audio-plugin-macos` writes its definition. Windows Installer packages are the same either way.
 
 A build with the targets has their tests (`macos.*`, `sign.pkg-*`, `sign.dmg-dry-run`, `init.practice-macos`); one without them
 has `macos.not-built-*`, which check the refusal. [test.yml](../.github/workflows/test.yml) (level `full`, job `windows-no-macos`) builds the x64
-kompou without them and runs those tests, so that the option keeps working. The releases have the targets (the test `release.macos-targets`).
+kompou without them and without the Linux targets, and runs those tests, so that the option keeps working. The releases have the targets (the test `release.targets`).
 
 Until v1.2.0 the option was `KOMPOU_EXPERIMENTAL_MACOS`, `OFF` by default. The old name stops the configure step.
 

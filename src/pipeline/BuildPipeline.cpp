@@ -1,6 +1,7 @@
 #include "pipeline/BuildPipeline.h"
 
 #include "core/Json.h"
+#include "core/PackageTime.h"
 #include "core/Paths.h"
 #include "core/Process.h"
 #include "core/Text.h"
@@ -26,6 +27,13 @@
 #include "pkg/Lower.h"
 #include "pkg/Uninstaller.h"
 #include "sign/MacStage.h"
+#endif
+#if KOMPOU_LINUX_TARGETS
+#include "linuxpkg/Check.h"
+#include "linuxpkg/Deb.h"
+#include "linuxpkg/Lower.h"
+#include "linuxpkg/Rpm.h"
+#include "sign/RpmPackage.h"
 #endif
 
 #include <choc/text/choc_JSON.h>
@@ -200,7 +208,7 @@ bool evaluate(const BuildRequest& request, Diagnostics& d, const Log& log, Build
     // --culture builds a package in that one alone.
     ir::Culture culture;
     std::vector<ir::Culture> cultures;
-    if (request.target != Target::Msi && request.culture.empty() && !ir::packageCultures(defJson, cultures, d)) return false;
+    if (isMacos(request.target) && request.culture.empty() && !ir::packageCultures(defJson, cultures, d)) return false;
     if (!cultures.empty()) culture = cultures[0];
     else if (!ir::resolveCulture(request.culture, defJson, culture, d)) return false;
     const std::string untranslated = cultures.size() > 1 ? defJson : std::string();
@@ -254,7 +262,7 @@ bool evaluate(const BuildRequest& request, Diagnostics& d, const Log& log, Build
         ev.translations.push_back(std::move(t));
     }
     // Script custom actions run in Windows Installer only; for the other targets they are reported
-    // (pkg::check) and not compiled.
+    // (pkg::check, linuxpkg::check) and not compiled.
     if (request.target == Target::Msi && !frontend::bundleCustomActions(pkg, fo, d)) return false;
     lint::run(pkg, d);
     return true;
@@ -264,6 +272,70 @@ bool evaluate(const BuildRequest& request, Diagnostics& d, const Log& log, Build
 std::string defaultOutput(const fs::path& entryPath, Target target) {
     return (entryPath.parent_path() / (entryPath.stem().u8string() + "." + targetName(target))).u8string();
 }
+
+#if KOMPOU_MACOS_TARGETS || KOMPOU_LINUX_TARGETS
+/// The time to write into the package, or nullopt with KOMPOU4104.
+std::optional<int64_t> timeOfPackage(Diagnostics& d) {
+    auto time = packageTime();
+    if (!time)
+        d.error("KOMPOU4104", "SOURCE_DATE_EPOCH", "SOURCE_DATE_EPOCH is not a number of seconds since 1970",
+                "Set it to the time of the release as seconds since 1970 (e.g. git log -1 --format=%ct), or unset it.");
+    return time;
+}
+#endif
+
+#if KOMPOU_LINUX_TARGETS
+/// The package of Debian and Ubuntu (.deb), or of Fedora, RHEL and openSUSE (.rpm).
+void buildLinux(Evaluated& ev, BuildResult& result, Diagnostics& d, const Log& log) {
+    std::error_code ec;
+    auto& req = ev.req;
+    const std::string target = targetName(req.target);
+    const std::string out = fs::absolute(fs::u8path(req.outputPath.empty() ? defaultOutput(ev.entryPath, req.target) : req.outputPath), ec).u8string();
+    linuxpkg::Layout layout;
+    if (!linuxpkg::check(ev.pkg, target, layout, d) || d.hasErrors()) return;
+    log("checked the definition for " + aPackage(target) + " (" + std::to_string(layout.components) + " components, " + std::to_string(layout.files) + " files)");
+    auto time = timeOfPackage(d);
+    if (!time) return;
+    auto product = linuxpkg::lower(ev.pkg, layout, target, d);
+    if (d.hasErrors()) return;
+    const bool rpm = req.target == Target::Rpm;
+    // Signing (docs/linux.md#signing): an .rpm as a whole, after it is built. The command line refuses it for a .deb.
+    sign::Config config;
+    sign::Secrets secrets;
+    std::unique_ptr<sign::Signer> signer;
+    if (!req.signingConfig.empty()) {
+        if (!sign::loadConfig(req.signingConfig, config, d)) return;
+        if (auto why = sign::unsupportedKind(config, sign::Kind::Rpm); !why.empty()) {
+            d.error("KOMPOU0421", "signing.json.signer", why, "Use \"signer\": \"gpg\" in the signing.json of the .rpm build; see docs/linux.md#signing.");
+            return;
+        }
+    }
+    if (req.dryRun) {
+        log("signing plan for " + product.name + " " + product.version + ":\n  sign  rpm     " + out + "\n  the signature of an .rpm covers its files, which are not signed on their own");
+        return;
+    }
+    if (!req.signingConfig.empty()) {
+        // Before the build, so that a missing key or tool is reported first.
+        sign::SignerOptions so;
+        so.log = log;
+        signer = sign::makeSigner(config, secrets, so, d);
+        if (!signer) return;
+    }
+    // The writers report a folder that cannot be made.
+    fs::create_directories(fs::u8path(out).parent_path(), ec);
+    if (!(rpm ? linuxpkg::buildRpm : linuxpkg::buildDeb)(product, out, *time, d)) return;
+    if (signer && !sign::signRpm(out, *signer, config, secrets, d, log)) {
+        fs::remove(fs::u8path(out), ec);  // not a package without the signature that was asked for
+        return;
+    }
+    result.built = true;
+    result.outputPath = out;
+    result.components = layout.components;
+    result.files = layout.files;
+    log("built " + out + " (" + product.name + " " + product.version + " for " + (rpm ? linuxpkg::rpmArchitecture : linuxpkg::debArchitecture)(product.platform) + ", " +
+        std::to_string(layout.files) + " files" + (signer ? ", signed" : "") + ")");
+}
+#endif
 
 #if KOMPOU_MACOS_TARGETS
 /// The macOS installer package (.pkg) or disk image (.dmg).
@@ -276,12 +348,8 @@ void buildMacos(Evaluated& ev, BuildResult& result, Diagnostics& d, const Log& l
     if (!pkg::check(ev.pkg, targetName(req.target), layout, d) || d.hasErrors()) return;
     log("checked the definition for a ." + std::string(targetName(req.target)) + " (" + std::to_string(layout.components) +
         " components, " + std::to_string(layout.files) + " files)");
-    auto time = pkg::packageTime();
-    if (!time) {
-        d.error("KOMPOU4104", "SOURCE_DATE_EPOCH", "SOURCE_DATE_EPOCH is not a number of seconds since 1970",
-                "Set it to the time of the release as seconds since 1970 (e.g. git log -1 --format=%ct), or unset it.");
-        return;
-    }
+    auto time = timeOfPackage(d);
+    if (!time) return;
     auto product = pkg::lower(ev.pkg, layout, d);
     pkg::localize(product, ev.pkg, ev.locUses, ev.translations, d);
     if (d.hasErrors()) return;
@@ -465,10 +533,10 @@ void buildWindowsInstaller(Evaluated& ev, BuildResult& result, Diagnostics& d, c
     bool staged = false, cabinetsSigned = false;
     if (!req.signingConfig.empty() && !req.stageOnly) {
         if (!sign::loadConfig(req.signingConfig, config, d)) return;
-        if (sign::isAppleSigner(config.signer)) {
+        if (sign::isAppleSigner(config.signer) || config.signer == sign::SignerType::Gpg) {
             d.error("KOMPOU0421", "signing.json.signer", std::string(sign::signerName(config.signer)) + " cannot sign a Windows Installer package",
                     "Use \"signer\": \"jsign\", \"signtool\" or \"command\" in the signing.json of the .msi build\n"
-                    "(rcodesign, quill and apple sign macOS packages: --target pkg).");
+                    "(rcodesign, quill and apple sign macOS packages: --target pkg; gpg signs an .rpm: --target rpm).");
             return;
         }
         if (config.timestamp.none)
@@ -598,32 +666,48 @@ void buildWindowsInstaller(Evaluated& ev, BuildResult& result, Diagnostics& d, c
 
 } // namespace
 
-const char* targetName(Target t) { return t == Target::Pkg ? "pkg" : t == Target::Dmg ? "dmg" : "msi"; }
+const char* targetName(Target t) {
+    switch (t) {  // no default: the compiler names a target that is missing here
+    case Target::Msi: return "msi";
+    case Target::Pkg: return "pkg";
+    case Target::Dmg: return "dmg";
+    case Target::Deb: return "deb";
+    case Target::Rpm: return "rpm";
+    }
+    return "";
+}
 
 std::optional<Target> parseTarget(const std::string& name) {
-    if (name == "msi") return Target::Msi;
-    if (name == "pkg") return Target::Pkg;
-    if (name == "dmg") return Target::Dmg;
+    for (auto t : {Target::Msi, Target::Pkg, Target::Dmg, Target::Deb, Target::Rpm})
+        if (name == targetName(t)) return t;
     return std::nullopt;
 }
 
-void refuseMacosTargets(const std::string& what, Diagnostics& d) {
-    d.error("KOMPOU0005", what, what + " needs the macOS targets: this kompou is built without them",
-            "Use a kompou built with the CMake option KOMPOU_MACOS_TARGETS, which is ON by default and in the releases\n"
-            "(docs/macos.md#a-kompou-without-the-macos-targets).");
+void refuseTarget(const std::string& what, Target t, Diagnostics& d) {
+    if (isMacos(t))
+        d.error("KOMPOU0005", what, what + " needs the macOS targets: this kompou is built without them",
+                "Use a kompou built with the CMake option KOMPOU_MACOS_TARGETS, which is ON by default and in the releases\n"
+                "(docs/macos.md#a-kompou-without-the-macos-targets).");
+    else
+        d.error("KOMPOU0005", what, what + " needs the Linux targets, which are experimental: this kompou is built without them",
+                "Build kompou with the CMake option KOMPOU_LINUX_TARGETS=ON, which is OFF by default and in the releases\n"
+                "(docs/linux.md#enabling-the-linux-targets).");
 }
 
 BuildResult runBuild(const BuildRequest& request, Diagnostics& d, const Log& log) {
     BuildResult result;
-    if (request.target != Target::Msi && !kMacosTargets) {
-        refuseMacosTargets(std::string("--target ") + targetName(request.target), d);
+    if (!hasTarget(request.target)) {
+        refuseTarget(std::string("--target ") + targetName(request.target), request.target, d);
         return result;
     }
     Evaluated ev;
     if (!evaluate(request, d, log, result, ev)) return result;
     if (request.target == Target::Msi) buildWindowsInstaller(ev, result, d, log);
 #if KOMPOU_MACOS_TARGETS
-    else buildMacos(ev, result, d, log);
+    if (isMacos(request.target)) buildMacos(ev, result, d, log);
+#endif
+#if KOMPOU_LINUX_TARGETS
+    if (isLinux(request.target)) buildLinux(ev, result, d, log);
 #endif
     return result;
 }

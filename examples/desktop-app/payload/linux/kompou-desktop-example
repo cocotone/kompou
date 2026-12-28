@@ -1,0 +1,9 @@
+#!/bin/sh
+# A stand-in for a program: your build puts its own here.
+echo "Hello from Kompou (desktop example)"
+echo "Installed in $(dirname "$(readlink -f "$0")")"
+# Started from the menu, it has a terminal of its own: wait, so that the text can be read.
+if [ -t 0 ]; then
+  printf 'Press Enter to close. '
+  read -r _
+fi

@@ -1,6 +1,6 @@
 #!/bin/sh
 # The packages of build-pkgs.sh from several builds of kompou must be the same bytes (the job same-bytes of
-# .github/workflows/macos-pkg.yml): each folder must hold what its SHA256SUMS says, and every SHA256SUMS must be the same.
+# .github/workflows/macos-pkg.yml and of linux-pkg.yml): each folder must hold what its SHA256SUMS says, and every SHA256SUMS must be the same.
 #
 #   tests/macos/ci/compare-pkgs.sh <folder of build-pkgs.sh> <folder of build-pkgs.sh>...
 set -eu

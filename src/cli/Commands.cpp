@@ -231,13 +231,14 @@ constexpr size_t kAnyNumber = size_t(-1);
 const std::vector<Command>& commands() {
     static const std::vector<Command> kCommands = {
         {"init", cmdInit, 1, {"--force", "--types-only"}, {"--target", "--practice", "--set", "--lang"}, {},
-         R"(  kompou init [dir] [--target msi|pkg|dmg] [--force] [--types-only]
+         R"(  kompou init [dir] [--target msi|pkg|dmg|deb|rpm] [--force] [--types-only]
                                                        scaffold installer.ts, msi.d.ts, tsconfig.json, package.json;
                                                        installer.ts builds as every target, or as the one given
   kompou init [dir] --practice <id|file> [--set <parameter>=<value>]... [--lang en|ja] [--force]
                                                        the same, with an installer.ts made from a practice
 )",
-         R"(  --target msi|pkg|dmg      write an installer.ts for this target alone
+         R"(  --target <target>         write an installer.ts for this target alone: msi, pkg, dmg, deb or rpm (deb and
+                            rpm: experimental)
   --force                   overwrite files that exist (msi.d.ts is always written)
   --types-only              write msi.d.ts only, e.g. after an upgrade of kompou
   --practice <id|file>      make installer.ts from this practice (`kompou practices` lists them)
@@ -250,9 +251,13 @@ const std::vector<Command>& commands() {
          {"--dump-tables", "--dump-ir"},
          R"(  kompou build [installer.ts] [-o out.msi] [options]   build a package
 )",
-         R"(  -o, --out <file>          output package (default: <entry name>.msi, .pkg or .dmg next to the entry)
-  --target msi|pkg|dmg      what to build: a Windows Installer package (msi, the default), a macOS
-                            installer package (pkg) or a macOS disk image with it (dmg); docs/macos.md
+         R"(  -o, --out <file>          output package (default: <entry name>.msi, .pkg, .dmg, .deb or .rpm next to
+                            the entry)
+  --target <target>         what to build: a Windows Installer package (msi, the default), a macOS
+                            installer package (pkg), a macOS disk image with it (dmg; docs/macos.md)
+                            or a package for Debian and Ubuntu (deb) or Fedora, RHEL and openSUSE (rpm);
+                            deb and rpm are experimental, `kompou targets` shows whether this kompou has
+                            them (docs/linux.md)
   --culture <name>[,...]    build for these cultures, e.g. ja-JP or en-US,de-DE (default: from
                             product.language, else en-US); {culture} in paths is replaced
   --strings <dir>           strings files <culture>.json (default: strings/ next to the entry)
@@ -266,7 +271,7 @@ const std::vector<Command>& commands() {
   --cahost <dll>            custom action host DLL (default: embedded in kompou.exe)
   --baseline <old.msi>      check that the package upgrades the previous release cleanly
   --signing <file>          sign with signing.json: the files of the package, then the external
-                            cabinets, then the package (see docs/signing.md)
+                            cabinets, then the package (see docs/signing.md); an .rpm as a whole
   --staging <dir>           keep the signed copies of the files in this folder
   --payload <dir>           build from a staging folder signed by `kompou sign --stage payload`
   --dry-run                 print which files would be signed and why the others are not
@@ -285,9 +290,12 @@ const std::vector<Command>& commands() {
                                                        sign the external cabinets and the package
   kompou sign --stage pkg <package.pkg> --signing <file>
                                                        sign the macOS package and notarize it
+  kompou sign --stage rpm <package.rpm> --signing <file>
+                                                       sign the .rpm (experimental)
 )",
-         R"(  --stage payload|msi|pkg   payload: sign the files of a staging folder; msi, pkg: sign a built package
-                            (pkg: and notarize it when signing.json has "notarization")
+         R"(  --stage payload|msi|pkg|rpm
+                            payload: sign the files of a staging folder; msi, pkg, rpm: sign a built
+                            package (pkg: and notarize it when signing.json has "notarization")
   --signing <file>          signing.json: the signing tool, the key and the timestamp servers
   --payload <dir>           (msi) the staging folder the package was built from: also check the files
                             inside the package

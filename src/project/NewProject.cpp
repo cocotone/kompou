@@ -31,7 +31,7 @@ const char* kInstallerTemplate = R"(import { @IMPORTS@ } from "kompou";
     upgradeCode: "@UPGRADE_CODE@", // @UPGRADE_CODE_NOTE@
   },
   directories: {
-    INSTALLFOLDER: { parent: @PARENT@, name: "My App" },
+    INSTALLFOLDER: { parent: @PARENT@, name: @FOLDER@ },
   },
   features: {
     Main: { title: "My App" },
@@ -39,14 +39,19 @@ const char* kInstallerTemplate = R"(import { @IMPORTS@ } from "kompou";
   components: {
     Readme: { directory: "INSTALLFOLDER", feature: "Main", file: "README.txt" },
   },
-@MACOS@});
+@MACOS@@LINUX@});
 )";
 
 const char* kBuildAll = R"(// Windows:  kompou build --validate      installer.msi, checked with the ICE rules (--validate works on Windows only)
 // macOS:    kompou build --target pkg    installer.pkg and its uninstaller; --target dmg: a disk image with both
-const mac = target() !== "msi";
-
+@LINUX_BUILD@const mac = target() === "pkg" || target() === "dmg";
+@LINUX_CONST@
 )";
+
+// Only in the definition of a kompou that has the experimental Linux targets.
+const char* kBuildAllLinux =
+    "// Linux:    kompou build --target deb    installer.deb for Debian and Ubuntu; --target rpm: for Fedora, RHEL and openSUSE (experimental)\n";
+const char* kLinuxConst = "const linux = target() === \"deb\" || target() === \"rpm\";\n";
 
 const char* kBuildMsi = R"(// Build:    kompou build installer.ts --dump-tables --validate    (--validate works on Windows only)
 // Install:  msiexec /i installer.msi /l*v install.log
@@ -60,28 +65,54 @@ const char* kBuildDmg = R"(// Build:    kompou build installer.ts --target dmg
 // Install:  open installer.dmg, then the package in it
 )";
 
+const char* kBuildDeb = R"(// Build:    kompou build installer.ts --target deb
+// Install:  sudo apt install ./installer.deb
+)";
+
+const char* kBuildRpm = R"(// Build:    kompou build installer.ts --target rpm
+// Install:  sudo dnf install ./installer.rpm
+)";
+
 const char* kMacosSection = R"(  macos: {
     // Your own reverse-DNS name. Never change it after a release: macOS keeps the receipts under it.
     pkg: { identifier: "com.example.my-app" },
   },
 )";
 
+const char* kLinuxSection = R"(  linux: {
+    packageName: "my-app", // never change it after a release: apt and dnf know the product by it
+    maintainer: "My Company <support@example.com>",
+@RPM@  },
+)";
+
+const char* kRpmSection = R"(    rpm: { license: "LicenseRef-Proprietary" }, // an SPDX expression, e.g. "MIT"
+)";
+
 } // namespace
 
 std::string exampleInstaller(std::optional<Target> target) {
-    const bool msi = !target || *target == Target::Msi, mac = !target || *target != Target::Msi;
+    const bool msi = !target || *target == Target::Msi, mac = !target || pipeline::isMacos(*target);
+    const bool linux_ = target ? pipeline::isLinux(*target) : pipeline::kLinuxTargets;
     std::string s = replaceAll(kInstallerTemplate, "@IMPORTS@", target ? "defineProduct" : "defineProduct, target");
     s = replaceAll(s, "@HOW_TO_BUILD@", !target                  ? kBuildAll
                                         : *target == Target::Msi ? kBuildMsi
                                         : *target == Target::Pkg ? kBuildPkg
-                                                                 : kBuildDmg);
+                                        : *target == Target::Dmg ? kBuildDmg
+                                        : *target == Target::Deb ? kBuildDeb
+                                                                 : kBuildRpm);
+    s = replaceAll(s, "@LINUX_BUILD@", linux_ ? kBuildAllLinux : "");
+    s = replaceAll(s, "@LINUX_CONST@", linux_ ? kLinuxConst : "");
     s = replaceAll(s, "@UPGRADE_CODE@", formatGuid(uuidV4()));
     s = replaceAll(s, "@UPGRADE_CODE_NOTE@", msi ? "keep this GUID forever: it ties versions together"
-                                                 : "a .msi of the product uses it; a .pkg does not");
-    s = replaceAll(s, "@PARENT@", !target ? "mac ? \"MacApplicationSupportFolder\" : \"ProgramFiles64Folder\""
-                                  : msi   ? "\"ProgramFiles64Folder\""
-                                          : "\"MacApplicationSupportFolder\"");
-    return replaceAll(s, "@MACOS@", mac ? kMacosSection : "");
+                                                 : "a .msi of the product uses it; the other packages do not");
+    s = replaceAll(s, "@PARENT@", !target  ? std::string(linux_ ? "linux ? \"LinuxOptFolder\" : " : "") + "mac ? \"MacApplicationSupportFolder\" : \"ProgramFiles64Folder\""
+                                  : msi    ? "\"ProgramFiles64Folder\""
+                                  : linux_ ? "\"LinuxOptFolder\""
+                                           : "\"MacApplicationSupportFolder\"");
+    s = replaceAll(s, "@FOLDER@", !target && linux_ ? "linux ? \"my-app\" : \"My App\"" : linux_ ? "\"my-app\"" : "\"My App\"");
+    s = replaceAll(s, "@MACOS@", mac ? kMacosSection : "");
+    s = replaceAll(s, "@LINUX@", linux_ ? kLinuxSection : "");
+    return replaceAll(s, "@RPM@", !target || *target == Target::Rpm ? kRpmSection : "");
 }
 
 const char* const kExampleReadme = "Installed by Kompou.\r\n";

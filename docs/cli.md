@@ -8,13 +8,14 @@ every command with its options and exit code.
 [practices](#practices) · [targets](#targets) · [guid](#guid)
 
 ```
-kompou init [dir] [--target msi|pkg|dmg] [--force] [--types-only]
+kompou init [dir] [--target msi|pkg|dmg|deb|rpm] [--force] [--types-only]
 kompou init [dir] --practice <id|file> [--set <parameter>=<value>]... [--lang en|ja] [--force]
 kompou build [installer.ts] [-o out.msi] [options]
 kompou stage [installer.ts] -o <staging dir> [--target msi|pkg]
 kompou sign --stage payload <staging dir> --signing <signing.json> [--dry-run]
 kompou sign --stage msi <package.msi> --signing <signing.json> [--payload <staging dir>] [--dry-run]
 kompou sign --stage pkg <package.pkg> --signing <signing.json> [--dry-run]
+kompou sign --stage rpm <package.rpm> --signing <signing.json> [--dry-run]
 kompou strings <culture> [-o strings/<culture>.json]
 kompou validate <package.msi> [--cub darice.cub] [--verbose]
 kompou dump <package.msi> [-o tables.json] [--all]
@@ -66,9 +67,11 @@ payload and `package.json` in `dir` (default: the current directory). Existing f
 unless you pass `--force`, except `msi.d.ts`, which is always refreshed. `--types-only` writes only
 `msi.d.ts`, which is how you update the types after upgrading kompou.
 
-The `installer.ts` builds as every target (`msi`, `pkg`, `dmg`): it chooses the folder with `target()`
-and has a `macos` section ([macos.md](macos.md#one-definition-three-targets)). Replace the example
-`macos.pkg.identifier` with your own before the first release of a macOS package. `--target` writes an
+The `installer.ts` builds as `msi`, `pkg` and `dmg`: it chooses the folder with `target()` and has a `macos` section
+([macos.md](macos.md#one-definition-three-targets)). Replace the example `macos.pkg.identifier` with your own before the first
+release of such a package. A kompou that has the experimental [Linux targets](linux.md#enabling-the-linux-targets) writes one that
+also builds as `deb` and `rpm`, with a `linux` section ([linux.md](linux.md#one-definition-for-every-system)) whose `packageName`,
+`maintainer` and `rpm.license` are yours to replace too. `--target` writes an
 `installer.ts` for one target instead, without the parts of the others; `pkg` and `dmg` differ only in
 the comments that say how to build. An unknown target is `KOMPOU0003`. With `--practice` there is no
 `--target`: the practice says what it is for.
@@ -125,13 +128,23 @@ kompou init my-plugin-mac --practice audio-plugin-macos --set "vendor=My Company
     --set identifier=com.mycompany.myplugin --set formats=vst3,au,clap
 ```
 
+A practice for Linux, such as `audio-plugin-linux`, writes a definition for `kompou build --target deb` and `rpm`: Linux folders,
+the processor of the package and the `linux` section, from the answers. Building it needs a kompou with the experimental
+[Linux targets](linux.md#enabling-the-linux-targets). Its folder answers are Linux paths below a folder that
+Kompou knows ([linux.md](linux.md#folders)).
+
+```
+kompou init my-plugin-linux --practice audio-plugin-linux --set "vendor=My Company" --set "plugin=My Plug-in" \
+    --set packageName=my-plugin --set "maintainer=My Company <support@example.com>" --set license=MIT --set formats=vst3,clap,lv2
+```
+
 ## build
 
 | Option | Meaning |
 | ------ | ------- |
 | `installer.ts` | entry file: `.ts`, `.js` (CommonJS or ESM) or `.json`; default `installer.ts` |
-| `-o, --out <file>` | output package; default `<entry name>.msi` (`.pkg`, `.dmg` with `--target`) next to the entry |
-| `--target msi\|pkg\|dmg` | what to build: a Windows Installer package (`msi`, the default), a macOS installer package (`pkg`) or a macOS disk image with it (`dmg`); see [below](#macos-targets) |
+| `-o, --out <file>` | output package; default `<entry name>.msi` (`.pkg`, `.dmg`, `.deb`, `.rpm` with `--target`) next to the entry |
+| `--target msi\|pkg\|dmg\|deb\|rpm` | what to build: a Windows Installer package (`msi`, the default), a macOS installer package (`pkg`), a macOS disk image with it (`dmg`; see [below](#macos-targets)), a package for Debian and Ubuntu (`deb`) or one for Fedora, RHEL and openSUSE (`rpm`; see [below](#linux-targets)) |
 | `--culture <name>[,...]` | build for this culture (`ja-JP`), or once per culture (`en-US,ja-JP,de-DE`); default: from `product.language`, else `en-US` (see [localization.md](localization.md)) |
 | `--strings <dir>` | folder of the strings files `<culture>.json`; default `strings` next to the entry |
 | `--validate` | run ICE validation afterwards; ICE errors fail the build |
@@ -231,6 +244,18 @@ With `--target pkg` or `dmg`, the definition is checked for macOS and sees the t
 - A kompou built without `pkg` and `dmg` ([how](macos.md#a-kompou-without-the-macos-targets)) refuses them
   (`KOMPOU0005`).
 
+### Linux targets
+
+The Linux targets are experimental: only a kompou built with them has them, and the released one refuses them (`KOMPOU0005`,
+[how to enable them](linux.md#enabling-the-linux-targets)). With `--target deb` or `rpm`, the definition is checked for Linux and sees
+the target through `target()` ([linux.md](linux.md)):
+
+- `deb` writes a package for Debian and Ubuntu, and `rpm` one for Fedora, RHEL and openSUSE, for the processor of `product.platform`.
+- `SOURCE_DATE_EPOCH` sets the time written into it.
+- `--signing` signs an `.rpm` with `gpg` ([linux.md](linux.md#signing)).
+- The options of Windows Installer packages (see above), `--staging` and `--payload` are refused (`KOMPOU0004`), and for a `.deb`
+  also `--signing` and `--dry-run`.
+
 ## stage
 
 `kompou stage [installer.ts] -o <dir>` evaluates the definition, checks it, and copies the files to
@@ -259,6 +284,7 @@ nothing but Kompou's signing steps on the staging folder and the package.
 | `kompou sign --stage payload <dir> --signing <file>` | signs the staged files in place and checks their signatures; a folder that is signed already is left as it is |
 | `kompou sign --stage msi <package.msi> --signing <file> [--payload <dir>]` | signs the external cabinets next to the package (recording them in `MsiDigitalSignature`), then the package, then checks everything; with `--payload`, also that every file of the package is the signed one |
 | `kompou sign --stage pkg <package.pkg> --signing <file>` | signs a macOS installer package with the Developer ID Installer certificate, then notarizes it and staples the ticket when signing.json has `notarization`; a `.pkg` that is signed already is refused (`KOMPOU0421`) |
+| `kompou sign --stage rpm <package.rpm> --signing <file>` | signs an `.rpm` with `gpg` ([linux.md](linux.md#signing)); one that is signed already is refused (`KOMPOU0421`) |
 
 `--dry-run` prints what would be signed. A package built with `--payload` before the payload was
 signed fails with `KOMPOU0419`; a definition or file that changed after staging, with `KOMPOU0418`.
@@ -485,14 +511,17 @@ as a warning, and the exit code is 1. `--json` prints the same list as JSON.
 ## targets
 
 Lists what `kompou build --target` takes, and whether this kompou can build it. A kompou built without
-the macOS targets ([macos.md](macos.md#a-kompou-without-the-macos-targets)) lists them as `not in this build`
-and refuses them with `KOMPOU0005`:
+the macOS targets ([macos.md](macos.md#a-kompou-without-the-macos-targets)) or the Linux targets
+([linux.md](linux.md#enabling-the-linux-targets)) lists them as `not in this build` and refuses them with
+`KOMPOU0005`. The released kompou has the macOS targets and not the Linux ones:
 
 ```
 > kompou targets
 msi  Windows Installer package (default)
 pkg  macOS installer package
 dmg  macOS disk image with the installer package
+deb  package for Debian and Ubuntu (experimental, not in this build)
+rpm  package for Fedora, RHEL and openSUSE (experimental, not in this build)
 ```
 
 `--json` prints `{ "targets": [...] }`, with these fields for each target:
@@ -502,10 +531,10 @@ dmg  macOS disk image with the installer package
 | `name` | the value for `--target`, also the extension of the output file |
 | `description` | what it is, in English |
 | `default` | `true` for the target of a build without `--target` |
-| `experimental` | `true` when the target may change in a minor version. Since v1.3.0 `false` for every target |
+| `experimental` | `true` when the target may change in a minor version. `true` for `deb` and `rpm` ([compatibility.md](compatibility.md#experimental)) |
 | `available` | `true` when this kompou can build it |
 
-The exit code is 0 whether or not the macOS targets are available.
+The exit code is 0 whether or not the macOS and Linux targets are available.
 
 ## guid
 

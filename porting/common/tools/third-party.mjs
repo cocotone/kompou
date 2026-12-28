@@ -204,16 +204,16 @@ add({
   comment: `The copy of QuickJS inside choc ${m.choc.commit} (choc/javascript/choc_javascript_QuickJS.h).`,
   files: [[join(m.root, "third_party", "licenses", "QuickJS.txt"), "QuickJS.txt"]],
 });
-// miniz: only in a build with the macOS targets (KOMPOU_MACOS_TARGETS, ThirdParty.cmake).
+// miniz: only in a build with the macOS or the Linux targets (KOMPOU_MACOS_TARGETS, KOMPOU_LINUX_TARGETS, ThirdParty.cmake).
 if (m.miniz) add({
   key: "miniz", name: "miniz", version: m.miniz.version, license: "MIT", parent: "kompou",
   download: `https://github.com/richgel999/miniz/releases/download/${m.miniz.version}/miniz-${m.miniz.version}.zip`,
   checksums: [{ algorithm: "SHA256", checksumValue: m.miniz.sha256 }],
   purl: `pkg:github/richgel999/miniz@${m.miniz.version}`,
-  comment: "Deflate and CRC-32 for the macOS package formats (.pkg, .dmg).",
+  comment: "Deflate and CRC-32 for the macOS and Linux package formats (.pkg, .dmg, .deb).",
   files: [[join(m.root, "third_party", "licenses", "miniz.txt"), "miniz.txt"]],
 });
-// Unicode data: also only with the macOS targets.
+// Unicode data: only with the macOS targets.
 if (m.unicode) add({
   key: "unicode-ucd", name: "Unicode Character Database", version: m.unicode.version, license: "Unicode-3.0",
   parent: "kompou", download: "https://www.unicode.org/Public/3.2-Update/",

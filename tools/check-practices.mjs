@@ -6,11 +6,11 @@
 // 2. What the schema cannot say:
 //    - every fact, source and target a practice refers to exists, and every fact and source is used;
 //    - the ${...} placeholders of the product, folders, artifacts and checks name a parameter of type "name" (or ${archFolder},
-//      in a target with archFolders), and archFolders has a folder for each value of the archs parameter;
-//    - the supported targets are all for one platform, windows (a .msi) or macos (a .pkg); a practice for macOS gives
-//      product.identifier;
+//      in a target with archFolders), and archFolders has a folder for each value of the parameter that chooses the architectures;
+//    - the supported targets are all for one platform, windows (a .msi), macos (a .pkg) or linux (a .deb, .rpm); a practice
+//      for macOS gives product.identifier, one for Linux product.packageName, maintainer and license;
 //    - every parent folder is a StandardDirectory of types/msi.d.ts (a MacFolder in a practice for macOS, not one for
-//      the whole computer only in a location per user), and a folder given by a parameter is a folder parameter of
+//      the whole computer only in a location per user; a LinuxFolder in one for Linux, which has no location per user), and a folder given by a parameter is a folder parameter of
 //      that target, documented in a restricted source (an SDK that is not public);
 //    - the defaults of choice parameters are among their values;
 //    - a dependency's knowledge file exists and has the strategies the practice uses and avoids;
@@ -37,6 +37,9 @@ const macUnion = /export type MacFolder =([^;]*);/.exec(dts) || fail0("types/msi
 const macFolders = new Set([...macUnion[1].matchAll(/"([A-Za-z0-9_]+)"/g)].map((m) => m[1]));
 const machineOnlyFolders = new Set(
   macUnion[1].split("\n").filter((l) => /per-machine packages only/.test(l)).map((l) => /"([A-Za-z0-9_]+)"/.exec(l)?.[1]).filter(Boolean));
+// The folders of Linux (the union type LinuxFolder).
+const linuxUnion = /export type LinuxFolder =([^;]*);/.exec(dts.replace(/\/\/[^\n]*/g, "")) || fail0("types/msi.d.ts has no LinuxFolder");
+const linuxFolders = new Set([...linuxUnion[1].matchAll(/"([A-Za-z0-9_]+)"/g)].map((m) => m[1]));
 
 function fail0(message) {
   console.error(`check-practices: ${message}`);
@@ -110,10 +113,14 @@ function consistency(p, errors) {
   const platforms = new Set(Object.values(p.targets).filter((t) => t.supported).map((t) => t.platform));
   if (platforms.size > 1) errors.push(`targets: the supported targets are for ${[...platforms].join(" and ")}; a practice is for one platform`);
   const platform = [...platforms][0] || "windows";
-  if (!["windows", "macos"].includes(platform)) errors.push(`targets: Kompou makes no package for ${platform}`);
-  const mac = platform === "macos";
+  if (!["windows", "macos", "linux"].includes(platform)) errors.push(`targets: Kompou makes no package for ${platform}`);
+  const mac = platform === "macos", linux = platform === "linux";
   if (mac && !p.product?.identifier) errors.push("product.identifier: a practice for macOS gives the package identifier");
   if (!mac && p.product?.identifier) errors.push("product.identifier: only a practice for macOS has it");
+  for (const k of ["packageName", "maintainer", "license"]) {
+    if (linux && !p.product?.[k]) errors.push(`product.${k}: a practice for Linux gives it`);
+    if (!linux && p.product?.[k]) errors.push(`product.${k}: only a practice for Linux has it`);
+  }
 
   const factIds = new Set();
   for (const f of p.facts) {
@@ -165,7 +172,7 @@ function consistency(p, errors) {
     for (const m of String(text).matchAll(/\$\{([^}]*)\}/g))
       if (!names.has(m[1]) && !extra.includes(m[1])) errors.push(`${where}: \${${m[1]}} is not a name parameter`);
   };
-  if (p.product) for (const k of ["name", "manufacturer", "identifier"]) if (p.product[k]) placeholders(`product.${k}`, p.product[k]);
+  if (p.product) for (const k of ["name", "manufacturer", "identifier", "packageName", "maintainer", "license"]) if (p.product[k]) placeholders(`product.${k}`, p.product[k]);
   const location = (where, loc, target, scope) => {
     if (loc.parameter !== undefined) {
       if (!folders.has(loc.parameter)) errors.push(`${where}.parameter: ${loc.parameter} is not a folder parameter`);
@@ -175,7 +182,9 @@ function consistency(p, errors) {
       return;
     }
     if (mac && !macFolders.has(loc.parent)) errors.push(`${where}.parent: ${loc.parent} is not a MacFolder of types/msi.d.ts`);
-    if (!mac && !standardFolders.has(loc.parent)) errors.push(`${where}.parent: ${loc.parent} is not a StandardDirectory of types/msi.d.ts`);
+    if (linux && !linuxFolders.has(loc.parent)) errors.push(`${where}.parent: ${loc.parent} is not a LinuxFolder of types/msi.d.ts`);
+    if (linux && scope === "perUser") errors.push(`${where}: a Linux package installs for the whole computer`);
+    if (!mac && !linux && !standardFolders.has(loc.parent)) errors.push(`${where}.parent: ${loc.parent} is not a StandardDirectory of types/msi.d.ts`);
     if (mac && scope === "perUser" && machineOnlyFolders.has(loc.parent))
       errors.push(`${where}.parent: ${loc.parent} is for packages per machine only`);
     loc.path.forEach((n, i) => placeholders(`${where}.path[${i}]`, n));
@@ -192,7 +201,12 @@ function consistency(p, errors) {
     if (!scopes.includes(scope)) errors.push(`scopes.${scope}: not a value of the scope parameter`);
     useFacts(`scopes.${scope}.facts`, sc.facts);
   }
-  const archs = p.parameters.archs?.values;
+  // The architectures: a choice or choices among those of archFolders. A Linux package is for one, product.platform.
+  const archNames = new Set(Object.values(p.targets).flatMap((t) => Object.keys(t.artifact?.archFolders || {})));
+  const archParameter = Object.entries(p.parameters).find(([, v]) => v.values?.length && v.values.every((a) => archNames.has(a)));
+  const archs = archParameter?.[1].values || p.parameters.archs?.values;
+  if (linux && archParameter && archParameter[1].type !== "choice") errors.push(`parameters.${archParameter[0]}: a Linux package is for one architecture, so it is a choice`);
+  if (linux) for (const a of archs || []) if (!["x64", "arm64", "x86"].includes(a)) errors.push(`parameters.${archParameter[0]}: ${a} is not a product.platform`);
   for (const [id, t] of Object.entries(p.targets)) {
     const where = `targets.${id}`;
     useFacts(`${where}.facts`, t.facts);

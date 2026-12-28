@@ -43,20 +43,22 @@
   <text class="k" x="500" y="74">BUILD</text>
   <rect x="500" y="84" width="180" height="146" rx="10" fill="#e3f4ee" stroke="#2e8b6e" stroke-width="1.4"/>
   <text class="n" x="514" y="109">kompou build</text>
-  <text class="s" x="514" y="129">.msi, .pkg or .dmg</text>
+  <text class="s" x="514" y="129">every kind of package</text>
   <text class="c" x="514" y="145">--target  --culture</text>
   <text class="c" x="514" y="161">--validate</text>
   <text class="c" x="514" y="177">--baseline</text>
   <text class="c" x="514" y="193">--signing  --dry-run</text>
   <text class="c" x="514" y="209">--dump-tables</text>
-  <path d="M730 84 h182 l18 18 v40 h-200 z" fill="#f3f5f7" stroke="#9aa5b1" stroke-width="1.4"/>
+  <path d="M730 84 h182 l18 18 v28 h-200 z" fill="#f3f5f7" stroke="#9aa5b1" stroke-width="1.4"/>
   <path d="M912 84 v18 h18" fill="none" stroke="#9aa5b1" stroke-width="1.4"/>
-  <text class="n" x="744" y="109">package.msi</text>
-  <text class="s" x="744" y="129">one per culture</text>
-  <rect x="730" y="152" width="200" height="78" rx="10" fill="#f3f5f7" stroke="#9aa5b1" stroke-width="1.4"/>
-  <text class="n" x="744" y="177">package.pkg, .dmg</text>
-  <text class="s" x="744" y="197">with an uninstaller;</text>
-  <text class="s" x="744" y="213">all languages in one</text>
+  <text class="n" x="744" y="104">package.msi</text>
+  <text class="s" x="744" y="121">one per culture</text>
+  <rect x="730" y="138" width="200" height="46" rx="10" fill="#f3f5f7" stroke="#9aa5b1" stroke-width="1.4"/>
+  <text class="n" x="744" y="158">package.pkg, .dmg</text>
+  <text class="s" x="744" y="175">all languages; an uninstaller</text>
+  <rect x="730" y="192" width="200" height="46" rx="10" fill="#f3f5f7" stroke="#9aa5b1" stroke-width="1.4"/>
+  <text class="n" x="744" y="212">package.deb, .rpm</text>
+  <text class="s" x="744" y="229">experimental: not in the releases</text>
   <rect x="560" y="264" width="150" height="74" rx="10" fill="#e3f4ee" stroke="#2e8b6e" stroke-width="1.4"/>
   <text class="n" x="574" y="289">kompou targets</text>
   <text class="s" x="574" y="309">what --target takes</text>
@@ -93,8 +95,9 @@
     <path d="M250 181 H298"/>
     <path d="M250 249 H275 V202 H298"/>
     <path d="M450 181 H498"/>
-    <path d="M680 113 H728"/>
-    <path d="M680 191 H728"/>
+    <path d="M680 107 H728"/>
+    <path d="M680 161 H728"/>
+    <path d="M680 215 H728"/>
     <path d="M200 409 H248"/>
   </g>
   <g class="line" marker-end="url(#a)">
@@ -106,7 +109,7 @@
     <path d="M520 409 H540 V250 H425 V234"/>
   </g>
   <g class="line">
-    <path d="M930 113 H946 V470 H116"/>
+    <path d="M930 107 H946 V470 H116"/>
   </g>
   <g class="line" marker-end="url(#a)">
     <path d="M116 470 V486"/>

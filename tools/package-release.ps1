@@ -124,18 +124,23 @@ foreach ($a in $Arch) {
   }
   Copy-Item cahost\LICENSE (Join-Path $stage "licenses\kompou-cahost.txt")
   Copy-Item third_party\licenses\* (Join-Path $stage "licenses")
-  # miniz and the Unicode data of src/dmg and src/pkg are built in only with the macOS targets
-  # (KOMPOU_MACOS_TARGETS, CMakeLists.txt): their license texts and SBOM entries go with them. The build tree's cache says how the binaries were configured.
+  # The Unicode data of src/dmg and src/pkg is built in only with the macOS targets, miniz with those or the Linux ones
+  # (KOMPOU_MACOS_TARGETS, KOMPOU_LINUX_TARGETS, CMakeLists.txt): their license texts and SBOM entries go with them. The build tree's cache says how the binaries were configured.
   $cache = Join-Path $BuildDir "$a\CMakeCache.txt"
   if (-not (Test-Path $cache)) { Fail "$cache not found" }
-  $option = Select-String -Path $cache -Pattern '^KOMPOU_MACOS_TARGETS:BOOL=(ON|OFF)$'
-  if (-not $option) { Fail "$cache does not say whether KOMPOU_MACOS_TARGETS is ON or OFF: configure the build tree again" }
-  $macosTargets = $option.Matches[0].Groups[1].Value
-  if ($macosTargets -eq "OFF") { Remove-Item (Join-Path $stage "licenses\miniz.txt"), (Join-Path $stage "licenses\Unicode.txt") }
+  $targets = @{}
+  foreach ($name in "KOMPOU_MACOS_TARGETS", "KOMPOU_LINUX_TARGETS") {
+    $option = Select-String -Path $cache -Pattern "^${name}:BOOL=(ON|OFF)$"
+    if (-not $option) { Fail "$cache does not say whether $name is ON or OFF: configure the build tree again" }
+    $targets[$name] = $option.Matches[0].Groups[1].Value
+  }
+  if ($targets.KOMPOU_MACOS_TARGETS -eq "OFF") { Remove-Item (Join-Path $stage "licenses\Unicode.txt") }
+  if ($targets.Values -notcontains "ON") { Remove-Item (Join-Path $stage "licenses\miniz.txt") }
   Copy-Item $esbuildLicense (Join-Path $stage "licenses\esbuild.txt")
   # The SBOM (SPDX 2.3): what the binaries contain, with versions, licenses and checksums.
   & node tools\make-sbom.mjs --version $Version --arch $a --stage $stage `
-    --choc-dir (Join-Path $BuildDir "$a\_deps\choc_src-src") --macos-targets $macosTargets `
+    --choc-dir (Join-Path $BuildDir "$a\_deps\choc_src-src") --macos-targets $targets.KOMPOU_MACOS_TARGETS `
+    --linux-targets $targets.KOMPOU_LINUX_TARGETS `
     -o (Join-Path $stage "sbom.spdx.json")
   if ($LASTEXITCODE -ne 0) { Fail "make-sbom failed for $a" }
 

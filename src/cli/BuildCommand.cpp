@@ -1,5 +1,5 @@
 // `kompou build`: installer.ts -> IR -> .msi (+ optional table dump / ICE validation), or with
-// --target pkg / dmg a macOS installer package or disk image.
+// --target pkg / dmg a macOS installer package or disk image, with --target deb / rpm a Linux package.
 // The pipeline itself is in pipeline/BuildPipeline.cpp (shared with kompou-gui).
 //
 // `--culture de-DE,fr-FR` builds one package per culture. Paths may contain "{culture}";
@@ -53,8 +53,9 @@ int cmdBuild(const ParsedArgs& a) {
         if (!target) {
             Diagnostics d;
             d.error("KOMPOU0003", "--target", "unknown target '" + name + "'",
-                    "Use --target msi (a Windows Installer package, the default), pkg (a macOS installer package) or\n"
-                    "dmg (a macOS disk image with the installer package).");
+                    "Use --target msi (a Windows Installer package, the default), pkg (a macOS installer package),\n"
+                    "dmg (a macOS disk image with the installer package), deb (a package for Debian and Ubuntu) or\n"
+                    "rpm (a package for Fedora, RHEL and openSUSE).");
             return finishDiagnostics(d, json);
         }
         req.target = *target;
@@ -69,6 +70,15 @@ int cmdBuild(const ParsedArgs& a) {
                     std::string("Leave it out of the --target ") + pipeline::targetName(req.target) +
                         " build; build the .msi with it (--target msi, the default).");
         }
+        // An .rpm is signed as a whole, so that it has no payload to stage; a .deb is not signed.
+        if (pipeline::isLinux(req.target))
+            for (const char* option : {"--signing", "--dry-run", "--staging", "--payload"}) {
+                const bool rpm = req.target == pipeline::Target::Rpm;
+                if (!a.has(option) || (rpm && (!strcmp(option, "--signing") || !strcmp(option, "--dry-run")))) continue;
+                d.error("KOMPOU0004", option, std::string(option) + " is not for " + aPackage(pipeline::targetName(req.target)),
+                        rpm ? "Leave it out: --signing signs the .rpm as a whole, and not the files in it (docs/linux.md#signing)."
+                            : "Leave it out: Kompou does not sign a .deb (docs/linux.md#signing).");
+            }
         if (d.hasErrors()) return finishDiagnostics(d, json);
     }
     const std::string extension = std::string(".") + pipeline::targetName(req.target);

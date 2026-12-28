@@ -4,7 +4,7 @@
 #
 # The minimum level (.github/workflows/test.yml with level minimum, `scripts/test.sh`, `scripts\test.bat`) runs
 # `ctest -L minimum`: the unit tests, the CLI, one package of each kind (per machine, per user, custom actions of
-# each platform, upgrade, localized, macOS), the reading back of one of them, and the porting layer. The full level runs
+# each platform, upgrade, localized, macOS, Linux), the reading back of one of them, and the porting layer. The full level runs
 # every test. Keep the list short: what it leaves out still runs in the full level.
 
 # unit tests
@@ -31,4 +31,6 @@ preview\.one-dialog
 
 # macOS packages
 macos\..*
-sign\.(dry-run|pkg-dry-run|dmg-dry-run)
+# Linux packages
+linux\..*
+sign\.(dry-run|pkg-dry-run|dmg-dry-run|rpm-dry-run)

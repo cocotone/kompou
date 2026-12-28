@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Kompou Keys
+Exec=/opt/kompou-keys/kompou-keys %f
+MimeType=application/x-kompou-keys;
+Categories=Utility;

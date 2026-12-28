@@ -1,5 +1,5 @@
 // `kompou init [dir]`: scaffolds installer.ts, msi.d.ts, tsconfig.json, README.txt and package.json. The installer.ts
-// builds as every target (.msi, .pkg, .dmg); with --target msi|pkg|dmg it is for that one alone.
+// builds as every target (.msi, .pkg, .dmg, .deb, .rpm); with --target msi|pkg|dmg|deb|rpm it is for that one alone.
 // `kompou init [dir] --practice <id|file> --set <parameter>=<value>...`: the installer.ts made from a practice
 // (practice/Generate.h) instead of the example one (project/NewProject.h).
 #include "cli/Commands.h"
@@ -35,9 +35,10 @@ std::string buildCommand(Target target) {
 #endif
     }
     std::string command = std::string("kompou build --target ") + pipeline::targetName(target);
-    // A kompou without the macOS targets writes the definition, but cannot build it.
-    if (!pipeline::kMacosTargets)
-        command += ", with a kompou that has the macOS targets (KOMPOU_MACOS_TARGETS, docs/macos.md)";
+    // A kompou without the target writes the definition, but cannot build it.
+    if (!pipeline::hasTarget(target))
+        command += pipeline::isLinux(target) ? ", with a kompou that has the experimental Linux targets (KOMPOU_LINUX_TARGETS, docs/linux.md)"
+                                             : ", with a kompou that has the macOS targets (KOMPOU_MACOS_TARGETS, docs/macos.md)";
     return command;
 }
 
@@ -174,9 +175,10 @@ int initFromPractice(const ParsedArgs& a) {
     std::error_code ec;
     fs::create_directories(dir, ec);
     fprintf(stderr, "practice: %s\n", file.c_str());
-    // A practice for macOS makes a definition for the macOS targets.
-    bool mac = practice::readForm(file).platform == "macos";
-    return scaffold(dir, g.installerTs, false, a.has("--force"), buildCommand(mac ? Target::Pkg : Target::Msi));
+    // A practice for macOS or Linux makes a definition for the targets of that system.
+    const std::string platform = practice::readForm(file).platform;
+    return scaffold(dir, g.installerTs, false, a.has("--force"),
+                    buildCommand(platform == "macos" ? Target::Pkg : platform == "linux" ? Target::Deb : Target::Msi));
 }
 
 } // namespace
@@ -189,7 +191,7 @@ int cmdInit(const ParsedArgs& a) {
         if (!target) {
             Diagnostics d;
             d.error("KOMPOU0003", "--target", "unknown target '" + a.get("--target") + "'",
-                    "Use --target msi, pkg or dmg for a definition of that package alone, or leave it out for one\n"
+                    "Use --target msi, pkg, dmg, deb or rpm for a definition of that package alone, or leave it out for one\n"
                     "definition that builds as all of them.");
             return finishDiagnostics(d, false);
         }

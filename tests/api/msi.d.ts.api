@@ -6,6 +6,7 @@ declare module "kompou" {
     export type Sddl = string;
     export type StandardDirectory = "TARGETDIR" | "ProgramFiles64Folder" | "ProgramFilesFolder" | "CommonFiles64Folder" | "CommonFilesFolder" | "CommonAppDataFolder" | "LocalAppDataFolder" | "AppDataFolder" | "ProgramMenuFolder" | "StartMenuFolder" | "StartupFolder" | "DesktopFolder" | "PersonalFolder" | "FavoritesFolder" | "MyPicturesFolder" | "SendToFolder" | "TemplateFolder" | "AdminToolsFolder" | "FontsFolder" | "System64Folder" | "SystemFolder" | "System16Folder" | "WindowsFolder" | "WindowsVolume" | "TempFolder" | "NetHoodFolder" | "PrintHoodFolder" | "RecentFolder";
     export type MacFolder = "MacApplicationsFolder" | "MacUtilitiesFolder" | "MacLibraryFolder" | "MacApplicationSupportFolder" | "MacAudioPlugInsFolder" | "MacComponentsFolder" | "MacVST3Folder" | "MacVSTFolder" | "MacCLAPFolder" | "MacAAXFolder" | "MacAudioPresetsFolder" | "MacFontsFolder" | "MacFrameworksFolder" | "MacPreferencesFolder" | "MacLaunchAgentsFolder" | "MacLaunchDaemonsFolder" | "MacUsrLocalBinFolder";
+    export type LinuxFolder = "LinuxOptFolder" | "LinuxUsrBinFolder" | "LinuxUsrLibFolder" | "LinuxUsrShareFolder" | "LinuxEtcFolder" | "LinuxVarLibFolder" | "LinuxApplicationsFolder" | "LinuxIconsFolder" | "LinuxMimePackagesFolder" | "LinuxFontsFolder" | "LinuxSystemdSystemFolder" | "LinuxVST3Folder" | "LinuxCLAPFolder" | "LinuxLV2Folder";
     export type StandardAction = "FindRelatedProducts" | "AppSearch" | "LaunchConditions" | "ValidateProductID" | "CostInitialize" | "FileCost" | "CostFinalize" | "MigrateFeatureStates" | "ExecuteAction" | "InstallValidate" | "RemoveExistingProducts" | "InstallInitialize" | "ProcessComponents" | "UnpublishFeatures" | "RemoveRegistryValues" | "RemoveShortcuts" | "RemoveEnvironmentStrings" | "RemoveFiles" | "RemoveFolders" | "CreateFolders" | "InstallFiles" | "CreateShortcuts" | "WriteRegistryValues" | "WriteEnvironmentStrings" | "RegisterUser" | "RegisterProduct" | "PublishFeatures" | "PublishProduct" | "InstallExecute" | "InstallFinalize";
     export type SequenceTable = "InstallExecuteSequence" | "InstallUISequence" | "AdminExecuteSequence" | "AdminUISequence" | "AdvtExecuteSequence";
     export interface ProductInfo {
@@ -50,7 +51,7 @@ declare module "kompou" {
         maxCabinetFiles?: number;
     }
     export interface DirectorySpec<D extends string> {
-        parent: D | StandardDirectory | MacFolder;
+        parent: D | StandardDirectory | MacFolder | LinuxFolder;
         name: string;
         shortName?: string;
     }
@@ -328,7 +329,7 @@ declare module "kompou" {
         timeout?: number;
     }
     export interface ComponentSpec<D extends string, F extends string> {
-        directory: D | StandardDirectory | MacFolder;
+        directory: D | StandardDirectory | MacFolder | LinuxFolder;
         feature?: F | F[];
         features?: F[];
         guid?: Guid | null;
@@ -344,8 +345,8 @@ declare module "kompou" {
         removeRegistry?: RemoveRegistrySpec[];
         shortcuts?: ShortcutSpec<D>[];
         removeFiles?: RemoveFileSpec<D>[];
-        createFolders?: (D | StandardDirectory | MacFolder | {
-            directory: D | StandardDirectory | MacFolder;
+        createFolders?: (D | StandardDirectory | MacFolder | LinuxFolder | {
+            directory: D | StandardDirectory | MacFolder | LinuxFolder;
             permissions?: Sddl;
         })[];
         environment?: EnvironmentSpec[];
@@ -525,6 +526,39 @@ declare module "kompou" {
         ui?: UiSpec<NoInfer<D>>;
         signing?: SigningPolicy;
         macos?: MacosSpec<NoInfer<F>>;
+        linux?: LinuxSpec;
+    }
+    export interface LinuxSpec {
+        packageName?: string;
+        version?: string;
+        maintainer?: string;
+        summary?: string;
+        description?: string;
+        homepage?: string;
+        links?: {
+            [link: string]: string;
+        };
+        configFiles?: string[];
+        preinstall?: string;
+        postinstall?: string;
+        preremove?: string;
+        postremove?: string;
+        deb?: LinuxDebSpec;
+        rpm?: LinuxRpmSpec;
+    }
+    export interface LinuxDebSpec {
+        depends?: string[];
+        recommends?: string[];
+        conflicts?: string[];
+        replaces?: string[];
+        section?: string;
+    }
+    export interface LinuxRpmSpec {
+        license?: string;
+        requires?: string[];
+        recommends?: string[];
+        conflicts?: string[];
+        obsoletes?: string[];
     }
     export interface MacosSpec<F extends string = string> {
         pkg?: MacPkgSpec<F>;
@@ -635,7 +669,7 @@ declare module "kompou" {
     }): ComponentSpec<D, F>;
     export function env(name: string): string | undefined;
     export function env(name: string, fallback: string): string;
-    export function target(): "msi" | "pkg" | "dmg";
+    export function target(): "msi" | "pkg" | "dmg" | "deb" | "rpm";
     export const version: string;
     export interface Session {
         readonly action: string;

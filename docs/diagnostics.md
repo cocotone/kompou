@@ -39,10 +39,12 @@ This page explains the [code ranges](#code-ranges), [ICE validation](#ice-valida
 | `KOMPOU1500`–`1599` | media |
 | `KOMPOU1600`–`1699` | firewall rules, configuration edits, scheduled tasks, closeApplications |
 | `KOMPOU1700`–`1799` | macOS packages (`--target pkg`, `--target dmg`; [macos.md](macos.md)) |
+| `KOMPOU1800`–`1899` | Linux packages (`--target deb`, `rpm`; [linux.md](linux.md)) |
 | `KOMPOU2000`–`2099` | table rows (checked against `_Validation`) |
 | `KOMPOU3000`–`3099` | writing the database |
 | `KOMPOU4000`–`4099` | cabinets and files next to the package |
 | `KOMPOU4100`–`4199` | writing macOS packages (`--target pkg`, `--target dmg`; [macos.md](macos.md)) |
+| `KOMPOU4200`–`4299` | writing Linux packages (`--target deb`, `rpm`; [linux.md](linux.md)) |
 | `KOMPOU5000`–`5099` | ICE validation setup |
 | `KOMPOU6000`–`6099` | upgrade checks (`kompou diff`, `--baseline`) |
 | `KOMPOU7000`–`7099` | `kompou preview` |
@@ -130,6 +132,8 @@ From v1.0.0 the codes are stable:
 - New checks get new codes in the range of their stage.
 - A warning becomes an error, or an error becomes a warning, only in a new major version.
 - The codes of macOS packages are stable from v1.3.0.
+- The codes of Linux packages are [experimental](compatibility.md#experimental): their meaning and severity may change in a minor
+  version. They are not reused either.
 
 The ctest `diagnostics.coverage` keeps this list, the code and the tests in step: every code that
 Kompou reports is listed here, every code listed here is reported by Kompou, and every code has a
@@ -143,9 +147,9 @@ test (or a reason in `tests/diagnostics-untested.txt`).
 | ---- | -------- | ------- |
 | `KOMPOU0001` | error | a pipe to a child process could not be created (out of system resources) |
 | `KOMPOU0002` | error | a program such as esbuild could not be started |
-| `KOMPOU0003` | error | `--target` is not `msi`, `pkg` or `dmg` (`build`, `init`), or not `msi` or `pkg` (`stage`) |
-| `KOMPOU0004` | error | an option of Windows Installer packages (`--validate`, `--cub`, `--baseline`, `--dump-tables`, `--cahost`) with `--target pkg` or `dmg` |
-| `KOMPOU0005` | error | `--target pkg` or `dmg`, `stage --target pkg` or `sign --stage pkg` in a kompou built without the macOS targets (`KOMPOU_MACOS_TARGETS=OFF`, [macos.md](macos.md#a-kompou-without-the-macos-targets)) |
+| `KOMPOU0003` | error | `--target` is not `msi`, `pkg`, `dmg`, `deb` or `rpm` (`build`, `init`), or not `msi` or `pkg` (`stage`) |
+| `KOMPOU0004` | error | an option of Windows Installer packages (`--validate`, `--cub`, `--baseline`, `--dump-tables`, `--cahost`) with `--target pkg`, `dmg`, `deb` or `rpm`; `--staging` or `--payload` with `deb` or `rpm`, or `--signing` or `--dry-run` with `deb` ([linux.md](linux.md#signing)) |
+| `KOMPOU0005` | error | `--target pkg` or `dmg`, `stage --target pkg` or `sign --stage pkg` in a kompou built without the macOS targets (`KOMPOU_MACOS_TARGETS=OFF`, [macos.md](macos.md#a-kompou-without-the-macos-targets)); `--target deb` or `rpm` or `sign --stage rpm` in one built without the experimental Linux targets, such as the released one ([linux.md](linux.md#enabling-the-linux-targets)) |
 
 ### Reading the definition (`KOMPOU0100`–`0199`)
 
@@ -214,14 +218,14 @@ See [signing.md](signing.md).
 
 | Code | Severity | Meaning |
 | ---- | -------- | ------- |
-| `KOMPOU0400` | error | `signing.json` was not found or is not valid JSON, or the package of `kompou sign --stage pkg` was not found |
+| `KOMPOU0400` | error | `signing.json` was not found or is not valid JSON, or the package of `kompou sign --stage pkg` or `rpm` was not found |
 | `KOMPOU0401` | error | `signing.json` has an unknown key (with the closest key) |
 | `KOMPOU0402` | error | `signing.json` holds a secret (a `password`, `token`, ... key), or an `...Env` key holds something that is not a variable name |
-| `KOMPOU0403` | error | a value in `signing.json` has the wrong type, or the signer and the keystore type do not go together; for macOS packages, a Developer ID certificate or `notarization` that the signer cannot use, notarization without both certificates or without timestamps, a `.pkg` to sign without `developerIdInstaller` |
+| `KOMPOU0403` | error | a value in `signing.json` has the wrong type, or the signer and the keystore type do not go together; for macOS packages, a Developer ID certificate or `notarization` that the signer cannot use, notarization without both certificates or without timestamps, a `.pkg` to sign without `developerIdInstaller`; for the `gpg` signer, no `gpg` section, or a `timestamp` or `keystore` that it does not use |
 | `KOMPOU0404` | error | `signing.json` gives no timestamp servers (`"timestamp": "none"` must be explicit) |
 | `KOMPOU0405` | warning | `"timestamp": "none"`: the signatures get no timestamp (test builds only) |
 | `KOMPOU0406` | error | an environment variable named in `signing.json` is not set |
-| `KOMPOU0407` | error | the signing tool, Java, the jsign jar, the PFX, the `.p12` or the dlib was not found, the tool could not be started, or the `apple` signer runs on a machine that is not a Mac |
+| `KOMPOU0407` | error | the signing tool, Java, the jsign jar, the PFX, the `.p12`, the dlib or the folder of the GPG keyring was not found, the tool could not be started, or the `apple` signer runs on a machine that is not a Mac |
 | `KOMPOU0408` | error | the signing tool is a `.bat` or `.cmd` file (Windows would run it through cmd.exe) |
 | `KOMPOU0409` | error | the signing tool failed (exit code not 0) |
 | `KOMPOU0410` | error | adding the timestamp failed with every server |
@@ -235,13 +239,15 @@ See [signing.md](signing.md).
 | `KOMPOU0418` | error | the staging folder does not match the definition (a file was added or removed, or its source changed after staging, or a symbolic link of a bundle is gone), or it was made for the other target (`.msi` or `.pkg`) |
 | `KOMPOU0419` | error | the package is built with `--payload` before `kompou sign --stage payload` |
 | `KOMPOU0420` | error | the signer certificate of an external cabinet could not be read, or could not be recorded in the package |
-| `KOMPOU0421` | error | the signer cannot sign this kind of file or this target (jsign and signtool sign Windows files, rcodesign and apple macOS code and packages, quill Mach-O files only), cannot notarize, `alreadySigned: "append"` meets signed macOS code, or the `.pkg` to sign is signed already |
+| `KOMPOU0421` | error | the signer cannot sign this kind of file or this target (jsign and signtool sign Windows files, rcodesign and apple macOS code and packages, quill Mach-O files only, gpg `.rpm` packages), cannot notarize, `alreadySigned: "append"` meets signed macOS code, or the `.pkg` or `.rpm` to sign is signed already |
 | `KOMPOU0422` | error | notarization failed: Apple rejected the package, or submitting, waiting or stapling failed |
 | `KOMPOU0423` | warning | a macOS package that is not ready for release: its code is signed ad hoc, the `.pkg` is not signed (no `developerIdInstaller`), or it is signed but not notarized |
 | `KOMPOU0424` | warning | a `signing.include` or `signing.exclude` pattern matches no file |
 | `KOMPOU0425` | warning | signtool gets the PFX password on its command line |
 | `KOMPOU0426` | warning | macOS code had entitlements and lost them when it was signed ([signing.md](signing.md#entitlements)) |
 | `KOMPOU0427` | error | an external cabinet of the package to sign is not a file in the package's folder (its name leads elsewhere, or it is a link) |
+| `KOMPOU0428` | error | the file to sign is not an `.rpm`, or it is damaged |
+| `KOMPOU0429` | error | gpg made a signature that rpm cannot read: not of version 4, with SHA-1 or MD5, with an unknown algorithm, or more than one ([linux.md](linux.md#signing)) |
 
 ### Product, directories, features and components (`KOMPOU1000`–`1099`)
 
@@ -455,6 +461,34 @@ keep their codes there: `KOMPOU1011` (a macOS folder is redefined), `KOMPOU1013`
 | `KOMPOU1719` | error | a page of the installer or its background has files of different types in the languages of `macos.pkg.cultures`, or none in some |
 | `KOMPOU1720` | warning | an `.html` page of the installer has an `<img>`, which Installer does not show ([macos.md](macos.md#pages-and-pictures)) |
 
+### Linux packages (`KOMPOU1800`–`1899`)
+
+Reported by `kompou build --target deb` and `rpm` ([linux.md](linux.md)). The rules that a .msi has too keep their codes there:
+`KOMPOU1011` (a Linux folder is redefined), `KOMPOU1013`, `KOMPOU1014`, `KOMPOU1015` (directories), `KOMPOU1022` (features),
+`KOMPOU1030`, `KOMPOU1033`, `KOMPOU1034`, `KOMPOU1035` (components), `KOMPOU1043` (a source file was not found) and `KOMPOU1071`
+(`createFolders`).
+
+| Code | Severity | Meaning |
+| ---- | -------- | ------- |
+| `KOMPOU1800` | error | `linux.packageName` is missing |
+| `KOMPOU1801` | error | `linux.packageName` is not a package name (two or more lowercase letters, digits, `+`, `-` and `.`) |
+| `KOMPOU1802` | error | the version of a Linux package (`linux.version`, else `product.version`) does not start with a digit or has other characters than letters, digits, `.`, `+` and `~` |
+| `KOMPOU1803` | error | `linux.maintainer` is missing or is not `Name <address>` |
+| `KOMPOU1804` | error | a folder of Windows or macOS (`ProgramFiles64Folder`, `MacApplicationsFolder`, …) is used where a Linux folder is needed |
+| `KOMPOU1805` | error | a Windows-only declaration (registry values, services, custom actions, conditions, …) |
+| `KOMPOU1806` | error | a declaration that the Linux targets do not support (`duplicateFiles`, `configurableDirectory`) |
+| `KOMPOU1807` | error | `product.scope` is `perUser`: a Linux package installs for the whole computer |
+| `KOMPOU1808` | error | a script of the `linux` section was not found |
+| `KOMPOU1809` | error | a script of the `linux` section has Windows line endings (CR LF) or does not start with `#!/bin/sh` |
+| `KOMPOU1810` | error | a path of `linux.links` is not absolute, or a symbolic link leads to something that the package does not have |
+| `KOMPOU1811` | error | an entry of `linux.configFiles` is not a file of the package |
+| `KOMPOU1812` | error | an entry of `linux.deb.depends`, `recommends`, `conflicts` or `replaces`, or of `linux.rpm.requires`, `recommends`, `conflicts` or `obsoletes`, does not name a package as the format writes it |
+| `KOMPOU1813` | warning | a feature that is not installed by default (`level`) is installed: a Linux package has the files of all features |
+| `KOMPOU1814` | warning | a program or library is for another processor than the package (`product.platform`) |
+| `KOMPOU1815` | warning | the programs load libraries that the package does not have, and `linux.deb.depends` is empty (`--target deb`; [linux.md](linux.md#dependencies)) |
+| `KOMPOU1816` | error | `linux.summary`, `linux.homepage` or `linux.rpm.license` has a line break, or `linux.deb.section` is not a section |
+| `KOMPOU1817` | error | `linux.rpm.license` is missing (`--target rpm`) |
+
 ### Table rows (`KOMPOU2000`–`2099`)
 
 | Code | Severity | Meaning |
@@ -506,6 +540,16 @@ keep their codes there: `KOMPOU1011` (a macOS folder is redefined), `KOMPOU1013`
 | `KOMPOU4105` | error | the `.dmg` could not be written (a file for the volume cannot be read, the output folder is missing or not writable) |
 | `KOMPOU4106` | error | a name on the disk image is empty or longer than 255 UTF-16 code units (`macos.dmg.volumeName`, `product.name`, the picture of `macos.dmg.background`) |
 | `KOMPOU4107` | warning | two features install different files, or a file and a folder, to the same path, or to paths that are the same to a Mac |
+
+### Writing Linux packages (`KOMPOU4200`–`4299`)
+
+A `SOURCE_DATE_EPOCH` that is not a number is `KOMPOU4104` here too.
+
+| Code | Severity | Meaning |
+| ---- | -------- | ------- |
+| `KOMPOU4201` | error | a file that the package cannot carry: of 8 GiB or more in a `.deb`, of 4 GiB or more in an `.rpm` |
+| `KOMPOU4202` | error | two files, or a file and a folder, install to the same path |
+| `KOMPOU4203` | error | the package could not be written (a source file cannot be read, the output folder cannot be made or is not writable) |
 
 ### ICE validation setup (`KOMPOU5000`–`5099`)
 

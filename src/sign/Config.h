@@ -24,6 +24,13 @@
 // Without developerIdApplication the code is signed ad hoc; without developerIdInstaller the .pkg is not
 // signed. The timestamp is optional there: Apple's server by default.
 //
+// For .rpm packages (--target rpm) the signer is gpg, with a key of its keyring and without a timestamp:
+//
+//   {
+//     "signer": "gpg",
+//     "gpg": { "key": "<fingerprint>", "homedir": "keyring", "passphraseEnv": "GPG_PASSPHRASE" }  // the last two: optional
+//   }
+//
 // Relative paths are relative to the folder of signing.json. The schema is types/signing.schema.json.
 #pragma once
 
@@ -34,7 +41,7 @@
 
 namespace kompou::sign {
 
-enum class SignerType { Jsign, Signtool, Command, Rcodesign, Quill, Apple };
+enum class SignerType { Jsign, Signtool, Command, Rcodesign, Quill, Apple, Gpg };
 
 /// rcodesign, quill and apple: the signers of macOS code and packages.
 bool isAppleSigner(SignerType t);
@@ -53,6 +60,14 @@ struct Notarization {
     std::string issuer, keyId, keyFile;  // App Store Connect API key (keyFile: the .p8)
     std::string keychainProfile;         // apple: credentials stored with `xcrun notarytool store-credentials`
     int maxWaitSeconds = 1800;
+};
+
+/// The key of the gpg signer (.rpm packages): in a keyring of gpg, never in a file that Kompou reads.
+struct Gpg {
+    std::string path;           // the executable (default: on PATH)
+    std::string key;            // what gpg takes for --local-user: a fingerprint, a key id or a user id
+    std::string homedir;        // the folder of the keyring (default: gpg's own)
+    std::string passphraseEnv;  // default: gpg-agent has the passphrase or asks for it
 };
 
 struct Keystore {
@@ -93,6 +108,7 @@ struct Config {
     std::string rcodesign, quill;
     AppleIdentity developerIdApplication, developerIdInstaller;
     Notarization notarization;
+    Gpg gpg;
 };
 
 const char* signerName(SignerType t);

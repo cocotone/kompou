@@ -27,16 +27,16 @@ add_library(choc INTERFACE)
 target_include_directories(choc SYSTEM INTERFACE ${choc_src_SOURCE_DIR})
 set(KOMPOU_CHOC_DIR ${choc_src_SOURCE_DIR} CACHE INTERNAL "")
 
-# miniz: zlib-compatible deflate / inflate and CRC-32, for the macOS package writers (src/pkg,
-# src/dmg: gzip payloads, the zlib-compressed xar table of contents, UDZO chunks), downloaded and
-# built only with the macOS targets (KOMPOU_MACOS_TARGETS). The release zip holds
+# miniz: zlib-compatible deflate / inflate and CRC-32, for the macOS and Linux package writers (src/pkg,
+# src/dmg, src/linuxpkg: gzip payloads, the zlib-compressed xar table of contents, UDZO chunks), downloaded and
+# built only with the macOS or the Linux targets (KOMPOU_MACOS_TARGETS, KOMPOU_LINUX_TARGETS). The release zip holds
 # the amalgamated miniz.c / miniz.h. Version and hash go together, as for choc. The archive (ZIP)
 # API, stdio and time are left out; the zlib names (crc32, compress, ...) are left out too, so that
 # miniz cannot clash with a zlib that another library brings (the gnome backend).
 set(KOMPOU_MINIZ_VERSION 3.1.2)
 set(KOMPOU_MINIZ_SHA256 f0446d863f9c19926ad9483c523fdc42e42b8d4a6a431d27e09d49c79a140d9a)
 
-if(KOMPOU_MACOS_TARGETS)
+if(KOMPOU_MACOS_TARGETS OR KOMPOU_LINUX_TARGETS)
     FetchContent_Declare(miniz_src
         URL https://github.com/richgel999/miniz/releases/download/${KOMPOU_MINIZ_VERSION}/miniz-${KOMPOU_MINIZ_VERSION}.zip
         URL_HASH SHA256=${KOMPOU_MINIZ_SHA256}

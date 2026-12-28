@@ -3,12 +3,13 @@
 #   hello.msi, full.msi, start-menu.msi, multi-folder.msi, desktop-app.msi,
 #   ui-<name>.msi (one per ui-showcase/*.ts),
 #   localized-msi-en-US.msi, localized-msi-ja-JP.msi, localized-msi-de-DE.msi,
-#   audio-plugin.msi, and the .pkg and .dmg of hello, desktop-app, audio-plugin and localized-pkg for macOS
+#   audio-plugin.msi, the .pkg and .dmg of hello, desktop-app, audio-plugin and localized-pkg for macOS, and with a kompou
+#   that has the experimental Linux targets (docs/linux.md) the .deb and .rpm of hello, desktop-app and audio-plugin
 #
 #   examples/build-all.sh [kompou build options]
 #
-# The options are passed to the "kompou build" of every .msi; the macOS packages are built without them. ICE validation
-# (--validate) needs Windows. Environment:
+# The options are passed to the "kompou build" of every .msi; the packages for macOS and Linux are built without them. ICE
+# validation (--validate) needs Windows. Environment:
 #   KOMPOU   the kompou to use (default: ../bin/kompou of the release, else the one on the PATH)
 #   OUT      the folder for the packages (default: out/ next to this file; set it when this folder is read-only, as in
 #            the disk image, the .deb and the .rpm)
@@ -55,6 +56,15 @@ for name in hello desktop-app audio-plugin localized-pkg; do
   build "$name/installer.ts" "$name.pkg" --target pkg
   build "$name/installer.ts" "$name.dmg" --target dmg
 done
+skipped=
+if "$kompou" targets | grep '^deb ' | grep -q 'not in this build'; then
+  skipped=" (no .deb and .rpm: this kompou is built without the experimental Linux targets)"
+else
+  for name in hello desktop-app audio-plugin; do
+    build "$name/installer.ts" "$name.deb" --target deb
+    build "$name/installer.ts" "$name.rpm" --target rpm
+  done
+fi
 for definition in ui-showcase/*.ts; do
   name=$(basename "$definition" .ts)
   # Files starting with "_" are shared modules, not packages.
@@ -64,4 +74,4 @@ done
 
 echo
 [ "$failed" -eq 0 ] || fail "$failed package(s) failed"
-echo "build-all: all packages are in $out"
+echo "build-all: all packages are in $out$skipped"

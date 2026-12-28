@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540" width="960" height="540" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="13">
-  <title>Where the audio-plugin practice installs each format, per machine and per user</title>
+  <title>Where the audio-plugin practice installs each format on Windows, per machine and per user</title>
   <style>
     text { white-space: pre; }
     .n { font-size: 14px; font-weight: 600; fill: #1d2733; }
@@ -9,7 +9,7 @@
     .row { fill: #ffffff; stroke: #d5dbe2; stroke-width: 1; }
   </style>
   <rect width="960" height="540" rx="14" fill="#ffffff"/>
-  <text x="30" y="38" font-size="18" font-weight="700" fill="#1d2733">Audio plug-ins: where each format goes</text>
+  <text x="30" y="38" font-size="18" font-weight="700" fill="#1d2733">Audio plug-ins on Windows: where each format goes</text>
   <text class="s" x="30" y="58">practices/audio-plugin.json. Each format is one feature, installed into the folder its hosts scan; &lt;plugin&gt; and &lt;vendor&gt; are your answers.</text>
 
   <!-- header -->

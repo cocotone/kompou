@@ -35,7 +35,7 @@ size_t editDistance(const std::string& a, const std::string& b) {
 
 /// Keys that would hold a secret itself instead of naming its environment variable.
 bool isSecretKey(const std::string& key) {
-    static const std::set<std::string> keys = {"password", "storepass", "keypass", "keypassword", "token", "accesstoken",
+    static const std::set<std::string> keys = {"password", "storepass", "keypass", "keypassword", "token", "accesstoken", "passphrase",
                                                "secret", "totpsecret", "clientsecret", "pin", "username"};
     return keys.count(toLowerAscii(key)) != 0;
 }
@@ -205,6 +205,7 @@ const char* signerName(SignerType t) {
     case SignerType::Rcodesign: return "rcodesign";
     case SignerType::Quill: return "quill";
     case SignerType::Apple: return "apple";
+    case SignerType::Gpg: return "gpg";
     default: return "command";
     }
 }
@@ -360,7 +361,7 @@ bool loadConfig(const std::string& path, Config& c, Diagnostics& d) {
     }
     Obj o(root, "signing.json", d,
           {"signer", "jsign", "signtool", "command", "keystore", "timestamp", "verify", "rcodesign", "quill", "developerIdApplication",
-           "developerIdInstaller", "notarization"});
+           "developerIdInstaller", "notarization", "gpg"});
     if (!o.ok()) return false;
 
     std::string signer = o.str("signer", true);
@@ -370,14 +371,19 @@ bool loadConfig(const std::string& path, Config& c, Diagnostics& d) {
     else if (signer == "rcodesign") c.signer = SignerType::Rcodesign;
     else if (signer == "quill") c.signer = SignerType::Quill;
     else if (signer == "apple") c.signer = SignerType::Apple;
+    else if (signer == "gpg") c.signer = SignerType::Gpg;
     else if (!signer.empty())
         d.error("KOMPOU0403", "signing.json.signer", "unknown signer '" + signer + "'",
-                "Use \"jsign\", \"signtool\" or \"command\" (Windows Installer packages), or \"rcodesign\", \"quill\" or\n"
-                "\"apple\" (macOS packages).");
-    const bool apple = isAppleSigner(c.signer);
+                "Use \"jsign\", \"signtool\" or \"command\" (Windows Installer packages), \"rcodesign\", \"quill\" or\n"
+                "\"apple\" (macOS packages), or \"gpg\" (.rpm packages).");
+    const bool apple = isAppleSigner(c.signer), gpg = c.signer == SignerType::Gpg;
 
     // The timestamp first: the command templates are checked against it.
-    if (!o.has("timestamp")) {
+    if (gpg) {
+        if (o.has("timestamp"))
+            d.error("KOMPOU0403", "signing.json.timestamp", "the gpg signer does not use \"timestamp\"",
+                    "Remove it: an OpenPGP signature has no timestamp of a server, and rpm needs none.");
+    } else if (!o.has("timestamp")) {
         // Apple's signers use Apple's timestamp server unless told otherwise.
         if (!apple)
             d.error("KOMPOU0404", "signing.json.timestamp", "no timestamp servers are configured",
@@ -490,7 +496,7 @@ bool loadConfig(const std::string& path, Config& c, Diagnostics& d) {
     }
 
     // Which keystores each signer can use.
-    if (c.signer != SignerType::Command && !apple && !c.hasKeystore)
+    if (c.signer != SignerType::Command && !apple && !gpg && !c.hasKeystore)
         d.error("KOMPOU0403", "signing.json.keystore", std::string("the ") + signerName(c.signer) + " signer needs \"keystore\"",
                 "Add \"keystore\": { \"type\": \"pkcs12\", ... } (see docs/signing.md).");
     if (c.hasKeystore) {
@@ -514,6 +520,9 @@ bool loadConfig(const std::string& path, Config& c, Diagnostics& d) {
         if (c.signer == SignerType::Command)
             d.error("KOMPOU0403", "signing.json.keystore", "the command signer does not use \"keystore\"",
                     "Remove it: the command itself knows its key (pass secrets with {env:NAME} or let the tool read them).");
+        if (gpg)
+            d.error("KOMPOU0403", "signing.json.keystore", "the gpg signer does not use \"keystore\"",
+                    "Name the key in \"gpg\": { \"key\": \"<fingerprint>\" }; it is in the keyring of gpg.");
         if (apple)
             d.error("KOMPOU0403", "signing.json.keystore", std::string("the ") + signerName(c.signer) + " signer does not use \"keystore\"",
                     "Give the certificates in \"developerIdApplication\" (code) and \"developerIdInstaller\" (the .pkg).");
@@ -523,6 +532,20 @@ bool loadConfig(const std::string& path, Config& c, Diagnostics& d) {
     }
 
     loadApple(o, c, d);
+
+    if (o.has("gpg")) {
+        Obj g(o.get("gpg"), "signing.json.gpg", d, {"path", "key", "homedir", "passphraseEnv"});
+        if (g.ok()) {
+            c.gpg.path = resolveProgram(c.dir, g.str("path"));
+            c.gpg.key = g.str("key", true);
+            c.gpg.homedir = resolvePath(c.dir, g.str("homedir"));
+            c.gpg.passphraseEnv = g.envName("passphraseEnv");
+        }
+        if (!gpg)
+            d.error("KOMPOU0403", "signing.json.gpg", "\"gpg\" is for \"signer\": \"gpg\"", "Remove it, or set \"signer\": \"gpg\".");
+    } else if (gpg) {
+        d.error("KOMPOU0403", "signing.json.gpg", "the gpg signer needs \"gpg\"", "Add \"gpg\": { \"key\": \"<fingerprint>\" }.");
+    }
 
     c.verify = o.args("verify");
     if (!c.verify.empty()) {

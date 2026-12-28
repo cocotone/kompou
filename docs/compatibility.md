@@ -41,7 +41,22 @@ Kompou version never depends on another version at install time.
 
 ## Experimental
 
-The promises above do not cover the signer `quill` of signing.json ([signing.md](signing.md#macos-packages)): a minor version may
+The Linux targets ([linux.md](linux.md)) are experimental, and the releases are built without them. The promises above do not cover
+these parts yet, and a minor version may change, rename or remove them:
+
+- in a definition: the `linux` section (`LinuxSpec`, `LinuxDebSpec`, `LinuxRpmSpec`), the folders of `LinuxFolder`, and the values
+  `"deb"` and `"rpm"` of `target()`
+- on the command line: `--target deb`, `--target rpm` and `kompou sign --stage rpm`, with their options and output
+- in `signing.json`: the signer `gpg` and its keys ([linux.md](linux.md#signing))
+- the `.deb` and `.rpm` files that a definition builds, and the arguments of their scripts
+- practices for Linux (`audio-plugin-linux`)
+- the diagnostics of Linux packages: `KOMPOU1800`–`1899`, `KOMPOU4200`–`4299` and `KOMPOU0429`. Their meaning and severity may change;
+  a retired code is still not reused.
+
+Every build reads the `linux` section, so a change to its keys can also stop the `.msi` or `.pkg` build of a definition that has one. A
+definition that uses none of these parts is not affected.
+
+Nor do the promises cover the signer `quill` of signing.json ([signing.md](signing.md#macos-packages)): a minor version may
 change or remove it. It signs neither bundles nor packages, and was not checked with the tool itself. The other
 signers of macOS code and packages, `rcodesign` and `apple`, are covered.
 
@@ -63,7 +78,7 @@ For contributors:
 1. Only add: a new optional key, a new value of a union, a new function. Removing or renaming
    something, making a key required or a type narrower, or changing a default waits for 2.0;
    until then, add the new name and deprecate the old one (it keeps working, with a warning, and
-   is listed above).
+   is listed above). The [experimental](#experimental) parts may change in a minor version.
 2. Describe the key in [definition.md](definition.md) and use it in a definition that the tests
    build (ctest `definition.keys`).
 3. Update the frozen declarations: `node tools/api-surface.mjs --write` (`npm run api` checks them).
