@@ -17,20 +17,6 @@ namespace kompou::linuxpkg {
 
 namespace {
 
-std::string controlArchive(const Product& p, int64_t time) {
-    std::string tar;
-    TarWriter w([&](const char* b, size_t n) { tar.append(b, n); }, time);
-    std::string conffiles;
-    for (auto& item : p.items)
-        if (item.config) conffiles += item.path + "\n";
-    w.directory("./", 0755);
-    if (!conffiles.empty()) w.file("./conffiles", 0644, conffiles);
-    w.file("./control", 0644, debControl(p));
-    for (auto& [name, text] : debScripts(p)) w.file("./" + name, 0755, text);
-    w.finish();
-    return gzipCompress(tar);
-}
-
 void writeData(const Product& p, const std::string& path, int64_t time) {
     std::ofstream out(fs::u8path(path), std::ios::binary | std::ios::trunc);
     GzipWriter gz([&](const char* b, size_t n) { out.write(b, std::streamsize(n)); });
@@ -62,6 +48,20 @@ std::string memberHeader(const std::string& name, uint64_t size, int64_t time) {
 }
 
 } // namespace
+
+std::string debControlTar(const Product& p, int64_t time) {
+    std::string tar;
+    TarWriter w([&](const char* b, size_t n) { tar.append(b, n); }, time);
+    std::string conffiles;
+    for (auto& item : p.items)
+        if (item.config) conffiles += item.path + "\n";
+    w.directory("./", 0755);
+    if (!conffiles.empty()) w.file("./conffiles", 0644, conffiles);
+    w.file("./control", 0644, debControl(p));
+    for (auto& [name, text] : debScripts(p)) w.file("./" + name, 0755, text);
+    w.finish();
+    return tar;
+}
 
 const char* debArchitecture(ir::Platform platform) {
     return platform == ir::Platform::X86 ? "i386" : platform == ir::Platform::Arm64 ? "arm64" : "amd64";
@@ -99,7 +99,7 @@ bool buildDeb(const Product& p, const std::string& outPath, int64_t time, Diagno
             write();
             if (size % 2) out << '\n';
         };
-        const std::string version = "2.0\n", control = controlArchive(p, time);
+        const std::string version = "2.0\n", control = gzipCompress(debControlTar(p, time));
         const uint64_t dataSize = fs::file_size(fs::u8path(data));
         out << "!<arch>\n";
         member("debian-binary", version.size(), [&] { out << version; });

@@ -181,7 +181,7 @@ in this order:
   [tools/package-release.ps1](../tools/package-release.ps1)
   reads the option from each tree's `CMakeCache.txt`: with it on, the zip gets `licenses\miniz.txt` and
   `licenses\Unicode.txt`, and both in `sbom.spdx.json`.
-- The Linux targets (`--target deb`, `--target rpm`) are experimental and built only with `-DKOMPOU_LINUX_TARGETS=ON`
+- The Linux targets (`--target deb`, `--target rpm`, and `kompou import` of these files) are experimental and built only with `-DKOMPOU_LINUX_TARGETS=ON`
   ([linux.md](linux.md#enabling-the-linux-targets)). The `*-all-hosts` presets set it `OFF` (`release.targets` checks this too), so
   the release zips do not have them. They need miniz as well.
 - `kompou import` of `.pkg` and `.dmg` files and `kompou diff` of `.pkg` files are experimental too, and built only with
@@ -196,7 +196,7 @@ many of the same tests ([porting/README.md](../porting/README.md)).
 | Tests | What they check |
 | ----- | --------------- |
 | `build.*`, `ui-showcase.*`, `platform.*` | every sample, cookbook recipe, example and `tests/integration` definition builds with `--validate`: 0 ICE errors and 0 warnings |
-| `import.*` | `kompou import` of the `build.*` and `ui-showcase.*` packages, rebuilt, has no differences (`kompou diff`); an existing output file, a file that is not a package and missing cabinets are reported; `import.pkg-*` and `import.dmg-*`, in a build with the [import of these files](macos.md#enabling-the-import): a `.pkg` and a `.dmg` of test definitions, rebuilt with the time of the original, have the same bytes |
+| `import.*` | `kompou import` of the `build.*` and `ui-showcase.*` packages, rebuilt, has no differences (`kompou diff`); an existing output file, a file that is not a package and missing cabinets are reported; `import.pkg-*` and `import.dmg-*`, in a build with the [import of these files](macos.md#enabling-the-import): a `.pkg` and a `.dmg` of test definitions, rebuilt with the time of the original, have the same bytes; `import.deb-*` and `import.rpm-*`, in a build with the [Linux targets](linux.md#importing-a-deb-or-an-rpm), check the same of a `.deb` and an `.rpm` |
 | `fail.*` | each definition in `tests/fail` is rejected with the code on its first line |
 | `warn.*` | each definition in `tests/warn` builds and reports the code on its first line (an `ICE` code with `--validate`) |
 | `cli.*` | the options of every command, `kompou targets`, and errors of the command line, of `.json` definitions and of output that cannot be written |
@@ -209,7 +209,7 @@ many of the same tests ([porting/README.md](../porting/README.md)).
 | `security.*`, `lint.*` | hidden data stays hidden and an old custom action host is refused; the lint of scripts reports what it should and nothing else |
 | `sign.*` | code signing: the unit tests, the plan of a dry run, errors of `signing.json`, the staging folder, and real signing tools with a throwaway certificate (`sign.e2e`, skipped when a tool is missing) |
 | `macos.*` | the `.pkg` and `.dmg` files; `macos.not-built-*` instead in a build without the [macOS targets](macos.md#a-kompou-without-the-macos-targets); `macos.readers`, or `macos.not-built-import*` and `macos.not-built-diff` without the [import](macos.md#enabling-the-import), the default; `macos.import-separation` in both: nothing else depends on the readers |
-| `linux.*` | the `.deb` and `.rpm` files: the same bytes on every system, what is in them, and the definitions that are refused; `linux.not-built-*` instead in a build without the [Linux targets](linux.md#enabling-the-linux-targets), the default; `linux.separation` in both: the other packages do not depend on their writers |
+| `linux.*` | the `.deb` and `.rpm` files: the same bytes on every system, what is in them, and the definitions that are refused; `linux.readers`: the import of crafted and damaged ones; `linux.not-built-*` instead in a build without the [Linux targets](linux.md#enabling-the-linux-targets), the default; `linux.separation` in both: the other packages do not depend on their writers |
 | `practices.check` | the files of `practices/` match their schema and `types/msi.d.ts`; needs Node.js |
 | `m1_hardcoded*` | a package assembled in C++, without a definition, passes ICE validation |
 | `diagnostics.coverage` | every diagnostic code is reported by a test (or has a reason in `tests/diagnostics-untested.txt`) and is listed in [diagnostics.md](diagnostics.md#all-codes) |

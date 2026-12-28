@@ -20,6 +20,9 @@ namespace kompou::linuxpkg {
 /// partial package is left behind.
 bool buildDeb(const Product& p, const std::string& outPath, int64_t time, Diagnostics& d);
 
+/// The control archive of `p`, before it is compressed. `kompou import` compares it with that of a package.
+std::string debControlTar(const Product& p, int64_t time);
+
 /// The control file of `p`.
 std::string debControl(const Product& p);
 

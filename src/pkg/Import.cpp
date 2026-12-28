@@ -1,6 +1,7 @@
 #include "pkg/Import.h"
 
 #include "core/FileKind.h"
+#include "core/OutputFolder.h"
 #include "core/Paths.h"
 #include "core/Text.h"
 #include "core/TsText.h"
@@ -48,8 +49,7 @@ constexpr uint64_t kMaxPicture = 64u << 20;       // the picture of a disk image
 constexpr uint64_t kMaxDsStore = 16u << 20;
 constexpr uint64_t kMaxLinkSteps = 1u << 30;      // the characters of the paths looked up to follow links
 
-/// Thrown after the error is reported.
-struct Refused {};
+using Refused = OutputFolder::Refused;
 
 /// An object with these members, in this order.
 Js objectOf(std::vector<std::pair<std::string, Js>> members) {
@@ -174,23 +174,12 @@ struct Tree {
 
 class Importer {
 public:
-    Importer(const ImportOptions& o, ImportReport& r, Diagnostics& d) : opt(o), rep(r), diags(d) {}
+    Importer(const ImportOptions& o, ImportReport& r, Diagnostics& d) : opt(o), rep(r), diags(d), output(o.packagePath, d) {}
 
     bool run() {
-        outFile = fs::absolute(fs::u8path(opt.outPath));
-        outDir = outFile.parent_path();
-        std::error_code ec;
-        if (fs::is_symlink(outFile, ec)) {  // also one that leads nowhere, which exists() does not see
-            diags.error("KOMPOU8004", outFile.u8string(), "the definition would be written through a link",
-                        "Delete the link, or choose another file with -o.");
-            return false;
-        }
-        if (fs::exists(outFile, ec) && !opt.force) {
-            diags.error("KOMPOU8002", outFile.u8string(), "the file already exists",
-                        "Pass --force to overwrite it, or choose another file with -o.");
-            return false;
-        }
         sourcePath = fs::absolute(fs::u8path(opt.packagePath));
+        output.open(opt.outPath, opt.force);
+        std::error_code ec;
         try {
             if (auto size = fs::file_size(sourcePath, ec); !ec)
                 budget = opt.maxGrowth && size > (UINT64_MAX - opt.maxFiles) / opt.maxGrowth ? UINT64_MAX : opt.maxFiles + size * opt.maxGrowth;
@@ -212,12 +201,8 @@ public:
             if (other) finishOther();
             definition();
             // Nothing is written before this line, but in the temporary folder.
-            writeOutputs();
-            writePayloads();
-            makeLinks();
+            writeFiles();
             writeDefinition();
-        } catch (const Refused&) {
-            return false;
         } catch (const std::exception& e) {
             const std::string what = e.what();
             const bool compression = what.find("which Kompou does not read") != std::string::npos, hardLink = what.find("is a hard link whose data") != std::string::npos;
@@ -565,8 +550,8 @@ private:
     // ------------------------------------------------------------------ scripts, uninstaller, folders
 
     void scripts() {
-        if (!preinstallFolder.empty()) addOutput("macos/preinstall", scriptOf(main, preinstallFolder, "./preinstall"), true);
-        if (!postinstallFolder.empty()) addOutput("macos/postinstall", scriptOf(main, postinstallFolder, "./postinstall"), true);
+        if (!preinstallFolder.empty()) output.add("macos/preinstall", scriptOf(main, preinstallFolder, "./preinstall"), true);
+        if (!postinstallFolder.empty()) output.add("macos/postinstall", scriptOf(main, postinstallFolder, "./postinstall"), true);
         // The folders that the scripts keep: they tell the folders that macos.pkg.installLocations moved.
         for (auto& c : main.components) {
             const bool removes = endsWith(c.name, "-previous.pkg"), leftOut = endsWith(c.name, "-leftout.pkg");
@@ -594,7 +579,7 @@ private:
         sharedFrom(scriptOf(uninstaller, "uninstaller.pkg", "./postinstall"));
         const auto hook = scriptOf(uninstaller, "uninstaller.pkg", "./uninstall");
         if (hook.empty()) return;
-        addOutput("macos/uninstall", hook, true);
+        output.add("macos/uninstall", hook, true);
         hasUninstallHook = true;
     }
 
@@ -759,7 +744,7 @@ private:
             for (auto above = parentOf(e.path); folders.insert(above).second;) above = parentOf(above);
         for (auto& e : entries) {
             if (e.kind != 'd' && folders.count(e.path)) throw bad("an item below a file or link", e.path);
-            if (e.kind != 'l' || e.leftOut || leadsInside(e)) continue;
+            if (e.kind != 'l' || e.leftOut || linkStaysBelow(e.path, e.link)) continue;
             if (!other) throw bad("a symbolic link that leads out of the package", e.path + " -> " + e.link);
             leaveOut(e, "a link to " + e.link);
         }
@@ -774,7 +759,7 @@ private:
                     e.leftOut = e.leftOut || lost.count(e.path.substr(0, e.path.size() - n.size()) + n.substr(2)) != 0;
         }
         for (auto& e : entries)
-            if (e.kind != 'd' && !e.leftOut) checkPath(t.base + e.path, e.kind == 'l');
+            if (e.kind != 'd' && !e.leftOut) output.checkPath(t.base + e.path, e.kind == 'l');
     }
 
     /// Leaves out the links that lead to nothing in the package, or to a folder that they are in: Kompou packs none
@@ -832,19 +817,6 @@ private:
                 again = true;
             }
         }
-    }
-
-    /// Whether the target of a link stays below the root of the Payload. Kompou packs no others (KOMPOU1711).
-    static bool leadsInside(const PayloadEntry& e) {
-        if (e.link.empty() || e.link[0] == '/' || e.link.find('\0') != std::string::npos) return false;
-        if (kWindows && e.link.find_first_of("\\:") != std::string::npos) return false;
-        size_t depth = size_t(std::count(e.path.begin(), e.path.end(), '/')) - 1;  // of the folder of the link
-        for (auto& part : split(e.link, '/')) {
-            if (part.empty() || part == ".") continue;
-            if (part != "..") ++depth;
-            else if (depth-- == 0) return false;
-        }
-        return true;
     }
 
     // ------------------------------------------------------------------ directories and components
@@ -1074,7 +1046,7 @@ private:
 
     void otherScripts() {
         if (other->hasChecks) {
-            addOutput("macos/scripts/Distribution.xml", main.distribution);
+            output.add("macos/scripts/Distribution.xml", main.distribution);
             note("left out: the JavaScript of the Distribution (checks, or choices that depend on it); the Distribution is in macos/scripts/Distribution.xml");
         }
         std::vector<std::string> packages;
@@ -1126,7 +1098,7 @@ private:
             bool found = false;
             for (auto& [path, data] : main.resources) {
                 if (path != from && !startsWith(path, from + "/")) continue;
-                if (!outputs.count(to + path.substr(from.size()))) addOutput(to + path.substr(from.size()), data);
+                if (!output.has(to + path.substr(from.size()))) output.add(to + path.substr(from.size()), data);
                 found = true;
             }
             return found;
@@ -1172,7 +1144,7 @@ private:
             bool found = false;
             for (auto& [path, data] : main.resources) {
                 if (path != from && !startsWith(path, from + "/")) continue;
-                addOutput(to + path.substr(from.size()), data);
+                output.add(to + path.substr(from.size()), data);
                 found = true;
             }
             return found;
@@ -1244,7 +1216,7 @@ private:
             std::string text = "{\n  \"culture\": " + jsonQuote(culture) + ",\n  \"strings\": {";
             for (size_t n = 0; n < strings.size(); ++n)
                 text += (n ? ",\n    " : "\n    ") + jsonQuote(strings[n].first) + ": " + jsonQuote(strings[n].second[i]);
-            addOutput("strings/" + culture + ".json", text + "\n  }\n}\n");
+            output.add("strings/" + culture + ".json", text + "\n  }\n}\n");
         }
         if (main.xar.signature) note("the package was signed: build with --signing to sign the rebuilt one (docs/signing.md)");
         if (!other && generatorVersion != KOMPOU_VERSION)
@@ -1346,7 +1318,7 @@ private:
         int width = 640, height = 400;  // without macos.dmg.window
         if (!pictureName.empty()) {
             // In a folder of its own: the background of the .pkg can have the same name.
-            addOutput("macos/dmg/" + pictureName, picture);
+            output.add("macos/dmg/" + pictureName, picture);
             d.set("background", Js::text("macos/dmg/" + pictureName));
             auto [w, h] = dmg::pngSize(picture);
             if (w > 0) width = w;
@@ -1362,94 +1334,29 @@ private:
 
     // ------------------------------------------------------------------ the output
 
-    struct Output {
-        std::string bytes;
-        bool executable = false;
-    };
-
-    void addOutput(const std::string& rel, const std::string& bytes, bool executable = false) {
-        checkPath(rel);
-        if (!outputs.emplace(rel, Output{bytes, executable}).second) throw std::runtime_error("the package has two files for " + rel);
-    }
-
-    /// Refuses a path in the output folder, made of names of the package, that would be elsewhere, now or through a link that is
-    /// there. `link`: the path itself may be a link, which is replaced.
-    void checkPath(const std::string& rel, bool link = false) {
-        if (!isPathBelow(rel, kWindows)) {
-            diags.error("KOMPOU8004", opt.packagePath,
-                        "cannot write " + rel + (isPathBelow(rel, false) ? ": Windows does not allow this name" : ": it is not a path in the output folder"),
-                        isPathBelow(rel, false) ? "Import the package on macOS or Linux." : "The package is damaged, or it is not one that Kompou built.");
-            throw Refused();
-        }
-        if (!hasLinkBelow(outDir, fs::u8path(link ? rel.substr(0, rel.rfind('/')) : rel))) return;
-        diags.error("KOMPOU8004", (outDir / fs::u8path(rel)).u8string(), "cannot write " + rel + ": there is a link on the way to it",
-                    "Delete the link, or choose another folder with -o.");
-        throw Refused();
-    }
-
-    [[noreturn]] void cannotWrite(const std::string& rel, const std::string& why = {}) {
-        diags.error("KOMPOU8004", rel, "cannot write " + (outDir / fs::u8path(rel)).u8string() + (why.empty() ? "" : ": " + why),
-                    "Check the output folder.");
-        throw Refused();
-    }
-
-    /// Reports two paths of the package that are one file on this disk, as "A" and "a" on most Macs.
-    [[noreturn]] void sameFile(const std::string& rel, const std::string& other) {
-        diags.error("KOMPOU8004", opt.packagePath, "cannot write both " + other + " and " + rel + ": they are the same file on this disk",
-                    "Choose an output folder on a case-sensitive volume, or import the package on Linux.");
-        throw Refused();
-    }
-
-    /// The path written before that differs from `rel` only in case or in how accents are stored, or "".
-    std::string twinOf(const std::string& rel) {
-        auto key = dmg::hfsName(rel);
-        for (auto& c : key)
-            if (c >= u'A' && c <= u'Z') c = char16_t(c - u'A' + u'a');
-        auto& first = written[key];
-        if (first.empty()) first = rel;
-        return first == rel ? std::string() : first;
-    }
-
-    /// Opens the file `rel` of the output folder to write it.
-    std::ofstream create(const std::string& rel) {
-        checkPath(rel);
-        const auto path = outDir / fs::u8path(rel);
-        std::error_code ec;
-        if (auto twin = twinOf(rel); !twin.empty() && fs::equivalent(path, outDir / fs::u8path(twin), ec)) sameFile(rel, twin);
-        fs::create_directories(path.parent_path(), ec);
-        std::ofstream out(path, std::ios::binary | std::ios::trunc);
-        if (!out) cannotWrite(rel);
-        return out;
-    }
-
-    void close(std::ofstream& out, const std::string& rel, bool executable) {
-        out.close();
-        if (!out) cannotWrite(rel);
-        std::error_code ec;
-        if (executable)
-            fs::permissions(outDir / fs::u8path(rel), fs::perms::owner_exec | fs::perms::group_exec | fs::perms::others_exec,
-                            fs::perm_options::add, ec);
-    }
-
-    void writeOutputs() {
-        for (auto& [rel, file] : outputs) {
-            auto out = create(rel);
-            out.write(file.bytes.data(), std::streamsize(file.bytes.size()));
-            close(out, rel, file.executable);
-        }
-    }
-
-    void writePayloads() {
+    void writeFiles() {
+        std::vector<OutputFolder::Item> paths;
+        std::vector<std::pair<std::string, std::string>> links;
+        std::vector<const Tree*> trees;
         for (auto& f : featureList)
-            if (f.package) writeTree(payload[f.id]);
-        for (auto& t : scriptTrees) writeTree(t);
+            if (f.package) trees.push_back(&payload[f.id]);
+        for (auto& t : scriptTrees) trees.push_back(&t);
+        for (auto* t : trees)
+            for (auto& e : t->entries) {
+                if (e.leftOut || e.kind == 'd') continue;
+                paths.push_back({t->base + e.path, e.kind == 'l'});
+                if (e.kind == 'l') links.emplace_back(t->base + e.path, e.link);
+            }
+        output.prepare(paths);
+        for (auto* t : trees) writeTree(*t);
+        output.makeLinks(links);
     }
 
     void writeTree(const Tree& t) {
         size_t next = 0;
         const PayloadEntry* now = nullptr;
         bool writes = false;
-        std::ofstream out;
+        std::ofstream file;
         readArchived(
             main.xar, *t.archive,
             [&](const CpioEntry& e) {
@@ -1457,58 +1364,14 @@ private:
                 if (!now || e.size != now->size || pathOf(e, t) != now->path || e.isFile() != (now->kind == 'f'))
                     throw std::runtime_error("it changed while it was read");  // what was checked is another package
                 writes = now->kind == 'f' && !now->leftOut;
-                if (writes) out = create(t.base + now->path);
+                if (writes) file = output.create(t.base + now->path);
             },
             [&](const char* p, size_t n) {
-                if (writes && !out.write(p, std::streamsize(n))) cannotWrite(t.base + now->path);
+                if (writes && !file.write(p, std::streamsize(n))) output.cannotWrite(t.base + now->path);
             },
             [&] {
-                if (writes) close(out, t.base + now->path, (now->mode & 0111) != 0);
+                if (writes) output.close(file, t.base + now->path, (now->mode & 0111) != 0);
             });
-    }
-
-    /// Makes the links, when every file is there. Windows has to know whether one leads to a folder, so there those that lead to
-    /// another link wait until it is made.
-    void makeLinks() {
-        std::vector<std::pair<std::string, fs::path>> links, waiting;  // the path in the output folder, the target
-        auto add = [&](const Tree& t) {
-            for (auto& e : t.entries)
-                if (e.kind == 'l' && !e.leftOut) links.emplace_back(t.base + e.path, fs::u8path(e.link).make_preferred());
-        };
-        for (auto& f : featureList)
-            if (f.package) add(payload[f.id]);
-        for (auto& t : scriptTrees) add(t);
-        for (int round = kWindows ? 8 : 0; !links.empty(); --round) {
-            for (auto& [rel, target] : links) {
-                std::error_code ec;
-                if (round > 0 && !fs::exists((outDir / fs::u8path(rel)).parent_path() / target, ec)) waiting.emplace_back(rel, target);
-                else makeLink(rel, target);
-            }
-            if (waiting.size() == links.size()) round = 1;  // none of them will have its target
-            links = std::exchange(waiting, {});
-        }
-    }
-
-    void makeLink(const std::string& rel, const fs::path& target) {
-        checkPath(rel, true);
-        const auto path = outDir / fs::u8path(rel);
-        std::error_code ec;
-        fs::create_directories(path.parent_path(), ec);
-        const auto twin = twinOf(rel);
-        const auto twinPath = outDir / fs::u8path(twin);
-        const auto twinType = twin.empty() ? fs::file_type::not_found : fs::symlink_status(twinPath, ec).type();
-        if (twinType == fs::file_type::regular && fs::equivalent(path, twinPath, ec)) sameFile(rel, twin);
-        if (fs::is_symlink(fs::symlink_status(path, ec))) fs::remove(path, ec);  // of an earlier import
-        if (twinType == fs::file_type::symlink && !fs::is_symlink(fs::symlink_status(twinPath, ec))) sameFile(rel, twin);
-        if (fs::is_directory(path.parent_path() / target, ec)) fs::create_directory_symlink(target, path, ec);
-        else fs::create_symlink(target, path, ec);
-        if (!ec) return;
-        if (!kWindows) cannotWrite(rel, ec.message());
-        if (!linkWarned)
-            diags.warning("KOMPOU8009", path.u8string(), "cannot make the symbolic link " + path.u8string() + ": " + ec.message(),
-                          "Turn on the developer mode of Windows (or run as administrator) to make symbolic links, or import the\n"
-                          "package on macOS or Linux. The definition does not build without them.");
-        linkWarned = true;
     }
 
     void writeDefinition() {
@@ -1518,26 +1381,19 @@ private:
         if (other)
             text += "// Another tool built the package (" + commentText(rep.otherTool) + "). The definition installs the same files, but it does not\n"
                     "// give the same package. Compare the two:\n"
-                    "//   kompou build " + commentText(outFile.filename().u8string()) + " --target pkg -o rebuilt.pkg\n"
+                    "//   kompou build " + commentText(output.definition().filename().u8string()) + " --target pkg -o rebuilt.pkg\n"
                     "//   kompou diff " + (rep.diskImage ? "<the .pkg on the disk image>" : fileName) + " rebuilt.pkg\n";
         else
             text += "// Built again with the time of the original in the environment (SOURCE_DATE_EPOCH=" + std::to_string(rep.time) + "),\n"
                            "// it gives the same bytes, but for what is listed below:\n"
-                           "//   kompou build " + commentText(outFile.filename().u8string()) + " --target " + target + " -o rebuilt." + target + "\n";
+                           "//   kompou build " + commentText(output.definition().filename().u8string()) + " --target " + target + " -o rebuilt." + target + "\n";
         if (!rep.notes.empty()) {
             text += "//\n// Not carried over exactly:\n";
             for (auto& n : rep.notes) text += "//   - " + commentText(n) + "\n";
         }
         text += std::string("import { defineProduct") + (strings.empty() ? "" : ", loc") +
                 " } from \"kompou\";\n\nexport default defineProduct(" + ts::renderJs(root, 0, 30) + ");\n";
-        std::error_code ec;
-        fs::create_directories(outDir, ec);
-        std::ofstream f(outFile, std::ios::binary | std::ios::trunc);
-        f << text;
-        f.close();
-        if (f) return;
-        diags.error("KOMPOU8004", outFile.u8string(), "cannot write the definition", "Check the output path.");
-        throw Refused();
+        output.writeDefinition(text);
     }
 
     struct Directory {
@@ -1547,7 +1403,8 @@ private:
     const ImportOptions& opt;
     ImportReport& rep;
     Diagnostics& diags;
-    fs::path outFile, outDir, sourcePath;
+    OutputFolder output;
+    fs::path sourcePath;
     uint64_t budget = 0;  // what the files may take (ImportOptions::maxFiles)
     std::set<std::string> noted;
 
@@ -1602,11 +1459,6 @@ private:
     size_t lastComponent = 0;
     std::vector<Directory> directories;
     Js jComponents = Js::object(true), root;
-
-    // The files of the output folder, but for the Payloads.
-    std::map<std::string, Output> outputs;
-    std::map<std::u16string, std::string> written;  // twinOf
-    bool linkWarned = false;
 };
 
 } // namespace
@@ -1614,6 +1466,8 @@ private:
 bool importPackage(const ImportOptions& opt, ImportReport& report, Diagnostics& diags) {
     try {
         return Importer(opt, report, diags).run() && !diags.hasErrors();
+    } catch (const Refused&) {
+        return false;
     } catch (const std::exception& e) {  // the output or temporary folder
         diags.error("KOMPOU8004", opt.outPath, e.what(), "Check the output folder.");
         return false;

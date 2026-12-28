@@ -130,6 +130,9 @@ Key facts for writing definitions:
   go to macos/scripts/ and are not run (KOMPOU8011), packages with versions of their own all get the highest (KOMPOU8014: tell the
   user which versions change, and that the next release needs a higher one), other gaps are listed at the top of installer.ts; check with `kompou diff`
   (docs/macos.md#importing-a-pkg-of-another-tool).
+- Experimental, only in a kompou built with KOMPOU_LINUX_TARGETS=ON: `kompou import app.deb|app.rpm -o installer.ts` reads back a .deb/.rpm
+  that Kompou built, and no other (KOMPOU8001); `kompou build installer.ts --target deb|rpm` with SOURCE_DATE_EPOCH=<time it prints>
+  gives the same bytes. product.name and upgradeCode are made up: give them the values of the .msi (docs/linux.md#importing-a-deb-or-an-rpm).
 - Practices (practices.md): JSON files (`kompou-practice/1`) saying how a kind of product is installed, every fact with
   its source. `kompou practices` lists them; `kompou init <dir> --practice audio-plugin --set vendor=... --set plugin=...
   --set formats=vst3,clap,aax,lv2 --set scope=perMachine|perUser [--set aaxFolder=...]` writes installer.ts (VST3/CLAP/

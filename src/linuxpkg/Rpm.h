@@ -30,6 +30,16 @@ bool buildRpm(const Product& p, const std::string& outPath, int64_t time, Diagno
 /// What the .rpm has of `p`: not the folders that belong to the system, such as /usr/bin, which a package must not own.
 std::vector<Item> rpmItems(const Product& p);
 
+/// What the header says of the payload.
+struct RpmPayload {
+    uint64_t size = 0, archiveSize = 0;    // compressed, and not
+    std::string digest, archiveDigest;     // SHA-256 of the two
+    std::vector<std::string> fileDigests;  // of each item; "" for folders and links
+};
+
+/// The bytes of the header of `p` with the files `items` (rpmItems). `kompou import` compares it with that of a package.
+std::string rpmHeader(const Product& p, const std::vector<Item>& items, const RpmPayload& payload, int64_t time);
+
 /// "x86_64", "aarch64" or "i686".
 const char* rpmArchitecture(ir::Platform platform);
 

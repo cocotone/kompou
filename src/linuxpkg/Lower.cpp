@@ -163,11 +163,11 @@ private:
     /// The permissions of a file, from how it starts, and its ELF header.
     void read(Item& item, const std::string& where) {
         std::ifstream in(fs::u8path(item.source), std::ios::binary);
-        char start[2] = {};
-        in.read(start, 2);
-        item.mode = start[0] == '#' && start[1] == '!' ? 0755 : 0644;
+        std::string start(64, '\0');
+        in.read(start.data(), std::streamsize(start.size()));
+        start.resize(size_t(in.gcount()));
+        item.mode = filePermissions(start);
         if (auto elf = readElf(in)) {
-            item.mode = 0755;
             programs_[item.path] = *elf;
             where_[item.path] = where;
         }
@@ -213,6 +213,10 @@ private:
 };
 
 } // namespace
+
+uint32_t filePermissions(const std::string& start) {
+    return startsWith(start, "#!") || isElf(start) ? 0755 : 0644;
+}
 
 bool isManagedUnit(const std::string& name, const std::string& text) {
     static const char* const kinds[] = {".service", ".socket", ".timer", ".path"};

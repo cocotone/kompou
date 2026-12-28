@@ -77,7 +77,7 @@ ir::Package ──▶ linuxpkg::check (Linux folders) ──▶ linuxpkg::lower(
 | `src/msi` | the `.msi` backend: schema (generated from the Windows Installer `_Validation` table), in-memory tables, lowering, writer, cabinet, ICE runner, installer dialogs (`Ui.cpp`, texts in `UiStrings.cpp`). Also what reads packages: dump/snapshots, package comparison and upgrade checks (`Compare.cpp`), `kompou import` (`Import.cpp`), `kompou inspect` (`Inspect.cpp`), dialog preview (`Preview.cpp`) |
 | `src/pkg` | the macOS installer package: checks of a definition for macOS, lowering to component packages, the Distribution and PackageInfo XML, Bom, cpio and xar, the uninstaller ([macos.md](macos.md)), and reading packages back (`Read.cpp`, `Import.cpp`) |
 | `src/dmg` | the disk image: the HFS+ volume (TN1150), the `.DS_Store` of its Finder window, UDIF (UDZO), and reading them back (`Read.cpp`) |
-| `src/linuxpkg` | the packages for Linux: checks of a definition for Linux, lowering to files and links, the scripts, tar and ar of a `.deb`, header and cpio of an `.rpm` ([linux.md](linux.md)) |
+| `src/linuxpkg` | the packages for Linux: checks of a definition for Linux, lowering to files and links, the scripts, tar and ar of a `.deb`, header and cpio of an `.rpm` ([linux.md](linux.md)), and reading packages back (`DebReader.cpp`, `RpmReader.cpp`, `Import.cpp`) |
 | `src/sign` | code signing: `signing.json`, what to sign, the staging folder, the signing tools ([signing.md](signing.md)) |
 | `src/practice` | the practices, and the definitions that `kompou init --practice` writes from them |
 | `src/project` | the example definition that `kompou init` and the **New installer…** of `kompou-gui` write |
@@ -384,6 +384,11 @@ so they can be reviewed.
     have the same bytes, so the ctest `import.pkg-*` and `import.dmg-*` compare files. This import is
     experimental ([macos.md](macos.md#enabling-the-import)): only `KOMPOU_MACOS_IMPORT=ON` compiles the readers, and nothing
     but the command line calls them (the test `macos.import-separation`).
+    A `.deb` or `.rpm` that Kompou built comes back as the inverse of `linuxpkg::lower` (`src/linuxpkg/Import.cpp`), with
+    `KOMPOU_LINUX_TARGETS=ON`. Nothing in these packages says that Kompou built them, and a mark would be one more thing that can be
+    wrong: the import writes the control archive, or the header of the `.rpm`, again from what it understood, and refuses the package
+    unless the bytes are the same. Both imports write through `src/core/OutputFolder.cpp`, which keeps files and links inside the
+    output folder.
 
 ## Out of scope
 

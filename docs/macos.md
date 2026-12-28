@@ -956,7 +956,7 @@ deleted afterwards, as `tests/macos/local/run.sh` does. Builds and `ctest` insta
 | the languages of a package; reading them back | `src/pkg/Languages.cpp`; `src/pkg/LanguagesReader.cpp` |
 | the uninstaller, the removal of features, and their shell script | `src/pkg/Uninstaller.cpp` |
 | signing | `src/sign/Signer.cpp`, `src/sign/MacStage.cpp` |
-| reading a `.pkg`: xar, cpio, the archive | `src/pkg/XarReader.cpp`, `src/pkg/CpioReader.cpp`, `src/pkg/Read.cpp` |
+| reading a `.pkg`: xar, cpio, the archive | `src/pkg/XarReader.cpp`, `src/core/CpioReader.cpp`, `src/pkg/Read.cpp` |
 | reading a `.dmg`: UDIF, HFS+, `.DS_Store` | `src/dmg/Read.cpp` |
 | `kompou import` of a `.pkg` or `.dmg`; what it takes from one of another tool | `src/pkg/Import.cpp`; `src/pkg/OtherTools.cpp` |
 | `kompou diff` of two `.pkg` files | `src/pkg/Compare.cpp` |

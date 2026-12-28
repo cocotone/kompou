@@ -3,6 +3,7 @@
 #
 # - No other source file includes their headers but src/cli/Commands.cpp, and that only inside #if KOMPOU_MACOS_IMPORT. So the
 #   option changes nothing of how packages are built and signed, or of the import of a .msi.
+# - What they share with the import of Linux packages (core/CpioReader, core/Inflate, core/OutputFolder) is used by these two alone.
 # - A kompou without the import has none of the code of the readers, and one with it has it.
 #
 #   cmake -DROOT=<the repository> -DKOMPOU=<kompou> -DMACOS_IMPORT=<ON|OFF> -P ImportSeparation.cmake
@@ -15,16 +16,21 @@ macro(problem)
 endmacro()
 
 # KOMPOU_MACOS_IMPORT_SOURCES of src/CMakeLists.txt, without the extension.
-set(_readers core/Inflate core/Xml dmg/Read pkg/Compare pkg/CpioReader pkg/Import pkg/LanguagesReader pkg/OtherTools pkg/Read
+set(_readers core/Xml dmg/Read pkg/Compare pkg/Import pkg/LanguagesReader pkg/OtherTools pkg/Read
     pkg/XarReader)
 list(JOIN _readers "|" _names)
+set(_shared "core/CpioReader|core/Inflate|core/OutputFolder")
 set(_caller src/cli/Commands.cpp)
 set(_called FALSE)
 file(GLOB_RECURSE _sources RELATIVE "${ROOT}" "${ROOT}/src/*.cpp" "${ROOT}/src/*.h" "${ROOT}/porting/common/src/*.cpp"
      "${ROOT}/porting/common/src/*.h" "${ROOT}/porting/common/include/*.h")
 foreach(_source IN LISTS _sources)
-  if(_source MATCHES "^src/(${_names})\\.(cpp|h)$")
+  if(_source MATCHES "^src/(${_names}|${_shared})\\.(cpp|h)$")
     continue()
+  endif()
+  file(STRINGS "${ROOT}/${_source}" _lines REGEX "^#include \"(${_shared})\\.h\"")
+  if(_lines AND NOT _source MATCHES "^src/linuxpkg/")
+    problem("${_source}: ${_lines}: only the readers of packages use this")
   endif()
   file(STRINGS "${ROOT}/${_source}" _lines REGEX "^#(include \"(${_names})\\.h\"|if|el|endif)")
   set(_inside FALSE)

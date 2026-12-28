@@ -1,6 +1,6 @@
-# The writers of the experimental Linux targets are apart from the rest of kompou (docs/linux.md, "Working on the Linux targets"):
+# The writers of the experimental Linux targets, and the readers of `kompou import`, are apart from the rest of kompou (docs/linux.md, "Working on the Linux targets"):
 #
-# - No other source file includes their headers, but the two that call them, and those only inside #if KOMPOU_LINUX_TARGETS.
+# - No other source file includes their headers, but the three that call them, and those only inside #if KOMPOU_LINUX_TARGETS.
 #   linuxpkg/Check.h and linuxpkg/Folders.h, which every build has (the check of a definition and the names of the folders),
 #   are for all.
 # - The writers of the other packages (src/msi, src/pkg, src/dmg) use nothing of src/linuxpkg but the names of the folders.
@@ -15,7 +15,7 @@ macro(problem)
   math(EXPR _errors "${_errors} + 1")
 endmacro()
 
-set(_callers src/cli/SignCommand.cpp src/pipeline/BuildPipeline.cpp)
+set(_callers src/cli/Commands.cpp src/cli/SignCommand.cpp src/pipeline/BuildPipeline.cpp)
 set(_called "")
 file(GLOB_RECURSE _sources RELATIVE "${ROOT}" "${ROOT}/src/*.cpp" "${ROOT}/src/*.h" "${ROOT}/porting/common/src/*.cpp"
      "${ROOT}/porting/common/src/*.h" "${ROOT}/porting/common/include/*.h")
@@ -52,9 +52,9 @@ if(NOT "${_called}" STREQUAL "${_callers}")
   problem("expected includes of the writers in ${_callers}, found them in '${_called}'")
 endif()
 
-# Texts that only the writers have: one of the .deb and one of the .rpm. Both are inside a long text (Scripts.cpp): a compiler can
+# Texts that only the writers have, one of the .deb and one of the .rpm, and one of the import. They are inside a long text (Scripts.cpp, Import.cpp): a compiler can
 # put a short one into the instructions, in pieces that this does not find (GCC for x86-64 with -O3).
-foreach(_text "deb-systemd-helper --quiet was-enabled" "systemctl --quiet is-active")
+foreach(_text "deb-systemd-helper --quiet was-enabled" "systemctl --quiet is-active" "it is not one that this Kompou builds")
   file(STRINGS "${KOMPOU}" _found LIMIT_COUNT 1 REGEX "${_text}")
   if(LINUX_TARGETS AND NOT _found)
     problem("${KOMPOU} has the Linux targets, but not the text '${_text}' of their writers: name another one here")

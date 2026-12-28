@@ -1,13 +1,13 @@
 // Reading a .pkg: a product archive (Distribution, Resources/ and a folder per component package, as productbuild and Kompou
 // write it) or a single component package (PackageInfo, Bom, Payload and Scripts at the top, as pkgbuild writes it).
 //
-// The Payload and Scripts are cpio archives (pkg/CpioReader.h), compressed with gzip or not. Apple's own packages, and those
+// The Payload and Scripts are cpio archives (core/CpioReader.h), compressed with gzip or not. Apple's own packages, and those
 // of `pkgbuild --compression latest`, compress the Payload with pbzx (LZMA), which is refused.
 //
 // Nothing is written to the disk here, and the names are those of the package: who writes files checks them.
 #pragma once
 
-#include "pkg/CpioReader.h"
+#include "core/CpioReader.h"
 #include "pkg/XarReader.h"
 
 #include <string>

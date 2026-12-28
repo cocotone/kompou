@@ -23,7 +23,7 @@ kompou diff <old.msi> <new.msi> [--all] [--no-upgrade-check]
 kompou diff <old.pkg> <new.pkg>
 kompou preview <package.msi> [-o dir] [--dialog Name]... [--state State] [--set Property=Value]... [--dpi N]
 kompou inspect <package.msi> [-o report.json] [--scope machine|user] [--set Property=Value]...
-kompou import <package.msi|package.pkg|image.dmg> [-o installer.ts] [--force] [--uninstaller <file>]
+kompou import <package.msi|package.pkg|image.dmg|package.deb|package.rpm> [-o installer.ts] [--force] [--uninstaller <file>]
 kompou practices [add|remove <path>] [--path <file|folder>]... [--json]
 kompou targets [--json]
 kompou guid [count]
@@ -469,7 +469,8 @@ kompou inspect: wrote app-report.json
 Turns a package into a definition: `installer.ts`, plus the files the package installs and the
 contents of its Binary and Icon tables in folders next to it. It works on any `.msi`, so a product
 built with another tool can move to Kompou ([migration.md](migration.md)). It reads a `.pkg` or `.dmg`
-too: see [A .pkg or a .dmg](#a-pkg-or-a-dmg) below.
+too, and a `.deb` or `.rpm` that Kompou built: see [A .pkg or a .dmg](#a-pkg-or-a-dmg) and
+[A .deb or an .rpm](#a-deb-or-an-rpm) below.
 
 | Option | Meaning |
 | ------ | ------- |
@@ -571,6 +572,29 @@ output folder (`A` and `a` on most Macs).
 | `KOMPOU8012` | warning | items of a `.pkg` of another tool are left out: special files, files at the root of the disk, links to something that is not in the same package |
 | `KOMPOU8013` | warning | the Distribution of a `.pkg` of another tool names packages that are not in the file |
 | `KOMPOU8014` | warning | packages of a `.pkg` of another tool get another version in the definition, which has one for all of them |
+
+### A .deb or an .rpm
+
+This import is experimental: only a kompou built with `KOMPOU_LINUX_TARGETS` has it, and the released one refuses `.deb` and `.rpm` files
+(`KOMPOU0005`, [linux.md](linux.md#enabling-the-linux-targets)).
+
+`kompou import` reads the `.deb` and `.rpm` files that `kompou build --target deb|rpm` writes, and gives a definition that builds them
+again with the same bytes. It refuses those of other tools (`KOMPOU8001`). What comes back and what does not is in
+[linux.md](linux.md#importing-a-deb-or-an-rpm).
+
+```console
+> kompou import out/hello.deb -o imported/installer.ts
+imported out/hello.deb -> imported/installer.ts
+  1 directories, 1 components, 1 files, 0 links
+not carried over exactly (also listed at the top of the definition):
+  - product.name, product.manufacturer and product.upgradeCode are not in a .deb: the definition has made-up values
+  - the components are one per folder: a .deb has none
+next: build it again with SOURCE_DATE_EPOCH=1700000000 in the environment, the time of the original:
+  kompou build "imported/installer.ts" --target deb -o rebuilt.deb
+```
+
+The package is read and checked as a whole before the first file is written. The codes are `KOMPOU8001`, `KOMPOU8002`, `KOMPOU8004` and
+`KOMPOU8009`, with the meanings above.
 
 ## practices
 

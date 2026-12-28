@@ -1,5 +1,7 @@
 #include "linuxpkg/RpmHeader.h"
 
+#include "core/Bytes.h"
+
 #include <cstddef>
 
 namespace kompou::linuxpkg {
@@ -61,6 +63,28 @@ std::optional<std::string> RpmHeader::stringValue(uint32_t tag) const {
     return it->second.data.substr(0, it->second.data.size() - 1);
 }
 
+std::vector<std::string> RpmHeader::stringValues(uint32_t tag) const {
+    std::vector<std::string> out;
+    auto it = entries_.find(tag);
+    if (it == entries_.end() || (it->second.type != kString && it->second.type != kStrings && it->second.type != kText)) return out;
+    const auto& data = it->second.data;
+    for (size_t at = 0; at < data.size();) {
+        const auto end = data.find('\0', at);  // add() has one after each string
+        out.push_back(data.substr(at, end - at));
+        at = end + 1;
+    }
+    return out;
+}
+
+std::vector<uint64_t> RpmHeader::numbers(uint32_t tag) const {
+    std::vector<uint64_t> out;
+    auto it = entries_.find(tag);
+    if (it == entries_.end() || (it->second.type != kInt16 && it->second.type != kInt32 && it->second.type != kInt64)) return out;
+    const auto size = alignment(it->second.type);
+    for (size_t at = 0; at < it->second.data.size(); at += size) out.push_back(bigEndianAt(it->second.data, at, int(size)));
+    return out;
+}
+
 std::optional<uint64_t> RpmHeader::sizeOf(const std::string& intro) {
     if (intro.size() < kIntro || intro.compare(0, kMagic.size(), kMagic) != 0) return std::nullopt;
     return kIntro + uint64_t(number(intro, 8)) * kEntry + number(intro, 12);
@@ -70,6 +94,7 @@ std::optional<RpmHeader> RpmHeader::parse(const std::string& bytes, uint32_t reg
     if (sizeOf(bytes) != uint64_t(bytes.size())) return std::nullopt;
     const size_t count = number(bytes, 8), start = kIntro + count * kEntry;
     RpmHeader out;
+    uint64_t size = 0;
     for (size_t i = 0; i < count; ++i) {
         const size_t entry = kIntro + i * kEntry;
         const uint32_t tag = number(bytes, entry), type = number(bytes, entry + 4), n = number(bytes, entry + 12);
@@ -86,7 +111,8 @@ std::optional<RpmHeader> RpmHeader::parse(const std::string& bytes, uint32_t reg
         } else {
             end += uint64_t(n) * alignment(type);
         }
-        if (end > bytes.size()) return std::nullopt;
+        // Entries that share their data could take far more memory than the structure has bytes.
+        if (end > bytes.size() || (size += end - at) > bytes.size()) return std::nullopt;
         out.add(tag, type, n, bytes.substr(size_t(at), size_t(end - at)));
     }
     return out;

@@ -19,8 +19,9 @@
 #   MACOS                          compiled unchanged as AS_IS, but only with KOMPOU_MACOS_TARGETS (the macOS
 #                                  targets, the root's CMakeLists.txt); left out otherwise
 #   MACOS_IMPORT                   the same with KOMPOU_MACOS_IMPORT (reading .pkg and .dmg files)
-#   LINUX                          the same with KOMPOU_LINUX_TARGETS (the Linux targets)
-#   MACOS_OR_LINUX                 the same with either of them
+#   LINUX                          the same with KOMPOU_LINUX_TARGETS (the Linux targets, and reading .deb and .rpm files)
+#   ANY_IMPORT                     the same with KOMPOU_MACOS_IMPORT or KOMPOU_LINUX_TARGETS (what the readers of both share)
+#   MACOS_OR_LINUX                 the same with KOMPOU_MACOS_TARGETS or KOMPOU_LINUX_TARGETS
 #   PENDING <phase>                not built yet; the phase that adds it
 #   EXCLUDED <reason>              never built on macOS / Linux
 #
@@ -44,7 +45,9 @@ kompou_root_source(core/Uuid.cpp                LIB AS_IS)
 kompou_root_source(core/TsText.cpp              LIB AS_IS)
 kompou_root_source(core/Sha1.cpp                LIB MACOS_OR_LINUX)
 kompou_root_source(core/Compress.cpp            LIB MACOS_OR_LINUX)   # miniz
-kompou_root_source(core/Inflate.cpp             LIB MACOS_IMPORT)   # miniz
+kompou_root_source(core/CpioReader.cpp          LIB ANY_IMPORT)
+kompou_root_source(core/Inflate.cpp             LIB ANY_IMPORT)   # miniz
+kompou_root_source(core/OutputFolder.cpp        LIB ANY_IMPORT)
 kompou_root_source(core/Xml.cpp                 LIB MACOS_IMPORT)
 kompou_root_source(core/Diagnostics.cpp         LIB AS_IS)
 kompou_root_source(core/Process.cpp             LIB REPLACED common/src/core/Process.cpp
@@ -83,7 +86,6 @@ kompou_root_source(pkg/Build.cpp                LIB MACOS)
 kompou_root_source(pkg/Check.cpp                LIB AS_IS)
 kompou_root_source(pkg/Compare.cpp              LIB MACOS_IMPORT)
 kompou_root_source(pkg/Cpio.cpp                 LIB MACOS)
-kompou_root_source(pkg/CpioReader.cpp           LIB MACOS_IMPORT)
 kompou_root_source(pkg/Distribution.cpp         LIB MACOS)
 kompou_root_source(pkg/Folders.cpp              LIB AS_IS)
 kompou_root_source(pkg/Identifiers.cpp          LIB AS_IS)
@@ -105,14 +107,19 @@ kompou_root_source(dmg/Udif.cpp                 LIB MACOS)
 # The Linux packages (--target deb, rpm): as the macOS ones.
 kompou_root_source(linuxpkg/Check.cpp           LIB AS_IS)
 kompou_root_source(linuxpkg/Deb.cpp             LIB LINUX)
+kompou_root_source(linuxpkg/DebReader.cpp       LIB LINUX)
 kompou_root_source(linuxpkg/Elf.cpp             LIB LINUX)
 kompou_root_source(linuxpkg/Folders.cpp         LIB AS_IS)
+kompou_root_source(linuxpkg/Import.cpp          LIB LINUX)
 kompou_root_source(linuxpkg/Lower.cpp           LIB LINUX)
 kompou_root_source(linuxpkg/Output.cpp          LIB LINUX)
 kompou_root_source(linuxpkg/Rpm.cpp             LIB LINUX)
 kompou_root_source(linuxpkg/RpmHeader.cpp       LIB LINUX)
+kompou_root_source(linuxpkg/RpmReader.cpp       LIB LINUX)
 kompou_root_source(linuxpkg/Scripts.cpp         LIB LINUX)
 kompou_root_source(linuxpkg/Tar.cpp             LIB LINUX)
+kompou_root_source(linuxpkg/TarReader.cpp       LIB LINUX)
+kompou_root_source(linuxpkg/Unpack.cpp          LIB LINUX)
 # Code signing: portable (SHA-256, PE/CAB/CFB readers, jsign or a command; signtool reports KOMPOU0407).
 # `kompou sign --stage msi` records external cabinets by opening the finished package with MSIDBOPEN_TRANSACT,
 # which the MSI layer of the port does not offer yet: KOMPOU0420 there (`kompou build --signing` records them

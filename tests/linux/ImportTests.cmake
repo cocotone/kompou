@@ -1,0 +1,14 @@
+# `kompou import` of .deb and .rpm files in a kompou without the experimental Linux targets, for tests/CMakeLists.txt and
+# porting/common/tests/CMakeLists.txt (include()): files that start as these packages do are refused (KOMPOU0005). The tests of the
+# import itself are in LinuxTests.cmake.
+#   _linux_out    the folder for what they write
+if(NOT KOMPOU_LINUX_TARGETS)
+  string(ASCII 237 171 238 219 _rpm_magic)
+  file(WRITE "${_linux_out}/not-built/x.rpm" "${_rpm_magic}")
+  file(WRITE "${_linux_out}/not-built/x.deb" "!<arch>\ndebian-binary   ")
+  foreach(_format deb rpm)
+    add_test(NAME linux.not-built-import-${_format}
+             COMMAND kompou import "${_linux_out}/not-built/x.${_format}" -o "${_linux_out}/not-built-import/installer.ts")
+    set_tests_properties(linux.not-built-import-${_format} PROPERTIES PASS_REGULAR_EXPRESSION "error KOMPOU0005.*KOMPOU_LINUX_TARGETS=ON")
+  endforeach()
+endif()

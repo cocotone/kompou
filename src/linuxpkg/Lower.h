@@ -50,6 +50,9 @@ constexpr uint64_t kMaxFileSize = 077777777777ull;
 /// two entries at one path (KOMPOU4202), links that lead nowhere, programs for another processor.
 Product lower(const ir::Package& pkg, const Layout& layout, const std::string& target, Diagnostics& d);
 
+/// The permissions that a file gets which starts with these bytes: the first 64, or all of a shorter one.
+uint32_t filePermissions(const std::string& start);
+
 /// Whether systemd can enable the unit `name` with this text: a unit with an [Install] section that is no template.
 bool isManagedUnit(const std::string& name, const std::string& text);
 

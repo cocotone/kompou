@@ -28,12 +28,13 @@ another tool.
 - [Signing](#signing)
 - [Inside a .deb](#inside-a-deb)
 - [Inside an .rpm](#inside-an-rpm)
+- [Importing a .deb or an .rpm](#importing-a-deb-or-an-rpm)
 - [Working on the Linux targets](#working-on-the-linux-targets)
 - [Diagnostics](#diagnostics)
 
 ## Enabling the Linux targets
 
-The writers of `.deb` and `.rpm` files, and the signing of an `.rpm`, are compiled only with `-DKOMPOU_LINUX_TARGETS=ON`:
+The writers of `.deb` and `.rpm` files, the signing of an `.rpm`, and the [import](#importing-a-deb-or-an-rpm) of both are compiled only with `-DKOMPOU_LINUX_TARGETS=ON`:
 
 ```console
 cmake --preset x64 -DKOMPOU_LINUX_TARGETS=ON                                      # Windows
@@ -47,6 +48,7 @@ Without the option (the default, and the release presets `*-all-hosts`):
 
 - `kompou build --target deb`, `--target rpm` and `kompou sign --stage rpm` stop with `KOMPOU0005`, and `kompou targets` lists `deb` and
   `rpm` as `not in this build`.
+- `kompou import` of a `.deb` or `.rpm` stops with `KOMPOU0005` too.
 - `target()` and the `linux` section of a definition work, so that one definition builds with both. `kompou init --practice
   audio-plugin-linux` writes its definition.
 - With `KOMPOU_MACOS_TARGETS=OFF` too, kompou does not contain miniz ([macos.md](macos.md#a-kompou-without-the-macos-targets)).
@@ -491,6 +493,54 @@ payload            the files, folders and links: a cpio archive, compressed with
 There are no MD5 digests. `rpm -qpi <package>` shows the header, `rpm -qp --scripts <package>` the scripts, `rpm -qplv <package>` the
 files, and `rpm -K <package>` checks the digests. `bsdtar -tvf <package>` lists the files on systems without rpm.
 
+## Importing a .deb or an .rpm
+
+`kompou import` turns a `.deb` or `.rpm` that Kompou built back into a definition, with the files it installs. Built again by the same
+version of Kompou with the time of the original (the import prints it; set the environment variable `SOURCE_DATE_EPOCH` to it), the
+definition gives the same bytes. A product whose definition is lost can be built again from its release this way.
+
+```console
+$ kompou import unit-synth.deb -o imported/installer.ts
+$ SOURCE_DATE_EPOCH=1700000000 kompou build imported/installer.ts --target deb -o rebuilt.deb
+$ cmp unit-synth.deb rebuilt.deb
+```
+
+It works on Windows, macOS and Linux, and is experimental as the targets are ([above](#enabling-the-linux-targets)).
+
+| From | To |
+| ---- | -- |
+| the name, version, maintainer, summary, description and homepage | `linux.packageName`, `maintainer`, `summary`, `description`, `homepage`; `product.version`, and `linux.version` when the version is not numbers alone |
+| the processor | `product.platform` |
+| the files | `files/` with their installed paths; `components`, and `directories` below the [folders](#folders) of Kompou |
+| links with an absolute target | `linux.links` |
+| links with a relative target | links in `files/`, which are packaged as links again |
+| empty folders | a component without files |
+| the scripts of the definition, taken out of those that Kompou wrote around them | `linux.preinstall`, `postinstall`, `preremove` and `postremove`, in `linux/` |
+| the configuration files that are not below `/etc` | `linux.configFiles` |
+| the relations to other packages; the section or the license | `linux.deb` or `linux.rpm`, without those that Kompou adds itself |
+
+What a package does not hold is made up, and listed at the top of `installer.ts`:
+
+- `product.name` is the name of the package, and `product.upgradeCode` is made from it. Give them the values of the product's `.msi`
+  when it has one.
+- `product.manufacturer` of a `.deb` is the name of its maintainer. An `.rpm` has the manufacturer.
+- The components: one per folder.
+
+A definition from a `.deb` has no `linux.rpm`, and the reverse: add the section for the other format to build both. The signature of an
+`.rpm` is not kept: build with `--signing` to sign the rebuilt one ([Signing](#signing)).
+
+A script whose first line has options, such as `#!/bin/sh -e`, comes back with `set -e` as its first command, which is how the package has it.
+On Windows, making the links needs the developer mode or an administrator; without it they are left out with a warning (`KOMPOU8009`).
+
+Packages of other tools are not imported (`KOMPOU8001`). Neither is a package of Kompou that this version would write in another way.
+There is no mark in a package that says who built it: the import writes what it read again in memory, and refuses the package when the
+result is different, naming the part. Packages compressed with xz or zstd, which `dpkg-deb` and `rpmbuild` write by default, are not read
+at all.
+
+The package is read and checked as a whole before the first file is written. The import runs nothing of it, but the definition builds
+a package with its scripts: read them, in `linux/`, before you install one that you made from a package of someone else. `kompou diff`
+does not compare `.deb` and `.rpm` files.
+
 ## Working on the Linux targets
 
 | What | Where |
@@ -501,12 +551,18 @@ files, and `rpm -K <package>` checks the digests. `bsdtar -tvf <package>` lists 
 | the scripts of the packages | `src/linuxpkg/Scripts.cpp` |
 | the `.deb` | `src/linuxpkg/Tar.cpp`, `Deb.cpp` |
 | the `.rpm` | `src/linuxpkg/RpmHeader.cpp`, `Rpm.cpp` |
+| reading a `.deb`: ar, tar | `src/linuxpkg/DebReader.cpp`, `TarReader.cpp`, `Unpack.cpp` |
+| reading an `.rpm`: header, cpio | `src/linuxpkg/RpmReader.cpp`, `RpmHeader.cpp`, `src/core/CpioReader.cpp` |
+| `kompou import` of both | `src/linuxpkg/Import.cpp`, `src/core/OutputFolder.cpp` |
 
 The tests of a build with the targets (`ctest -R linux`) build each package twice, compare it with the bytes that every system has to give,
-and read it back with libarchive (`bsdtar`). A build without them has `linux.not-built-*` instead, which check the refusal.
+and read it back with libarchive (`bsdtar`). `import.deb-*` and `import.rpm-*` build packages, import them, build them again and compare the
+bytes; `linux.readers` ([tests/linux_reader_tests.cpp](../tests/linux_reader_tests.cpp)) imports crafted and damaged ones. A new key, or
+a change to what the writers write, needs its counterpart in `src/linuxpkg/Import.cpp`, or these tests fail. A build without the targets
+has `linux.not-built-*` instead, which check the refusal.
 
 `linux.separation`, in every build, keeps the writers apart from the rest of Kompou: only `src/pipeline/BuildPipeline.cpp` and
-`src/cli/SignCommand.cpp` call them, inside `#if KOMPOU_LINUX_TARGETS`, the writers of the other packages use nothing of
+`src/cli/SignCommand.cpp` call them, and only `src/cli/Commands.cpp` calls the import, inside `#if KOMPOU_LINUX_TARGETS`, the writers of the other packages use nothing of
 `src/linuxpkg` but the names of the folders, and a kompou built without the targets has none of their code.
 
 [tests/linux/install-check.sh](../tests/linux/install-check.sh) (`.deb`) and
@@ -527,4 +583,4 @@ of all of them have to be the same bytes, and are installed on Debian, Ubuntu, F
 ## Diagnostics
 
 The checks of the Linux targets use the codes `KOMPOU1800`–`1899` (the definition) and `KOMPOU4200`–`4299` (writing the packages), and the
-codes of `.msi` builds where the mistake is the same: see [diagnostics.md](diagnostics.md#linux-packages-kompou18001899).
+codes of `.msi` builds where the mistake is the same. The import uses those of `kompou import` (`KOMPOU8000`–`8099`). See [diagnostics.md](diagnostics.md#linux-packages-kompou18001899).

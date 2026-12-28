@@ -57,7 +57,8 @@ The Linux targets:
 
 - in a definition: the `linux` section (`LinuxSpec`, `LinuxDebSpec`, `LinuxRpmSpec`), the folders of `LinuxFolder`, and the values
   `"deb"` and `"rpm"` of `target()`
-- on the command line: `--target deb`, `--target rpm` and `kompou sign --stage rpm`, with their options and output
+- on the command line: `--target deb`, `--target rpm`, `kompou sign --stage rpm` and `kompou import` of a `.deb` or `.rpm`, with their
+  options and output; the definition and the files that such an import writes
 - in `signing.json`: the signer `gpg` and its keys ([linux.md](linux.md#signing))
 - the `.deb` and `.rpm` files that a definition builds, and the arguments of their scripts
 - practices for Linux (`audio-plugin-linux`)

@@ -6,7 +6,7 @@ name: Linux packages
 # of their code.
 #
 # - windows, porting: kompou with the Linux targets for Windows (x64), macOS (arm64) and Linux (x64, arm64), its tests, and the
-#   packages of tests/linux/ci/build-packages.sh.
+#   packages of tests/linux/ci/build-packages.sh. The tests include the import of .deb and .rpm files (kompou import).
 # - same-bytes: what all of them wrote must be the same bytes (a fixed SOURCE_DATE_EPOCH).
 # - install: two releases of a package with a service, a menu entry, a file type and configuration files: installed, upgraded
 #   and removed on Debian, Ubuntu, Fedora, AlmaLinux (for RHEL) and openSUSE, in containers with systemd running in them
@@ -41,13 +41,13 @@ jobs:
         run: |
           cmake --preset x64 -DKOMPOU_LINUX_TARGETS=ON -DKOMPOU_BUILD_GUI=OFF
           if ($LASTEXITCODE -ne 0) { exit 1 }
-          cmake --build build/x64 --config Release --parallel --target kompou kompou_unit_tests kompou_sign_tests
+          cmake --build build/x64 --config Release --parallel --target kompou kompou_unit_tests kompou_sign_tests kompou_linux_reader_tests
           if ($LASTEXITCODE -ne 0) { exit 1 }
           build/x64/src/Release/kompou.exe targets
         shell: pwsh
 
-      - name: Test (unit, linux.*, signing of an .rpm)
-        run: ctest --test-dir build/x64 -C Release -R "^(unit$|linux\.|init\.practice-linux$|cli\.(targets|init-targets)|sign\.(unit$|rpm-|msi-gpg$))" --output-on-failure --no-tests=error
+      - name: Test (unit, linux.*, the import, signing of an .rpm)
+        run: ctest --test-dir build/x64 -C Release -R "^(unit$|linux\.|import\.(deb|rpm)-|init\.practice-linux$|cli\.(targets|init-targets)|sign\.(unit$|rpm-|msi-gpg$))" --output-on-failure --no-tests=error
 
       - name: Build the packages
         shell: bash

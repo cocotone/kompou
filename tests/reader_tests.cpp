@@ -1,4 +1,4 @@
-// Unit tests of the readers of .pkg and .dmg files (core/Inflate, core/Xml, pkg/CpioReader, pkg/XarReader, pkg/Read,
+// Unit tests of the readers of .pkg and .dmg files (core/Inflate, core/CpioReader, core/Xml, pkg/XarReader, pkg/Read,
 // dmg/Read) and of `kompou import` of them (pkg/Import, pkg/OtherTools): what the writers make is read back, and files that are damaged or made to do harm are refused with
 // std::runtime_error, quickly and without much memory. The crafted files are made here; damaged ones come from a fixed
 // sequence of random numbers, so every run tests the same.
@@ -6,6 +6,7 @@
 //   kompou_reader_tests <work dir>
 #include "core/Bytes.h"
 #include "core/Compress.h"
+#include "core/CpioReader.h"
 #include "core/Diagnostics.h"
 #include "core/Inflate.h"
 #include "core/Text.h"
@@ -17,7 +18,6 @@
 #include "ir/Localization.h"
 #include "pkg/Compare.h"
 #include "pkg/Cpio.h"
-#include "pkg/CpioReader.h"
 #include "pkg/Import.h"
 #include "pkg/Languages.h"
 #include "pkg/LanguagesReader.h"
@@ -188,15 +188,15 @@ void testXml() {
 // ------------------------------------------------------------------ cpio
 
 struct Archive {
-    std::vector<pkg::CpioEntry> entries;
+    std::vector<CpioEntry> entries;
     std::vector<std::string> data;
     size_t ends = 0;
 };
 
 Archive readCpio(const std::string& bytes, size_t piece) {
     Archive a;
-    pkg::CpioReader reader(
-        [&](const pkg::CpioEntry& e) {
+    CpioReader reader(
+        [&](const CpioEntry& e) {
             a.entries.push_back(e);
             a.data.emplace_back();
         },

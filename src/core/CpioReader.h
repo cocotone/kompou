@@ -1,5 +1,5 @@
-// Reading a cpio archive, the format of the Payload and Scripts of a .pkg (pkg/Cpio.h writes it): "odc" (070707), which
-// Kompou and pkgbuild write, and "newc" (070701, 070702) of other tools.
+// Reading a cpio archive: the Payload and Scripts of a .pkg, "odc" (070707) as Kompou and pkgbuild write it (pkg/Cpio.h) or "newc"
+// (070701, 070702) of other tools, and the payload of an .rpm, which is always "newc" (linuxpkg/Rpm.h).
 #pragma once
 
 #include <cstddef>
@@ -9,7 +9,7 @@
 #include <string>
 #include <utility>
 
-namespace kompou::pkg {
+namespace kompou {
 
 struct CpioEntry {
     std::string path;      // as stored: "./Library/Fonts/a.ttf", "."; nothing says that it stays below a folder
@@ -60,4 +60,4 @@ private:
     OnEnd onEnd_;
 };
 
-} // namespace kompou::pkg
+} // namespace kompou
