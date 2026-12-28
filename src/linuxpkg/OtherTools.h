@@ -38,6 +38,7 @@ struct OtherPackage {
         std::string name;     // "postinst", "post"
         std::string text;     // "" when `program` alone runs
         std::string program;  // of an .rpm: "/bin/sh", "<lua>"; "" for a .deb, whose scripts name it in their first line
+        std::string options;  // of an .rpm: "expand" (%pre -e), "critical", "priority 100"
     };
     std::vector<Script> scripts;
 
@@ -45,7 +46,8 @@ struct OtherPackage {
     /// What the header of an .rpm says about its files, by their paths. They need not be in the package (%ghost).
     struct File {
         uint64_t size = 0;
-        uint32_t flags = 0;
+        uint32_t flags = 0, mode = 0;  // `mode`: with the kind
+        std::string link;
         std::string owner;         // "user:group", "" for root:root
         std::string capabilities;  // "cap_net_raw=ep"
     };
@@ -69,6 +71,13 @@ std::vector<RpmRelationEntry> rpmRelations(const RpmHeader& header, const rpmtag
 /// The scripts of an .rpm and of its triggers ("trigger-1").
 std::vector<OtherPackage::Script> rpmScripts(const RpmHeader& header);
 
+/// What starts the triggers of an .rpm: `script` is one of rpmScripts, "trigger-1", or `kind` when the header does not say which.
+struct RpmTrigger {
+    std::string kind, script;
+    RpmRelationEntry on;
+};
+std::vector<RpmTrigger> rpmTriggers(const RpmHeader& header);
+
 /// What the header of an .rpm says about a file.
 struct RpmFileEntry {
     std::string path;
@@ -77,7 +86,11 @@ struct RpmFileEntry {
     uint32_t flags = 0;
     std::string link, owner, capabilities;  // `owner`: "user:group"
 };
+/// Throws std::runtime_error for paths that no system has: many files can share the text of one long folder.
 std::vector<RpmFileEntry> rpmFiles(const RpmHeader& header);
+
+/// f file, d folder, l link, c character device, b block device, p pipe, s another kind: of a mode with the kind.
+char kindOf(uint32_t mode);
 
 /// The installed path of an entry of an archive, "/opt/example" for "./opt/example/"; "/" for the folder at the top. Some tools leave
 /// out the "." or all of the "./".

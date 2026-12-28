@@ -1915,6 +1915,7 @@ TEST(typescript_of_a_definition) {
     using ts::Js;
     CHECK_EQ(ts::q("a\"b\\\n\x01\xE6\x97\xA5"), std::string("\"a\\\"b\\\\\\n\\x01\xE6\x97\xA5\""));
     CHECK_EQ(ts::jsKey("a_$1"), std::string("a_$1"));
+    CHECK_EQ(ts::jsKey("__proto__"), std::string("[\"__proto__\"]"));
     for (auto* key : {"1a", "a-b", "a b", ""}) CHECK_EQ(ts::jsKey(key), "\"" + std::string(key) + "\"");
     auto js = Js::object();
     js.set("a", Js::number(1));

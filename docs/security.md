@@ -167,8 +167,8 @@ that contains it, as resources of the DLL (`LICENSE_KOMPOU_RUNTIME`, `LICENSE_QU
   [macos.md](macos.md), [linux.md](linux.md)) is linked into `kompou` and `kompou-gui`, not into the custom action host.
 - **XZ Embedded** and the decoder of **zstd** are pinned in the same way (`KOMPOU_XZ_EMBEDDED_COMMIT`, `KOMPOU_ZSTD_VERSION` and
   their hashes), and are only in a build with the experimental [Linux targets](linux.md#enabling-the-linux-targets), which the
-  releases do not have. They decompress the packages given to `kompou import`, which can be of anyone: follow the
-  security advisories of both. zstd is 1.6.0 or later because of CVE-2026-124851.
+  releases do not have. They decompress the packages given to `kompou import` and `kompou diff`, which can be of anyone: follow
+  the security advisories of both. zstd is 1.6.0 or later because of CVE-2026-124851.
 - **Unicode data.** For the names in the macOS packages, `kompou` contains two tables made from the Unicode
   Character Database, 3.2.0 and 13.0.0. They are committed (`src/dmg/HfsUnicodeTable.inc`, `src/pkg/NameTable.inc`), with
   the scripts that make them ([tools/gen-hfs-unicode.py](../tools/gen-hfs-unicode.py),

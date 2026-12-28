@@ -446,6 +446,13 @@ std::string debOf(const std::string& control, const std::string& data, const std
     return write("crafted.deb", out);
 }
 
+/// A member of an ar archive with this name.
+std::string member(const std::string& name, const std::string& bytes) {
+    char h[61];
+    std::snprintf(h, sizeof h, "%-16s%-12s%-6s%-6s%-8s%-10zu`\n", name.c_str(), "1700000000", "0", "0", "100644", bytes.size());
+    return h + bytes + (bytes.size() % 2 ? "\n" : "");
+}
+
 const std::string kFolder = "/opt/unit/";
 
 void testImport() {
@@ -571,6 +578,19 @@ void testOtherTools() {
     CHECK(r.ok && r.report.otherTool.empty() && has(r, "it gives the same bytes"));
     r = import(debOf(gzipCompress(control), gzipCompress(data(0600))), "crafted");
     CHECK(r.ok && r.report.otherTool.empty() && has(r, "modes: { \"/opt/unit/a\": \"0600\" }") && has(r, "it gives the same bytes"));
+    // The same contents, stored in another way; and parts that dpkg does not read.
+    const std::string otherBytes = "a rebuilt one has the same contents, and other bytes", otherParts = "parts of the file that dpkg does not read, such as a signature: ";
+    CHECK(!has(r, otherBytes) && !has(r, otherParts));
+    r = import(debOf(gzipCompress(control), gzipCompress(data(), 1)), "crafted");
+    CHECK(r.ok && r.codes.empty() && r.report.otherTool.empty() && has(r, otherBytes));
+    r = import(debOf(gzipCompress(control, 1), gzipCompress(data())), "crafted");
+    CHECK(r.ok && r.report.otherTool.empty() && has(r, otherBytes));
+    const auto plain = readBytes(debOf(gzipCompress(control), gzipCompress(data())));
+    r = import(write("crafted.deb", plain + member("_gpgorigin", "abc") + member("more/", "")), "crafted");
+    CHECK(r.ok && r.codes.empty() && r.report.otherTool.empty() && has(r, otherParts + "_gpgorigin, more") && !has(r, otherBytes));
+    r = import(write("crafted.deb", plain.substr(0, 72) + member("_early", "x") + plain.substr(72)), "crafted");
+    CHECK(r.ok && r.report.otherTool.empty() && has(r, otherParts + "_early"));
+    CHECK(has(import(write("crafted.deb", plain + "abc"), "crafted"), otherParts + "(data after the last one)"));
     auto controlOf = [&](const std::string& text) { return gzipCompress(tarOf([&](TarWriter& w) { w.directory("./", 0755); w.file("./control", 0644, text); })); };
     CHECK(other("the control file", "KOMPOU8015 ", debOf(controlOf(debControl(p) + "Multi-Arch: same\n"), gzipCompress(data()))));
     CHECK(other("the processor all", "KOMPOU8014 ", debOf(controlOf(replaceAll(debControl(p), "amd64", "all")), gzipCompress(data()))));
@@ -618,7 +638,8 @@ void testOtherTools() {
         return write("changed.rpm", rpm.lead + none.paddedBytes(kSignatureRegion) + h.bytes(kHeaderRegion) + payload);
     };
     CHECK(import(changed([](RpmHeader&) {}), "unchanged").report.otherTool.empty());
-    CHECK(other("the header", "", changed([](RpmHeader& h) { h.string(1002, "2.fc45_1"); })));
+    CHECK(has(import(changed([](RpmHeader&) {}), "unchanged"), otherBytes) && !has(import(package, "unchanged"), otherBytes) && !has(r, otherBytes));  // another signature structure
+    CHECK(other("the header", "KOMPOU8015 ", changed([](RpmHeader& h) { h.string(1002, "2.fc45_1"); })));  // it provides the version before
     r = import(changed([](RpmHeader& h) { h.string(1002, "2.fc45_1"), h.int32(1003, {4}); }), "other");
     CHECK(has(r, "epoch: 4,") && has(r, "revision: \"2.fc45_1\"") && has(r, "the version is that of the original, 4:1.0-2.fc45_1: raise linux.revision"));
     CHECK(has(import(changed([](RpmHeader& h) { h.string(1007, "x"); }), "other"), "the version is that of the original, 1.0-1:") && !has(import(changed([](RpmHeader& h) { h.string(1007, "x"); }), "other"), "revision: "));
@@ -647,6 +668,8 @@ void testOtherTools() {
         payload = bytesOf;
         return changed([&](RpmHeader& h) { h.string(1125, name), h.strings(5092, {sign::sha256Hex(payload)}); });
     };
+    r = import(packed(gzipCompress(cpio, 1), "gzip"), "packed");
+    CHECK(r.ok && r.codes.empty() && r.report.otherTool.empty() && has(r, otherBytes));
     CHECK(other("compressed with xz", "", packed(xzOf(cpio), "xz")));
     CHECK(other("compressed with zstd", "", packed(zstdOf(cpio), "zstd")));
     CHECK_IMPORT_REFUSED("KOMPOU8001", "does not match its SHA-256", write("digest.rpm", replaceAll(bytes, "A unit test", "A unit Test")));
@@ -694,6 +717,11 @@ std::string otherDeb() {
     d += tarEntry("./etc/unit.d", '0', "b") + tarEntry("./usr/share/unit/unit.conf", '0', "c=1\n") + tarEntry("./usr/share/unit/run-me", '0', "data", "0000755");
     d += tarEntry("./usr/share/unit/as-unit", '0', "#!/bin/sh\n", "0006755", "unit", "root") + tarEntry("./usr/share/unit/as-group", '0', "#!/bin/sh\n", "0006755", "root", "unit") +
          tarEntry("./usr/share/unit/as-both", '0', "#!/bin/sh\n", "0006755", "unit", "unit");
+    // Folders whose names mean something else in a definition.
+    d += tarEntry("./usr/share/unit/__proto__/a", '0', "p") + tarEntry("./opt/FontsFolder/unit/a", '0', "f") + tarEntry("./opt/MacFontsFolder/unit/a", '0', "m");
+    // ".." after a link to a folder is what is above that folder, and not above the link.
+    d += tarEntry("./usr/share/unit/now", '2', "releases/2") + tarEntry("./usr/share/unit/releases/2/a", '0', "2") + tarEntry("./usr/share/unit/releases/note", '0', "right") +
+         tarEntry("./usr/share/unit/note", '0', "wrong") + tarEntry("./usr/bin/unit-note", '2', "/usr/share/unit/now/../note") + tarEntry("./usr/share/unit/near-note", '2', "now/../note");
     d += tarEntry("./usr/share/unit/secret", '0', "s", "0000640", "unit") + tarEntry("./usr/share/unit/null", '3') + tarEntry("./usr/share/unit/caf\xE9", '0', "latin");
     const std::string end(1024, '\0');
     return debOf(xzOf(c + end), zstdOf(d + end), "control.tar.xz", "data.tar.zst");
@@ -745,6 +773,9 @@ void testOtherDeb() {
                        "become configuration files, whose changes an upgrade keeps: /etc/unit.d"})
         says(part);
 
+    CHECK(at("/usr/share/unit/__proto__/a") == "p" && has(r, "[\"__proto__\"]: { parent:") && has(r, "FontsFolder_2: {") && has(r, "MacFontsFolder_2: {"));
+    CHECK(has(r, "\"/usr/bin/unit-note\": \"/usr/share/unit/releases/note\"") && has(r, "\"/usr/share/unit/near-note\": \"/usr/share/unit/releases/note\""));
+
     // Paths without "./", as some tools write them, a second folder, and an item below a file.
     const auto control = gzipCompress(debControlTar(productOf({{kFolder + "a", "a"}}), kTime));
     const std::string end(1024, '\0');
@@ -760,6 +791,19 @@ void testOtherDeb() {
     // Links in a circle lead nowhere, and links that go above the root end there.
     r = import(with(tarEntry("opt/a", '2', "b") + tarEntry("opt/b", '2', "a") + tarEntry("opt/c", '0', "c") + tarEntry("opt/d", '2', "../../../opt/c")), "other");
     CHECK(r.ok && r.codes == "KOMPOU8012 " && r.message.find("2 items") != std::string::npos && has(r, "\"/opt/d\": \"/opt/c\""));
+    // A link to itself; and one through a folder that the package does not have.
+    r = import(with(tarEntry("opt/a", '2', "a") + tarEntry("opt/b", '0', "b") + tarEntry("usr/bin/c", '2', "/usr/lib/../../opt/b")), "other");
+    CHECK(r.ok && r.codes == "KOMPOU8012 " && r.message.find("/opt/a (a link to a)") != std::string::npos && has(r, "\"/usr/bin/c\": \"/opt/b\""));
+    // Links that take long to follow, in a small package.
+    std::string many = tarEntry("opt/d/e", '0', "e"), far;
+    for (int i = 0; i < 800; ++i) far += "d/../";
+    auto longLink = [&](int i, const std::string& to) {
+        const auto tar = tarOf([&](TarWriter& w) { w.link("opt/c" + std::to_string(i), far + to); });
+        return tar.substr(0, tar.find_last_not_of('\0') / 512 * 512 + 512);  // without the end of the archive
+    };
+    for (int i = 0; i < 38; ++i) many += longLink(i, i < 37 ? "c" + std::to_string(i + 1) : "d/e");
+    for (int i = 0; i < 4000; ++i) many += tarEntry("opt/n" + std::to_string(i), '2', "c0");
+    CHECK_IMPORT_REFUSED("KOMPOU8001", "too many links", with(many));
     // Other names of one large file count as files of their own.
     std::string names = tarEntry("opt/large", '0', std::string(1 << 20, 'x'));
     for (int i = 0; i < 8; ++i) names += tarEntry("opt/" + std::to_string(i), '1', "opt/large");
@@ -904,6 +948,32 @@ void testOtherRpm() {
     // A name whose data is nowhere, and files that the header does not have.
     CHECK_IMPORT_REFUSED("KOMPOU8001", "not those of its header", rpmOf({{"/opt/a", 0100644, "", 7, 2, 0, "root", "", "data"}}));
     CHECK_IMPORT_REFUSED("KOMPOU8001", "not those of its header", rpmOf({{"/opt/a", 0100644, "a"}}, [](RpmHeader& h) { h.strings(kBaseNames, {"b"}); }));
+    // The archive shows other files than those that rpm installs: the header counts, and a difference in kind or target is refused.
+    r = import(rpmOf({{"/opt/a", 0100644, "a"}}, [](RpmHeader& h) { h.int16(kFileModes, {uint16_t(0104755)}); }), "other");
+    CHECK(r.ok && has(r, "modes: { \"/opt/a\": \"4755\" }"));
+    CHECK_IMPORT_REFUSED("KOMPOU8001", "not those of its header", rpmOf({{"/opt/a", 0100644, "a"}}, [](RpmHeader& h) { h.int16(kFileModes, {uint16_t(0020644)}); }));
+    CHECK_IMPORT_REFUSED("KOMPOU8001", "not those of its header", rpmOf({{"/opt/a", 0100644, "a"}, {"/opt/b", 0120777, "a"}}, [](RpmHeader& h) { h.strings(kFileLinkTos, {"", "/etc/shadow"}); }));
+    // Names that look like that of the package, another processor of the same kind, and what the files are marked as.
+    r = import(rpmOf({{"/opt/a", 0100644, "a", 0, 1, 1u << 1}, {"/opt/b", 0100644, "b", 0, 1, 1u << 1 | 1u << 7}, {"/etc/c", 0100644, "c", 0, 1, kConfig | 1u << 3}}, [](RpmHeader& h) {
+        h.string(kName, "unit"), h.string(kVersion, "2"), h.string(kArch, "i586"), h.int32(kEpoch, {1}), h.strings(kFileLangs, {"", "de", ""});
+        relationsOf(h, kProvides, {{"unit", kEqual, "1:2-1"}, {"unit(x86-32)", kEqual, "1:2-1"}, {"unit(engine)", kEqual, "18"}, {"unit", kEqual, "7"}});
+    }), "other");
+    CHECK(r.ok && r.codes == "KOMPOU8014 KOMPOU8015 " && has(r, "architecture i586 -> i686") && has(r, "left out: Provides: unit(engine) = 18") && has(r, "left out: Provides: unit = 7") &&
+          !has(r, "1:2-1\n") && has(r, "marks files as: missingok (1 file), doc (2 files), license (1 file), lang (1 file)"));
+    // An epoch of 0 is none, and some tools write it in one place only.
+    for (auto* version : {"2-1", "0:2-1"})
+        CHECK(import(rpmOf({{"/opt/a", 0100644, "a"}}, [&](RpmHeader& h) {
+            h.string(kName, "unit"), h.string(kVersion, "2"), h.int32(kEpoch, {0});
+            relationsOf(h, kProvides, {{"unit", kEqual, version}, {"unit(x86-64)", kEqual, version}});
+        }), "other").codes.empty());
+    // One long folder that many files share, in a small header.
+    auto shared = [](size_t length, int files) {
+        std::vector<RpmEntry> entries;
+        for (int i = 0; i < files; ++i) entries.push_back({"/opt/" + std::to_string(i), 0100644, "", 0, 1, kGhost});
+        return rpmOf(entries, [=](RpmHeader& h) { h.strings(kDirNames, {"/" + std::string(length, 'x') + "/"}), h.int32(kDirIndexes, std::vector<uint32_t>(size_t(files), 0)); });
+    };
+    CHECK_IMPORT_REFUSED("KOMPOU8001", "a path that is too long", shared(100000, 2));
+    CHECK_IMPORT_REFUSED("KOMPOU8001", "too many files", shared(4000, 20000));
     CHECK_IMPORT_REFUSED("KOMPOU8001", "too many scripts", rpmOf({}, [](RpmHeader& h) { h.strings(kTriggerScripts, std::vector<std::string>(2000, "x")); }));
 }
 
@@ -1000,7 +1070,8 @@ void testDiff() {
     // Owners, kinds, a path that is there twice, and names that a terminal would act on.
     CHECK_DIFF("files\n  ~ /opt/a  mode 0644 -> 4755, owner root:root -> unit:staff\n", once, crafted("owner.deb", control, "", tarEntry("./opt/a", '0', "a", "0004755", "unit", "staff")));
     CHECK_DIFF("files\n  ~ /opt/a  file 0644 root:root, 1 byte -> link 0644 root:root -> b\n", once, crafted("link.deb", control, "", tarEntry("./opt/a", '2', "b")));
-    CHECK_DIFF("files\n  ~ /opt/a  file 0644 root:root, 1 byte -> special file 0644 root:root\n", once, crafted("device.deb", control, "", tarEntry("./opt/a", '3')));
+    CHECK_DIFF("files\n  ~ /opt/a  file 0644 root:root, 1 byte -> character device 0644 root:root\n", once, crafted("device.deb", control, "", tarEntry("./opt/a", '3')));
+    CHECK_DIFF("files\n  ~ /opt/a  block device 0644 root:root -> pipe 0644 root:root\n", crafted("block.deb", control, "", tarEntry("./opt/a", '4')), crafted("pipe.deb", control, "", tarEntry("./opt/a", '6')));
     CHECK_DIFF("files\n  + /opt/a (number 2 with this path)  file 0644 root:root, 3 bytes\n", once, crafted("twice.deb", control, "", tarEntry("./opt/a", '0', "a") + tarEntry("opt/a", '0', "two")));
     CHECK_DIFF("files\n  + /opt/\\u001b[2J\\u000a  link 0644 root:root -> \\u0007\n", once, crafted("escape.deb", control, "", tarEntry("./opt/a", '0', "a") + tarEntry("./opt/\x1b[2J\n", '2', "\x07")));
     // Another name of a file: which one the archive has first says nothing.
@@ -1042,6 +1113,31 @@ void testDiff() {
     CHECK_DIFF("archive\n  ~ a package to install -> a source package\n", first, rpmOf(entries, header("1", [](RpmHeader& h) { h.remove(kSourceRpm); })));
     CHECK(diff(first, rpmOf({{"/opt/a", 0100644, "a"}}, [](RpmHeader& h) { h.strings(kBaseNames, {"b"}); })).find("its files are not those of its header: /opt/a") != std::string::npos);
     CHECK(diff(first, rpmOf({{"/opt/a", 0100644, "a"}, {"/opt/a", 0100644, "b"}})).find("there twice") != std::string::npos);
+
+    // What starts a trigger and which script it runs, the flags and priorities of scripts, and requirements of a weaker kind.
+    auto triggers = [&](uint32_t flag, std::vector<uint32_t> index, uint32_t options, uint32_t priority) {
+        return rpmOf(entries, header("1", [=](RpmHeader& h) {
+            h.strings(kTriggerScripts, {"one", "two"}), h.strings(kTriggerScriptProg, {"/bin/sh", "/bin/sh"}), h.int32(kTriggerIndex, index);
+            relationsOf(h, kTriggers, {{"bash", flag, ""}, {"dash", 1u << 16, ""}});
+            h.strings(kFileTriggerScripts, {"three"}), h.strings(kFileTriggerScriptProg, {"/bin/sh"}), h.int32(kFileTriggerIndex, {0}), h.int32(kFileTriggerPriorities, {priority});
+            relationsOf(h, kFileTriggers, {{"/usr/lib", 1u << 16, ""}});
+            h.int32(kPostInFlags, {options});
+        }));
+    };
+    const auto trigger = keep("trigger.rpm", triggers(1u << 16, {0, 1}, 0, 1000000));
+    CHECK_DIFF("no differences\n", trigger, triggers(1u << 16, {0, 1}, 0, 1000000));
+    CHECK_DIFF("header\n  - trigger-1(in): bash\n  + trigger-1(un): bash\n", trigger, triggers(1u << 17, {0, 1}, 0, 1000000));
+    CHECK_DIFF("header\n  - trigger-1(in): bash\n  + trigger-1(in): dash\n  + trigger-2(in): bash\n  - trigger-2(in): dash\n", trigger, triggers(1u << 16, {1, 0}, 0, 1000000));
+    CHECK_DIFF("script filetrigger-1\n  ~ flags none -> priority 5\nscript post\n  ~ flags none -> expand, critical\n", trigger, triggers(1u << 16, {0, 1}, 5, 5));
+    auto needs = [&](uint32_t flag) { return rpmOf(entries, header("1", [=](RpmHeader& h) { relationsOf(h, kRequires, {{"a", flag, ""}}); })); };
+    const auto needed = keep("needed.rpm", needs(0));
+    CHECK_DIFF("header\n  + Requires(meta): a\n  - Requires: a\n", needed, needs(1u << 29));
+    CHECK_DIFF("header\n  + Requires(preuntrans): a\n  - Requires: a\n", needed, needs(1u << 20));
+    // Devices of an .rpm, and an archive that shows another link than the header.
+    CHECK_DIFF("files\n  ~ /opt/a  character device 0644 root:root -> pipe 0644 root:root\n", keep("device.rpm", rpmOf({{"/opt/a", 0020644}})), rpmOf({{"/opt/a", 0010644}}));
+    CHECK(diff(first, rpmOf({{"/opt/a", 0120777, "b"}}, [](RpmHeader& h) { h.strings(kFileLinkTos, {"c"}); })).find("its files are not those of its header: /opt/a") != std::string::npos);
+    // Parts of a .deb that dpkg does not read.
+    CHECK_DIFF("archive\n  + _gpgorigin\n", once, write("parts.deb", readBytes(once) + member("_gpgorigin", "abc")));
 
     // Files that cannot be read: each is named.
     const auto bad = write("bad.deb", "!<arch>\ndebian-binary   ");

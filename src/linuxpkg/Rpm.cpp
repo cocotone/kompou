@@ -210,8 +210,7 @@ std::string rpmHeader(const Product& p, const std::vector<Item>& items, const Rp
     if (!items.empty()) fileTags(h, items, payload, time);
 
     // The architecture in the name lets a package ask for this one ("example(x86-64)"), as in packages of rpmbuild.
-    const std::string isa = p.platform == ir::Platform::X86 ? "x86-32" : p.platform == ir::Platform::Arm64 ? "aarch-64" : "x86-64";
-    relations(h, kProvides, {{p.name, kEqual, full}, {p.name + "(" + isa + ")", kEqual, full}});
+    relations(h, kProvides, {{p.name, kEqual, full}, {p.name + "(" + rpmIsa(p.platform) + ")", kEqual, full}});
     const auto conflicts = relationsOf(p.rpm.conflicts), obsoletes = relationsOf(p.rpm.obsoletes), recommends = relationsOf(p.rpm.recommends);
     relations(h, kConflicts, conflicts);
     relations(h, kObsoletes, obsoletes);
@@ -271,6 +270,22 @@ const char* rpmArchitecture(ir::Platform platform) {
     return platform == ir::Platform::X86 ? "i686" : platform == ir::Platform::Arm64 ? "aarch64" : "x86_64";
 }
 
+const char* rpmIsa(ir::Platform platform) {
+    return platform == ir::Platform::X86 ? "x86-32" : platform == ir::Platform::Arm64 ? "aarch-64" : "x86-64";
+}
+
+std::string rpmStart(const Product& p, const std::string& header, const RpmPayload& payload) {
+    RpmHeader signature;
+    signature.string(kHeaderSha1, sha1Hex(header));
+    signature.string(kHeaderSha256, sign::sha256Hex(header));
+    const uint64_t size = header.size() + payload.size;
+    if (size > 0xFFFFFFFF) signature.int64(kLongPackageSize, size);
+    else signature.int32(kPackageSize, {uint32_t(size)});
+    if (payload.archiveSize > 0xFFFFFFFF) signature.int64(kLongPayloadSize, payload.archiveSize);
+    else signature.int32(kPayloadSize, {uint32_t(payload.archiveSize)});
+    return lead(p) + signature.paddedBytes(62);
+}
+
 std::vector<Item> rpmItems(const Product& p) {
     std::vector<Item> out;
     for (auto& item : p.items)
@@ -285,16 +300,7 @@ bool buildRpm(const Product& p, const std::string& outPath, int64_t time, Diagno
         const auto items = rpmItems(p);
         const auto payload = writePayload(items, path, time);
         const auto header = rpmHeader(p, items, payload, time);
-
-        RpmHeader signature;
-        signature.string(kHeaderSha1, sha1Hex(header));
-        signature.string(kHeaderSha256, sign::sha256Hex(header));
-        const uint64_t size = header.size() + payload.size;
-        if (size > 0xFFFFFFFF) signature.int64(kLongPackageSize, size);
-        else signature.int32(kPackageSize, {uint32_t(size)});
-        if (payload.archiveSize > 0xFFFFFFFF) signature.int64(kLongPayloadSize, payload.archiveSize);
-        else signature.int32(kPayloadSize, {uint32_t(payload.archiveSize)});
-        out << lead(p) << signature.paddedBytes(62) << header;
+        out << rpmStart(p, header, payload) << header;
         copyFile(path, payload.size, [&](const char* b, size_t n) { out.write(b, std::streamsize(n)); });
     });
 }

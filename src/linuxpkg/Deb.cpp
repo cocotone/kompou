@@ -10,6 +10,7 @@
 #include <filesystem>
 #include <fstream>
 #include <stdexcept>
+#include <utility>
 
 namespace fs = std::filesystem;
 
@@ -63,6 +64,13 @@ std::string debControlTar(const Product& p, int64_t time) {
     return tar;
 }
 
+std::string debStart(const std::string& controlTar, uint64_t dataSize, int64_t time) {
+    std::string out = "!<arch>\n";
+    for (auto& [name, bytes] : {std::pair<std::string, std::string>{"debian-binary", "2.0\n"}, {"control.tar.gz", gzipCompress(controlTar)}})
+        out += memberHeader(name, bytes.size(), time) + bytes + (bytes.size() % 2 ? "\n" : "");
+    return out + memberHeader("data.tar.gz", dataSize, time);
+}
+
 const char* debArchitecture(ir::Platform platform) {
     return platform == ir::Platform::X86 ? "i386" : platform == ir::Platform::Arm64 ? "arm64" : "amd64";
 }
@@ -94,17 +102,10 @@ bool buildDeb(const Product& p, const std::string& outPath, int64_t time, Diagno
         PrivateFolder work("deb");
         const auto data = (work.path / "data.tar.gz").u8string();
         writeData(p, data, time);
-        auto member = [&](const char* name, uint64_t size, const std::function<void()>& write) {
-            out << memberHeader(name, size, time);
-            write();
-            if (size % 2) out << '\n';
-        };
-        const std::string version = "2.0\n", control = gzipCompress(debControlTar(p, time));
         const uint64_t dataSize = fs::file_size(fs::u8path(data));
-        out << "!<arch>\n";
-        member("debian-binary", version.size(), [&] { out << version; });
-        member("control.tar.gz", control.size(), [&] { out << control; });
-        member("data.tar.gz", dataSize, [&] { copyFile(data, dataSize, [&](const char* b, size_t n) { out.write(b, std::streamsize(n)); }); });
+        out << debStart(debControlTar(p, time), dataSize, time);
+        copyFile(data, dataSize, [&](const char* b, size_t n) { out.write(b, std::streamsize(n)); });
+        if (dataSize % 2) out << '\n';
     });
 }
 

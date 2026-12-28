@@ -44,17 +44,28 @@ DebFile readDeb(const std::string& path) {
     DebFile deb;
     int members = 0;
     for (uint64_t at = kMagic; at < end;) {
-        if (end - at < kMemberHeader) throw std::runtime_error("it ends too early");
-        const auto h = bytesOf(path, at, kMemberHeader);
-        if (h.compare(58, 2, "`\n") != 0 || ++members > kMaxMembers) throw std::runtime_error("a damaged header of a member");
+        std::string h;
         DebFile::Member m;
-        m.name = h.substr(0, 16);
-        m.name.resize(m.name.find_last_not_of(' ') + 1);
-        if (!m.name.empty() && m.name.back() == '/') m.name.pop_back();  // as ar of GNU writes it
-        m.offset = at + kMemberHeader;
-        m.size = decimal(h.substr(48, 10));
-        if (m.size > end - m.offset) throw std::runtime_error("it ends too early");
+        try {
+            if (end - at < kMemberHeader) throw std::runtime_error("it ends too early");
+            h = bytesOf(path, at, kMemberHeader);
+            if (h.compare(58, 2, "`\n") != 0 || ++members > kMaxMembers) throw std::runtime_error("a damaged header of a member");
+            m.name = h.substr(0, 16);
+            m.name.resize(m.name.find_last_not_of(' ') + 1);
+            if (!m.name.empty() && m.name.back() == '/') m.name.pop_back();  // as ar of GNU writes it
+            m.offset = at + kMemberHeader;
+            m.size = decimal(h.substr(48, 10));
+            if (m.size > end - m.offset) throw std::runtime_error("it ends too early");
+        } catch (const std::runtime_error&) {
+            if (deb.data.name.empty()) throw;
+            deb.others.push_back("(data after the last one)");  // dpkg reads nothing after the files
+            break;
+        }
         at = std::min(m.offset + m.size + m.size % 2, end);
+        if (!deb.data.name.empty()) {
+            deb.others.push_back(m.name);
+            continue;
+        }
         // In this order (deb(5)); names that start with "_" are for others to ignore.
         if (members == 1) {
             if (m.name != "debian-binary" || m.size > 1024 || !startsWith(bytesOf(path, m.offset, m.size), "2.")) throw std::runtime_error("it is not a .deb of version 2");
@@ -63,8 +74,9 @@ DebFile readDeb(const std::string& path) {
             deb.control = m;
         } else if (startsWith(m.name, "data.tar") && !deb.control.name.empty()) {
             deb.data = m;
-            break;
-        } else if (!startsWith(m.name, "_")) {
+        } else if (startsWith(m.name, "_")) {
+            deb.others.push_back(m.name);
+        } else {
             throw std::runtime_error("it has the unexpected member " + m.name);
         }
     }

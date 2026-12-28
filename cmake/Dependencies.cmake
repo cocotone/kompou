@@ -52,8 +52,8 @@ if(KOMPOU_MACOS_TARGETS OR KOMPOU_LINUX_TARGETS)
     set(KOMPOU_MINIZ_DIR ${miniz_src_SOURCE_DIR} CACHE INTERNAL "")
 endif()
 
-# XZ Embedded and the decoder of zstd, for `kompou import` of .deb and .rpm files (src/linuxpkg/Unpack.cpp): the tools of the
-# distributions compress with xz and zstd. Downloaded and built only with KOMPOU_LINUX_TARGETS. Kompou does not write these formats.
+# XZ Embedded and the decoder of zstd, for `kompou import` and `kompou diff` of .deb and .rpm files (src/linuxpkg/Unpack.cpp): the
+# tools of the distributions compress with xz and zstd. Downloaded and built only with KOMPOU_LINUX_TARGETS. Kompou does not write these formats.
 # Commit or version and hash go together, as for choc.
 set(KOMPOU_XZ_EMBEDDED_COMMIT ae63ae3a36ed01724674e8f3d750dc47bf125410)  # the tag v2024-12-30
 set(KOMPOU_XZ_EMBEDDED_SHA256 2dd3ad60d2a1c3fe39948bf977ddb977bc84bb92cc5f3b20b0dcae8faa619703)

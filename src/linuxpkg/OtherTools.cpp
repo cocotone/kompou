@@ -1,11 +1,15 @@
 #include "linuxpkg/OtherTools.h"
 
 #include "core/Bytes.h"
+#include "core/PackageDiff.h"
 #include "core/Text.h"
 #include "linuxpkg/Check.h"
+#include "linuxpkg/Deb.h"
+#include "linuxpkg/Rpm.h"
 #include "linuxpkg/RpmTags.h"
 
 #include <algorithm>
+#include <iterator>
 #include <utility>
 
 namespace kompou::linuxpkg {
@@ -13,6 +17,8 @@ namespace kompou::linuxpkg {
 namespace {
 
 constexpr size_t kMaxScripts = 1000;
+constexpr size_t kMaxPath = 4096;            // PATH_MAX of Linux
+constexpr size_t kMaxPathBytes = 64u << 20;  // of the paths in the header of an .rpm, together
 
 /// The address that a maintainer gets who has none. The domain can never exist (RFC 2606).
 constexpr const char* kNoAddress = "unknown@example.invalid";
@@ -51,14 +57,16 @@ public:
         if (whole(original) == whole(p)) out.sameVersion = whole(p);
     }
 
-    void platform(const std::string& name) {
+    void platform(const std::string& name, const std::string& target) {
         static const std::map<std::string, ir::Platform> known = {
             {"amd64", ir::Platform::X64},  {"x86_64", ir::Platform::X64}, {"all", ir::Platform::X64},  {"noarch", ir::Platform::X64}, {"arm64", ir::Platform::Arm64},
             {"aarch64", ir::Platform::Arm64}, {"i386", ir::Platform::X86},   {"i486", ir::Platform::X86}, {"i586", ir::Platform::X86},   {"i686", ir::Platform::X86}};
         auto it = known.find(name);
         if (it == known.end()) throw Unsupported("it is for the processor '" + plainText(name) + "', and a definition is for x64, arm64 or x86");
         out.product.platform = it->second;
+        const std::string written = target == "rpm" ? rpmArchitecture(it->second) : debArchitecture(it->second);
         if (name == "all" || name == "noarch") out.changed.push_back("architecture " + name + " (every processor) -> x64");
+        else change("architecture", name, written);  // "i586"
     }
 
     /// "Name <address>" from what the package has.
@@ -93,9 +101,16 @@ public:
 
     void leaveOut(const std::string& what) { out.leftOut.push_back(what); }
 
+    /// Adds a relation to a list of the product, once.
+    void relation(std::vector<std::string>& list, const std::string& r) {
+        if (relations[&list].insert(r).second) list.push_back(r);
+    }
+
     OtherPackage out;
 
 private:
+    std::map<const std::vector<std::string>*, std::set<std::string>> relations;
+
     void change(const std::string& what, const std::string& from, const std::string& to) {
         if (from != to) out.changed.push_back(what + " " + (from.empty() ? "(none)" : plainText(from)) + " -> " + to);
     }
@@ -110,11 +125,16 @@ bool isFoundAgain(const std::string& name, ir::Platform platform) {
            endsWith(name, "(64bit)") == (platform != ir::Platform::X86);
 }
 
-struct TriggerKind { const char* name; uint32_t script, program; const RelationTags& on; };
+struct TriggerKind { const char* name; uint32_t script, program, flags, priorities, index; const RelationTags& on; };
 constexpr TriggerKind kTriggerKinds[] = {
-    {"trigger", rpmtag::kTriggerScripts, rpmtag::kTriggerScriptProg, rpmtag::kTriggers},
-    {"filetrigger", rpmtag::kFileTriggerScripts, rpmtag::kFileTriggerScriptProg, rpmtag::kFileTriggers},
-    {"transfiletrigger", rpmtag::kTransFileTriggerScripts, rpmtag::kTransFileTriggerScriptProg, rpmtag::kTransFileTriggers}};
+    {"trigger", rpmtag::kTriggerScripts, rpmtag::kTriggerScriptProg, rpmtag::kTriggerScriptFlags, 0, rpmtag::kTriggerIndex, rpmtag::kTriggers},
+    {"filetrigger", rpmtag::kFileTriggerScripts, rpmtag::kFileTriggerScriptProg, rpmtag::kFileTriggerScriptFlags, rpmtag::kFileTriggerPriorities, rpmtag::kFileTriggerIndex,
+     rpmtag::kFileTriggers},
+    {"transfiletrigger", rpmtag::kTransFileTriggerScripts, rpmtag::kTransFileTriggerScriptProg, rpmtag::kTransFileTriggerScriptFlags, rpmtag::kTransFileTriggerPriorities,
+     rpmtag::kTransFileTriggerIndex, rpmtag::kTransFileTriggers}};
+constexpr uint64_t kUsualPriority = 1000000;  // of a file trigger without -P
+
+std::string numbered(const std::string& name, uint64_t index) { return name + "-" + std::to_string(index + 1); }
 
 } // namespace
 
@@ -159,24 +179,53 @@ std::vector<RpmRelationEntry> rpmRelations(const RpmHeader& h, const RelationTag
 std::vector<OtherPackage::Script> rpmScripts(const RpmHeader& h) {
     using namespace rpmtag;
     std::vector<OtherPackage::Script> out;
-    auto add = [&](const std::string& name, const std::string& text, const std::string& program) {
+    auto add = [&](const std::string& name, const std::string& text, const std::string& program, const std::vector<uint64_t>& flags, size_t i, uint64_t priority) {
         if (text.empty() && program.empty()) return;
         if (out.size() >= kMaxScripts) throw std::runtime_error("the package has too many scripts");
-        out.push_back({name, text, program});
+        std::string options;
+        for (auto& [flag, word] : kScriptFlagNames)
+            if (i < flags.size() && flags[i] & flag) options += (options.empty() ? "" : ", ") + std::string(word);
+        if (priority != kUsualPriority) options += (options.empty() ? "" : ", ") + ("priority " + std::to_string(priority));
+        out.push_back({name, text, program, options});
     };
-    const struct { const char* name; uint32_t script, program; } scripts[] = {
-        {"pre", kPreIn, kPreInProg}, {"post", kPostIn, kPostInProg}, {"preun", kPreUn, kPreUnProg}, {"postun", kPostUn, kPostUnProg},
-        {"pretrans", kPreTrans, kPreTransProg}, {"posttrans", kPostTrans, kPostTransProg}, {"preuntrans", kPreUnTrans, kPreUnTransProg},
-        {"postuntrans", kPostUnTrans, kPostUnTransProg}, {"verifyscript", kVerifyScript, kVerifyScriptProg}};
+    const struct { const char* name; uint32_t script, program, flags; } scripts[] = {
+        {"pre", kPreIn, kPreInProg, kPreInFlags}, {"post", kPostIn, kPostInProg, kPostInFlags}, {"preun", kPreUn, kPreUnProg, kPreUnFlags},
+        {"postun", kPostUn, kPostUnProg, kPostUnFlags}, {"pretrans", kPreTrans, kPreTransProg, kPreTransFlags},
+        {"posttrans", kPostTrans, kPostTransProg, kPostTransFlags}, {"preuntrans", kPreUnTrans, kPreUnTransProg, kPreUnTransFlags},
+        {"postuntrans", kPostUnTrans, kPostUnTransProg, kPostUnTransFlags}, {"verifyscript", kVerifyScript, kVerifyScriptProg, kVerifyScriptFlags}};
     for (auto& s : scripts) {
         const auto text = h.stringValues(s.script);
-        add(s.name, text.empty() ? std::string() : text[0], join(h.stringValues(s.program), " "));
+        add(s.name, text.empty() ? std::string() : text[0], join(h.stringValues(s.program), " "), h.numbers(s.flags), 0, kUsualPriority);
     }
     for (auto& t : kTriggerKinds) {
         const auto texts = h.stringValues(t.script), programs = h.stringValues(t.program);
-        for (size_t i = 0; i < texts.size(); ++i) add(t.name + ("-" + std::to_string(i + 1)), texts[i], i < programs.size() ? programs[i] : "/bin/sh");
+        const auto flags = h.numbers(t.flags), priorities = t.priorities ? h.numbers(t.priorities) : std::vector<uint64_t>();
+        for (size_t i = 0; i < texts.size(); ++i)
+            add(numbered(t.name, i), texts[i], i < programs.size() ? programs[i] : "/bin/sh", flags, i, i < priorities.size() ? priorities[i] : kUsualPriority);
     }
     return out;
+}
+
+std::vector<RpmTrigger> rpmTriggers(const RpmHeader& h) {
+    std::vector<RpmTrigger> out;
+    for (auto& t : kTriggerKinds) {
+        auto relations = rpmRelations(h, t.on);
+        const auto index = h.numbers(t.index);
+        for (size_t i = 0; i < relations.size(); ++i) out.push_back({t.name, i < index.size() ? numbered(t.name, index[i]) : t.name, std::move(relations[i])});
+    }
+    return out;
+}
+
+char kindOf(uint32_t mode) {
+    switch (mode & 0170000) {
+    case 0100000: return 'f';
+    case 0040000: return 'd';
+    case 0120000: return 'l';
+    case 0020000: return 'c';
+    case 0060000: return 'b';
+    case 0010000: return 'p';
+    default: return 's';
+    }
 }
 
 std::vector<RpmFileEntry> rpmFiles(const RpmHeader& h) {
@@ -188,8 +237,12 @@ std::vector<RpmFileEntry> rpmFiles(const RpmHeader& h) {
     for (auto size : {indexes.size(), modes.size(), sizes.size(), flags.size(), users.size(), groups.size(), links.empty() ? n : links.size(), capabilities.empty() ? n : capabilities.size()})
         if (size != n) throw std::runtime_error("a damaged list of files in the header");
     std::vector<RpmFileEntry> out;
+    size_t bytes = 0;
     for (size_t i = 0; i < n; ++i) {
         if (indexes[i] >= folders.size()) throw std::runtime_error("a damaged list of files in the header");
+        const size_t path = folders[size_t(indexes[i])].size() + names[i].size();
+        if (path > kMaxPath) throw std::runtime_error("a path that is too long: " + names[i].substr(0, 100));
+        if ((bytes += path) > kMaxPathBytes) throw std::runtime_error("the package has too many files");
         out.push_back({folders[size_t(indexes[i])] + names[i], uint32_t(modes[i]), sizes[i], uint32_t(flags[i]), links.empty() ? "" : links[i], users[i] + ":" + groups[i],
                        capabilities.empty() ? "" : capabilities[i]});
     }
@@ -257,7 +310,7 @@ OtherPackage describeDeb(const DebFile& deb) {
     Product version;
     setFullVersion(version, take("version"));
     d.version(version, "deb");
-    d.platform(take("architecture"));
+    d.platform(take("architecture"), "deb");
     d.maintainer(take("maintainer"), d.out.product.name);
     d.out.manufacturer = d.out.product.maintainer.substr(0, d.out.product.maintainer.find(" <"));
     const auto description = take("description");
@@ -278,7 +331,7 @@ OtherPackage describeDeb(const DebFile& deb) {
             const auto r = words(relation);
             if (r.empty()) continue;
             if (!isDebRelation(r)) d.leaveOut(shown + ": " + r);
-            else if (std::find(list->begin(), list->end(), r) == list->end()) list->push_back(r);
+            else d.relation(*list, r);
             if (std::string(name) == "pre-depends") early.push_back(r);
         }
         if (!early.empty()) d.out.notes.push_back("the packages of Pre-Depends are in linux.deb.depends, which does not ask for them before the files are unpacked: " + shortList(early));
@@ -333,7 +386,7 @@ OtherPackage describeRpm(const RpmHeader& h) {
     version.epoch = epoch.empty() ? 0 : int64_t(epoch[0]);
     if (const auto release = text(kRelease); release != "1") version.revision = release;
     d.version(version, "rpm");
-    d.platform(text(kArch));
+    d.platform(text(kArch), "rpm");
     d.out.manufacturer = d.out.product.vendor = words(text(kVendor));
     d.maintainer(text(kPackager), d.out.manufacturer.empty() ? d.out.product.name : d.out.manufacturer);
     if (d.out.manufacturer.empty()) {
@@ -362,11 +415,11 @@ OtherPackage describeRpm(const RpmHeader& h) {
                     d.leaveOut(std::string(name) + "(missingok): " + r.text);
                     continue;
                 }
-                if (r.flags & (kScriptPreIn | kScriptPreIn << 1 | kScriptPreIn << 2 | kScriptPreIn << 3 | kScriptPostTrans | 1u << 7)) early.push_back(r.text);
+                if (r.flags & (kScriptPreIn | kScriptPreIn << 1 | kScriptPreIn << 2 | kScriptPreIn << 3 | kScriptPreIn << 4 | kScriptPostTrans | 1u << 7 | 1u << 20 | 1u << 21)) early.push_back(r.text);
             }
             const auto parsed = isUtf8(r.text) ? parseRpmRelation(r.text) : std::nullopt;
             if (!parsed || (&list == &p.obsoletes && parsed->name[0] == '(')) d.leaveOut(std::string(name) + ": " + r.text);
-            else if (std::find(list.begin(), list.end(), r.text) == list.end()) list.push_back(r.text);
+            else d.relation(list, r.text);
         }
     };
     add("Requires", kRequires, p.requires_);
@@ -375,10 +428,13 @@ OtherPackage describeRpm(const RpmHeader& h) {
     add("Obsoletes", kObsoletes, p.obsoletes);
     if (found) d.out.notes.push_back("the libraries that the programs need are not in linux.rpm.requires: the build finds them again");
     if (!early.empty()) d.out.notes.push_back("requirements of the scripts, such as Requires(post), are in linux.rpm.requires as those of the package: " + shortList(early));
+    // Every package provides its name in its version, also with the processor, and rpm its configuration. The definition gets these.
+    // Others can look alike: "nodejs(engine) = 18".
+    const auto own = text(kName), ownIsa = own + "(" + rpmIsa(d.out.product.platform) + ")";
+    const auto whole = (epoch.empty() || !epoch[0] ? std::string() : std::to_string(epoch[0]) + ":") + text(kVersion) + "-" + text(kRelease);
     for (auto& r : rpmRelations(h, kProvides)) {
-        // Every package provides its name, with that of the processor, and rpm its configuration.
-        const auto own = text(kName);
-        if (r.name != own && !startsWith(r.name, own + "(") && !(r.flags & kConfigRelation)) d.leaveOut("Provides: " + r.text);
+        const bool isOwn = (r.name == own || r.name == ownIsa) && (r.flags & (kLess | kGreater | kEqual)) == kEqual && (r.version == whole || r.version == "0:" + whole);
+        if (!isOwn && !(r.flags & kConfigRelation)) d.leaveOut("Provides: " + r.text);
     }
     const std::pair<const char*, const RelationTags&> others[] = {
         {"Suggests", kSuggests}, {"Supplements", kSupplements}, {"Enhances", kEnhances}, {"OrderWithRequires", kOrder}};
@@ -387,14 +443,22 @@ OtherPackage describeRpm(const RpmHeader& h) {
     for (auto& prefix : h.stringValues(kPrefixes)) d.leaveOut("Prefix: " + prefix);
 
     d.out.scripts = rpmScripts(h);
-    for (auto& t : kTriggerKinds)
-        for (auto& r : rpmRelations(h, t.on)) d.leaveOut(std::string(t.name) + " on " + r.text);
+    for (auto& t : rpmTriggers(h)) d.leaveOut(t.kind + " on " + t.on.text);
     d.out.notes.push_back("left out: what describes the build of the package in its header, such as the changelog, the group and the build host");
 
+    // What rpm knows of a file besides: `dnf --setopt=tsflags=nodocs` leaves out the documentation, for one.
+    std::vector<size_t> marked(std::size(kFileFlagNames));
     for (auto& f : rpmFiles(h)) {
         if (f.flags & kConfig) d.out.config.insert(f.path);
-        d.out.files[f.path] = {f.size, f.flags, f.owner == "root:root" ? "" : f.owner, f.capabilities};
+        for (size_t i = 0; i < marked.size(); ++i) marked[i] += f.flags & kFileFlagNames[i].flag && !(f.flags & kGhost);
+        d.out.files[f.path] = {f.size, f.flags, f.mode, f.link, f.owner == "root:root" ? "" : f.owner, f.capabilities};
     }
+    std::vector<std::string> marks;
+    for (size_t i = 0; i < marked.size(); ++i)
+        if (marked[i] && !(kFileFlagNames[i].flag & (kConfig | kNoReplace))) marks.push_back(kFileFlagNames[i].name + (" (" + counted(marked[i], "file") + ")"));
+    const auto languages = h.stringValues(kFileLangs);
+    if (const auto n = std::count_if(languages.begin(), languages.end(), [](auto& l) { return !l.empty(); })) marks.push_back("lang (" + counted(uint64_t(n), "file") + ")");
+    if (!marks.empty()) d.out.notes.push_back("left out: what the package marks files as: " + join(marks, ", "));
     return std::move(d.out);
 }
 

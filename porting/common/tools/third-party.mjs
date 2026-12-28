@@ -219,7 +219,7 @@ if (m.xzEmbedded) add({
   download: `https://github.com/tukaani-project/xz-embedded/archive/${m.xzEmbedded.commit}.tar.gz`,
   checksums: [{ algorithm: "SHA256", checksumValue: m.xzEmbedded.sha256 }],
   purl: `pkg:github/tukaani-project/xz-embedded@${m.xzEmbedded.commit}`,
-  comment: "Decompresses the parts of .deb and .rpm files for kompou import.",
+  comment: "Decompresses the parts of .deb and .rpm files for kompou import and kompou diff.",
   files: [[join(m.root, "third_party", "licenses", "xz-embedded.txt"), "xz-embedded.txt"]],
 });
 if (m.zstd) add({
@@ -227,7 +227,7 @@ if (m.zstd) add({
   download: `https://github.com/facebook/zstd/releases/download/v${m.zstd.version}/zstd-${m.zstd.version}.tar.gz`,
   checksums: [{ algorithm: "SHA256", checksumValue: m.zstd.sha256 }],
   purl: `pkg:github/facebook/zstd@v${m.zstd.version}`,
-  comment: "Its decoder only (lib/common, lib/decompress): decompresses the parts of .deb and .rpm files for kompou import.",
+  comment: "Its decoder only (lib/common, lib/decompress): decompresses the parts of .deb and .rpm files for kompou import and kompou diff.",
   files: [[join(m.root, "third_party", "licenses", "zstd.txt"), "zstd.txt"]],
 });
 // Unicode data: only with the macOS targets.

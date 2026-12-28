@@ -129,14 +129,14 @@ const packages = [
         downloadLocation: `https://github.com/tukaani-project/xz-embedded/archive/${xzCommit}.tar.gz`,
         checksums: [{ algorithm: "SHA256", checksumValue: xzSha256 }],
         externalRefs: [{ referenceCategory: "PACKAGE-MANAGER", referenceType: "purl", referenceLocator: `pkg:github/tukaani-project/xz-embedded@${xzCommit}` }],
-        comment: "Decompresses the parts of .deb and .rpm files for kompou import.",
+        comment: "Decompresses the parts of .deb and .rpm files for kompou import and kompou diff.",
       }),
       pkg("zstd", "Zstandard", zstdVersion, "BSD-3-Clause", {
         primaryPackagePurpose: "LIBRARY",
         downloadLocation: `https://github.com/facebook/zstd/releases/download/v${zstdVersion}/zstd-${zstdVersion}.tar.gz`,
         checksums: [{ algorithm: "SHA256", checksumValue: zstdSha256 }],
         externalRefs: [{ referenceCategory: "PACKAGE-MANAGER", referenceType: "purl", referenceLocator: `pkg:github/facebook/zstd@v${zstdVersion}` }],
-        comment: "Its decoder only (lib/common, lib/decompress): decompresses the parts of .deb and .rpm files for kompou import.",
+        comment: "Its decoder only (lib/common, lib/decompress): decompresses the parts of .deb and .rpm files for kompou import and kompou diff.",
       })]
     : []),
   ...(withMacos

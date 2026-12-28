@@ -40,7 +40,13 @@ struct RpmPayload {
 /// The bytes of the header of `p` with the files `items` (rpmItems). `kompou import` compares it with that of a package.
 std::string rpmHeader(const Product& p, const std::vector<Item>& items, const RpmPayload& payload, int64_t time);
 
+/// What an .rpm of `p` that is not signed has before this header: the lead and the signature structure.
+std::string rpmStart(const Product& p, const std::string& header, const RpmPayload& payload);
+
 /// "x86_64", "aarch64" or "i686".
 const char* rpmArchitecture(ir::Platform platform);
+
+/// The processor in what a package provides, "example(x86-64)": "x86-64", "aarch-64" or "x86-32".
+const char* rpmIsa(ir::Platform platform);
 
 } // namespace kompou::linuxpkg

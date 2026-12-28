@@ -1,5 +1,6 @@
 #include "linuxpkg/Import.h"
 
+#include "core/Compress.h"
 #include "core/FileKind.h"
 #include "core/OutputFolder.h"
 #include "core/Text.h"
@@ -11,20 +12,25 @@
 #include "linuxpkg/Folders.h"
 #include "linuxpkg/Lower.h"
 #include "linuxpkg/OtherTools.h"
+#include "linuxpkg/Output.h"
 #include "linuxpkg/Rpm.h"
 #include "linuxpkg/RpmReader.h"
 #include "linuxpkg/RpmTags.h"
 #include "linuxpkg/Tar.h"
+#include "msi/Lower.h"
+#include "pkg/Folders.h"
 #include "sign/Sha256.h"
 
 #include <algorithm>
 #include <filesystem>
 #include <fstream>
+#include <functional>
 #include <iterator>
 #include <map>
 #include <optional>
 #include <set>
 #include <stdexcept>
+#include <string_view>
 #include <utility>
 
 namespace fs = std::filesystem;
@@ -40,6 +46,7 @@ constexpr size_t kMaxPath = 4096;             // PATH_MAX of Linux
 constexpr size_t kMaxPathBytes = 256u << 20;  // of their paths and the targets of the links, together
 constexpr uint64_t kItemCost = 1024;          // what an item counts at least, for ImportOptions::maxFiles
 constexpr size_t kMaxUnit = 1u << 20;         // a unit file of systemd
+constexpr uint64_t kMaxLinkSteps = 1u << 29;  // the characters of the paths and targets looked up to follow links
 
 /// The package is none that this Kompou builds: `what` of it is different. It is read again as one of another tool.
 struct NotOfKompou {
@@ -61,8 +68,9 @@ std::string scriptIn(const std::string& script, const std::string& name) {
 
 /// A path of a system whose /bin and /lib are folders of their own, where it is in the merged /usr of linuxpkg/Folders.h.
 std::string merged(const std::string& path) {
-    for (const char* top : {"/bin", "/lib", "/lib32", "/lib64", "/sbin"})
-        if (path == top || startsWith(path, std::string(top) + "/")) return "/usr" + path;
+    const auto top = std::string_view(path).substr(0, path.find('/', 1));
+    for (const char* folder : {"/bin", "/lib", "/lib32", "/lib64", "/sbin"})
+        if (top == folder) return "/usr" + path;
     return path;
 }
 
@@ -230,6 +238,30 @@ private:
         if (c != Compression::Gzip) throw NotOfKompou{std::string("compressed with ") + compressionName(c)};  // "with nothing" too
     }
 
+    /// Says so when the package has the contents that a rebuild gives, and other bytes: another tool can compress the files again, or
+    /// change what stands before them. They are the `size` bytes at `offset`; `start` gets how many they are decompressed, and returns
+    /// what Kompou writes before them, or "" not to compare that.
+    void checkStored(uint64_t offset, uint64_t size, const std::function<std::string(uint64_t)>& start) {
+        sign::Sha256 found, again;
+        uint64_t unpacked = 0;
+        GzipWriter gz([&](const char* p, size_t n) { again.update(p, n); });
+        unpack(opt.packagePath, offset, size, "the files", &found, [&](const char* p, size_t n) {
+            unpacked += n;
+            gz.write(p, n);
+        });
+        gz.finish();
+        const auto expected = start(unpacked);
+        std::string before;
+        if (expected.size() == offset) copyFile(opt.packagePath, offset, [&](const char* p, size_t n) { before.append(p, n); });
+        if (found.hex() == again.hex() && (expected.empty() || before == expected)) return;
+        note("how the package is stored, such as its compression: a rebuilt one has the same contents, and other bytes");
+    }
+
+    /// The parts of a .deb that dpkg does not read.
+    void otherParts(const DebFile& deb) {
+        if (!deb.others.empty()) note("left out: parts of the file that dpkg does not read, such as a signature: " + shortList(deb.others));
+    }
+
     static ir::Platform platformOf(const std::string& name, const char* (*architecture)(ir::Platform)) {
         for (auto p : {ir::Platform::X64, ir::Platform::Arm64, ir::Platform::X86})
             if (name == architecture(p)) return p;
@@ -318,6 +350,8 @@ private:
                 if (!isDebRelation(r)) throw NotOfKompou{"the relation " + r};
         manufacturer = p.maintainer.substr(0, p.maintainer.find(" <"));
         note("product.name, product.manufacturer and product.upgradeCode are not in a .deb: the definition has made-up values");
+        otherParts(deb);
+        checkStored(deb.data.offset, deb.data.size, [&](uint64_t) { return debStart(deb.controlTar, deb.data.size, deb.time); });
     }
 
     // ------------------------------------------------------------------ an .rpm
@@ -403,9 +437,14 @@ private:
         for (size_t i = 0; i < std::min(fileFlags.size(), entries.size()); ++i)
             if (fileFlags[i] & kConfig) config.insert(entries[i].path);
         items(config);
+        payload.size = fs::file_size(fs::u8path(opt.packagePath)) - rpm.payload;
         if (manufacturer.empty() || rpmHeader(p, rpmItems(p), payload, rep.time) != rpm.header) throw NotOfKompou{"the header"};
         note("product.name and product.upgradeCode are not in an .rpm: the definition has made-up values");
         if (rpm.isSigned()) note("the package was signed: build with --signing to sign the rebuilt one (docs/linux.md#signing)");
+        checkStored(rpm.payload, payload.size, [&](uint64_t unpacked) {
+            payload.archiveSize = unpacked;
+            return rpm.isSigned() ? std::string() : rpmStart(p, rpm.header, payload) + rpm.header;
+        });
     }
 
     // ------------------------------------------------------------------ packages of other tools
@@ -424,6 +463,7 @@ private:
         const auto deb = readDeb(opt.packagePath);
         rep.time = deb.time;
         other = describeDeb(deb);
+        otherParts(deb);
         bool top = false;
         readDebData(
             opt.packagePath, deb,
@@ -487,7 +527,15 @@ private:
         copyStarts();
         for (auto& e : entries) {
             auto it = other.files.find(e.path);
-            if (it == other.files.end() || (e.isFile() && it->second.size != e.size)) throw std::runtime_error("its files are not those of its header: " + e.path);
+            // rpm installs what the header says: the archive must not show another kind, target or size than that, and has no say in the rest.
+            auto same = [&](const OtherPackage::File& f) {
+                const char kind = kindOf(f.mode);
+                if (e.isFile()) return kind == 'f' && f.size == e.size;
+                return e.kind == 'l' ? kind == 'l' && f.link == e.link : e.kind == 'd' ? kind == 'd' : kind != 'f' && kind != 'd' && kind != 'l';
+            };
+            if (it == other.files.end() || !same(it->second))
+                throw std::runtime_error("its files are not those of its header: " + e.path);
+            e.mode = it->second.mode & 07777;
             e.owner = it->second.owner;
         }
         for (auto& [path, file] : other.files)
@@ -537,7 +585,7 @@ private:
                 continue;
             }
             // The link of a package that keeps /bin and /usr/bin the same: "/bin/example" -> "/usr/bin/example".
-            if (e.kind == 'l' && merged(targetOf(e.path, e.link)) == place) {
+            if (const auto to = targetOf(e.path, e.link); e.kind == 'l' && to != e.path && merged(to) == place) {
                 e.leftOut = true;
                 continue;
             }
@@ -575,23 +623,34 @@ private:
                     if (link) ofLinks.insert(above);
                 }
             }
+        uint64_t steps = 0;
+        auto linkAt = [&](const std::string& path) {
+            auto it = known.find(merged(path));
+            const std::string* link = it == known.end() ? nullptr : it->second;
+            if ((steps += path.size() + (link ? link->size() : 0)) > kMaxLinkSteps) throw std::runtime_error("the package has too many links");
+            return link;
+        };
         std::vector<std::pair<Entry*, std::string>> changed;  // later: the old targets are still followed
         for (auto& e : entries) {
             if (e.leftOut || e.kind != 'l') continue;
-            const auto to = merged(targetOf(e.path, e.link));
+            // As the system follows it: ".." after a link to a folder is what is above that folder. What the package does not have on the
+            // way, such as /usr/bin, is a folder.
             std::string end;
-            if (isUtf8(e.link) && isInstallPath(to))
-                end = followInPackage(e.place(), to, [&](const std::string& path) {
-                    auto it = known.find(path);
-                    return it == known.end() ? nullptr : it->second;
-                });
-            if (end.empty() || ofLinks.count(end)) {
+            if (isUtf8(e.link))
+                end = merged(followInPackage(e.path, e.link, [&](const std::string& path) {
+                    const auto* link = linkAt(path);
+                    return link ? link : &none;
+                }));
+            if (end.empty() || !known.count(end) || ofLinks.count(end)) {
                 e.leftOut = true;
                 // rpmbuild makes a link there for each program, which leads to it for a debugger.
                 if (const std::string ids = "/usr/lib/.build-id"; startsWith(e.path, ids + "/")) ++outside[ids];
                 else leaveOut(e.path + " (a link to " + e.link + ")");
                 continue;
             }
+            // The target in one path: as the link has it when that leads to the same place, maybe through other links, else the place.
+            auto to = merged(targetOf(e.path, e.link));
+            if (!isInstallPath(to) || followInPackage(e.place(), to, linkAt) != end) to = end;
             const bool stays = !startsWith(e.link, "/") && isInFolder(parentOf(e.place())) && linkStaysBelow(e.place(), e.link) && targetOf(e.place(), e.link) == to;
             if (!stays && e.link != to) changed.emplace_back(&e, to);
         }
@@ -730,7 +789,9 @@ private:
         const auto parent = directoryOf(parentOf(path));
         const auto base = toMsiIdentifier(nameOf(path)).substr(0, 60);
         auto id = base;
-        while (findLinuxFolder(id) || !usedIds.insert(id).second) id = base + "_" + std::to_string(++lastNumber[base] + 1);
+        // Not the name of a folder of any system: the definition would mean that one.
+        auto standard = [](const std::string& s) { return findLinuxFolder(s) || pkg::findMacFolder(s) || msi::isStandardDirectory(s); };
+        while (standard(id) || !usedIds.insert(id).second) id = base + "_" + std::to_string(++lastNumber[base] + 1);
         directories.set(id, member({{"parent", Js::text(parent)}, {"name", Js::text(nameOf(path))}}));
         ++rep.directories;
         return directoryIds[path] = id;

@@ -401,10 +401,13 @@ files (`KOMPOU0005`, [linux.md](linux.md#enabling-the-linux-targets)).
 Two Linux packages of one format, of Kompou or another tool, are compared by what they say and install. The output has a section for
 each part that differs:
 
-- how the files and the control archive are compressed, and whether an `.rpm` is signed (not by whom, and the signature is not checked);
+- how the files and the control archive are compressed; the names of the parts of a `.deb` that dpkg does not read, such as the signature
+  `_gpgorigin`; and whether an `.rpm` is signed (not by whom, and no signature is checked);
 - the fields of the control file (`.deb`) or the header (`.rpm`). The relations to other packages, the configuration files of a `.deb`
-  and the triggers are lists whose order does not count. A description is compared line by line;
-- the scripts, line by line; of an `.rpm` also the program that runs them;
+  and the triggers are lists whose order does not count. `trigger-1(in): bash` is a `%triggerin` on `bash` that runs the script
+  `trigger-1`. A description is compared line by line;
+- the scripts, line by line; of an `.rpm` also the program that runs them, their flags (`expand` for `%pre -e`), and the priority of a
+  file trigger;
 - each path: its kind, mode, owner and size, and its content or the target of a link, or that it is another name of a file (a hard
   link); of an `.rpm` also the flags, such as `config` and `ghost`, and the capabilities.
 
@@ -422,7 +425,8 @@ files
   + /opt/unit-synth/presets/warm.json  file 0644 root:root, 312 bytes
 ```
 
-The times, the list of MD5 sums in a `.deb`, and what an `.rpm` says of its build are not compared. So two builds of one definition at
+The times, the list of MD5 sums and the contents of the parts that dpkg does not read in a `.deb`, and what an `.rpm` says of its build are
+not compared. So two builds of one definition at
 different times give `no differences`; to know whether two files are the same, compare their bytes. In the `Provides` and `Requires` of
 an `.rpm`, `= the version of the package` stands for the version that rpm packages repeat with their own name, which differs in every
 release.

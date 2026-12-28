@@ -75,7 +75,7 @@ void TarReader::header() {
     if (type == '0' || type == '\0' || type == '7') e.kind = !e.path.empty() && e.path.back() == '/' ? TarEntry::Kind::Directory : TarEntry::Kind::File;
     else if (type == '1') e.kind = TarEntry::Kind::HardLink;
     else if (type == '2') e.kind = TarEntry::Kind::Link;
-    else if (type == '3' || type == '4' || type == '6') e.kind = TarEntry::Kind::Special;
+    else if (type == '3' || type == '4' || type == '6') e.kind = TarEntry::Kind::Special, e.device = type == '3' ? 'c' : type == '4' ? 'b' : 'p';
     else if (type == '5') e.kind = TarEntry::Kind::Directory;
     else throw std::runtime_error("tar: an entry of a kind that a .deb cannot have (" + std::to_string(int(uint8_t(type))) + ")");
     if (e.path.empty()) throw std::runtime_error("tar: an entry without a name");

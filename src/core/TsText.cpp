@@ -29,6 +29,7 @@ std::string q(std::string_view s) {
 }
 
 std::string jsKey(std::string_view s) {
+    if (s == "__proto__") return "[\"__proto__\"]";  // without the brackets it sets the prototype of the object, and is no key
     bool ok = !s.empty() && !(s[0] >= '0' && s[0] <= '9');
     for (char c : s)
         ok = ok && ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_' || c == '$');

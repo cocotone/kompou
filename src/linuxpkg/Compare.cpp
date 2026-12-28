@@ -25,7 +25,7 @@ namespace {
 
 /// A file, folder or link of a package.
 struct Item {
-    char kind = 'f';  // f file, d folder, l link, s another kind
+    char kind = 'f';  // kindOf (linuxpkg/OtherTools.h)
     uint32_t mode = 0;
     std::string owner;  // "user:group"
     uint64_t size = 0;
@@ -41,13 +41,14 @@ struct Item {
 using Items = std::map<std::pair<std::string, int>, Item>;
 
 struct Script {
-    std::string text, program;
+    std::string text, program, options;
 };
 
 /// What is compared of a package.
 struct Snapshot {
     bool rpm = false;
     std::vector<std::string> archive;           // how each part is stored
+    std::map<std::string, bool> parts;          // of a .deb: those that dpkg does not read
     bool isSigned = false;
     std::map<std::string, std::string> fields;  // the texts of the control file or the header
     std::map<std::string, bool> lists;          // "Depends: libc6 (>= 2.34)", "conffiles: /etc/example.conf"
@@ -82,6 +83,7 @@ Item& add(Items& items, const std::string& path, DiffBudget& budget, uint64_t mo
 void readDebSnapshot(const std::string& path, Snapshot& s, DiffBudget& budget) {
     const auto deb = readDeb(path);
     s.archive = {deb.control.name, deb.data.name};
+    for (auto& name : deb.others) s.parts[name] = true;
     static const std::set<std::string> relations = {"pre-depends", "depends", "recommends", "suggests", "enhances", "breaks", "conflicts", "replaces", "provides", "built-using"};
     for (auto& [name, bytes] : deb.controls) {
         if (name == "control") {
@@ -131,7 +133,7 @@ void readDebSnapshot(const std::string& path, Snapshot& s, DiffBudget& budget) {
             }
             budget.takeData(e.size);
             item = &add(s.items, installed, budget, e.target.size());
-            item->kind = e.kind == Kind::Directory ? 'd' : e.kind == Kind::Link ? 'l' : e.kind == Kind::Special ? 's' : 'f';
+            item->kind = e.kind == Kind::Directory ? 'd' : e.kind == Kind::Link ? 'l' : e.kind == Kind::Special ? e.device : 'f';
             item->mode = e.mode;
             item->owner = ownerOf(e);
             if (data) {
@@ -165,10 +167,8 @@ void readDebSnapshot(const std::string& path, Snapshot& s, DiffBudget& budget) {
 /// "Requires(post): systemd". The version of the package itself becomes words where rpmbuild writes it into each package.
 std::string shown(const std::string& kind, const RpmRelationEntry& r, const std::string& name, const std::string& version) {
     using namespace rpmtag;
-    static const std::pair<uint32_t, const char*> when[] = {{1u << 7, "pretrans"}, {kScriptPreIn, "pre"}, {kScriptPreIn << 1, "post"}, {kScriptPreIn << 2, "preun"},
-                                                            {kScriptPreIn << 3, "postun"}, {kScriptPostTrans, "posttrans"}, {kScriptPreIn << 4, "verify"}, {kMissingOk, "missingok"}};
     std::string flags;
-    for (auto& [flag, word] : when)
+    for (auto& [flag, word] : kRelationFlagNames)
         if (r.flags & flag) flags += (flags.empty() ? "" : ",") + std::string(word);
     const bool own = r.name == name || startsWith(r.name, name + "(") || r.name == "config(" + name + ")";
     const bool same = own && r.version == version && (r.flags & (kLess | kGreater | kEqual)) == kEqual;
@@ -193,18 +193,19 @@ void readRpmSnapshot(const std::string& path, Snapshot& s, DiffBudget& budget) {
     const auto version = (s.fields.count("Epoch") ? s.fields["Epoch"] + ":" : "") + s.fields["Version"] + "-" + s.fields["Release"];
     const std::pair<const char*, const RelationTags&> relations[] = {
         {"Provides", kProvides}, {"Requires", kRequires}, {"Recommends", kRecommends}, {"Suggests", kSuggests}, {"Supplements", kSupplements}, {"Enhances", kEnhances},
-        {"Conflicts", kConflicts}, {"Obsoletes", kObsoletes}, {"OrderWithRequires", kOrder}, {"trigger on", kTriggers}, {"filetrigger on", kFileTriggers},
-        {"transfiletrigger on", kTransFileTriggers}};
+        {"Conflicts", kConflicts}, {"Obsoletes", kObsoletes}, {"OrderWithRequires", kOrder}};
     for (auto& [kind, tags] : relations)
         for (auto& r : rpmRelations(h, tags)) s.lists[shown(kind, r, s.fields["Name"], version)] = true;
+    for (auto& t : rpmTriggers(h)) s.lists[shown(t.script, t.on, s.fields["Name"], version)] = true;
     for (auto& prefix : h.stringValues(kPrefixes)) s.lists["Prefix: " + prefix] = true;
-    for (auto& script : rpmScripts(h)) s.scripts[script.name] = {script.text, script.program};
+    for (auto& script : rpmScripts(h)) s.scripts[script.name] = {script.text, script.program, script.options};
 
     // The data is in the payload, and the rest in the header, which is what rpm follows.
     struct File {
         uint64_t size = 0;
-        std::string content;
-        bool isFile = false, used = false;
+        std::string content, link;
+        char kind = 'f';
+        bool used = false;
     };
     std::map<std::string, File> files;
     std::map<std::pair<uint64_t, uint64_t>, std::vector<std::string>> several;  // the names of each file that has several
@@ -216,19 +217,22 @@ void readRpmSnapshot(const std::string& path, Snapshot& s, DiffBudget& budget) {
             const auto installed = installedPath(e.path);
             file = nullptr;
             if (installed == "/") return;
-            budget.takeItem(installed.size());
+            budget.takeItem(installed.size() + (e.isLink() ? e.size : 0));
             budget.takeData(e.size);
             const auto [it, added] = files.try_emplace(installed);
             if (!added) throw std::runtime_error("an item that is there twice: " + e.path);
             file = &it->second;
             file->size = e.size;
-            file->isFile = e.isFile();
+            file->kind = kindOf(e.mode);
             if (e.isFile() && e.nlink > 1) several[{e.dev, e.ino}].push_back(installed);
             hash = sign::Sha256();
         },
-        [&](const char* p, size_t n) { hash.update(p, n); },
+        [&](const char* p, size_t n) {
+            hash.update(p, n);
+            if (file && file->kind == 'l') file->link.append(p, n);
+        },
         [&] {
-            if (file && file->isFile) file->content = hash.hex();
+            if (file && file->kind == 'f') file->content = hash.hex();
         });
     checkRpmPayload(h, digests);
     s.archive = {std::string(h.has(kSourceRpm) ? "a package to install" : "a source package"), std::string("the payload compressed with ") + compressionName(digests.compression)};
@@ -247,8 +251,7 @@ void readRpmSnapshot(const std::string& path, Snapshot& s, DiffBudget& budget) {
     for (auto& f : rpmFiles(h)) {
         const auto installed = installedPath(f.path);
         auto& item = add(s.items, installed, budget, f.link.size());
-        const auto kind = f.mode & 0170000;
-        item.kind = kind == 0100000 ? 'f' : kind == 0040000 ? 'd' : kind == 0120000 ? 'l' : 's';
+        item.kind = kindOf(f.mode);
         item.mode = f.mode & 07777;
         item.owner = f.owner;
         item.flags = f.flags;
@@ -259,8 +262,9 @@ void readRpmSnapshot(const std::string& path, Snapshot& s, DiffBudget& budget) {
         item.missing = it == files.end() && !(f.flags & kGhost);
         if (it == files.end()) continue;
         it->second.used = true;
+        if (it->second.kind != item.kind || (item.kind == 'f' && it->second.size != f.size) || (item.kind == 'l' && it->second.link != f.link))
+            throw std::runtime_error("its files are not those of its header: " + f.path);
         if (item.kind != 'f') continue;
-        if (!it->second.isFile || it->second.size != f.size) throw std::runtime_error("its files are not those of its header: " + f.path);
         item.content = it->second.content;
         if (auto same = sameAs.find(installed); same != sameAs.end()) item.sameAs = same->second;
     }
@@ -278,16 +282,15 @@ std::string octal(uint32_t mode) {
 
 /// The flags of a file that matter to who installs it, as a spec file calls them: "config noreplace".
 std::string flagNames(uint32_t flags) {
-    static const std::pair<uint32_t, const char*> names[] = {{rpmtag::kConfig, "config"}, {1u << 3, "missingok"}, {rpmtag::kNoReplace, "noreplace"}, {rpmtag::kGhost, "ghost"},
-                                                             {1u << 1, "doc"}, {1u << 7, "license"}, {1u << 8, "readme"}, {1u << 12, "artifact"}};
     std::string out;
-    for (auto& [flag, name] : names)
+    for (auto& [flag, name] : rpmtag::kFileFlagNames)
         if (flags & flag) out += (out.empty() ? "" : " ") + std::string(name);
     return out;
 }
 
 std::string describe(const Item& i) {
-    const std::string kind = i.kind == 'f' ? "file" : i.kind == 'd' ? "folder" : i.kind == 'l' ? "link" : "special file";
+    static const std::map<char, const char*> kinds = {{'f', "file"}, {'d', "folder"}, {'l', "link"}, {'c', "character device"}, {'b', "block device"}, {'p', "pipe"}, {'s', "special file"}};
+    const std::string kind = kinds.at(i.kind);
     std::string out = kind + " " + octal(i.mode) + " " + i.owner + (i.kind == 'l' ? " -> " + i.content : i.kind == 'f' ? ", " + byteCount(i.size) : "");
     if (!i.sameAs.empty()) out += ", another name of " + i.sameAs;
     if (const auto flags = flagNames(i.flags); !flags.empty()) out += ", " + flags;
@@ -303,6 +306,9 @@ public:
         section("archive");
         for (size_t i = 0; i < std::min(a.archive.size(), b.archive.size()); ++i)
             if (a.archive[i] != b.archive[i]) changed(a.archive[i] + " -> " + b.archive[i]);
+        forBoth(a.parts, b.parts, [&](const std::string& name, auto* x, auto* y) {
+            if (!x || !y) line(x ? '-' : '+', name);
+        });
         section("signature");
         if (a.isSigned != b.isSigned) changed(a.isSigned ? "signed -> not signed" : "not signed -> signed");
         const std::string title = a.rpm ? "header" : "control";
@@ -324,8 +330,10 @@ public:
         });
         forBoth(a.scripts, b.scripts, [&](const std::string& name, const Script* x, const Script* y) {
             section("script " + name);
-            if (!x || !y) return line(x ? '-' : '+', (x ? "removed, " : "added, ") + byteCount((x ? x : y)->text.size()) + (a.rpm ? ", run by " + (x ? x : y)->program : ""));
+            if (!x || !y) return line(x ? '-' : '+', (x ? "removed, " : "added, ") + byteCount((x ? x : y)->text.size()) + (a.rpm ? ", run by " + (x ? x : y)->program : "") +
+                                                      ((x ? x : y)->options.empty() ? "" : ", " + (x ? x : y)->options));
             if (x->program != y->program) changed("run by " + x->program + " -> " + y->program);
+            if (x->options != y->options) changed("flags " + (x->options.empty() ? "none" : x->options) + " -> " + (y->options.empty() ? "none" : y->options));
             texts(x->text, y->text);
         });
         section("files");

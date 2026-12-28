@@ -1,4 +1,4 @@
-// Reading a .deb (linuxpkg/Deb.h has its parts), for `kompou import`. The file can be of anyone: the sizes in it are checked, and there
+// Reading a .deb (linuxpkg/Deb.h has its parts), for `kompou import` and `kompou diff`. The file can be of anyone: the sizes in it are checked, and there
 // are limits. Nothing is written to the disk here, and the names are those of the package: who writes files checks them.
 #pragma once
 
@@ -8,6 +8,7 @@
 #include <cstdint>
 #include <map>
 #include <string>
+#include <vector>
 
 namespace kompou::linuxpkg {
 
@@ -19,6 +20,7 @@ struct DebFile {
     };
     int64_t time = 0;  // of the member debian-binary
     Member control, data;
+    std::vector<std::string> others;               // the names of the parts that dpkg does not read, such as a signature ("_gpgorigin")
     std::string controlTar;                        // the control archive, decompressed
     std::map<std::string, std::string> controls;   // its files: "control", "postinst"
 };

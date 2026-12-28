@@ -14,6 +14,7 @@ struct TarEntry {
     std::string path;    // as stored: "./opt/example/", "."; nothing says that it stays below a folder
     std::string target;  // of a link, or the path of the entry that a hard link is
     Kind kind = Kind::File;
+    char device = 0;     // of Special: c character device, b block device, p pipe
     uint32_t mode = 0;   // the permissions alone
     uint64_t uid = 0, gid = 0;
     std::string owner, group;

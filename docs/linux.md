@@ -593,7 +593,9 @@ On Windows, making the links needs the developer mode or an administrator; witho
 
 There is no mark in a package that says who built it: the import writes what it read again in memory, and compares. A package that is
 different, also one of Kompou that this version would write in another way, is read as one of [another
-tool](#importing-a-package-of-another-tool), and the import names the part that differs.
+tool](#importing-a-package-of-another-tool), and the import names the part that differs. When only the way it is stored differs, such as
+its compression, or a `.deb` has a part besides, such as the signature `_gpgorigin`, it is still read as one of Kompou, and a line at the
+top of the definition says that a rebuilt one has other bytes, or is without that part.
 
 The package is read and checked as a whole before the first file is written. The import runs nothing of it, but the definition builds
 a package with its scripts: read them, in `linux/`, before you install one that you made from a package of someone else.
@@ -616,13 +618,13 @@ The [comparison](cli.md#two-deb-or-two-rpm-files) lists every relation, script a
 | ---- | -- |
 | the name | `linux.packageName`; capitals become lowercase and `_` becomes `-`, with a warning (`KOMPOU8014`) |
 | the version | `product.version` and `linux.version`, `linux.epoch`, and the revision or release as `linux.revision`. Characters that these cannot have become `.` or `+` (`KOMPOU8014`) |
-| the processor | `product.platform`. A package for every processor (`all`, `noarch`) becomes one for x64 (`KOMPOU8014`) |
+| the processor | `product.platform`. A package for every processor (`all`, `noarch`) becomes one for x64, and an `.rpm` for `i386` to `i586` one for `i686` (`KOMPOU8014`) |
 | the maintainer or packager | `linux.maintainer`; with the address `unknown@example.invalid` when it has none |
 | files in the [folders](#folders) of Kompou, also those of a `.deb` that has them in `/bin` and `/lib` | `files/`, with their paths in `/usr/bin` and `/usr/lib`, which are the same folders on the supported systems |
 | hard links | copies of the file |
-| links to something in the package | links in `files/`, or `linux.links`: a relative link outside of the folders of Kompou, as in `/usr/games`, gets an absolute target there |
+| links to something in the package | links in `files/`, or `linux.links`: a relative link outside of the folders of Kompou, as in `/usr/games`, gets an absolute target there, and so does one that goes up (`..`) from another link |
 | `conffiles`, `%config` | `linux.configFiles`, for those that are not below `/etc` |
-| permissions | `linux.modes`, for files and folders that have others than Kompou gives by itself |
+| permissions | `linux.modes`, for files and folders that have others than Kompou gives by itself; of an `.rpm`, those in its header, which rpm sets |
 | `Depends` and `Pre-Depends`, `Recommends`, `Conflicts`, `Replaces` | `linux.deb.depends`, `recommends`, `conflicts`, `replaces` |
 | `Requires`, `Recommends`, `Conflicts`, `Obsoletes` | `linux.rpm.requires`, `recommends`, `conflicts`, `obsoletes`; the build finds the libraries again that the programs need |
 
@@ -641,14 +643,19 @@ Look at these warnings before you ship the definition:
   arguments than those of `dpkg` and `rpm`, and Kompou enables and starts the services itself: write what is still needed, and give it as
   `linux.postinstall` and the others.
 - Relations and properties (`KOMPOU8015`) that have no key: `Breaks`, `Provides`, `Suggests`, `Multi-Arch`, `Essential`, triggers and
-  others.
+  others. An `.rpm` provides its own name and version again; a name that only looks alike, such as `nodejs(engine)`, is left out with
+  the others.
 - Owners and capabilities (`KOMPOU8016`). Everything belongs to `root:root` in the definition, so a service that runs as another user may
   lack its folder or its configuration: a file with 0640 for `root:example` becomes one that only root can read. Give them back with `chown`
   and `setcap` in `linux.postinstall`. A program that ran as another user or group than root (4755, 2755) loses that, so that it does
   not run as root instead.
 
+What an `.rpm` marks its files as (`%doc`, `%license`, `%config(missingok)`, `%lang`) is left out too, which the top of the definition
+says without a warning. `rpm -qd` then lists no documentation for the rebuilt package, and dnf installs it also where it is set to leave
+documentation out (`tsflags=nodocs`).
+
 Packages that no definition can build are refused (`KOMPOU8001`): those for other processors, source packages, those with a name of one
-character, and an `.rpm` with a file of 4 GiB or larger. So are those compressed with bzip2 or lzma, as very
+character, an `.rpm` with a file of 4 GiB or larger, and one whose files are not those that its header names. So are those compressed with bzip2 or lzma, as very
 old ones are; gzip, xz and zstd are read.
 
 ## Working on the Linux targets

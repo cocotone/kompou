@@ -77,7 +77,7 @@ ir::Package ──▶ linuxpkg::check (Linux folders) ──▶ linuxpkg::lower(
 | `src/msi` | the `.msi` backend: schema (generated from the Windows Installer `_Validation` table), in-memory tables, lowering, writer, cabinet, ICE runner, installer dialogs (`Ui.cpp`, texts in `UiStrings.cpp`). Also what reads packages: dump/snapshots, package comparison and upgrade checks (`Compare.cpp`), `kompou import` (`Import.cpp`), `kompou inspect` (`Inspect.cpp`), dialog preview (`Preview.cpp`) |
 | `src/pkg` | the macOS installer package: checks of a definition for macOS, lowering to component packages, the Distribution and PackageInfo XML, Bom, cpio and xar, the uninstaller ([macos.md](macos.md)), and reading packages back (`Read.cpp`, `Import.cpp`) |
 | `src/dmg` | the disk image: the HFS+ volume (TN1150), the `.DS_Store` of its Finder window, UDIF (UDZO), and reading them back (`Read.cpp`) |
-| `src/linuxpkg` | the packages for Linux: checks of a definition for Linux, lowering to files and links, the scripts, tar and ar of a `.deb`, header and cpio of an `.rpm` ([linux.md](linux.md)), and reading packages back (`DebReader.cpp`, `RpmReader.cpp`, `Import.cpp`) |
+| `src/linuxpkg` | the packages for Linux: checks of a definition for Linux, lowering to files and links, the scripts, tar and ar of a `.deb`, header and cpio of an `.rpm` ([linux.md](linux.md)), and reading packages back (`DebReader.cpp`, `RpmReader.cpp`, `Import.cpp`) and comparing them (`Compare.cpp`) |
 | `src/sign` | code signing: `signing.json`, what to sign, the staging folder, the signing tools ([signing.md](signing.md)) |
 | `src/practice` | the practices, and the definitions that `kompou init --practice` writes from them |
 | `src/project` | the example definition that `kompou init` and the **New installer…** of `kompou-gui` write |
@@ -113,8 +113,8 @@ later. MSI-only escape hatches (`tables`, `sequences`) live in `Package::msi`.
   and Linux packages ([macos.md](macos.md), [linux.md](linux.md)), fetched by CMake as a pinned release. SHA-1 (the checksums of a
   `.pkg`, the header of an `.rpm`) is Kompou's own code (`src/core/Sha1.cpp`), so it does not need an OS API on macOS and Linux.
 - [XZ Embedded](https://github.com/tukaani-project/xz-embedded) (0BSD) and the decoder of
-  [zstd](https://github.com/facebook/zstd) (BSD): decompressing `.deb` and `.rpm` files for `kompou import`, fetched by CMake only
-  with `KOMPOU_LINUX_TARGETS` ([linux.md](linux.md)).
+  [zstd](https://github.com/facebook/zstd) (BSD): decompressing `.deb` and `.rpm` files for `kompou import` and `kompou diff`, fetched by
+  CMake only with `KOMPOU_LINUX_TARGETS` ([linux.md](linux.md)).
 - esbuild is an external executable. It is not linked and is found at run time.
 - kompou-gui's code editor is [CodeMirror 6](https://codemirror.net/) (MIT), npm packages pinned by
   `package-lock.json` and bundled into `src/gui/web/codemirror.js` by `tools/bundle-codemirror.mjs`.
