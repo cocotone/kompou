@@ -2,7 +2,7 @@
 
 [English](README.md) | **日本語** | [简体中文](README.zh-CN.md)
 
-Kompou は、1 つの TypeScript ファイルから製品のインストーラーをビルドします。Windows 向けは `.msi`、macOS 向けは `.pkg` と `.dmg`、Linux 向けは `.deb` と `.rpm` です。コマンドラインツールで、デスクトップアプリの `kompou-gui` も付いています。Windows、macOS、Linux で動きます。
+Kompou は、1 つの TypeScript ファイルから製品のインストーラーをビルドします。Windows 向けは `.msi`、macOS 向けは `.pkg` と `.dmg` です。コマンドラインツールで、デスクトップアプリの `kompou-gui` も付いています。Windows、macOS、Linux で動きます。Linux 向けの `.deb` と `.rpm` は[試験的な機能（Experimental）](docs/linux.md)で、リリースの Kompou ではビルドできません。
 
 ## クイックスタート
 
@@ -27,8 +27,6 @@ kompou init my-installer
 cd my-installer
 kompou build                # installer.msi（Windows 向け）
 kompou build --target pkg   # installer.pkg とアンインストーラー（macOS 向け）
-kompou build --target deb   # installer.deb（Debian・Ubuntu 向け）
-kompou build --target rpm   # installer.rpm（Fedora・RHEL・openSUSE 向け）
 ```
 
 どのビルドも、3 つの OS のどれでも動きます。できたパッケージは、テキストファイルを 1 つインストールします。`installer.ts` を開いて、自分の製品の内容に書き換えてください。続きは [はじめかた](docs/getting-started.md) にあり、2 つ目のバージョンを出すところまで進みます。
@@ -55,7 +53,7 @@ kompou build --target rpm   # installer.rpm（Fedora・RHEL・openSUSE 向け）
 
 ## 仕組み
 
-![installer.ts と製品のファイルを kompou build に渡すと、.msi、.pkg、.dmg、.deb、.rpm ができる](docs/images/overview.svg)
+![installer.ts と製品のファイルを kompou build に渡すと、.msi、.pkg、.dmg ができる。.deb と .rpm は試験的な機能](docs/images/overview.svg)
 
 何をインストールするかを書くと、Kompou がパッケージを作ります。次の定義は、プログラムを 1 つ Program Files にインストールします。
 
@@ -91,7 +89,7 @@ export default defineProduct({
 | **製品を記述する** | | |
 | ファイル、レジストリ、ショートカット、サービス、ファイルの関連付けをインストールする | `defineProduct()` | [definition.md](docs/definition.md)、[cookbook.md](docs/cookbook.md) |
 | macOS 向けにビルドする | `--target pkg`、`--target dmg` | [macos.md](docs/macos.md) |
-| Linux 向けにビルドする | `--target deb`、`--target rpm` | [linux.md](docs/linux.md) |
+| Linux 向けにビルドする（試験的な機能） | `KOMPOU_LINUX_TARGETS` を有効にしてビルドした `kompou` の `--target deb`、`--target rpm` | [linux.md](docs/linux.md) |
 | インストーラーのダイアログを出す | `ui: { dialogs: "setupType" }` | [ui.md](docs/ui.md) |
 | 複数の言語で配布する | `--culture ja-JP,en-US` | [localization.md](docs/localization.md) |
 | インストール中に自分のコードを動かす | JavaScript のカスタムアクション | [custom-actions.md](docs/custom-actions.md) |
@@ -103,7 +101,7 @@ export default defineProduct({
 | Windows SDK の ICE ルールで検証する | `kompou build --validate` | [diagnostics.md](docs/diagnostics.md) |
 | アップグレードが壊れていないか、配布の前に調べる | `kompou build --baseline old.msi` | [cli.md](docs/cli.md#build) |
 | `.msi` が PC に何をするかを、インストールせずに見る | `kompou inspect`、`kompou-gui` | [gui.md](docs/gui.md) |
-| ファイルとパッケージ（`.msi`・`.pkg`・`.dmg`・`.rpm`）に署名し、macOS 向けは公証する | `kompou build --signing signing.json` | [signing.md](docs/signing.md) |
+| ファイルとパッケージ（`.msi`・`.pkg`・`.dmg`）に署名し、macOS 向けは公証する | `kompou build --signing signing.json` | [signing.md](docs/signing.md) |
 | まっさらな Windows や macOS でインストールとアンインストールを試す | `extras/` | [extras/](extras/README.md) |
 | **自動化する** | | |
 | コーディングエージェントに定義を書かせる | `llms.txt`、`--json-diagnostics` | [llms.txt](docs/llms.txt) |
@@ -128,7 +126,8 @@ export default defineProduct({
 | | Windows 10、11 | macOS 11 以降 | Linux |
 | --- | --- | --- | --- |
 | CPU | x64、x86、Arm64 | Apple シリコン、Intel | x64、Arm64 |
-| `.msi`・`.pkg`・`.dmg`・`.deb`・`.rpm` のビルド | できる | できる | できる |
+| `.msi`・`.pkg`・`.dmg` のビルド | できる | できる | できる |
+| `.deb`・`.rpm` のビルド（試験的な機能） | ソースからビルドしたもので | ソースからビルドしたもので | ソースからビルドしたもので |
 | ICE 検証（`--validate`） | できる（Windows SDK が必要） | できない | できない |
 | デスクトップアプリ `kompou-gui` | 付属 | 付属 | `-gui`・`.deb`・`.rpm` のパッケージに付属 |
 
