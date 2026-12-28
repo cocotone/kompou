@@ -213,6 +213,7 @@ macos-universal、macos-gnome）は、push の前に Mac でビルドしてテ�
 | release.targets・source.line-ends・practices.check・gui.completion・gui.build | ルートと同じテスト（docs/build.md の「Tests」） |
 | macos.not-built-pkg | KOMPOU_MACOS_TARGETS なしのビルドで、`--target pkg` が KOMPOU0005 で止まる |
 | macos.*・init.practice-macos | `.pkg` と `.dmg` の `build`。KOMPOU_MACOS_TARGETS のビルドだけ。ルートと同じテスト（tests/macos/PkgTests.cmake をルートの tests/CMakeLists.txt とここの両方が読む）と、ここだけの macos.uninstall-script（アンインストーラーのスクリプトを、pkgutil の代わりを置いて実行する。bsdtar があるときだけ）。`.dmg` を 7-Zip で読み戻すのはルートの方だけ。多くは `npm ci` をしてあるときだけ足す |
+| linux.separation | `.deb` と `.rpm` を書くコードが、ほかのパッケージの処理から離れていること（ルートの tests/linux/Separation.cmake）。KOMPOU_LINUX_TARGETS なしのビルドには、そのコードが入っていないこと |
 | linux.not-built-* | KOMPOU_LINUX_TARGETS なしのビルド（既定。Linux のターゲットは Experimental）で、`--target deb`・`--target rpm`・`sign --stage rpm` が KOMPOU0005 で止まる |
 | linux.*・init.practice-linux | `.deb` と `.rpm` の `build`。`-DKOMPOU_LINUX_TARGETS=ON` のビルドだけ。ルートと同じテスト（tests/linux/LinuxTests.cmake をルートの tests/CMakeLists.txt とここの両方が読む）。バイト列はどの OS でも同じはずなので、ハッシュを固定している。`npm ci` をしてあるときだけ足す |
 | sign.* | 署名。sign.unit（ルートの tests/sign_tests.cpp）と、KOMPOU_MACOS_TARGETS のビルドでは macOS のパッケージの署名（ルートと同じ tests/macos/SignTests.cmake）。sign.pkg-apple は `codesign` を使うので Mac だけ |

@@ -189,6 +189,10 @@ if(KOMPOU_MACOS_TARGETS)
         include("${KOMPOU_ROOT}/tests/macos/SignTests.cmake")
     endif()
 endif()
+# The writers of the Linux packages are apart from the rest (the root's tests/linux/Separation.cmake).
+add_test(NAME linux.separation
+    COMMAND ${CMAKE_COMMAND} "-DROOT=${KOMPOU_ROOT}" "-DKOMPOU=$<TARGET_FILE:kompou>" "-DLINUX_TARGETS=${KOMPOU_LINUX_TARGETS}"
+            -P "${KOMPOU_ROOT}/tests/linux/Separation.cmake")
 # Building Linux packages: the root's tests (tests/linux/LinuxTests.cmake).
 if(_esbuild AND KOMPOU_LINUX_TARGETS)
     set(_linux_out "${CMAKE_CURRENT_BINARY_DIR}")

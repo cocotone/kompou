@@ -505,6 +505,10 @@ files, and `rpm -K <package>` checks the digests. `bsdtar -tvf <package>` lists 
 The tests of a build with the targets (`ctest -R linux`) build each package twice, compare it with the bytes that every system has to give,
 and read it back with libarchive (`bsdtar`). A build without them has `linux.not-built-*` instead, which check the refusal.
 
+`linux.separation`, in every build, keeps the writers apart from the rest of Kompou: only `src/pipeline/BuildPipeline.cpp` and
+`src/cli/SignCommand.cpp` call them, inside `#if KOMPOU_LINUX_TARGETS`, the writers of the other packages use nothing of
+`src/linuxpkg` but the names of the folders, and a kompou built without the targets has none of their code.
+
 [tests/linux/install-check.sh](../tests/linux/install-check.sh) (`.deb`) and
 [install-check-rpm.sh](../tests/linux/install-check-rpm.sh) (`.rpm`) install, upgrade and remove two releases of that package and check
 the files, the configuration files, the service, the file type and the arguments of the scripts. They change the system and need root:

@@ -509,6 +509,10 @@ else()
                        PASS_REGULAR_EXPRESSION "error KOMPOU0005")
 endif()
 
+# Nothing of the other packages depends on the writers of the Linux ones, and a build without these has none of their code.
+add_test(NAME linux.separation
+         COMMAND ${CMAKE_COMMAND} "-DROOT=${PROJECT_SOURCE_DIR}" "-DKOMPOU=$<TARGET_FILE:kompou>" "-DLINUX_TARGETS=${KOMPOU_LINUX_TARGETS}"
+                 -P "${CMAKE_CURRENT_SOURCE_DIR}/linux/Separation.cmake")
 # Linux packages (--target deb and rpm, docs/linux.md), in a build with KOMPOU_LINUX_TARGETS; shared with the ports too.
 if(KOMPOU_LINUX_TARGETS)
   set(_linux_out "${_out}")

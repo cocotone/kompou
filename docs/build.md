@@ -206,7 +206,7 @@ many of the same tests ([porting/README.md](../porting/README.md)).
 | `security.*`, `lint.*` | hidden data stays hidden and an old custom action host is refused; the lint of scripts reports what it should and nothing else |
 | `sign.*` | code signing: the unit tests, the plan of a dry run, errors of `signing.json`, the staging folder, and real signing tools with a throwaway certificate (`sign.e2e`, skipped when a tool is missing) |
 | `macos.*` | the `.pkg` and `.dmg` files; `macos.not-built-*` instead in a build without the [macOS targets](macos.md#a-kompou-without-the-macos-targets) |
-| `linux.*` | the `.deb` and `.rpm` files: the same bytes on every system, what is in them, and the definitions that are refused; `linux.not-built-*` instead in a build without the [Linux targets](linux.md#enabling-the-linux-targets), the default |
+| `linux.*` | the `.deb` and `.rpm` files: the same bytes on every system, what is in them, and the definitions that are refused; `linux.not-built-*` instead in a build without the [Linux targets](linux.md#enabling-the-linux-targets), the default; `linux.separation` in both: the other packages do not depend on their writers |
 | `practices.check` | the files of `practices/` match their schema and `types/msi.d.ts`; needs Node.js |
 | `m1_hardcoded*` | a package assembled in C++, without a definition, passes ICE validation |
 | `diagnostics.coverage` | every diagnostic code is reported by a test (or has a reason in `tests/diagnostics-untested.txt`) and is listed in [diagnostics.md](diagnostics.md#all-codes) |
