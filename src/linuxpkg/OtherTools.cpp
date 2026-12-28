@@ -37,13 +37,18 @@ public:
         change("name", original, name);
     }
 
-    /// `version` without the epoch and the revision or release. `original` and `built` are the whole ones, of this package and of
-    /// one that is built from the definition ("%" stands for the version).
-    void version(const std::string& version, const std::string& original, const std::string& built) {
-        auto& v = out.product.version;
-        for (char c : version.substr(std::min(version.find_first_of("0123456789"), version.size()))) v += c == '^' ? '+' : isVersion(std::string("0") + c) ? c : '.';
-        if (v.empty()) v = "0";
-        change("version", original, replaceAll(built, "%", v));
+    /// The version, epoch and revision of `original` in the form that a definition can have, for `target`.
+    void version(const Product& original, const std::string& target) {
+        auto& p = out.product;
+        for (char c : original.version.substr(std::min(original.version.find_first_of("0123456789"), original.version.size())))
+            p.version += c == '^' ? '+' : isVersion(std::string("0") + c) ? c : '.';
+        if (p.version.empty()) p.version = "0";
+        p.epoch = original.epoch < 0 || original.epoch > kMaxEpoch ? 0 : original.epoch;
+        for (char c : original.revision) p.revision += isRevision(std::string(1, c), target) ? c : '.';
+        // The release of an .rpm is 1 when the definition has no revision.
+        auto whole = [&](const Product& of) { return fullVersion(of) + (target == "rpm" && of.revision.empty() ? "-1" : ""); };
+        change("version", whole(original), whole(p));
+        if (whole(original) == whole(p)) out.sameVersion = whole(p);
     }
 
     void platform(const std::string& name) {
@@ -204,10 +209,9 @@ OtherPackage describeDeb(const DebFile& deb) {
     };
     Description d;
     d.name(take("package"));
-    const auto version = take("version");
-    const auto epoch = version.find(':'), revision = version.rfind('-');
-    const size_t start = epoch == std::string::npos ? 0 : epoch + 1;
-    d.version(version.substr(start, revision == std::string::npos || revision < start ? std::string::npos : revision - start), version, "%");
+    Product version;
+    setFullVersion(version, take("version"));
+    d.version(version, "deb");
     d.platform(take("architecture"));
     d.maintainer(take("maintainer"), d.out.product.name);
     d.out.manufacturer = d.out.product.maintainer.substr(0, d.out.product.maintainer.find(" <"));
@@ -279,7 +283,11 @@ OtherPackage describeRpm(const RpmHeader& h) {
     Description d;
     d.name(text(kName));
     const auto epoch = h.numbers(kEpoch);
-    d.version(text(kVersion), (epoch.empty() || !epoch[0] ? "" : std::to_string(epoch[0]) + ":") + text(kVersion) + "-" + text(kRelease), "%-1");
+    Product version;
+    version.version = text(kVersion);
+    version.epoch = epoch.empty() ? 0 : int64_t(epoch[0]);
+    if (const auto release = text(kRelease); release != "1") version.revision = release;
+    d.version(version, "rpm");
     d.platform(text(kArch));
     d.out.manufacturer = d.out.product.vendor = words(text(kVendor));
     d.maintainer(text(kPackager), d.out.manufacturer.empty() ? d.out.product.name : d.out.manufacturer);

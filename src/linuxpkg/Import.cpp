@@ -217,7 +217,9 @@ private:
         for (auto& e : entries)
             if (e.kind == 'f' && parentOf(e.path) == kSystemUnitFolder && isManagedUnit(nameOf(e.path), e.text)) product.units.push_back(nameOf(e.path));
         std::sort(product.units.begin(), product.units.end());
-        if (!isPackageName(product.name) || !isVersion(product.version) || !isMaintainer(product.maintainer)) throw NotOfKompou{"the name, version or maintainer"};
+        if (!isPackageName(product.name) || !isVersion(product.version) || product.epoch < 0 || product.epoch > kMaxEpoch || !isMaintainer(product.maintainer) ||
+            (!product.revision.empty() && !isRevision(product.revision, rep.rpm ? "rpm" : "deb")))
+            throw NotOfKompou{"the name, version or maintainer"};
         const auto expected = rep.rpm ? rpmItems(product) : product.items;
         if (!std::equal(expected.begin(), expected.end(), entries.begin(), entries.end(), [](auto& a, auto& b) { return a.path == b.path; }))
             throw NotOfKompou{"the folders, or the order of the files"};
@@ -289,7 +291,7 @@ private:
         auto& p = product;
         auto list = [&](const char* name) { return fields[name].empty() ? std::vector<std::string>() : split(replaceAll(fields[name], ", ", ","), ','); };
         p.name = fields["Package"];
-        p.version = fields["Version"];
+        setFullVersion(p, fields["Version"]);
         p.platform = platformOf(fields["Architecture"], debArchitecture);
         p.maintainer = fields["Maintainer"];
         p.homepage = fields["Homepage"];
@@ -383,6 +385,9 @@ private:
         auto& p = product;
         p.name = text(kName);
         p.version = text(kVersion);
+        const auto epoch = h.numbers(kEpoch);
+        p.epoch = epoch.empty() ? 0 : int64_t(epoch[0]);
+        if (const auto release = text(kRelease); release != "1") p.revision = release;
         p.platform = platformOf(text(kArch), rpmArchitecture);
         p.vendor = manufacturer = text(kVendor);
         p.maintainer = text(kPackager);
@@ -669,10 +674,12 @@ private:
         if (!other.changed.empty()) {
             const auto all = join(other.changed, "; ");
             diags.warning("KOMPOU8014", opt.packagePath, "the definition cannot keep the identity of the package: " + all,
-                          "A definition has no epoch, revision or release. apt and dnf can take the rebuilt package for an older one than the\n"
-                          "original, or for another product when its name differs " + docs);
+                          "apt and dnf take a package with another name for another product, and compare the version that the definition has with\n"
+                          "that of the original " + docs);
             note("changed: " + all);
         }
+        if (!other.sameVersion.empty())
+            note("the version is that of the original, " + other.sameVersion + ": raise linux.revision before you ship the package, because apt and dnf take two packages with one version for the same");
         size_t count = itemsLeftOutCount;
         for (auto& [folder, items] : outside) count += items;
         if (count) {
@@ -815,6 +822,8 @@ private:
         };
         set("packageName", p.name);
         if (numbers != p.version) set("version", p.version);
+        if (p.epoch) linux_.set("epoch", Js::number(p.epoch));
+        set("revision", p.revision);
         set("maintainer", p.maintainer);
         set("summary", p.summary);
         set("description", p.description);

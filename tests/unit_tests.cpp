@@ -2353,6 +2353,11 @@ TEST(linux_section) {
     CHECK_EQ(code(maintainer), std::string("KOMPOU1800"));
     CHECK_EQ(code(R"("packageName": "Unit App", )" + maintainer), std::string("KOMPOU1801"));
     CHECK_EQ(code(names + R"(, "version": "1.0-1")"), std::string("KOMPOU1802"));
+    for (auto good : {R"("epoch": 0, "revision": "")", R"("epoch": 2147483647, "revision": "2~x+1.a")"}) CHECK_EQ(code(names + ", " + good), std::string());
+    for (auto bad : {R"("epoch": -1)", R"("epoch": 2147483648)", R"("epoch": 4294967297)", R"("revision": "1-2")", R"("revision": "1:2")", R"("revision": "el9_4")", R"("revision": "2\nDepends: x")"})
+        CHECK_EQ(code(names + ", " + bad), std::string("KOMPOU1819"));
+    CHECK_EQ(code(names + R"(, "epoch": "1")"), std::string("KOMPOU0104"));
+    CHECK(linuxpkg::isRevision("4.el9_4^x", "rpm") && !linuxpkg::isRevision("4 5", "rpm"));
     CHECK_EQ(code(R"("packageName": "unit-app")"), std::string("KOMPOU1803"));
     for (auto bad : {"Unit", "unit@example.com", "Unit <>", "<unit@example.com>", "Unit <a@b> x", R"(Unit <a@b>\nDepends: x)"})
         CHECK_EQ(code(R"("packageName": "unit-app", "maintainer": ")" + std::string(bad) + "\""), std::string("KOMPOU1803"));
@@ -2602,6 +2607,7 @@ TEST(linux_control) {
     CHECK_EQ(linuxpkg::debControl(l.product), std::string("Package: unit-app\nVersion: 2.0~rc1\nArchitecture: arm64\nMaintainer: Unit <unit@example.com>\n"
         "Installed-Size: 4\nDepends: libc6 (>= 2.35), a1 | b1\nRecommends: r1\nConflicts: c1\nReplaces: c1\nSection: sound\nPriority: optional\n"
         "Homepage: https://example.com\nDescription: A unit test\n One.\n .\n Two.\n   code\n"));
+    CHECK(linuxpkg::debControl(linuxLower("control-revision", {{"a.txt", ""}}, kLinuxNames + std::string(R"(, "epoch": 2, "revision": "1")")).product).find("\nVersion: 2:1.0.0-1\n") != std::string::npos);
     CHECK_EQ(linuxpkg::debControl(linuxLower("control-min", {{"a.txt", ""}}).product),
              std::string("Package: unit-app\nVersion: 1.0.0\nArchitecture: amd64\nMaintainer: Unit <unit@example.com>\nInstalled-Size: 2\nPriority: optional\n"
                          "Description: Unit\n"));
@@ -2772,6 +2778,15 @@ TEST(linux_build_rpm) {
         if (entries.find("TRAILER") != std::string::npos) CHECK_EQ(p, payload.size());
     }
     CHECK_EQ(entries, std::string("./opt/unit-app ./opt/unit-app/app ./opt/unit-app/app.conf ./opt/unit-app/run ./usr/bin/run TRAILER!!! "));
+    // An epoch and a release: in the name of the source package there is no epoch.
+    auto other = l.product;
+    other.version = "2.0", other.epoch = 3, other.revision = "4~rc^1";
+    auto text = linuxpkg::rpmHeader(other, {}, {}, 1700000000);
+    size_t from = 0;
+    h = readRpmHeader(text, from);
+    CHECK_EQ(h[1001] + " " + h[1002] + " " + h[1003] + " " + h[1044], std::string("2.0 4~rc^1 3 unit-app-2.0-4~rc^1.src.rpm"));
+    CHECK_EQ(h[1113], std::string("3:2.0-4~rc^1|3:2.0-4~rc^1"));
+    CHECK(h[1049].find("rpmlib(TildeInVersions)") != std::string::npos && h[1049].find("rpmlib(CaretInVersions)") != std::string::npos);
     // A file that grew shorter: an error, and nothing is left behind.
     for (auto& item : l.product.items)
         if (item.path == "/opt/unit-app/run") item.size = 11;

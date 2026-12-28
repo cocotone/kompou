@@ -1060,6 +1060,16 @@ declare module "kompou" {
     packageName?: string;
     /** The version of the package, e.g. "2.0.0~beta1", which is older than "2.0.0". Default: product.version. */
     version?: string;
+    /**
+     * A number that counts before the version: a package with `epoch: 1` is newer than any without. For a product whose version
+     * numbers started again; it can never go down afterwards. Default: 0, none.
+     */
+    epoch?: number;
+    /**
+     * What stands behind the version, "2" in "1.5-2": the revision of a .deb, the release of an .rpm. Raise it for a package that is
+     * built again with the same version. Letters, digits, ".", "+" and "~", in an .rpm also "_" and "^". Default: none in a .deb, "1" in an .rpm.
+     */
+    revision?: string;
     /** Who users can write to: "Example, Inc. <support@example.com>". Required for the Linux targets. */
     maintainer?: string;
     /** What the product is, in one line. Default: product.description, else product.name. */

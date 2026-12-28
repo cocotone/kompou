@@ -129,7 +129,7 @@ The other targets read the `linux` section and ignore it. A Linux build ignores 
 
 ```ts
 linux: {
-  packageName, version, maintainer, summary, description, homepage,
+  packageName, version, epoch, revision, maintainer, summary, description, homepage,
   links, configFiles, preinstall, postinstall, preremove, postremove,
   deb: { depends, recommends, conflicts, replaces, section },
   rpm: { license, requires, recommends, conflicts, obsoletes },
@@ -140,6 +140,8 @@ linux: {
 | --- | - |
 | `packageName` | **required.** The name that apt and dnf know the product by, e.g. `"example-synth"`: two or more lowercase letters, digits, `+`, `-` and `.`, with a letter or digit first. Never change it after a release: a package with another name is another product and does not replace this one |
 | `version` | the version of the package: letters, digits, `.`, `+` and `~`, with a digit first. `"2.0.0~beta1"` is older than `"2.0.0"`. Default: `product.version` |
+| `epoch` | a whole number that counts before the version ([Upgrades](#upgrades-and-removal)). Default: `0`, none |
+| `revision` | what stands behind the version, `"2"` in `1.5-2`: the revision of a `.deb`, the release of an `.rpm`. Letters, digits, `.`, `+` and `~`, in an `.rpm` also `_` and `^`. Default: none in a `.deb`, `"1"` in an `.rpm` |
 | `maintainer` | **required.** Who users can write to: `"Example, Inc. <support@example.com>"` |
 | `summary` | what the product is, in one line. Default: `product.description`, else `product.name` |
 | `description` | more about it, in several lines |
@@ -406,6 +408,13 @@ types](#menu-entries-and-file-types)).
 A package with the same `packageName` and a higher version replaces the installed one. The files that the new release does not have are
 deleted, and those of the user stay. `majorUpgrade` has no effect. No uninstaller is needed ([uninstall.md](uninstall.md)).
 
+To ship a package again with the same version, for instance after a change of its scripts, raise `revision`: `1.5-2` replaces `1.5-1`, and in a
+`.deb` also `1.5`. A higher version starts again without one.
+
+`epoch` is for a product whose version numbers started again: with `epoch: 1`, version `1.0` replaces `2024.3`. Every later release needs the
+same epoch or a higher one, because a package without it is older than all that have one. Packages that ask for a version of this one
+have to name the epoch too: `example-synth (>= 1:1.0)`.
+
 What the program or a script wrote, the system does not know: delete it in `postremove`. Files in home folders stay.
 
 In a `.deb`:
@@ -421,7 +430,6 @@ In an `.rpm`:
 - `rpm -U` refuses an older version unless it is asked to with `--oldpackage`. The dnf of Fedora installs one that is given to it by
   path.
 - `dnf remove example-synth` deletes the files; [changed configuration files](#configuration-files) stay under another name.
-- The release of the package, the number behind the version, is always `1`: give a package that you build again a new version.
 
 To give the product another `packageName`, name the old one in `deb.conflicts` and `deb.replaces`, and in `rpm.obsoletes`. The scripts
 of the new package then run with `install`, and those of the old one with `remove`. In an `.rpm` that removal comes last, after
@@ -525,7 +533,7 @@ It works on Windows, macOS and Linux, and is experimental as the targets are ([a
 
 | From | To |
 | ---- | -- |
-| the name, version, maintainer, summary, description and homepage | `linux.packageName`, `maintainer`, `summary`, `description`, `homepage`; `product.version`, and `linux.version` when the version is not numbers alone |
+| the name, version, maintainer, summary, description and homepage | `linux.packageName`, `maintainer`, `summary`, `description`, `homepage`; `product.version`, and `linux.version` when the version is not numbers alone; `linux.epoch` and `revision` |
 | the processor | `product.platform` |
 | the files | `files/` with their installed paths; `components`, and `directories` below the [folders](#folders) of Kompou |
 | links with an absolute target | `linux.links` |
@@ -570,7 +578,7 @@ $ kompou build imported/installer.ts --target deb -o rebuilt.deb
 | From | To |
 | ---- | -- |
 | the name | `linux.packageName`; capitals become lowercase and `_` becomes `-`, with a warning (`KOMPOU8014`) |
-| the version | `product.version` and `linux.version`, without the epoch and the revision or release (`KOMPOU8014`) |
+| the version | `product.version` and `linux.version`, `linux.epoch`, and the revision or release as `linux.revision`. Characters that these cannot have become `.` or `+` (`KOMPOU8014`) |
 | the processor | `product.platform`. A package for every processor (`all`, `noarch`) becomes one for x64 (`KOMPOU8014`) |
 | the maintainer or packager | `linux.maintainer`; with the address `unknown@example.invalid` when it has none |
 | files in the [folders](#folders) of Kompou, also those of a `.deb` that has them in `/bin` and `/lib` | `files/`, with their paths in `/usr/bin` and `/usr/lib`, which are the same folders on the supported systems |
@@ -580,12 +588,14 @@ $ kompou build imported/installer.ts --target deb -o rebuilt.deb
 | `Depends` and `Pre-Depends`, `Recommends`, `Conflicts`, `Replaces` | `linux.deb.depends`, `recommends`, `conflicts`, `replaces` |
 | `Requires`, `Recommends`, `Conflicts`, `Obsoletes` | `linux.rpm.requires`, `recommends`, `conflicts`, `obsoletes`; the build finds the libraries again that the programs need |
 
+The definition has the version of the original, with its epoch and revision, and there is no warning about it. Raise `linux.revision` before
+you ship the rebuilt package: apt and dnf take two packages with one version for the same, and a computer that has the original keeps it.
+
 Look at these warnings before you ship the definition:
 
-- The version (`KOMPOU8014`). Kompou writes a `.deb` without a revision and an `.rpm` with the release 1. The rebuilt `2.0` is older than
-  `2.0-3` for apt, and any version without an epoch is older than one with an epoch: a computer that has the original does not upgrade
-  to it. A higher `product.version` is enough, unless the original has an epoch. A package whose name changed does not replace the original
-  either: name the old one in `linux.deb.conflicts` and `replaces`, or in `linux.rpm.obsoletes`.
+- The name and the version (`KOMPOU8014`). A package whose name changed does not replace the original: name the old one in
+  `linux.deb.conflicts` and `replaces`, or in `linux.rpm.obsoletes`. When the version changed, compare the two (`dpkg --compare-versions`,
+  `rpmdev-vercmp`): a computer that has the original upgrades only to a higher one.
 - Files (`KOMPOU8012`). A definition installs into the [folders](#folders) of Kompou. Files elsewhere, such as in `/usr/include`,
   `/var/spool` or `/srv`, are left out, and so are devices, files that the package only names (`%ghost`), and links to something
   that is not in the package. When nothing remains, the import refuses the package (`KOMPOU8005`).

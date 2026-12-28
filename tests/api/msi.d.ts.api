@@ -531,6 +531,8 @@ declare module "kompou" {
     export interface LinuxSpec {
         packageName?: string;
         version?: string;
+        epoch?: number;
+        revision?: string;
         maintainer?: string;
         summary?: string;
         description?: string;

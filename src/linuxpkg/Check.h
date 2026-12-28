@@ -36,6 +36,13 @@ bool isMaintainer(const std::string& s);
 /// A version that dpkg and rpm both take without a revision: a digit first, then letters, digits, ".", "+" and "~".
 bool isVersion(const std::string& version);
 
+/// What stands behind the version, a revision of Debian or a release of rpm: letters, digits, ".", "+" and "~", and for `target` "rpm"
+/// also "_" and "^".
+bool isRevision(const std::string& revision, const std::string& target);
+
+/// The largest epoch that dpkg takes (rpm: twice as much).
+constexpr int64_t kMaxEpoch = 0x7FFFFFFF;
+
 /// A relation of a .deb: "name", "name (>= 1.2)", "name:any", or several of them separated by "|".
 bool isDebRelation(const std::string& relation);
 

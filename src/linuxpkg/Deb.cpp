@@ -71,7 +71,7 @@ std::string debControl(const Product& p) {
     // In KiB, each entry rounded up, as dpkg-gencontrol counts them.
     uint64_t kib = 0;
     for (auto& item : p.items) kib += item.directory || !item.link.empty() ? 1 : (item.size + 1023) / 1024;
-    std::string s = "Package: " + p.name + "\nVersion: " + p.version + "\nArchitecture: " + debArchitecture(p.platform) + "\nMaintainer: " + p.maintainer +
+    std::string s = "Package: " + p.name + "\nVersion: " + fullVersion(p) + "\nArchitecture: " + debArchitecture(p.platform) + "\nMaintainer: " + p.maintainer +
                     "\nInstalled-Size: " + std::to_string(kib) + "\n";
     auto field = [&](const char* name, const std::string& value) {
         if (!value.empty()) s += std::string(name) + ": " + value + "\n";

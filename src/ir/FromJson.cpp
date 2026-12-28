@@ -560,12 +560,15 @@ private:
 
     void linuxSection(const ValueView& v) {
         Fields f(v, "linux", diags,
-                 {"packageName", "version", "maintainer", "summary", "description", "homepage", "links", "configFiles", "preinstall",
+                 {"packageName", "version", "epoch", "revision", "maintainer", "summary", "description", "homepage", "links", "configFiles", "preinstall",
                   "postinstall", "preremove", "postremove", "deb", "rpm"});
         if (!f.ok()) return;
         auto& l = pkg.linuxExtras;
         l.packageName = f.str("packageName");
         l.version = f.str("version");
+        l.epoch = f.integer("epoch", 0);
+        if (f.has("epoch") && f.get("epoch").isInt()) l.epoch = f.get("epoch").getInt64();  // not cut to an int: linuxpkg::check reports it
+        l.revision = f.str("revision");
         l.maintainer = f.str("maintainer");
         l.summary = f.str("summary");
         l.description = f.str("description");

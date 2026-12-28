@@ -61,6 +61,8 @@ std::set<Relation> relationsOf(const std::vector<std::string>& texts) {
     return out;
 }
 
+std::string releaseOf(const Product& p) { return p.revision.empty() ? "1" : p.revision; }
+
 uint16_t fileMode(const Item& item) { return uint16_t((item.directory ? 0040000 : !item.link.empty() ? 0120000 : 0100000) | item.mode); }
 uint64_t fileSize(const Item& item) { return item.directory ? 0 : !item.link.empty() ? item.link.size() : item.size; }
 
@@ -175,12 +177,13 @@ void fileTags(RpmHeader& h, const std::vector<Item>& items, const RpmPayload& pa
 } // namespace
 
 std::string rpmHeader(const Product& p, const std::vector<Item>& items, const RpmPayload& payload, int64_t time) {
-    const std::string release = "1", full = p.version + "-" + release;
+    const std::string release = releaseOf(p), full = (p.epoch ? std::to_string(p.epoch) + ":" : "") + p.version + "-" + release;
     RpmHeader h;
     h.strings(kI18nTable, {"C"});
     h.string(kName, p.name);
     h.string(kVersion, p.version);
     h.string(kRelease, release);
+    if (p.epoch) h.int32(kEpoch, {uint32_t(p.epoch)});
     h.text(kSummary, p.summary);
     h.text(kDescription, p.description.empty() ? p.summary : p.description);
     h.int32(kBuildTime, {uint32_t(time)});
@@ -196,7 +199,7 @@ std::string rpmHeader(const Product& p, const std::vector<Item>& items, const Rp
     if (!p.homepage.empty()) h.string(kUrl, p.homepage);
     h.string(kOs, "linux");
     h.string(kArch, rpmArchitecture(p.platform));
-    h.string(kSourceRpm, p.name + "-" + full + ".src.rpm");  // rpm takes a package without it for a source package
+    h.string(kSourceRpm, p.name + "-" + p.version + "-" + release + ".src.rpm");  // rpm takes a package without it for a source package
     h.string(kEncoding, "utf-8");
     h.string(kPayloadFormat, "cpio");
     h.string(kPayloadCompressor, "gzip");
@@ -231,7 +234,7 @@ std::string rpmHeader(const Product& p, const std::vector<Item>& items, const Rp
     script(scripts.posttrans, kPostTrans, kPostTransProg, kScriptPostTrans);
     // What rpm itself has to understand.
     auto feature = [&](const char* name, const char* since) { needed.insert({std::string("rpmlib(") + name + ")", kRpmlib | kLess | kEqual, since}); };
-    bool tilde = p.version.find('~') != std::string::npos, caret = false, rich = false;
+    bool tilde = full.find('~') != std::string::npos, caret = full.find('^') != std::string::npos, rich = false;
     for (auto* list : {&requires_, &recommends, &conflicts, &obsoletes})
         for (auto& r : *list) {
             rich |= r.name[0] == '(';
@@ -254,7 +257,7 @@ namespace {
 std::string lead(const Product& p) {
     std::string out("\xED\xAB\xEE\xDB\x03\x00\x00\x00", 8);  // the magic, version 3.0, a binary package
     out += '\0', out += char(p.platform == ir::Platform::Arm64 ? 19 : 1);
-    std::string name = (p.name + "-" + p.version + "-1").substr(0, 65);
+    std::string name = (p.name + "-" + p.version + "-" + releaseOf(p)).substr(0, 65);
     name.resize(66, '\0');
     out += name;
     out += std::string("\x00\x01\x00\x05", 4);  // Linux, and a signature in the structure of a header

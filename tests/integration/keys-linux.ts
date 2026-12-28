@@ -39,6 +39,8 @@ export default defineProduct({
   linux: {
     packageName: "kompou-keys",
     version,
+    epoch: Number(env("KEYS_LINUX_EPOCH", "0")), // 0 and "": as without them
+    revision: env("KEYS_LINUX_REVISION", ""),
     maintainer: "Kompou tests <kompou@example.com>",
     summary: "Every key of the linux section",
     description: "The first paragraph.\n\nThe second one, 日本語.",

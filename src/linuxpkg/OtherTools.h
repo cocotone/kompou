@@ -1,5 +1,5 @@
 // What a .deb or .rpm that another tool built (dpkg-deb, rpmbuild) says about itself, in the words of a definition, for `kompou import`
-// (linuxpkg/Import.h). A definition has no key for much of it: an epoch or a revision, relations such as Breaks or Suggests, triggers.
+// (linuxpkg/Import.h). A definition has no key for much of it: relations such as Breaks or Suggests, triggers.
 // Nothing of that goes missing without being named: it is in `changed`, `leftOut` or `notes`.
 #pragma once
 
@@ -25,7 +25,8 @@ struct OtherPackage {
     /// Without items, libraries and scripts. Its name, version, maintainer and relations are such that linuxpkg::check takes them.
     Product product;
     std::string manufacturer;
-    std::vector<std::string> changed;  // "version 5.1-2 -> 5.1"
+    std::string sameVersion;           // the whole version, "2:5.1-2", when the definition keeps it
+    std::vector<std::string> changed;  // "version 5.1^2-1 -> 5.1+2-1"
     std::vector<std::string> leftOut;  // relations and the like: "Breaks: example (<< 2)"
     std::vector<std::string> notes;
 

@@ -208,6 +208,27 @@ private:
 
 } // namespace
 
+std::string fullVersion(const Product& p) {
+    return (p.epoch ? std::to_string(p.epoch) + ":" : "") + p.version + (p.revision.empty() ? "" : "-" + p.revision);
+}
+
+void setFullVersion(Product& p, const std::string& text) {
+    const auto colon = text.find(':');
+    p.epoch = 0;
+    if (colon != std::string::npos) {
+        const auto number = text.substr(0, colon);
+        const bool valid = !number.empty() && number.size() <= 10 && number.find_first_not_of("0123456789") == std::string::npos;
+        p.epoch = valid ? std::stoll(number) : -1;
+        if (p.epoch > kMaxEpoch) p.epoch = -1;
+    }
+    p.version = colon == std::string::npos ? text : text.substr(colon + 1);
+    p.revision.clear();
+    if (const auto dash = p.version.rfind('-'); dash != std::string::npos) {
+        p.revision = p.version.substr(dash + 1);
+        p.version.resize(dash);
+    }
+}
+
 uint32_t filePermissions(const std::string& start) {
     return startsWith(start, "#!") || isElf(start) ? 0755 : 0644;
 }
@@ -256,6 +277,8 @@ Product lower(const ir::Package& pkg, const Layout& layout, const std::string& t
     Product p;
     p.name = l.packageName;
     p.version = l.version.empty() ? pkg.product.version : l.version;
+    p.epoch = l.epoch;
+    p.revision = l.revision;
     p.vendor = pkg.product.manufacturer;
     p.maintainer = l.maintainer;
     p.summary = !l.summary.empty() ? l.summary : !pkg.product.description.empty() ? pkg.product.description : pkg.product.name;

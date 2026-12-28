@@ -12,7 +12,7 @@
 // Any other package is one of another tool (dpkg-deb, rpmbuild, or a Kompou that writes it in another way). Its definition installs the
 // same files under the same package name, but a rebuild has other bytes. What a definition cannot say is left out, with a warning or a
 // note that names it: scripts, which are put into linux/scripts/ (KOMPOU8011), files outside the folders of a definition
-// (KOMPOU8012), an epoch or a revision (KOMPOU8014), relations (KOMPOU8015), owners and permissions (KOMPOU8016).
+// (KOMPOU8012), a name or version that it cannot have (KOMPOU8014), relations (KOMPOU8015), owners and permissions (KOMPOU8016).
 //
 // What a package does not hold is made up and listed in the notes: product.upgradeCode and, for a .deb, product.manufacturer; the name
 // of the product, which is that of the package; and the components, one per folder.

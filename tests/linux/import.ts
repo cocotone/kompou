@@ -1,10 +1,10 @@
 // What `kompou import` of a .deb or .rpm has to bring back, besides the keys of tests/integration/keys-linux.ts: a version that is not
-// numbers alone, another processor, texts and names with unusual characters, folders with the same name, an empty folder, scripts
+// numbers alone, an epoch and a revision, another processor, texts and names with unusual characters, folders with the same name, an empty folder, scripts
 // that look like those around them, several units. tests/linux/LinuxTests.cmake builds, imports and rebuilds it, and compares the bytes.
 //
 //   KOMPOU_TEST_LINKS     optional: a folder with relative symbolic links in it
 //   KOMPOU_TEST_PROGRAM   optional: a program for Linux, whose libraries an .rpm names
-import { defineProduct, env, importDirectory, type ComponentSpec, type DirectorySpec } from "kompou";
+import { defineProduct, env, importDirectory, target, type ComponentSpec, type DirectorySpec } from "kompou";
 
 const resources = "resources";
 const links = env("KOMPOU_TEST_LINKS", "");
@@ -73,6 +73,8 @@ export default defineProduct({
   linux: {
     packageName: "kompou-import",
     version: "2.0.0~beta1+x",
+    epoch: 2,
+    revision: target() === "rpm" ? "4.fc99_1^x" : "4~x+1",
     maintainer: "Kompou, \"tests\" <kompou@example.com>",
     summary: "A \\ summary: with \"quotes\", and ${more}",
     description: "  indented\n.\n\n\nThe end: x\n",

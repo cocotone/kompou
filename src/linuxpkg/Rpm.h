@@ -7,7 +7,7 @@
 //   payload     the files: cpio ("newc"), gzip
 //
 // The digests are SHA-256, with SHA-1 of the header as the id that rpm gives a package; there is no MD5, as in packages that
-// rpmbuild makes where MD5 is switched off. The release is always 1. The same definition, sources and time give the same bytes
+// rpmbuild makes where MD5 is switched off. The release is 1 without a linux.revision. The same definition, sources and time give the same bytes
 // on Windows, macOS and Linux.
 #pragma once
 

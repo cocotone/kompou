@@ -31,8 +31,9 @@ struct Item {
 };
 
 struct Product {
-    std::string name, version, vendor, maintainer, summary, homepage;
+    std::string name, version, revision, vendor, maintainer, summary, homepage;
     std::string description;  // lines separated by "\n"
+    int64_t epoch = 0;        // 0: none
     ir::Platform platform = ir::Platform::X64;
     std::vector<Item> items;         // by path, a folder before what is in it, without "/"
     std::vector<std::string> units;  // "example.service": enabled and started
@@ -43,6 +44,12 @@ struct Product {
     /// "libc.so.6(GLIBC_2.34)(64bit)" for a version of its symbols. Those of programs for other processors are left out.
     std::vector<std::string> libraries;
 };
+
+/// The version as apt and dnf compare it: "2:1.5-4", without an epoch of 0, and without a revision when there is none.
+std::string fullVersion(const Product& p);
+
+/// Gives `p` the parts of `text`, a version as fullVersion writes it. The epoch is -1 when it is none that dpkg takes.
+void setFullVersion(Product& p, const std::string& text);
 
 /// The largest file that the header of a tar archive describes in octal digits: 8 GiB - 1.
 constexpr uint64_t kMaxFileSize = 077777777777ull;

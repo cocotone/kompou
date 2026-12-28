@@ -546,6 +546,8 @@ struct LinuxRpm {
 struct LinuxExtras {
     std::string packageName;  // "example-synth"
     std::string version;      // default: product.version
+    int64_t epoch = 0;        // 0: none
+    std::string revision;     // default: none in a .deb, "1" in an .rpm (its release)
     std::string maintainer;   // "Name <address>"
     std::string summary;      // one line; default: product.description, else product.name
     std::string description;  // more lines

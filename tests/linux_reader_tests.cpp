@@ -610,8 +610,17 @@ void testOtherTools() {
         return write("changed.rpm", rpm.lead + none.paddedBytes(kSignatureRegion) + h.bytes(kHeaderRegion) + payload);
     };
     CHECK(import(changed([](RpmHeader&) {}), "unchanged").report.otherTool.empty());
-    CHECK(other("the header", "KOMPOU8014 ", changed([](RpmHeader& h) { h.string(1002, "2.fc45"); })));
-    CHECK(has(import(changed([](RpmHeader& h) { h.string(1002, "2.fc45"), h.int32(1003, {4}); }), "other"), "version 4:1.0-2.fc45 -> 1.0-1"));
+    CHECK(other("the header", "", changed([](RpmHeader& h) { h.string(1002, "2.fc45_1"); })));
+    r = import(changed([](RpmHeader& h) { h.string(1002, "2.fc45_1"), h.int32(1003, {4}); }), "other");
+    CHECK(has(r, "epoch: 4,") && has(r, "revision: \"2.fc45_1\"") && has(r, "the version is that of the original, 4:1.0-2.fc45_1: raise linux.revision"));
+    CHECK(has(import(changed([](RpmHeader& h) { h.string(1007, "x"); }), "other"), "the version is that of the original, 1.0-1:") && !has(import(changed([](RpmHeader& h) { h.string(1007, "x"); }), "other"), "revision: "));
+    CHECK(has(import(changed([](RpmHeader& h) { h.int32(1003, {0xFFFFFFFF}); }), "other"), "version 4294967295:1.0-1 -> 1.0-1"));
+    // Versions of a .deb: one that the definition keeps, an epoch of 0, and what dpkg does not take.
+    auto versioned = [&](const std::string& version) { return debOf(controlOf(replaceAll(debControl(p), "Version: 1.0\n", "Version: " + version + "\n")), gzipCompress(data())); };
+    r = import(versioned("12:1.0-2~x+1"), "crafted");
+    CHECK(r.ok && r.report.otherTool.empty() && has(r, "epoch: 12,") && has(r, "revision: \"2~x+1\"") && has(r, "it gives the same bytes"));
+    CHECK(other("the control file", "", versioned("0:1.0")) && other("the name, version or maintainer", "KOMPOU8014 ", versioned("x:1.0")));
+    CHECK(other("the name, version or maintainer", "KOMPOU8014 ", versioned("99999999999999999999:1.0-1")) && other("the name, version or maintainer", "KOMPOU8014 ", versioned("1.0-2-3_4")));
     CHECK(other("the header", "", changed([](RpmHeader& h) { h.string(1007, "builder.example.com"); })));
     CHECK_IMPORT_REFUSED("KOMPOU8001", "compressed with gzip, and not as the header says", changed([](RpmHeader& h) { h.string(1125, "zstd"); }));
     CHECK_IMPORT_REFUSED("KOMPOU8001", "the payload does not match its SHA-256", changed([](RpmHeader& h) { h.strings(5092, {std::string(64, '0')}); }));
@@ -690,7 +699,7 @@ void testOtherDeb() {
         std::fprintf(stderr, "the import does not say \"%s\"\n", part.c_str());
     };
     // The name, version and texts.
-    for (auto* part : {"packageName: \"unit-tool\"", "version: \"2.0\"", "version 1:2.0-3~deb12u1 -> 2.0", "architecture all (every processor) -> x64",
+    for (auto* part : {"packageName: \"unit-tool\"", "version: \"2.0\"", "epoch: 1,", "revision: \"3~deb12u1\"", "the version is that of the original, 1:2.0-3~deb12u1", "architecture all (every processor) -> x64",
                        "maintainer: \"Unit Team <unknown@example.invalid>\"", "manufacturer: \"Unit Team\"", "summary: \"tool of a unit test\"",
                        "description: \"It has two lines.\\n\\n  And caf\xC3\xA9.\"", "homepage: \"https://example.com/unit\"", "not UTF-8 are read as Latin-1"})
         says(part);
