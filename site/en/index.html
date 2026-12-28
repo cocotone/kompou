@@ -37,7 +37,7 @@
    "name": "Kompou",
    "applicationCategory": "DeveloperApplication",
    "operatingSystem": "Windows 10, Windows 11, macOS 11+, Linux",
-   "softwareVersion": "1.3.2",
+   "softwareVersion": "1.4.3",
    "description": "Kompou builds Windows Installer (.msi) packages, macOS installer packages (.pkg) and macOS disk images (.dmg) from one TypeScript file. Install it with one command, then ask an AI coding agent: llms.txt, strict types and JSON diagnostics with fixes let the agent write, fix and validate the package.",
    "url": "https://cocotone.github.io/kompou/",
    "sameAs": "https://github.com/cocotone/kompou",
@@ -57,7 +57,7 @@
     "@id": "https://www.cocotone.jp/#org"
    },
    "featureList": [
-    "One-line install on Windows, macOS and Linux",
+    "One-line install on Windows, macOS and Linux, also with Homebrew",
     "Made for AI coding agents: llms.txt, an AI integration guide, strict types, JSON diagnostics with fixes",
     "Windows Installer (.msi) from TypeScript, JavaScript or JSON",
     "macOS installer package (.pkg) and disk image (.dmg) from the same TypeScript file",
@@ -65,6 +65,8 @@
     "Upgrade checks against the previous release",
     "Code signing and macOS notarization, run through third-party signing tools (jsign, signtool, rcodesign, Xcode)",
     "Installer dialogs in English and Japanese",
+    "macOS installer packages in several languages",
+    "Desktop app (kompou-gui): an editor with code completion that builds .msi, .pkg and .dmg, and a previewer of .msi packages",
     "Import a released .msi, keeping GUIDs",
     "Audio plug-in practices: VST3, CLAP, AAX, LV2 for Windows; VST3, Audio Unit, CLAP, AAX, LV2 for macOS"
    ],
@@ -155,6 +157,14 @@
      "acceptedAnswer": {
       "@type": "Answer",
       "text": "Yes. It does not build setup.exe bundles that install prerequisites, patches (.msp), MSIX or Linux packages. Fixes ship as a new version that replaces the old one."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "Can I use it without the command line?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Yes. You can write and build installer.ts in the desktop app, kompou-gui. On Windows and macOS it comes with Kompou. On Linux, use the .deb, the .rpm or a package with -gui in its name from the releases page."
      }
     },
     {
@@ -890,9 +900,10 @@ html{scroll-padding-top:84px}
 .get .os button[aria-selected="true"]{background:var(--blue-deep);color:#fff}
 /* html[data-os] があれば、選ばれたタブと見せるコマンドはそれに従う（最初の描画から合わせ、読み込み後の切り替えと点滅をなくす） */
 html[data-os] .get .os button[aria-selected]{background:#fff;color:var(--blue)}
-html[data-os="win"] .get .os button[data-os="win"],html[data-os="unix"] .get .os button[data-os="unix"]{background:var(--blue-deep);color:#fff}
-html[data-os="win"] .cmdbox[data-os="unix"],html[data-os="unix"] .cmdbox[data-os="win"]{display:none}
-html[data-os="win"] .cmdbox[data-os="win"],html[data-os="unix"] .cmdbox[data-os="unix"]{display:flex}
+html[data-os="win"] .get .os button[data-os="win"],html[data-os="unix"] .get .os button[data-os="unix"],html[data-os="brew"] .get .os button[data-os="brew"]{background:var(--blue-deep);color:#fff}
+html[data-os] .cmdbox[data-os]{display:none}
+html[data-os="win"] .cmdbox[data-os="win"],html[data-os="unix"] .cmdbox[data-os="unix"],html[data-os="brew"] .cmdbox[data-os="brew"]{display:flex}
+html[data-os="brew"] [data-note="script"],html:not([data-os="brew"]) [data-note="brew"]{display:none}
 .get .os button:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
 .cmdbox{display:flex;align-items:center;background:var(--blue-deep);box-shadow:0 14px 34px rgba(20,57,143,.18);min-width:0}
 .cmdbox[hidden]{display:none}
@@ -1016,7 +1027,7 @@ html[data-os="win"] .cmdbox[data-os="win"],html[data-os="unix"] .cmdbox[data-os=
 .cta .get .os button{background:transparent;color:#fff;border-color:rgba(255,255,255,.4)}
 .cta .get .os button[aria-selected="true"]{background:#fff;color:var(--blue-deep);border-color:#fff}
 html[data-os] .cta .get .os button[aria-selected]{background:transparent;color:#fff;border-color:rgba(255,255,255,.4)}
-html[data-os="win"] .cta .get .os button[data-os="win"],html[data-os="unix"] .cta .get .os button[data-os="unix"]{background:#fff;color:var(--blue-deep);border-color:#fff}
+html[data-os="win"] .cta .get .os button[data-os="win"],html[data-os="unix"] .cta .get .os button[data-os="unix"],html[data-os="brew"] .cta .get .os button[data-os="brew"]{background:#fff;color:var(--blue-deep);border-color:#fff}
 .cta .cmdbox{background:rgba(255,255,255,.08);box-shadow:none;border:1px solid rgba(255,255,255,.4)}
 .cta .cmdbox code{font-size:13px}
 .cta .copy:hover{background:rgba(255,255,255,.16)}
@@ -1150,6 +1161,37 @@ html.deep{scroll-padding-top:136px}
 @media (prefers-reduced-motion: reduce){.top .tgt-bar{transition:none}}
 
 /* the disk image a .dmg build writes (a drawing, not a screenshot) */
+
+/* why we make Kompou: the message, between the hero and the choice */
+.creed{background:var(--blue-deep);color:var(--on-deep)}
+.creed .grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:72px;align-items:start}
+@media (max-width:900px){.creed .grid{grid-template-columns:minmax(0,1fr);gap:44px}}
+.creed .en{font-family:var(--tech);font-weight:600;font-size:13px;letter-spacing:.2em;color:var(--on-deep-accent)}
+.creed h2{margin-top:18px;font-size:clamp(25px,3.3vw,40px);line-height:1.55;letter-spacing:.05em;color:#fff}
+.creed-say p{margin-top:24px;font-size:15.5px;line-height:2.05;color:var(--on-deep-sub)}
+.creed-say p+p{margin-top:16px}
+.creed ol{list-style:none;margin:0;padding:0;counter-reset:creed;border-top:1px solid var(--deep-line)}
+.creed li{counter-increment:creed;position:relative;padding:20px 0 20px 48px;border-bottom:1px solid var(--deep-line)}
+.creed li::before{content:counter(creed,decimal-leading-zero);position:absolute;left:0;top:23px;font-family:var(--tech);font-weight:600;font-size:13px;line-height:1.7;letter-spacing:.14em;color:var(--on-deep-accent)}
+.creed li b{display:block;font-size:16.5px;line-height:1.7;color:#fff}
+.creed li span{display:block;margin-top:4px;font-size:14px;line-height:1.85;color:var(--on-deep-sub)}
+html:lang(ja) .creed h2,html:lang(zh-Hans) .creed h2{word-break:keep-all;overflow-wrap:anywhere}
+html:lang(en) .creed h2{line-height:1.25;letter-spacing:-.01em}
+
+/* the desktop app: screens of kompou-gui */
+.gui-shot{display:block;margin-bottom:24px;border:1px solid var(--line);transition:border-color .25s}
+.gui-shot:hover{border-color:var(--blue-soft)}
+.gui-card img{display:block;width:100%;height:auto}
+.gui-card p{margin-top:10px;font-size:14.5px;line-height:1.9;color:var(--sub)}
+.gui-more{display:inline-block;margin-top:28px;font-size:14px;font-weight:700;letter-spacing:.1em;color:var(--blue);text-decoration:none}
+.gui-more:hover{text-decoration:underline;text-underline-offset:6px}
+html:lang(en) .gui-more,html:lang(zh-Hans) .gui-more{letter-spacing:0}
+
+/* the links stay on one line, closer together where the room is short */
+.top nav:not(.langs) a{white-space:nowrap}
+@media (max-width:1100px){.top nav:not(.langs){gap:16px}}
+/* six links and the languages need this much; below it only the languages stay */
+@media (max-width:1040px){.top nav:not(.langs){display:none}.top .langs{margin-left:auto}}
 </style>
 </head>
 <body class="lp">
@@ -1193,7 +1235,7 @@ html.deep{scroll-padding-top:136px}
     <a class="logo" href="https://www.cocotone.jp/" aria-label="COCOTONE, Inc."><svg viewBox="0 0 182 26" role="img" aria-hidden="true"><use href="#cctn-logo"/></svg></a>
     <span class="prod" aria-label="Kompou"><svg viewBox="0 0 580.8 125.3" aria-hidden="true"><use href="#kompou-logo"/></svg></span>
     <nav aria-label="Contents">
-      <a href="#agents">AI agents</a><a href="#cases">Examples</a><a href="#builtin">Features</a><a href="#faq">FAQ</a><a href="https://github.com/cocotone/kompou" class="ext">GitHub</a>
+      <a href="#why">Why</a><a href="#agents">AI agents</a><a href="#cases">Examples</a><a href="#builtin">Features</a><a href="#faq">FAQ</a><a href="https://github.com/cocotone/kompou" class="ext">GitHub</a>
     </nav>
     <nav class="langs" aria-label="Language"><a href="../" hreflang="ja" lang="ja">日本語</a><a href="../en/" hreflang="en" lang="en" aria-current="page">English</a><a href="../zh/" hreflang="zh-Hans" lang="zh-Hans">简体中文</a></nav>
   </div>
@@ -1231,14 +1273,16 @@ html.deep{scroll-padding-top:136px}
 
     <ol class="lp-steps">
       <li class="st-install">
-        <div class="st-label"><b>01</b>Install<small>The script adds kompou to PATH. No administrator rights or Node.js needed</small></div>
+        <div class="st-label"><b>01</b>Install<small data-note="script">The script adds kompou to PATH. No administrator rights or Node.js needed</small><small data-note="brew">On macOS, kompou-gui goes into Applications too. To update, run brew upgrade --cask kompou</small></div>
         <div class="get" data-get>
           <div class="os" role="tablist" aria-label="Choose your OS">
             <button type="button" role="tab" data-os="win" aria-selected="true">Windows</button>
             <button type="button" role="tab" data-os="unix" aria-selected="false">macOS / Linux</button>
+            <button type="button" role="tab" data-os="brew" aria-selected="false">Homebrew</button>
           </div>
           <div class="cmdbox" data-os="win" role="tabpanel" aria-label="Windows (PowerShell)"><span class="pr" aria-hidden="true">PS&gt;</span><code>irm https://raw.githubusercontent.com/cocotone/kompou/main/install.ps1 | iex</code><button type="button" class="copy" data-copy aria-label="Copy the command"><svg aria-hidden="true"><use href="#i-copy"/></svg><span>Copy</span></button></div>
           <div class="cmdbox" data-os="unix" role="tabpanel" aria-label="macOS and Linux (Terminal)" hidden><span class="pr" aria-hidden="true">$</span><code>curl -fsSL https://raw.githubusercontent.com/cocotone/kompou/main/install.sh | sh</code><button type="button" class="copy" data-copy aria-label="Copy the command"><svg aria-hidden="true"><use href="#i-copy"/></svg><span>Copy</span></button></div>
+          <div class="cmdbox" data-os="brew" role="tabpanel" aria-label="Homebrew (macOS and Linux)" hidden><span class="pr" aria-hidden="true">$</span><code>brew install --cask cocotone/tap/kompou</code><button type="button" class="copy" data-copy aria-label="Copy the command"><svg aria-hidden="true"><use href="#i-copy"/></svg><span>Copy</span></button></div>
         </div>
       </li>
       <li class="st-ask">
@@ -1295,6 +1339,25 @@ html.deep{scroll-padding-top:136px}
     </ol>
   </div>
 </div>
+
+<!-- ============ WHY: the message (from "Installer as Code" of Kompou's README) ============ -->
+<section id="why" class="creed">
+  <div class="wrap grid">
+    <div class="creed-say">
+      <div class="en">Why Kompou</div>
+      <h2>An installer is part of your product’s code.</h2>
+      <p>The installer is the first program of yours that people run. We believe it should be written, reviewed, tested and built in CI like the rest of your code.</p>
+      <p>Our aim is that whoever writes the product can write its installer too: alone, in a team or with a coding agent. That is why we make Kompou.</p>
+    </div>
+    <ol aria-label="What we hold to">
+      <li><b>Keep everything readable</b><span>Open installer.ts to see what goes where. It lives in Git with your source, and the finished .msi can be read as JSON.</span></li>
+      <li><b>Describe the result</b><span>You write what gets installed. The system’s own installer does the work.</span></li>
+      <li><b>Find mistakes before you ship</b><span>Kompou checks what you wrote and the package, and can check the upgrade from your last release. Errors come with a fix.</span></li>
+      <li><b>Bring installed users along</b><span>The IDs that upgrades depend on stay the same from version to version. An .msi made with another tool keeps its IDs too.</span></li>
+      <li><b>Share the know-how</b><span>Where a plug-in belongs, and why, is written down with its sources. People and agents use the same knowledge.</span></li>
+    </ol>
+  </div>
+</section>
 
 <!-- ============ PICK: which installer ============ -->
 <section id="pick" class="band pick">
@@ -1644,7 +1707,7 @@ built Uninstall installer.pkg (the uninstaller)</pre>
 <span class="ro">create my-plugin/package.json</span>
 
 <span class="ro">esbuild: ~/.kompou/bin/esbuild</span>
-<span class="ro">next: kompou build --validate</span>
+<span class="ro">next: kompou build</span>
 <span class="ro">optional, with Node.js: npm install (pins esbuild in the project, adds npm run typecheck)</span>
 <span class="rm"># installer.ts (excerpt)</span>
 <span class="ro">// ---- VST3: CommonFiles64Folder\VST3\My Plug-in.vst3</span>
@@ -1685,22 +1748,22 @@ built Uninstall installer.pkg (the uninstaller)</pre>
 <span class="rm"># opens installer.ts in the editor</span>
 <span class="rp">&gt;</span> <span class="rc">kompou-gui installer.ts</span>
 <span class="rm"># opens a package in the previewer</span>
-<span class="rp">&gt;</span> <span class="rc">kompou-gui path\to\package.msi</span></pre><figcaption>kompou-gui is an editor for writing and building installer.ts, and a previewer for what an .msi contains. It runs on Windows, macOS and Linux.</figcaption></figure>
+<span class="rp">&gt;</span> <span class="rc">kompou-gui path\to\package.msi</span></pre><figcaption>kompou-gui is an editor for writing installer.ts and building it into an .msi, .pkg or .dmg, and a previewer for what an .msi contains. It runs on Windows, macOS and Linux.</figcaption></figure>
     </div>
     <div class="runs" data-runs data-t="mac">
       <button type="button" class="run-t" id="rt-pkg" aria-controls="rp-pkg" aria-expanded="true"><span class="cmd"><code>build --target pkg</code></span><span class="d">Build the .pkg and its uninstaller together</span></button>
-      <figure class="run-p" id="rp-pkg" role="region" aria-labelledby="rt-pkg" style="--r4:3;--r2:4"><div class="aw-bar"><span>Example ── macOS</span></div><pre class="rlog"><span class="rp">$</span> <span class="rc">kompou build installer.ts --target pkg</span>
+      <figure class="run-p" id="rp-pkg" role="region" aria-labelledby="rt-pkg" style="--r4:3;--r2:5"><div class="aw-bar"><span>Example ── macOS</span></div><pre class="rlog"><span class="rp">$</span> <span class="rc">kompou build installer.ts --target pkg</span>
 <span class="ro">checked the definition for a .pkg (8 components, 8 files)</span>
 <span class="ro">built ~/work/example-synth/installer.pkg (6 packages, 8 files)</span>
 <span class="ro">built ~/work/example-synth/Uninstall installer.pkg (the uninstaller)</span></pre><figcaption>This example builds examples/audio-plugin for macOS. VST3, Audio Unit and CLAP become choices in the installer.</figcaption></figure>
       <button type="button" class="run-t" id="rt-dmg" aria-controls="rp-dmg" aria-expanded="false"><span class="cmd"><code>build --target dmg</code></span><span class="d">Put the .pkg and its uninstaller in a disk image</span></button>
-      <figure class="run-p" id="rp-dmg" role="region" aria-labelledby="rt-dmg" style="--r4:3;--r2:4" hidden><div class="aw-bar"><span>Example ── macOS</span></div><pre class="rlog"><span class="rp">$</span> <span class="rc">kompou build installer.ts --target dmg</span>
+      <figure class="run-p" id="rp-dmg" role="region" aria-labelledby="rt-dmg" style="--r4:3;--r2:5" hidden><div class="aw-bar"><span>Example ── macOS</span></div><pre class="rlog"><span class="rp">$</span> <span class="rc">kompou build installer.ts --target dmg</span>
 <span class="ro">checked the definition for a .dmg (8 components, 8 files)</span>
 <span class="ro">built Example Synth.pkg (6 packages, 8 files)</span>
 <span class="ro">built Uninstall Example Synth.pkg (the uninstaller)</span>
 <span class="ro">built ~/work/example-synth/installer.dmg (the volume &quot;Example Synth&quot; with Example Synth.pkg and Uninstall Example Synth.pkg)</span></pre><figcaption>This example builds a disk image with the .pkg and its uninstaller from the same installer.ts.</figcaption></figure>
       <button type="button" class="run-t" id="rt-mac-sign" aria-controls="rp-mac-sign" aria-expanded="false"><span class="cmd"><code>build --signing</code></span><span class="d">Review the signing and notarization steps first</span></button>
-      <figure class="run-p" id="rp-mac-sign" role="region" aria-labelledby="rt-mac-sign" style="--r4:3;--r2:4" hidden><div class="aw-bar"><span>Example ── macOS</span></div><pre class="rlog"><span class="rp">$</span> <span class="rc">kompou build installer.ts --target pkg --signing signing.json --dry-run</span>
+      <figure class="run-p" id="rp-mac-sign" role="region" aria-labelledby="rt-mac-sign" style="--r4:3;--r2:5" hidden><div class="aw-bar"><span>Example ── macOS</span></div><pre class="rlog"><span class="rp">$</span> <span class="rc">kompou build installer.ts --target pkg --signing signing.json --dry-run</span>
 <span class="ro">checked the definition for a .pkg (8 components, 8 files)</span>
 <span class="ro">signing plan for Example Synth 1.0.0:</span>
 <span class="ro">  sign  bundle  payload/macos/Example Synth.clap</span>
@@ -1711,13 +1774,13 @@ built Uninstall installer.pkg (the uninstaller)</pre>
 <span class="ro">  then: the package ~/work/example-synth/installer.pkg (pkg), then its notarization</span>
 <span class="ro">  then: the package ~/work/example-synth/Uninstall installer.pkg (pkg), then its notarization</span></pre><figcaption>Before signing, Kompou lists what it does with each file and why. Without --dry-run, your signing tool (such as rcodesign) signs, and the .pkg goes to Apple for notarization.</figcaption></figure>
       <button type="button" class="run-t" id="rt-mac-diag" aria-controls="rp-mac-diag" aria-expanded="false"><span class="cmd"><code>build --target pkg</code></span><span class="d">Find settings not yet split per OS</span></button>
-      <figure class="run-p" id="rp-mac-diag" role="region" aria-labelledby="rt-mac-diag" style="--r4:3;--r2:4" hidden><div class="aw-bar"><span>Example ── macOS</span></div><pre class="rlog"><span class="rp">$</span> <span class="rc">kompou build installer.ts --target pkg</span>
+      <figure class="run-p" id="rp-mac-diag" role="region" aria-labelledby="rt-mac-diag" style="--r4:3;--r2:5" hidden><div class="aw-bar"><span>Example ── macOS</span></div><pre class="rlog"><span class="rp">$</span> <span class="rc">kompou build installer.ts --target pkg</span>
 <span class="re">error KOMPOU1705 at definition.components.Presets.registry: `registry` (registry values) is Windows-only</span>
 <span class="rf">  fix: A .pkg cannot install it. Choose per target what to install, e.g.</span>
 <span class="rf">       registry: target() === &quot;msi&quot; ? ... : undefined (docs/macos.md).</span>
 <span class="re">1 error(s), 0 warning(s)</span></pre><figcaption>A registry value was also left in for the .pkg. Follow the fix and use target() to write each OS its own way.</figcaption></figure>
       <button type="button" class="run-t" id="rt-mac-practice" aria-controls="rp-mac-practice" aria-expanded="false"><span class="cmd"><code>init --practice</code></span><span class="d">Start a macOS installer.ts from a practice</span></button>
-      <figure class="run-p" id="rp-mac-practice" role="region" aria-labelledby="rt-mac-practice" style="--r4:3;--r2:4" hidden><div class="aw-bar"><span>Example ── macOS</span></div><pre class="rlog"><span class="rp">$</span> <span class="rc">kompou init my-plugin --practice audio-plugin-macos --set &quot;vendor=My Company&quot; --set &quot;plugin=My Plug-in&quot; --set identifier=com.mycompany.myplugin</span>
+      <figure class="run-p" id="rp-mac-practice" role="region" aria-labelledby="rt-mac-practice" style="--r4:3;--r2:5" hidden><div class="aw-bar"><span>Example ── macOS</span></div><pre class="rlog"><span class="rp">$</span> <span class="rc">kompou init my-plugin --practice audio-plugin-macos --set &quot;vendor=My Company&quot; --set &quot;plugin=My Plug-in&quot; --set identifier=com.mycompany.myplugin</span>
 <span class="ro">practice: ~/.kompou/practices/audio-plugin-macos.json</span>
 <span class="ro">create my-plugin/installer.ts</span>
 <span class="ro">create my-plugin/msi.d.ts</span>
@@ -1726,19 +1789,31 @@ built Uninstall installer.pkg (the uninstaller)</pre>
 
 <span class="ro">esbuild: ~/.kompou/bin/esbuild</span>
 <span class="ro">next: kompou build --target pkg</span>
+<span class="ro">optional, with Node.js: npm install (pins esbuild in the project, adds npm run typecheck)</span>
 <span class="rm"># installer.ts (excerpt)</span>
 <span class="ro">// ---- Audio Unit: /Library/Audio/Plug-Ins/Components/My Plug-in.component</span>
 <span class="ro">// - Audio Units are .component bundles in /Library/Audio/Plug-Ins/Components (for all users of the computer) or</span>
 <span class="ro">//   ~/Library/Audio/Plug-Ins/Components (for the owner of the home folder only). /System/Library/Components is</span>
 <span class="ro">//   reserved for Apple.</span></pre><figcaption>This example creates installer.ts from a practice. Each format’s folder comes with a comment citing its source.</figcaption></figure>
+      <button type="button" class="run-t" id="rt-mac-languages" aria-controls="rp-mac-languages" aria-expanded="false"><span class="cmd"><code>macos.pkg.cultures</code></span><span class="d">Put several languages in one .pkg</span></button>
+      <figure class="run-p" id="rp-mac-languages" role="region" aria-labelledby="rt-mac-languages" style="--r4:3;--r2:5" hidden><div class="aw-bar"><span>Example ── macOS</span></div><pre class="rlog"><span class="rp">$</span> <span class="rc">kompou build installer.ts --target pkg</span>
+<span class="ro">culture en-US (~/work/localized-pkg/strings/en-US.json)</span>
+<span class="ro">culture ja-JP (~/work/localized-pkg/strings/ja-JP.json)</span>
+<span class="ro">culture de-DE (~/work/localized-pkg/strings/de-DE.json)</span>
+<span class="ro">checked the definition for a .pkg (4 components, 4 files)</span>
+<span class="ro">built ~/work/localized-pkg/installer.pkg (3 packages, 4 files)</span>
+<span class="ro">built ~/work/localized-pkg/Uninstall installer.pkg (the uninstaller)</span></pre><figcaption>This example builds examples/localized-pkg. One .pkg holds three languages, and the installer follows the language of the Mac.</figcaption></figure>
+      <button type="button" class="run-t" id="rt-mac-gui" aria-controls="rp-mac-gui" aria-expanded="false"><span class="cmd"><code>kompou-gui</code></span><span class="d">Write and build in a window</span></button>
+      <figure class="run-p" id="rp-mac-gui" role="region" aria-labelledby="rt-mac-gui" style="--r4:3;--r2:5" hidden><div class="aw-bar"><span>Example ── macOS</span></div><pre class="rlog"><span class="rm"># opens installer.ts in the editor</span>
+<span class="rp">$</span> <span class="rc">open ~/.kompou/kompou-gui.app --args &quot;$PWD/installer.ts&quot;</span></pre><figcaption>This editor writes installer.ts and builds it into a .pkg, .dmg or .msi. Sign and notarize with kompou build --signing.</figcaption></figure>
       <button type="button" class="run-t" id="rt-mac-targets" aria-controls="rp-mac-targets" aria-expanded="false"><span class="cmd"><code>targets</code></span><span class="d">List the formats this kompou builds</span></button>
-      <figure class="run-p" id="rp-mac-targets" role="region" aria-labelledby="rt-mac-targets" style="--r4:3;--r2:4" hidden><div class="aw-bar"><span>Example ── macOS</span></div><pre class="rlog"><span class="rp">$</span> <span class="rc">kompou targets</span>
+      <figure class="run-p" id="rp-mac-targets" role="region" aria-labelledby="rt-mac-targets" style="--r4:3;--r2:5" hidden><div class="aw-bar"><span>Example ── macOS</span></div><pre class="rlog"><span class="rp">$</span> <span class="rc">kompou targets</span>
 <span class="ro">msi  Windows Installer package (default)</span>
 <span class="ro">pkg  macOS installer package</span>
 <span class="ro">dmg  macOS disk image with the installer package</span></pre><figcaption>This lists the formats kompou can build.</figcaption></figure>
     </div>
     <p class="daws" data-t="win"><b>What a .msi installs</b>Files / Registry / Shortcuts / Environment variables / Services / File associations / COM / .ini / Fonts / Firewall / Config file edits / Scheduled tasks / Permissions / AppSearch</p>
-    <p class="daws" data-t="mac"><b>What a .pkg installs</b>Files / Folders / Bundles (.app, .vst3, .component, .clap) / Symbolic links / launchd jobs / preinstall and postinstall / Installer pages (welcome, read me, license, conclusion) / Background picture</p>
+    <p class="daws" data-t="mac"><b>What a .pkg installs</b>Files / Folders / Bundles (.app, .vst3, .component, .clap) / Symbolic links / launchd jobs / preinstall and postinstall / Installer pages (welcome, read me, license, conclusion) / Background picture / Several languages</p>
   </div>
 </section>
 
@@ -1747,7 +1822,7 @@ built Uninstall installer.pkg (the uninstaller)</pre>
   <div class="wrap">
     <div class="head2">
       <div class="num"><b>05</b>One installer.ts</div>
-      <p>One installer.ts gives you the .msi for Windows and the .pkg and .dmg for macOS. Use <code>target()</code> only where the two differ.</p>
+      <p>One installer.ts gives you the .msi for Windows and the .pkg and .dmg for macOS. Use <code>target()</code> only where the two differ. The installer.ts from <code>kompou init</code> builds all three as it is.</p>
     </div>
     <div class="codepair tg-pair">
       <div class="file">
@@ -1797,11 +1872,50 @@ built Uninstall installer.pkg (the uninstaller)</pre>
   </div>
 </section>
 
-<!-- ============ FAQ ============ -->
-<section id="faq" class="band">
+<!-- ============ DESKTOP APP: kompou-gui ============ -->
+<section id="app" class="band">
   <div class="wrap">
     <div class="head2">
-      <div class="num"><b>06</b>FAQ</div>
+      <div class="num"><b>06</b>Desktop App</div>
+      <p>kompou-gui, the desktop app that comes with Kompou, lets you write and build installer.ts in a window. It edits the same installer.ts, so you can move between the app, the command line and your agent.</p>
+    </div>
+    <div class="cc grid" data-t="win">
+      <article class="cc-card gui-card">
+        <a class="gui-shot" href="../images/gui-editor.webp"><img src="../images/gui-editor.webp" width="1600" height="936" loading="lazy" alt="The kompou-gui editor: line 28 of installer.ts is marked, with the error and its fix on the right"></a>
+        <div class="tag">EDITOR</div>
+        <h3>Fix mistakes as you write</h3>
+        <p>The editor completes keys, values and file paths. It marks the line with the mistake and shows the fix next to it.</p>
+      </article>
+      <article class="cc-card gui-card">
+        <a class="gui-shot" href="../images/gui-previewer.webp"><img src="../images/gui-previewer.webp" width="1600" height="936" loading="lazy" alt="The kompou-gui previewer listing the files and the shortcut that the .msi of My App installs"></a>
+        <div class="tag">PREVIEWER</div>
+        <h3>See inside an .msi without installing it</h3>
+        <p>It lists the files, shortcuts and registry values an .msi installs, and what stays after uninstalling. It also opens .msi files made with other tools.</p>
+      </article>
+    </div>
+    <div class="cc grid" data-t="mac">
+      <article class="cc-card gui-card">
+        <a class="gui-shot" href="../images/gui-new.webp"><img src="../images/gui-new.webp" width="1600" height="936" loading="lazy" alt="The New installer dialog of kompou-gui: project name, location and package"></a>
+        <div class="tag">NEW INSTALLER</div>
+        <h3>Pick a name and a place, and start</h3>
+        <p>You get an installer.ts that builds for both Windows and macOS. For an audio plug-in, you can start from a practice.</p>
+      </article>
+      <article class="cc-card gui-card">
+        <a class="gui-shot" href="../images/gui-editor-pkg.webp"><img src="../images/gui-editor-pkg.webp" width="1600" height="936" loading="lazy" alt="The kompou-gui editor after a successful .pkg build"></a>
+        <div class="tag">EDITOR</div>
+        <h3>Build the .pkg and .dmg in the same window</h3>
+        <p>Choose the format next to Build. As you write, the editor completes keys, values and file paths.</p>
+      </article>
+    </div>
+    <a class="gui-more" href="https://github.com/cocotone/kompou/blob/main/docs/gui.md">Read more in gui.md <span aria-hidden="true">→</span></a>
+  </div>
+</section>
+
+<!-- ============ FAQ ============ -->
+<section id="faq">
+  <div class="wrap">
+    <div class="head2">
+      <div class="num"><b>07</b>FAQ</div>
       <p>What people often ask before they start.</p>
     </div>
     <div class="faq">
@@ -1814,6 +1928,7 @@ built Uninstall installer.pkg (the uninstaller)</pre>
       <details><summary>Can Kompou sign and notarize on its own?</summary><p>No. A signing tool you provide (jsign, signtool, rcodesign and others) signs, Apple notarizes, and Kompou handles the order and checks the result. These tools are not part of Kompou, and COCOTONE does not guarantee them.</p></details>
       <details><summary>Can I move an MSI built with another tool?</summary><p>Yes. kompou import turns a released .msi back into installer.ts and keeps the product’s IDs. From the next release, your Kompou-built .msi replaces the installed version.</p></details>
       <details><summary>Is there anything it cannot build?</summary><p>Yes. It does not build setup.exe bundles that install prerequisites, patches (.msp), MSIX or Linux packages. Fixes ship as a new version that replaces the old one.</p></details>
+      <details><summary>Can I use it without the command line?</summary><p>Yes. You can write and build installer.ts in the desktop app, kompou-gui. On Windows and macOS it comes with Kompou. On Linux, use the .deb, the .rpm or a package with -gui in its name from the releases page.</p></details>
       <details><summary>Is this a Microsoft product?</summary><p>No. Kompou is an independent open-source project by COCOTONE, Inc., not affiliated with Microsoft Corporation or Micro-Star International Co., Ltd. “MSI” here means only the Windows Installer package format (.msi).</p></details>
     </div>
   </div>
@@ -1830,9 +1945,11 @@ built Uninstall installer.pkg (the uninstaller)</pre>
         <div class="os" role="tablist" aria-label="Choose your OS">
           <button type="button" role="tab" data-os="win" aria-selected="true">Windows</button>
           <button type="button" role="tab" data-os="unix" aria-selected="false">macOS / Linux</button>
+          <button type="button" role="tab" data-os="brew" aria-selected="false">Homebrew</button>
         </div>
         <div class="cmdbox" data-os="win" role="tabpanel" aria-label="Windows (PowerShell)"><span class="pr" aria-hidden="true">PS&gt;</span><code>irm https://raw.githubusercontent.com/cocotone/kompou/main/install.ps1 | iex</code><button type="button" class="copy" data-copy aria-label="Copy the command"><svg aria-hidden="true"><use href="#i-copy"/></svg><span>Copy</span></button></div>
         <div class="cmdbox" data-os="unix" role="tabpanel" aria-label="macOS and Linux (Terminal)" hidden><span class="pr" aria-hidden="true">$</span><code>curl -fsSL https://raw.githubusercontent.com/cocotone/kompou/main/install.sh | sh</code><button type="button" class="copy" data-copy aria-label="Copy the command"><svg aria-hidden="true"><use href="#i-copy"/></svg><span>Copy</span></button></div>
+        <div class="cmdbox" data-os="brew" role="tabpanel" aria-label="Homebrew (macOS and Linux)" hidden><span class="pr" aria-hidden="true">$</span><code>brew install --cask cocotone/tap/kompou</code><button type="button" class="copy" data-copy aria-label="Copy the command"><svg aria-hidden="true"><use href="#i-copy"/></svg><span>Copy</span></button></div>
       </div>
     </div>
     <ol data-t="win">
@@ -1850,7 +1967,7 @@ built Uninstall installer.pkg (the uninstaller)</pre>
 <footer>
   <div class="wrap">
     <div>
-      <p>Kompou 1.3.2. Provided under the <a href="https://github.com/cocotone/kompou/blob/main/LICENSE">MIT License</a>, without warranty of any kind, including for the installers it builds. Test every installer on the target OS before you ship it.</p>
+      <p>Kompou 1.4.3. Provided under the <a href="https://github.com/cocotone/kompou/blob/main/LICENSE">MIT License</a>, without warranty of any kind, including for the installers it builds. Test every installer on the target OS before you ship it.</p>
       <p>Kompou is an independent open-source project. It is not affiliated with, endorsed by or sponsored by Microsoft Corporation or Micro-Star International Co., Ltd. “MSI” refers only to the Windows Installer package file format (.msi).</p>
       <p>Windows is a trademark of the Microsoft group of companies. Mac and macOS are trademarks of Apple Inc. VST is a registered trademark of Steinberg Media Technologies GmbH, and AAX is a trademark of Avid Technology, Inc. Other product names are trademarks of their respective owners. Screens and output shown are illustrative examples.</p>
       <p class="ai-links">For AI agents: <a href="../llms.txt">llms.txt</a><a href="../ai-integration.md">ai-integration.md</a></p>
@@ -1885,7 +2002,7 @@ built Uninstall installer.pkg (the uninstaller)</pre>
   }
 
   /* reveal targets, staggered among siblings */
-  var groups=[".head2",".risk",".pivot",".ba .col",".check",".note",".coop>div",".daws",".ind",".claims .col",".step",".faq",".specs",".cta .grid>*",".record",".lane-fig",".case-steps li",".stance",".people-line",".legal",".sub-head",".checklist",".points>div",".codemap",".flow",".dlg",".dlgs figcaption",".why .w",".codepair",".cc-card",".runs"];
+  var groups=[".head2",".risk",".pivot",".ba .col",".check",".note",".coop>div",".daws",".ind",".claims .col",".step",".faq",".specs",".cta .grid>*",".record",".lane-fig",".case-steps li",".stance",".people-line",".legal",".sub-head",".checklist",".points>div",".codemap",".flow",".dlg",".dlgs figcaption",".why .w",".codepair",".cc-card",".runs",".creed-say",".creed li"];
   var els=[];
   groups.forEach(function(sel){
     document.querySelectorAll(sel).forEach(function(el){
