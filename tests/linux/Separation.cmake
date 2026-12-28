@@ -52,8 +52,9 @@ if(NOT "${_called}" STREQUAL "${_callers}")
   problem("expected includes of the writers in ${_callers}, found them in '${_called}'")
 endif()
 
-# Texts that only the writers have: one of the .deb and one of the .rpm.
-foreach(_text "Priority: optional" "PayloadFilesHavePrefix")
+# Texts that only the writers have: one of the .deb and one of the .rpm. Both are inside a long text (Scripts.cpp): a compiler can
+# put a short one into the instructions, in pieces that this does not find (GCC for x86-64 with -O3).
+foreach(_text "deb-systemd-helper --quiet was-enabled" "systemctl --quiet is-active")
   file(STRINGS "${KOMPOU}" _found LIMIT_COUNT 1 REGEX "${_text}")
   if(LINUX_TARGETS AND NOT _found)
     problem("${KOMPOU} has the Linux targets, but not the text '${_text}' of their writers: name another one here")
