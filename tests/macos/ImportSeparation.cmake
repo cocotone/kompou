@@ -3,7 +3,8 @@
 #
 # - No other source file includes their headers but src/cli/Commands.cpp, and that only inside #if KOMPOU_MACOS_IMPORT. So the
 #   option changes nothing of how packages are built and signed, or of the import of a .msi.
-# - What they share with the import of Linux packages (core/CpioReader, core/Inflate, core/OutputFolder) is used by these two alone.
+# - What they share with the readers of Linux packages (core/CpioReader, core/Inflate, core/OutputFolder, core/PackageDiff) is used
+#   by these two alone.
 # - A kompou without the import has none of the code of the readers, and one with it has it.
 #
 #   cmake -DROOT=<the repository> -DKOMPOU=<kompou> -DMACOS_IMPORT=<ON|OFF> -P ImportSeparation.cmake
@@ -19,7 +20,7 @@ endmacro()
 set(_readers core/Xml dmg/Read pkg/Compare pkg/Import pkg/LanguagesReader pkg/OtherTools pkg/Read
     pkg/XarReader)
 list(JOIN _readers "|" _names)
-set(_shared "core/CpioReader|core/Inflate|core/OutputFolder")
+set(_shared "core/CpioReader|core/Inflate|core/OutputFolder|core/PackageDiff")
 set(_caller src/cli/Commands.cpp)
 set(_called FALSE)
 file(GLOB_RECURSE _sources RELATIVE "${ROOT}" "${ROOT}/src/*.cpp" "${ROOT}/src/*.h" "${ROOT}/porting/common/src/*.cpp"

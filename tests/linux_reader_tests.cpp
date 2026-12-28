@@ -1,5 +1,5 @@
-// Unit tests of `kompou import` of .deb and .rpm files (linuxpkg/Import) and its readers (linuxpkg/TarReader, DebReader, RpmReader,
-// RpmHeader, OtherTools, Unpack): what the writers make is read back, what a definition cannot say about a package of another tool is
+// Unit tests of `kompou import` and `kompou diff` of .deb and .rpm files (linuxpkg/Import, Compare) and their readers
+// (linuxpkg/TarReader, DebReader, RpmReader, RpmHeader, OtherTools, Unpack): what the writers make is read back, what a definition cannot say about a package of another tool is
 // named, and packages that are damaged or made to do harm are refused before anything is written. The crafted packages come from the
 // writers of Kompou, which write any path they are given, or are put together here as other tools write them; damaged ones come from a
 // fixed sequence of random numbers, so every run tests the same.
@@ -9,6 +9,7 @@
 #include "core/Compress.h"
 #include "core/Diagnostics.h"
 #include "core/Text.h"
+#include "linuxpkg/Compare.h"
 #include "linuxpkg/Deb.h"
 #include "linuxpkg/DebReader.h"
 #include "linuxpkg/Import.h"
@@ -906,8 +907,154 @@ void testOtherRpm() {
     CHECK_IMPORT_REFUSED("KOMPOU8001", "too many scripts", rpmOf({}, [](RpmHeader& h) { h.strings(kTriggerScripts, std::vector<std::string>(2000, "x")); }));
 }
 
+// ------------------------------------------------------------------ kompou diff
+
+/// The differences of two packages, or the codes of the errors with their files.
+std::string diff(const std::string& a, const std::string& b) {
+    PackageDiff r;
+    Diagnostics d;
+    if (diffPackages(a, b, r, d)) {
+        CHECK((r.changes == 0) == (r.text == "no differences\n"));
+        return r.text;
+    }
+    std::string codes;
+    for (auto& i : d.items) codes += i.code + " " + i.where + ": " + i.message + "\n";
+    return codes;
+}
+
+#define CHECK_DIFF(expected, ...)                                                                                              \
+    do {                                                                                                                       \
+        const std::string got = diff(__VA_ARGS__);                                                                             \
+        ++g_checks;                                                                                                            \
+        if (got != (expected)) {                                                                                               \
+            ++g_failures;                                                                                                      \
+            std::fprintf(stderr, "%s(%d): got\n%s", __FILE__, __LINE__, got.c_str());                                          \
+        }                                                                                                                      \
+    } while (0)
+
+/// The crafted packages have the same name each time: this one keeps its bytes.
+std::string keep(const std::string& name, const std::string& package) { return write(name, readBytes(package)); }
+
+void testDiff() {
+    using namespace rpmtag;
+    // Two releases of a product.
+    auto p = productOf({{kFolder + "a.txt", "one"}, {kFolder + "gone", "x"}, {kFolder + "near", "a.txt", 'l'}, {"/etc/unit.conf", "c"}});
+    p.deb.depends = {"libc6 (>= 2.34)", "zlib1g"};
+    p.rpm.requires_ = {"glibc >= 2.34", "zlib"};
+    p.description = "One line.\nAnother one.";
+    p.postinstall = "#!/bin/sh\necho one\necho two\n";
+    const auto deb = build(p, "deb"), rpm = build(p, "rpm");  // before productOf() writes other sources
+    auto q = productOf({{kFolder + "a.txt", "two"}, {kFolder + "near", "/etc/unit.conf", 'l'}, {kFolder + "new", "long"}, {"/etc/unit.conf", "cc", 'f', 0600}});
+    q.version = "1.1";
+    q.epoch = 2;
+    q.homepage = "https://example.com";
+    q.deb.depends = {"zlib1g", "libc6 (>= 2.36)"};
+    q.rpm.requires_ = {"zlib", "glibc >= 2.36"};
+    q.description = "One line.\nThe other one.";
+    q.postinstall = "#!/bin/sh\necho one\necho three\n";
+    const std::string files = "files\n"
+                              "  ~ /etc/unit.conf  mode 0644 -> 0600, size 1 byte -> 2 bytes\n"
+                              "  ~ /opt/unit/a.txt  content\n"
+                              "  - /opt/unit/gone  file 0644 root:root, 1 byte\n"
+                              "  ~ /opt/unit/near  target a.txt -> /etc/unit.conf\n"
+                              "  + /opt/unit/new  file 0644 root:root, 4 bytes\n";
+    CHECK_DIFF("no differences\n", deb, deb);
+    CHECK_DIFF("no differences\n", rpm, rpm);
+    CHECK_DIFF("control\n"
+               "  + Homepage: https://example.com\n"
+               "  ~ Version: 1.0 -> 2:1.1\n"
+               "  - Depends: libc6 (>= 2.34)\n"
+               "  + Depends: libc6 (>= 2.36)\n"
+               "control, Description\n"
+               "  - Another one.\n"
+               "  + The other one.\n"
+               "script postinst\n"
+               "  - echo two\n"
+               "  + echo three\n" + files, deb, build(q, "deb"));
+    CHECK_DIFF("header\n"
+               "  + Epoch: 2\n"
+               "  + URL: https://example.com\n"
+               "  ~ Version: 1.0 -> 1.1\n"
+               "  - Requires: glibc >= 2.34\n"
+               "  + Requires: glibc >= 2.36\n"
+               "header, Description\n"
+               "  - Another one.\n"
+               "  + The other one.\n"
+               "script post\n"
+               "  - echo two\n"
+               "  + echo three\n" + files, rpm, build(q, "rpm"));
+
+    // A .deb of another tool: the compression, the relations in one field over several lines, the files of the control archive.
+    const std::string end(1024, '\0');
+    auto crafted = [&](const std::string& name, const std::string& control, const std::string& more, const std::string& data) {
+        return keep(name, debOf(gzipCompress(tarEntry("./control", '0', control) + more + end), gzipCompress(data + end)));
+    };
+    const std::string control = "Package: unit\nVersion: 1\nDepends: a, b (>= 1),\n c | d\n";
+    const auto once = crafted("once.deb", control, "", tarEntry("./opt/a", '0', "a"));
+    CHECK_DIFF("no differences\n", once, crafted("order.deb", "package: unit\nDepends: c | d,b  (>= 1), a\nVersion: 1\n", "", tarEntry("opt/a", '0', "a")));
+    CHECK_DIFF("archive\n  ~ control.tar.gz -> control.tar.xz\n  ~ data.tar.gz -> data.tar.zst\n", once,
+               debOf(xzOf(tarEntry("./control", '0', control) + end), zstdOf(tarEntry("./opt/a", '0', "a") + end), "control.tar.xz", "data.tar.zst"));
+    CHECK_DIFF("control\n  + Pre-Depends: a\n  + a list of MD5 sums (md5sums)\n  + conffiles: /opt/a\n  + triggers: interest /opt\nscript config\n  + added, 3 bytes\n", once,
+               crafted("more.deb", control + "Pre-Depends: a\n", tarEntry("./conffiles", '0', "/opt/a\n") + tarEntry("./triggers", '0', "# why\ninterest  /opt\n") + tarEntry("./md5sums", '0', "x") + tarEntry("./config", '0', "abc"),
+                       tarEntry("./opt/a", '0', "a")));
+    // Owners, kinds, a path that is there twice, and names that a terminal would act on.
+    CHECK_DIFF("files\n  ~ /opt/a  mode 0644 -> 4755, owner root:root -> unit:staff\n", once, crafted("owner.deb", control, "", tarEntry("./opt/a", '0', "a", "0004755", "unit", "staff")));
+    CHECK_DIFF("files\n  ~ /opt/a  file 0644 root:root, 1 byte -> link 0644 root:root -> b\n", once, crafted("link.deb", control, "", tarEntry("./opt/a", '2', "b")));
+    CHECK_DIFF("files\n  ~ /opt/a  file 0644 root:root, 1 byte -> special file 0644 root:root\n", once, crafted("device.deb", control, "", tarEntry("./opt/a", '3')));
+    CHECK_DIFF("files\n  + /opt/a (number 2 with this path)  file 0644 root:root, 3 bytes\n", once, crafted("twice.deb", control, "", tarEntry("./opt/a", '0', "a") + tarEntry("opt/a", '0', "two")));
+    CHECK_DIFF("files\n  + /opt/\\u001b[2J\\u000a  link 0644 root:root -> \\u0007\n", once, crafted("escape.deb", control, "", tarEntry("./opt/a", '0', "a") + tarEntry("./opt/\x1b[2J\n", '2', "\x07")));
+    // Another name of a file: which one the archive has first says nothing.
+    const auto copies = crafted("copies.deb", control, "", tarEntry("./opt/a", '0', "a") + tarEntry("./opt/b", '0', "a"));
+    const auto hard = crafted("hard.deb", control, "", tarEntry("./opt/a", '0', "a") + tarEntry("./opt/b", '1', "./opt/a"));
+    CHECK_DIFF("files\n  ~ /opt/b  another name of none -> /opt/a\n", copies, hard);
+    CHECK_DIFF("no differences\n", hard, crafted("hard2.deb", control, "", tarEntry("./opt/b", '0', "a") + tarEntry("./opt/a", '1', "opt/b")));
+    CHECK(diff(once, crafted("nothing.deb", control, "", tarEntry("./opt/b", '1', "./opt/a"))).find("a hard link to nothing: ./opt/b -> ./opt/a") != std::string::npos);
+
+    // An .rpm of another tool. rpmbuild writes the version of the package into it several times.
+    const std::string data = "data";
+    const std::vector<RpmEntry> entries = {{"/etc/a.conf", 0100644, "a", 0, 1, kConfig}, {"/usr/bin/a", 0100755, "", 7, 2, 0, "root", "", data}, {"/usr/bin/b", 0100755, data, 7, 2}, {"/var/log/a", 0100644, "", 0, 1, kGhost}};
+    auto header = [&](const std::string& version, const std::function<void(RpmHeader&)>& more = {}) {
+        return [=](RpmHeader& h) {
+            h.string(kVersion, version);
+            relationsOf(h, kProvides, {{"Unit_Tool", kEqual, version + "-1"}, {"Unit_Tool(x86-64)", kEqual, version + "-1"}, {"config(Unit_Tool)", kEqual | kConfigRelation, version + "-1"}});
+            relationsOf(h, kRequires, {{"/bin/sh", kInterpreter | kScriptPreIn << 1, ""}, {"lib", kEqual, "1-1"}});
+            h.string(kPostIn, "echo post"), h.string(kPostInProg, "/bin/sh");
+            if (more) more(h);
+        };
+    };
+    const auto first = keep("first.rpm", rpmOf(entries, header("1")));
+    CHECK_DIFF("header\n  ~ Version: 1 -> 2\n", first, keep("second.rpm", rpmOf(entries, header("2"))));
+    CHECK_DIFF("header\n  + Provides: Unit_Tool = 0\n  - Provides: Unit_Tool = the version of the package\n  - Provides: Unit_Tool(x86-64) = the version of the package\n"
+               "  - Provides: config(Unit_Tool) = the version of the package\n  - Requires(post): /bin/sh\n  + Requires(pre,post): /bin/sh\n  - Requires: lib = 1-1\n"
+               "script post\n  ~ run by /bin/sh -> <lua>\n  - echo post\n  + print(1)\nscript trigger-1\n  + added, 1 byte, run by /bin/sh\n",
+               first, rpmOf(entries, header("1", [&](RpmHeader& h) {
+                   relationsOf(h, kProvides, {{"Unit_Tool", kEqual, "0"}});
+                   relationsOf(h, kRequires, {{"/bin/sh", kInterpreter | kScriptPreIn | kScriptPreIn << 1, ""}});
+                   h.string(kPostIn, "print(1)"), h.string(kPostInProg, "<lua>"), h.strings(kTriggerScripts, {"t"});
+               })));
+    auto changed = entries;
+    changed[0].flags = kConfig | kNoReplace;
+    changed[1] = {"/usr/bin/a", 0100755, data, 0, 1, 0, "root", "cap_net_raw=ep"};
+    changed[2] = {"/usr/bin/b", 0100755, data};
+    changed[3].flags = 0;
+    CHECK_DIFF("files\n  ~ /etc/a.conf  flags config -> config noreplace\n  ~ /usr/bin/a  capabilities none -> cap_net_raw=ep\n  ~ /usr/bin/b  another name of /usr/bin/a -> none\n  ~ /var/log/a  flags ghost -> none\n",
+               first, rpmOf(changed, header("1")));
+    CHECK_DIFF("archive\n  ~ a package to install -> a source package\n", first, rpmOf(entries, header("1", [](RpmHeader& h) { h.remove(kSourceRpm); })));
+    CHECK(diff(first, rpmOf({{"/opt/a", 0100644, "a"}}, [](RpmHeader& h) { h.strings(kBaseNames, {"b"}); })).find("its files are not those of its header: /opt/a") != std::string::npos);
+    CHECK(diff(first, rpmOf({{"/opt/a", 0100644, "a"}, {"/opt/a", 0100644, "b"}})).find("there twice") != std::string::npos);
+
+    // Files that cannot be read: each is named.
+    const auto bad = write("bad.deb", "!<arch>\ndebian-binary   ");
+    CHECK_DIFF("KOMPOU6020 " + bad + ": cannot read the package: it ends too early\nKOMPOU6020 " + bad + ": cannot read the package: it ends too early\n", bad, bad);
+    // Many files in a small package.
+    CHECK(diff(once, debOf(gzipCompress(tarEntry("./control", '0', control) + end), gzipCompress(tarOf([](TarWriter& w) {
+        for (int i = 0; i < 1000001; ++i) w.directory("./" + std::to_string(i) + "/", 0755);
+    })))).find("the package has too many files") != std::string::npos);
+}
+
 void testDamaged() {
-    // Whatever is changed, the import ends with a definition or with an error of its own, and writes nothing outside.
+    // Whatever is changed, the import ends with a definition or with an error of its own, and writes nothing outside. `kompou diff` ends
+    // with differences, none or an error.
     std::mt19937 random(20261228);
     auto damage = [&](std::string s, size_t from) {
         const int changes = 1 + int(random() % 4);
@@ -935,7 +1082,7 @@ void testDamaged() {
     none.int32(1000, {1});
     const auto start = parsed.lead + none.paddedBytes(kSignatureRegion);
     const auto kept = std::distance(fs::directory_iterator(g_work), {});
-    size_t refused = 0, read = 0;
+    size_t refused = 0, read = 0, notCompared = 0, compared = 0;
     auto check = [&](const std::string& name, const std::string& bytes) {
         std::error_code ec;
         const auto r = import(write(name, bytes), "damaged");
@@ -943,6 +1090,8 @@ void testDamaged() {
         // With warnings, it is read as a package of another tool.
         CHECK(r.ok ? r.codes.find("KOMPOU800") == std::string::npos : r.codes == "KOMPOU8001 " || r.codes == "KOMPOU8004 " || r.codes == "KOMPOU8005 ");
         fs::remove_all(g_work / "damaged", ec);
+        const auto text = diff(file(name == "damaged.deb" ? "whole.deb" : "whole.rpm"), file(name));
+        ++(startsWith(text, "KOMPOU6020 ") ? notCompared : compared);
     };
     for (int i = 0; i < 700; ++i) {
         check("damaged.deb", damage(deb, 0));
@@ -953,8 +1102,8 @@ void testDamaged() {
         check("damaged.rpm", damage(rpm, 0));
         check("damaged.rpm", start + damage(parsed.header, 0) + rpm.substr(size_t(parsed.payload)));
     }
-    std::printf("damaged packages: %zu refused, %zu read\n", refused, read);
-    CHECK(refused > 1000 && std::distance(fs::directory_iterator(g_work), {}) <= kept + 3);
+    std::printf("damaged packages: %zu refused, %zu read; %zu not compared, %zu compared\n", refused, read, notCompared, compared);
+    CHECK(refused > 1000 && notCompared > 1000 && compared > 100 && std::distance(fs::directory_iterator(g_work), {}) <= kept + 3);
 }
 
 } // namespace
@@ -972,7 +1121,7 @@ int main(int argc, char** argv) {
     fs::remove_all(g_work, ec);
     fs::create_directories(g_work);
     const std::pair<const char*, void (*)()> tests[] = {
-        {"tar", testTar}, {"header", testHeader}, {"compression", testCompression}, {"import", testImport}, {"other tools", testOtherTools}, {"a .deb of another tool", testOtherDeb}, {"an .rpm of another tool", testOtherRpm}, {"damaged packages", testDamaged}};
+        {"tar", testTar}, {"header", testHeader}, {"compression", testCompression}, {"import", testImport}, {"other tools", testOtherTools}, {"a .deb of another tool", testOtherDeb}, {"an .rpm of another tool", testOtherRpm}, {"diff", testDiff}, {"damaged packages", testDamaged}};
     for (auto& [name, run] : tests) {
         const int before = g_failures;
         try {

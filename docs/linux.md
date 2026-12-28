@@ -35,7 +35,8 @@ another tool.
 
 ## Enabling the Linux targets
 
-The writers of `.deb` and `.rpm` files, the signing of an `.rpm`, and the [import](#importing-a-deb-or-an-rpm) of both are compiled only with `-DKOMPOU_LINUX_TARGETS=ON`:
+The writers of `.deb` and `.rpm` files, the signing of an `.rpm`, and the [import](#importing-a-deb-or-an-rpm) and
+[comparison](cli.md#two-deb-or-two-rpm-files) of both are compiled only with `-DKOMPOU_LINUX_TARGETS=ON`:
 
 ```console
 cmake --preset x64 -DKOMPOU_LINUX_TARGETS=ON                                      # Windows
@@ -49,10 +50,10 @@ Without the option (the default, and the release presets `*-all-hosts`):
 
 - `kompou build --target deb`, `--target rpm` and `kompou sign --stage rpm` stop with `KOMPOU0005`, and `kompou targets` lists `deb` and
   `rpm` as `not in this build`.
-- `kompou import` of a `.deb` or `.rpm` stops with `KOMPOU0005` too.
+- `kompou import` and `kompou diff` of a `.deb` or `.rpm` stop with `KOMPOU0005` too.
 - `target()` and the `linux` section of a definition work, so that one definition builds with both. `kompou init --practice
   audio-plugin-linux` writes its definition.
-- kompou does not contain XZ Embedded and the decoder of zstd, which only the import needs. With `KOMPOU_MACOS_TARGETS=OFF` too, it does
+- kompou does not contain XZ Embedded and the decoder of zstd, which only reading packages needs. With `KOMPOU_MACOS_TARGETS=OFF` too, it does
   not contain miniz either ([macos.md](macos.md#a-kompou-without-the-macos-targets)).
 
 ## Building for Linux
@@ -560,6 +561,8 @@ $ SOURCE_DATE_EPOCH=1700000000 kompou build imported/installer.ts --target deb -
 $ cmp unit-synth.deb rebuilt.deb
 ```
 
+When the bytes of two packages differ, `kompou diff` says where ([cli.md](cli.md#two-deb-or-two-rpm-files)).
+
 It works on Windows, macOS and Linux, and is experimental as the targets are ([above](#enabling-the-linux-targets)).
 
 | From | To |
@@ -593,8 +596,7 @@ different, also one of Kompou that this version would write in another way, is r
 tool](#importing-a-package-of-another-tool), and the import names the part that differs.
 
 The package is read and checked as a whole before the first file is written. The import runs nothing of it, but the definition builds
-a package with its scripts: read them, in `linux/`, before you install one that you made from a package of someone else. `kompou diff`
-does not compare `.deb` and `.rpm` files.
+a package with its scripts: read them, in `linux/`, before you install one that you made from a package of someone else.
 
 ### Importing a package of another tool
 
@@ -605,7 +607,10 @@ these tools can write. What is missing is listed at the top of `installer.ts`, w
 ```console
 $ kompou import unit-tool_2.0-3_amd64.deb -o imported/installer.ts
 $ kompou build imported/installer.ts --target deb -o rebuilt.deb
+$ kompou diff unit-tool_2.0-3_amd64.deb rebuilt.deb
 ```
+
+The [comparison](cli.md#two-deb-or-two-rpm-files) lists every relation, script and file that the rebuilt package has otherwise.
 
 | From | To |
 | ---- | -- |
@@ -661,17 +666,19 @@ old ones are; gzip, xz and zstd are read.
 | reading an `.rpm`: header, cpio | `src/linuxpkg/RpmReader.cpp`, `RpmHeader.cpp`, `src/core/CpioReader.cpp` |
 | `kompou import` of both | `src/linuxpkg/Import.cpp`, `src/core/OutputFolder.cpp` |
 | what packages of other tools say, in the words of a definition | `src/linuxpkg/OtherTools.cpp` |
+| `kompou diff` of both | `src/linuxpkg/Compare.cpp`, `src/core/PackageDiff.cpp` |
 
 The tests of a build with the targets (`ctest -R linux`) build each package twice, compare it with the bytes that every system has to give,
 and read it back with libarchive (`bsdtar`). `import.deb-*` and `import.rpm-*` build packages, import them, build them again and compare the
 bytes; `import.deb-other` and `import.rpm-other` do it with packages as other tools write them, and compare the definitions and the
-files; `linux.readers` ([tests/linux_reader_tests.cpp](../tests/linux_reader_tests.cpp)) imports crafted and damaged ones. A new key, or
+files; `linux.readers` ([tests/linux_reader_tests.cpp](../tests/linux_reader_tests.cpp)) imports and compares crafted and damaged ones, and
+`diff.linux` compares packages from the command line. A new key, or
 a change to what the writers write, needs its counterpart in `src/linuxpkg/Import.cpp`, or these tests fail. A build without the targets
 has `linux.not-built-*` instead, which check the refusal.
 
 `linux.separation`, in every build, keeps the writers apart from the rest of Kompou: only `src/pipeline/BuildPipeline.cpp` and
-`src/cli/SignCommand.cpp` call them, and only `src/cli/Commands.cpp` calls the import, inside `#if KOMPOU_LINUX_TARGETS`, the writers of the other packages use nothing of
-`src/linuxpkg` but the names of the folders, and a kompou built without the targets has none of their code.
+`src/cli/SignCommand.cpp` call them, and only `src/cli/Commands.cpp` calls the import and the comparison, inside
+`#if KOMPOU_LINUX_TARGETS`, the writers of the other packages use nothing of `src/linuxpkg` but the names of the folders, and a kompou built without the targets has none of their code.
 
 [tests/linux/install-check.sh](../tests/linux/install-check.sh) (`.deb`) and
 [install-check-rpm.sh](../tests/linux/install-check-rpm.sh) (`.rpm`) install, upgrade and remove two releases of that package and check
@@ -691,4 +698,5 @@ of all of them have to be the same bytes, and are installed on Debian, Ubuntu, F
 ## Diagnostics
 
 The checks of the Linux targets use the codes `KOMPOU1800`–`1899` (the definition) and `KOMPOU4200`–`4299` (writing the packages), and the
-codes of `.msi` builds where the mistake is the same. The import uses those of `kompou import` (`KOMPOU8000`–`8099`). See [diagnostics.md](diagnostics.md#linux-packages-kompou18001899).
+codes of `.msi` builds where the mistake is the same. The import uses those of `kompou import` (`KOMPOU8000`–`8099`), and
+the comparison `KOMPOU6020` and `KOMPOU6021`. See [diagnostics.md](diagnostics.md#linux-packages-kompou18001899).

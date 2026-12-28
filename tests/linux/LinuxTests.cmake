@@ -81,6 +81,11 @@ if(NOT WIN32)
     list(APPEND _linux_tests import.${_format}-other)
   endforeach()
 endif()
+# `kompou diff` of these packages, and of files that are not two of one kind (DiffLinux.cmake).
+add_test(NAME diff.linux
+         COMMAND ${CMAKE_COMMAND} -DKOMPOU=$<TARGET_FILE:kompou> "-DENTRY=${_linux_keys}" "-DOTHER=${_linux_root}/examples/hello/installer.ts"
+                 "-DWORK=${_linux_out}/diff-linux" -P "${CMAKE_CURRENT_LIST_DIR}/DiffLinux.cmake")
+list(APPEND _linux_tests diff.linux)
 add_test(NAME linux.source-date-epoch
          COMMAND ${CMAKE_COMMAND} -E env SOURCE_DATE_EPOCH=yesterday
                  $<TARGET_FILE:kompou> build "${_linux_keys}" --target deb -o "${_linux_out}/sde.deb")

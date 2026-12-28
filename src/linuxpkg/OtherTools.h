@@ -1,17 +1,21 @@
 // What a .deb or .rpm that another tool built (dpkg-deb, rpmbuild) says about itself, in the words of a definition, for `kompou import`
 // (linuxpkg/Import.h). A definition has no key for much of it: relations such as Breaks or Suggests, triggers.
 // Nothing of that goes missing without being named: it is in `changed`, `leftOut` or `notes`.
+//
+// The parts that `kompou diff` reads as well (linuxpkg/Compare.h) are below, on their own.
 #pragma once
 
 #include "linuxpkg/DebReader.h"
 #include "linuxpkg/Lower.h"
 #include "linuxpkg/RpmHeader.h"
+#include "linuxpkg/RpmTags.h"
 
 #include <cstdint>
 #include <map>
 #include <set>
 #include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace kompou::linuxpkg {
@@ -51,6 +55,36 @@ struct OtherPackage {
 /// Throw Unsupported, or std::runtime_error when the package is damaged.
 OtherPackage describeDeb(const DebFile& deb);
 OtherPackage describeRpm(const RpmHeader& header);
+
+/// The fields of a control file (deb-control(5)): name and value by the name in lowercase, as dpkg compares them. A value of several
+/// lines is without the space at the start of each.
+std::map<std::string, std::pair<std::string, std::string>> debFields(const std::string& control);
+
+struct RpmRelationEntry {
+    std::string name, version, text;  // `text`: "name >= 1.2"
+    uint32_t flags = 0;
+};
+std::vector<RpmRelationEntry> rpmRelations(const RpmHeader& header, const rpmtag::RelationTags& tags);
+
+/// The scripts of an .rpm and of its triggers ("trigger-1").
+std::vector<OtherPackage::Script> rpmScripts(const RpmHeader& header);
+
+/// What the header of an .rpm says about a file.
+struct RpmFileEntry {
+    std::string path;
+    uint32_t mode = 0;  // with the kind
+    uint64_t size = 0;
+    uint32_t flags = 0;
+    std::string link, owner, capabilities;  // `owner`: "user:group"
+};
+std::vector<RpmFileEntry> rpmFiles(const RpmHeader& header);
+
+/// The installed path of an entry of an archive, "/opt/example" for "./opt/example/"; "/" for the folder at the top. Some tools leave
+/// out the "." or all of the "./".
+std::string installedPath(const std::string& archived);
+
+/// "user:group" of an entry of a .deb: dpkg takes the names when the system has them, else the numbers.
+std::string ownerOf(const TarEntry& entry);
 
 /// "a, b, c and 4 more": up to five of `names`, of `all` (0: as many as there are).
 std::string shortList(const std::vector<std::string>& names, size_t all = 0);

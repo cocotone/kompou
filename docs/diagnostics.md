@@ -133,7 +133,7 @@ From v1.0.0 the codes are stable:
 - A warning becomes an error, or an error becomes a warning, only in a new major version.
 - The codes of macOS packages are stable from v1.3.0.
 - The codes of Linux packages are [experimental](compatibility.md#experimental): their meaning and severity may change in a minor
-  version. They are not reused either. So are those of reading `.pkg` and `.dmg` files: `KOMPOU6020`, `KOMPOU6021` and
+  version. They are not reused either. So are those of reading `.pkg`, `.dmg`, `.deb` and `.rpm` files: `KOMPOU6020`, `KOMPOU6021` and
   `KOMPOU8005`–`8016`.
 
 The ctest `diagnostics.coverage` keeps this list, the code and the tests in step: every code that
@@ -580,8 +580,8 @@ needs Windows Installer ([platforms.md](platforms.md)). It is not in the table b
 | `KOMPOU6010` | error | a component GUID now describes another key path |
 | `KOMPOU6011` | warning | a key path has a new component GUID |
 | `KOMPOU6012` | warning | a file version went down |
-| `KOMPOU6020` | error | `kompou diff`: a `.pkg` cannot be read, or the files are disk images, which are not compared |
-| `KOMPOU6021` | error | `kompou diff`: the two files are not packages of the same kind (a `.msi` and a `.pkg`) |
+| `KOMPOU6020` | error | `kompou diff`: a `.pkg`, `.deb` or `.rpm` cannot be read, or the files are disk images, which are not compared |
+| `KOMPOU6021` | error | `kompou diff`: the two files are not packages of the same kind (a `.msi` and a `.pkg`, or a `.deb` and an `.rpm`) |
 
 ### `kompou preview` (`KOMPOU7000`–`7099`)
 

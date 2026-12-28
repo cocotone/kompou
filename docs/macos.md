@@ -959,7 +959,7 @@ deleted afterwards, as `tests/macos/local/run.sh` does. Builds and `ctest` insta
 | reading a `.pkg`: xar, cpio, the archive | `src/pkg/XarReader.cpp`, `src/core/CpioReader.cpp`, `src/pkg/Read.cpp` |
 | reading a `.dmg`: UDIF, HFS+, `.DS_Store` | `src/dmg/Read.cpp` |
 | `kompou import` of a `.pkg` or `.dmg`; what it takes from one of another tool | `src/pkg/Import.cpp`; `src/pkg/OtherTools.cpp` |
-| `kompou diff` of two `.pkg` files | `src/pkg/Compare.cpp` |
+| `kompou diff` of two `.pkg` files | `src/pkg/Compare.cpp`, `src/core/PackageDiff.cpp` |
 | the packages for the checks; the checks | `tests/macos/ci/build-pkgs.sh`; `tests/macos/ci/*-check.sh` |
 
 The files that read are compiled with `KOMPOU_MACOS_IMPORT` only ([Enabling the import](#enabling-the-import)). The writers must not use them.

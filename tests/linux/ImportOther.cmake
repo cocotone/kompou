@@ -52,3 +52,18 @@ if(_first_files STREQUAL "" OR NOT "${_first_files}" STREQUAL "${_second_files}"
   message(FATAL_ERROR "the rebuilt package has other files:\n${_first_files}\n${_second_files}")
 endif()
 message("the rebuilt ${KIND} has the same files as the original")
+
+# `kompou diff` of the two says what the warnings said.
+run("the comparison" "${KOMPOU}" diff "${WORK}/original/other.${KIND}" "${WORK}/rebuilt.${KIND}")
+if(KIND STREQUAL "deb")
+  set(_expected "  ~ data\\.tar\\.zst -> data\\.tar\\.gz\n" "\n  - Breaks: unit-old " "\nscript postinst\n" "\n  - /srv/data  file 0644 root:root, 4 bytes\n"
+      "\n  ~ /usr/share/unit/as-unit  mode 6755 -> 2755, owner unit:root -> root:root\n" "\n  ~ /usr/bin/unit-again  another name of /usr/bin/unit -> none\n")
+else()
+  set(_expected "zstd -> the payload compressed with gzip\n" "\n  - Suggests: unit-doc\n" "\nscript pretrans\n  - removed, 10 bytes, run by <lua>\n" "\n  ~ /etc/unit.conf  flags config -> config noreplace\n"
+      "\n  ~ /usr/bin/ping  capabilities cap_net_raw=ep -> none\n" "\n  - /var/log/unit\\.log  file 0644 root:root, 0 bytes, ghost\n")
+endif()
+foreach(_part IN LISTS _expected)
+  if(NOT _out MATCHES "${_part}")
+    message(FATAL_ERROR "the comparison does not say '${_part}'")
+  endif()
+endforeach()

@@ -21,6 +21,7 @@ kompou validate <package.msi> [--cub darice.cub] [--verbose]
 kompou dump <package.msi> [-o tables.json] [--all]
 kompou diff <old.msi> <new.msi> [--all] [--no-upgrade-check]
 kompou diff <old.pkg> <new.pkg>
+kompou diff <old.deb> <new.deb>
 kompou preview <package.msi> [-o dir] [--dialog Name]... [--state State] [--set Property=Value]... [--dpi N]
 kompou inspect <package.msi> [-o report.json] [--scope machine|user] [--set Property=Value]...
 kompou import <package.msi|package.pkg|image.dmg|package.deb|package.rpm> [-o installer.ts] [--force] [--uninstaller <file>]
@@ -391,6 +392,48 @@ and `--no-upgrade-check` change nothing. The exit code is 1 only when the packag
 | ---- | -------- | ------- |
 | `KOMPOU6020` | error | a `.pkg` cannot be read: it is damaged, or its Payload is compressed with something other than gzip (`pkgbuild --compression latest`). Two `.dmg` files are not compared: copy the `.pkg` files out of them |
 | `KOMPOU6021` | error | the files are not packages of the same kind, a `.msi` and a `.pkg` for one |
+
+### Two .deb or two .rpm files
+
+This comparison is experimental too: only a kompou built with `KOMPOU_LINUX_TARGETS` has it, and the released one refuses `.deb` and `.rpm`
+files (`KOMPOU0005`, [linux.md](linux.md#enabling-the-linux-targets)).
+
+Two Linux packages of one format, of Kompou or another tool, are compared by what they say and install. The output has a section for
+each part that differs:
+
+- how the files and the control archive are compressed, and whether an `.rpm` is signed (not by whom, and the signature is not checked);
+- the fields of the control file (`.deb`) or the header (`.rpm`). The relations to other packages, the configuration files of a `.deb`
+  and the triggers are lists whose order does not count. A description is compared line by line;
+- the scripts, line by line; of an `.rpm` also the program that runs them;
+- each path: its kind, mode, owner and size, and its content or the target of a link, or that it is another name of a file (a hard
+  link); of an `.rpm` also the flags, such as `config` and `ghost`, and the capabilities.
+
+```console
+> kompou diff unit-synth-1.0.deb unit-synth-1.1.deb
+control
+  ~ Version: 1.0 -> 1.1
+  - Depends: libc6 (>= 2.34)
+  + Depends: libc6 (>= 2.35)
+script postinst
+  + chmod 0600 /etc/unit-synth/secret.conf
+files
+  ~ /etc/unit-synth/secret.conf  mode 0644 -> 0600
+  ~ /opt/unit-synth/unit-synth  size 81920 bytes -> 86016 bytes
+  + /opt/unit-synth/presets/warm.json  file 0644 root:root, 312 bytes
+```
+
+The times, the list of MD5 sums in a `.deb`, and what an `.rpm` says of its build are not compared. So two builds of one definition at
+different times give `no differences`; to know whether two files are the same, compare their bytes. In the `Provides` and `Requires` of
+an `.rpm`, `= the version of the package` stands for the version that rpm packages repeat with their own name, which differs in every
+release.
+
+There are no upgrade checks, and `--all` and `--no-upgrade-check` change nothing. The exit code is 1 only when the packages cannot be
+compared:
+
+| Code | Severity | Problem |
+| ---- | -------- | ------- |
+| `KOMPOU6020` | error | a package cannot be read: it is damaged, or compressed with something other than gzip, xz or zstd |
+| `KOMPOU6021` | error | the files are not packages of the same kind, a `.deb` and an `.rpm` for one |
 
 ## preview
 

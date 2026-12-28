@@ -91,12 +91,6 @@ public:
         if (!isUtf8(summary) || !isUtf8(description)) out.notes.push_back("texts that are not UTF-8 are read as Latin-1");
     }
 
-    void script(const std::string& name, const std::string& text, const std::string& program = {}) {
-        if (text.empty() && program.empty()) return;
-        if (out.scripts.size() >= kMaxScripts) throw std::runtime_error("the package has too many scripts");
-        out.scripts.push_back({name, text, program});
-    }
-
     void leaveOut(const std::string& what) { out.leftOut.push_back(what); }
 
     OtherPackage out;
@@ -107,8 +101,24 @@ private:
     }
 };
 
-/// The fields of a control file (deb-control(5)), by their names in lowercase, as dpkg compares them.
-std::map<std::string, std::pair<std::string, std::string>> fieldsOf(const std::string& control) {
+using rpmtag::RelationTags;
+
+/// Whether the build finds this requirement in the programs of the package again (Contents::checkPrograms in linuxpkg/Lower.cpp).
+bool isFoundAgain(const std::string& name, ir::Platform platform) {
+    const auto library = name.substr(0, name.find('('));
+    return library.find(".so") != std::string::npos && (startsWith(library, "lib") || startsWith(library, "ld")) &&
+           endsWith(name, "(64bit)") == (platform != ir::Platform::X86);
+}
+
+struct TriggerKind { const char* name; uint32_t script, program; const RelationTags& on; };
+constexpr TriggerKind kTriggerKinds[] = {
+    {"trigger", rpmtag::kTriggerScripts, rpmtag::kTriggerScriptProg, rpmtag::kTriggers},
+    {"filetrigger", rpmtag::kFileTriggerScripts, rpmtag::kFileTriggerScriptProg, rpmtag::kFileTriggers},
+    {"transfiletrigger", rpmtag::kTransFileTriggerScripts, rpmtag::kTransFileTriggerScriptProg, rpmtag::kTransFileTriggers}};
+
+} // namespace
+
+std::map<std::string, std::pair<std::string, std::string>> debFields(const std::string& control) {
     std::map<std::string, std::pair<std::string, std::string>> out;
     std::string* last = nullptr;
     for (auto line : split(control, '\n')) {
@@ -129,13 +139,6 @@ std::map<std::string, std::pair<std::string, std::string>> fieldsOf(const std::s
     return out;
 }
 
-using rpmtag::RelationTags;
-
-struct RpmRelationEntry {
-    std::string name, version, text;  // `text`: "name >= 1.2"
-    uint32_t flags = 0;
-};
-
 std::vector<RpmRelationEntry> rpmRelations(const RpmHeader& h, const RelationTags& tags) {
     const auto names = h.stringValues(tags.name), versions = h.stringValues(tags.version);
     const auto flags = h.numbers(tags.flags);
@@ -153,14 +156,56 @@ std::vector<RpmRelationEntry> rpmRelations(const RpmHeader& h, const RelationTag
     return out;
 }
 
-/// Whether the build finds this requirement in the programs of the package again (Contents::checkPrograms in linuxpkg/Lower.cpp).
-bool isFoundAgain(const std::string& name, ir::Platform platform) {
-    const auto library = name.substr(0, name.find('('));
-    return library.find(".so") != std::string::npos && (startsWith(library, "lib") || startsWith(library, "ld")) &&
-           endsWith(name, "(64bit)") == (platform != ir::Platform::X86);
+std::vector<OtherPackage::Script> rpmScripts(const RpmHeader& h) {
+    using namespace rpmtag;
+    std::vector<OtherPackage::Script> out;
+    auto add = [&](const std::string& name, const std::string& text, const std::string& program) {
+        if (text.empty() && program.empty()) return;
+        if (out.size() >= kMaxScripts) throw std::runtime_error("the package has too many scripts");
+        out.push_back({name, text, program});
+    };
+    const struct { const char* name; uint32_t script, program; } scripts[] = {
+        {"pre", kPreIn, kPreInProg}, {"post", kPostIn, kPostInProg}, {"preun", kPreUn, kPreUnProg}, {"postun", kPostUn, kPostUnProg},
+        {"pretrans", kPreTrans, kPreTransProg}, {"posttrans", kPostTrans, kPostTransProg}, {"preuntrans", kPreUnTrans, kPreUnTransProg},
+        {"postuntrans", kPostUnTrans, kPostUnTransProg}, {"verifyscript", kVerifyScript, kVerifyScriptProg}};
+    for (auto& s : scripts) {
+        const auto text = h.stringValues(s.script);
+        add(s.name, text.empty() ? std::string() : text[0], join(h.stringValues(s.program), " "));
+    }
+    for (auto& t : kTriggerKinds) {
+        const auto texts = h.stringValues(t.script), programs = h.stringValues(t.program);
+        for (size_t i = 0; i < texts.size(); ++i) add(t.name + ("-" + std::to_string(i + 1)), texts[i], i < programs.size() ? programs[i] : "/bin/sh");
+    }
+    return out;
 }
 
-} // namespace
+std::vector<RpmFileEntry> rpmFiles(const RpmHeader& h) {
+    using namespace rpmtag;
+    const auto names = h.stringValues(kBaseNames), folders = h.stringValues(kDirNames), links = h.stringValues(kFileLinkTos), users = h.stringValues(kFileUserName),
+               groups = h.stringValues(kFileGroupName), capabilities = h.stringValues(kFileCaps);
+    const auto indexes = h.numbers(kDirIndexes), modes = h.numbers(kFileModes), sizes = h.numbers(h.has(kLongFileSizes) ? kLongFileSizes : kFileSizes), flags = h.numbers(kFileFlags);
+    const size_t n = names.size();
+    for (auto size : {indexes.size(), modes.size(), sizes.size(), flags.size(), users.size(), groups.size(), links.empty() ? n : links.size(), capabilities.empty() ? n : capabilities.size()})
+        if (size != n) throw std::runtime_error("a damaged list of files in the header");
+    std::vector<RpmFileEntry> out;
+    for (size_t i = 0; i < n; ++i) {
+        if (indexes[i] >= folders.size()) throw std::runtime_error("a damaged list of files in the header");
+        out.push_back({folders[size_t(indexes[i])] + names[i], uint32_t(modes[i]), sizes[i], uint32_t(flags[i]), links.empty() ? "" : links[i], users[i] + ":" + groups[i],
+                       capabilities.empty() ? "" : capabilities[i]});
+    }
+    return out;
+}
+
+std::string installedPath(const std::string& archived) {
+    std::string p = startsWith(archived, "./") ? archived.substr(1) : archived == "." ? "/" : startsWith(archived, "/") ? archived : "/" + archived;
+    if (p.size() > 1 && p.back() == '/') p.pop_back();
+    return p;
+}
+
+std::string ownerOf(const TarEntry& e) {
+    auto name = [](const std::string& text, uint64_t id) { return !text.empty() ? text : id ? std::to_string(id) : std::string("root"); };
+    return name(e.owner, e.uid) + ":" + name(e.group, e.gid);
+}
 
 bool isUtf8(const std::string& s) {
     for (size_t i = 0; i < s.size();) {
@@ -201,7 +246,7 @@ OtherPackage describeDeb(const DebFile& deb) {
         auto it = deb.controls.find(name);
         return it == deb.controls.end() ? std::string() : it->second;
     };
-    auto fields = fieldsOf(file("control"));
+    auto fields = debFields(file("control"));
     /// Takes a field; what is left at the end has no place in a definition.
     auto take = [&](const char* name) {
         auto node = fields.extract(name);
@@ -264,8 +309,8 @@ OtherPackage describeDeb(const DebFile& deb) {
     static const std::set<std::string> read = {"control", "conffiles", "triggers", "md5sums"}, scripts = {"preinst", "postinst", "prerm", "postrm", "config", "templates"};
     others.clear();
     for (auto& [name, bytes] : deb.controls) {
-        if (scripts.count(name)) d.script(name, bytes);
-        else if (!read.count(name)) others.push_back(name);
+        if (scripts.count(name) && !bytes.empty()) d.out.scripts.push_back({name, bytes, {}});
+        else if (!scripts.count(name) && !read.count(name)) others.push_back(name);
     }
     if (deb.controls.count("md5sums")) others.push_back("md5sums");
     if (!others.empty()) d.out.notes.push_back("left out, of the control archive: " + shortList(others));
@@ -341,33 +386,14 @@ OtherPackage describeRpm(const RpmHeader& h) {
         for (auto& r : rpmRelations(h, tags)) d.leaveOut(std::string(name) + ": " + r.text);
     for (auto& prefix : h.stringValues(kPrefixes)) d.leaveOut("Prefix: " + prefix);
 
-    const struct { const char* name; uint32_t script, program; } scripts[] = {
-        {"pre", kPreIn, kPreInProg}, {"post", kPostIn, kPostInProg}, {"preun", kPreUn, kPreUnProg}, {"postun", kPostUn, kPostUnProg},
-        {"pretrans", kPreTrans, kPreTransProg}, {"posttrans", kPostTrans, kPostTransProg}, {"preuntrans", kPreUnTrans, kPreUnTransProg},
-        {"postuntrans", kPostUnTrans, kPostUnTransProg}, {"verifyscript", kVerifyScript, kVerifyScriptProg}};
-    for (auto& s : scripts) d.script(s.name, text(s.script), join(h.stringValues(s.program), " "));
-    const struct { const char* name; uint32_t script, program; const RelationTags& on; } triggers[] = {
-        {"trigger", kTriggerScripts, kTriggerScriptProg, kTriggers}, {"filetrigger", kFileTriggerScripts, kFileTriggerScriptProg, kFileTriggers},
-        {"transfiletrigger", kTransFileTriggerScripts, kTransFileTriggerScriptProg, kTransFileTriggers}};
-    for (auto& t : triggers) {
-        const auto texts = h.stringValues(t.script), programs = h.stringValues(t.program);
-        for (size_t i = 0; i < texts.size(); ++i) d.script(t.name + ("-" + std::to_string(i + 1)), texts[i], i < programs.size() ? programs[i] : "/bin/sh");
+    d.out.scripts = rpmScripts(h);
+    for (auto& t : kTriggerKinds)
         for (auto& r : rpmRelations(h, t.on)) d.leaveOut(std::string(t.name) + " on " + r.text);
-    }
     d.out.notes.push_back("left out: what describes the build of the package in its header, such as the changelog, the group and the build host");
 
-    const auto names = h.stringValues(kBaseNames), folders = h.stringValues(kDirNames), users = h.stringValues(kFileUserName), groups = h.stringValues(kFileGroupName),
-               capabilities = h.stringValues(kFileCaps);
-    const auto indexes = h.numbers(kDirIndexes), sizes = h.numbers(kFileSizes), flags = h.numbers(kFileFlags);
-    const size_t n = names.size();
-    if (indexes.size() != n || sizes.size() != n || flags.size() != n || users.size() != n || groups.size() != n || (!capabilities.empty() && capabilities.size() != n))
-        throw std::runtime_error("a damaged list of files in the header");
-    for (size_t i = 0; i < n; ++i) {
-        if (indexes[i] >= folders.size()) throw std::runtime_error("a damaged list of files in the header");
-        const auto path = folders[size_t(indexes[i])] + names[i];
-        const bool root = users[i] == "root" && groups[i] == "root";
-        d.out.files[path] = {sizes[i], uint32_t(flags[i]), root ? "" : users[i] + ":" + groups[i], capabilities.empty() ? "" : capabilities[i]};
-        if (flags[i] & kConfig) d.out.config.insert(path);
+    for (auto& f : rpmFiles(h)) {
+        if (f.flags & kConfig) d.out.config.insert(f.path);
+        d.out.files[f.path] = {f.size, f.flags, f.owner == "root:root" ? "" : f.owner, f.capabilities};
     }
     return std::move(d.out);
 }

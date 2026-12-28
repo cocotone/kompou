@@ -16,6 +16,7 @@
 #include "pkg/Import.h"
 #endif
 #if KOMPOU_LINUX_TARGETS
+#include "linuxpkg/Compare.h"
 #include "linuxpkg/Import.h"
 #endif
 
@@ -115,6 +116,27 @@ void refuseMacosPackage(const std::string& what, const std::string& path, Diagno
 }
 #endif
 
+#if KOMPOU_LINUX_TARGETS
+/// `kompou diff` when one of the files, or both, is a .deb or .rpm, and none is a .pkg or .dmg (linuxpkg/Compare.h).
+void diffLinux(const Args& a, FileKind first, FileKind second, Diagnostics& d) {
+    if (first != second) {
+        const auto& other = a.positional[isLinuxPackage(first) ? 1 : 0];
+        std::error_code ec;
+        if (!fs::exists(fs::u8path(other), ec))
+            d.error("KOMPOU6020", other, "there is no such file", "Give two complete packages, both .deb or both .rpm.");
+        else
+            d.error("KOMPOU6021", other, "the two files are not packages of the same kind", "Compare a .deb with a .deb, and an .rpm with an .rpm.");
+        return;
+    }
+    if (PackageDiff diff; linuxpkg::diffPackages(a.positional[0], a.positional[1], diff, d))
+        fwrite(diff.text.data(), 1, diff.text.size(), stdout);
+}
+#else
+void refuseLinuxPackage(const std::string& what, const std::string& path, Diagnostics& d) {
+    refusePackage(what, path, "KOMPOU_LINUX_TARGETS", "docs/linux.md#enabling-the-linux-targets", d);
+}
+#endif
+
 int cmdDiff(const Args& a) {
     if (a.positional.size() != 2) return usageError("diff", "give the two packages to compare");
     Diagnostics d;
@@ -124,6 +146,14 @@ int cmdDiff(const Args& a) {
         diffMacos(a, first, second, d);
 #else
         refuseMacosPackage("comparing macOS packages (.pkg)", a.positional[isMacosPackage(first) ? 0 : 1], d);
+#endif
+        return finish(d, a.has("--json-diagnostics"));
+    }
+    if (isLinuxPackage(first) || isLinuxPackage(second)) {
+#if KOMPOU_LINUX_TARGETS
+        diffLinux(a, first, second, d);
+#else
+        refuseLinuxPackage("comparing Linux packages (.deb, .rpm)", a.positional[isLinuxPackage(first) ? 0 : 1], d);
 #endif
         return finish(d, a.has("--json-diagnostics"));
     }
@@ -194,9 +224,9 @@ int importLinux(const Args& a, const std::string& outPath) {
                    "  kompou build \"%s\" --target %s -o rebuilt.%s\n",
                    static_cast<long long>(rep.time), opt.outPath.c_str(), target, target);
         else
-            printf("next: add what is missing, and build it. Another tool built the original (%s), so the bytes are others:\n"
-                   "  kompou build \"%s\" --target %s -o rebuilt.%s\n",
-                   printable(rep.otherTool).c_str(), opt.outPath.c_str(), target, target);
+            printf("next: add what is missing, and build it. Another tool built the original (%s), so the bytes are others; see what differs:\n"
+                   "  kompou build \"%s\" --target %s -o rebuilt.%s\n  kompou diff \"%s\" rebuilt.%s\n",
+                   printable(rep.otherTool).c_str(), opt.outPath.c_str(), target, target, opt.packagePath.c_str(), target);
     }
     return finish(d, a.has("--json-diagnostics"));
 }
@@ -229,7 +259,7 @@ int cmdImport(const Args& a) {
 #if KOMPOU_LINUX_TARGETS
         return importLinux(a, opt.outPath);
 #else
-        refusePackage("importing Linux packages (.deb, .rpm)", a.positional[0], "KOMPOU_LINUX_TARGETS", "docs/linux.md#enabling-the-linux-targets", d);
+        refuseLinuxPackage("importing Linux packages (.deb, .rpm)", a.positional[0], d);
         return finish(d, json);
 #endif
     }
@@ -457,6 +487,7 @@ const std::vector<Command>& commands() {
          R"(  kompou diff <old.msi> <new.msi> [--all] [--no-upgrade-check]
                                                        compare two packages and check the upgrade
   kompou diff <old.pkg> <new.pkg>                      compare two macOS packages (experimental)
+  kompou diff <old.deb> <new.deb>                      compare two Linux packages, .deb or .rpm (experimental)
 )",
          R"(  --all                     (msi) include _Validation and volatile summary fields
   --no-upgrade-check        (msi) only list differences

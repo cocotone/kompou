@@ -39,4 +39,7 @@ struct PayloadDigests {
 PayloadDigests readRpmPayload(const std::string& path, const RpmFile& rpm, const CpioReader::OnEntry& onEntry, const CpioReader::OnData& onData,
                               const CpioReader::OnEnd& onEnd);
 
+/// Throws std::runtime_error when the payload is not what the header says of it: how it is compressed, and its SHA-256.
+void checkRpmPayload(const RpmHeader& header, const PayloadDigests& digests);
+
 } // namespace kompou::linuxpkg

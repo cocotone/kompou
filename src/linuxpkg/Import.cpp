@@ -141,14 +141,6 @@ public:
 private:
     // ------------------------------------------------------------------ the archive with the files
 
-    /// The installed path of an entry, "/opt/example" for "./opt/example/"; "/" for the folder at the top. Other tools leave out the
-    /// "." or all of the "./".
-    static std::string installedPath(const std::string& path) {
-        std::string p = startsWith(path, "./") ? path.substr(1) : path == "." ? "/" : startsWith(path, "/") ? path : "/" + path;
-        if (p.size() > 1 && p.back() == '/') p.pop_back();
-        return p;
-    }
-
     /// Takes `size` bytes from what the files may take.
     void charge(uint64_t size) {
         if (left < size) throw std::runtime_error("its files would take more than " + std::to_string(budget >> 20) + " MB, far more than the package itself");
@@ -344,15 +336,6 @@ private:
         return out;
     }
 
-    /// The payload is what the header says.
-    static void checkPayload(const RpmHeader& h, const PayloadDigests& digests) {
-        const auto compressor = h.stringValues(rpmtag::kPayloadCompressor), digest = h.stringValues(rpmtag::kPayloadDigest);
-        if (!compressor.empty() && !compressor[0].empty() && compressor[0] != compressionName(digests.compression))
-            throw std::runtime_error("the payload is compressed with " + std::string(compressionName(digests.compression)) + ", and not as the header says");
-        if (h.numbers(rpmtag::kPayloadDigestAlgo) == std::vector<uint64_t>{8} && !digest.empty() && digest[0] != digests.compressed)
-            throw std::runtime_error("the payload does not match its SHA-256");
-    }
-
     void readRpmPackage() {
         using namespace rpmtag;
         const auto rpm = readRpm(opt.packagePath);
@@ -385,7 +368,7 @@ private:
                 if (digest) digest->update(p, n);
             },
             [&] { payload.fileDigests.push_back(digest ? digest->hex() : std::string()); });
-        checkPayload(h, digests);
+        checkRpmPayload(h, digests);
         if (!same) throw NotOfKompou{"the owners, times or links of the files"};
         payload.digest = digests.compressed;
         payload.archiveDigest = digests.archive;
@@ -459,9 +442,7 @@ private:
                       hard ? entries[data].size : e.size, hard ? std::string() : e.target);
                 auto& added = entries.back();
                 added.data = data;
-                // dpkg takes the name when the system has it, else the number.
-                const auto user = e.owner.empty() ? e.uid ? std::to_string(e.uid) : "root" : e.owner, group = e.group.empty() ? e.gid ? std::to_string(e.gid) : "root" : e.group;
-                if (user != "root" || group != "root") added.owner = user + ":" + group;
+                if (const auto owner = ownerOf(e); owner != "root:root") added.owner = owner;
             },
             [&](const char* p, size_t n) {
                 if (!top) data(p, n);
@@ -490,7 +471,7 @@ private:
                 if (!top) data(p, n);
             },
             [] {});
-        checkPayload(*header, digests);
+        checkRpmPayload(*header, digests);
         // The data comes with the last name.
         for (auto& [file, names] : hard) {
             auto with = std::find_if(names.rbegin(), names.rend(), [&](size_t i) { return entries[i].size != 0; });

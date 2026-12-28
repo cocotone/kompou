@@ -81,7 +81,7 @@ if(KOMPOU_MACOS_IMPORT)
     add_test(NAME macos.readers COMMAND kompou_reader_tests "${CMAKE_CURRENT_BINARY_DIR}/out/readers")
 endif()
 
-# The import of .deb and .rpm files, with crafted and damaged ones.
+# The import and the comparison of .deb and .rpm files, with crafted and damaged ones.
 if(KOMPOU_LINUX_TARGETS)
     add_executable(kompou_linux_reader_tests linux_reader_tests.cpp)
     target_link_libraries(kompou_linux_reader_tests PRIVATE kompou_lib)

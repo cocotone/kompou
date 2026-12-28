@@ -15,16 +15,13 @@
 #pragma once
 
 #include "core/Diagnostics.h"
+#include "core/PackageDiff.h"
 
-#include <cstddef>
 #include <string>
 
 namespace kompou::pkg {
 
-struct PackageDiff {
-    std::string text;    // what differs, in sections; "no differences\n" when nothing does
-    size_t changes = 0;  // the lines, paths and files that differ
-};
+using kompou::PackageDiff;
 
 /// Compares the packages. Returns false, with KOMPOU6020 for the file, when one cannot be read.
 bool diffPackages(const std::string& oldPath, const std::string& newPath, PackageDiff& diff, Diagnostics& d);

@@ -137,7 +137,8 @@ Key facts for writing definitions:
   linux/scripts/ and are not run (KOMPOU8011), files outside of the LinuxFolder ids are left out (KOMPOU8012), a name, version or processor
   that a definition cannot have is changed (KOMPOU8014), and relations without a key (KOMPOU8015) and owners and capabilities
   (KOMPOU8016) are left out; permissions become linux.modes. Tell the user about each warning, and to raise linux.revision before shipping: the version is that of the original
-  (docs/linux.md#importing-a-package-of-another-tool).
+  (docs/linux.md#importing-a-package-of-another-tool). `kompou diff old.deb new.deb` (or .rpm) lists what differs, also between an original
+  and its rebuild (docs/cli.md#two-deb-or-two-rpm-files).
 - Practices (practices.md): JSON files (`kompou-practice/1`) saying how a kind of product is installed, every fact with
   its source. `kompou practices` lists them; `kompou init <dir> --practice audio-plugin --set vendor=... --set plugin=...
   --set formats=vst3,clap,aax,lv2 --set scope=perMachine|perUser [--set aaxFolder=...]` writes installer.ts (VST3/CLAP/

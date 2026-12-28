@@ -23,7 +23,7 @@ include("${CMAKE_CURRENT_LIST_DIR}/ThirdParty.cmake")
 option(KOMPOU_MACOS_TARGETS "Build the macOS targets (--target pkg, dmg)" ON)
 # The Linux targets (--target deb, rpm), the same way (the LINUX sources), but experimental: OFF by default. miniz is there with either
 # option.
-option(KOMPOU_LINUX_TARGETS "Build the experimental Linux targets (--target deb, rpm) and the import of their packages" OFF)
+option(KOMPOU_LINUX_TARGETS "Build the experimental Linux targets (--target deb, rpm), and the import and comparison of their packages" OFF)
 # Reading .pkg and .dmg files (kompou import, kompou diff), as the root's option of the same name (the MACOS_IMPORT sources):
 # experimental, OFF by default.
 option(KOMPOU_MACOS_IMPORT "Build the experimental import and comparison of .pkg and .dmg files" OFF)

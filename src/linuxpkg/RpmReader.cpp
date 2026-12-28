@@ -1,6 +1,7 @@
 #include "linuxpkg/RpmReader.h"
 
 #include "linuxpkg/Output.h"
+#include "linuxpkg/RpmTags.h"
 #include "sign/Sha256.h"
 
 #include <filesystem>
@@ -77,6 +78,14 @@ PayloadDigests readRpmPayload(const std::string& path, const RpmFile& rpm, const
     });
     cpio.finish();
     return {compressed.hex(), archive.hex(), compression};
+}
+
+void checkRpmPayload(const RpmHeader& h, const PayloadDigests& digests) {
+    const auto compressor = h.stringValues(rpmtag::kPayloadCompressor), digest = h.stringValues(rpmtag::kPayloadDigest);
+    if (!compressor.empty() && !compressor[0].empty() && compressor[0] != compressionName(digests.compression))
+        throw std::runtime_error("the payload is compressed with " + std::string(compressionName(digests.compression)) + ", and not as the header says");
+    if (h.numbers(rpmtag::kPayloadDigestAlgo) == std::vector<uint64_t>{8} && !digest.empty() && digest[0] != digests.compressed)
+        throw std::runtime_error("the payload does not match its SHA-256");
 }
 
 } // namespace kompou::linuxpkg

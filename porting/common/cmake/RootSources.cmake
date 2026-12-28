@@ -48,6 +48,7 @@ kompou_root_source(core/Compress.cpp            LIB MACOS_OR_LINUX)   # miniz
 kompou_root_source(core/CpioReader.cpp          LIB ANY_IMPORT)
 kompou_root_source(core/Inflate.cpp             LIB ANY_IMPORT)   # miniz
 kompou_root_source(core/OutputFolder.cpp        LIB ANY_IMPORT)
+kompou_root_source(core/PackageDiff.cpp         LIB ANY_IMPORT)
 kompou_root_source(core/Xml.cpp                 LIB MACOS_IMPORT)
 kompou_root_source(core/Diagnostics.cpp         LIB AS_IS)
 kompou_root_source(core/Process.cpp             LIB REPLACED common/src/core/Process.cpp
@@ -106,6 +107,7 @@ kompou_root_source(dmg/Read.cpp                 LIB MACOS_IMPORT)
 kompou_root_source(dmg/Udif.cpp                 LIB MACOS)
 # The Linux packages (--target deb, rpm): as the macOS ones.
 kompou_root_source(linuxpkg/Check.cpp           LIB AS_IS)
+kompou_root_source(linuxpkg/Compare.cpp         LIB LINUX)
 kompou_root_source(linuxpkg/Deb.cpp             LIB LINUX)
 kompou_root_source(linuxpkg/DebReader.cpp       LIB LINUX)
 kompou_root_source(linuxpkg/Elf.cpp             LIB LINUX)
