@@ -12,8 +12,8 @@ class Sha256;
 
 namespace kompou::linuxpkg {
 
-enum class Compression { Gzip, Xz, Zstd };
-/// As the header of an .rpm calls it: "gzip", "xz", "zstd".
+enum class Compression { None, Gzip, Xz, Zstd };
+/// As the header of an .rpm calls it: "gzip", "xz", "zstd"; "nothing" for None, which unpack() never returns.
 const char* compressionName(Compression c);
 
 /// Passes `size` bytes of the file `path`, from `offset`, on to `sink`, decompressed; `digest`, if given, gets them as they are. How

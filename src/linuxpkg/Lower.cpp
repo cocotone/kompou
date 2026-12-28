@@ -179,29 +179,10 @@ private:
 
     /// Whether `item`, a link, leads to an entry of the package, through other links.
     bool resolve(const Item& item) const {
-        std::vector<std::string> todo;  // the names still to follow, the next one last
-        std::string at = parentOf(item.path);
-        auto follow = [&](const std::string& target) {
-            if (target[0] == '/') at.clear();
-            auto names = split(target, '/');
-            todo.insert(todo.end(), names.rbegin(), names.rend());
-        };
-        follow(item.link);
-        for (int links = 0; !todo.empty();) {
-            auto name = todo.back();
-            todo.pop_back();
-            if (name.empty() || name == ".") continue;
-            if (name == "..") {
-                at = parentOf(at);
-                continue;
-            }
-            auto it = items_.find(at + "/" + name);
-            if (it == items_.end()) return false;
-            if (it->second.link.empty()) at = it->first;
-            else if (++links > 40) return false;  // links in a circle (MAXSYMLINKS of Linux)
-            else follow(it->second.link);
-        }
-        return !at.empty();
+        return !followInPackage(item.path, item.link, [&](const std::string& path) {
+            auto it = items_.find(path);
+            return it == items_.end() ? nullptr : &it->second.link;
+        }).empty();
     }
 
     std::string target_;
@@ -216,6 +197,32 @@ private:
 
 uint32_t filePermissions(const std::string& start) {
     return startsWith(start, "#!") || isElf(start) ? 0755 : 0644;
+}
+
+std::string followInPackage(const std::string& path, const std::string& link, const std::function<const std::string*(const std::string&)>& linkAt) {
+    std::vector<std::string> todo;  // the names still to follow, the next one last
+    std::string at = parentOf(path);
+    auto follow = [&](const std::string& target) {
+        if (startsWith(target, "/")) at.clear();
+        auto names = split(target, '/');
+        todo.insert(todo.end(), names.rbegin(), names.rend());
+    };
+    follow(link);
+    for (int links = 0; !todo.empty();) {
+        auto name = todo.back();
+        todo.pop_back();
+        if (name.empty() || name == ".") continue;
+        if (name == "..") {
+            at = parentOf(at);
+            continue;
+        }
+        const std::string* next = linkAt(at + "/" + name);
+        if (!next) return {};
+        if (next->empty()) at += "/" + name;
+        else if (++links > 40) return {};  // links in a circle (MAXSYMLINKS of Linux)
+        else follow(*next);
+    }
+    return at;
 }
 
 bool isManagedUnit(const std::string& name, const std::string& text) {

@@ -54,7 +54,7 @@ endif()
 
 # Texts that only the writers have, one of the .deb and one of the .rpm, and one of the import. They are inside a long text (Scripts.cpp, Import.cpp): a compiler can
 # put a short one into the instructions, in pieces that this does not find (GCC for x86-64 with -O3).
-foreach(_text "deb-systemd-helper --quiet was-enabled" "systemctl --quiet is-active" "it is not one that this Kompou builds")
+foreach(_text "deb-systemd-helper --quiet was-enabled" "systemctl --quiet is-active" "the definition cannot keep the identity of the package")
   file(STRINGS "${KOMPOU}" _found LIMIT_COUNT 1 REGEX "${_text}")
   if(LINUX_TARGETS AND NOT _found)
     problem("${KOMPOU} has the Linux targets, but not the text '${_text}' of their writers: name another one here")

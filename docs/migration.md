@@ -174,7 +174,8 @@ Packages built by Kompou carry their script custom actions as rows too (the scri
 
 The experimental [import of a `.pkg`](macos.md#enabling-the-import), which the released kompou does not have, reads one of another tool
 with the files that it installs and the identifiers of its packages. Its scripts are kept in a folder but not carried over:
-[macos.md](macos.md#importing-a-pkg-of-another-tool) says what to look at.
+[macos.md](macos.md#importing-a-pkg-of-another-tool) says what to look at. So does the import of a `.deb` or `.rpm`, which is part of the
+experimental [Linux targets](linux.md#enabling-the-linux-targets): [linux.md](linux.md#importing-a-package-of-another-tool).
 
 ## What does not move
 

@@ -189,9 +189,14 @@ int importLinux(const Args& a, const std::string& outPath) {
         printf("  %zu directories, %zu components, %zu files, %zu links\n", rep.directories, rep.components, rep.files, rep.links);
         printf("not carried over exactly (also listed at the top of the definition):\n");
         for (auto& n : rep.notes) printf("  - %s\n", printable(n).c_str());
-        printf("next: build it again with SOURCE_DATE_EPOCH=%lld in the environment, the time of the original:\n"
-               "  kompou build \"%s\" --target %s -o rebuilt.%s\n",
-               static_cast<long long>(rep.time), opt.outPath.c_str(), target, target);
+        if (rep.otherTool.empty())
+            printf("next: build it again with SOURCE_DATE_EPOCH=%lld in the environment, the time of the original:\n"
+                   "  kompou build \"%s\" --target %s -o rebuilt.%s\n",
+                   static_cast<long long>(rep.time), opt.outPath.c_str(), target, target);
+        else
+            printf("next: add what is missing, and build it. Another tool built the original (%s), so the bytes are others:\n"
+                   "  kompou build \"%s\" --target %s -o rebuilt.%s\n",
+                   printable(rep.otherTool).c_str(), opt.outPath.c_str(), target, target);
     }
     return finish(d, a.has("--json-diagnostics"));
 }
@@ -486,7 +491,7 @@ const std::vector<Command>& commands() {
   kompou import <package.pkg|image.dmg> [-o installer.ts] [--uninstaller <file>]
                                                        the same for a macOS package (experimental)
   kompou import <package.deb|package.rpm> [-o installer.ts]
-                                                       the same for a Linux package that Kompou built (experimental)
+                                                       the same for a Linux package (experimental)
 )",
          R"(  -o, --out <file>          definition to write (default: <package name>/installer.ts); the files
                             go into folders next to it (files/, binary/, macos/, ...)

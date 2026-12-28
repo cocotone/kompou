@@ -469,7 +469,7 @@ kompou inspect: wrote app-report.json
 Turns a package into a definition: `installer.ts`, plus the files the package installs and the
 contents of its Binary and Icon tables in folders next to it. It works on any `.msi`, so a product
 built with another tool can move to Kompou ([migration.md](migration.md)). It reads a `.pkg` or `.dmg`
-too, and a `.deb` or `.rpm` that Kompou built: see [A .pkg or a .dmg](#a-pkg-or-a-dmg) and
+too, and a `.deb` or `.rpm`: see [A .pkg or a .dmg](#a-pkg-or-a-dmg) and
 [A .deb or an .rpm](#a-deb-or-an-rpm) below.
 
 | Option | Meaning |
@@ -579,8 +579,9 @@ This import is experimental: only a kompou built with `KOMPOU_LINUX_TARGETS` has
 (`KOMPOU0005`, [linux.md](linux.md#enabling-the-linux-targets)).
 
 `kompou import` reads the `.deb` and `.rpm` files that `kompou build --target deb|rpm` writes, and gives a definition that builds them
-again with the same bytes. It refuses those of other tools (`KOMPOU8001`). What comes back and what does not is in
-[linux.md](linux.md#importing-a-deb-or-an-rpm).
+again with the same bytes. What comes back and what does not is in [linux.md](linux.md#importing-a-deb-or-an-rpm). One of another tool
+gives a definition that installs the same files, with warnings about what it is without
+([linux.md](linux.md#importing-a-package-of-another-tool)).
 
 ```console
 > kompou import out/hello.deb -o imported/installer.ts
@@ -594,7 +595,16 @@ next: build it again with SOURCE_DATE_EPOCH=1700000000 in the environment, the t
 ```
 
 The package is read and checked as a whole before the first file is written. The codes are `KOMPOU8001`, `KOMPOU8002`, `KOMPOU8004` and
-`KOMPOU8009`, with the meanings above.
+`KOMPOU8009`, with the meanings above, and for packages of other tools:
+
+| Code | Severity | Problem |
+| ---- | -------- | ------- |
+| `KOMPOU8005` | error | none of the files of the package is in a folder that a definition can have |
+| `KOMPOU8011` | warning | the scripts of the package are in `linux/scripts/`, but the definition does not run them |
+| `KOMPOU8012` | warning | items are left out: files outside of the folders of a definition, devices, links to something that is not in the package |
+| `KOMPOU8014` | warning | the name, version or processor is another one in the definition |
+| `KOMPOU8015` | warning | relations and other properties without a key in a definition are left out |
+| `KOMPOU8016` | warning | files get other owners or permissions |
 
 ## practices
 

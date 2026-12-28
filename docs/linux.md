@@ -29,6 +29,7 @@ another tool.
 - [Inside a .deb](#inside-a-deb)
 - [Inside an .rpm](#inside-an-rpm)
 - [Importing a .deb or an .rpm](#importing-a-deb-or-an-rpm)
+  - [Importing a package of another tool](#importing-a-package-of-another-tool)
 - [Working on the Linux targets](#working-on-the-linux-targets)
 - [Diagnostics](#diagnostics)
 
@@ -533,14 +534,59 @@ A definition from a `.deb` has no `linux.rpm`, and the reverse: add the section 
 A script whose first line has options, such as `#!/bin/sh -e`, comes back with `set -e` as its first command, which is how the package has it.
 On Windows, making the links needs the developer mode or an administrator; without it they are left out with a warning (`KOMPOU8009`).
 
-Packages of other tools are not imported (`KOMPOU8001`). Neither is a package of Kompou that this version would write in another way.
-There is no mark in a package that says who built it: the import writes what it read again in memory, and refuses the package when the
-result is different, naming the part. The import does read packages compressed with xz or zstd, as `dpkg-deb` and `rpmbuild` write them by
-default, but Kompou writes gzip, so they are refused as those of other tools are.
+There is no mark in a package that says who built it: the import writes what it read again in memory, and compares. A package that is
+different, also one of Kompou that this version would write in another way, is read as one of [another
+tool](#importing-a-package-of-another-tool), and the import names the part that differs.
 
 The package is read and checked as a whole before the first file is written. The import runs nothing of it, but the definition builds
 a package with its scripts: read them, in `linux/`, before you install one that you made from a package of someone else. `kompou diff`
 does not compare `.deb` and `.rpm` files.
+
+### Importing a package of another tool
+
+A `.deb` of `dpkg-deb`, an `.rpm` of `rpmbuild`, or one of a program that writes the same formats, gives a definition too. A package
+built from it installs the same files under the same package name. It is not the same package: a definition has no key for much of what
+these tools can write. What is missing is listed at the top of `installer.ts`, with a warning when the product may need it.
+
+```console
+$ kompou import unit-tool_2.0-3_amd64.deb -o imported/installer.ts
+$ kompou build imported/installer.ts --target deb -o rebuilt.deb
+```
+
+| From | To |
+| ---- | -- |
+| the name | `linux.packageName`; capitals become lowercase and `_` becomes `-`, with a warning (`KOMPOU8014`) |
+| the version | `product.version` and `linux.version`, without the epoch and the revision or release (`KOMPOU8014`) |
+| the processor | `product.platform`. A package for every processor (`all`, `noarch`) becomes one for x64 (`KOMPOU8014`) |
+| the maintainer or packager | `linux.maintainer`; with the address `unknown@example.invalid` when it has none |
+| files in the [folders](#folders) of Kompou, also those of a `.deb` that has them in `/bin` and `/lib` | `files/`, with their paths in `/usr/bin` and `/usr/lib`, which are the same folders on the supported systems |
+| hard links | copies of the file |
+| links to something in the package | links in `files/`, or `linux.links`: a relative link outside of the folders of Kompou, as in `/usr/sbin`, gets an absolute target there |
+| `conffiles`, `%config` | `linux.configFiles`, for those that are not below `/etc` |
+| `Depends` and `Pre-Depends`, `Recommends`, `Conflicts`, `Replaces` | `linux.deb.depends`, `recommends`, `conflicts`, `replaces` |
+| `Requires`, `Recommends`, `Conflicts`, `Obsoletes` | `linux.rpm.requires`, `recommends`, `conflicts`, `obsoletes`; the build finds the libraries again that the programs need |
+
+Look at these warnings before you ship the definition:
+
+- The version (`KOMPOU8014`). Kompou writes a `.deb` without a revision and an `.rpm` with the release 1. The rebuilt `2.0` is older than
+  `2.0-3` for apt, and any version without an epoch is older than one with an epoch: a computer that has the original does not upgrade
+  to it. A higher `product.version` is enough, unless the original has an epoch. A package whose name changed does not replace the original
+  either: name the old one in `linux.deb.conflicts` and `replaces`, or in `linux.rpm.obsoletes`.
+- Files (`KOMPOU8012`). A definition installs into the [folders](#folders) of Kompou. Files elsewhere, such as in `/usr/sbin`, `/usr/lib64`,
+  `/usr/libexec` or `/usr/local`, are left out, and so are devices, files that the package only names (`%ghost`), and links to something
+  that is not in the package. When nothing remains, the import refuses the package (`KOMPOU8005`).
+- Scripts (`KOMPOU8011`). They are in `linux/scripts/`, and nothing runs them. The [scripts](#scripts) of a definition get other
+  arguments than those of `dpkg` and `rpm`, and Kompou enables and starts the services itself: write what is still needed, and give it as
+  `linux.postinstall` and the others.
+- Relations and properties (`KOMPOU8015`) that have no key: `Breaks`, `Provides`, `Suggests`, `Multi-Arch`, `Essential`, triggers and
+  others.
+- Owners and permissions (`KOMPOU8016`). Kompou writes files as `root:root` with 0644, programs and scripts with 0755. A program that runs
+  as another user (4755) or has capabilities, a file that only some may read, and the folder of a service need `linux.postinstall`. A
+  file with a password can be read by every user without that.
+
+Packages that no definition can build are refused (`KOMPOU8001`): those for other processors, source packages, those with a name of one
+character, and an `.rpm` with a file of 4 GiB or larger. So are those compressed with bzip2 or lzma, as very
+old ones are; gzip, xz and zstd are read.
 
 ## Working on the Linux targets
 
@@ -556,10 +602,12 @@ does not compare `.deb` and `.rpm` files.
 | reading a `.deb`: ar, tar | `src/linuxpkg/DebReader.cpp`, `TarReader.cpp` |
 | reading an `.rpm`: header, cpio | `src/linuxpkg/RpmReader.cpp`, `RpmHeader.cpp`, `src/core/CpioReader.cpp` |
 | `kompou import` of both | `src/linuxpkg/Import.cpp`, `src/core/OutputFolder.cpp` |
+| what packages of other tools say, in the words of a definition | `src/linuxpkg/OtherTools.cpp` |
 
 The tests of a build with the targets (`ctest -R linux`) build each package twice, compare it with the bytes that every system has to give,
 and read it back with libarchive (`bsdtar`). `import.deb-*` and `import.rpm-*` build packages, import them, build them again and compare the
-bytes; `linux.readers` ([tests/linux_reader_tests.cpp](../tests/linux_reader_tests.cpp)) imports crafted and damaged ones. A new key, or
+bytes; `import.deb-other` and `import.rpm-other` do it with packages as other tools write them, and compare the definitions and the
+files; `linux.readers` ([tests/linux_reader_tests.cpp](../tests/linux_reader_tests.cpp)) imports crafted and damaged ones. A new key, or
 a change to what the writers write, needs its counterpart in `src/linuxpkg/Import.cpp`, or these tests fail. A build without the targets
 has `linux.not-built-*` instead, which check the refusal.
 

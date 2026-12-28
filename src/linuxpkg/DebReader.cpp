@@ -4,6 +4,7 @@
 #include "linuxpkg/Output.h"
 
 #include <filesystem>
+#include <functional>
 #include <stdexcept>
 
 namespace fs = std::filesystem;
@@ -27,6 +28,12 @@ uint64_t decimal(const std::string& field) {
     if (digits.empty() || digits.find_first_not_of("0123456789") != std::string::npos || field.find_first_not_of(' ', digits.size()) != std::string::npos)
         throw std::runtime_error("a damaged header of a member");
     return std::stoull(digits);  // up to 12 digits
+}
+
+Compression readMember(const std::string& path, const DebFile::Member& m, const std::function<void(const char*, size_t)>& sink) {
+    if (!endsWith(m.name, ".tar")) return unpack(path, m.offset, m.size, m.name, nullptr, sink);
+    copyFile(path, m.size, sink, m.offset);
+    return Compression::None;
 }
 
 } // namespace
@@ -72,7 +79,7 @@ DebFile readDeb(const std::string& path) {
                 throw std::runtime_error(deb.control.name + ": an unexpected entry: " + e.path);
         },
         [&](const char* p, size_t n) { deb.controls[name].append(p, n); }, [] {});
-    deb.control.compression = unpack(path, deb.control.offset, deb.control.size, deb.control.name, nullptr, [&](const char* p, size_t n) {
+    deb.control.compression = readMember(path, deb.control, [&](const char* p, size_t n) {
         if (n > kMaxControl - deb.controlTar.size()) throw std::runtime_error("larger than 16 MB");
         deb.controlTar.append(p, n);
         tar.write(p, n);
@@ -84,7 +91,7 @@ DebFile readDeb(const std::string& path) {
 Compression readDebData(const std::string& path, const DebFile& deb, const TarReader::OnEntry& onEntry, const TarReader::OnData& onData,
                         const TarReader::OnEnd& onEnd, const TarReader::OnData& raw) {
     TarReader tar(onEntry, onData, onEnd);
-    const auto compression = unpack(path, deb.data.offset, deb.data.size, deb.data.name, nullptr, [&](const char* p, size_t n) {
+    const auto compression = readMember(path, deb.data, [&](const char* p, size_t n) {
         if (raw) raw(p, n);
         tar.write(p, n);
     });

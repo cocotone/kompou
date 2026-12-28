@@ -99,6 +99,7 @@ set(KOMPOU_LINUX_SOURCES
     linuxpkg/Elf.cpp
     linuxpkg/Import.cpp
     linuxpkg/Lower.cpp
+    linuxpkg/OtherTools.cpp
     linuxpkg/Output.cpp
     linuxpkg/Rpm.cpp
     linuxpkg/RpmHeader.cpp

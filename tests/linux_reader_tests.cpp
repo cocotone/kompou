@@ -1,21 +1,26 @@
 // Unit tests of `kompou import` of .deb and .rpm files (linuxpkg/Import) and its readers (linuxpkg/TarReader, DebReader, RpmReader,
-// RpmHeader, Unpack): what the writers make is read back, and packages that are damaged, made to do harm or built by another tool are
-// refused before anything is written. The crafted packages come from the writers of Kompou, which write any path they are given;
-// damaged ones come from a fixed sequence of random numbers, so every run tests the same.
+// RpmHeader, OtherTools, Unpack): what the writers make is read back, what a definition cannot say about a package of another tool is
+// named, and packages that are damaged or made to do harm are refused before anything is written. The crafted packages come from the
+// writers of Kompou, which write any path they are given, or are put together here as other tools write them; damaged ones come from a
+// fixed sequence of random numbers, so every run tests the same.
 //
 //   kompou_linux_reader_tests <work dir>
+//   kompou_linux_reader_tests <folder> --other-tools    writes other.deb and other.rpm there, for tests/linux/ImportOther.cmake
 #include "core/Compress.h"
 #include "core/Diagnostics.h"
 #include "core/Text.h"
 #include "linuxpkg/Deb.h"
 #include "linuxpkg/DebReader.h"
 #include "linuxpkg/Import.h"
+#include "linuxpkg/OtherTools.h"
 #include "linuxpkg/Rpm.h"
 #include "linuxpkg/RpmHeader.h"
 #include "linuxpkg/RpmReader.h"
+#include "linuxpkg/RpmTags.h"
 #include "linuxpkg/Tar.h"
 #include "linuxpkg/TarReader.h"
 #include "linuxpkg/Unpack.h"
+#include "sign/Sha256.h"
 
 #include <algorithm>
 #include <cstdint>
@@ -28,6 +33,7 @@
 #include <random>
 #include <stdexcept>
 #include <string>
+#include <tuple>
 #include <typeinfo>
 #include <utility>
 #include <vector>
@@ -361,13 +367,17 @@ Imported import(const std::string& package, const std::string& out, bool keep = 
     Diagnostics d;
     r.ok = importPackage(opt, r.report, d);
     for (auto& i : d.items) {
-        if (kWindows && i.code == "KOMPOU8009") continue;  // only some users of Windows can make links
+        // Only some users of Windows can make links. By its text: tests/diagnostics-untested.txt lists the code, which no test checks.
+        if (kWindows && startsWith(i.message, "cannot make the symbolic link")) continue;
         r.codes += i.code + " ";
         r.message += i.message + "\n";
     }
     r.text = readBytes(opt.outPath);
     return r;
 }
+
+/// Whether the definition has this text, or a note says it.
+bool has(const Imported& r, const std::string& part) { return r.text.find(part) != std::string::npos; }
 
 /// The package is refused with this code before anything is written.
 #define CHECK_IMPORT_REFUSED(code, part, ...)                                                                                  \
@@ -477,17 +487,23 @@ void testImport() {
         twice.items.push_back(twice.items.back());
         CHECK_IMPORT_REFUSED("KOMPOU8001", "there twice", build(twice, kind));
         // What Kompou does not write: other permissions, another order, a missing folder, no folder of a definition.
-        CHECK_IMPORT_REFUSED("KOMPOU8001", "the permissions of /opt/unit/a", with({{kFolder + "a", "a", 'f', 04755}}));
+        r = import(with({{kFolder + "a", "a", 'f', 04755}}), "other");
+        CHECK(r.ok && r.codes == "KOMPOU8016 " && r.report.otherTool == "the permissions of /opt/unit/a" && has(r, "/opt/unit/a 4755 -> 0644"));
         auto turned = productOf({{kFolder + "a", "a"}, {kFolder + "b", "b"}});
         std::swap(turned.items[turned.items.size() - 1], turned.items[turned.items.size() - 2]);
-        CHECK_IMPORT_REFUSED("KOMPOU8001", "the order of the files", build(turned, kind));
+        r = import(build(turned, kind), "other");
+        CHECK(r.ok && r.codes.empty() && r.report.otherTool.find("the order of the files") != std::string::npos && r.report.files == 2);
         turned = productOf({{kFolder + "a", "a"}});
         turned.items.erase(turned.items.end() - 2);
-        CHECK_IMPORT_REFUSED("KOMPOU8001", "the folders", build(turned, kind));
-        CHECK_IMPORT_REFUSED("KOMPOU8001", "below no folder", with({{"/srv/a", "a"}}));
+        r = import(build(turned, kind), "other");
+        CHECK(r.ok && r.codes.empty() && r.report.otherTool.find("the folders") != std::string::npos);
+        CHECK_IMPORT_REFUSED("KOMPOU8005", "no files that a definition can have: it has /srv (1 item)", with({{"/srv/a", "a"}}));
         auto named = productOf({{kFolder + "a", "a"}});
         named.name = "Unit";
-        CHECK_IMPORT_REFUSED("KOMPOU8001", "the name, version or maintainer", build(named, kind));
+        r = import(build(named, kind), "other");
+        CHECK(r.ok && r.codes == "KOMPOU8014 " && r.report.otherTool == "the name, version or maintainer" && has(r, "packageName: \"unit\"") && has(r, "name Unit -> unit"));
+        named.name = "u";
+        CHECK_IMPORT_REFUSED("KOMPOU8001", "its name 'u' is none", build(named, kind));
 
         // Names that Windows takes as paths or devices are ordinary ones elsewhere.
         for (auto* name : {"..\\..\\evil", "C:evil", "NUL", "con.txt"}) {
@@ -537,29 +553,40 @@ void testOtherTools() {
             w.file("./opt/unit/a", mode, "a");
         });
     };
-    CHECK(import(debOf(gzipCompress(control), gzipCompress(data())), "crafted").ok);
-    CHECK_IMPORT_REFUSED("KOMPOU8001", "the permissions of /opt/unit/a", debOf(gzipCompress(control), gzipCompress(data(0600))));
+    /// Imported as a package of another tool, for this reason and with these warnings.
+    auto other = [&](const std::string& reason, const std::string& codes, const std::string& package) {
+        const auto r = import(package, "other");
+        const bool as = r.ok && r.codes == codes && r.report.otherTool.find(reason) != std::string::npos && has(r, "// Another tool built the package (");
+        if (!as) std::fprintf(stderr, "expected \"%s\" and %s, got \"%s\" and %s: %s", reason.c_str(), codes.c_str(), r.report.otherTool.c_str(), r.codes.c_str(), r.message.c_str());
+        return as && readBytes(file("other/files/opt/unit/a")) == "a";
+    };
+    auto r = import(debOf(gzipCompress(control), gzipCompress(data())), "crafted");
+    CHECK(r.ok && r.report.otherTool.empty() && has(r, "it gives the same bytes"));
+    CHECK(other("the permissions of /opt/unit/a", "KOMPOU8016 ", debOf(gzipCompress(control), gzipCompress(data(0600)))));
     auto controlOf = [&](const std::string& text) { return gzipCompress(tarOf([&](TarWriter& w) { w.directory("./", 0755); w.file("./control", 0644, text); })); };
-    CHECK_IMPORT_REFUSED("KOMPOU8001", "the control file", debOf(controlOf(debControl(p) + "Multi-Arch: same\n"), gzipCompress(data())));
-    CHECK_IMPORT_REFUSED("KOMPOU8001", "the processor all", debOf(controlOf(replaceAll(debControl(p), "amd64", "all")), gzipCompress(data())));
-    CHECK_IMPORT_REFUSED("KOMPOU8001", "the scripts",
-                         debOf(gzipCompress(tarOf([&](TarWriter& w) { w.directory("./", 0755); w.file("./control", 0644, debControl(p)); w.file("./postinst", 0755, "#!/bin/sh\n"); })),
-                               gzipCompress(data())));
+    CHECK(other("the control file", "KOMPOU8015 ", debOf(controlOf(debControl(p) + "Multi-Arch: same\n"), gzipCompress(data()))));
+    CHECK(other("the processor all", "KOMPOU8014 ", debOf(controlOf(replaceAll(debControl(p), "amd64", "all")), gzipCompress(data()))));
+    CHECK_IMPORT_REFUSED("KOMPOU8001", "for the processor 'riscv64'", debOf(controlOf(replaceAll(debControl(p), "amd64", "riscv64")), gzipCompress(data())));
+    CHECK_IMPORT_REFUSED("KOMPOU8001", "its control file is damaged", debOf(controlOf("no field\n"), gzipCompress(data())));
+    CHECK(other("the scripts", "KOMPOU8011 ",
+                debOf(gzipCompress(tarOf([&](TarWriter& w) { w.directory("./", 0755); w.file("./control", 0644, debControl(p)); w.file("./postinst", 0755, "#!/bin/sh\n"); })),
+                      gzipCompress(data()))));
     // Owners and times that Kompou does not write.
     auto owned = data();
     owned.replace(3 * 512, 512, block({{0, "./opt/unit/a"}, {108, "0000764"}, {116, "0000764"}, {124, "00000000001"}, {136, "14524770400"}, {156, "0"}, {257, "ustar  "}}));
-    CHECK_IMPORT_REFUSED("KOMPOU8001", "the owners, times or order", debOf(gzipCompress(control), gzipCompress(owned)));
+    CHECK(other("the owners, times or order", "KOMPOU8016 ", debOf(gzipCompress(control), gzipCompress(owned))));
     owned.replace(3 * 512, 1024, block({{0, "./opt/unit/a"}, {156, "1"}, {157, "./opt/b"}}));
-    CHECK_IMPORT_REFUSED("KOMPOU8001", "the kind of ./opt/unit/a", debOf(gzipCompress(control), gzipCompress(owned)));
-    // Other compressions are read, but they are not what Kompou builds; and what is no .deb.
-    const char *const xz = "(compressed with xz)", *const zstd = "(compressed with zstd)";
-    CHECK_IMPORT_REFUSED("KOMPOU8001", xz, debOf(xzOf(control), xzOf(data()), "control.tar.xz", "data.tar.xz"));
-    CHECK_IMPORT_REFUSED("KOMPOU8001", xz, debOf(gzipCompress(control), xzOf(data()), "control.tar.gz", "data.tar.xz"));
-    CHECK_IMPORT_REFUSED("KOMPOU8001", zstd, debOf(zstdOf(control), zstdOf(data()), "control.tar.zst", "data.tar.zst"));
-    CHECK_IMPORT_REFUSED("KOMPOU8001", zstd, debOf(zstdOf(control), gzipCompress(data()), "control.tar.zst"));
+    CHECK_IMPORT_REFUSED("KOMPOU8001", "a hard link to nothing", debOf(gzipCompress(control), gzipCompress(owned)));
+    // Other compressions; and what is no .deb.
+    CHECK(other("compressed with xz", "", debOf(xzOf(control), xzOf(data()), "control.tar.xz", "data.tar.xz")));
+    CHECK(other("compressed with xz", "", debOf(gzipCompress(control), xzOf(data()), "control.tar.gz", "data.tar.xz")));
+    CHECK(other("compressed with zstd", "", debOf(zstdOf(control), zstdOf(data()), "control.tar.zst", "data.tar.zst")));
+    CHECK(other("compressed with zstd", "", debOf(zstdOf(control), gzipCompress(data()), "control.tar.zst")));
+    CHECK(other("compressed with nothing", "", debOf(control, data(), "control.tar", "data.tar")));
     CHECK_IMPORT_REFUSED("KOMPOU8001", "data.tar.xz: the compressed data ends early", debOf(gzipCompress(control), xzOf(data()).substr(0, 3000), "control.tar.gz", "data.tar.xz"));
     CHECK_IMPORT_REFUSED("KOMPOU8001", "data.tar.bz2 is compressed with bzip2, which Kompou does not read", debOf(gzipCompress(control), "BZh9", "control.tar.gz", "data.tar.bz2"));
-    CHECK_IMPORT_REFUSED("KOMPOU8001", "not compressed with gzip, xz or zstd", debOf(control, gzipCompress(data()), "control.tar"));
+    CHECK_IMPORT_REFUSED("KOMPOU8001", "not compressed with gzip, xz or zstd", debOf(control, gzipCompress(data()), "control.tar.gz"));
+    CHECK_IMPORT_REFUSED("KOMPOU8001", "tar: the archive ends early", debOf(gzipCompress(control), gzipCompress(data()), "control.tar.gz", "data.tar"));
     CHECK_IMPORT_REFUSED("KOMPOU8001", "unexpected member", debOf(gzipCompress(control), gzipCompress(data()), "control.tar.gz", "more"));
     CHECK_IMPORT_REFUSED("KOMPOU8001", "larger than 16 MB", debOf(zstdOf(tarOf([](TarWriter& w) { w.file("./postinst", 0755, std::string(20 << 20, '\0')); })), gzipCompress(data())));
     CHECK_IMPORT_REFUSED("KOMPOU8001", "larger than 16 MB", debOf(gzipCompress(tarOf([](TarWriter& w) { w.file("./postinst", 0755, std::string(20 << 20, '\0')); })), gzipCompress(data())));
@@ -571,8 +598,8 @@ void testOtherTools() {
     CHECK(!rpm.isSigned());
     rpm.signature.binary(268, "signature");
     const auto bytes = readBytes(package);
-    auto r = import(write("signed.rpm", rpm.lead + rpm.signature.paddedBytes(kSignatureRegion) + rpm.header + bytes.substr(size_t(rpm.payload))), "signed");
-    CHECK(r.ok && r.text.find("the package was signed") != std::string::npos);
+    r = import(write("signed.rpm", rpm.lead + rpm.signature.paddedBytes(kSignatureRegion) + rpm.header + bytes.substr(size_t(rpm.payload))), "signed");
+    CHECK(r.ok && r.report.otherTool.empty() && has(r, "the package was signed"));
     // One with another header: its release, its compression, a description of the build.
     std::string payload = bytes.substr(size_t(rpm.payload));
     auto changed = [&](const std::function<void(RpmHeader&)>& change) {
@@ -582,20 +609,272 @@ void testOtherTools() {
         none.int32(1000, {1});
         return write("changed.rpm", rpm.lead + none.paddedBytes(kSignatureRegion) + h.bytes(kHeaderRegion) + payload);
     };
-    CHECK(import(changed([](RpmHeader&) {}), "unchanged").ok);
-    CHECK_IMPORT_REFUSED("KOMPOU8001", "(the header)", changed([](RpmHeader& h) { h.string(1002, "2.fc45"); }));
-    CHECK_IMPORT_REFUSED("KOMPOU8001", "(the header)", changed([](RpmHeader& h) { h.string(1007, "builder.example.com"); }));
+    CHECK(import(changed([](RpmHeader&) {}), "unchanged").report.otherTool.empty());
+    CHECK(other("the header", "KOMPOU8014 ", changed([](RpmHeader& h) { h.string(1002, "2.fc45"); })));
+    CHECK(has(import(changed([](RpmHeader& h) { h.string(1002, "2.fc45"), h.int32(1003, {4}); }), "other"), "version 4:1.0-2.fc45 -> 1.0-1"));
+    CHECK(other("the header", "", changed([](RpmHeader& h) { h.string(1007, "builder.example.com"); })));
     CHECK_IMPORT_REFUSED("KOMPOU8001", "compressed with gzip, and not as the header says", changed([](RpmHeader& h) { h.string(1125, "zstd"); }));
-    CHECK_IMPORT_REFUSED("KOMPOU8001", "the processor noarch", changed([](RpmHeader& h) { h.string(1022, "noarch"); }));
-    CHECK_IMPORT_REFUSED("KOMPOU8001", "(the time)", changed([](RpmHeader& h) { h.remove(1006); }));
-    CHECK_IMPORT_REFUSED("KOMPOU8001", "a damaged list", changed([](RpmHeader& h) { h.remove(1048); }));
+    CHECK_IMPORT_REFUSED("KOMPOU8001", "the payload does not match its SHA-256", changed([](RpmHeader& h) { h.strings(5092, {std::string(64, '0')}); }));
+    CHECK(other("the processor noarch", "KOMPOU8014 ", changed([](RpmHeader& h) { h.string(1022, "noarch"); })));
+    CHECK_IMPORT_REFUSED("KOMPOU8001", "for the processor 's390x'", changed([](RpmHeader& h) { h.string(1022, "s390x"); }));
+    CHECK_IMPORT_REFUSED("KOMPOU8001", "a source package", changed([](RpmHeader& h) { h.remove(1044); }));
+    CHECK_IMPORT_REFUSED("KOMPOU8001", "4 GiB or larger", changed([](RpmHeader& h) { h.int64(5008, 5ull << 30); }));
+    CHECK(other("the header", "", changed([](RpmHeader& h) { h.remove(1125); })));
+    CHECK(other("the time", "", changed([](RpmHeader& h) { h.remove(1006); })));
+    CHECK_IMPORT_REFUSED("KOMPOU8001", "a damaged list of files", changed([](RpmHeader& h) { h.remove(1118); h.string(1007, "x"); }));
+    CHECK_IMPORT_REFUSED("KOMPOU8001", "not those of its header", changed([](RpmHeader& h) { h.int32(1028, {0, 7}); }));
+    CHECK_IMPORT_REFUSED("KOMPOU8001", "a damaged list of packages", changed([](RpmHeader& h) { h.int32(1048, {8}); }));
     std::string cpio;
     unpack(package, rpm.payload, payload.size(), "it", nullptr, [&](const char* b, size_t n) { cpio.append(b, n); });
-    payload = xzOf(cpio);
-    CHECK_IMPORT_REFUSED("KOMPOU8001", xz, changed([](RpmHeader& h) { h.string(1125, "xz"); }));
-    payload = zstdOf(cpio);
-    CHECK_IMPORT_REFUSED("KOMPOU8001", zstd, changed([](RpmHeader& h) { h.string(1125, "zstd"); }));
+    auto packed = [&](const std::string& bytesOf, const char* name) {
+        payload = bytesOf;
+        return changed([&](RpmHeader& h) { h.string(1125, name), h.strings(5092, {sign::sha256Hex(payload)}); });
+    };
+    CHECK(other("compressed with xz", "", packed(xzOf(cpio), "xz")));
+    CHECK(other("compressed with zstd", "", packed(zstdOf(cpio), "zstd")));
     CHECK_IMPORT_REFUSED("KOMPOU8001", "does not match its SHA-256", write("digest.rpm", replaceAll(bytes, "A unit test", "A unit Test")));
+
+    CHECK(isUtf8("a\xC3\xA9\xE2\x82\xAC\xF0\x9F\x98\x80") && !isUtf8("\xE9") && !isUtf8("\xC0\x80") && !isUtf8("\xED\xA0\x80") && !isUtf8("\xE2\x82") && !isUtf8("\xF5\x80\x80\x80"));
+    CHECK(plainText("caf\xE9\n\x1b") == "caf\xC3\xA9  " && plainText("a\nb", true) == "a\nb");
+    CHECK(shortList({"1", "2", "3", "4", "5", "6"}) == "1, 2, 3, 4, 5 and 1 more" && shortList({"1"}, 9) == "1 and 8 more" && shortList({}).empty());
+}
+
+/// An entry of a tar archive as GNU tar writes it. `kind`: 0 file, 1 hard link, 2 link, 3 device, 5 folder.
+std::string tarEntry(const std::string& path, char kind, const std::string& data = {}, const std::string& mode = "0000644", const std::string& owner = "root") {
+    const std::string body = kind == '0' ? data : std::string();
+    char size[16];
+    std::snprintf(size, sizeof size, "%011zo", body.size());
+    return block({{0, path}, {100, mode}, {124, size}, {136, "14524770400"}, {156, std::string(1, kind)}, {157, kind == '0' ? "" : data}, {257, "ustar  "}, {265, owner}, {297, owner}}) +
+           body + std::string((512 - body.size() % 512) % 512, '\0');
+}
+
+const std::string kUnit = "[Service]\nExecStart=/usr/bin/unit\n[Install]\nWantedBy=multi-user.target\n";
+
+/// What dpkg-deb makes of a package that uses what a definition of Kompou cannot say.
+std::string otherDeb() {
+    const std::string control =
+        "Package: unit-tool\nSource: unit\nVersion: 1:2.0-3~deb12u1\nArchitecture: all\nMaintainer: Unit Team\nInstalled-Size: 9\n"
+        "Pre-Depends: init-system-helpers (>= 1.54~)\nDepends: libc6 (>= 2.34),\n python3:any , Bad_Name\nBreaks: unit-old (<< 2)\nReplaces: unit-old (<< 2)\n"
+        "Suggests: unit-doc\nSection: Unit Things\nPriority: extra\nHomepage: https://example.com/unit\n"
+        "Description: tool of a unit test\n It has\ttwo lines.\n .\n   And caf\xE9.\n";
+    std::string c, d;
+    c += tarEntry("./", '5', "", "0000755") + tarEntry("./control", '0', control) + tarEntry("./conffiles", '0', "/etc/unit.conf\n/usr/share/unit/unit.conf\nremove-on-upgrade /etc/old\n") +
+         tarEntry("./md5sums", '0', "") + tarEntry("./triggers", '0', "# comment\ninterest /usr/share/unit\n") + tarEntry("./shlibs", '0', "libunit 1\n") +
+         tarEntry("./postinst", '0', "#! /bin/bash\nadduser unit\n", "0000755") + tarEntry("./prerm", '0', "#!/bin/sh\nexit 0\n", "0000755");
+    for (auto* folder : {"./", "./usr/", "./usr/bin/", "./usr/bin/", "./usr/sbin/", "./usr/share/", "./usr/share/unit/", "./usr/share/unit/empty/", "./etc/", "./lib/", "./lib/systemd/",
+                         "./lib/systemd/system/", "./bin/", "./var/", "./var/log/", "./var/log/unit/", "./srv/", "./run/"})
+        d += tarEntry(folder, '5', "", "0000755");
+    d += tarEntry("./var/lib/unit/", '5', "", "0000750", "unit");
+    d += tarEntry("./usr/bin/unit", '0', "#!/bin/sh\necho unit\n", "0004755") + tarEntry("./usr/bin/unit-again", '1', "./usr/bin/unit", "0004755");
+    d += tarEntry("./usr/share/unit/third", '1', "./usr/bin/unit-again", "0000755");
+    d += tarEntry("./bin/unit-sh", '0', "#!/bin/sh\n", "0000755") + tarEntry("./bin/unit", '2', "/usr/bin/unit") + tarEntry("./lib/systemd/system/unit.service", '0', kUnit);
+    d += tarEntry("./lib/systemd/system/alias.service", '2', "unit.service") + tarEntry("./lib/unit-up", '2', "../usr/bin/unit") + tarEntry("./usr/share/unit/up", '2', "../../bin/unit");
+    d += tarEntry("./usr/sbin/unitd", '0', "#!/bin/sh\n", "0000755") + tarEntry("./usr/sbin/unit-link", '2', "../bin/unit") + tarEntry("./usr/sbin/unit-again", '2', "unit-link");
+    d += tarEntry("./usr/share/unit/copy-of-daemon", '1', "./usr/sbin/unitd", "0000755") + tarEntry("./usr/share/unit/outside", '2', "/etc/alternatives/unit");
+    d += tarEntry("./usr/share/unit/folder-of-links", '2', "../../sbin") + tarEntry("./srv/data", '0', "data") + tarEntry("./etc/unit.conf", '0', "a=1\n");
+    d += tarEntry("./etc/unit.d", '0', "b") + tarEntry("./usr/share/unit/unit.conf", '0', "c=1\n") + tarEntry("./usr/share/unit/run-me", '0', "data", "0000755");
+    d += tarEntry("./usr/share/unit/secret", '0', "s", "0000640", "unit") + tarEntry("./usr/share/unit/null", '3') + tarEntry("./usr/share/unit/caf\xE9", '0', "latin");
+    const std::string end(1024, '\0');
+    return debOf(xzOf(c + end), zstdOf(d + end), "control.tar.xz", "data.tar.zst");
+}
+
+void testOtherDeb() {
+    auto r = import(otherDeb(), "other");
+    CHECK(r.ok && r.codes == "KOMPOU8014 KOMPOU8012 KOMPOU8011 KOMPOU8015 KOMPOU8016 " && r.report.otherTool == "compressed with xz");
+    auto at = [](const std::string& path) { return readBytes(file("other/files" + path)); };
+    auto says = [&](const std::string& part) {
+        ++g_checks;
+        if (r.message.find(part) != std::string::npos || has(r, part)) return;
+        ++g_failures;
+        std::fprintf(stderr, "the import does not say \"%s\"\n", part.c_str());
+    };
+    // The name, version and texts.
+    for (auto* part : {"packageName: \"unit-tool\"", "version: \"2.0\"", "version 1:2.0-3~deb12u1 -> 2.0", "architecture all (every processor) -> x64",
+                       "maintainer: \"Unit Team <unknown@example.invalid>\"", "manufacturer: \"Unit Team\"", "summary: \"tool of a unit test\"",
+                       "description: \"It has two lines.\\n\\n  And caf\xC3\xA9.\"", "homepage: \"https://example.com/unit\"", "not UTF-8 are read as Latin-1"})
+        says(part);
+    // The relations, and what has no key.
+    CHECK(has(r, "\"init-system-helpers (>= 1.54~)\", \"libc6 (>= 2.34)\", \"python3:any\"") && has(r, "replaces: [\"unit-old (<< 2)\"]"));
+    for (auto* part : {"Depends: Bad_Name", "Breaks: unit-old (<< 2)", "Suggests: unit-doc", "Section: Unit Things", "triggers: interest /usr/share/unit",
+                       "conffiles: remove-on-upgrade /etc/old", "of the control file: Priority, Source", "of the control archive: shlibs, md5sums", "the packages of Pre-Depends"})
+        says(part);
+    // The scripts are there, and nothing runs them.
+    CHECK(readBytes(file("other/linux/scripts/postinst")) == "#! /bin/bash\nadduser unit\n" && !has(r, "postinstall:") && !has(r, "preremove:"));
+    says("does not run the scripts of the package: postinst, prerm, in linux/scripts/");
+    // The files, those of /bin and /lib in /usr, and the other names of one.
+    for (auto* path : {"/usr/bin/unit", "/usr/bin/unit-again", "/usr/share/unit/third"}) CHECK(at(path) == "#!/bin/sh\necho unit\n");
+    CHECK(at("/usr/bin/unit-sh") == "#!/bin/sh\n" && at("/usr/share/unit/copy-of-daemon") == "#!/bin/sh\n" && at("/usr/lib/systemd/system/unit.service") == kUnit);
+    CHECK(!fs::exists(g_work / "other/files/usr/sbin") && !fs::exists(g_work / "other/files/lib") && !fs::exists(g_work / "other/files/srv"));
+    for (auto* part : {"3 files are another name", "of /bin and /lib are in /usr/bin and /usr/lib", "enable and start the units unit.service",
+                       "/run (1 item), /srv (1 item), /usr/sbin (1 item), /var/log (1 item)", "/usr/share/unit/null (a device or pipe)", "(its name is not UTF-8)",
+                       "/usr/share/unit/outside (a link to /etc/alternatives/unit)", "/usr/share/unit/folder-of-links (a link to ../../sbin)", "is without 8 items"})
+        says(part);
+    // The links: one that lost its place gets an absolute target.
+    if (!kWindows) CHECK(fs::read_symlink(g_work / "other/files/usr/share/unit/up") == "../../bin/unit" && fs::read_symlink(g_work / "other/files/usr/lib/systemd/system/alias.service") == "unit.service");
+    CHECK(has(r, "\"/usr/lib/unit-up\": \"/usr/bin/unit\"") && has(r, "\"/usr/sbin/unit-link\": \"/usr/bin/unit\"") && has(r, "\"/usr/sbin/unit-again\": \"/usr/sbin/unit-link\""));
+    CHECK(!has(r, "\"/usr/bin/unit\":") && has(r, "configFiles: [\"/usr/share/unit/unit.conf\"]"));
+    // The empty folders, and modes.
+    CHECK(has(r, "name: \"empty\"") && !has(r, "name: \"log\""));
+    for (auto* part : {"/var/lib/unit 0750 unit:unit -> 0755", "/usr/bin/unit 4755 -> 0755", "/usr/share/unit/secret 0640 unit:unit -> 0644", "/usr/share/unit/run-me 0755 -> 0644",
+                       "become configuration files, whose changes an upgrade keeps: /etc/unit.d"})
+        says(part);
+
+    // Paths without "./", as some tools write them, a second folder, and an item below a file.
+    const auto control = gzipCompress(debControlTar(productOf({{kFolder + "a", "a"}}), kTime));
+    const std::string end(1024, '\0');
+    auto with = [&](const std::string& entries) { return debOf(control, gzipCompress(entries + end)); };
+    for (auto* prefix : {"", "/"}) CHECK(import(with(tarEntry(std::string(prefix) + "opt/unit/a", '0', "a")), "other").ok && at("/opt/unit/a") == "a");
+    for (auto* path : {"../evil", "./opt/../../evil", "opt//evil"}) CHECK_IMPORT_REFUSED("KOMPOU8001", "a bad path", with(tarEntry(path, '0', "evil")));
+    CHECK_IMPORT_REFUSED("KOMPOU8001", "there twice", with(tarEntry("opt/a", '0', "a") + tarEntry("./opt/a", '0', "b")));
+    CHECK_IMPORT_REFUSED("KOMPOU8001", "below a file or link", with(tarEntry("opt/a", '2', "/etc") + tarEntry("opt/a/evil", '0', "evil")));
+    CHECK_IMPORT_REFUSED("KOMPOU8001", "below a file or link", with(tarEntry("opt/a/b/evil", '0', "evil") + tarEntry("opt/a", '2', "/etc")));
+    // The same file of /bin and /usr/bin: the first one stays.
+    r = import(with(tarEntry("bin/a", '0', "a") + tarEntry("usr/bin/a", '0', "b")), "other");
+    CHECK(r.ok && r.codes == "KOMPOU8012 " && at("/usr/bin/a") == "a" && r.message.find("/usr/bin/a (it is also at /usr/bin/a)") != std::string::npos);
+    // Links in a circle lead nowhere, and links that go above the root end there.
+    r = import(with(tarEntry("opt/a", '2', "b") + tarEntry("opt/b", '2', "a") + tarEntry("opt/c", '0', "c") + tarEntry("opt/d", '2', "../../../opt/c")), "other");
+    CHECK(r.ok && r.codes == "KOMPOU8012 " && r.message.find("2 items") != std::string::npos && has(r, "\"/opt/d\": \"/opt/c\""));
+    // Other names of one large file count as files of their own.
+    std::string names = tarEntry("opt/large", '0', std::string(1 << 20, 'x'));
+    for (int i = 0; i < 8; ++i) names += tarEntry("opt/" + std::to_string(i), '1', "opt/large");
+    auto limit = [](uint64_t bytes) { return [bytes](ImportOptions& o) { o.maxFiles = bytes, o.maxGrowth = 1; }; };
+    r = import(with(names), "names", false, limit(8 << 20));
+    CHECK(!r.ok && r.message.find("far more than the package") != std::string::npos && !fs::exists(g_work / "names"));
+    CHECK(import(with(names), "names", false, limit(10 << 20)).ok && fs::file_size(g_work / "names/files/opt/7") == 1 << 20);
+}
+
+struct RpmEntry {
+    std::string path;
+    uint32_t mode = 0100644;
+    std::string data;
+    uint32_t inode = 0, links = 1;  // of a file with several names
+    uint32_t flags = 0;
+    std::string owner = "root", capabilities = {};
+    std::string whole = {};  // the data of the file, when it comes with another name
+};
+
+/// An .rpm as rpmbuild writes it.
+std::string rpmOf(const std::vector<RpmEntry>& entries, const std::function<void(RpmHeader&)>& more = {}) {
+    std::string cpio;
+    auto add = [&](const std::string& name, uint32_t inode, uint32_t mode, uint32_t links, const std::string& data) {
+        char h[111];
+        std::snprintf(h, sizeof h, "070701%08X%08X%08X%08X%08X%08X%08X%08X%08X%08X%08X%08X%08X", inode, mode, 0u, 0u, links, 1700000000u, unsigned(data.size()), 0u, 1u, 0u, 0u,
+                      unsigned(name.size() + 1), 0u);
+        cpio += h + name + '\0';
+        cpio.resize((cpio.size() + 3) / 4 * 4);
+        cpio += data;
+        cpio.resize((cpio.size() + 3) / 4 * 4);
+    };
+    std::vector<std::string> names, folders, links, owners, capabilities;
+    std::vector<uint32_t> indexes, sizes, flags;
+    std::vector<uint16_t> modes;
+    uint32_t inode = 1000;
+    for (auto& e : entries) {
+        const bool link = (e.mode & 0170000) == 0120000, ghost = e.flags & rpmtag::kGhost;
+        if (!ghost) add("." + e.path, e.inode ? e.inode : ++inode, e.mode, e.links, e.data);
+        const auto slash = e.path.rfind('/') + 1;
+        indexes.push_back(uint32_t(folders.size())), folders.push_back(e.path.substr(0, slash)), names.push_back(e.path.substr(slash));
+        links.push_back(link ? e.data : ""), owners.push_back(e.owner), capabilities.push_back(e.capabilities), flags.push_back(e.flags), modes.push_back(uint16_t(e.mode));
+        sizes.push_back(uint32_t(e.whole.empty() ? e.data.size() : e.whole.size()));
+    }
+    add("TRAILER!!!", 0, 0, 1, "");
+    const auto payload = zstdOf(cpio);
+    RpmHeader h;
+    h.string(1000, "Unit_Tool"), h.string(1001, "2.0^git1"), h.string(1002, "1"), h.string(1021, "linux"), h.string(1022, "x86_64");
+    h.text(1004, "Tool of a unit test"), h.text(1005, "Tool of a unit test"), h.string(1014, "MIT"), h.string(1044, "unit-2.0-1.src.rpm"), h.int32(1006, {1700000000});
+    h.string(1124, "cpio"), h.string(1125, "zstd"), h.strings(5092, {sign::sha256Hex(payload)}), h.int32(5093, {8});
+    if (!entries.empty()) {
+        h.strings(1117, names), h.strings(1118, folders), h.int32(1116, indexes), h.int32(1028, sizes), h.int16(1030, modes), h.strings(1036, links), h.int32(1037, flags);
+        h.strings(1039, owners), h.strings(1040, owners), h.strings(5010, capabilities);
+    }
+    if (more) more(h);
+    RpmHeader none;
+    none.int32(1000, {1});
+    return write("rpmbuild.rpm", std::string("\xED\xAB\xEE\xDB\x03", 5) + std::string(91, '\0') + none.paddedBytes(kSignatureRegion) + h.bytes(kHeaderRegion) + payload);
+}
+
+void relationsOf(RpmHeader& h, const rpmtag::RelationTags& tags, const std::vector<std::tuple<std::string, uint32_t, std::string>>& list) {
+    std::vector<std::string> names, versions;
+    std::vector<uint32_t> flags;
+    for (auto& [name, flag, version] : list) names.push_back(name), flags.push_back(flag), versions.push_back(version);
+    h.strings(tags.name, names), h.int32(tags.flags, flags), h.strings(tags.version, versions);
+}
+
+/// The .rpm that goes with otherDeb().
+std::string otherRpm() {
+    using namespace rpmtag;
+    const std::string script = "#!/bin/sh\necho unit\n";
+    return rpmOf(
+        {{"/etc/unit.conf", 0100644, "a=1\n", 0, 1, kConfig},
+         {"/etc/unit.keys", 0100600, "k", 0, 1, kConfig | kNoReplace},
+         {"/usr/bin/a", 0100755, "", 7, 3, 0, "root", "", script},
+         {"/usr/bin/b", 0100755, "", 7, 3, 0, "root", "", script},
+         {"/usr/bin/ping", 0100755, script, 0, 1, 0, "root", "cap_net_raw=ep"},
+         {"/usr/bin/z", 0100755, script, 7, 3},
+         {"/usr/lib/.build-id/12/34", 0120777, "../../../../usr/sbin/unitd"},
+         {"/usr/lib/systemd/system/unit.service", 0100644, kUnit},
+         {"/usr/lib64/libunit.so.1", 0100755, "\x7F" "ELF"},
+         {"/usr/sbin/unitd", 0100755, script},
+         {"/usr/share/unit", 0040755},
+         {"/usr/share/unit/empty", 0100644, "", 8, 2},
+         {"/usr/share/unit/empty-too", 0100644, "", 8, 2},
+         {"/var/log/unit.log", 0100644, "", 0, 1, kGhost}},
+        [](RpmHeader& h) {
+            h.string(kVendor, "Unit"), h.string(kPackager, "Unit Team <team@example.com>, Other <other@example.com>");
+            h.string(kPostIn, "echo post\n"), h.string(kPostInProg, "/bin/sh"), h.string(kPostUnProg, "/sbin/ldconfig"), h.string(kPreTrans, "print('x')"), h.string(kPreTransProg, "<lua>");
+            h.strings(kTriggerScripts, {"echo trigger\n"}), h.strings(kTriggerScriptProg, {"/bin/sh"}), h.strings(kPrefixes, {"/usr"});
+            relationsOf(h, kTriggers, {{"bash", 1u << 16, ""}});
+            relationsOf(h, kProvides, {{"Unit_Tool", kEqual, "2.0^git1-1"}, {"Unit_Tool(x86-64)", kEqual, "2.0^git1-1"}, {"libunit.so.1()(64bit)", 1u << 15, ""}, {"config(Unit_Tool)", kConfigRelation | kEqual, "1"}});
+            relationsOf(h, kRequires, {{"/bin/sh", kInterpreter | kScriptPreIn << 1, ""}, {"/usr/bin/sh", kFoundRequires, ""}, {"bad name", 0, ""}, {"config(Unit_Tool)", kConfigRelation | kEqual, "1"},
+                                       {"filesystem", kGreater | kEqual, "3"}, {"libc.so.6(GLIBC_2.34)(64bit)", kFoundRequires, ""}, {"libold.so.1", kFoundRequires, ""},
+                                       {"maybe", kMissingOk, ""}, {"rpmlib(PayloadIsZstd)", kRpmlib | kLess | kEqual, "5.4.18-1"}, {"rtld(GNU_HASH)", kFoundRequires, ""},
+                                       {"systemd", kScriptPreIn << 1, ""}});
+            relationsOf(h, kSuggests, {{"unit-doc", 0, ""}});
+            relationsOf(h, kObsoletes, {{"unit-old", kLess, "2"}});
+        });
+}
+
+void testOtherRpm() {
+    using namespace rpmtag;
+    auto r = import(otherRpm(), "other");
+    CHECK(r.ok && r.codes == "KOMPOU8014 KOMPOU8012 KOMPOU8011 KOMPOU8015 KOMPOU8016 " && r.report.otherTool == "compressed with zstd");
+    auto at = [](const std::string& path) { return readBytes(file("other/files" + path)); };
+    auto says = [&](const std::string& part) {
+        ++g_checks;
+        if (r.message.find(part) != std::string::npos || has(r, part)) return;
+        ++g_failures;
+        std::fprintf(stderr, "the import does not say \"%s\"\n", part.c_str());
+    };
+    for (auto* part : {"packageName: \"unit-tool\"", "name Unit_Tool -> unit-tool", "version 2.0^git1-1 -> 2.0+git1-1", "version: \"2.0+git1\"", "manufacturer: \"Unit\"",
+                       "maintainer: \"Unit Team <team@example.com>\"", "the first one of: Unit Team <team@example.com>, Other", "license: \"MIT\"",
+                       "requires: [\"/usr/bin/sh\", \"filesystem >= 3\", \"libold.so.1\", \"systemd\"]", "obsoletes: [\"unit-old < 2\"]", "the build finds them again",
+                       "such as Requires(post), are in linux.rpm.requires as those of the package: systemd", "Requires(missingok): maybe", "Requires: bad name",
+                       "Provides: libunit.so.1()(64bit)", "Suggests: unit-doc", "Prefix: /usr", "trigger on bash",
+                       "post, postun (runs /sbin/ldconfig), pretrans (for <lua>), trigger-1, in linux/scripts/", "2 files are another name",
+                       "/usr/lib/.build-id (1 item), /usr/lib64 (1 item), /usr/sbin (1 item); /var/log/unit.log (%ghost)", "is without 4 items",
+                       "/usr/bin/ping 0755 cap_net_raw=ep -> 0755", "/etc/unit.keys 0600 -> 0644", "that an upgrade no longer replaces: /etc/unit.conf"})
+        says(part);
+    CHECK(!has(r, "Provides: Unit_Tool") && !has(r, "config(") && !has(r, "description:"));
+    for (auto* path : {"/usr/bin/a", "/usr/bin/b", "/usr/bin/z"}) CHECK(at(path) == "#!/bin/sh\necho unit\n");
+    CHECK(fs::exists(g_work / "other/files/usr/share/unit/empty") && at("/usr/share/unit/empty-too").empty());
+    CHECK(readBytes(file("other/linux/scripts/post")) == "echo post\n" && readBytes(file("other/linux/scripts/trigger-1")) == "echo trigger\n" && !fs::exists(g_work / "other/linux/scripts/postun"));
+
+    // No vendor, packager or license; a version without a digit; and no files at all, but relations.
+    r = import(rpmOf({}, [](RpmHeader& h) { h.remove(kLicense), h.string(kVersion, "beta"), h.string(kName, "unit"), relationsOf(h, kRequires, {{"unit-tool", 0, ""}}); }), "other");
+    CHECK(r.ok && r.codes == "KOMPOU8014 " && has(r, "license: \"LicenseRef-Unknown\"") && has(r, "manufacturer: \"unit\"") && has(r, "maintainer: \"unit <unknown@example.invalid>\"") &&
+          has(r, "version beta-1 -> 0-1") && has(r, "requires: [\"unit-tool\"]"));
+    // Many names that it provides.
+    r = import(rpmOf({}, [](RpmHeader& h) {
+        std::vector<std::tuple<std::string, uint32_t, std::string>> names;
+        for (int i = 0; i < 300; ++i) names.push_back({"perl(Unit" + std::to_string(i) + ")", 0, ""});
+        relationsOf(h, kProvides, names);
+    }), "other");
+    CHECK(r.ok && r.report.notes.size() < 120 && has(r, "left out: 200 more of these properties") && r.message.find("and 295 more") != std::string::npos);
+    CHECK_IMPORT_REFUSED("KOMPOU8005", "/usr/sbin (1 item)", rpmOf({{"/usr/sbin/unitd", 0100755, "x"}}));
+    // A name whose data is nowhere, and files that the header does not have.
+    CHECK_IMPORT_REFUSED("KOMPOU8001", "not those of its header", rpmOf({{"/opt/a", 0100644, "", 7, 2, 0, "root", "", "data"}}));
+    CHECK_IMPORT_REFUSED("KOMPOU8001", "not those of its header", rpmOf({{"/opt/a", 0100644, "a"}}, [](RpmHeader& h) { h.strings(kBaseNames, {"b"}); }));
+    CHECK_IMPORT_REFUSED("KOMPOU8001", "too many scripts", rpmOf({}, [](RpmHeader& h) { h.strings(kTriggerScripts, std::vector<std::string>(2000, "x")); }));
 }
 
 void testDamaged() {
@@ -632,7 +911,8 @@ void testDamaged() {
         std::error_code ec;
         const auto r = import(write(name, bytes), "damaged");
         ++(r.ok ? read : refused);
-        CHECK(r.ok ? r.codes.empty() : r.codes == "KOMPOU8001 " || r.codes == "KOMPOU8004 ");
+        // With warnings, it is read as a package of another tool.
+        CHECK(r.ok ? r.codes.find("KOMPOU800") == std::string::npos : r.codes == "KOMPOU8001 " || r.codes == "KOMPOU8004 " || r.codes == "KOMPOU8005 ");
         fs::remove_all(g_work / "damaged", ec);
     };
     for (int i = 0; i < 700; ++i) {
@@ -651,13 +931,19 @@ void testDamaged() {
 } // namespace
 
 int main(int argc, char** argv) {
-    if (argc != 2) return 2;
+    if (argc != 2 && !(argc == 3 && argv[2] == std::string("--other-tools"))) return 2;
     g_work = fs::u8path(argv[1]);
     std::error_code ec;
+    if (argc == 3) {
+        fs::create_directories(g_work);
+        write("other.deb", readBytes(otherDeb()));
+        write("other.rpm", readBytes(otherRpm()));
+        return 0;
+    }
     fs::remove_all(g_work, ec);
     fs::create_directories(g_work);
     const std::pair<const char*, void (*)()> tests[] = {
-        {"tar", testTar}, {"header", testHeader}, {"compression", testCompression}, {"import", testImport}, {"other tools", testOtherTools}, {"damaged packages", testDamaged}};
+        {"tar", testTar}, {"header", testHeader}, {"compression", testCompression}, {"import", testImport}, {"other tools", testOtherTools}, {"a .deb of another tool", testOtherDeb}, {"an .rpm of another tool", testOtherRpm}, {"damaged packages", testDamaged}};
     for (auto& [name, run] : tests) {
         const int before = g_failures;
         try {

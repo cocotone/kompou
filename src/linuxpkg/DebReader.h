@@ -24,7 +24,7 @@ struct DebFile {
 };
 
 /// Reads everything but the files. Throws std::runtime_error when it is no .deb, is damaged there or compressed with something that
-/// linuxpkg/Unpack.h does not read.
+/// linuxpkg/Unpack.h does not read. An archive whose name ends with ".tar" is not compressed (deb(5)).
 DebFile readDeb(const std::string& path);
 
 /// Reads the archive of the files as TarReader does; `raw` gets its bytes. Returns how it is compressed. Throws std::runtime_error.

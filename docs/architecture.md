@@ -396,8 +396,9 @@ so they can be reviewed.
     but the command line calls them (the test `macos.import-separation`).
     A `.deb` or `.rpm` that Kompou built comes back as the inverse of `linuxpkg::lower` (`src/linuxpkg/Import.cpp`), with
     `KOMPOU_LINUX_TARGETS=ON`. Nothing in these packages says that Kompou built them, and a mark would be one more thing that can be
-    wrong: the import writes the control archive, or the header of the `.rpm`, again from what it understood, and refuses the package
-    unless the bytes are the same. Both imports write through `src/core/OutputFolder.cpp`, which keeps files and links inside the
+    wrong: the import writes the control archive, or the header of the `.rpm`, again from what it understood, and compares the bytes.
+    When they differ, the package is read again as one of another tool (`src/linuxpkg/OtherTools.cpp`): the definition installs the same
+    files under the same package name, and every difference is a warning or a note. Both imports write through `src/core/OutputFolder.cpp`, which keeps files and links inside the
     output folder.
 
 ## Out of scope

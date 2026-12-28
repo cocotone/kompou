@@ -216,7 +216,7 @@ macos-universal、macos-gnome）は、push の前に Mac でビルドしてテ�
 | import.pkg-*・import.dmg-* | `kompou import`。テスト用の定義からビルドした `.pkg` と `.dmg` を取り込み、もう一度ビルドしてバイト列が同じか（ルートと同じ tests/macos/ImportRoundtrip.cmake）。`-DKOMPOU_MACOS_IMPORT=ON` のビルドで、`npm ci` をしてあるときだけ足す。`.pkg` の `kompou diff` の diff.pkg も同じ |
 | macos.not-built-import・macos.not-built-import-dmg・macos.not-built-diff | KOMPOU_MACOS_IMPORT なしのビルド（既定。`.pkg` と `.dmg` の取り込みは Experimental）で、`.pkg`・`.dmg` の `kompou import` と `.pkg` の `kompou diff` が KOMPOU0005 で止まる（ルートの tests/macos/ImportTests.cmake） |
 | macos.import-separation | `.pkg` と `.dmg` を読むコードが、ほかの処理から離れていること（ルートの tests/macos/ImportSeparation.cmake）。KOMPOU_MACOS_IMPORT なしのビルドには、そのコードが入っていないこと |
-| import.deb-*・import.rpm-* | `.deb` と `.rpm` の `kompou import`。テスト用の定義と examples からビルドしたパッケージを取り込み、もう一度ビルドしてバイト列が同じか（ルートと同じ tests/macos/ImportRoundtrip.cmake）。`-DKOMPOU_LINUX_TARGETS=ON` のビルドで、`npm ci` をしてあるときだけ足す |
+| import.deb-*・import.rpm-* | `.deb` と `.rpm` の `kompou import`。テスト用の定義と examples からビルドしたパッケージを取り込み、もう一度ビルドしてバイト列が同じか（ルートと同じ tests/macos/ImportRoundtrip.cmake）。import.deb-other と import.rpm-other は、ほかのツールの形式で組み立てたパッケージを取り込んでビルドし、定義とファイルが同じか（ルートの tests/linux/ImportOther.cmake）。`-DKOMPOU_LINUX_TARGETS=ON` のビルドで、`npm ci` をしてあるときだけ足す |
 | linux.readers | `.deb` と `.rpm` を読む処理と `kompou import` に、細工したパッケージと壊したパッケージを渡す（ルートの tests/linux_reader_tests.cpp）。`-DKOMPOU_LINUX_TARGETS=ON` のビルドだけ。`npm ci` は要らない |
 | linux.separation | `.deb` と `.rpm` を読み書きするコードが、ほかのパッケージの処理から離れていること（ルートの tests/linux/Separation.cmake）。KOMPOU_LINUX_TARGETS なしのビルドには、そのコードが入っていないこと |
 | linux.not-built-* | KOMPOU_LINUX_TARGETS なしのビルド（既定。Linux のターゲットは Experimental）で、`--target deb`・`--target rpm`・`sign --stage rpm` と、`.deb`・`.rpm` の `kompou import` が KOMPOU0005 で止まる |

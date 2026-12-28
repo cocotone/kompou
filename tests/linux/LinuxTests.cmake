@@ -71,6 +71,16 @@ foreach(_format deb rpm)
     list(APPEND _linux_tests import.${_format}-${_stem})
   endforeach()
 endforeach()
+# Packages as other tools write them: the definition builds, and installs the same files. They have links, which Windows makes only for
+# some users.
+if(NOT WIN32)
+  foreach(_format deb rpm)
+    add_test(NAME import.${_format}-other
+             COMMAND ${CMAKE_COMMAND} -DKOMPOU=$<TARGET_FILE:kompou> -DREADER_TESTS=$<TARGET_FILE:kompou_linux_reader_tests> -DKIND=${_format}
+                     "-DWORK=${_linux_out}/import-${_format}-other" -P "${_linux_root}/tests/linux/ImportOther.cmake")
+    list(APPEND _linux_tests import.${_format}-other)
+  endforeach()
+endif()
 add_test(NAME linux.source-date-epoch
          COMMAND ${CMAKE_COMMAND} -E env SOURCE_DATE_EPOCH=yesterday
                  $<TARGET_FILE:kompou> build "${_linux_keys}" --target deb -o "${_linux_out}/sde.deb")

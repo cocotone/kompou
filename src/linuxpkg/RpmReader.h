@@ -34,7 +34,8 @@ struct PayloadDigests {
     Compression compression = Compression::Gzip;
 };
 
-/// Reads the payload as CpioReader does. Throws std::runtime_error, also for a compression that linuxpkg/Unpack.h does not read.
+/// Reads the payload as CpioReader does, which leaves the names of one file (hard links) to the caller. Throws std::runtime_error, also
+/// for a compression that linuxpkg/Unpack.h does not read.
 PayloadDigests readRpmPayload(const std::string& path, const RpmFile& rpm, const CpioReader::OnEntry& onEntry, const CpioReader::OnData& onData,
                               const CpioReader::OnEnd& onEnd);
 

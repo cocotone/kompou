@@ -151,7 +151,9 @@ private:
 
 } // namespace
 
-const char* compressionName(Compression c) { return c == Compression::Gzip ? "gzip" : c == Compression::Xz ? "xz" : "zstd"; }
+const char* compressionName(Compression c) {
+    return c == Compression::None ? "nothing" : c == Compression::Gzip ? "gzip" : c == Compression::Xz ? "xz" : "zstd";
+}
 
 Compression unpack(const std::string& path, uint64_t offset, uint64_t size, const std::string& what, sign::Sha256* digest,
                    const std::function<void(const char*, size_t)>& sink) {

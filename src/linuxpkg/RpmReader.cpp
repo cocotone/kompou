@@ -68,7 +68,7 @@ RpmFile readRpm(const std::string& path) {
 PayloadDigests readRpmPayload(const std::string& path, const RpmFile& rpm, const CpioReader::OnEntry& onEntry, const CpioReader::OnData& onData,
                               const CpioReader::OnEnd& onEnd) {
     sign::Sha256 compressed, archive;
-    CpioReader cpio(onEntry, onData, onEnd);
+    CpioReader cpio(onEntry, onData, onEnd, true);
     const uint64_t size = fs::file_size(fs::u8path(path));
     if (size < rpm.payload) throw std::runtime_error("it ends too early");
     const auto compression = unpack(path, rpm.payload, size - rpm.payload, "the payload", &compressed, [&](const char* p, size_t n) {

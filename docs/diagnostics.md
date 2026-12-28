@@ -134,7 +134,7 @@ From v1.0.0 the codes are stable:
 - The codes of macOS packages are stable from v1.3.0.
 - The codes of Linux packages are [experimental](compatibility.md#experimental): their meaning and severity may change in a minor
   version. They are not reused either. So are those of reading `.pkg` and `.dmg` files: `KOMPOU6020`, `KOMPOU6021` and
-  `KOMPOU8005`–`8014`.
+  `KOMPOU8005`–`8016`.
 
 The ctest `diagnostics.coverage` keeps this list, the code and the tests in step: every code that
 Kompou reports is listed here, every code listed here is reported by Kompou, and every code has a
@@ -595,20 +595,22 @@ See also [cli.md](cli.md#import).
 
 | Code | Severity | Meaning |
 | ---- | -------- | ------- |
-| `KOMPOU8001` | error | the file cannot be read as a package, or the files of a `.pkg`, `.deb` or `.rpm` are far larger than it, or have a path or link that leads elsewhere, or a `.deb` or `.rpm` is not one that this Kompou builds ([linux.md](linux.md#importing-a-deb-or-an-rpm)) |
+| `KOMPOU8001` | error | the file cannot be read as a package, or the files of a `.pkg`, `.deb` or `.rpm` are far larger than it, or have a path or link that leads elsewhere, or no definition can build a `.deb` or `.rpm` like it, which is for another processor for one ([linux.md](linux.md#importing-a-package-of-another-tool)) |
 | `KOMPOU8002` | error | the definition exists (use `--force`) |
 | `KOMPOU8003` | warning | files could not be extracted, the package names files outside of its own folder or links, which are not read, or its files are far larger than the package |
 | `KOMPOU8004` | error | a file or folder of the output cannot be written, or would be outside of the output folder (through `..` in a name, a link, or a name that Windows takes as a path or a device), or two files of the package are the same file on this disk |
-| `KOMPOU8005` | error | the `.pkg` installs no files that a definition can have: it has only scripts, or names packages that are not in the file |
+| `KOMPOU8005` | error | the package installs no files that a definition can have: a `.pkg` has only scripts, or names packages that are not in the file; a `.deb` or `.rpm` has them outside of the [folders](linux.md#folders) of a definition |
 | `KOMPOU8006` | error | the `.dmg` holds no installer package (an application to drag into a folder, for one) |
 | `KOMPOU8007` | warning | the uninstaller of the `.pkg` was not found, cannot be read or is that of another product: the definition gets the default one |
 | `KOMPOU8008` | error | the `.pkg` is the uninstaller of a product: import its installer package |
 | `KOMPOU8009` | warning | a symbolic link of the package cannot be made in the output folder |
 | `KOMPOU8010` | error | the disk image cannot be read: APFS, compressed other than with zlib, encrypted, or damaged |
-| `KOMPOU8011` | warning | the scripts of a `.pkg` of another tool are in `macos/scripts/`, and the definition does not run them |
-| `KOMPOU8012` | warning | items of a `.pkg` of another tool are left out: special files, files at the root of the disk, links to something that is not in the same package |
+| `KOMPOU8011` | warning | the scripts of a package of another tool are in `macos/scripts/` (`.pkg`) or `linux/scripts/` (`.deb`, `.rpm`), and the definition does not run them |
+| `KOMPOU8012` | warning | items of a package of another tool are left out: special files, files at the root of the disk (`.pkg`) or outside of the folders of a definition (`.deb`, `.rpm`), links to something that is not in the same package |
 | `KOMPOU8013` | warning | a `.pkg` of another tool names packages that are not in the file |
-| `KOMPOU8014` | warning | packages of a `.pkg` of another tool get another version: they have different ones, or one that is not one to four numbers, and a definition has one for all |
+| `KOMPOU8014` | warning | packages of a `.pkg` of another tool get another version: they have different ones, or one that is not one to four numbers, and a definition has one for all; or a `.deb` or `.rpm` gets another name, version or processor: a definition has no epoch, revision or release |
+| `KOMPOU8015` | warning | relations and other properties of a `.deb` or `.rpm` of another tool have no key in a definition, and are left out |
+| `KOMPOU8016` | warning | files of a `.deb` or `.rpm` of another tool have owners, permissions or capabilities that Kompou does not write |
 
 ### Internal errors (`KOMPOU9000`–`9099`)
 

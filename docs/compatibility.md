@@ -62,7 +62,8 @@ The Linux targets:
 - in `signing.json`: the signer `gpg` and its keys ([linux.md](linux.md#signing))
 - the `.deb` and `.rpm` files that a definition builds, and the arguments of their scripts
 - practices for Linux (`audio-plugin-linux`)
-- the diagnostics of Linux packages: `KOMPOU1800`–`1899`, `KOMPOU4200`–`4299` and `KOMPOU0429`. Their meaning and severity may change;
+- the diagnostics of Linux packages: `KOMPOU1800`–`1899`, `KOMPOU4200`–`4299`, `KOMPOU0429`, and those of importing them,
+  `KOMPOU8005` and `KOMPOU8011`–`8016`. Their meaning and severity may change;
   a retired code is still not reused.
 
 Every build reads the `linux` section, so a change to its keys can also stop the `.msi` or `.pkg` build of a definition that has one. A

@@ -67,7 +67,7 @@ void CpioReader::parseHeader() {
 }
 
 void CpioReader::checkHardLink() {
-    if (!newc_ || !entry_.isFile() || entry_.nlink < 2) return;
+    if (hardLinksAllowed_ || !newc_ || !entry_.isFile() || entry_.nlink < 2) return;
     const bool data = entry_.size > 0;
     if (hardLinks_.emplace(std::pair(entry_.dev, entry_.ino), data).first->second != data)
         throw std::runtime_error("cpio: " + entry_.path + " is a hard link whose data is stored with one of its names only (newc)");

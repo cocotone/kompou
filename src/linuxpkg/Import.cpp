@@ -10,6 +10,7 @@
 #include "linuxpkg/DebReader.h"
 #include "linuxpkg/Folders.h"
 #include "linuxpkg/Lower.h"
+#include "linuxpkg/OtherTools.h"
 #include "linuxpkg/Rpm.h"
 #include "linuxpkg/RpmReader.h"
 #include "linuxpkg/RpmTags.h"
@@ -40,7 +41,7 @@ constexpr size_t kMaxPathBytes = 256u << 20;  // of their paths and the targets 
 constexpr uint64_t kItemCost = 1024;          // what an item counts at least, for ImportOptions::maxFiles
 constexpr size_t kMaxUnit = 1u << 20;         // a unit file of systemd
 
-/// The package is none that this Kompou builds: `what` of it is different.
+/// The package is none that this Kompou builds: `what` of it is different. It is read again as one of another tool.
 struct NotOfKompou {
     std::string what;
 };
@@ -58,21 +59,55 @@ std::string scriptIn(const std::string& script, const std::string& name) {
     return "#!/bin/sh\n" + script.substr(start.size(), at + 1 - start.size());
 }
 
+/// A path of a system whose /bin and /lib are folders of their own, where it is in the merged /usr of linuxpkg/Folders.h.
+std::string merged(const std::string& path) {
+    for (const char* top : {"/bin", "/lib", "/lib32", "/lib64", "/sbin"})
+        if (path == top || startsWith(path, std::string(top) + "/")) return "/usr" + path;
+    return path;
+}
+
+/// What the link at `path` leads to, as a path without "." and "..": "" for the root.
+std::string targetOf(const std::string& path, const std::string& link) {
+    std::vector<std::string> names;
+    for (auto& name : split(startsWith(link, "/") ? link : parentOf(path) + "/" + link, '/')) {
+        if (name.empty() || name == ".") continue;
+        if (name != "..") names.push_back(name);
+        else if (!names.empty()) names.pop_back();
+    }
+    std::string out;
+    for (auto& name : names) out += "/" + name;
+    return out;
+}
+
 /// An entry of the archive with the files.
 struct Entry {
     std::string path;  // "/opt/example/bin/example"
-    char kind = 'f';   // f file, d folder, l link
+    char kind = 'f';   // f file, d folder, l link, h another name of a file (a hard link), s another kind
     uint32_t mode = 0;
     uint64_t size = 0;
     std::string link;
     std::string start;  // the first bytes of a file
     std::string text;   // of a unit file
+
+    // Of a package of another tool:
+    std::string moved;     // where the definition has it when that is not `path`
+    std::string owner;     // "user:group", "" for root:root
+    bool leftOut = false;  // it is not in the definition
+    size_t data = 0;       // of h: the entry that has the data
+
+    const std::string& place() const { return moved.empty() ? path : moved; }
+    bool isFile() const { return kind == 'f' || kind == 'h'; }
 };
 
 class Importer {
 public:
-    Importer(const ImportOptions& o, ImportReport& r, Diagnostics& d) : opt(o), rep(r), diags(d), output(o.packagePath, d) {}
+    /// `otherTool`: "" to read a package of Kompou, or why this one is none.
+    Importer(const ImportOptions& o, ImportReport& r, Diagnostics& d, const std::string& otherTool) : opt(o), rep(r), diags(d), output(o.packagePath, d) {
+        rep = {};
+        rep.otherTool = otherTool;
+    }
 
+    /// Throws NotOfKompou, before anything is written, when the package is not what it is read as.
     bool run() {
         output.open(opt.outPath, opt.force);
         try {
@@ -80,23 +115,24 @@ public:
             budget = opt.maxGrowth && size > (UINT64_MAX - opt.maxFiles) / opt.maxGrowth ? UINT64_MAX : opt.maxFiles + size * opt.maxGrowth;
             left = budget;
             rep.rpm = fileKind(opt.packagePath) == FileKind::Rpm;
-            if (rep.rpm) readRpmPackage();
+            if (!rep.otherTool.empty()) readOtherPackage();
+            else if (rep.rpm) readRpmPackage();
             else readDebPackage();
             definition();
+            if (!rep.otherTool.empty()) warnings();
             // Nothing is written before this line.
             writeFiles();
             writeDefinition();
-        } catch (const NotOfKompou& e) {
-            diags.error("KOMPOU8001", opt.packagePath, "cannot import the package: it is not one that this Kompou builds (" + e.what + ")",
-                        "Kompou imports .deb and .rpm files that Kompou built, by a version that writes them alike. Write the definition for\n"
-                        "another one by hand, from the files that it installs (docs/linux.md).");
+        } catch (const Unsupported& e) {
+            diags.error("KOMPOU8001", opt.packagePath, std::string("cannot import the package: ") + e.what(),
+                        "No definition can build such a package (docs/linux.md#importing-a-package-of-another-tool).");
             return false;
         } catch (const std::exception& e) {
             const bool compression = std::string(e.what()).find("which Kompou does not read") != std::string::npos;
             diags.error("KOMPOU8001", opt.packagePath, std::string("cannot read the package: ") + e.what(),
-                        compression ? "Kompou imports the .deb and .rpm files that it built, which are compressed with gzip. Write the definition for\n"
-                                      "another one by hand, from the files that it installs (docs/linux.md)."
-                                    : "Give the path of a .deb or .rpm that Kompou built. If it is one, the file is damaged.");
+                        compression ? "Kompou reads packages that are compressed with gzip, xz or zstd. Build this one again with one of them, or write\n"
+                                      "the definition by hand, from the files that it installs (docs/linux.md)."
+                                    : "Give the path of a .deb or .rpm. If it is one, the file is damaged.");
             return false;
         }
         return true;
@@ -105,22 +141,41 @@ public:
 private:
     // ------------------------------------------------------------------ the archive with the files
 
+    /// The installed path of an entry, "/opt/example" for "./opt/example/"; "/" for the folder at the top. Other tools leave out the
+    /// "." or all of the "./".
+    static std::string installedPath(const std::string& path) {
+        std::string p = startsWith(path, "./") ? path.substr(1) : path == "." ? "/" : startsWith(path, "/") ? path : "/" + path;
+        if (p.size() > 1 && p.back() == '/') p.pop_back();
+        return p;
+    }
+
+    /// Takes `size` bytes from what the files may take.
+    void charge(uint64_t size) {
+        if (left < size) throw std::runtime_error("its files would take more than " + std::to_string(budget >> 20) + " MB, far more than the package itself");
+        left -= size;
+    }
+
     /// Checks an entry and adds it. `path` is as in the archive: "./opt/example".
     void begin(const std::string& path, char kind, uint32_t mode, uint64_t size, const std::string& link) {
+        if (rep.otherTool.empty() && !startsWith(path, "./")) throw NotOfKompou{"the form of the paths"};
         Entry e;
-        if (!startsWith(path, "./") || !isInstallPath(path.substr(1))) throw std::runtime_error("a bad path: " + path);
-        e.path = path.substr(1);
+        e.path = installedPath(path);
+        if (!isInstallPath(e.path)) throw std::runtime_error("a bad path: " + path);
         if (e.path.size() > kMaxPath || link.size() > kMaxPath) throw std::runtime_error("a path that is too long: " + path);
-        if (!seen.emplace(e.path, kind).second) throw std::runtime_error("an item that is there twice: " + path);
+        if (auto [it, added] = seen.emplace(e.path, entries.size()); !added) {
+            // Of a folder, the first one counts.
+            if (kind != 'd' || entries[it->second].kind != 'd') throw std::runtime_error("an item that is there twice: " + path);
+            if (rep.otherTool.empty()) throw NotOfKompou{"the folders"};
+            e.leftOut = true;
+        }
         e.kind = kind;
         e.mode = mode;
         e.size = size;
         e.link = link;
         pathBytes += path.size() + link.size();
         if (entries.size() >= kMaxItems || pathBytes > kMaxPathBytes) throw std::runtime_error("the package has too many files");
-        if (left < kItemCost || left - kItemCost < size)
-            throw std::runtime_error("its files would take more than " + std::to_string(budget >> 20) + " MB, far more than the package itself");
-        left -= kItemCost + size;
+        charge(kItemCost);
+        charge(size);
         entries.push_back(std::move(e));
     }
 
@@ -129,7 +184,7 @@ private:
         if (e.kind == 'l') e.link.append(p, n);
         if (e.kind != 'f') return;
         if (e.start.size() < 64) e.start.append(p, std::min(n, 64 - e.start.size()));
-        if (parentOf(e.path) != kSystemUnitFolder) return;
+        if (parentOf(merged(e.path)) != kSystemUnitFolder) return;
         if (n > kMaxUnit - e.text.size()) throw std::runtime_error("the unit file " + e.path + " is larger than 1 MB");
         e.text.append(p, n);
     }
@@ -150,7 +205,7 @@ private:
             if (item.config && !startsWith(e.path, "/etc/")) configFiles.push_back(e.path);
             all[e.path] = std::move(item);
             for (auto above = parentOf(e.path); !above.empty(); above = parentOf(above)) {
-                if (auto it = seen.find(above); it != seen.end() && it->second != 'd') throw std::runtime_error("an item below a file or link: " + e.path);
+                if (auto it = seen.find(above); it != seen.end() && entries[it->second].kind != 'd') throw std::runtime_error("an item below a file or link: " + e.path);
                 auto [it, added] = all.try_emplace(above);
                 if (!added) break;
                 it->second.path = above;
@@ -170,7 +225,7 @@ private:
 
     /// The archives of Kompou are compressed with gzip, and a rebuild gives those bytes.
     static void requireGzip(Compression c) {
-        if (c != Compression::Gzip) throw NotOfKompou{std::string("compressed with ") + compressionName(c)};
+        if (c != Compression::Gzip) throw NotOfKompou{std::string("compressed with ") + compressionName(c)};  // "with nothing" too
     }
 
     static ir::Platform platformOf(const std::string& name, const char* (*architecture)(ir::Platform)) {
@@ -184,6 +239,7 @@ private:
     void readDebPackage() {
         const auto deb = readDeb(opt.packagePath);
         rep.time = deb.time;
+        requireGzip(deb.control.compression);
         // The archive again, from what was read of it.
         sign::Sha256 found, again;
         bool top = false;
@@ -212,7 +268,7 @@ private:
             },
             [&] { tar.endFile(); }, [&](const char* p, size_t n) { found.update(p, n); });
         tar.finish();
-        for (auto c : {deb.control.compression, compression}) requireGzip(c);
+        requireGzip(compression);
         if (found.hex() != again.hex() || !top) throw NotOfKompou{"the owners, times or order of the files"};
 
         auto text = [&](const char* name) {
@@ -278,6 +334,15 @@ private:
         return out;
     }
 
+    /// The payload is what the header says.
+    static void checkPayload(const RpmHeader& h, const PayloadDigests& digests) {
+        const auto compressor = h.stringValues(rpmtag::kPayloadCompressor), digest = h.stringValues(rpmtag::kPayloadDigest);
+        if (!compressor.empty() && !compressor[0].empty() && compressor[0] != compressionName(digests.compression))
+            throw std::runtime_error("the payload is compressed with " + std::string(compressionName(digests.compression)) + ", and not as the header says");
+        if (h.numbers(rpmtag::kPayloadDigestAlgo) == std::vector<uint64_t>{8} && !digest.empty() && digest[0] != digests.compressed)
+            throw std::runtime_error("the payload does not match its SHA-256");
+    }
+
     void readRpmPackage() {
         using namespace rpmtag;
         const auto rpm = readRpm(opt.packagePath);
@@ -288,6 +353,7 @@ private:
             const auto values = h.stringValues(tag);
             return values.empty() ? std::string() : values[0];
         };
+        if (const auto compressor = text(kPayloadCompressor); !compressor.empty() && compressor != "gzip") throw NotOfKompou{"compressed with " + plainText(compressor)};
         const auto built = h.numbers(kBuildTime);
         if (built.size() != 1) throw NotOfKompou{"the time"};
         rep.time = int64_t(built[0]);
@@ -309,9 +375,7 @@ private:
                 if (digest) digest->update(p, n);
             },
             [&] { payload.fileDigests.push_back(digest ? digest->hex() : std::string()); });
-        if (const auto compressor = text(kPayloadCompressor); !compressor.empty() && compressor != compressionName(digests.compression))
-            throw std::runtime_error("the payload is compressed with " + std::string(compressionName(digests.compression)) + ", and not as the header says");
-        requireGzip(digests.compression);
+        checkPayload(h, digests);
         if (!same) throw NotOfKompou{"the owners, times or links of the files"};
         payload.digest = digests.compressed;
         payload.archiveDigest = digests.archive;
@@ -348,6 +412,306 @@ private:
         if (rpm.isSigned()) note("the package was signed: build with --signing to sign the rebuilt one (docs/linux.md#signing)");
     }
 
+    // ------------------------------------------------------------------ packages of other tools
+
+    void readOtherPackage() {
+        if (rep.rpm) readOtherRpm();
+        else readOtherDeb();
+        product = other.product;
+        manufacturer = other.manufacturer;
+        places();
+        otherLinks();
+        otherFiles();
+    }
+
+    void readOtherDeb() {
+        const auto deb = readDeb(opt.packagePath);
+        rep.time = deb.time;
+        other = describeDeb(deb);
+        bool top = false;
+        readDebData(
+            opt.packagePath, deb,
+            [&](const TarEntry& e) {
+                using Kind = TarEntry::Kind;
+                top = installedPath(e.path) == "/";
+                if (top) return;
+                const bool hard = e.kind == Kind::HardLink;
+                size_t data = 0;
+                if (hard) {
+                    auto it = seen.find(installedPath(e.target));
+                    if (it == seen.end() || !entries[it->second].isFile()) throw std::runtime_error("a hard link to nothing: " + e.path + " -> " + e.target);
+                    data = entries[it->second].kind == 'h' ? entries[it->second].data : it->second;
+                }
+                begin(e.path, e.kind == Kind::Directory ? 'd' : e.kind == Kind::Link ? 'l' : hard ? 'h' : e.kind == Kind::File ? 'f' : 's', e.mode,
+                      hard ? entries[data].size : e.size, hard ? std::string() : e.target);
+                auto& added = entries.back();
+                added.data = data;
+                // dpkg takes the name when the system has it, else the number.
+                const auto user = e.owner.empty() ? e.uid ? std::to_string(e.uid) : "root" : e.owner, group = e.group.empty() ? e.gid ? std::to_string(e.gid) : "root" : e.group;
+                if (user != "root" || group != "root") added.owner = user + ":" + group;
+            },
+            [&](const char* p, size_t n) {
+                if (!top) data(p, n);
+            },
+            [] {});
+        copyStarts();
+    }
+
+    void readOtherRpm() {
+        const auto rpm = readRpm(opt.packagePath);
+        const auto header = RpmHeader::parse(rpm.header, kHeaderRegion);
+        if (!header) throw std::runtime_error("its header is damaged");
+        if (const auto built = header->numbers(rpmtag::kBuildTime); !built.empty()) rep.time = int64_t(built[0]);
+        other = describeRpm(*header);
+        bool top = false;
+        std::map<std::pair<uint64_t, uint64_t>, std::vector<size_t>> hard;  // the names of each file that has several
+        const auto digests = readRpmPayload(
+            opt.packagePath, rpm,
+            [&](const CpioEntry& e) {
+                top = installedPath(e.path) == "/";
+                if (top) return;
+                if (e.isFile() && e.nlink > 1) hard[{e.dev, e.ino}].push_back(entries.size());
+                begin(e.path, e.isDirectory() ? 'd' : e.isLink() ? 'l' : e.isFile() ? 'f' : 's', e.mode & 07777, e.size, "");
+            },
+            [&](const char* p, size_t n) {
+                if (!top) data(p, n);
+            },
+            [] {});
+        checkPayload(*header, digests);
+        // The data comes with the last name.
+        for (auto& [file, names] : hard) {
+            auto with = std::find_if(names.rbegin(), names.rend(), [&](size_t i) { return entries[i].size != 0; });
+            if (with == names.rend()) continue;
+            for (auto i : names) {
+                if (entries[i].size) continue;
+                entries[i].kind = 'h';
+                entries[i].data = *with;
+                entries[i].size = entries[*with].size;
+                charge(entries[i].size);
+            }
+        }
+        copyStarts();
+        for (auto& e : entries) {
+            auto it = other.files.find(e.path);
+            if (it == other.files.end() || (e.isFile() && it->second.size != e.size)) throw std::runtime_error("its files are not those of its header: " + e.path);
+            e.owner = it->second.owner;
+        }
+        for (auto& [path, file] : other.files)
+            if (!seen.count(path)) leaveOut(path + (file.flags & rpmtag::kGhost ? " (%ghost)" : " (not in the package)"));
+        if (rpm.isSigned()) note("the package was signed: build with --signing to sign the rebuilt one (docs/linux.md#signing)");
+    }
+
+    /// Gives the other names of a file what its data showed.
+    void copyStarts() {
+        for (auto& e : entries)
+            if (e.kind == 'h') e.start = entries[e.data].start, e.text = parentOf(merged(e.path)) == kSystemUnitFolder ? entries[e.data].text : std::string();
+    }
+
+    void leaveOut(const std::string& what) {
+        if (itemsLeftOut.size() < 5) itemsLeftOut.push_back(what);
+        ++itemsLeftOutCount;
+    }
+
+    /// Whether a definition can have a file in `folder`: it is one of linuxpkg/Folders.h, or below one.
+    bool isInFolder(const std::string& folder) const {
+        const std::string target = rep.rpm ? "rpm" : "deb";
+        return std::any_of(linuxFolders().begin(), linuxFolders().end(), [&](auto& f) {
+            const auto path = folderPath(f, target, product.platform);
+            return folder == path || startsWith(folder, path + "/");
+        });
+    }
+
+    /// Finds where the definition has each entry, and leaves out what it cannot have. Links are for otherLinks().
+    void places() {
+        std::map<std::string, size_t> taken;
+        std::set<std::string> parents;
+        size_t moved = 0;
+        for (auto& e : entries) parents.insert(parentOf(e.path));
+        for (size_t i = 0; i < entries.size(); ++i) {
+            auto& e = entries[i];
+            if (e.leftOut) continue;  // a folder that is there twice
+            for (auto above = parentOf(e.path); !above.empty(); above = parentOf(above))
+                if (auto it = seen.find(above); it != seen.end()) {
+                    if (entries[it->second].kind != 'd') throw std::runtime_error("an item below a file or link: " + e.path);
+                    break;  // what is above it was checked with it, or is with a later entry
+                }
+            if (auto place = merged(e.path); place != e.path) e.moved = std::move(place);
+            const auto& place = e.place();
+            if (e.kind == 's' || !isUtf8(place)) {
+                e.leftOut = true;
+                leaveOut(plainText(e.path) + (e.kind == 's' ? " (a device or pipe)" : " (its name is not UTF-8)"));
+                continue;
+            }
+            // The link of a package that keeps /bin and /usr/bin the same: "/bin/example" -> "/usr/bin/example".
+            if (e.kind == 'l' && merged(targetOf(e.path, e.link)) == place) {
+                e.leftOut = true;
+                continue;
+            }
+            if (e.kind != 'l' && !isInFolder(e.kind == 'd' ? place : parentOf(place))) {
+                e.leftOut = true;
+                if (e.kind == 'd' && parents.count(e.path)) continue;  // what is in it tells more
+                if (e.kind == 'd' && std::any_of(linuxFolders().begin(), linuxFolders().end(), [&](auto& f) { return startsWith(f.path, place + "/"); })) continue;
+                const auto slash = place.find('/', startsWith(place, "/usr/") ? 5 : startsWith(place, "/var/") ? 5 : 1);
+                ++outside[place.substr(0, slash)];
+                continue;
+            }
+            if (auto [it, added] = taken.emplace(place, i); !added) {
+                e.leftOut = true;
+                if (e.kind != 'd' || entries[it->second].kind != 'd') leaveOut(e.path + " (it is also at " + place + ")");
+                continue;
+            }
+            if (!e.moved.empty() && e.kind != 'd') ++moved;
+        }
+        if (moved) note(std::to_string(moved) + (moved == 1 ? " item" : " items") + " of /bin and /lib are in /usr/bin and /usr/lib, which are the same folders on the supported systems");
+    }
+
+    /// Keeps the links that lead to something that the definition installs, in the form that it can have.
+    void otherLinks() {
+        const std::string none;
+        std::map<std::string, const std::string*> known;  // the target of a link, "" for the others
+        for (auto& e : entries)
+            if (!e.leftOut) known[e.place()] = e.kind == 'l' ? &e.link : &none;
+        // The folders above them. One that is there for links alone, such as /usr/sbin, is on the way to those, but it goes with them.
+        std::set<std::string> ofLinks;
+        for (const bool link : {false, true})
+            for (auto& e : entries) {
+                if (e.leftOut || link != (e.kind == 'l' && !isInFolder(parentOf(e.place())))) continue;
+                for (auto above = parentOf(e.place()); !above.empty(); above = parentOf(above)) {
+                    if (!known.emplace(above, &none).second) break;
+                    if (link) ofLinks.insert(above);
+                }
+            }
+        std::vector<std::pair<Entry*, std::string>> changed;  // later: the old targets are still followed
+        for (auto& e : entries) {
+            if (e.leftOut || e.kind != 'l') continue;
+            const auto to = merged(targetOf(e.path, e.link));
+            std::string end;
+            if (isUtf8(e.link) && isInstallPath(to))
+                end = followInPackage(e.place(), to, [&](const std::string& path) {
+                    auto it = known.find(path);
+                    return it == known.end() ? nullptr : it->second;
+                });
+            if (end.empty() || ofLinks.count(end)) {
+                e.leftOut = true;
+                // rpmbuild makes a link there for each program, which leads to it for a debugger.
+                if (const std::string ids = "/usr/lib/.build-id"; startsWith(e.path, ids + "/")) ++outside[ids];
+                else leaveOut(e.path + " (a link to " + e.link + ")");
+                continue;
+            }
+            const bool stays = !startsWith(e.link, "/") && isInFolder(parentOf(e.place())) && linkStaysBelow(e.place(), e.link) && targetOf(e.place(), e.link) == to;
+            if (!stays && e.link != to) changed.emplace_back(&e, to);
+        }
+        std::vector<std::string> shown;
+        for (auto& [e, to] : changed) {
+            if (shown.size() < 5) shown.push_back(e->path + " -> " + to);
+            e->link = to;
+        }
+        if (!changed.empty()) note("links that have another, absolute target in linux.links: " + shortList(shown, changed.size()));
+    }
+
+    /// What Kompou does with the files in its own way: their modes and owners, configuration files, units.
+    void otherFiles() {
+        std::vector<std::string> others, managed, kept, replaced;
+        size_t othersCount = 0, copies = 0;
+        auto add = [](std::vector<std::string>& list, const std::string& what) {
+            if (list.size() < 5) list.push_back(what);
+        };
+        std::set<std::string> found;
+        size_t files = 0, keptCount = 0, replacedCount = 0;
+        for (auto& e : entries) {
+            files += e.kind != 'd';
+            if (e.isFile()) found.insert(e.path);
+            if (e.leftOut || e.kind == 'l') continue;
+            const uint32_t mode = e.kind == 'd' ? 0755 : filePermissions(e.start);
+            const auto it = other.files.find(e.path);
+            const auto capabilities = it == other.files.end() ? std::string() : it->second.capabilities;
+            if (e.mode != mode || !e.owner.empty() || !capabilities.empty()) {
+                auto octal = [](uint32_t m) { return std::string{char('0' + (m >> 9 & 7)), char('0' + (m >> 6 & 7)), char('0' + (m >> 3 & 7)), char('0' + (m & 7))}; };
+                // More than whether a file can be run: who may read or change it, and as whom it runs.
+                const bool more = (e.mode & 07022) || !(e.mode & 0004) || (e.kind == 'd' && !(e.mode & 0001)) || !e.owner.empty() || !capabilities.empty();
+                add(more ? strict : others, e.path + " " + octal(e.mode) + (e.owner.empty() ? "" : " " + e.owner) + (capabilities.empty() ? "" : " " + capabilities) + " -> " + octal(mode));
+                ++(more ? strictCount : othersCount);
+            }
+            if (!e.isFile()) continue;
+            copies += e.kind == 'h';
+            const bool config = other.config.count(e.path) != 0, etc = startsWith(e.place(), "/etc/");
+            if (config && !etc) configFiles.push_back(e.place());
+            if (!config && etc) add(kept, e.path), ++keptCount;
+            if (config && it != other.files.end() && !(it->second.flags & rpmtag::kNoReplace)) add(replaced, e.path), ++replacedCount;
+            if (parentOf(e.place()) == kSystemUnitFolder && isManagedUnit(nameOf(e.place()), e.text)) managed.push_back(nameOf(e.place()));
+        }
+        if (files && std::all_of(entries.begin(), entries.end(), [](auto& e) { return e.leftOut || e.kind == 'd'; })) {
+            const auto what = leftOutItems();
+            diags.error("KOMPOU8005", opt.packagePath, "the package installs no files that a definition can have: it has " + what,
+                        "A definition installs into the folders of docs/linux.md#folders.");
+            throw OutputFolder::Refused();
+        }
+        for (auto& path : other.config)
+            if (!found.count(path) && !other.files.count(path)) other.notes.push_back("left out: the configuration file " + plainText(path) + ", which is not in the package");
+        if (copies) note(std::to_string(copies) + (copies == 1 ? " file is" : " files are") + " another name of a file in the package (a hard link): the definition installs copies");
+        if (othersCount) note("files that can be run or not, other than in the package (Kompou finds it from their content): " + shortList(others, othersCount));
+        if (keptCount) note("files below /etc that become configuration files, whose changes an upgrade keeps: " + shortList(kept, keptCount));
+        if (replacedCount) note("configuration files that an upgrade no longer replaces: " + shortList(replaced, replacedCount));
+        if (!managed.empty()) note("the scripts of Kompou enable and start the units " + shortList(managed));
+    }
+
+    std::string leftOutItems() const {
+        std::vector<std::string> list;
+        for (auto& [folder, count] : outside) list.push_back(plainText(folder) + " (" + std::to_string(count) + (count == 1 ? " item)" : " items)"));
+        auto out = list.empty() ? std::string() : shortList(list);
+        if (itemsLeftOutCount) out += (out.empty() ? "" : "; ") + shortList(itemsLeftOut, itemsLeftOutCount);
+        return out;
+    }
+
+    /// What the definition is without, when it is known that there will be one.
+    void warnings() {
+        const std::string docs = "(docs/linux.md#importing-a-package-of-another-tool).";
+        if (!other.changed.empty()) {
+            const auto all = join(other.changed, "; ");
+            diags.warning("KOMPOU8014", opt.packagePath, "the definition cannot keep the identity of the package: " + all,
+                          "A definition has no epoch, revision or release. apt and dnf can take the rebuilt package for an older one than the\n"
+                          "original, or for another product when its name differs " + docs);
+            note("changed: " + all);
+        }
+        size_t count = itemsLeftOutCount;
+        for (auto& [folder, items] : outside) count += items;
+        if (count) {
+            const auto all = leftOutItems();
+            diags.warning("KOMPOU8012", opt.packagePath, "the definition is without " + std::to_string(count) + (count == 1 ? " item" : " items") + " of the package: " + all,
+                          "Kompou installs into the folders of docs/linux.md#folders, and no special files or links to something that is not in the\n"
+                          "same package. linux.postinstall can make them, and linux.postremove remove them.");
+            note("left out: " + all);
+        }
+        if (!other.scripts.empty()) {
+            std::vector<std::string> names;
+            for (auto& s : other.scripts) {
+                const bool shell = s.program.empty() || s.program == "/bin/sh" || s.program == "/usr/bin/sh";
+                names.push_back(s.name + (s.text.empty() ? " (runs " + s.program + ")" : shell ? "" : " (for " + s.program + ")"));
+                if (!s.text.empty()) output.add("linux/scripts/" + s.name, s.text, true);
+            }
+            const auto all = shortList(names) + (std::any_of(other.scripts.begin(), other.scripts.end(), [](auto& s) { return !s.text.empty(); }) ? ", in linux/scripts/" : "");
+            diags.warning("KOMPOU8011", opt.packagePath, "the definition does not run the scripts of the package: " + all,
+                          "Read them. The scripts of a definition run at other moments and with other arguments than those of dpkg and rpm: write\n"
+                          "them with what is still needed, and give them as linux.preinstall, postinstall, preremove and postremove\n" + docs);
+            note("left out: the scripts " + all);
+        }
+        if (!other.leftOut.empty()) {
+            const auto all = shortList(other.leftOut);
+            diags.warning("KOMPOU8015", opt.packagePath, "the definition is without properties of the package that it has no key for: " + all,
+                          "Look whether another package or an upgrade needs them " + docs);
+            constexpr size_t kMost = 100;  // some packages provide thousands of names
+            for (size_t i = 0; i < std::min(other.leftOut.size(), kMost); ++i) note("left out: " + plainText(other.leftOut[i]));
+            if (other.leftOut.size() > kMost) note("left out: " + std::to_string(other.leftOut.size() - kMost) + " more of these properties");
+        }
+        if (strictCount)
+            diags.warning("KOMPOU8016", opt.packagePath, "the definition gives files other owners or permissions than they have: " + shortList(strict, strictCount),
+                          "Kompou installs files that everyone can read and only root can change. Set what the product needs, such as a private\n"
+                          "file or a folder of its service, in linux.postinstall (docs/linux.md#importing-a-package-of-another-tool).");
+        if (strictCount) note("owners and permissions that Kompou does not write: " + shortList(strict, strictCount));
+        for (auto& n : other.notes) note(n);
+        note("product.name and product.upgradeCode are not in " + std::string(rep.rpm ? "an .rpm" : "a .deb, nor is product.manufacturer") + ": the definition has made-up values");
+    }
+
     // ------------------------------------------------------------------ the definition
 
     /// The id of the directory at `path`, made with the folders above it when needed.
@@ -356,7 +720,11 @@ private:
         const std::string target = rep.rpm ? "rpm" : "deb";
         for (auto& f : linuxFolders())
             if (folderPath(f, target, product.platform) == path) return directoryIds[path] = f.id;
-        if (path.empty()) throw NotOfKompou{"a file that is below no folder of a definition"};
+        if (path.empty()) {
+            const std::string what = "a file that is below no folder of a definition";
+            if (rep.otherTool.empty()) throw NotOfKompou{what};
+            throw std::runtime_error(what);  // places() left such files out
+        }
         const auto parent = directoryOf(parentOf(path));
         const auto base = toMsiIdentifier(nameOf(path)).substr(0, 60);
         auto id = base;
@@ -384,22 +752,25 @@ private:
     void definition() {
         auto& p = product;
         std::set<std::string> parents;
-        for (auto& e : entries) parents.insert(parentOf(e.path));
+        for (auto& e : entries)
+            if (!e.leftOut) parents.insert(parentOf(e.place()));
         std::map<std::string, std::vector<std::string>> byFolder;
-        Js links = Js::object();
+        std::map<std::string, std::string> links;
         for (auto& e : entries) {
+            if (e.leftOut) continue;
+            const auto& path = e.place();
             if (e.kind == 'd') {
-                if (!parents.count(e.path)) byFolder[e.path];  // the others are made for what is in them
+                if (!parents.count(path)) byFolder[path];  // the others are made for what is in them
                 continue;
             }
             if (isPlainLink(e)) {
-                links.set(e.path, Js::text(e.link));
+                links[path] = e.link;
                 ++rep.links;
                 continue;
             }
-            if (e.kind == 'l' && !linkStaysBelow(e.path, e.link)) throw std::runtime_error("a symbolic link that leads out of the package: " + e.path + " -> " + e.link);
-            output.checkPath("files" + e.path, e.kind == 'l');
-            byFolder[parentOf(e.path)].push_back(e.path);
+            if (e.kind == 'l' && !linkStaysBelow(path, e.link)) throw std::runtime_error("a symbolic link that leads out of the package: " + path + " -> " + e.link);
+            output.checkPath("files" + path, e.kind == 'l');
+            byFolder[parentOf(path)].push_back(path);
             ++(e.kind == 'l' ? rep.links : rep.files);
         }
         Js components = Js::object(true);
@@ -409,6 +780,7 @@ private:
             c.set("directory", Js::text(id));
             c.set("feature", Js::text("Main"));
             if (!files.empty()) {
+                std::sort(files.begin(), files.end());  // other tools have them in any order
                 Js list = Js::array(true);
                 for (auto& f : files) list.push(member({{"source", Js::text("files" + f)}}));
                 c.set("files", list);
@@ -447,7 +819,12 @@ private:
         set("summary", p.summary);
         set("description", p.description);
         set("homepage", p.homepage);
-        if (!links.empty()) linux_.set("links", links);
+        if (!links.empty()) {
+            Js list = Js::object();
+            for (auto& [path, to] : links) list.set(path, Js::text(to));
+            linux_.set("links", list);
+        }
+        std::sort(configFiles.begin(), configFiles.end());
         if (!configFiles.empty()) linux_.set("configFiles", listOf(configFiles));
         const std::pair<const char*, const std::string&> scripts[] = {
             {"preinstall", p.preinstall}, {"postinstall", p.postinstall}, {"preremove", p.preremove}, {"postremove", p.postremove}};
@@ -485,35 +862,51 @@ private:
     void writeFiles() {
         std::vector<OutputFolder::Item> paths;
         std::vector<std::pair<std::string, std::string>> links;
-        for (auto& e : entries) {
-            if (e.kind == 'd' || isPlainLink(e)) continue;
-            paths.push_back({"files" + e.path, e.kind == 'l'});
+        std::map<size_t, std::vector<const Entry*>> names;  // the names in the definition of each entry with data
+        for (size_t i = 0; i < entries.size(); ++i) {
+            auto& e = entries[i];
+            if (e.leftOut || e.kind == 'd' || isPlainLink(e)) continue;
+            paths.push_back({"files" + e.place(), e.kind == 'l'});
             if (e.kind == 'l') links.emplace_back(paths.back().path, e.link);
+            else names[e.kind == 'h' ? e.data : i].push_back(&e);
         }
         output.prepare(paths);
         size_t next = 0;
-        const Entry* now = nullptr;
+        const std::vector<const Entry*>* now = nullptr;  // the names of the file that is read
         std::ofstream file;
         auto start = [&](const std::string& path, bool isFile, uint64_t size) {
-            now = next < entries.size() ? &entries[next++] : nullptr;
-            if (!now || path != "." + now->path || isFile != (now->kind == 'f') || (isFile && size != now->size))
+            const Entry* e = next < entries.size() ? &entries[next] : nullptr;
+            // An .rpm has another name of a file as an empty file.
+            if (!e || installedPath(path) != e->path || (isFile && (e->kind == 'h' ? size != 0 : e->kind != 'f' || size != e->size)) || (!isFile && e->kind == 'f'))
                 throw std::runtime_error("it changed while it was read");  // what was checked is another package
-            if (isFile) file = output.create("files" + now->path);
+            auto it = names.find(next++);
+            now = it == names.end() ? nullptr : &it->second;
+            if (now) file = output.create("files" + now->front()->place());
         };
         auto write = [&](const char* p, size_t n) {
-            if (now && now->kind == 'f' && !file.write(p, std::streamsize(n))) output.cannotWrite("files" + now->path);
+            if (now && !file.write(p, std::streamsize(n))) output.cannotWrite("files" + now->front()->place());
         };
         auto end = [&] {
-            if (now && now->kind == 'f') output.close(file, "files" + now->path, now->mode & 0111);
+            if (!now) return;
+            const auto first = "files" + now->front()->place();
+            output.close(file, first, now->front()->mode & 0111);
+            for (size_t i = 1; i < now->size(); ++i) {
+                const auto path = "files" + (*now)[i]->place();
+                auto copy = output.create(path);
+                std::ifstream in(output.definition().parent_path() / fs::u8path(first), std::ios::binary);
+                if ((*now)[i]->size && !(copy << in.rdbuf())) output.cannotWrite(path);
+                output.close(copy, path, (*now)[i]->mode & 0111);
+            }
         };
         if (rep.rpm) {
-            readRpmPayload(opt.packagePath, readRpm(opt.packagePath), [&](const CpioEntry& e) { start(e.path, e.isFile(), e.size); }, write, end);
+            readRpmPayload(opt.packagePath, readRpm(opt.packagePath), [&](const CpioEntry& e) {
+                if (installedPath(e.path) != "/") start(e.path, e.isFile(), e.size);
+            }, write, end);
         } else {
             readDebData(
                 opt.packagePath, readDeb(opt.packagePath),
                 [&](const TarEntry& e) {
-                    if (e.path == "./") return;
-                    start(e.kind == TarEntry::Kind::Directory && e.path.back() == '/' ? e.path.substr(0, e.path.size() - 1) : e.path, e.kind == TarEntry::Kind::File, e.size);
+                    if (installedPath(e.path) != "/") start(e.path, e.kind == TarEntry::Kind::File, e.size);
                 },
                 write, end);
         }
@@ -523,8 +916,10 @@ private:
     void writeDefinition() {
         const std::string target = rep.rpm ? "rpm" : "deb";
         std::string text = "// Imported from " + commentText(fs::u8path(opt.packagePath).filename().u8string()) + " by `kompou import` (Kompou " + KOMPOU_VERSION + ").\n//\n" +
-                           "// Built again with the time of the original in the environment (SOURCE_DATE_EPOCH=" + std::to_string(rep.time) + "),\n" +
-                           "// it gives the same bytes, but for what is listed below:\n" +
+                           (rep.otherTool.empty() ? "// Built again with the time of the original in the environment (SOURCE_DATE_EPOCH=" + std::to_string(rep.time) + "),\n" +
+                                                        "// it gives the same bytes, but for what is listed below:\n"
+                                                  : "// Another tool built the package (" + commentText(rep.otherTool) + "). Built again, the definition installs\n" +
+                                                        "// the same files under the same package name, but for what is listed below; the bytes are others:\n") +
                            "//   kompou build " + commentText(output.definition().filename().u8string()) + " --target " + target + " -o rebuilt." + target + "\n" +
                            "//\n// Not carried over exactly:\n";
         for (auto& n : rep.notes) text += "//   - " + commentText(n) + "\n";
@@ -538,11 +933,19 @@ private:
     uint64_t budget = 0, left = 0;  // what the files may take (ImportOptions::maxFiles), and what is left of it
 
     std::vector<Entry> entries;
-    std::map<std::string, char> seen;  // the kind of each path
+    std::map<std::string, size_t> seen;  // the entry of each path
     size_t pathBytes = 0;
     Product product;
     std::string manufacturer;
     std::vector<std::string> configFiles;  // those that are not below /etc
+
+    // Of a package of another tool:
+    OtherPackage other;
+    std::vector<std::string> itemsLeftOut;
+    size_t itemsLeftOutCount = 0;
+    std::vector<std::string> strict;  // files with owners or permissions that matter and Kompou does not write
+    size_t strictCount = 0;
+    std::map<std::string, size_t> outside;  // a folder that no definition can have -> how many items are below it
 
     std::map<std::string, std::string> directoryIds;  // path -> id
     std::set<std::string> usedIds;
@@ -554,7 +957,11 @@ private:
 
 bool importPackage(const ImportOptions& opt, ImportReport& report, Diagnostics& diags) {
     try {
-        return Importer(opt, report, diags).run() && !diags.hasErrors();
+        try {
+            return Importer(opt, report, diags, "").run() && !diags.hasErrors();
+        } catch (const NotOfKompou& e) {
+            return Importer(opt, report, diags, e.what).run() && !diags.hasErrors();
+        }
     } catch (const OutputFolder::Refused&) {
         return false;
     } catch (const std::exception& e) {  // the output folder

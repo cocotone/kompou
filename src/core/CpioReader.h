@@ -27,14 +27,15 @@ struct CpioEntry {
 /// their data have no limit here: the caller stops at its own, by an exception. Throws std::runtime_error when the archive
 /// is damaged; finish() throws when it ends before the TRAILER!!! entry. After that entry only zeros may follow, up to 1 MB.
 /// Of the names of one file (hard links), newc gives the data to the last one only, and the others look empty: such an archive is
-/// refused. odc has the data with each name.
+/// refused, unless the caller says that it finds them itself (`hardLinks`: the same dev and ino, and an nlink above 1). odc has the
+/// data with each name.
 class CpioReader {
 public:
     using OnEntry = std::function<void(const CpioEntry&)>;
     using OnData = std::function<void(const char* data, size_t size)>;
     using OnEnd = std::function<void()>;
-    CpioReader(OnEntry onEntry, OnData onData, OnEnd onEnd)
-        : onEntry_(std::move(onEntry)), onData_(std::move(onData)), onEnd_(std::move(onEnd)) {}
+    CpioReader(OnEntry onEntry, OnData onData, OnEnd onEnd, bool hardLinks = false)
+        : hardLinksAllowed_(hardLinks), onEntry_(std::move(onEntry)), onData_(std::move(onData)), onEnd_(std::move(onEnd)) {}
 
     void write(const char* data, size_t size);
     void finish() const;
@@ -54,6 +55,7 @@ private:
     size_t nameSize_ = 0;
     uint64_t left_ = 0;    // data or padding still to come, or zeros that may
     CpioEntry entry_;
+    bool hardLinksAllowed_ = false;
     std::map<std::pair<uint64_t, uint64_t>, bool> hardLinks_;  // newc: the device and number of a file with several names -> whether it had data
     OnEntry onEntry_;
     OnData onData_;

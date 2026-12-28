@@ -14,6 +14,7 @@
 #include "linuxpkg/Check.h"
 
 #include <cstdint>
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -52,6 +53,11 @@ Product lower(const ir::Package& pkg, const Layout& layout, const std::string& t
 
 /// The permissions that a file gets which starts with these bytes: the first 64, or all of a shorter one.
 uint32_t filePermissions(const std::string& start);
+
+/// What the symbolic link at `path` with the target `link` leads to in a package, through other links of it: a path, or "" when it leads
+/// to nothing there. `linkAt` gives for a path of the package the target of the link there, or an empty text for a file or folder; null
+/// when there is nothing.
+std::string followInPackage(const std::string& path, const std::string& link, const std::function<const std::string*(const std::string&)>& linkAt);
 
 /// Whether systemd can enable the unit `name` with this text: a unit with an [Install] section that is no template.
 bool isManagedUnit(const std::string& name, const std::string& text);
