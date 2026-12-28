@@ -121,6 +121,20 @@ public:
         }
     }
 
+    /// The permissions of linux.modes, in place of those that the content gives.
+    void modes(const std::vector<std::pair<std::string, std::string>>& modes, const std::string& where) {
+        for (auto& [path, mode] : modes) {
+            auto it = items_.find(path);
+            const bool there = it != items_.end() && it->second.link.empty();
+            if (there && !(it->second.directory && isSystemFolder(path, target_))) it->second.mode = parseMode(mode).value_or(it->second.mode);
+            else
+                d_.error("KOMPOU1820", where + "." + path, there ? "'" + path + "' is a folder of the system" : "'" + path + "' is not a file or folder of the package",
+                         there ? "Its permissions are for the system to choose. Give those of a folder of your own."
+                               : "Give the installed path of a file or folder, e.g. \"/etc/example/secret.conf\". A link has no permissions: give the\n"
+                                 "path of what it leads to.");
+        }
+    }
+
     /// What the ELF files say (KOMPOU1814, and for a .deb KOMPOU1815). Returns Product::libraries.
     std::vector<std::string> checkPrograms(ir::Platform platform, const ir::LinuxDeb& deb) const {
         for (auto& [path, elf] : programs_)
@@ -307,6 +321,7 @@ Product lower(const ir::Package& pkg, const Layout& layout, const std::string& t
     contents.checkLinks();
     contents.checkSbin();
     contents.config(l.configFiles, l.where + ".configFiles");
+    contents.modes(l.modes, l.where + ".modes");
     p.libraries = contents.checkPrograms(p.platform, l.deb);
     p.units = contents.units();
     p.items = contents.items();

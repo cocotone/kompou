@@ -130,7 +130,7 @@ The other targets read the `linux` section and ignore it. A Linux build ignores 
 ```ts
 linux: {
   packageName, version, epoch, revision, maintainer, summary, description, homepage,
-  links, configFiles, preinstall, postinstall, preremove, postremove,
+  links, configFiles, modes, preinstall, postinstall, preremove, postremove,
   deb: { depends, recommends, conflicts, replaces, section },
   rpm: { license, requires, recommends, conflicts, obsoletes },
 }
@@ -148,6 +148,7 @@ linux: {
 | `homepage` | the URL of the product's site |
 | `links` | symbolic links: `{ "/usr/bin/example": "/opt/example/bin/example" }`, the path of the link and the installed path that it leads to, which the package has to have (`KOMPOU1810`) |
 | `configFiles` | the installed paths of [configuration files](#configuration-files) outside `/etc` |
+| `modes` | [permissions](#permissions) of files and folders, by their installed paths: `{ "/etc/example/secret.conf": "0600" }` |
 | `preinstall`, `postinstall`, `preremove`, `postremove` | [scripts](#scripts), relative to installer.ts |
 
 `linux.deb` has what is written for Debian alone:
@@ -232,7 +233,7 @@ A Linux package installs for the whole computer: `product.scope` has to be `"per
 | ---------- | ------- |
 | a feature | nothing: the package has the files of all features. One that a `.msi` does not install by default is installed too, with a warning (`KOMPOU1813`) |
 | a component | its files, installed into its directory |
-| `files` | the files, owned by root: mode 755 for programs and libraries (ELF) and for scripts that start with `#!`, 644 for the others |
+| `files` | the files, owned by root: mode 755 for programs and libraries (ELF) and for scripts that start with `#!`, 644 for the others ([Permissions](#permissions)) |
 | `createFolders` | empty folders |
 
 - The mode of a file on the disk does not count, so a build on Windows gives the same package.
@@ -243,6 +244,36 @@ A Linux package installs for the whole computer: `product.scope` has to be `"per
 - An ELF file for another processor than that of the package is a warning (`KOMPOU1814`).
 - An `.rpm` does not list the folders of the system, such as `/usr/bin`, because other packages have them there. Your own folders
   belong to the package.
+
+### Permissions
+
+Every user can read what a package installs, and only root can change it. `linux.modes` gives a file or folder other permissions:
+
+```ts
+linux: {
+  modes: {
+    "/etc/example/secret.conf": "0600",
+    "/var/lib/example": "0750",
+  },
+}
+```
+
+- The permissions are three or four octal digits in quotes, as `chmod` takes them. The path is that of a file or folder in the package, not
+  that of a link or of a folder of the system such as `/usr/bin` (`KOMPOU1820`).
+- `"4755"` makes a program run as root, whoever starts it. Every user of the computer can then use its mistakes.
+- Everything belongs to `root:root`. For another owner, use `chown` in `linux.postinstall`, which makes the user account first when the
+  system does not have it. `chown` takes the first digit of `4755` away from a file: use `chmod` after it.
+- A package is no place for a secret: everyone who has the file can unpack it, whatever the permissions say.
+
+An upgrade does not always change the permissions of what is already installed:
+
+| | `.deb` | `.rpm` |
+| --- | --- | --- |
+| a file that is not a configuration file | gets those of the new release | gets those of the new release |
+| a configuration file | keeps those it has | gets those of the new release, unless the user changed its content |
+| a folder | keeps those it has | gets those of the new release |
+
+When a new release makes a file or folder private that an earlier one installed for everyone, use `chmod` in `linux.postinstall` as well.
 
 ## Dependencies
 
@@ -392,7 +423,7 @@ for [macOS](macos.md#what-a-macos-package-cannot-install), so that a package doe
 
 - `registry`, `removeRegistry`, `environment`, `services`, `iniFiles`, `extensions`, `classes`,
   `typeLibs`, `shortcuts`, `removeFiles`, `moveFiles`;
-- `permissions` and `font` of files, `permissions` of `createFolders`;
+- `permissions` and `font` of files, `permissions` of `createFolders` (Linux has [`linux.modes`](#permissions));
 - the conditions of features and components, `launchConditions`, `searches`;
 - `customActions`, `closeApplications`, `firewall`, `configEdits`, `scheduledTasks`;
 - `binaries`, `tables`, `sequences`, `ui.pages`.
@@ -541,6 +572,7 @@ It works on Windows, macOS and Linux, and is experimental as the targets are ([a
 | empty folders | a component without files |
 | the scripts of the definition, taken out of those that Kompou wrote around them | `linux.preinstall`, `postinstall`, `preremove` and `postremove`, in `linux/` |
 | the configuration files that are not below `/etc` | `linux.configFiles` |
+| permissions other than those that Kompou gives by itself | `linux.modes` |
 | the relations to other packages; the section or the license | `linux.deb` or `linux.rpm`, without those that Kompou adds itself |
 
 What a package does not hold is made up, and listed at the top of `installer.ts`:
@@ -585,6 +617,7 @@ $ kompou build imported/installer.ts --target deb -o rebuilt.deb
 | hard links | copies of the file |
 | links to something in the package | links in `files/`, or `linux.links`: a relative link outside of the folders of Kompou, as in `/usr/games`, gets an absolute target there |
 | `conffiles`, `%config` | `linux.configFiles`, for those that are not below `/etc` |
+| permissions | `linux.modes`, for files and folders that have others than Kompou gives by itself |
 | `Depends` and `Pre-Depends`, `Recommends`, `Conflicts`, `Replaces` | `linux.deb.depends`, `recommends`, `conflicts`, `replaces` |
 | `Requires`, `Recommends`, `Conflicts`, `Obsoletes` | `linux.rpm.requires`, `recommends`, `conflicts`, `obsoletes`; the build finds the libraries again that the programs need |
 
@@ -604,9 +637,10 @@ Look at these warnings before you ship the definition:
   `linux.postinstall` and the others.
 - Relations and properties (`KOMPOU8015`) that have no key: `Breaks`, `Provides`, `Suggests`, `Multi-Arch`, `Essential`, triggers and
   others.
-- Owners and permissions (`KOMPOU8016`). Kompou writes files as `root:root` with 0644, programs and scripts with 0755. A program that runs
-  as another user (4755) or has capabilities, a file that only some may read, and the folder of a service need `linux.postinstall`. A
-  file with a password can be read by every user without that.
+- Owners and capabilities (`KOMPOU8016`). Everything belongs to `root:root` in the definition, so a service that runs as another user may
+  lack its folder or its configuration: a file with 0640 for `root:example` becomes one that only root can read. Give them back with `chown`
+  and `setcap` in `linux.postinstall`. A program that ran as another user or group than root (4755, 2755) loses that, so that it does
+  not run as root instead.
 
 Packages that no definition can build are refused (`KOMPOU8001`): those for other processors, source packages, those with a name of one
 character, and an `.rpm` with a file of 4 GiB or larger. So are those compressed with bzip2 or lzma, as very

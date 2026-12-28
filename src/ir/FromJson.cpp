@@ -560,7 +560,7 @@ private:
 
     void linuxSection(const ValueView& v) {
         Fields f(v, "linux", diags,
-                 {"packageName", "version", "epoch", "revision", "maintainer", "summary", "description", "homepage", "links", "configFiles", "preinstall",
+                 {"packageName", "version", "epoch", "revision", "maintainer", "summary", "description", "homepage", "links", "configFiles", "modes", "preinstall",
                   "postinstall", "preremove", "postremove", "deb", "rpm"});
         if (!f.ok()) return;
         auto& l = pkg.linuxExtras;
@@ -580,6 +580,10 @@ private:
                 l.links.emplace_back(link, std::string(lv.getString()));
         });
         l.configFiles = f.strings("configFiles");
+        forEachMember(f, "modes", [&](const std::string& file, const ValueView& mv, const std::string& path) {
+            if (!mv.isString()) diags.error("KOMPOU0104", path, "expected a string", "Give the permissions as octal digits in quotes, e.g. \"0600\".");
+            else l.modes.emplace_back(file, std::string(mv.getString()));
+        });
         const std::pair<const char*, std::string*> scripts[] = {
             {"preinstall", &l.preinstall}, {"postinstall", &l.postinstall}, {"preremove", &l.preremove}, {"postremove", &l.postremove}};
         for (auto& [key, field] : scripts)

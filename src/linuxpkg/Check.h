@@ -8,6 +8,7 @@
 #include "core/Diagnostics.h"
 #include "ir/Model.h"
 
+#include <cstdint>
 #include <map>
 #include <optional>
 #include <string>
@@ -42,6 +43,9 @@ bool isRevision(const std::string& revision, const std::string& target);
 
 /// The largest epoch that dpkg takes (rpm: twice as much).
 constexpr int64_t kMaxEpoch = 0x7FFFFFFF;
+
+/// Permissions as three or four octal digits: "0600", "755".
+std::optional<uint32_t> parseMode(const std::string& mode);
 
 /// A relation of a .deb: "name", "name (>= 1.2)", "name:any", or several of them separated by "|".
 bool isDebRelation(const std::string& relation);

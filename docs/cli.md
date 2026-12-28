@@ -604,7 +604,7 @@ The package is read and checked as a whole before the first file is written. The
 | `KOMPOU8012` | warning | items are left out: files outside of the folders of a definition, devices, links to something that is not in the package |
 | `KOMPOU8014` | warning | the name, version or processor is another one in the definition |
 | `KOMPOU8015` | warning | relations and other properties without a key in a definition are left out |
-| `KOMPOU8016` | warning | files get other owners or permissions |
+| `KOMPOU8016` | warning | the owners or capabilities of files are left out |
 
 ## practices
 

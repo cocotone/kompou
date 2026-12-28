@@ -487,8 +487,14 @@ void testImport() {
         twice.items.push_back(twice.items.back());
         CHECK_IMPORT_REFUSED("KOMPOU8001", "there twice", build(twice, kind));
         // What Kompou does not write: other permissions, another order, a missing folder, no folder of a definition.
-        r = import(with({{kFolder + "a", "a", 'f', 04755}}), "other");
-        CHECK(r.ok && r.codes == "KOMPOU8016 " && r.report.otherTool == "the permissions of /opt/unit/a" && has(r, "/opt/unit/a 4755 -> 0644"));
+        r = import(with({{kFolder + "a", "a", 'f', 04755}}), "crafted");
+        CHECK(r.ok && r.codes.empty() && r.report.otherTool.empty() && has(r, "modes: { \"/opt/unit/a\": \"4755\" }"));
+        auto system = productOf({{kFolder + "a", "a"}, {"/usr/share/kompou/a", "a"}});
+        for (auto& item : system.items)
+            if (item.path == "/opt/unit" || (item.path == "/usr/share" && std::string(kind) == "deb")) item.mode = 0700;
+        r = import(build(system, kind), "other");
+        CHECK(r.ok && r.codes.empty() && has(r, "modes: { \"/opt/unit\": \"0700\" }"));
+        CHECK(std::string(kind) == "rpm" ? r.report.otherTool.empty() : r.report.otherTool == "the permissions of /usr/share" && has(r, "folders of the system, whose permissions a definition does not set: /usr/share 0700"));
         auto turned = productOf({{kFolder + "a", "a"}, {kFolder + "b", "b"}});
         std::swap(turned.items[turned.items.size() - 1], turned.items[turned.items.size() - 2]);
         r = import(build(turned, kind), "other");
@@ -562,7 +568,8 @@ void testOtherTools() {
     };
     auto r = import(debOf(gzipCompress(control), gzipCompress(data())), "crafted");
     CHECK(r.ok && r.report.otherTool.empty() && has(r, "it gives the same bytes"));
-    CHECK(other("the permissions of /opt/unit/a", "KOMPOU8016 ", debOf(gzipCompress(control), gzipCompress(data(0600)))));
+    r = import(debOf(gzipCompress(control), gzipCompress(data(0600))), "crafted");
+    CHECK(r.ok && r.report.otherTool.empty() && has(r, "modes: { \"/opt/unit/a\": \"0600\" }") && has(r, "it gives the same bytes"));
     auto controlOf = [&](const std::string& text) { return gzipCompress(tarOf([&](TarWriter& w) { w.directory("./", 0755); w.file("./control", 0644, text); })); };
     CHECK(other("the control file", "KOMPOU8015 ", debOf(controlOf(debControl(p) + "Multi-Arch: same\n"), gzipCompress(data()))));
     CHECK(other("the processor all", "KOMPOU8014 ", debOf(controlOf(replaceAll(debControl(p), "amd64", "all")), gzipCompress(data()))));
@@ -649,11 +656,12 @@ void testOtherTools() {
 }
 
 /// An entry of a tar archive as GNU tar writes it. `kind`: 0 file, 1 hard link, 2 link, 3 device, 5 folder.
-std::string tarEntry(const std::string& path, char kind, const std::string& data = {}, const std::string& mode = "0000644", const std::string& owner = "root") {
+std::string tarEntry(const std::string& path, char kind, const std::string& data = {}, const std::string& mode = "0000644", const std::string& owner = "root",
+                     const std::string& group = {}) {
     const std::string body = kind == '0' ? data : std::string();
     char size[16];
     std::snprintf(size, sizeof size, "%011zo", body.size());
-    return block({{0, path}, {100, mode}, {124, size}, {136, "14524770400"}, {156, std::string(1, kind)}, {157, kind == '0' ? "" : data}, {257, "ustar  "}, {265, owner}, {297, owner}}) +
+    return block({{0, path}, {100, mode}, {124, size}, {136, "14524770400"}, {156, std::string(1, kind)}, {157, kind == '0' ? "" : data}, {257, "ustar  "}, {265, owner}, {297, group.empty() ? owner : group}}) +
            body + std::string((512 - body.size() % 512) % 512, '\0');
 }
 
@@ -683,6 +691,8 @@ std::string otherDeb() {
     d += tarEntry("./usr/share/unit/copy-of-daemon", '1', "./usr/games/unitd", "0000755") + tarEntry("./usr/share/unit/outside", '2', "/etc/alternatives/unit");
     d += tarEntry("./usr/share/unit/folder-of-links", '2', "../../games") + tarEntry("./srv/data", '0', "data") + tarEntry("./etc/unit.conf", '0', "a=1\n");
     d += tarEntry("./etc/unit.d", '0', "b") + tarEntry("./usr/share/unit/unit.conf", '0', "c=1\n") + tarEntry("./usr/share/unit/run-me", '0', "data", "0000755");
+    d += tarEntry("./usr/share/unit/as-unit", '0', "#!/bin/sh\n", "0006755", "unit", "root") + tarEntry("./usr/share/unit/as-group", '0', "#!/bin/sh\n", "0006755", "root", "unit") +
+         tarEntry("./usr/share/unit/as-both", '0', "#!/bin/sh\n", "0006755", "unit", "unit");
     d += tarEntry("./usr/share/unit/secret", '0', "s", "0000640", "unit") + tarEntry("./usr/share/unit/null", '3') + tarEntry("./usr/share/unit/caf\xE9", '0', "latin");
     const std::string end(1024, '\0');
     return debOf(xzOf(c + end), zstdOf(d + end), "control.tar.xz", "data.tar.zst");
@@ -725,10 +735,12 @@ void testOtherDeb() {
     // The links: one that lost its place gets an absolute target.
     if (!kWindows) CHECK(fs::read_symlink(g_work / "other/files/usr/share/unit/up") == "../../bin/unit" && fs::read_symlink(g_work / "other/files/usr/lib/systemd/system/alias.service") == "unit.service");
     CHECK(has(r, "\"/usr/lib/unit-up\": \"/usr/bin/unit\"") && has(r, "\"/usr/games/unit-link\": \"/usr/bin/unit\"") && has(r, "\"/usr/games/unit-again\": \"/usr/games/unit-link\""));
-    CHECK(!has(r, "\"/usr/bin/unit\":") && has(r, "configFiles: [\"/usr/share/unit/unit.conf\"]"));
+    CHECK(!has(r, "\"/usr/bin/unit\": \"/") && has(r, "configFiles: [\"/usr/share/unit/unit.conf\"]"));
     // The empty folders, and modes.
     CHECK(has(r, "name: \"empty\"") && !has(r, "name: \"tmp\"") && has(r, "parent: \"LinuxVarLogFolder\", name: \"unit\""));
-    for (auto* part : {"/var/lib/unit 0750 unit:unit -> 0755", "/usr/bin/unit 4755 -> 0755", "/usr/share/unit/secret 0640 unit:unit -> 0644", "/usr/share/unit/run-me 0755 -> 0644",
+    for (auto* part : {"/var/lib/unit 0750 unit:unit -> 0750 root:root", "\"/usr/bin/unit\": \"4755\"", "/usr/share/unit/secret 0640 unit:unit -> 0640 root:root", "\"/usr/share/unit/run-me\": \"0755\"",
+                       "\"/var/lib/unit\": \"0750\"", "\"/usr/share/unit/secret\": \"0640\"", "/usr/share/unit/as-unit 6755 unit:root -> 2755 root:root", "\"/usr/share/unit/as-unit\": \"2755\"",
+                       "/usr/share/unit/as-group 6755 root:unit -> 4755 root:root", "/usr/share/unit/as-both 6755 unit:unit -> 0755 root:root",
                        "become configuration files, whose changes an upgrade keeps: /etc/unit.d"})
         says(part);
 
@@ -869,7 +881,7 @@ void testOtherRpm() {
                        "Provides: libunit.so.1()(64bit)", "Suggests: unit-doc", "Prefix: /usr", "trigger on bash",
                        "post, postun (runs /sbin/ldconfig), pretrans (for <lua>), trigger-1, in linux/scripts/", "2 files are another name",
                        "/usr/games (1 item), /usr/lib/.build-id (1 item), /usr/src (1 item); /var/log/unit.log (%ghost)", "is without 4 items",
-                       "/usr/bin/ping 0755 cap_net_raw=ep -> 0755", "/etc/unit.keys 0600 -> 0644", "that an upgrade no longer replaces: /etc/unit.conf"})
+                       "/usr/bin/ping 0755 root:root cap_net_raw=ep -> 0755 root:root", "\"/etc/unit.keys\": \"0600\"", "that an upgrade no longer replaces: /etc/unit.conf"})
         says(part);
     CHECK(!has(r, "Provides: Unit_Tool") && !has(r, "config(") && !has(r, "description:"));
     for (auto* path : {"/usr/bin/a", "/usr/bin/b", "/usr/bin/z"}) CHECK(at(path) == "#!/bin/sh\necho unit\n");

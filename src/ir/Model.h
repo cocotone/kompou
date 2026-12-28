@@ -555,6 +555,7 @@ struct LinuxExtras {
     /// The path of a symbolic link -> the path of what it leads to, both absolute.
     std::vector<std::pair<std::string, std::string>> links;
     std::vector<std::string> configFiles;  // installed paths, besides the files below /etc
+    std::vector<std::pair<std::string, std::string>> modes;  // the installed path of a file or folder -> its permissions, "0600"
     // Shell scripts (absolute paths on the build machine). The last two run only when the product is removed, not in an upgrade.
     std::string preinstall, postinstall, preremove, postremove;
     LinuxDeb deb;

@@ -189,8 +189,13 @@ private:
         e.text.append(p, n);
     }
 
-    /// The items of the product from the entries, as linuxpkg::lower makes them: with every folder above, the permissions by
-    /// the content, and what is below /etc as configuration files. `config`: the configuration files of the package.
+    /// The permissions that an entry gets without linux.modes.
+    static uint32_t usualMode(const Entry& e) { return e.kind == 'd' ? 0755 : e.kind == 'l' ? 0777 : filePermissions(e.start); }
+
+    static std::string octal(uint32_t m) { return {char('0' + (m >> 9 & 7)), char('0' + (m >> 6 & 7)), char('0' + (m >> 3 & 7)), char('0' + (m & 7))}; }
+
+    /// The items of the product from the entries, as linuxpkg::lower makes them: with every folder above, and what is below /etc
+    /// as configuration files. `config`: the configuration files of the package.
     void items(const std::set<std::string>& config) {
         std::map<std::string, Item> all;
         for (auto& e : entries) {
@@ -199,9 +204,12 @@ private:
             item.directory = e.kind == 'd';
             item.link = e.link;
             item.size = e.kind == 'f' ? e.size : 0;
-            item.mode = e.kind == 'd' ? 0755 : e.kind == 'l' ? 0777 : filePermissions(e.start);
+            item.mode = e.mode;
             item.config = e.kind == 'f' && (startsWith(e.path, "/etc/") || config.count(e.path));
-            if (item.mode != e.mode) throw NotOfKompou{"the permissions of " + e.path};
+            if (const auto mode = usualMode(e); mode != e.mode) {
+                if (e.kind == 'l' || isSystemFolder(e.path, rep.rpm ? "rpm" : "deb")) throw NotOfKompou{"the permissions of " + e.path};
+                modes[e.path] = octal(e.mode);
+            }
             if (item.config && !startsWith(e.path, "/etc/")) configFiles.push_back(e.path);
             all[e.path] = std::move(item);
             for (auto above = parentOf(e.path); !above.empty(); above = parentOf(above)) {
@@ -616,8 +624,8 @@ private:
 
     /// What Kompou does with the files in its own way: their modes and owners, configuration files, units.
     void otherFiles() {
-        std::vector<std::string> others, managed, kept, replaced;
-        size_t othersCount = 0, copies = 0;
+        std::vector<std::string> system, managed, kept, replaced;
+        size_t systemCount = 0, copies = 0;
         auto add = [](std::vector<std::string>& list, const std::string& what) {
             if (list.size() < 5) list.push_back(what);
         };
@@ -627,15 +635,21 @@ private:
             files += e.kind != 'd';
             if (e.isFile()) found.insert(e.path);
             if (e.leftOut || e.kind == 'l') continue;
-            const uint32_t mode = e.kind == 'd' ? 0755 : filePermissions(e.start);
             const auto it = other.files.find(e.path);
             const auto capabilities = it == other.files.end() ? std::string() : it->second.capabilities;
-            if (e.mode != mode || !e.owner.empty() || !capabilities.empty()) {
-                auto octal = [](uint32_t m) { return std::string{char('0' + (m >> 9 & 7)), char('0' + (m >> 6 & 7)), char('0' + (m >> 3 & 7)), char('0' + (m & 7))}; };
-                // More than whether a file can be run: who may read or change it, and as whom it runs.
-                const bool more = (e.mode & 07022) || !(e.mode & 0004) || (e.kind == 'd' && !(e.mode & 0001)) || !e.owner.empty() || !capabilities.empty();
-                add(more ? strict : others, e.path + " " + octal(e.mode) + (e.owner.empty() ? "" : " " + e.owner) + (capabilities.empty() ? "" : " " + capabilities) + " -> " + octal(mode));
-                ++(more ? strictCount : othersCount);
+            // A program that runs as its owner or group must not run as root because the definition has no owners.
+            uint32_t mode = e.mode;
+            if (!e.owner.empty() && !startsWith(e.owner, "root:")) mode &= ~04000u;
+            if (!e.owner.empty() && !endsWith(e.owner, ":root")) mode &= ~02000u;
+            if (e.kind == 'd' && isSystemFolder(e.place(), rep.rpm ? "rpm" : "deb")) {
+                if (mode != usualMode(e)) add(system, e.path + " " + octal(e.mode)), ++systemCount;
+                mode = usualMode(e);
+            } else if (mode != usualMode(e)) {
+                modes[e.place()] = octal(mode);
+            }
+            if (!e.owner.empty() || !capabilities.empty()) {
+                add(owners, e.path + " " + octal(e.mode) + " " + (e.owner.empty() ? "root:root" : e.owner) + (capabilities.empty() ? "" : " " + capabilities) + " -> " + octal(mode) + " root:root");
+                ++ownersCount;
             }
             if (!e.isFile()) continue;
             copies += e.kind == 'h';
@@ -654,7 +668,7 @@ private:
         for (auto& path : other.config)
             if (!found.count(path) && !other.files.count(path)) other.notes.push_back("left out: the configuration file " + plainText(path) + ", which is not in the package");
         if (copies) note(std::to_string(copies) + (copies == 1 ? " file is" : " files are") + " another name of a file in the package (a hard link): the definition installs copies");
-        if (othersCount) note("files that can be run or not, other than in the package (Kompou finds it from their content): " + shortList(others, othersCount));
+        if (systemCount) note("folders of the system, whose permissions a definition does not set: " + shortList(system, systemCount));
         if (keptCount) note("files below /etc that become configuration files, whose changes an upgrade keeps: " + shortList(kept, keptCount));
         if (replacedCount) note("configuration files that an upgrade no longer replaces: " + shortList(replaced, replacedCount));
         if (!managed.empty()) note("the scripts of Kompou enable and start the units " + shortList(managed));
@@ -710,11 +724,11 @@ private:
             for (size_t i = 0; i < std::min(other.leftOut.size(), kMost); ++i) note("left out: " + plainText(other.leftOut[i]));
             if (other.leftOut.size() > kMost) note("left out: " + std::to_string(other.leftOut.size() - kMost) + " more of these properties");
         }
-        if (strictCount)
-            diags.warning("KOMPOU8016", opt.packagePath, "the definition gives files other owners or permissions than they have: " + shortList(strict, strictCount),
-                          "Kompou installs files that everyone can read and only root can change. Set what the product needs, such as a private\n"
-                          "file or a folder of its service, in linux.postinstall (docs/linux.md#importing-a-package-of-another-tool).");
-        if (strictCount) note("owners and permissions that Kompou does not write: " + shortList(strict, strictCount));
+        if (ownersCount)
+            diags.warning("KOMPOU8016", opt.packagePath, "the definition is without the owners or capabilities of files: " + shortList(owners, ownersCount),
+                          "Kompou installs everything as root:root, so a service that runs as another user can lack what it has to read or write. Set\n"
+                          "what the product needs with chown and setcap in linux.postinstall (docs/linux.md#importing-a-package-of-another-tool).");
+        if (ownersCount) note("left out: owners and capabilities: " + shortList(owners, ownersCount));
         for (auto& n : other.notes) note(n);
         note("product.name and product.upgradeCode are not in " + std::string(rep.rpm ? "an .rpm" : "a .deb, nor is product.manufacturer") + ": the definition has made-up values");
     }
@@ -835,6 +849,11 @@ private:
         }
         std::sort(configFiles.begin(), configFiles.end());
         if (!configFiles.empty()) linux_.set("configFiles", listOf(configFiles));
+        if (!modes.empty()) {
+            Js list = Js::object(modes.size() > 1);
+            for (auto& [path, mode] : modes) list.set(path, Js::text(mode));
+            linux_.set("modes", list);
+        }
         const std::pair<const char*, const std::string&> scripts[] = {
             {"preinstall", p.preinstall}, {"postinstall", p.postinstall}, {"preremove", p.preremove}, {"postremove", p.postremove}};
         for (auto& [name, text] : scripts) {
@@ -952,8 +971,9 @@ private:
     OtherPackage other;
     std::vector<std::string> itemsLeftOut;
     size_t itemsLeftOutCount = 0;
-    std::vector<std::string> strict;  // files with owners or permissions that matter and Kompou does not write
-    size_t strictCount = 0;
+    std::map<std::string, std::string> modes;  // linux.modes
+    std::vector<std::string> owners;           // files with owners or capabilities, which a definition does not have
+    size_t ownersCount = 0;
     std::map<std::string, size_t> outside;  // a folder that no definition can have -> how many items are below it
 
     std::map<std::string, std::string> directoryIds;  // path -> id

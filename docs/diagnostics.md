@@ -492,6 +492,7 @@ Reported by `kompou build --target deb` and `rpm` ([linux.md](linux.md)). The ru
 | `KOMPOU1817` | error | `linux.rpm.license` is missing (`--target rpm`) |
 | `KOMPOU1818` | warning | an `.rpm` has the same name in `/usr/sbin` and `/usr/bin` (or in `/usr/local/sbin` and `/usr/local/bin`), which Fedora 42 and later refuse to install (`--target rpm`; [linux.md](linux.md#folders)) |
 | `KOMPOU1819` | error | `linux.epoch` is not a whole number from 0 to 2147483647, or `linux.revision` has other characters than letters, digits, `.`, `+` and `~` (in an `.rpm` also `_` and `^`) |
+| `KOMPOU1820` | error | `linux.modes` has permissions that are not three or four octal digits, or the path of something that is not a file or folder of the package: a link, a folder of the system, or a path that the package does not have ([linux.md](linux.md#permissions)) |
 
 ### Table rows (`KOMPOU2000`–`2099`)
 
@@ -612,7 +613,7 @@ See also [cli.md](cli.md#import).
 | `KOMPOU8013` | warning | a `.pkg` of another tool names packages that are not in the file |
 | `KOMPOU8014` | warning | packages of a `.pkg` of another tool get another version: they have different ones, or one that is not one to four numbers, and a definition has one for all; or a `.deb` or `.rpm` gets another name, version or processor, because a definition cannot have that of the original |
 | `KOMPOU8015` | warning | relations and other properties of a `.deb` or `.rpm` of another tool have no key in a definition, and are left out |
-| `KOMPOU8016` | warning | files of a `.deb` or `.rpm` of another tool have owners, permissions or capabilities that Kompou does not write |
+| `KOMPOU8016` | warning | files of a `.deb` or `.rpm` of another tool have owners or capabilities, which a definition does not have |
 
 ### Internal errors (`KOMPOU9000`–`9099`)
 

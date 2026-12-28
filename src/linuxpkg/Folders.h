@@ -28,6 +28,10 @@ const LinuxFolder* findLinuxFolder(const std::string& id);
 ///   - the LV2 plug-ins of 64-bit programs are in /usr/lib64/lv2 on the systems of rpm, whose hosts do not look into /usr/lib/lv2.
 std::string folderPath(const LinuxFolder& folder, const std::string& target, ir::Platform platform);
 
+/// Whether `path` is a folder that other packages of `target` have too, with owners and modes that can differ between the systems (/usr/bin is 0555
+/// in Fedora). An .rpm does not list it, and linux.modes cannot change it.
+bool isSystemFolder(const std::string& path, const std::string& target);
+
 /// Where the unit files of systemd's system manager are: those of a package are enabled and started (linuxpkg/Scripts.h).
 constexpr const char* kSystemUnitFolder = "/usr/lib/systemd/system";
 

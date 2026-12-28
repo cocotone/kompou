@@ -47,6 +47,7 @@ export default defineProduct({
     homepage: "https://example.com/kompou-keys",
     links: { "/usr/bin/kompou-keys": "/opt/kompou-keys/kompou-keys" },
     configFiles: ["/opt/kompou-keys/settings.conf"],
+    modes: { "/opt/kompou-keys/settings.conf": env("KEYS_LINUX_MODE", "0644") }, // 0644: as without it
     preinstall: `${files}/preinstall`,
     postinstall: `${files}/postinstall`,
     preremove: `${files}/preremove`,

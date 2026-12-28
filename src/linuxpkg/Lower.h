@@ -1,7 +1,8 @@
 // From a checked definition (linuxpkg::check) to what a Linux package contains, the same for every package format.
 //
 //   - The package has the files of all features: dpkg and rpm have none to choose from.
-//   - Files are owned by root:root. ELF files and those that start with "#!" get 0755, others 0644, folders 0755.
+//   - Files are owned by root:root. ELF files and those that start with "#!" get 0755, others 0644, folders 0755, but for those of
+//     linux.modes.
 //   - A source that is a symbolic link is packaged as the link. It must lead to something in the package (KOMPOU1810), as
 //     must the links of linux.links.
 //   - Files below /etc, and those of linux.configFiles, are configuration files: an upgrade keeps the changes of the user.

@@ -541,6 +541,9 @@ declare module "kompou" {
             [link: string]: string;
         };
         configFiles?: string[];
+        modes?: {
+            [path: string]: string;
+        };
         preinstall?: string;
         postinstall?: string;
         preremove?: string;

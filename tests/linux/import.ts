@@ -1,5 +1,5 @@
 // What `kompou import` of a .deb or .rpm has to bring back, besides the keys of tests/integration/keys-linux.ts: a version that is not
-// numbers alone, an epoch and a revision, another processor, texts and names with unusual characters, folders with the same name, an empty folder, scripts
+// numbers alone, an epoch and a revision, permissions, another processor, texts and names with unusual characters, folders with the same name, an empty folder, scripts
 // that look like those around them, several units. tests/linux/LinuxTests.cmake builds, imports and rebuilds it, and compares the bytes.
 //
 //   KOMPOU_TEST_LINKS     optional: a folder with relative symbolic links in it
@@ -80,6 +80,7 @@ export default defineProduct({
     description: "  indented\n.\n\n\nThe end: x\n",
     links: { "/usr/sbin/kompou-import": "/usr/lib/kompou-import/data/kompou-keys", "/usr/bin/kompou-import": "/usr/sbin/kompou-import" },
     configFiles: ["/usr/lib/kompou-import/data/keys.conf", "/opt/Kompou Import/.hidden"],
+    modes: { "/opt/Kompou Import/.hidden": "0600", "/etc/kompou-import.conf": "640", "/usr/sbin/kompou-import-admin": "4755", "/var/log/kompou-import": "1777" },
     postinstall: `${resources}/like-the-others`,
     preremove: `${resources}/like-the-others`,
     postremove: `${resources}/preremove`,

@@ -2357,6 +2357,8 @@ TEST(linux_section) {
     for (auto bad : {R"("epoch": -1)", R"("epoch": 2147483648)", R"("epoch": 4294967297)", R"("revision": "1-2")", R"("revision": "1:2")", R"("revision": "el9_4")", R"("revision": "2\nDepends: x")"})
         CHECK_EQ(code(names + ", " + bad), std::string("KOMPOU1819"));
     CHECK_EQ(code(names + R"(, "epoch": "1")"), std::string("KOMPOU0104"));
+    for (auto bad : {"", "60", "00600", "0680", "u+s", "0o600", " 600"}) CHECK_EQ(code(names + R"(, "modes": { "/opt/unit-app/hello.txt": ")" + bad + "\" }"), std::string("KOMPOU1820"));
+    CHECK_EQ(code(names + R"(, "modes": { "/opt/unit-app/hello.txt": 600 })"), std::string("KOMPOU0104"));
     CHECK(linuxpkg::isRevision("4.el9_4^x", "rpm") && !linuxpkg::isRevision("4 5", "rpm"));
     CHECK_EQ(code(R"("packageName": "unit-app")"), std::string("KOMPOU1803"));
     for (auto bad : {"Unit", "unit@example.com", "Unit <>", "<unit@example.com>", "Unit <a@b> x", R"(Unit <a@b>\nDepends: x)"})
@@ -2851,6 +2853,21 @@ TEST(linux_rpm_scripts) {
     scripts = linuxpkg::rpmScripts(p);
     CHECK(scripts.post.find("rm -f") == std::string::npos);
     CHECK(scripts.posttrans.find("rm -f /run/unit-app.units") != std::string::npos && scripts.posttrans.find("systemctl start $units") != std::string::npos);
+}
+
+TEST(linux_modes) {
+    auto with = [](const std::string& modes, const char* format = "deb") {
+        return linuxLower("modes", {{"run", "#!/bin/sh\n"}, {"a.txt", "x"}}, kRpmNames + std::string(R"(, "links": { "/usr/bin/run": "/opt/unit-app/run" }, "modes": { )") + modes + " }", {}, "LinuxOptFolder", format);
+    };
+    for (auto* format : {"deb", "rpm"}) {
+        const auto l = with(R"("/opt/unit-app/run": "4750", "/opt/unit-app/a.txt": "600", "/opt/unit-app": "0000")", format);
+        CHECK(l.ok && l.diags.items.empty());
+        CHECK_EQ(l.item("/opt/unit-app/run")->mode, 04750u);
+        CHECK_EQ(l.item("/opt/unit-app/a.txt")->mode, 0600u);
+        CHECK_EQ(l.item("/opt/unit-app")->mode, 0u);
+        for (auto path : {"/usr/bin/run", "/opt", "/usr/bin", "/opt/unit-app/gone", "opt/unit-app/run", "/opt/unit-app/"})
+            CHECK(hasCode(with("\"" + std::string(path) + "\": \"0755\"", format).diags, "KOMPOU1820"));
+    }
 }
 
 // Fedora 42 made /usr/sbin a link to bin: rpm does not install a package there that has one name in both.

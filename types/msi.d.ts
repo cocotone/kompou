@@ -1089,6 +1089,11 @@ declare module "kompou" {
      */
     configFiles?: string[];
     /**
+     * Permissions of files and folders, by their installed paths, as octal digits in quotes: `{ "/etc/example/secret.conf": "0600" }`.
+     * Default: 0755 for folders, programs and scripts, 0644 for other files. All of them belong to root.
+     */
+    modes?: { [path: string]: string };
+    /**
      * Scripts for /bin/sh (relative to installer.ts), run as root before and after the files are installed. The first
      * argument is "install" or "upgrade".
      */
