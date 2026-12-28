@@ -121,6 +121,8 @@ if(KOMPOU_MACOS_IMPORT)
                            "pkg-jobs-1.1|pkg|${CMAKE_CURRENT_LIST_DIR}/jobs.ts|KOMPOU8007|1.1"
                            # Packages with the identifiers of another tool (packageIdentifiers), one of an earlier feature.
                            "pkg-identifiers|pkg|${CMAKE_CURRENT_LIST_DIR}/identifiers.ts"
+                           # Folders named like those of the systems, or like nothing that can be a key.
+                           "pkg-folder-names|pkg|${CMAKE_CURRENT_LIST_DIR}/folder-names.ts"
                            "pkg-uninstall|pkg|${CMAKE_CURRENT_LIST_DIR}/uninstall.ts"
                            "pkg-upgrade|pkg|${CMAKE_CURRENT_LIST_DIR}/upgrade.ts"
                            "pkg-either|pkg|${CMAKE_CURRENT_LIST_DIR}/either.ts"

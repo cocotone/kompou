@@ -12,6 +12,8 @@
 #include "dmg/Hfs.h"
 #include "dmg/Read.h"
 #include "ir/Model.h"
+#include "linuxpkg/Folders.h"
+#include "msi/Lower.h"
 #include "pkg/Folders.h"
 #include "pkg/Identifiers.h"
 #include "pkg/Languages.h"
@@ -847,7 +849,8 @@ private:
         std::string base = toMsiIdentifier(dirName);
         if (base.size() > 60) base.resize(60);
         std::string id = base;
-        auto taken = [&](const std::string& s) { return dirNames.count(s) || findMacFolder(s); };
+        // Not the name of a folder of any system: the definition would mean that one.
+        auto taken = [&](const std::string& s) { return dirNames.count(s) || findMacFolder(s) || msi::isStandardDirectory(s) || linuxpkg::findLinuxFolder(s); };
         if (auto above = dirNames.find(parent); taken(id) && above != dirNames.end()) {
             const std::string qualified = toMsiIdentifier(above->second + "_" + dirName);
             if (qualified.size() <= 60) id = qualified;

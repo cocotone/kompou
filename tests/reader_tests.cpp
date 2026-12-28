@@ -816,6 +816,13 @@ void testImport() {
     r = import(file("plain.pkg"), "plain", true, [](auto& o) { o.force = false; });
     CHECK(!r.ok && r.codes == "KOMPOU8002 ");
 
+    // Folders whose names mean something else in a definition: folders of the systems, and a key that is none in JavaScript.
+    std::vector<Item> named;
+    for (auto* name : {"FontsFolder", "TARGETDIR", "LinuxOptFolder", "MacFontsFolder", "__proto__"}) named.push_back({"./Library/" + std::string(name) + "/a.txt", "a"});
+    r = import(unitPackage("named.pkg", named), "named");
+    CHECK(r.ok);
+    for (auto* key : {"FontsFolder_2: {", "TARGETDIR_2: {", "LinuxOptFolder_2: {", "MacFontsFolder_2: {", "[\"__proto__\"]: {"}) CHECK(r.text.find(key) != std::string::npos);
+
     // Paths of a Payload that lead elsewhere.
     auto refused = [&](const char* name, const std::vector<Item>& items) { return unitPackage(std::string(name) + ".pkg", items); };
     for (auto* path : {"../evil", "./../evil", "./Library/../../evil", "/evil", "./Library//evil", "./Library/./evil", "evil", "./"})
