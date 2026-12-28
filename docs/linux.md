@@ -5,9 +5,14 @@ from them, and an `.rpm` for Fedora, RHEL, openSUSE and theirs. This page descri
 definition, what the packages do with services, menu entries and configuration files, and what is inside the files.
 
 `kompou build --target deb` and `--target rpm` write the packages on Windows, macOS and Linux alike, without `dpkg-deb`, `rpmbuild` or
-another tool. A kompou
-[built without the Linux targets](#a-kompou-without-the-linux-targets) refuses them (`KOMPOU0005`).
+another tool.
 
+> **Status: experimental.** The Linux targets are built only into a kompou configured with the CMake option `KOMPOU_LINUX_TARGETS`
+> ([Enabling the Linux targets](#enabling-the-linux-targets)). The released kompou is built without it, and refuses `--target deb` and
+> `--target rpm` (`KOMPOU0005`). A minor version may change them and the `linux` section
+> ([compatibility.md](compatibility.md#experimental)).
+
+- [Enabling the Linux targets](#enabling-the-linux-targets)
 - [Building for Linux](#building-for-linux)
 - [One definition for every system](#one-definition-for-every-system)
 - [The linux section](#the-linux-section)
@@ -23,9 +28,28 @@ another tool. A kompou
 - [Signing](#signing)
 - [Inside a .deb](#inside-a-deb)
 - [Inside an .rpm](#inside-an-rpm)
-- [A kompou without the Linux targets](#a-kompou-without-the-linux-targets)
 - [Working on the Linux targets](#working-on-the-linux-targets)
 - [Diagnostics](#diagnostics)
+
+## Enabling the Linux targets
+
+The writers of `.deb` and `.rpm` files, and the signing of an `.rpm`, are compiled only with `-DKOMPOU_LINUX_TARGETS=ON`:
+
+```console
+cmake --preset x64 -DKOMPOU_LINUX_TARGETS=ON                                      # Windows
+cmake --preset macos-rust -S porting/macos/rust -DKOMPOU_LINUX_TARGETS=ON         # macOS
+cmake --preset linux-rust -S porting/linux/rust -DKOMPOU_LINUX_TARGETS=ON         # Linux
+```
+
+`kompou targets` shows whether a kompou has them. The option does not change the `.msi`, `.pkg` and `.dmg` files that kompou writes.
+
+Without the option (the default, and the release presets `*-all-hosts`):
+
+- `kompou build --target deb`, `--target rpm` and `kompou sign --stage rpm` stop with `KOMPOU0005`, and `kompou targets` lists `deb` and
+  `rpm` as `not in this build`.
+- `target()` and the `linux` section of a definition work, so that one definition builds with both. `kompou init --practice
+  audio-plugin-linux` writes its definition.
+- With `KOMPOU_MACOS_TARGETS=OFF` too, kompou does not contain miniz ([macos.md](macos.md#a-kompou-without-the-macos-targets)).
 
 ## Building for Linux
 
@@ -467,20 +491,6 @@ payload            the files, folders and links: a cpio archive, compressed with
 There are no MD5 digests. `rpm -qpi <package>` shows the header, `rpm -qp --scripts <package>` the scripts, `rpm -qplv <package>` the
 files, and `rpm -K <package>` checks the digests. `bsdtar -tvf <package>` lists the files on systems without rpm.
 
-## A kompou without the Linux targets
-
-kompou has the Linux targets by default. The CMake option `KOMPOU_LINUX_TARGETS` leaves them out:
-
-```console
-cmake --preset x64 -DKOMPOU_LINUX_TARGETS=OFF                                     # Windows
-cmake --preset macos-rust -S porting/macos/rust -DKOMPOU_LINUX_TARGETS=OFF        # macOS
-cmake --preset linux-rust -S porting/linux/rust -DKOMPOU_LINUX_TARGETS=OFF        # Linux
-```
-
-`kompou build --target deb` and `rpm` then stop with `KOMPOU0005`. `kompou targets` lists the targets as `not in this build`, and `target()` and
-the `linux` section of a definition work, and `kompou init --practice audio-plugin-linux` writes its definition. With `KOMPOU_MACOS_TARGETS=OFF` too, kompou does not contain miniz
-([macos.md](macos.md#a-kompou-without-the-macos-targets)).
-
 ## Working on the Linux targets
 
 | What | Where |
@@ -492,8 +502,8 @@ the `linux` section of a definition work, and `kompou init --practice audio-plug
 | the `.deb` | `src/linuxpkg/Tar.cpp`, `Deb.cpp` |
 | the `.rpm` | `src/linuxpkg/RpmHeader.cpp`, `Rpm.cpp` |
 
-The tests of every build (`ctest -R linux`) build each package twice, compare it with the bytes that every system has to give, and read
-it back with libarchive (`bsdtar`).
+The tests of a build with the targets (`ctest -R linux`) build each package twice, compare it with the bytes that every system has to give,
+and read it back with libarchive (`bsdtar`). A build without them has `linux.not-built-*` instead, which check the refusal.
 
 [tests/linux/install-check.sh](../tests/linux/install-check.sh) (`.deb`) and
 [install-check-rpm.sh](../tests/linux/install-check-rpm.sh) (`.rpm`) install, upgrade and remove two releases of that package and check

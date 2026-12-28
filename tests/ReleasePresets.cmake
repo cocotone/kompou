@@ -1,9 +1,12 @@
-# The releases are built with the macOS targets (docs/macos.md) and the Linux ones (docs/linux.md): the options KOMPOU_MACOS_TARGETS
-# and KOMPOU_LINUX_TARGETS are ON in the release
-# presets (*-all-hosts), and by default in the root's CMakeLists.txt and in porting/ (the release builds for macOS and
-# Linux). The tests macos.* and linux.* cannot tell: a build with the option OFF does not have them.
+# The releases are built with the macOS targets (docs/macos.md) and without the experimental Linux ones (docs/linux.md): the option
+# KOMPOU_MACOS_TARGETS is ON, and KOMPOU_LINUX_TARGETS OFF, in the release presets (*-all-hosts), and by default in the root's
+# CMakeLists.txt and in porting/ (the release builds for macOS and Linux). The tests macos.* and linux.* cannot tell: they follow
+# the options of their build.
 #   cmake -DROOT=<the repository> -P ReleasePresets.cmake
 cmake_minimum_required(VERSION 3.25)
+
+set(_KOMPOU_MACOS_TARGETS ON)
+set(_KOMPOU_LINUX_TARGETS OFF)
 
 file(READ "${ROOT}/CMakePresets.json" _json)
 string(JSON _count LENGTH "${_json}" configurePresets)
@@ -16,8 +19,8 @@ foreach(_i RANGE ${_last})
   endif()
   foreach(_option KOMPOU_MACOS_TARGETS KOMPOU_LINUX_TARGETS)
     string(JSON _value ERROR_VARIABLE _error GET "${_json}" configurePresets ${_i} cacheVariables ${_option})
-    if(NOT _value STREQUAL "ON")
-      message(SEND_ERROR "CMakePresets.json: the release preset ${_name} must set ${_option} to ON, not ${_value}")
+    if(NOT _value STREQUAL "${_${_option}}")
+      message(SEND_ERROR "CMakePresets.json: the release preset ${_name} must set ${_option} to ${_${_option}}, not ${_value}")
     endif()
   endforeach()
   list(APPEND _checked "${_name}")
@@ -29,8 +32,8 @@ endif()
 foreach(_file CMakeLists.txt porting/common/cmake/Porting.cmake)
   file(READ "${ROOT}/${_file}" _text)
   foreach(_option KOMPOU_MACOS_TARGETS KOMPOU_LINUX_TARGETS)
-    if(NOT _text MATCHES "\noption\\(${_option} \"[^\"]*\" ON\\)")
-      message(SEND_ERROR "${_file}: the option ${_option} must be ON by default")
+    if(NOT _text MATCHES "\noption\\(${_option} \"[^\"]*\" ${_${_option}}\\)")
+      message(SEND_ERROR "${_file}: the option ${_option} must be ${_${_option}} by default")
     endif()
   endforeach()
 endforeach()

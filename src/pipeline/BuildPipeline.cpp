@@ -684,11 +684,14 @@ std::optional<Target> parseTarget(const std::string& name) {
 }
 
 void refuseTarget(const std::string& what, Target t, Diagnostics& d) {
-    const bool mac = isMacos(t);
-    d.error("KOMPOU0005", what, what + " needs the " + (mac ? "macOS" : "Linux") + " targets: this kompou is built without them",
-            std::string("Use a kompou built with the CMake option ") + (mac ? "KOMPOU_MACOS_TARGETS" : "KOMPOU_LINUX_TARGETS") +
-                ", which is ON by default and in the releases\n" +
-                (mac ? "(docs/macos.md#a-kompou-without-the-macos-targets)." : "(docs/linux.md#a-kompou-without-the-linux-targets)."));
+    if (isMacos(t))
+        d.error("KOMPOU0005", what, what + " needs the macOS targets: this kompou is built without them",
+                "Use a kompou built with the CMake option KOMPOU_MACOS_TARGETS, which is ON by default and in the releases\n"
+                "(docs/macos.md#a-kompou-without-the-macos-targets).");
+    else
+        d.error("KOMPOU0005", what, what + " needs the Linux targets, which are experimental: this kompou is built without them",
+                "Build kompou with the CMake option KOMPOU_LINUX_TARGETS=ON, which is OFF by default and in the releases\n"
+                "(docs/linux.md#enabling-the-linux-targets).");
 }
 
 BuildResult runBuild(const BuildRequest& request, Diagnostics& d, const Log& log) {

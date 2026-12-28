@@ -210,11 +210,11 @@ macos-universal、macos-gnome）は、push の前に Mac でビルドしてテ�
 | init.practice | `init --practice` で書いた定義のビルド（ルートの tests/CliPractice.cmake） |
 | porting.examples-build-all | 配布物の examples/build-all.sh で全部の例をビルドする。x64 の CA ホストを埋め込んだビルドだけ |
 | extras.tart-e2e | extras/tart-e2e のスクリプトの構文と、VM を起動する前の入力の検査。Mac だけ |
-| release.macos-targets・source.line-ends・practices.check・gui.completion・gui.build | ルートと同じテスト（docs/build.md の「Tests」） |
+| release.targets・source.line-ends・practices.check・gui.completion・gui.build | ルートと同じテスト（docs/build.md の「Tests」） |
 | macos.not-built-pkg | KOMPOU_MACOS_TARGETS なしのビルドで、`--target pkg` が KOMPOU0005 で止まる |
 | macos.*・init.practice-macos | `.pkg` と `.dmg` の `build`。KOMPOU_MACOS_TARGETS のビルドだけ。ルートと同じテスト（tests/macos/PkgTests.cmake をルートの tests/CMakeLists.txt とここの両方が読む）と、ここだけの macos.uninstall-script（アンインストーラーのスクリプトを、pkgutil の代わりを置いて実行する。bsdtar があるときだけ）。`.dmg` を 7-Zip で読み戻すのはルートの方だけ。多くは `npm ci` をしてあるときだけ足す |
-| linux.not-built-deb・linux.not-built-rpm | KOMPOU_LINUX_TARGETS なしのビルドで、`--target deb` と `rpm` が KOMPOU0005 で止まる |
-| linux.*・init.practice-linux | `.deb` と `.rpm` の `build`。KOMPOU_LINUX_TARGETS のビルドだけ。ルートと同じテスト（tests/linux/LinuxTests.cmake をルートの tests/CMakeLists.txt とここの両方が読む）。バイト列はどの OS でも同じはずなので、ハッシュを固定している。`npm ci` をしてあるときだけ足す |
+| linux.not-built-* | KOMPOU_LINUX_TARGETS なしのビルド（既定。Linux のターゲットは Experimental）で、`--target deb`・`--target rpm`・`sign --stage rpm` が KOMPOU0005 で止まる |
+| linux.*・init.practice-linux | `.deb` と `.rpm` の `build`。`-DKOMPOU_LINUX_TARGETS=ON` のビルドだけ。ルートと同じテスト（tests/linux/LinuxTests.cmake をルートの tests/CMakeLists.txt とここの両方が読む）。バイト列はどの OS でも同じはずなので、ハッシュを固定している。`npm ci` をしてあるときだけ足す |
 | sign.* | 署名。sign.unit（ルートの tests/sign_tests.cpp）と、KOMPOU_MACOS_TARGETS のビルドでは macOS のパッケージの署名（ルートと同じ tests/macos/SignTests.cmake）。sign.pkg-apple は `codesign` を使うので Mac だけ |
 
 ## ライセンス文と SBOM

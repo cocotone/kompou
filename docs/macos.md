@@ -749,14 +749,14 @@ cmake --preset linux-rust -S porting/linux/rust -DKOMPOU_MACOS_TARGETS=OFF      
 ```
 
 With `OFF`, kompou contains neither the writers of `.pkg` and `.dmg` files nor the signing of them, and has no table from the
-Unicode Character Database (src/dmg/HfsUnicodeTable.inc, src/pkg/NameTable.inc). It does not link miniz either when the
-[Linux targets](linux.md#a-kompou-without-the-linux-targets) are left out too. Its license texts and SBOM do not list what is left out. `kompou build --target pkg|dmg`, `kompou stage --target pkg` and `kompou sign --stage pkg` stop with
+Unicode Character Database (src/dmg/HfsUnicodeTable.inc, src/pkg/NameTable.inc). It does not link miniz either, unless it has the
+[Linux targets](linux.md#enabling-the-linux-targets). Its license texts and SBOM do not list what is left out. `kompou build --target pkg|dmg`, `kompou stage --target pkg` and `kompou sign --stage pkg` stop with
 `KOMPOU0005`. `--target` still knows the names, `kompou targets` lists them as `not in this build`, `target()` in a definition
 works, and `kompou init --practice audio-plugin-macos` writes its definition. Windows Installer packages are the same either way.
 
 A build with the targets has their tests (`macos.*`, `sign.pkg-*`, `sign.dmg-dry-run`, `init.practice-macos`); one without them
 has `macos.not-built-*`, which check the refusal. [test.yml](../.github/workflows/test.yml) (level `full`, job `windows-no-macos`) builds the x64
-kompou without them and without the Linux targets, and runs those tests, so that the option keeps working. The releases have the targets (the test `release.macos-targets`).
+kompou without them and without the Linux targets, and runs those tests, so that the option keeps working. The releases have the targets (the test `release.targets`).
 
 Until v1.2.0 the option was `KOMPOU_EXPERIMENTAL_MACOS`, `OFF` by default. The old name stops the configure step.
 

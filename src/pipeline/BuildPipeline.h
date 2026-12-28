@@ -47,11 +47,15 @@ std::optional<Target> parseTarget(const std::string& name);
 /// ON by default and in the releases, leaves them out when it is OFF (docs/macos.md).
 constexpr bool kMacosTargets = KOMPOU_MACOS_TARGETS != 0;
 
-/// Whether this kompou writes the Linux targets (deb, rpm): the same with the CMake option KOMPOU_LINUX_TARGETS (docs/linux.md).
+/// Whether this kompou writes the Linux targets (deb, rpm). They are experimental: the CMake option KOMPOU_LINUX_TARGETS adds them, OFF by
+/// default and in the releases (docs/linux.md).
 constexpr bool kLinuxTargets = KOMPOU_LINUX_TARGETS != 0;
 
 /// Whether this kompou can build `t`.
 constexpr bool hasTarget(Target t) { return isMacos(t) ? kMacosTargets : isLinux(t) ? kLinuxTargets : true; }
+
+/// Whether `t` may change in a minor version (docs/compatibility.md#experimental).
+constexpr bool isExperimental(Target t) { return isLinux(t); }
 
 /// KOMPOU0005: `what` ("--target pkg", "--stage pkg") needs the target `t`, which this kompou was built without.
 void refuseTarget(const std::string& what, Target t, Diagnostics& d);

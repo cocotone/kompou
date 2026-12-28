@@ -244,14 +244,15 @@ With `--target pkg` or `dmg`, the definition is checked for macOS and sees the t
 
 ### Linux targets
 
-With `--target deb` or `rpm`, the definition is checked for Linux and sees the target through `target()` ([linux.md](linux.md)):
+The Linux targets are experimental: only a kompou built with them has them, and the released one refuses them (`KOMPOU0005`,
+[how to enable them](linux.md#enabling-the-linux-targets)). With `--target deb` or `rpm`, the definition is checked for Linux and sees
+the target through `target()` ([linux.md](linux.md)):
 
 - `deb` writes a package for Debian and Ubuntu, and `rpm` one for Fedora, RHEL and openSUSE, for the processor of `product.platform`.
 - `SOURCE_DATE_EPOCH` sets the time written into it.
 - `--signing` signs an `.rpm` with `gpg` ([linux.md](linux.md#signing)).
 - The options of Windows Installer packages (see above), `--staging` and `--payload` are refused (`KOMPOU0004`), and for a `.deb`
   also `--signing` and `--dry-run`.
-- A kompou built without them ([how](linux.md#a-kompou-without-the-linux-targets)) refuses them (`KOMPOU0005`).
 
 ## stage
 
@@ -509,16 +510,16 @@ as a warning, and the exit code is 1. `--json` prints the same list as JSON.
 
 Lists what `kompou build --target` takes, and whether this kompou can build it. A kompou built without
 the macOS targets ([macos.md](macos.md#a-kompou-without-the-macos-targets)) or the Linux targets
-([linux.md](linux.md#a-kompou-without-the-linux-targets)) lists them as `not in this build` and refuses them with
-`KOMPOU0005`:
+([linux.md](linux.md#enabling-the-linux-targets)) lists them as `not in this build` and refuses them with
+`KOMPOU0005`. The released kompou has the macOS targets and not the Linux ones:
 
 ```
 > kompou targets
 msi  Windows Installer package (default)
 pkg  macOS installer package
 dmg  macOS disk image with the installer package
-deb  package for Debian and Ubuntu
-rpm  package for Fedora, RHEL and openSUSE
+deb  package for Debian and Ubuntu (experimental, not in this build)
+rpm  package for Fedora, RHEL and openSUSE (experimental, not in this build)
 ```
 
 `--json` prints `{ "targets": [...] }`, with these fields for each target:
@@ -528,7 +529,7 @@ rpm  package for Fedora, RHEL and openSUSE
 | `name` | the value for `--target`, also the extension of the output file |
 | `description` | what it is, in English |
 | `default` | `true` for the target of a build without `--target` |
-| `experimental` | `true` when the target may change in a minor version. Since v1.3.0 `false` for every target |
+| `experimental` | `true` when the target may change in a minor version. `true` for `deb` and `rpm` ([compatibility.md](compatibility.md#experimental)) |
 | `available` | `true` when this kompou can build it |
 
 The exit code is 0 whether or not the macOS and Linux targets are available.

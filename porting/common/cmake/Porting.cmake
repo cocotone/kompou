@@ -21,8 +21,9 @@ include("${CMAKE_CURRENT_LIST_DIR}/ThirdParty.cmake")
 # The macOS targets (--target pkg, dmg), as the root's option of the same name: ON by default. With OFF, kompou has no
 # writers of .pkg and .dmg files (the MACOS sources of RootSources.cmake).
 option(KOMPOU_MACOS_TARGETS "Build the macOS targets (--target pkg, dmg)" ON)
-# The Linux targets (--target deb, rpm), the same way (the LINUX sources). miniz is there with either option.
-option(KOMPOU_LINUX_TARGETS "Build the Linux targets (--target deb, rpm)" ON)
+# The Linux targets (--target deb, rpm), the same way (the LINUX sources), but experimental: OFF by default. miniz is there with either
+# option.
+option(KOMPOU_LINUX_TARGETS "Build the experimental Linux targets (--target deb, rpm)" OFF)
 
 # The version comes from the root's CMakeLists.txt so that porting/ never has its own.
 function(kompou_porting_root_version out)

@@ -145,9 +145,9 @@ test (or a reason in `tests/diagnostics-untested.txt`).
 | ---- | -------- | ------- |
 | `KOMPOU0001` | error | a pipe to a child process could not be created (out of system resources) |
 | `KOMPOU0002` | error | a program such as esbuild could not be started |
-| `KOMPOU0003` | error | `--target` is not `msi`, `pkg`, `dmg` or `deb` (`build`, `init`), or not `msi` or `pkg` (`stage`) |
+| `KOMPOU0003` | error | `--target` is not `msi`, `pkg`, `dmg`, `deb` or `rpm` (`build`, `init`), or not `msi` or `pkg` (`stage`) |
 | `KOMPOU0004` | error | an option of Windows Installer packages (`--validate`, `--cub`, `--baseline`, `--dump-tables`, `--cahost`) with `--target pkg`, `dmg`, `deb` or `rpm`; `--staging` or `--payload` with `deb` or `rpm`, or `--signing` or `--dry-run` with `deb` ([linux.md](linux.md#signing)) |
-| `KOMPOU0005` | error | `--target pkg` or `dmg`, `stage --target pkg` or `sign --stage pkg` in a kompou built without the macOS targets (`KOMPOU_MACOS_TARGETS=OFF`, [macos.md](macos.md#a-kompou-without-the-macos-targets)); `--target deb` or `rpm` in one built without the Linux targets (`KOMPOU_LINUX_TARGETS=OFF`, [linux.md](linux.md#a-kompou-without-the-linux-targets)) |
+| `KOMPOU0005` | error | `--target pkg` or `dmg`, `stage --target pkg` or `sign --stage pkg` in a kompou built without the macOS targets (`KOMPOU_MACOS_TARGETS=OFF`, [macos.md](macos.md#a-kompou-without-the-macos-targets)); `--target deb` or `rpm` or `sign --stage rpm` in one built without the experimental Linux targets, such as the released one ([linux.md](linux.md#enabling-the-linux-targets)) |
 
 ### Reading the definition (`KOMPOU0100`–`0199`)
 

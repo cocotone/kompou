@@ -39,7 +39,7 @@ std::string targetsJson() {
         w.field("name", pipeline::targetName(t.target));
         w.field("description", t.description);
         w.field("default", t.target == kDefaultTarget);
-        w.field("experimental", false);  // no target is now; the field stays for its readers (docs/compatibility.md)
+        w.field("experimental", pipeline::isExperimental(t.target));
         w.field("available", pipeline::hasTarget(t.target));
         w.endObject();
     }
@@ -59,6 +59,7 @@ int cmdTargets(const ParsedArgs& a) {
         std::string notes;
         auto note = [&](const char* text) { notes += (notes.empty() ? "" : ", ") + std::string(text); };
         if (t.target == kDefaultTarget) note("default");
+        if (pipeline::isExperimental(t.target)) note("experimental");
         if (!pipeline::hasTarget(t.target)) note("not in this build");
         printf("%s  %s%s\n", pipeline::targetName(t.target), t.description, notes.empty() ? "" : (" (" + notes + ")").c_str());
     }

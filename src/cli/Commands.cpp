@@ -254,8 +254,9 @@ const std::vector<Command>& commands() {
                             the entry)
   --target <target>         what to build: a Windows Installer package (msi, the default), a macOS
                             installer package (pkg), a macOS disk image with it (dmg; docs/macos.md)
-                            or a package for Debian and Ubuntu (deb) or Fedora, RHEL and openSUSE (rpm;
-                            docs/linux.md)
+                            or a package for Debian and Ubuntu (deb) or Fedora, RHEL and openSUSE (rpm);
+                            deb and rpm are experimental, `kompou targets` shows whether this kompou has
+                            them (docs/linux.md)
   --culture <name>[,...]    build for these cultures, e.g. ja-JP or en-US,de-DE (default: from
                             product.language, else en-US); {culture} in paths is replaced
   --strings <dir>           strings files <culture>.json (default: strings/ next to the entry)
@@ -289,7 +290,7 @@ const std::vector<Command>& commands() {
   kompou sign --stage pkg <package.pkg> --signing <file>
                                                        sign the macOS package and notarize it
   kompou sign --stage rpm <package.rpm> --signing <file>
-                                                       sign the .rpm
+                                                       sign the .rpm (experimental)
 )",
          R"(  --stage payload|msi|pkg|rpm
                             payload: sign the files of a staging folder; msi, pkg, rpm: sign a built

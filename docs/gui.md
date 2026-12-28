@@ -90,7 +90,7 @@ pane. The esbuild dialog starts in the folder of the esbuild in use.
   Windows, macOS and Linux all take. The location stays for the next project.
 - **Package**: one definition for Windows, macOS and Linux (`.msi`, `.pkg`, `.dmg`, `.deb` and `.rpm`), or one for a single package, as
   `kompou init` and its `--target` ([cli.md](cli.md#init)). A kompou-gui without
-  the [macOS](macos.md#a-kompou-without-the-macos-targets) or the [Linux targets](linux.md#a-kompou-without-the-linux-targets) does not
+  the [macOS](macos.md#a-kompou-without-the-macos-targets) or the [Linux targets](linux.md#enabling-the-linux-targets) does not
   offer their packages.
 
 The app writes `installer.ts` with a new `upgradeCode`, `msi.d.ts`, `tsconfig.json` and the `README.txt` that the
@@ -236,7 +236,7 @@ and Linux alike, as `kompou build --target deb` or `rpm` does ([linux.md](linux.
 
 - The packages are not signed. Sign an `.rpm` on the command line, with `--signing` ([linux.md](linux.md#signing)).
 - The Previewer does not read them. **Show in Explorer** selects the file.
-- A kompou-gui built without the Linux targets ([linux.md](linux.md#a-kompou-without-the-linux-targets)) does not list them.
+- These targets are experimental, and the released kompou-gui is built without them and does not list them ([linux.md](linux.md#enabling-the-linux-targets)).
 
 ### Finding esbuild
 

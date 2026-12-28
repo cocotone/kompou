@@ -74,7 +74,7 @@ if(KOMPOU_MACOS_TARGETS)
 else()
     target_compile_definitions(kompou_lib PUBLIC KOMPOU_MACOS_TARGETS=0)
 endif()
-# The Linux targets (KOMPOU_LINUX_TARGETS): the writers of .deb and .rpm files, and the signing of an .rpm (sign/RpmPackage). linuxpkg/Check and linuxpkg/Folders are built either way.
+# The experimental Linux targets (KOMPOU_LINUX_TARGETS): the writers of .deb and .rpm files, and the signing of an .rpm (sign/RpmPackage). linuxpkg/Check and linuxpkg/Folders are built either way.
 set(KOMPOU_LINUX_SOURCES
     linuxpkg/Deb.cpp
     linuxpkg/Elf.cpp
