@@ -123,6 +123,8 @@ if(KOMPOU_MACOS_IMPORT)
                            "pkg-identifiers|pkg|${CMAKE_CURRENT_LIST_DIR}/identifiers.ts"
                            # Folders named like those of the systems, or like nothing that can be a key.
                            "pkg-folder-names|pkg|${CMAKE_CURRENT_LIST_DIR}/folder-names.ts"
+                           # /Applications with the permissions that pkgbuild gives it, and no file right in it.
+                           "pkg-applications-folder|pkg|${CMAKE_CURRENT_LIST_DIR}/applications-folder.ts"
                            "pkg-uninstall|pkg|${CMAKE_CURRENT_LIST_DIR}/uninstall.ts"
                            "pkg-upgrade|pkg|${CMAKE_CURRENT_LIST_DIR}/upgrade.ts"
                            "pkg-either|pkg|${CMAKE_CURRENT_LIST_DIR}/either.ts"

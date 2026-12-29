@@ -901,6 +901,7 @@ private:
                 ++rep.components;
             }
         }
+        if (ownApplications) directoryOf("/Applications");  // also when no file is right in it: the definition has to say so
         rep.directories = directories.size();
     }
 
