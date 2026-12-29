@@ -2,8 +2,7 @@
 
 #include "core/Paths.h"
 #include "linuxpkg/Output.h"
-#include "linuxpkg/RpmHeader.h"
-#include "sign/Sha256.h"
+#include "linuxpkg/RpmReader.h"
 #include "sign/Stage.h"
 
 #include <filesystem>
@@ -17,70 +16,19 @@ namespace kompou::sign {
 
 namespace {
 
-using linuxpkg::RpmHeader;
+using linuxpkg::RpmFile;
 
-constexpr size_t kLeadSize = 96;
-constexpr uint32_t kSignatureRegion = 62;
-// The tags of the signature structure (rpm's rpmtag.h). Those of signatures: of the header (DSA, RSA, and the list of rpm 6), and
-// of the header with the payload (PGP, GPG), from old versions of rpm.
-constexpr uint32_t kDsaHeader = 267, kRsaHeader = 268, kHeaderSha256 = 273, kOpenPgp = 278, kPgp = 1002, kGpg = 1005;
-constexpr uint32_t kReservedSpace = 1008;  // what rpmbuild leaves free for a signature
+constexpr uint32_t kDsaHeader = 267, kRsaHeader = 268;  // the tags of a signature of the header (rpm's rpmtag.h)
+constexpr uint32_t kReservedSpace = 1008;               // what rpmbuild leaves free for a signature
 
-/// An .rpm without its payload.
-struct Rpm {
-    std::string lead, header;
-    RpmHeader signature;
-    uint64_t payload = 0;  // where the payload starts
-    bool isSigned() const {
-        for (auto tag : {kDsaHeader, kRsaHeader, kOpenPgp, kPgp, kGpg})
-            if (signature.has(tag)) return true;
-        return false;
-    }
-};
-
-std::string readBytes(std::istream& in, uint64_t size) {
-    std::string out(size_t(size), '\0');
-    in.read(out.data(), std::streamsize(size));
-    if (uint64_t(in.gcount()) != size) throw std::runtime_error("it ends too early");
-    return out;
-}
-
-/// The next header structure.
-std::string readStructure(std::istream& in, uint64_t limit) {
-    auto out = readBytes(in, RpmHeader::kIntro);
-    auto size = RpmHeader::sizeOf(out);
-    if (!size || *size > limit) throw std::runtime_error("it has no valid header");
-    return out + readBytes(in, *size - out.size());
-}
-
-/// Throws std::runtime_error when the file is not a whole .rpm.
-Rpm readRpm(const std::string& path) {
-    std::ifstream in(fs::u8path(path), std::ios::binary);
-    if (!in) throw std::runtime_error("it cannot be read");
-    Rpm rpm;
-    rpm.lead = readBytes(in, kLeadSize);
-    if (rpm.lead.compare(0, 4, "\xED\xAB\xEE\xDB") != 0) throw std::runtime_error("it does not start as an .rpm");
-    // The limits of rpm: 64 MiB for the signature, 256 MiB for the header.
-    auto bytes = readStructure(in, 64u << 20);
-    auto signature = RpmHeader::parse(bytes, kSignatureRegion);
-    if (!signature) throw std::runtime_error("its signature structure is damaged");
-    rpm.signature = std::move(*signature);
-    readBytes(in, (8 - bytes.size() % 8) % 8);
-    rpm.header = readStructure(in, 256u << 20);
-    rpm.payload = uint64_t(in.tellg());
-    if (auto digest = rpm.signature.stringValue(kHeaderSha256); digest && *digest != sha256Hex(rpm.header))
-        throw std::runtime_error("its header does not match its SHA-256");
-    return rpm;
-}
-
-bool embed(const std::string& path, Rpm rpm, uint32_t tag, const std::string& signature, Diagnostics& d) {
+bool embed(const std::string& path, RpmFile rpm, uint32_t tag, const std::string& signature, Diagnostics& d) {
     std::error_code ec;
     const auto size = fs::file_size(fs::u8path(path), ec);
     rpm.signature.remove(kReservedSpace);
     rpm.signature.binary(tag, signature);
     return linuxpkg::writePackage(path, d, [&](std::ostream& out) {
         if (ec) throw std::runtime_error("cannot read " + path);
-        out << rpm.lead << rpm.signature.paddedBytes(kSignatureRegion) << rpm.header;
+        out << rpm.lead << rpm.signature.paddedBytes(linuxpkg::kSignatureRegion) << rpm.header;
         linuxpkg::copyFile(path, size - rpm.payload, [&](const char* b, size_t n) { out.write(b, std::streamsize(n)); }, rpm.payload);
     });
 }
@@ -139,7 +87,7 @@ std::optional<uint32_t> rpmSignatureTag(const std::string& s, std::string& why) 
 
 bool rpmHasSignature(const std::string& path) {
     try {
-        return readRpm(path).isSigned();
+        return linuxpkg::readRpm(path).isSigned();
     } catch (const std::exception&) {
         return false;
     }
@@ -151,9 +99,9 @@ bool signRpm(const std::string& path, Signer& signer, const Config& config, cons
         d.error("KOMPOU0421", "signing.json.signer", why, "Sign the .rpm with \"signer\": \"gpg\" (docs/linux.md#signing).");
         return false;
     }
-    Rpm rpm;
+    RpmFile rpm;
     try {
-        rpm = readRpm(path);
+        rpm = linuxpkg::readRpm(path);
     } catch (const std::exception& e) {
         d.error("KOMPOU0428", path, name + " cannot be signed: " + e.what(), "Give an .rpm that kompou build --target rpm wrote, or build it again.");
         return false;

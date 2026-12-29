@@ -311,7 +311,7 @@ void buildLinux(Evaluated& ev, BuildResult& result, Diagnostics& d, const Log& l
         }
     }
     if (req.dryRun) {
-        log("signing plan for " + product.name + " " + product.version + ":\n  sign  rpm     " + out + "\n  the signature of an .rpm covers its files, which are not signed on their own");
+        log("signing plan for " + product.name + " " + linuxpkg::fullVersion(product) + ":\n  sign  rpm     " + out + "\n  the signature of an .rpm covers its files, which are not signed on their own");
         return;
     }
     if (!req.signingConfig.empty()) {
@@ -332,7 +332,7 @@ void buildLinux(Evaluated& ev, BuildResult& result, Diagnostics& d, const Log& l
     result.outputPath = out;
     result.components = layout.components;
     result.files = layout.files;
-    log("built " + out + " (" + product.name + " " + product.version + " for " + (rpm ? linuxpkg::rpmArchitecture : linuxpkg::debArchitecture)(product.platform) + ", " +
+    log("built " + out + " (" + product.name + " " + linuxpkg::fullVersion(product) + " for " + (rpm ? linuxpkg::rpmArchitecture : linuxpkg::debArchitecture)(product.platform) + ", " +
         std::to_string(layout.files) + " files" + (signer ? ", signed" : "") + ")");
 }
 #endif

@@ -48,7 +48,7 @@ This page explains the [code ranges](#code-ranges), [ICE validation](#ice-valida
 | `KOMPOU5000`–`5099` | ICE validation setup |
 | `KOMPOU6000`–`6099` | comparing packages, upgrade checks (`kompou diff`, `--baseline`) |
 | `KOMPOU7000`–`7099` | `kompou preview` |
-| `KOMPOU8000`–`8099` | `kompou import` of a `.msi`, `.pkg` or `.dmg` |
+| `KOMPOU8000`–`8099` | `kompou import` of a `.msi`, `.pkg`, `.dmg`, `.deb` or `.rpm` |
 | `KOMPOU9000`–`9099` | internal errors |
 | `ICExx` | ICE validation (`--validate`), see [ICE validation](#ice-validation) |
 | `LINT-CAxxx` | custom action lint, see [Lint rules](#lint-rules-for-custom-actions) |
@@ -133,8 +133,8 @@ From v1.0.0 the codes are stable:
 - A warning becomes an error, or an error becomes a warning, only in a new major version.
 - The codes of macOS packages are stable from v1.3.0.
 - The codes of Linux packages are [experimental](compatibility.md#experimental): their meaning and severity may change in a minor
-  version. They are not reused either. So are those of reading `.pkg` and `.dmg` files: `KOMPOU6020`, `KOMPOU6021` and
-  `KOMPOU8005`–`8014`.
+  version. They are not reused either. So are those of reading `.pkg`, `.dmg`, `.deb` and `.rpm` files: `KOMPOU6020`, `KOMPOU6021` and
+  `KOMPOU8005`–`8016`.
 
 The ctest `diagnostics.coverage` keeps this list, the code and the tests in step: every code that
 Kompou reports is listed here, every code listed here is reported by Kompou, and every code has a
@@ -150,7 +150,7 @@ test (or a reason in `tests/diagnostics-untested.txt`).
 | `KOMPOU0002` | error | a program such as esbuild could not be started |
 | `KOMPOU0003` | error | `--target` is not `msi`, `pkg`, `dmg`, `deb` or `rpm` (`build`, `init`), or not `msi` or `pkg` (`stage`) |
 | `KOMPOU0004` | error | an option of Windows Installer packages (`--validate`, `--cub`, `--baseline`, `--dump-tables`, `--cahost`) with `--target pkg`, `dmg`, `deb` or `rpm`; `--staging` or `--payload` with `deb` or `rpm`, or `--signing` or `--dry-run` with `deb` ([linux.md](linux.md#signing)) |
-| `KOMPOU0005` | error | `--target pkg` or `dmg`, `stage --target pkg`, or `sign --stage pkg` in a kompou built without the macOS targets (`KOMPOU_MACOS_TARGETS=OFF`, [macos.md](macos.md#a-kompou-without-the-macos-targets)); `import` or `diff` of a `.pkg` or `.dmg` in one built without this experimental import, such as the released one ([macos.md](macos.md#enabling-the-import)); `--target deb` or `rpm` or `sign --stage rpm` in one built without the experimental Linux targets, such as the released one ([linux.md](linux.md#enabling-the-linux-targets)) |
+| `KOMPOU0005` | error | `--target pkg` or `dmg`, `stage --target pkg`, or `sign --stage pkg` in a kompou built without the macOS targets (`KOMPOU_MACOS_TARGETS=OFF`, [macos.md](macos.md#a-kompou-without-the-macos-targets)); `import` or `diff` of a `.pkg` or `.dmg` in one built without this experimental import, such as the released one ([macos.md](macos.md#enabling-the-import)); `--target deb` or `rpm`, `sign --stage rpm`, or `import` of a `.deb` or `.rpm` in one built without the experimental Linux targets, such as the released one ([linux.md](linux.md#enabling-the-linux-targets)) |
 
 ### Reading the definition (`KOMPOU0100`–`0199`)
 
@@ -490,6 +490,9 @@ Reported by `kompou build --target deb` and `rpm` ([linux.md](linux.md)). The ru
 | `KOMPOU1815` | warning | the programs load libraries that the package does not have, and `linux.deb.depends` is empty (`--target deb`; [linux.md](linux.md#dependencies)) |
 | `KOMPOU1816` | error | `linux.summary`, `linux.homepage` or `linux.rpm.license` has a line break, or `linux.deb.section` is not a section |
 | `KOMPOU1817` | error | `linux.rpm.license` is missing (`--target rpm`) |
+| `KOMPOU1818` | warning | an `.rpm` has the same name in `/usr/sbin` and `/usr/bin` (or in `/usr/local/sbin` and `/usr/local/bin`), which Fedora 42 and later refuse to install (`--target rpm`; [linux.md](linux.md#folders)) |
+| `KOMPOU1819` | error | `linux.epoch` is not a whole number from 0 to 2147483647, or `linux.revision` has other characters than letters, digits, `.`, `+` and `~` (in an `.rpm` also `_` and `^`) |
+| `KOMPOU1820` | error | `linux.modes` has permissions that are not three or four octal digits, or the path of something that is not a file or folder of the package: a link, a folder of the system, or a path that the package does not have ([linux.md](linux.md#permissions)) |
 
 ### Table rows (`KOMPOU2000`–`2099`)
 
@@ -577,8 +580,8 @@ needs Windows Installer ([platforms.md](platforms.md)). It is not in the table b
 | `KOMPOU6010` | error | a component GUID now describes another key path |
 | `KOMPOU6011` | warning | a key path has a new component GUID |
 | `KOMPOU6012` | warning | a file version went down |
-| `KOMPOU6020` | error | `kompou diff`: a `.pkg` cannot be read, or the files are disk images, which are not compared |
-| `KOMPOU6021` | error | `kompou diff`: the two files are not packages of the same kind (a `.msi` and a `.pkg`) |
+| `KOMPOU6020` | error | `kompou diff`: a `.pkg`, `.deb` or `.rpm` cannot be read, or the files are disk images, which are not compared |
+| `KOMPOU6021` | error | `kompou diff`: the two files are not packages of the same kind (a `.msi` and a `.pkg`, or a `.deb` and an `.rpm`) |
 
 ### `kompou preview` (`KOMPOU7000`–`7099`)
 
@@ -595,20 +598,22 @@ See also [cli.md](cli.md#import).
 
 | Code | Severity | Meaning |
 | ---- | -------- | ------- |
-| `KOMPOU8001` | error | the file cannot be read as a package, or the files of a `.pkg` are far larger than it, or have a path or link that leads elsewhere |
+| `KOMPOU8001` | error | the file cannot be read as a package, or the files of a `.pkg`, `.deb` or `.rpm` are far larger than it, or have a path or link that leads elsewhere, or no definition can build a `.deb` or `.rpm` like it, which is for another processor for one ([linux.md](linux.md#importing-a-package-of-another-tool)) |
 | `KOMPOU8002` | error | the definition exists (use `--force`) |
 | `KOMPOU8003` | warning | files could not be extracted, the package names files outside of its own folder or links, which are not read, or its files are far larger than the package |
-| `KOMPOU8004` | error | a file or folder of the output cannot be written, or would be outside of the output folder (through `..` in a name, a link, or a name that Windows takes as a path or a device), or two files of the package are the same file on this disk |
-| `KOMPOU8005` | error | the `.pkg` installs no files that a definition can have: it has only scripts, or names packages that are not in the file |
+| `KOMPOU8004` | error | a file or folder of the output cannot be written, or would be outside of the output folder (through `..` in a name, a link, or a name that Windows takes as a path or a device, or does not allow), or two files of the package are the same file on this disk |
+| `KOMPOU8005` | error | the package installs no files that a definition can have: a `.pkg` has only scripts, or names packages that are not in the file; a `.deb` or `.rpm` has them outside of the [folders](linux.md#folders) of a definition |
 | `KOMPOU8006` | error | the `.dmg` holds no installer package (an application to drag into a folder, for one) |
 | `KOMPOU8007` | warning | the uninstaller of the `.pkg` was not found, cannot be read or is that of another product: the definition gets the default one |
 | `KOMPOU8008` | error | the `.pkg` is the uninstaller of a product: import its installer package |
 | `KOMPOU8009` | warning | a symbolic link of the package cannot be made in the output folder |
 | `KOMPOU8010` | error | the disk image cannot be read: APFS, compressed other than with zlib, encrypted, or damaged |
-| `KOMPOU8011` | warning | the scripts of a `.pkg` of another tool are in `macos/scripts/`, and the definition does not run them |
-| `KOMPOU8012` | warning | items of a `.pkg` of another tool are left out: special files, files at the root of the disk, links to something that is not in the same package |
+| `KOMPOU8011` | warning | the scripts of a package of another tool are in `macos/scripts/` (`.pkg`) or `linux/scripts/` (`.deb`, `.rpm`), and the definition does not run them |
+| `KOMPOU8012` | warning | items of a package of another tool are left out: special files, files at the root of the disk (`.pkg`) or outside of the folders of a definition (`.deb`, `.rpm`), links to something that is not in the same package |
 | `KOMPOU8013` | warning | a `.pkg` of another tool names packages that are not in the file |
-| `KOMPOU8014` | warning | packages of a `.pkg` of another tool get another version: they have different ones, or one that is not one to four numbers, and a definition has one for all |
+| `KOMPOU8014` | warning | packages of a `.pkg` of another tool get another version: they have different ones, or one that is not one to four numbers, and a definition has one for all; or a `.deb` or `.rpm` gets another name, version or processor, because a definition cannot have that of the original |
+| `KOMPOU8015` | warning | relations and other properties of a `.deb` or `.rpm` of another tool have no key in a definition, and are left out |
+| `KOMPOU8016` | warning | files of a `.deb` or `.rpm` of another tool have owners or capabilities, which a definition does not have |
 
 ### Internal errors (`KOMPOU9000`–`9099`)
 

@@ -216,9 +216,11 @@ macos-universal、macos-gnome）は、push の前に Mac でビルドしてテ�
 | import.pkg-*・import.dmg-* | `kompou import`。テスト用の定義からビルドした `.pkg` と `.dmg` を取り込み、もう一度ビルドしてバイト列が同じか（ルートと同じ tests/macos/ImportRoundtrip.cmake）。`-DKOMPOU_MACOS_IMPORT=ON` のビルドで、`npm ci` をしてあるときだけ足す。`.pkg` の `kompou diff` の diff.pkg も同じ |
 | macos.not-built-import・macos.not-built-import-dmg・macos.not-built-diff | KOMPOU_MACOS_IMPORT なしのビルド（既定。`.pkg` と `.dmg` の取り込みは Experimental）で、`.pkg`・`.dmg` の `kompou import` と `.pkg` の `kompou diff` が KOMPOU0005 で止まる（ルートの tests/macos/ImportTests.cmake） |
 | macos.import-separation | `.pkg` と `.dmg` を読むコードが、ほかの処理から離れていること（ルートの tests/macos/ImportSeparation.cmake）。KOMPOU_MACOS_IMPORT なしのビルドには、そのコードが入っていないこと |
-| linux.separation | `.deb` と `.rpm` を書くコードが、ほかのパッケージの処理から離れていること（ルートの tests/linux/Separation.cmake）。KOMPOU_LINUX_TARGETS なしのビルドには、そのコードが入っていないこと |
-| linux.not-built-* | KOMPOU_LINUX_TARGETS なしのビルド（既定。Linux のターゲットは Experimental）で、`--target deb`・`--target rpm`・`sign --stage rpm` が KOMPOU0005 で止まる |
-| linux.*・init.practice-linux | `.deb` と `.rpm` の `build`。`-DKOMPOU_LINUX_TARGETS=ON` のビルドだけ。ルートと同じテスト（tests/linux/LinuxTests.cmake をルートの tests/CMakeLists.txt とここの両方が読む）。バイト列はどの OS でも同じはずなので、ハッシュを固定している。`npm ci` をしてあるときだけ足す |
+| import.deb-*・import.rpm-* | `.deb` と `.rpm` の `kompou import`。テスト用の定義と examples からビルドしたパッケージを取り込み、もう一度ビルドしてバイト列が同じか（ルートと同じ tests/macos/ImportRoundtrip.cmake）。import.deb-other と import.rpm-other は、ほかのツールの形式で組み立てたパッケージを取り込んでビルドし、定義とファイルが同じか（ルートの tests/linux/ImportOther.cmake）。`-DKOMPOU_LINUX_TARGETS=ON` のビルドで、`npm ci` をしてあるときだけ足す |
+| linux.readers | `.deb` と `.rpm` を読む処理と `kompou import`・`kompou diff` に、細工したパッケージと壊したパッケージを渡す（ルートの tests/linux_reader_tests.cpp）。`-DKOMPOU_LINUX_TARGETS=ON` のビルドだけ。`npm ci` は要らない |
+| linux.separation | `.deb` と `.rpm` を読み書きするコードが、ほかのパッケージの処理から離れていること（ルートの tests/linux/Separation.cmake）。KOMPOU_LINUX_TARGETS なしのビルドには、そのコードが入っていないこと |
+| linux.not-built-* | KOMPOU_LINUX_TARGETS なしのビルド（既定。Linux のターゲットは Experimental）で、`--target deb`・`--target rpm`・`sign --stage rpm` と、`.deb`・`.rpm` の `kompou import`・`kompou diff` が KOMPOU0005 で止まる |
+| linux.*・diff.linux・init.practice-linux | `.deb` と `.rpm` の `build` と `kompou diff`。`-DKOMPOU_LINUX_TARGETS=ON` のビルドだけ。ルートと同じテスト（tests/linux/LinuxTests.cmake をルートの tests/CMakeLists.txt とここの両方が読む）。バイト列はどの OS でも同じはずなので、ハッシュを固定している。`npm ci` をしてあるときだけ足す |
 | sign.* | 署名。sign.unit（ルートの tests/sign_tests.cpp）と、KOMPOU_MACOS_TARGETS のビルドでは macOS のパッケージの署名（ルートと同じ tests/macos/SignTests.cmake）。sign.pkg-apple は `codesign` を使うので Mac だけ |
 
 ## ライセンス文と SBOM
@@ -234,7 +236,7 @@ cmake --build build/macos-rust --target kompou_third_party
 - configure のときに common/cmake/ThirdParty.cmake が build/<プリセット>/third-party/manifest.json（何が入っているか、
   版・ハッシュ・ライセンス文をどこから取るか）を書き、common/tools/third-party.mjs がそれを読む。
 - 入るもの: kompou（ルートの LICENSE）、choc と QuickJS、KOMPOU_MACOS_TARGETS か KOMPOU_LINUX_TARGETS のビルドでは miniz（ルートの third_party/licenses と cmake/Dependencies.cmake の
-  固定）、KOMPOU_MACOS_TARGETS のビルドでは src/dmg、src/pkg の Unicode のデータ（third_party/licenses/Unicode.txt）。kompou-gui を `--binary` に渡したときは、そのコードエディターの CodeMirror の npm パッケージ（ルートの
+  固定）、KOMPOU_LINUX_TARGETS のビルドでは XZ Embedded と zstd の展開の部分（同じ固定）、KOMPOU_MACOS_TARGETS のビルドでは src/dmg、src/pkg の Unicode のデータ（third_party/licenses/Unicode.txt）。kompou-gui を `--binary` に渡したときは、そのコードエディターの CodeMirror の npm パッケージ（ルートの
   tools/codemirror-packages.mjs が src/gui/web/codemirror.js の一覧と package-lock.json から挙げる。ライセンス文は
   third_party/licenses/CodeMirror.txt）と、補完の TypeScript（typescript.js、third_party/licenses/TypeScript.txt）。rust の入口では、ターゲットごとの `cargo metadata --filter-platform` からリンクされる crate（normal の依存
   だけ）を、各 crate のライセンスのファイルと Cargo.lock のチェックサムとともに入れる。msi crate は固定したコミットと

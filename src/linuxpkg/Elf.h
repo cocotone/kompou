@@ -22,6 +22,9 @@ struct Elf {
     std::vector<std::pair<std::string, std::string>> versions;
 };
 
+/// Whether a file that starts with these bytes (the first 64, or all of a shorter one) is an ELF file.
+bool isElf(const std::string& start);
+
 /// The ELF file in `in`, or nullopt when it is none. A damaged one, or one without a dynamic section, has no libraries.
 std::optional<Elf> readElf(std::istream& in);
 

@@ -1,0 +1,15 @@
+#!/bin/sh
+# A script that has the lines around the function that Kompou makes of it, and no line feed at the end.
+set -e
+postinstall() (
+set +e
+)
+case "$1" in
+install)
+    postinstall
+    ;;
+esac
+(
+    true
+)
+exit 0

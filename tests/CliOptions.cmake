@@ -77,12 +77,15 @@ kompou(2 "" "add takes no options" practices add practice.json --json)
 kompou(2 "" "unknown option '--target'" dump app.msi --target win11-x64)
 kompou(1 "" "error KOMPOU0003 at --target" build installer.json --target win11-x64)
 nothing_written("the refused command lines")
-# --uninstaller is for a .pkg: not for a .msi (the first 8 bytes of one), nor for a .dmg (the last 512).
+# --uninstaller is for a .pkg: not for a .msi (the first 8 bytes of one), nor for a .dmg (the last 512), a .deb or an .rpm.
 string(ASCII 208 207 17 224 161 177 26 225 _msi)
 string(REPEAT " " 508 _rest)
 file(WRITE "${WORK}/app.msi" "${_msi}")
 file(WRITE "${WORK}/app.dmg" "koly${_rest}")
-foreach(_package app.msi app.dmg)
+file(CONFIGURE OUTPUT "${WORK}/app.deb" CONTENT "!<arch>\ndebian-binary   " @ONLY NEWLINE_STYLE LF)  # WRITE makes CR LF on Windows
+string(ASCII 237 171 238 219 _rpm)
+file(WRITE "${WORK}/app.rpm" "${_rpm}")
+foreach(_package app.msi app.dmg app.deb app.rpm)
     kompou(2 "" "kompou import: --uninstaller goes with a .pkg only" import ${_package} --uninstaller remove.pkg)
     file(REMOVE "${WORK}/${_package}")
 endforeach()

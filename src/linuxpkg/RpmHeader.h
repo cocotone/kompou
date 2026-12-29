@@ -25,6 +25,10 @@ public:
     void remove(uint32_t tag) { entries_.erase(tag); }
     /// The value of a string() entry, or nullopt.
     std::optional<std::string> stringValue(uint32_t tag) const;
+    /// The strings of an entry of any kind of text; empty without one.
+    std::vector<std::string> stringValues(uint32_t tag) const;
+    /// The numbers of an int16(), int32() or int64() entry; empty without one.
+    std::vector<uint64_t> numbers(uint32_t tag) const;
 
     /// The whole structure, all of it in the immutable region `region` (62: the signature, 63: the header).
     std::string bytes(uint32_t region) const;

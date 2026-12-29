@@ -8,16 +8,18 @@
 
 namespace kompou {
 
-enum class FileKind { Unknown, Msi, Pkg, Dmg };
+enum class FileKind { Unknown, Msi, Pkg, Dmg, Deb, Rpm };
 
-/// The kind by the first bytes (a compound file, a xar archive) or by the last 512 (the trailer of a disk image). Unknown when
+/// The kind by the first bytes (a compound file, a xar archive, an ar archive of a .deb, the lead of an .rpm) or by the last 512 (the trailer of a disk image). Unknown when
 /// the file cannot be read.
 inline FileKind fileKind(const std::string& path) {
     std::ifstream f(std::filesystem::u8path(path), std::ios::binary);
-    char head[8] = {};
-    f.read(head, 8);
+    char head[21] = {};
+    f.read(head, 21);
     if (f.gcount() >= 4 && std::memcmp(head, "xar!", 4) == 0) return FileKind::Pkg;
-    if (f.gcount() == 8 && std::memcmp(head, "\xD0\xCF\x11\xE0\xA1\xB1\x1A\xE1", 8) == 0) return FileKind::Msi;
+    if (f.gcount() >= 8 && std::memcmp(head, "\xD0\xCF\x11\xE0\xA1\xB1\x1A\xE1", 8) == 0) return FileKind::Msi;
+    if (f.gcount() >= 4 && std::memcmp(head, "\xED\xAB\xEE\xDB", 4) == 0) return FileKind::Rpm;
+    if (f.gcount() == 21 && std::memcmp(head, "!<arch>\ndebian-binary", 21) == 0) return FileKind::Deb;
     f.clear();
     f.seekg(-512, std::ios::end);
     char trailer[4] = {};

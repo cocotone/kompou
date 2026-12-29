@@ -87,6 +87,11 @@ private:
             d_.error("KOMPOU1802", l.version.empty() ? "product.version" : l.where + ".version", "'" + version + "' is not a version for a Linux package",
                      "Start with a digit and use letters, digits, \".\", \"+\" and \"~\", e.g. \"1.2.3\". \"~\" sorts before the\n"
                      "release: \"2.0.0~beta1\" is older than \"2.0.0\".");
+        if (l.epoch < 0 || l.epoch > kMaxEpoch)
+            d_.error("KOMPOU1819", l.where + ".epoch", std::to_string(l.epoch) + " is not an epoch", "Use a whole number from 0 (none) to " + std::to_string(kMaxEpoch) + ".");
+        if (!l.revision.empty() && !isRevision(l.revision, target_))
+            d_.error("KOMPOU1819", l.where + ".revision", "'" + l.revision + "' is not a revision for " + aPackage(target_),
+                     "Use letters, digits, \".\", \"+\" and \"~\", and in an .rpm also \"_\" and \"^\", e.g. \"2\". The version goes into linux.version.");
         if (!isMaintainer(l.maintainer))
             d_.error("KOMPOU1803", l.where + ".maintainer",
                      l.maintainer.empty() ? aPackage(target_) + " needs linux.maintainer" : "'" + l.maintainer + "' is not a maintainer",
@@ -103,6 +108,10 @@ private:
                 if (!isInstallPath(path))
                     d_.error("KOMPOU1810", l.where + ".links." + link, "'" + path + "' is not an absolute path",
                              "Give the link and what it leads to as installed paths: { \"/usr/bin/example\": \"/opt/example/bin/example\" }.");
+        for (auto& [path, mode] : l.modes)
+            if (!parseMode(mode))
+                d_.error("KOMPOU1820", l.where + ".modes." + path, "'" + mode + "' are no permissions",
+                         "Give them as octal digits, e.g. \"0600\" for a file that only root can read, or \"0750\" for a folder.");
         script("preinstall", l.preinstall);
         script("postinstall", l.postinstall);
         script("preremove", l.preremove);
@@ -295,6 +304,20 @@ bool isMaintainer(const std::string& s) {
 bool isVersion(const std::string& v) {
     return !v.empty() && isDigit(v[0]) &&
            std::all_of(v.begin(), v.end(), [](char c) { return isLower(c) || isUpper(c) || isDigit(c) || c == '.' || c == '+' || c == '~'; });
+}
+
+bool isRevision(const std::string& r, const std::string& target) {
+    return !r.empty() && std::all_of(r.begin(), r.end(), [&](char c) { return isVersion(std::string("0") + c) || (target == "rpm" && (c == '_' || c == '^')); });
+}
+
+std::optional<uint32_t> parseMode(const std::string& mode) {
+    if (mode.size() < 3 || mode.size() > 4) return std::nullopt;
+    uint32_t out = 0;
+    for (char c : mode) {
+        if (c < '0' || c > '7') return std::nullopt;
+        out = out * 8 + uint32_t(c - '0');
+    }
+    return out;
 }
 
 bool isDebRelation(const std::string& relation) {

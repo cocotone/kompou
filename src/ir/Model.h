@@ -12,6 +12,7 @@
 // back ends (src/pkg, src/dmg) read lives in `MacosExtras`, and what only the Linux one (src/linuxpkg) reads in `LinuxExtras`.
 #pragma once
 
+#include <cstdint>
 #include <map>
 #include <optional>
 #include <string>
@@ -546,6 +547,8 @@ struct LinuxRpm {
 struct LinuxExtras {
     std::string packageName;  // "example-synth"
     std::string version;      // default: product.version
+    int64_t epoch = 0;        // 0: none
+    std::string revision;     // default: none in a .deb, "1" in an .rpm (its release)
     std::string maintainer;   // "Name <address>"
     std::string summary;      // one line; default: product.description, else product.name
     std::string description;  // more lines
@@ -553,6 +556,7 @@ struct LinuxExtras {
     /// The path of a symbolic link -> the path of what it leads to, both absolute.
     std::vector<std::pair<std::string, std::string>> links;
     std::vector<std::string> configFiles;  // installed paths, besides the files below /etc
+    std::vector<std::pair<std::string, std::string>> modes;  // the installed path of a file or folder -> its permissions, "0600"
     // Shell scripts (absolute paths on the build machine). The last two run only when the product is removed, not in an upgrade.
     std::string preinstall, postinstall, preremove, postremove;
     LinuxDeb deb;

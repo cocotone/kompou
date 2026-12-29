@@ -10,26 +10,13 @@
 #include <filesystem>
 #include <fstream>
 #include <stdexcept>
+#include <utility>
 
 namespace fs = std::filesystem;
 
 namespace kompou::linuxpkg {
 
 namespace {
-
-std::string controlArchive(const Product& p, int64_t time) {
-    std::string tar;
-    TarWriter w([&](const char* b, size_t n) { tar.append(b, n); }, time);
-    std::string conffiles;
-    for (auto& item : p.items)
-        if (item.config) conffiles += item.path + "\n";
-    w.directory("./", 0755);
-    if (!conffiles.empty()) w.file("./conffiles", 0644, conffiles);
-    w.file("./control", 0644, debControl(p));
-    for (auto& [name, text] : debScripts(p)) w.file("./" + name, 0755, text);
-    w.finish();
-    return gzipCompress(tar);
-}
 
 void writeData(const Product& p, const std::string& path, int64_t time) {
     std::ofstream out(fs::u8path(path), std::ios::binary | std::ios::trunc);
@@ -63,6 +50,27 @@ std::string memberHeader(const std::string& name, uint64_t size, int64_t time) {
 
 } // namespace
 
+std::string debControlTar(const Product& p, int64_t time) {
+    std::string tar;
+    TarWriter w([&](const char* b, size_t n) { tar.append(b, n); }, time);
+    std::string conffiles;
+    for (auto& item : p.items)
+        if (item.config) conffiles += item.path + "\n";
+    w.directory("./", 0755);
+    if (!conffiles.empty()) w.file("./conffiles", 0644, conffiles);
+    w.file("./control", 0644, debControl(p));
+    for (auto& [name, text] : debScripts(p)) w.file("./" + name, 0755, text);
+    w.finish();
+    return tar;
+}
+
+std::string debStart(const std::string& controlTar, uint64_t dataSize, int64_t time) {
+    std::string out = "!<arch>\n";
+    for (auto& [name, bytes] : {std::pair<std::string, std::string>{"debian-binary", "2.0\n"}, {"control.tar.gz", gzipCompress(controlTar)}})
+        out += memberHeader(name, bytes.size(), time) + bytes + (bytes.size() % 2 ? "\n" : "");
+    return out + memberHeader("data.tar.gz", dataSize, time);
+}
+
 const char* debArchitecture(ir::Platform platform) {
     return platform == ir::Platform::X86 ? "i386" : platform == ir::Platform::Arm64 ? "arm64" : "amd64";
 }
@@ -71,7 +79,7 @@ std::string debControl(const Product& p) {
     // In KiB, each entry rounded up, as dpkg-gencontrol counts them.
     uint64_t kib = 0;
     for (auto& item : p.items) kib += item.directory || !item.link.empty() ? 1 : (item.size + 1023) / 1024;
-    std::string s = "Package: " + p.name + "\nVersion: " + p.version + "\nArchitecture: " + debArchitecture(p.platform) + "\nMaintainer: " + p.maintainer +
+    std::string s = "Package: " + p.name + "\nVersion: " + fullVersion(p) + "\nArchitecture: " + debArchitecture(p.platform) + "\nMaintainer: " + p.maintainer +
                     "\nInstalled-Size: " + std::to_string(kib) + "\n";
     auto field = [&](const char* name, const std::string& value) {
         if (!value.empty()) s += std::string(name) + ": " + value + "\n";
@@ -94,17 +102,10 @@ bool buildDeb(const Product& p, const std::string& outPath, int64_t time, Diagno
         PrivateFolder work("deb");
         const auto data = (work.path / "data.tar.gz").u8string();
         writeData(p, data, time);
-        auto member = [&](const char* name, uint64_t size, const std::function<void()>& write) {
-            out << memberHeader(name, size, time);
-            write();
-            if (size % 2) out << '\n';
-        };
-        const std::string version = "2.0\n", control = controlArchive(p, time);
         const uint64_t dataSize = fs::file_size(fs::u8path(data));
-        out << "!<arch>\n";
-        member("debian-binary", version.size(), [&] { out << version; });
-        member("control.tar.gz", control.size(), [&] { out << control; });
-        member("data.tar.gz", dataSize, [&] { copyFile(data, dataSize, [&](const char* b, size_t n) { out.write(b, std::streamsize(n)); }); });
+        out << debStart(debControlTar(p, time), dataSize, time);
+        copyFile(data, dataSize, [&](const char* b, size_t n) { out.write(b, std::streamsize(n)); });
+        if (dataSize % 2) out << '\n';
     });
 }
 

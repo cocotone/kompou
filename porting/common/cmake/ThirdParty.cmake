@@ -1,7 +1,7 @@
 # The license texts and the SBOM of what a kompou build contains.
 #
 # At configure time this writes <build>/third-party/manifest.json: what is linked into kompou and where its version,
-# hash and license text come from (kompou itself, choc with QuickJS, miniz with KOMPOU_MACOS_TARGETS or KOMPOU_LINUX_TARGETS, Unicode data with KOMPOU_MACOS_TARGETS, the backend, and the C and C++ runtime when they
+# hash and license text come from (kompou itself, choc with QuickJS, miniz with KOMPOU_MACOS_TARGETS or KOMPOU_LINUX_TARGETS, XZ Embedded and zstd with KOMPOU_LINUX_TARGETS, Unicode data with KOMPOU_MACOS_TARGETS, the backend, and the C and C++ runtime when they
 # are linked statically). The gnome backend's libraries are dynamically linked: in the SBOM as DYNAMIC_LINK. porting/common/tools/third-party.mjs (Node.js, as the root's tools/make-sbom.mjs) reads it
 # and writes <out>/licenses/ and <out>/sbom.spdx.json; the target kompou_third_party does that for <build>/third-party.
 #
@@ -44,6 +44,15 @@ function(kompou_porting_third_party)
         string(JSON j SET "${j}" miniz "{}")
         _kompou_json_set(j miniz version "${KOMPOU_MINIZ_VERSION}")
         _kompou_json_set(j miniz sha256 "${KOMPOU_MINIZ_SHA256}")
+    endif()
+    # XZ Embedded and the decoder of zstd, pinned there too: only in a build with the Linux targets.
+    if(KOMPOU_LINUX_TARGETS)
+        string(JSON j SET "${j}" xzEmbedded "{}")
+        _kompou_json_set(j xzEmbedded commit "${KOMPOU_XZ_EMBEDDED_COMMIT}")
+        _kompou_json_set(j xzEmbedded sha256 "${KOMPOU_XZ_EMBEDDED_SHA256}")
+        string(JSON j SET "${j}" zstd "{}")
+        _kompou_json_set(j zstd version "${KOMPOU_ZSTD_VERSION}")
+        _kompou_json_set(j zstd sha256 "${KOMPOU_ZSTD_SHA256}")
     endif()
     if(KOMPOU_MACOS_TARGETS)
         # The tables generated from the Unicode Character Database (src/dmg/HfsUnicodeTable.inc, src/pkg/NameTable.inc).

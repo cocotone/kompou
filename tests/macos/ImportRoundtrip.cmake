@@ -1,8 +1,9 @@
-# `kompou import` of a .pkg or .dmg that Kompou built (src/pkg/Import.h), for PkgTests.cmake: build a definition with a
+# `kompou import` of a package that Kompou built, for PkgTests.cmake (.pkg and .dmg, src/pkg/Import.h) and tests/linux/LinuxTests.cmake
+# (.deb and .rpm, src/linuxpkg/Import.h): build a definition with a
 # fixed time, import the package, build the imported definition again with the time that the import reports, and compare.
 # The rebuilt package, its uninstaller and the disk image must have the same bytes as the originals. The uninstaller itself
 # is refused (KOMPOU8008).
-#   cmake -DKOMPOU=<kompou> -DENTRY=<installer.ts> -DKIND=pkg|dmg -DWORK=<folder> [-DEXPECT=<code>] [-DRELEASE=<release>]
+#   cmake -DKOMPOU=<kompou> -DENTRY=<installer.ts> -DKIND=pkg|dmg|deb|rpm -DWORK=<folder> [-DEXPECT=<code>] [-DRELEASE=<release>]
 #         [-DCULTURE=<culture>] -P ImportRoundtrip.cmake
 # EXPECT: a warning that the import must report (KOMPOU8007 for a .pkg built with `uninstaller: false`).
 # RELEASE: KOMPOU_TEST_RELEASE for the original build (the second release of tests/macos/previous.ts, ...); the imported
@@ -71,6 +72,6 @@ if(KIND STREQUAL "pkg")
     endif()
   endif()
 else()
-  _same_bytes("${WORK}/original.dmg" "${WORK}/imported/original.dmg")
+  _same_bytes("${WORK}/original.${KIND}" "${WORK}/imported/original.${KIND}")
 endif()
 message("the rebuilt ${KIND} has the same bytes as the original")

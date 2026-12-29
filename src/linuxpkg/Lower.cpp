@@ -96,6 +96,19 @@ public:
                          "the link out (`exclude` of importDirectory).");
     }
 
+    /// Reports what an .rpm has in /usr/sbin and in /usr/bin under one name (KOMPOU1818): Fedora 42 made the first a link to the second.
+    void checkSbin() const {
+        if (target_ != "rpm") return;
+        for (const std::string top : {"/usr/", "/usr/local/"})
+            for (auto it = items_.lower_bound(top + "sbin/"); it != items_.end() && startsWith(it->first, top + "sbin/"); ++it) {
+                const auto other = items_.find(top + "bin/" + it->first.substr(top.size() + 5));
+                if (other == items_.end() || (it->second.directory && other->second.directory)) continue;
+                d_.warning("KOMPOU1818", where_.at(it->first), "the package has both " + it->first + " and " + other->first + ", which Fedora 42 and later refuse to install",
+                           top + "sbin is a link to bin there, so the two are one file. Install one of them, or build a package of its own\n"
+                           "for these systems (docs/linux.md#folders).");
+            }
+    }
+
     void config(const std::vector<std::string>& paths, const std::string& where) {
         for (auto& [path, item] : items_) item.config = path.rfind("/etc/", 0) == 0 && !item.directory && item.link.empty();
         for (size_t i = 0; i < paths.size(); ++i) {
@@ -105,6 +118,20 @@ public:
                 d_.error("KOMPOU1811", where + "[" + std::to_string(i) + "]", "'" + paths[i] + "' is not a file of the package",
                          "Give the installed path of a file, e.g. \"/opt/example/settings.conf\". Files below /etc are\n"
                          "configuration files without being listed.");
+        }
+    }
+
+    /// The permissions of linux.modes, in place of those that the content gives.
+    void modes(const std::vector<std::pair<std::string, std::string>>& modes, const std::string& where) {
+        for (auto& [path, mode] : modes) {
+            auto it = items_.find(path);
+            const bool there = it != items_.end() && it->second.link.empty();
+            if (there && !(it->second.directory && isSystemFolder(path, target_))) it->second.mode = parseMode(mode).value_or(it->second.mode);
+            else
+                d_.error("KOMPOU1820", where + "." + path, there ? "'" + path + "' is a folder of the system" : "'" + path + "' is not a file or folder of the package",
+                         there ? "Its permissions are for the system to choose. Give those of a folder of your own."
+                               : "Give the installed path of a file or folder, e.g. \"/etc/example/secret.conf\". A link has no permissions: give the\n"
+                                 "path of what it leads to.");
         }
     }
 
@@ -163,11 +190,11 @@ private:
     /// The permissions of a file, from how it starts, and its ELF header.
     void read(Item& item, const std::string& where) {
         std::ifstream in(fs::u8path(item.source), std::ios::binary);
-        char start[2] = {};
-        in.read(start, 2);
-        item.mode = start[0] == '#' && start[1] == '!' ? 0755 : 0644;
+        std::string start(64, '\0');
+        in.read(start.data(), std::streamsize(start.size()));
+        start.resize(size_t(in.gcount()));
+        item.mode = filePermissions(start);
         if (auto elf = readElf(in)) {
-            item.mode = 0755;
             programs_[item.path] = *elf;
             where_[item.path] = where;
         }
@@ -179,29 +206,10 @@ private:
 
     /// Whether `item`, a link, leads to an entry of the package, through other links.
     bool resolve(const Item& item) const {
-        std::vector<std::string> todo;  // the names still to follow, the next one last
-        std::string at = parentOf(item.path);
-        auto follow = [&](const std::string& target) {
-            if (target[0] == '/') at.clear();
-            auto names = split(target, '/');
-            todo.insert(todo.end(), names.rbegin(), names.rend());
-        };
-        follow(item.link);
-        for (int links = 0; !todo.empty();) {
-            auto name = todo.back();
-            todo.pop_back();
-            if (name.empty() || name == ".") continue;
-            if (name == "..") {
-                at = parentOf(at);
-                continue;
-            }
-            auto it = items_.find(at + "/" + name);
-            if (it == items_.end()) return false;
-            if (it->second.link.empty()) at = it->first;
-            else if (++links > 40) return false;  // links in a circle (MAXSYMLINKS of Linux)
-            else follow(it->second.link);
-        }
-        return !at.empty();
+        return !followInPackage(item.path, item.link, [&](const std::string& path) {
+            auto it = items_.find(path);
+            return it == items_.end() ? nullptr : &it->second.link;
+        }).empty();
     }
 
     std::string target_;
@@ -213,6 +221,57 @@ private:
 };
 
 } // namespace
+
+std::string fullVersion(const Product& p) {
+    return (p.epoch ? std::to_string(p.epoch) + ":" : "") + p.version + (p.revision.empty() ? "" : "-" + p.revision);
+}
+
+void setFullVersion(Product& p, const std::string& text) {
+    const auto colon = text.find(':');
+    p.epoch = 0;
+    if (colon != std::string::npos) {
+        const auto number = text.substr(0, colon);
+        const bool valid = !number.empty() && number.size() <= 10 && number.find_first_not_of("0123456789") == std::string::npos;
+        p.epoch = valid ? std::stoll(number) : -1;
+        if (p.epoch > kMaxEpoch) p.epoch = -1;
+    }
+    p.version = colon == std::string::npos ? text : text.substr(colon + 1);
+    p.revision.clear();
+    if (const auto dash = p.version.rfind('-'); dash != std::string::npos) {
+        p.revision = p.version.substr(dash + 1);
+        p.version.resize(dash);
+    }
+}
+
+uint32_t filePermissions(const std::string& start) {
+    return startsWith(start, "#!") || isElf(start) ? 0755 : 0644;
+}
+
+std::string followInPackage(const std::string& path, const std::string& link, const std::function<const std::string*(const std::string&)>& linkAt) {
+    std::vector<std::string> todo;  // the names still to follow, the next one last
+    std::string at = parentOf(path);
+    auto follow = [&](const std::string& target) {
+        if (startsWith(target, "/")) at.clear();
+        auto names = split(target, '/');
+        todo.insert(todo.end(), names.rbegin(), names.rend());
+    };
+    follow(link);
+    for (int links = 0; !todo.empty();) {
+        auto name = todo.back();
+        todo.pop_back();
+        if (name.empty() || name == ".") continue;
+        if (name == "..") {
+            at = parentOf(at);
+            continue;
+        }
+        const std::string* next = linkAt(at + "/" + name);
+        if (!next) return {};
+        if (next->empty()) at += "/" + name;
+        else if (++links > 40) return {};  // links in a circle (MAXSYMLINKS of Linux)
+        else follow(*next);
+    }
+    return at;
+}
 
 bool isManagedUnit(const std::string& name, const std::string& text) {
     static const char* const kinds[] = {".service", ".socket", ".timer", ".path"};
@@ -232,6 +291,8 @@ Product lower(const ir::Package& pkg, const Layout& layout, const std::string& t
     Product p;
     p.name = l.packageName;
     p.version = l.version.empty() ? pkg.product.version : l.version;
+    p.epoch = l.epoch;
+    p.revision = l.revision;
     p.vendor = pkg.product.manufacturer;
     p.maintainer = l.maintainer;
     p.summary = !l.summary.empty() ? l.summary : !pkg.product.description.empty() ? pkg.product.description : pkg.product.name;
@@ -258,7 +319,9 @@ Product lower(const ir::Package& pkg, const Layout& layout, const std::string& t
     }
     for (auto& [link, to] : l.links) contents.link(link, to, l.where + ".links." + link);
     contents.checkLinks();
+    contents.checkSbin();
     contents.config(l.configFiles, l.where + ".configFiles");
+    contents.modes(l.modes, l.where + ".modes");
     p.libraries = contents.checkPrograms(p.platform, l.deb);
     p.units = contents.units();
     p.items = contents.items();

@@ -77,7 +77,7 @@ ir::Package ──▶ linuxpkg::check (Linux folders) ──▶ linuxpkg::lower(
 | `src/msi` | the `.msi` backend: schema (generated from the Windows Installer `_Validation` table), in-memory tables, lowering, writer, cabinet, ICE runner, installer dialogs (`Ui.cpp`, texts in `UiStrings.cpp`). Also what reads packages: dump/snapshots, package comparison and upgrade checks (`Compare.cpp`), `kompou import` (`Import.cpp`), `kompou inspect` (`Inspect.cpp`), dialog preview (`Preview.cpp`) |
 | `src/pkg` | the macOS installer package: checks of a definition for macOS, lowering to component packages, the Distribution and PackageInfo XML, Bom, cpio and xar, the uninstaller ([macos.md](macos.md)), and reading packages back (`Read.cpp`, `Import.cpp`) |
 | `src/dmg` | the disk image: the HFS+ volume (TN1150), the `.DS_Store` of its Finder window, UDIF (UDZO), and reading them back (`Read.cpp`) |
-| `src/linuxpkg` | the packages for Linux: checks of a definition for Linux, lowering to files and links, the scripts, tar and ar of a `.deb`, header and cpio of an `.rpm` ([linux.md](linux.md)) |
+| `src/linuxpkg` | the packages for Linux: checks of a definition for Linux, lowering to files and links, the scripts, tar and ar of a `.deb`, header and cpio of an `.rpm` ([linux.md](linux.md)), and reading packages back (`DebReader.cpp`, `RpmReader.cpp`, `Import.cpp`) and comparing them (`Compare.cpp`) |
 | `src/sign` | code signing: `signing.json`, what to sign, the staging folder, the signing tools ([signing.md](signing.md)) |
 | `src/practice` | the practices, and the definitions that `kompou init --practice` writes from them |
 | `src/project` | the example definition that `kompou init` and the **New installer…** of `kompou-gui` write |
@@ -112,6 +112,9 @@ later. MSI-only escape hatches (`tables`, `sequences`) live in `Package::msi`.
 - [miniz](https://github.com/richgel999/miniz) (MIT): deflate, inflate and CRC-32 for the macOS
   and Linux packages ([macos.md](macos.md), [linux.md](linux.md)), fetched by CMake as a pinned release. SHA-1 (the checksums of a
   `.pkg`, the header of an `.rpm`) is Kompou's own code (`src/core/Sha1.cpp`), so it does not need an OS API on macOS and Linux.
+- [XZ Embedded](https://github.com/tukaani-project/xz-embedded) (0BSD) and the decoder of
+  [zstd](https://github.com/facebook/zstd) (BSD): decompressing `.deb` and `.rpm` files for `kompou import` and `kompou diff`, fetched by
+  CMake only with `KOMPOU_LINUX_TARGETS` ([linux.md](linux.md)).
 - esbuild is an external executable. It is not linked and is found at run time.
 - kompou-gui's code editor is [CodeMirror 6](https://codemirror.net/) (MIT), npm packages pinned by
   `package-lock.json` and bundled into `src/gui/web/codemirror.js` by `tools/bundle-codemirror.mjs`.
@@ -309,7 +312,7 @@ so they can be reviewed.
 
 ### Dependencies
 
-38. **choc and miniz are the only C++ dependencies, and QuickJS comes from choc.** QuickJS is not fetched
+38. **choc and miniz are the only C++ dependencies of a release, and QuickJS comes from choc.** QuickJS is not fetched
     separately. `choc/javascript/choc_javascript_QuickJS.h` contains the QuickJS sources (version
     2021-03-27) in a single header, compiled as C++ inside a namespace and patched to build with
     MSVC, which upstream QuickJS does not support. `src/js/QuickJS.cpp` is the only translation
@@ -338,6 +341,13 @@ so they can be reviewed.
     `src/core/Compress.h`. No API for zlib and gzip streams exists on Windows, macOS and Linux alike,
     so a library is needed; miniz is small, has no dependencies and builds the same with MSVC, Clang
     and GCC.
+
+    A build with the experimental `KOMPOU_LINUX_TARGETS` has two more, for reading packages alone (`src/linuxpkg/Unpack.cpp`):
+    XZ Embedded and the decoder of zstd, because the tools of the distributions compress with xz and zstd. Kompou does not write
+    these formats. XZ Embedded is five C files and reads all that `dpkg-deb` and `rpmbuild` write; liblzma would bring an encoder
+    and a build of its own. Of zstd, only `lib/common` and `lib/decompress` are taken out of the archive and built, without assembly and
+    with hidden symbols, so that they cannot clash with a zstd that another library brings. Both decoders refuse data that asks for
+    more memory than the usual tools do: 64 MB for xz (`xz -9`) and 128 MB for zstd.
 
 ### Desktop app
 
@@ -384,6 +394,12 @@ so they can be reviewed.
     have the same bytes, so the ctest `import.pkg-*` and `import.dmg-*` compare files. This import is
     experimental ([macos.md](macos.md#enabling-the-import)): only `KOMPOU_MACOS_IMPORT=ON` compiles the readers, and nothing
     but the command line calls them (the test `macos.import-separation`).
+    A `.deb` or `.rpm` that Kompou built comes back as the inverse of `linuxpkg::lower` (`src/linuxpkg/Import.cpp`), with
+    `KOMPOU_LINUX_TARGETS=ON`. Nothing in these packages says that Kompou built them, and a mark would be one more thing that can be
+    wrong: the import writes the control archive, or the header of the `.rpm`, again from what it understood, and compares the bytes.
+    When they differ, the package is read again as one of another tool (`src/linuxpkg/OtherTools.cpp`): the definition installs the same
+    files under the same package name, and every difference is a warning or a note. Both imports write through `src/core/OutputFolder.cpp`, which keeps files and links inside the
+    output folder.
 
 ## Out of scope
 

@@ -87,10 +87,16 @@ declare module "kompou" {
   export type LinuxFolder =
     | "LinuxOptFolder" // /opt: a folder of the product's own below it, e.g. /opt/example-synth
     | "LinuxUsrBinFolder" // /usr/bin (for a command, linux.links is usually enough)
+    | "LinuxUsrSbinFolder" // /usr/sbin: commands for the administrator
     | "LinuxUsrLibFolder" // /usr/lib
+    | "LinuxLibraryFolder" // shared libraries: /usr/lib64 in an .rpm (x86: /usr/lib), /usr/lib/x86_64-linux-gnu and the like in a .deb
+    | "LinuxUsrLibexecFolder" // /usr/libexec: programs that other programs start
     | "LinuxUsrShareFolder" // /usr/share
+    | "LinuxUsrLocalFolder" // /usr/local: for a product that is there already; the systems leave it to the administrator
     | "LinuxEtcFolder" // /etc: its files are configuration files
     | "LinuxVarLibFolder" // /var/lib
+    | "LinuxVarLogFolder" // /var/log
+    | "LinuxVarCacheFolder" // /var/cache
     | "LinuxApplicationsFolder" // /usr/share/applications: .desktop files
     | "LinuxIconsFolder" // /usr/share/icons/hicolor
     | "LinuxMimePackagesFolder" // /usr/share/mime/packages: XML files that describe file types
@@ -1054,6 +1060,16 @@ declare module "kompou" {
     packageName?: string;
     /** The version of the package, e.g. "2.0.0~beta1", which is older than "2.0.0". Default: product.version. */
     version?: string;
+    /**
+     * A number that counts before the version: a package with `epoch: 1` is newer than any without. For a product whose version
+     * numbers started again; it can never go down afterwards. Default: 0, none.
+     */
+    epoch?: number;
+    /**
+     * What stands behind the version, "2" in "1.5-2": the revision of a .deb, the release of an .rpm. Raise it for a package that is
+     * built again with the same version. Letters, digits, ".", "+" and "~", in an .rpm also "_" and "^". Default: none in a .deb, "1" in an .rpm.
+     */
+    revision?: string;
     /** Who users can write to: "Example, Inc. <support@example.com>". Required for the Linux targets. */
     maintainer?: string;
     /** What the product is, in one line. Default: product.description, else product.name. */
@@ -1072,6 +1088,11 @@ declare module "kompou" {
      * configuration files without being listed.
      */
     configFiles?: string[];
+    /**
+     * Permissions of files and folders, by their installed paths, as octal digits in quotes: `{ "/etc/example/secret.conf": "0600" }`.
+     * Default: 0755 for folders, programs and scripts, 0644 for other files. All of them belong to root.
+     */
+    modes?: { [path: string]: string };
     /**
      * Scripts for /bin/sh (relative to installer.ts), run as root before and after the files are installed. The first
      * argument is "install" or "upgrade".

@@ -42,9 +42,11 @@ private:
 
 } // namespace
 
+bool isElf(const std::string& start) { return start.size() >= 52 && start.compare(0, 4, "\x7F" "ELF") == 0; }
+
 std::optional<Elf> readElf(std::istream& in) {
     const auto ident = Reader(in, false, false).bytes(0, 64);
-    if (ident.size() < 52 || ident.compare(0, 4, "\x7F" "ELF") != 0) return std::nullopt;
+    if (!isElf(ident)) return std::nullopt;
     const bool wide = ident[4] == 2;
     Reader r(in, wide, ident[5] == 2);
     Elf elf;

@@ -1,4 +1,4 @@
-// Reading binary structures of files from others (core/Inflate, pkg/XarReader, pkg/CpioReader, dmg/Read): every access is
+// Reading binary structures of files from others (core/Inflate, core/CpioReader, pkg/XarReader, dmg/Read, linuxpkg): every access is
 // checked against the end of the data, and throws std::runtime_error there. Offsets are 64-bit, as the files have them, so
 // that nothing is cut off in a 32-bit kompou.exe.
 #pragma once

@@ -6,7 +6,7 @@ declare module "kompou" {
     export type Sddl = string;
     export type StandardDirectory = "TARGETDIR" | "ProgramFiles64Folder" | "ProgramFilesFolder" | "CommonFiles64Folder" | "CommonFilesFolder" | "CommonAppDataFolder" | "LocalAppDataFolder" | "AppDataFolder" | "ProgramMenuFolder" | "StartMenuFolder" | "StartupFolder" | "DesktopFolder" | "PersonalFolder" | "FavoritesFolder" | "MyPicturesFolder" | "SendToFolder" | "TemplateFolder" | "AdminToolsFolder" | "FontsFolder" | "System64Folder" | "SystemFolder" | "System16Folder" | "WindowsFolder" | "WindowsVolume" | "TempFolder" | "NetHoodFolder" | "PrintHoodFolder" | "RecentFolder";
     export type MacFolder = "MacApplicationsFolder" | "MacUtilitiesFolder" | "MacLibraryFolder" | "MacApplicationSupportFolder" | "MacAudioPlugInsFolder" | "MacComponentsFolder" | "MacVST3Folder" | "MacVSTFolder" | "MacCLAPFolder" | "MacAAXFolder" | "MacAudioPresetsFolder" | "MacFontsFolder" | "MacFrameworksFolder" | "MacPreferencesFolder" | "MacLaunchAgentsFolder" | "MacLaunchDaemonsFolder" | "MacUsrLocalBinFolder";
-    export type LinuxFolder = "LinuxOptFolder" | "LinuxUsrBinFolder" | "LinuxUsrLibFolder" | "LinuxUsrShareFolder" | "LinuxEtcFolder" | "LinuxVarLibFolder" | "LinuxApplicationsFolder" | "LinuxIconsFolder" | "LinuxMimePackagesFolder" | "LinuxFontsFolder" | "LinuxSystemdSystemFolder" | "LinuxVST3Folder" | "LinuxCLAPFolder" | "LinuxLV2Folder";
+    export type LinuxFolder = "LinuxOptFolder" | "LinuxUsrBinFolder" | "LinuxUsrSbinFolder" | "LinuxUsrLibFolder" | "LinuxLibraryFolder" | "LinuxUsrLibexecFolder" | "LinuxUsrShareFolder" | "LinuxUsrLocalFolder" | "LinuxEtcFolder" | "LinuxVarLibFolder" | "LinuxVarLogFolder" | "LinuxVarCacheFolder" | "LinuxApplicationsFolder" | "LinuxIconsFolder" | "LinuxMimePackagesFolder" | "LinuxFontsFolder" | "LinuxSystemdSystemFolder" | "LinuxVST3Folder" | "LinuxCLAPFolder" | "LinuxLV2Folder";
     export type StandardAction = "FindRelatedProducts" | "AppSearch" | "LaunchConditions" | "ValidateProductID" | "CostInitialize" | "FileCost" | "CostFinalize" | "MigrateFeatureStates" | "ExecuteAction" | "InstallValidate" | "RemoveExistingProducts" | "InstallInitialize" | "ProcessComponents" | "UnpublishFeatures" | "RemoveRegistryValues" | "RemoveShortcuts" | "RemoveEnvironmentStrings" | "RemoveFiles" | "RemoveFolders" | "CreateFolders" | "InstallFiles" | "CreateShortcuts" | "WriteRegistryValues" | "WriteEnvironmentStrings" | "RegisterUser" | "RegisterProduct" | "PublishFeatures" | "PublishProduct" | "InstallExecute" | "InstallFinalize";
     export type SequenceTable = "InstallExecuteSequence" | "InstallUISequence" | "AdminExecuteSequence" | "AdminUISequence" | "AdvtExecuteSequence";
     export interface ProductInfo {
@@ -531,6 +531,8 @@ declare module "kompou" {
     export interface LinuxSpec {
         packageName?: string;
         version?: string;
+        epoch?: number;
+        revision?: string;
         maintainer?: string;
         summary?: string;
         description?: string;
@@ -539,6 +541,9 @@ declare module "kompou" {
             [link: string]: string;
         };
         configFiles?: string[];
+        modes?: {
+            [path: string]: string;
+        };
         preinstall?: string;
         postinstall?: string;
         preremove?: string;

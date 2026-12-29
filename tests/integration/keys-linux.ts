@@ -39,12 +39,15 @@ export default defineProduct({
   linux: {
     packageName: "kompou-keys",
     version,
+    epoch: Number(env("KEYS_LINUX_EPOCH", "0")), // 0 and "": as without them
+    revision: env("KEYS_LINUX_REVISION", ""),
     maintainer: "Kompou tests <kompou@example.com>",
     summary: "Every key of the linux section",
     description: "The first paragraph.\n\nThe second one, 日本語.",
     homepage: "https://example.com/kompou-keys",
     links: { "/usr/bin/kompou-keys": "/opt/kompou-keys/kompou-keys" },
     configFiles: ["/opt/kompou-keys/settings.conf"],
+    modes: { "/opt/kompou-keys/settings.conf": env("KEYS_LINUX_MODE", "0644") }, // 0644: as without it
     preinstall: `${files}/preinstall`,
     postinstall: `${files}/postinstall`,
     preremove: `${files}/preremove`,

@@ -196,9 +196,10 @@ endif()
 add_test(NAME linux.separation
     COMMAND ${CMAKE_COMMAND} "-DROOT=${KOMPOU_ROOT}" "-DKOMPOU=$<TARGET_FILE:kompou>" "-DLINUX_TARGETS=${KOMPOU_LINUX_TARGETS}"
             -P "${KOMPOU_ROOT}/tests/linux/Separation.cmake")
-# Building Linux packages: the root's tests (tests/linux/LinuxTests.cmake).
+# Building and importing Linux packages: the root's tests (tests/linux/LinuxTests.cmake, ImportTests.cmake).
+set(_linux_out "${CMAKE_CURRENT_BINARY_DIR}")
+include("${KOMPOU_ROOT}/tests/linux/ImportTests.cmake")
 if(_esbuild AND KOMPOU_LINUX_TARGETS)
-    set(_linux_out "${CMAKE_CURRENT_BINARY_DIR}")
     set(_linux_env "KOMPOU_ESBUILD=${_esbuild}")
     include("${KOMPOU_ROOT}/tests/linux/LinuxTests.cmake")
 elseif(_esbuild)
@@ -256,6 +257,13 @@ if(KOMPOU_MACOS_IMPORT)
     add_executable(kompou_reader_tests "${KOMPOU_ROOT}/tests/reader_tests.cpp")
     target_link_libraries(kompou_reader_tests PRIVATE kompou_lib)
     add_test(NAME macos.readers COMMAND kompou_reader_tests "${CMAKE_CURRENT_BINARY_DIR}/readers")
+endif()
+
+# The import and the comparison of .deb and .rpm files (the root's tests/linux_reader_tests.cpp), with crafted and damaged ones.
+if(KOMPOU_LINUX_TARGETS)
+    add_executable(kompou_linux_reader_tests "${KOMPOU_ROOT}/tests/linux_reader_tests.cpp")
+    target_link_libraries(kompou_linux_reader_tests PRIVATE kompou_lib)
+    add_test(NAME linux.readers COMMAND kompou_linux_reader_tests "${CMAKE_CURRENT_BINARY_DIR}/linux-readers")
 endif()
 
 # The CLI: what works without a backend.

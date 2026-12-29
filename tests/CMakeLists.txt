@@ -6,7 +6,7 @@
 #                        validation (needs `npm ci` for esbuild)
 #   fail.*               definitions that must fail with a specific diagnostic code
 #   import.*             `kompou import` of every built package, rebuilt and compared with `kompou diff`
-#                        (import.pkg-* and import.dmg-*: tests/macos/ImportRoundtrip.cmake)
+#                        (import.pkg-*, import.dmg-*, import.deb-* and import.rpm-*: tests/macos/ImportRoundtrip.cmake)
 #   m1_hardcoded         M1 milestone: a package assembled without the definition frontend
 
 add_executable(m1_hardcoded m1_hardcoded.cpp)
@@ -79,6 +79,13 @@ if(KOMPOU_MACOS_IMPORT)
     add_executable(kompou_reader_tests reader_tests.cpp)
     target_link_libraries(kompou_reader_tests PRIVATE kompou_lib)
     add_test(NAME macos.readers COMMAND kompou_reader_tests "${CMAKE_CURRENT_BINARY_DIR}/out/readers")
+endif()
+
+# The import and the comparison of .deb and .rpm files, with crafted and damaged ones.
+if(KOMPOU_LINUX_TARGETS)
+    add_executable(kompou_linux_reader_tests linux_reader_tests.cpp)
+    target_link_libraries(kompou_linux_reader_tests PRIVATE kompou_lib)
+    add_test(NAME linux.readers COMMAND kompou_linux_reader_tests "${CMAKE_CURRENT_BINARY_DIR}/out/linux-readers")
 endif()
 
 # The configuration file edits of the CA host (cahost/ConfigEdit.cpp), without an installer.
@@ -525,8 +532,9 @@ add_test(NAME linux.separation
          COMMAND ${CMAKE_COMMAND} "-DROOT=${PROJECT_SOURCE_DIR}" "-DKOMPOU=$<TARGET_FILE:kompou>" "-DLINUX_TARGETS=${KOMPOU_LINUX_TARGETS}"
                  -P "${CMAKE_CURRENT_SOURCE_DIR}/linux/Separation.cmake")
 # Linux packages (--target deb and rpm, docs/linux.md), in a build with KOMPOU_LINUX_TARGETS; shared with the ports too.
+set(_linux_out "${_out}")
+include("${CMAKE_CURRENT_SOURCE_DIR}/linux/ImportTests.cmake")
 if(KOMPOU_LINUX_TARGETS)
-  set(_linux_out "${_out}")
   include("${CMAKE_CURRENT_SOURCE_DIR}/linux/LinuxTests.cmake")
 else()
   foreach(_format deb rpm)

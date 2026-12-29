@@ -77,11 +77,9 @@ else()
 endif()
 # Reading .pkg and .dmg files, for `kompou import` and `kompou diff` (KOMPOU_MACOS_IMPORT, experimental; it needs the macOS targets).
 set(KOMPOU_MACOS_IMPORT_SOURCES
-    core/Inflate.cpp
     core/Xml.cpp
     dmg/Read.cpp
     pkg/Compare.cpp
-    pkg/CpioReader.cpp
     pkg/Import.cpp
     pkg/LanguagesReader.cpp
     pkg/OtherTools.cpp
@@ -93,20 +91,29 @@ if(KOMPOU_MACOS_IMPORT)
 else()
     target_compile_definitions(kompou_lib PUBLIC KOMPOU_MACOS_IMPORT=0)
 endif()
-# The experimental Linux targets (KOMPOU_LINUX_TARGETS): the writers of .deb and .rpm files, and the signing of an .rpm (sign/RpmPackage). linuxpkg/Check and linuxpkg/Folders are built either way.
+# The experimental Linux targets (KOMPOU_LINUX_TARGETS): the writers of .deb and .rpm files, the signing of an .rpm (sign/RpmPackage), and
+# reading these files for `kompou import` and `kompou diff`. linuxpkg/Check and linuxpkg/Folders are built either way.
 set(KOMPOU_LINUX_SOURCES
+    linuxpkg/Compare.cpp
     linuxpkg/Deb.cpp
+    linuxpkg/DebReader.cpp
     linuxpkg/Elf.cpp
+    linuxpkg/Import.cpp
     linuxpkg/Lower.cpp
+    linuxpkg/OtherTools.cpp
     linuxpkg/Output.cpp
     linuxpkg/Rpm.cpp
     linuxpkg/RpmHeader.cpp
+    linuxpkg/RpmReader.cpp
     linuxpkg/Scripts.cpp
     linuxpkg/Tar.cpp
+    linuxpkg/TarReader.cpp
+    linuxpkg/Unpack.cpp
     sign/RpmPackage.cpp)
 if(KOMPOU_LINUX_TARGETS)
     target_sources(kompou_lib PRIVATE ${KOMPOU_LINUX_SOURCES})
     target_compile_definitions(kompou_lib PUBLIC KOMPOU_LINUX_TARGETS=1)
+    target_link_libraries(kompou_lib PRIVATE kompou_xz kompou_zstd)  # linuxpkg/Unpack.cpp
 else()
     target_compile_definitions(kompou_lib PUBLIC KOMPOU_LINUX_TARGETS=0)
 endif()
@@ -114,6 +121,10 @@ endif()
 if(KOMPOU_MACOS_TARGETS OR KOMPOU_LINUX_TARGETS)
     target_sources(kompou_lib PRIVATE core/Compress.cpp core/Sha1.cpp)
     target_link_libraries(kompou_lib PUBLIC kompou_miniz)
+endif()
+# What the readers of both kinds of packages share.
+if(KOMPOU_MACOS_IMPORT OR KOMPOU_LINUX_TARGETS)
+    target_sources(kompou_lib PRIVATE core/CpioReader.cpp core/Inflate.cpp core/OutputFolder.cpp core/PackageDiff.cpp)
 endif()
 kompou_embed_text(kompou_lib kompou_runtime_js ${CMAKE_CURRENT_SOURCE_DIR}/frontend/runtime.js)
 kompou_embed_text(kompou_lib kompou_types_dts ${PROJECT_SOURCE_DIR}/types/msi.d.ts)

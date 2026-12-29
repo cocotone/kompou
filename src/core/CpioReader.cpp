@@ -1,14 +1,14 @@
-#include "pkg/CpioReader.h"
+#include "core/CpioReader.h"
 
 #include <algorithm>
 #include <stdexcept>
 
-namespace kompou::pkg {
+namespace kompou {
 
 namespace {
 
 constexpr size_t kOdcHeader = 76, kNewcHeader = 110;
-constexpr size_t kMaxName = 4096;         // more than any path of macOS (PATH_MAX, 1024)
+constexpr size_t kMaxName = 4096;         // PATH_MAX of Linux; that of macOS is 1024
 constexpr uint64_t kMaxLinkTarget = 4096;
 constexpr uint64_t kMaxZeros = 1u << 20;  // after the last entry: tools fill up a block, of 512 bytes to some KB
 
@@ -67,7 +67,7 @@ void CpioReader::parseHeader() {
 }
 
 void CpioReader::checkHardLink() {
-    if (!newc_ || !entry_.isFile() || entry_.nlink < 2) return;
+    if (hardLinksAllowed_ || !newc_ || !entry_.isFile() || entry_.nlink < 2) return;
     const bool data = entry_.size > 0;
     if (hardLinks_.emplace(std::pair(entry_.dev, entry_.ino), data).first->second != data)
         throw std::runtime_error("cpio: " + entry_.path + " is a hard link whose data is stored with one of its names only (newc)");
@@ -144,4 +144,4 @@ void CpioReader::finish() const {
     if (state_ != State::Done) throw std::runtime_error("cpio: the archive ends early");
 }
 
-} // namespace kompou::pkg
+} // namespace kompou

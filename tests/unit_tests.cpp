@@ -1915,6 +1915,7 @@ TEST(typescript_of_a_definition) {
     using ts::Js;
     CHECK_EQ(ts::q("a\"b\\\n\x01\xE6\x97\xA5"), std::string("\"a\\\"b\\\\\\n\\x01\xE6\x97\xA5\""));
     CHECK_EQ(ts::jsKey("a_$1"), std::string("a_$1"));
+    CHECK_EQ(ts::jsKey("__proto__"), std::string("[\"__proto__\"]"));
     for (auto* key : {"1a", "a-b", "a b", ""}) CHECK_EQ(ts::jsKey(key), "\"" + std::string(key) + "\"");
     auto js = Js::object();
     js.set("a", Js::number(1));
@@ -2353,6 +2354,13 @@ TEST(linux_section) {
     CHECK_EQ(code(maintainer), std::string("KOMPOU1800"));
     CHECK_EQ(code(R"("packageName": "Unit App", )" + maintainer), std::string("KOMPOU1801"));
     CHECK_EQ(code(names + R"(, "version": "1.0-1")"), std::string("KOMPOU1802"));
+    for (auto good : {R"("epoch": 0, "revision": "")", R"("epoch": 2147483647, "revision": "2~x+1.a")"}) CHECK_EQ(code(names + ", " + good), std::string());
+    for (auto bad : {R"("epoch": -1)", R"("epoch": 2147483648)", R"("epoch": 4294967297)", R"("revision": "1-2")", R"("revision": "1:2")", R"("revision": "el9_4")", R"("revision": "2\nDepends: x")"})
+        CHECK_EQ(code(names + ", " + bad), std::string("KOMPOU1819"));
+    CHECK_EQ(code(names + R"(, "epoch": "1")"), std::string("KOMPOU0104"));
+    for (auto bad : {"", "60", "00600", "0680", "u+s", "0o600", " 600"}) CHECK_EQ(code(names + R"(, "modes": { "/opt/unit-app/hello.txt": ")" + bad + "\" }"), std::string("KOMPOU1820"));
+    CHECK_EQ(code(names + R"(, "modes": { "/opt/unit-app/hello.txt": 600 })"), std::string("KOMPOU0104"));
+    CHECK(linuxpkg::isRevision("4.el9_4^x", "rpm") && !linuxpkg::isRevision("4 5", "rpm"));
     CHECK_EQ(code(R"("packageName": "unit-app")"), std::string("KOMPOU1803"));
     for (auto bad : {"Unit", "unit@example.com", "Unit <>", "<unit@example.com>", "Unit <a@b> x", R"(Unit <a@b>\nDepends: x)"})
         CHECK_EQ(code(R"("packageName": "unit-app", "maintainer": ")" + std::string(bad) + "\""), std::string("KOMPOU1803"));
@@ -2602,6 +2610,7 @@ TEST(linux_control) {
     CHECK_EQ(linuxpkg::debControl(l.product), std::string("Package: unit-app\nVersion: 2.0~rc1\nArchitecture: arm64\nMaintainer: Unit <unit@example.com>\n"
         "Installed-Size: 4\nDepends: libc6 (>= 2.35), a1 | b1\nRecommends: r1\nConflicts: c1\nReplaces: c1\nSection: sound\nPriority: optional\n"
         "Homepage: https://example.com\nDescription: A unit test\n One.\n .\n Two.\n   code\n"));
+    CHECK(linuxpkg::debControl(linuxLower("control-revision", {{"a.txt", ""}}, kLinuxNames + std::string(R"(, "epoch": 2, "revision": "1")")).product).find("\nVersion: 2:1.0.0-1\n") != std::string::npos);
     CHECK_EQ(linuxpkg::debControl(linuxLower("control-min", {{"a.txt", ""}}).product),
              std::string("Package: unit-app\nVersion: 1.0.0\nArchitecture: amd64\nMaintainer: Unit <unit@example.com>\nInstalled-Size: 2\nPriority: optional\n"
                          "Description: Unit\n"));
@@ -2772,6 +2781,15 @@ TEST(linux_build_rpm) {
         if (entries.find("TRAILER") != std::string::npos) CHECK_EQ(p, payload.size());
     }
     CHECK_EQ(entries, std::string("./opt/unit-app ./opt/unit-app/app ./opt/unit-app/app.conf ./opt/unit-app/run ./usr/bin/run TRAILER!!! "));
+    // An epoch and a release: in the name of the source package there is no epoch.
+    auto other = l.product;
+    other.version = "2.0", other.epoch = 3, other.revision = "4~rc^1";
+    auto text = linuxpkg::rpmHeader(other, {}, {}, 1700000000);
+    size_t from = 0;
+    h = readRpmHeader(text, from);
+    CHECK_EQ(h[1001] + " " + h[1002] + " " + h[1003] + " " + h[1044], std::string("2.0 4~rc^1 3 unit-app-2.0-4~rc^1.src.rpm"));
+    CHECK_EQ(h[1113], std::string("3:2.0-4~rc^1|3:2.0-4~rc^1"));
+    CHECK(h[1049].find("rpmlib(TildeInVersions)") != std::string::npos && h[1049].find("rpmlib(CaretInVersions)") != std::string::npos);
     // A file that grew shorter: an error, and nothing is left behind.
     for (auto& item : l.product.items)
         if (item.path == "/opt/unit-app/run") item.size = 11;
@@ -2788,6 +2806,11 @@ TEST(linux_rpm_contents) {
     CHECK_EQ(linuxpkg::folderPath(lv2, "rpm", ir::Platform::X86), std::string("/usr/lib/lv2"));
     CHECK_EQ(linuxpkg::folderPath(lv2, "rpm", ir::Platform::Arm64), std::string("/usr/lib64/lv2"));
     CHECK_EQ(linuxpkg::folderPath(*linuxpkg::findLinuxFolder("LinuxVST3Folder"), "rpm", ir::Platform::X64), std::string("/usr/lib/vst3"));
+    // Shared libraries: a folder for the processor in a .deb.
+    std::string folders;
+    for (auto* target : {"deb", "rpm"})
+        for (auto platform : {ir::Platform::X64, ir::Platform::X86, ir::Platform::Arm64}) folders += linuxpkg::folderPath(*linuxpkg::findLinuxFolder("LinuxLibraryFolder"), target, platform) + " ";
+    CHECK_EQ(folders, std::string("/usr/lib/x86_64-linux-gnu /usr/lib/i386-linux-gnu /usr/lib/aarch64-linux-gnu /usr/lib64 /usr/lib /usr/lib64 "));
     // Programs for another processor, and 32-bit ones.
     auto libraries = [](uint16_t machine, bool wide, const char* platform) {
         return join(linuxLower("rpm-elf", {{"app", elfFile(machine, {"libc.so.6"}, "", wide, false, {"GLIBC_2.1"})}}, kRpmNames,
@@ -2797,9 +2820,9 @@ TEST(linux_rpm_contents) {
     CHECK_EQ(libraries(linuxpkg::kElfArm64, true, "x64"), std::string());
     // Folders that other packages have too are left to them.
     linuxpkg::Product p;
-    for (auto path : {"/etc", "/etc/unit", "/opt", "/opt/unit", "/usr", "/usr/lib", "/usr/lib/unit", "/usr/lib/vst3", "/usr/lib/vst3/Unit.vst3", "/usr/lib64/lv2", "/usr/lib64/lv2/unit.lv2", "/usr/local", "/usr/local/bin",
+    for (auto path : {"/etc", "/etc/unit", "/opt", "/opt/unit", "/usr", "/usr/lib", "/usr/lib/unit", "/usr/lib/vst3", "/usr/lib/vst3/Unit.vst3", "/usr/lib64/lv2", "/usr/lib64/lv2/unit.lv2", "/usr/lib64/unit", "/usr/libexec", "/usr/libexec/unit", "/usr/local", "/usr/local/bin", "/usr/local/share/man/man1", "/usr/local/unit", "/usr/sbin",
                       "/usr/share", "/usr/share/icons", "/usr/share/icons/hicolor", "/usr/share/icons/hicolor/48x48", "/usr/share/icons/hicolor/48x48/apps",
-                      "/usr/share/icons/hicolor/48x48/apps/unit", "/usr/share/man", "/usr/share/man/man1", "/var", "/var/lib", "/var/lib/unit"}) {
+                      "/usr/share/icons/hicolor/48x48/apps/unit", "/usr/share/man", "/usr/share/man/man1", "/var", "/var/lib", "/var/lib/unit", "/var/log", "/var/log/unit"}) {
         linuxpkg::Item item;
         item.path = path;
         item.directory = true;
@@ -2807,7 +2830,7 @@ TEST(linux_rpm_contents) {
     }
     std::string own;
     for (auto& item : linuxpkg::rpmItems(p)) own += item.path + " ";
-    CHECK_EQ(own, std::string("/etc/unit /opt/unit /usr/lib/unit /usr/lib/vst3/Unit.vst3 /usr/lib64/lv2/unit.lv2 /usr/share/icons/hicolor/48x48/apps/unit /var/lib/unit "));
+    CHECK_EQ(own, std::string("/etc/unit /opt/unit /usr/lib/unit /usr/lib/vst3/Unit.vst3 /usr/lib64/lv2/unit.lv2 /usr/lib64/unit /usr/libexec/unit /usr/local/unit /usr/share/icons/hicolor/48x48/apps/unit /var/lib/unit /var/log/unit "));
 }
 
 TEST(linux_rpm_scripts) {
@@ -2833,14 +2856,44 @@ TEST(linux_rpm_scripts) {
     CHECK(scripts.posttrans.find("rm -f /run/unit-app.units") != std::string::npos && scripts.posttrans.find("systemctl start $units") != std::string::npos);
 }
 
+TEST(linux_modes) {
+    auto with = [](const std::string& modes, const char* format = "deb") {
+        return linuxLower("modes", {{"run", "#!/bin/sh\n"}, {"a.txt", "x"}}, kRpmNames + std::string(R"(, "links": { "/usr/bin/run": "/opt/unit-app/run" }, "modes": { )") + modes + " }", {}, "LinuxOptFolder", format);
+    };
+    for (auto* format : {"deb", "rpm"}) {
+        const auto l = with(R"("/opt/unit-app/run": "4750", "/opt/unit-app/a.txt": "600", "/opt/unit-app": "0000")", format);
+        CHECK(l.ok && l.diags.items.empty());
+        CHECK_EQ(l.item("/opt/unit-app/run")->mode, 04750u);
+        CHECK_EQ(l.item("/opt/unit-app/a.txt")->mode, 0600u);
+        CHECK_EQ(l.item("/opt/unit-app")->mode, 0u);
+        for (auto path : {"/usr/bin/run", "/opt", "/usr/bin", "/opt/unit-app/gone", "opt/unit-app/run", "/opt/unit-app/"})
+            CHECK(hasCode(with("\"" + std::string(path) + "\": \"0755\"", format).diags, "KOMPOU1820"));
+    }
+}
+
+// Fedora 42 made /usr/sbin a link to bin: rpm does not install a package there that has one name in both.
+TEST(linux_rpm_sbin) {
+    auto warns = [](const std::string& links, const char* format, const std::map<std::string, std::string>& files = {{"run", "#!/bin/sh\n"}}) {
+        const auto l = linuxLower("rpm-sbin", files, kRpmNames + std::string(", \"links\": { ") + links + " }", {}, "LinuxUsrBinFolder", format);
+        CHECK(l.ok && l.diags.count(Severity::Error) == 0);
+        return hasCode(l.diags, "KOMPOU1818");
+    };
+    CHECK(warns(R"("/usr/sbin/run": "/usr/bin/run")", "rpm"));
+    CHECK(!warns(R"("/usr/sbin/run": "/usr/bin/run")", "deb"));
+    CHECK(!warns(R"("/usr/sbin/run-too": "/usr/bin/run")", "rpm"));
+    CHECK(warns(R"("/usr/local/bin/x": "/usr/bin/run", "/usr/local/sbin/x": "/usr/bin/run")", "rpm"));
+    CHECK(!warns(R"("/usr/local/bin/x": "/usr/bin/run", "/usr/sbin/x": "/usr/bin/run")", "rpm"));
+}
+
 // What an installed product is known by, which a release cannot change any more.
 TEST(linux_package_names_are_frozen) {
     auto l = linuxLower("frozen", {{"a.txt", ""}});
     CHECK(linuxpkg::debControl(l.product).rfind("Package: unit-app\nVersion: 1.0.0\nArchitecture: amd64\n", 0) == 0);
     std::string folders;
     for (auto& f : linuxpkg::linuxFolders()) folders += std::string(f.id) + "=" + f.path + "\n";
-    CHECK_EQ(folders, std::string("LinuxOptFolder=/opt\nLinuxUsrBinFolder=/usr/bin\nLinuxUsrLibFolder=/usr/lib\nLinuxUsrShareFolder=/usr/share\n"
-        "LinuxEtcFolder=/etc\nLinuxVarLibFolder=/var/lib\nLinuxApplicationsFolder=/usr/share/applications\nLinuxIconsFolder=/usr/share/icons/hicolor\n"
+    CHECK_EQ(folders, std::string("LinuxOptFolder=/opt\nLinuxUsrBinFolder=/usr/bin\nLinuxUsrSbinFolder=/usr/sbin\nLinuxUsrLibFolder=/usr/lib\nLinuxLibraryFolder=/usr/lib64\n"
+        "LinuxUsrLibexecFolder=/usr/libexec\nLinuxUsrShareFolder=/usr/share\nLinuxUsrLocalFolder=/usr/local\n"
+        "LinuxEtcFolder=/etc\nLinuxVarLibFolder=/var/lib\nLinuxVarLogFolder=/var/log\nLinuxVarCacheFolder=/var/cache\nLinuxApplicationsFolder=/usr/share/applications\nLinuxIconsFolder=/usr/share/icons/hicolor\n"
         "LinuxMimePackagesFolder=/usr/share/mime/packages\nLinuxFontsFolder=/usr/share/fonts\nLinuxSystemdSystemFolder=/usr/lib/systemd/system\n"
         "LinuxVST3Folder=/usr/lib/vst3\nLinuxCLAPFolder=/usr/lib/clap\nLinuxLV2Folder=/usr/lib/lv2\n"));
 }

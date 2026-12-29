@@ -15,6 +15,10 @@
 #include "pkg/Compare.h"
 #include "pkg/Import.h"
 #endif
+#if KOMPOU_LINUX_TARGETS
+#include "linuxpkg/Compare.h"
+#include "linuxpkg/Import.h"
+#endif
 
 #include <cstdio>
 #include <filesystem>
@@ -78,6 +82,13 @@ int cmdDump(const Args& a) {
 }
 
 bool isMacosPackage(FileKind kind) { return kind == FileKind::Pkg || kind == FileKind::Dmg; }
+bool isLinuxPackage(FileKind kind) { return kind == FileKind::Deb || kind == FileKind::Rpm; }
+
+/// KOMPOU0005: `what` needs code that this kompou was built without. `option`: that of CMake; `page`: where it is described.
+[[maybe_unused]] void refusePackage(const std::string& what, const std::string& path, const std::string& option, const std::string& page, Diagnostics& d) {
+    d.error("KOMPOU0005", path, what + " is experimental, and this kompou is built without it",
+            "Build kompou with the CMake option " + option + "=ON, which is OFF by default and in the releases\n(" + page + ").");
+}
 
 #if KOMPOU_MACOS_IMPORT
 /// `kompou diff` when one of the files, or both, is a .pkg or .dmg (pkg/Compare.h).
@@ -100,11 +111,29 @@ void diffMacos(const Args& a, FileKind first, FileKind second, Diagnostics& d) {
         fwrite(diff.text.data(), 1, diff.text.size(), stdout);
 }
 #else
-/// KOMPOU0005: `what` needs the readers of .pkg and .dmg files, which this kompou was built without.
 void refuseMacosPackage(const std::string& what, const std::string& path, Diagnostics& d) {
-    d.error("KOMPOU0005", path, what + " is experimental, and this kompou is built without it",
-            "Build kompou with the CMake option KOMPOU_MACOS_IMPORT=ON, which is OFF by default and in the releases\n"
-            "(docs/macos.md#enabling-the-import).");
+    refusePackage(what, path, "KOMPOU_MACOS_IMPORT", "docs/macos.md#enabling-the-import", d);
+}
+#endif
+
+#if KOMPOU_LINUX_TARGETS
+/// `kompou diff` when one of the files, or both, is a .deb or .rpm, and none is a .pkg or .dmg (linuxpkg/Compare.h).
+void diffLinux(const Args& a, FileKind first, FileKind second, Diagnostics& d) {
+    if (first != second) {
+        const auto& other = a.positional[isLinuxPackage(first) ? 1 : 0];
+        std::error_code ec;
+        if (!fs::exists(fs::u8path(other), ec))
+            d.error("KOMPOU6020", other, "there is no such file", "Give two complete packages, both .deb or both .rpm.");
+        else
+            d.error("KOMPOU6021", other, "the two files are not packages of the same kind", "Compare a .deb with a .deb, and an .rpm with an .rpm.");
+        return;
+    }
+    if (PackageDiff diff; linuxpkg::diffPackages(a.positional[0], a.positional[1], diff, d))
+        fwrite(diff.text.data(), 1, diff.text.size(), stdout);
+}
+#else
+void refuseLinuxPackage(const std::string& what, const std::string& path, Diagnostics& d) {
+    refusePackage(what, path, "KOMPOU_LINUX_TARGETS", "docs/linux.md#enabling-the-linux-targets", d);
 }
 #endif
 
@@ -117,6 +146,14 @@ int cmdDiff(const Args& a) {
         diffMacos(a, first, second, d);
 #else
         refuseMacosPackage("comparing macOS packages (.pkg)", a.positional[isMacosPackage(first) ? 0 : 1], d);
+#endif
+        return finish(d, a.has("--json-diagnostics"));
+    }
+    if (isLinuxPackage(first) || isLinuxPackage(second)) {
+#if KOMPOU_LINUX_TARGETS
+        diffLinux(a, first, second, d);
+#else
+        refuseLinuxPackage("comparing Linux packages (.deb, .rpm)", a.positional[isLinuxPackage(first) ? 0 : 1], d);
 #endif
         return finish(d, a.has("--json-diagnostics"));
     }
@@ -167,11 +204,39 @@ int importMacos(const Args& a, const std::string& outPath) {
 }
 #endif
 
+#if KOMPOU_LINUX_TARGETS
+/// `kompou import` of a .deb or .rpm (linuxpkg/Import.h).
+int importLinux(const Args& a, const std::string& outPath) {
+    linuxpkg::ImportOptions opt;
+    opt.packagePath = a.positional[0];
+    opt.outPath = outPath;
+    opt.force = a.has("--force");
+    Diagnostics d;
+    linuxpkg::ImportReport rep;
+    if (linuxpkg::importPackage(opt, rep, d)) {
+        const char* target = rep.rpm ? "rpm" : "deb";
+        printf("imported %s -> %s\n", opt.packagePath.c_str(), opt.outPath.c_str());
+        printf("  %zu directories, %zu components, %zu files, %zu links\n", rep.directories, rep.components, rep.files, rep.links);
+        printf("not carried over exactly (also listed at the top of the definition):\n");
+        for (auto& n : rep.notes) printf("  - %s\n", printable(n).c_str());
+        if (rep.otherTool.empty())
+            printf("next: build it again with SOURCE_DATE_EPOCH=%lld in the environment, the time of the original:\n"
+                   "  kompou build \"%s\" --target %s -o rebuilt.%s\n",
+                   static_cast<long long>(rep.time), opt.outPath.c_str(), target, target);
+        else
+            printf("next: add what is missing, and build it. Another tool built the original (%s), so the bytes are others; see what differs:\n"
+                   "  kompou build \"%s\" --target %s -o rebuilt.%s\n  kompou diff \"%s\" rebuilt.%s\n",
+                   printable(rep.otherTool).c_str(), opt.outPath.c_str(), target, target, opt.packagePath.c_str(), target);
+    }
+    return finish(d, a.has("--json-diagnostics"));
+}
+#endif
+
 int cmdImport(const Args& a) {
     bool json = a.has("--json-diagnostics");
     if (a.positional.empty()) return usageError("import", "give the package to import");
     const auto kind = fileKind(a.positional[0]);
-    if (a.has("--uninstaller") && (kind == FileKind::Msi || kind == FileKind::Dmg)) return usageError("import", "--uninstaller goes with a .pkg only");
+    if (a.has("--uninstaller") && (kind == FileKind::Msi || kind == FileKind::Dmg || isLinuxPackage(kind))) return usageError("import", "--uninstaller goes with a .pkg only");
     msi::ImportOptions opt;
     opt.msiPath = a.positional[0];
     opt.outPath = a.has("--out") ? a.get("--out") : (fs::u8path(a.positional[0]).stem() / "installer.ts").u8string();
@@ -187,6 +252,14 @@ int cmdImport(const Args& a) {
         return importMacos(a, opt.outPath);
 #else
         refuseMacosPackage("importing macOS packages (.pkg, .dmg)", a.positional[0], d);
+        return finish(d, json);
+#endif
+    }
+    if (isLinuxPackage(kind)) {
+#if KOMPOU_LINUX_TARGETS
+        return importLinux(a, opt.outPath);
+#else
+        refuseLinuxPackage("importing Linux packages (.deb, .rpm)", a.positional[0], d);
         return finish(d, json);
 #endif
     }
@@ -414,6 +487,7 @@ const std::vector<Command>& commands() {
          R"(  kompou diff <old.msi> <new.msi> [--all] [--no-upgrade-check]
                                                        compare two packages and check the upgrade
   kompou diff <old.pkg> <new.pkg>                      compare two macOS packages (experimental)
+  kompou diff <old.deb> <new.deb>                      compare two Linux packages, .deb or .rpm (experimental)
 )",
          R"(  --all                     (msi) include _Validation and volatile summary fields
   --no-upgrade-check        (msi) only list differences
@@ -447,6 +521,8 @@ const std::vector<Command>& commands() {
          R"(  kompou import <package.msi> [-o installer.ts]        turn a package into a definition and its files
   kompou import <package.pkg|image.dmg> [-o installer.ts] [--uninstaller <file>]
                                                        the same for a macOS package (experimental)
+  kompou import <package.deb|package.rpm> [-o installer.ts]
+                                                       the same for a Linux package (experimental)
 )",
          R"(  -o, --out <file>          definition to write (default: <package name>/installer.ts); the files
                             go into folders next to it (files/, binary/, macos/, ...)

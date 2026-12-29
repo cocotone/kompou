@@ -46,6 +46,48 @@ foreach(_format deb rpm)
                        FAIL_REGULAR_EXPRESSION "warning KOMPOU")
   list(APPEND _linux_tests linux.example-hello-${_format} linux.example-desktop-${_format})
 endforeach()
+# `kompou import`: packages of these definitions, imported and built again with the time of the original, have the same bytes.
+set(_import_variables "")
+if(WIN32)
+  list(APPEND _import_variables "KOMPOU_TEST_WINDOWS=1")
+else()  # Windows makes links only for some users
+  file(MAKE_DIRECTORY "${_linux_out}/import-links/lib/inner")
+  file(WRITE "${_linux_out}/import-links/lib/libexample.so.1.2" "library")
+  file(CREATE_LINK libexample.so.1.2 "${_linux_out}/import-links/lib/libexample.so.1" SYMBOLIC)
+  file(CREATE_LINK ../lib/libexample.so.1 "${_linux_out}/import-links/lib/libexample.so" SYMBOLIC)
+  file(CREATE_LINK ../libexample.so "${_linux_out}/import-links/lib/inner/again" SYMBOLIC)
+  list(APPEND _import_variables "KOMPOU_TEST_LINKS=${_linux_out}/import-links")
+endif()
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  list(APPEND _import_variables "KOMPOU_TEST_PROGRAM=$<TARGET_FILE:kompou>")
+endif()
+foreach(_format deb rpm)
+  foreach(_name keys:tests/integration/keys-linux.ts unusual:tests/linux/import.ts audio-plugin:examples/audio-plugin/installer.ts
+          hello:examples/hello/installer.ts)
+    string(REGEX REPLACE "^([^:]+):(.+)$" "\\1;\\2" _name "${_name}")
+    list(GET _name 0 _stem)
+    list(GET _name 1 _entry)
+    add_test(NAME import.${_format}-${_stem}
+             COMMAND ${CMAKE_COMMAND} -E env ${_import_variables} ${CMAKE_COMMAND} -DKOMPOU=$<TARGET_FILE:kompou> "-DENTRY=${_linux_root}/${_entry}"
+                     -DKIND=${_format} "-DWORK=${_linux_out}/import-${_format}-${_stem}" -P "${_linux_root}/tests/macos/ImportRoundtrip.cmake")
+    list(APPEND _linux_tests import.${_format}-${_stem})
+  endforeach()
+endforeach()
+# Packages as other tools write them: the definition builds, and installs the same files. They have links, which Windows makes only for
+# some users.
+if(NOT WIN32)
+  foreach(_format deb rpm)
+    add_test(NAME import.${_format}-other
+             COMMAND ${CMAKE_COMMAND} -DKOMPOU=$<TARGET_FILE:kompou> -DREADER_TESTS=$<TARGET_FILE:kompou_linux_reader_tests> -DKIND=${_format}
+                     "-DWORK=${_linux_out}/import-${_format}-other" -P "${_linux_root}/tests/linux/ImportOther.cmake")
+    list(APPEND _linux_tests import.${_format}-other)
+  endforeach()
+endif()
+# `kompou diff` of these packages, and of files that are not two of one kind (DiffLinux.cmake).
+add_test(NAME diff.linux
+         COMMAND ${CMAKE_COMMAND} -DKOMPOU=$<TARGET_FILE:kompou> "-DENTRY=${_linux_keys}" "-DOTHER=${_linux_root}/examples/hello/installer.ts"
+                 "-DWORK=${_linux_out}/diff-linux" -P "${CMAKE_CURRENT_LIST_DIR}/DiffLinux.cmake")
+list(APPEND _linux_tests diff.linux)
 add_test(NAME linux.source-date-epoch
          COMMAND ${CMAKE_COMMAND} -E env SOURCE_DATE_EPOCH=yesterday
                  $<TARGET_FILE:kompou> build "${_linux_keys}" --target deb -o "${_linux_out}/sde.deb")

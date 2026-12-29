@@ -21,9 +21,10 @@ kompou validate <package.msi> [--cub darice.cub] [--verbose]
 kompou dump <package.msi> [-o tables.json] [--all]
 kompou diff <old.msi> <new.msi> [--all] [--no-upgrade-check]
 kompou diff <old.pkg> <new.pkg>
+kompou diff <old.deb> <new.deb>
 kompou preview <package.msi> [-o dir] [--dialog Name]... [--state State] [--set Property=Value]... [--dpi N]
 kompou inspect <package.msi> [-o report.json] [--scope machine|user] [--set Property=Value]...
-kompou import <package.msi|package.pkg|image.dmg> [-o installer.ts] [--force] [--uninstaller <file>]
+kompou import <package.msi|package.pkg|image.dmg|package.deb|package.rpm> [-o installer.ts] [--force] [--uninstaller <file>]
 kompou practices [add|remove <path>] [--path <file|folder>]... [--json]
 kompou targets [--json]
 kompou guid [count]
@@ -392,6 +393,52 @@ and `--no-upgrade-check` change nothing. The exit code is 1 only when the packag
 | `KOMPOU6020` | error | a `.pkg` cannot be read: it is damaged, or its Payload is compressed with something other than gzip (`pkgbuild --compression latest`). Two `.dmg` files are not compared: copy the `.pkg` files out of them |
 | `KOMPOU6021` | error | the files are not packages of the same kind, a `.msi` and a `.pkg` for one |
 
+### Two .deb or two .rpm files
+
+This comparison is experimental too: only a kompou built with `KOMPOU_LINUX_TARGETS` has it, and the released one refuses `.deb` and `.rpm`
+files (`KOMPOU0005`, [linux.md](linux.md#enabling-the-linux-targets)).
+
+Two Linux packages of one format, of Kompou or another tool, are compared by what they say and install. The output has a section for
+each part that differs:
+
+- how the files and the control archive are compressed; the names of the parts of a `.deb` that dpkg does not read, such as the signature
+  `_gpgorigin`; and whether an `.rpm` is signed (not by whom, and no signature is checked);
+- the fields of the control file (`.deb`) or the header (`.rpm`). The relations to other packages, the configuration files of a `.deb`
+  and the triggers are lists whose order does not count. `trigger-1(in): bash` is a `%triggerin` on `bash` that runs the script
+  `trigger-1`. A description is compared line by line;
+- the scripts, line by line; of an `.rpm` also the program that runs them, their flags (`expand` for `%pre -e`), and the priority of a
+  file trigger;
+- each path: its kind, mode, owner and size, and its content or the target of a link, or that it is another name of a file (a hard
+  link); of an `.rpm` also the flags, such as `config` and `ghost`, and the capabilities.
+
+```console
+> kompou diff unit-synth-1.0.deb unit-synth-1.1.deb
+control
+  ~ Version: 1.0 -> 1.1
+  - Depends: libc6 (>= 2.34)
+  + Depends: libc6 (>= 2.35)
+script postinst
+  + chmod 0600 /etc/unit-synth/secret.conf
+files
+  ~ /etc/unit-synth/secret.conf  mode 0644 -> 0600
+  ~ /opt/unit-synth/unit-synth  size 81920 bytes -> 86016 bytes
+  + /opt/unit-synth/presets/warm.json  file 0644 root:root, 312 bytes
+```
+
+The times, the list of MD5 sums and the contents of the parts that dpkg does not read in a `.deb`, and what an `.rpm` says of its build are
+not compared. So two builds of one definition at
+different times give `no differences`; to know whether two files are the same, compare their bytes. In the `Provides` and `Requires` of
+an `.rpm`, `= the version of the package` stands for the version that rpm packages repeat with their own name, which differs in every
+release.
+
+There are no upgrade checks, and `--all` and `--no-upgrade-check` change nothing. The exit code is 1 only when the packages cannot be
+compared:
+
+| Code | Severity | Problem |
+| ---- | -------- | ------- |
+| `KOMPOU6020` | error | a package cannot be read: it is damaged, or compressed with something other than gzip, xz or zstd |
+| `KOMPOU6021` | error | the files are not packages of the same kind, a `.deb` and an `.rpm` for one |
+
 ## preview
 
 Draws the installer dialogs of a package as SVG files, one per dialog, plus an `index.html` that
@@ -469,7 +516,8 @@ kompou inspect: wrote app-report.json
 Turns a package into a definition: `installer.ts`, plus the files the package installs and the
 contents of its Binary and Icon tables in folders next to it. It works on any `.msi`, so a product
 built with another tool can move to Kompou ([migration.md](migration.md)). It reads a `.pkg` or `.dmg`
-too: see [A .pkg or a .dmg](#a-pkg-or-a-dmg) below.
+too, and a `.deb` or `.rpm`: see [A .pkg or a .dmg](#a-pkg-or-a-dmg) and
+[A .deb or an .rpm](#a-deb-or-an-rpm) below.
 
 | Option | Meaning |
 | ------ | ------- |
@@ -524,6 +572,7 @@ lists the differences that remain and why.
 
 A file would go outside of the output folder (`KOMPOU8004`) when its name in the package has `..`, when a link in that
 folder leads elsewhere, or, on Windows, when the name is a path (`\`, `:`) or a device (`NUL`, `con.txt`).
+The import of a `.pkg`, `.dmg`, `.deb` or `.rpm` on Windows also refuses names with `"`, `<`, `>`, `|`, `?` or `*`.
 
 ### A .pkg or a .dmg
 
@@ -571,6 +620,39 @@ output folder (`A` and `a` on most Macs).
 | `KOMPOU8012` | warning | items of a `.pkg` of another tool are left out: special files, files at the root of the disk, links to something that is not in the same package |
 | `KOMPOU8013` | warning | the Distribution of a `.pkg` of another tool names packages that are not in the file |
 | `KOMPOU8014` | warning | packages of a `.pkg` of another tool get another version in the definition, which has one for all of them |
+
+### A .deb or an .rpm
+
+This import is experimental: only a kompou built with `KOMPOU_LINUX_TARGETS` has it, and the released one refuses `.deb` and `.rpm` files
+(`KOMPOU0005`, [linux.md](linux.md#enabling-the-linux-targets)).
+
+`kompou import` reads the `.deb` and `.rpm` files that `kompou build --target deb|rpm` writes, and gives a definition that builds them
+again with the same bytes. What comes back and what does not is in [linux.md](linux.md#importing-a-deb-or-an-rpm). One of another tool
+gives a definition that installs the same files, with warnings about what it is without
+([linux.md](linux.md#importing-a-package-of-another-tool)).
+
+```console
+> kompou import out/hello.deb -o imported/installer.ts
+imported out/hello.deb -> imported/installer.ts
+  1 directories, 1 components, 1 files, 0 links
+not carried over exactly (also listed at the top of the definition):
+  - product.name, product.manufacturer and product.upgradeCode are not in a .deb: the definition has made-up values
+  - the components are one per folder: a .deb has none
+next: build it again with SOURCE_DATE_EPOCH=1700000000 in the environment, the time of the original:
+  kompou build "imported/installer.ts" --target deb -o rebuilt.deb
+```
+
+The package is read and checked as a whole before the first file is written. The codes are `KOMPOU8001`, `KOMPOU8002`, `KOMPOU8004` and
+`KOMPOU8009`, with the meanings above, and for packages of other tools:
+
+| Code | Severity | Problem |
+| ---- | -------- | ------- |
+| `KOMPOU8005` | error | none of the files of the package is in a folder that a definition can have |
+| `KOMPOU8011` | warning | the scripts of the package are in `linux/scripts/`, but the definition does not run them |
+| `KOMPOU8012` | warning | items are left out: files outside of the folders of a definition, devices, links to something that is not in the package |
+| `KOMPOU8014` | warning | the name, version or processor is another one in the definition |
+| `KOMPOU8015` | warning | relations and other properties without a key in a definition are left out |
+| `KOMPOU8016` | warning | the owners or capabilities of files are left out |
 
 ## practices
 
