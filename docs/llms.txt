@@ -165,7 +165,7 @@ Key facts for writing definitions:
 
 ## Docs
 
-- [Installing Kompou](install.md): one line, `irm .../install.ps1 | iex` or `curl -fsSL .../install.sh | sh` (raw.githubusercontent.com/cocotone/kompou/main); KOMPOU_VERSION pins a version, e.g. in CI
+- [Installing Kompou](install.md): one line, `irm .../install.ps1 | iex` or `curl -fsSL .../install.sh | sh` (raw.githubusercontent.com/cocotone/kompou/main), where KOMPOU_VERSION pins a version, e.g. in CI; or with Homebrew, `brew install --cask cocotone/tap/kompou` (macOS: kompou and kompou-gui; Linux: kompou only)
 - [Getting started](getting-started.md): create, build, install and upgrade a package
 - [Definition reference](definition.md): every key of defineProduct and its MSI table
 - [Cookbook](cookbook.md): recipes (desktop application, COM server, multi-feature product, VC++ runtime without a bootstrapper, service product, per-user product, conditional install, shared components, keeping the install folder) and what is out of scope

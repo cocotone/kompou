@@ -6,7 +6,7 @@ Kompou は、1 つの TypeScript ファイルから製品のインストーラ�
 
 ## クイックスタート
 
-**1. Kompou をインストールします。** ユーザーのフォルダーに入るので、管理者権限も sudo も要りません。Node.js も不要です。
+**1. Kompou をインストールします。** スクリプトはユーザーのフォルダーに入れるので、管理者権限も sudo も要りません。Node.js も不要です。
 
 Windows（PowerShell）:
 
@@ -20,6 +20,12 @@ macOS と Linux:
 curl -fsSL https://raw.githubusercontent.com/cocotone/kompou/main/install.sh | sh
 ```
 
+[Homebrew](https://brew.sh/) でもインストールできます。macOS では `kompou-gui` も入り、Linux ではコマンドだけが入ります。
+
+```sh
+brew install --cask cocotone/tap/kompou
+```
+
 **2. 新しいターミナルを開いて、パッケージをビルドします。**
 
 ```sh
@@ -31,7 +37,7 @@ kompou build --target pkg   # installer.pkg とアンインストーラー（mac
 
 どのビルドも、3 つの OS のどれでも動きます。できたパッケージは、テキストファイルを 1 つインストールします。`installer.ts` を開いて、自分の製品の内容に書き換えてください。続きは [はじめかた](docs/getting-started.md) にあり、2 つ目のバージョンを出すところまで進みます。
 
-スクリプトが何をするか、CI でのバージョンの固定、更新、アンインストールは [docs/install.md](docs/install.md) にあります。スクリプトを使わない方法（`.zip`・`.dmg`・`.tar.gz` と、`.deb`・`.rpm` のパッケージ）もそこにあります。
+スクリプトが何をするか、CI でのバージョンの固定、更新、アンインストールは [docs/install.md](docs/install.md) にあります。スクリプトを使わない方法（Homebrew、`.zip`・`.dmg`・`.tar.gz` と、`.deb`・`.rpm` のパッケージ）もそこにあります。
 
 > この文書は [README.md](README.md)（英語）の翻訳です。内容が食い違うときは英語版に従ってください。リンク先のドキュメントは英語です。
 

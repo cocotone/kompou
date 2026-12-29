@@ -8,7 +8,7 @@ Packages for Linux, a `.deb` and an `.rpm`, are [experimental](docs/linux.md): t
 
 ## Quick start
 
-**1. Install Kompou.** It goes into your user folder, without administrator rights, sudo or Node.js.
+**1. Install Kompou.** The script puts it into your user folder, without administrator rights, sudo or Node.js.
 
 Windows (PowerShell):
 
@@ -20,6 +20,12 @@ macOS and Linux:
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/cocotone/kompou/main/install.sh | sh
+```
+
+Or with [Homebrew](https://brew.sh/), on macOS (with `kompou-gui`) and Linux (the command only):
+
+```sh
+brew install --cask cocotone/tap/kompou
 ```
 
 **2. Open a new terminal and build a package.**
@@ -35,7 +41,8 @@ Every build works on all three systems. The package installs one text file: open
 product in its place. [Getting started](docs/getting-started.md) goes on from here, up to the second release.
 
 [docs/install.md](docs/install.md) says what the scripts do, and how to pin a version in CI, update and uninstall.
-It also covers installing without them: the `.zip`, `.dmg` and `.tar.gz` files, and the `.deb` and `.rpm` packages.
+It also covers installing without them: Homebrew, the `.zip`, `.dmg` and `.tar.gz` files, and the `.deb` and `.rpm`
+packages.
 
 ## Installer as Code
 

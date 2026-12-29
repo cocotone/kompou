@@ -8,9 +8,9 @@ definition, what the packages do with services, menu entries and configuration f
 another tool.
 
 > **Status: experimental.** The Linux targets are built only into a kompou configured with the CMake option `KOMPOU_LINUX_TARGETS`
-> ([Enabling the Linux targets](#enabling-the-linux-targets)). The released kompou is built without it, and refuses `--target deb` and
-> `--target rpm` (`KOMPOU0005`). A minor version may change them and the `linux` section
-> ([compatibility.md](compatibility.md#experimental)).
+> ([Enabling the Linux targets](#enabling-the-linux-targets)). The released kompou, which the install scripts and
+> [Homebrew](install.md#homebrew) install, is built without it, and refuses `--target deb` and `--target rpm` (`KOMPOU0005`).
+> A minor version may change them and the `linux` section ([compatibility.md](compatibility.md#experimental)).
 
 - [Enabling the Linux targets](#enabling-the-linux-targets)
 - [Building for Linux](#building-for-linux)

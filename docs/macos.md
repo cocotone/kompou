@@ -16,6 +16,9 @@ The releases have the macOS targets from v1.3.0, and [compatibility.md](compatib
 
 Reading such files back, with `kompou import` and `kompou diff`, is [experimental](#importing-a-pkg-or-a-dmg), and the releases are built without it.
 
+[install.md](install.md) has the ways to install a release. On a Mac, [Homebrew](install.md#homebrew) installs `kompou` and
+`kompou-gui` with one command: `brew install --cask cocotone/tap/kompou`.
+
 - [Building for macOS](#building-for-macos)
 - [One definition, three targets](#one-definition-three-targets)
 - [The macos section](#the-macos-section)

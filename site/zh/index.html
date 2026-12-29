@@ -37,7 +37,7 @@
    "name": "Kompou",
    "applicationCategory": "DeveloperApplication",
    "operatingSystem": "Windows 10, Windows 11, macOS 11+, Linux",
-   "softwareVersion": "1.3.2",
+   "softwareVersion": "1.4.3",
    "description": "Kompou builds Windows Installer (.msi) packages, macOS installer packages (.pkg) and macOS disk images (.dmg) from one TypeScript file. Install it with one command, then ask an AI coding agent: llms.txt, strict types and JSON diagnostics with fixes let the agent write, fix and validate the package.",
    "url": "https://cocotone.github.io/kompou/",
    "sameAs": "https://github.com/cocotone/kompou",
@@ -57,7 +57,7 @@
     "@id": "https://www.cocotone.jp/#org"
    },
    "featureList": [
-    "One-line install on Windows, macOS and Linux",
+    "One-line install on Windows, macOS and Linux, also with Homebrew",
     "Made for AI coding agents: llms.txt, an AI integration guide, strict types, JSON diagnostics with fixes",
     "Windows Installer (.msi) from TypeScript, JavaScript or JSON",
     "macOS installer package (.pkg) and disk image (.dmg) from the same TypeScript file",
@@ -65,6 +65,8 @@
     "Upgrade checks against the previous release",
     "Code signing and macOS notarization, run through third-party signing tools (jsign, signtool, rcodesign, Xcode)",
     "Installer dialogs in English and Japanese",
+    "macOS installer packages in several languages",
+    "Desktop app (kompou-gui): an editor with code completion that builds .msi, .pkg and .dmg, and a previewer of .msi packages",
     "Import a released .msi, keeping GUIDs",
     "Audio plug-in practices: VST3, CLAP, AAX, LV2 for Windows; VST3, Audio Unit, CLAP, AAX, LV2 for macOS"
    ],
@@ -155,6 +157,14 @@
      "acceptedAnswer": {
       "@type": "Answer",
       "text": "有。不能制作安装前置软件的 setup.exe（捆绑包）、补丁（.msp）、MSIX 和 Linux 安装包。修复通过替换旧版本的新版本发布。"
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "不用命令行也能制作吗？",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "可以。用桌面应用 kompou-gui 就能编写并构建 installer.ts。在 Windows 和 macOS 上，它随 Kompou 一起安装。在 Linux 上，请使用发布页面的 .deb、.rpm，或名称中带 -gui 的包。界面为英文。"
      }
     },
     {
@@ -890,9 +900,10 @@ html{scroll-padding-top:84px}
 .get .os button[aria-selected="true"]{background:var(--blue-deep);color:#fff}
 /* html[data-os] があれば、選ばれたタブと見せるコマンドはそれに従う（最初の描画から合わせ、読み込み後の切り替えと点滅をなくす） */
 html[data-os] .get .os button[aria-selected]{background:#fff;color:var(--blue)}
-html[data-os="win"] .get .os button[data-os="win"],html[data-os="unix"] .get .os button[data-os="unix"]{background:var(--blue-deep);color:#fff}
-html[data-os="win"] .cmdbox[data-os="unix"],html[data-os="unix"] .cmdbox[data-os="win"]{display:none}
-html[data-os="win"] .cmdbox[data-os="win"],html[data-os="unix"] .cmdbox[data-os="unix"]{display:flex}
+html[data-os="win"] .get .os button[data-os="win"],html[data-os="unix"] .get .os button[data-os="unix"],html[data-os="brew"] .get .os button[data-os="brew"]{background:var(--blue-deep);color:#fff}
+html[data-os] .cmdbox[data-os]{display:none}
+html[data-os="win"] .cmdbox[data-os="win"],html[data-os="unix"] .cmdbox[data-os="unix"],html[data-os="brew"] .cmdbox[data-os="brew"]{display:flex}
+html[data-os="brew"] [data-note="script"],html:not([data-os="brew"]) [data-note="brew"]{display:none}
 .get .os button:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
 .cmdbox{display:flex;align-items:center;background:var(--blue-deep);box-shadow:0 14px 34px rgba(20,57,143,.18);min-width:0}
 .cmdbox[hidden]{display:none}
@@ -1016,7 +1027,7 @@ html[data-os="win"] .cmdbox[data-os="win"],html[data-os="unix"] .cmdbox[data-os=
 .cta .get .os button{background:transparent;color:#fff;border-color:rgba(255,255,255,.4)}
 .cta .get .os button[aria-selected="true"]{background:#fff;color:var(--blue-deep);border-color:#fff}
 html[data-os] .cta .get .os button[aria-selected]{background:transparent;color:#fff;border-color:rgba(255,255,255,.4)}
-html[data-os="win"] .cta .get .os button[data-os="win"],html[data-os="unix"] .cta .get .os button[data-os="unix"]{background:#fff;color:var(--blue-deep);border-color:#fff}
+html[data-os="win"] .cta .get .os button[data-os="win"],html[data-os="unix"] .cta .get .os button[data-os="unix"],html[data-os="brew"] .cta .get .os button[data-os="brew"]{background:#fff;color:var(--blue-deep);border-color:#fff}
 .cta .cmdbox{background:rgba(255,255,255,.08);box-shadow:none;border:1px solid rgba(255,255,255,.4)}
 .cta .cmdbox code{font-size:13px}
 .cta .copy:hover{background:rgba(255,255,255,.16)}
@@ -1150,6 +1161,37 @@ html.deep{scroll-padding-top:136px}
 @media (prefers-reduced-motion: reduce){.top .tgt-bar{transition:none}}
 
 /* the disk image a .dmg build writes (a drawing, not a screenshot) */
+
+/* why we make Kompou: the message, between the hero and the choice */
+.creed{background:var(--blue-deep);color:var(--on-deep)}
+.creed .grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:72px;align-items:start}
+@media (max-width:900px){.creed .grid{grid-template-columns:minmax(0,1fr);gap:44px}}
+.creed .en{font-family:var(--tech);font-weight:600;font-size:13px;letter-spacing:.2em;color:var(--on-deep-accent)}
+.creed h2{margin-top:18px;font-size:clamp(25px,3.3vw,40px);line-height:1.55;letter-spacing:.05em;color:#fff}
+.creed-say p{margin-top:24px;font-size:15.5px;line-height:2.05;color:var(--on-deep-sub)}
+.creed-say p+p{margin-top:16px}
+.creed ol{list-style:none;margin:0;padding:0;counter-reset:creed;border-top:1px solid var(--deep-line)}
+.creed li{counter-increment:creed;position:relative;padding:20px 0 20px 48px;border-bottom:1px solid var(--deep-line)}
+.creed li::before{content:counter(creed,decimal-leading-zero);position:absolute;left:0;top:23px;font-family:var(--tech);font-weight:600;font-size:13px;line-height:1.7;letter-spacing:.14em;color:var(--on-deep-accent)}
+.creed li b{display:block;font-size:16.5px;line-height:1.7;color:#fff}
+.creed li span{display:block;margin-top:4px;font-size:14px;line-height:1.85;color:var(--on-deep-sub)}
+html:lang(ja) .creed h2,html:lang(zh-Hans) .creed h2{word-break:keep-all;overflow-wrap:anywhere}
+html:lang(en) .creed h2{line-height:1.25;letter-spacing:-.01em}
+
+/* the desktop app: screens of kompou-gui */
+.gui-shot{display:block;margin-bottom:24px;border:1px solid var(--line);transition:border-color .25s}
+.gui-shot:hover{border-color:var(--blue-soft)}
+.gui-card img{display:block;width:100%;height:auto}
+.gui-card p{margin-top:10px;font-size:14.5px;line-height:1.9;color:var(--sub)}
+.gui-more{display:inline-block;margin-top:28px;font-size:14px;font-weight:700;letter-spacing:.1em;color:var(--blue);text-decoration:none}
+.gui-more:hover{text-decoration:underline;text-underline-offset:6px}
+html:lang(en) .gui-more,html:lang(zh-Hans) .gui-more{letter-spacing:0}
+
+/* the links stay on one line, closer together where the room is short */
+.top nav:not(.langs) a{white-space:nowrap}
+@media (max-width:1100px){.top nav:not(.langs){gap:16px}}
+/* six links and the languages need this much; below it only the languages stay */
+@media (max-width:1040px){.top nav:not(.langs){display:none}.top .langs{margin-left:auto}}
 </style>
 </head>
 <body class="lp">
@@ -1193,7 +1235,7 @@ html.deep{scroll-padding-top:136px}
     <a class="logo" href="https://www.cocotone.jp/" aria-label="COCOTONE, Inc."><svg viewBox="0 0 182 26" role="img" aria-hidden="true"><use href="#cctn-logo"/></svg></a>
     <span class="prod" aria-label="Kompou"><svg viewBox="0 0 580.8 125.3" aria-hidden="true"><use href="#kompou-logo"/></svg></span>
     <nav aria-label="目录">
-      <a href="#agents">AI 智能体</a><a href="#cases">实例</a><a href="#builtin">功能</a><a href="#faq">FAQ</a><a href="https://github.com/cocotone/kompou" class="ext">GitHub</a>
+      <a href="#why">为什么是 Kompou</a><a href="#agents">AI 智能体</a><a href="#cases">实例</a><a href="#builtin">功能</a><a href="#faq">FAQ</a><a href="https://github.com/cocotone/kompou" class="ext">GitHub</a>
     </nav>
     <nav class="langs" aria-label="语言"><a href="../" hreflang="ja" lang="ja">日本語</a><a href="../en/" hreflang="en" lang="en">English</a><a href="../zh/" hreflang="zh-Hans" lang="zh-Hans" aria-current="page">简体中文</a></nav>
   </div>
@@ -1231,14 +1273,16 @@ html.deep{scroll-padding-top:136px}
 
     <ol class="lp-steps">
       <li class="st-install">
-        <div class="st-label"><b>01</b>安装<small>脚本会把 kompou 加入 PATH。不需要管理员权限，也不需要 Node.js</small></div>
+        <div class="st-label"><b>01</b>安装<small data-note="script">脚本会把 kompou 加入 PATH。不需要管理员权限，也不需要 Node.js</small><small data-note="brew">在 macOS 上，kompou-gui 也会安装到“应用程序”。更新请运行 brew upgrade --cask kompou</small></div>
         <div class="get" data-get>
           <div class="os" role="tablist" aria-label="选择操作系统">
             <button type="button" role="tab" data-os="win" aria-selected="true">Windows</button>
             <button type="button" role="tab" data-os="unix" aria-selected="false">macOS / Linux</button>
+            <button type="button" role="tab" data-os="brew" aria-selected="false">Homebrew</button>
           </div>
           <div class="cmdbox" data-os="win" role="tabpanel" aria-label="Windows（PowerShell）"><span class="pr" aria-hidden="true">PS&gt;</span><code>irm https://raw.githubusercontent.com/cocotone/kompou/main/install.ps1 | iex</code><button type="button" class="copy" data-copy aria-label="复制命令"><svg aria-hidden="true"><use href="#i-copy"/></svg><span>复制</span></button></div>
           <div class="cmdbox" data-os="unix" role="tabpanel" aria-label="macOS / Linux（终端）" hidden><span class="pr" aria-hidden="true">$</span><code>curl -fsSL https://raw.githubusercontent.com/cocotone/kompou/main/install.sh | sh</code><button type="button" class="copy" data-copy aria-label="复制命令"><svg aria-hidden="true"><use href="#i-copy"/></svg><span>复制</span></button></div>
+          <div class="cmdbox" data-os="brew" role="tabpanel" aria-label="Homebrew（macOS / Linux）" hidden><span class="pr" aria-hidden="true">$</span><code>brew install --cask cocotone/tap/kompou</code><button type="button" class="copy" data-copy aria-label="复制命令"><svg aria-hidden="true"><use href="#i-copy"/></svg><span>复制</span></button></div>
         </div>
       </li>
       <li class="st-ask">
@@ -1295,6 +1339,25 @@ html.deep{scroll-padding-top:136px}
     </ol>
   </div>
 </div>
+
+<!-- ============ WHY: the message (from "Installer as Code" of Kompou's README) ============ -->
+<section id="why" class="creed">
+  <div class="wrap grid">
+    <div class="creed-say">
+      <div class="en">Why Kompou</div>
+      <h2>安装程序，<wbr>也是产品代码的一部分。</h2>
+      <p>安装的人最先运行的，就是安装程序。我们认为，它应当像其他代码一样编写、评审、测试，并在 CI 中构建。</p>
+      <p>我们的目标是，让编写产品的人也能编写它的安装程序。无论是独自一人、在团队中，还是与编程智能体一起，都能写好。这就是我们开发 Kompou 的原因。</p>
+    </div>
+    <ol aria-label="我们坚持的事">
+      <li><b>让一切都能读懂</b><span>打开 installer.ts，就能看到什么装到哪里。它可以用 Git 管理，生成的 .msi 的内容也能以 JSON 读取。</span></li>
+      <li><b>描述结果</b><span>你只需写明会安装什么，工作由系统自带的安装器完成。</span></li>
+      <li><b>在发布前发现错误</b><span>Kompou 会检查你写的内容和安装包，也可以检查能否从上一版升级。错误信息附带修复方法。</span></li>
+      <li><b>把下一版送到已安装的人手中</b><span>升级所依赖的 ID 在各版本之间保持不变。用其他工具制作的 .msi，也能连同 ID 一起接管。</span></li>
+      <li><b>分享专业知识</b><span>插件该放在哪里等知识，都连同出处记录下来，供人和智能体共同使用。</span></li>
+    </ol>
+  </div>
+</section>
 
 <!-- ============ PICK: which installer ============ -->
 <section id="pick" class="band pick">
@@ -1644,7 +1707,7 @@ built Uninstall installer.pkg (the uninstaller)</pre>
 <span class="ro">create my-plugin/package.json</span>
 
 <span class="ro">esbuild: ~/.kompou/bin/esbuild</span>
-<span class="ro">next: kompou build --validate</span>
+<span class="ro">next: kompou build</span>
 <span class="ro">optional, with Node.js: npm install (pins esbuild in the project, adds npm run typecheck)</span>
 <span class="rm"># installer.ts（节选）</span>
 <span class="ro">// ---- VST3: CommonFiles64Folder\VST3\My Plug-in.vst3</span>
@@ -1685,22 +1748,22 @@ built Uninstall installer.pkg (the uninstaller)</pre>
 <span class="rm"># 在编辑器中打开 installer.ts</span>
 <span class="rp">&gt;</span> <span class="rc">kompou-gui installer.ts</span>
 <span class="rm"># 在预览器中打开安装包</span>
-<span class="rp">&gt;</span> <span class="rc">kompou-gui path\to\package.msi</span></pre><figcaption>kompou-gui 包括编写并构建 installer.ts 的编辑器，以及查看 .msi 内容的预览器。提供 Windows、macOS 和 Linux 版本。</figcaption></figure>
+<span class="rp">&gt;</span> <span class="rc">kompou-gui path\to\package.msi</span></pre><figcaption>kompou-gui 包括编写 installer.ts 并构建 .msi、.pkg、.dmg 的编辑器，以及查看 .msi 内容的预览器。提供 Windows、macOS 和 Linux 版本。</figcaption></figure>
     </div>
     <div class="runs" data-runs data-t="mac">
       <button type="button" class="run-t" id="rt-pkg" aria-controls="rp-pkg" aria-expanded="true"><span class="cmd"><code>build --target pkg</code></span><span class="d">.pkg 和卸载程序一起生成</span></button>
-      <figure class="run-p" id="rp-pkg" role="region" aria-labelledby="rt-pkg" style="--r4:3;--r2:4"><div class="aw-bar"><span>运行示例 ── macOS</span></div><pre class="rlog"><span class="rp">$</span> <span class="rc">kompou build installer.ts --target pkg</span>
+      <figure class="run-p" id="rp-pkg" role="region" aria-labelledby="rt-pkg" style="--r4:3;--r2:5"><div class="aw-bar"><span>运行示例 ── macOS</span></div><pre class="rlog"><span class="rp">$</span> <span class="rc">kompou build installer.ts --target pkg</span>
 <span class="ro">checked the definition for a .pkg (8 components, 8 files)</span>
 <span class="ro">built ~/work/example-synth/installer.pkg (6 packages, 8 files)</span>
 <span class="ro">built ~/work/example-synth/Uninstall installer.pkg (the uninstaller)</span></pre><figcaption>这是为 macOS 构建 examples/audio-plugin 的示例。VST3、Audio Unit、CLAP 会成为安装器中可选择的项目。</figcaption></figure>
       <button type="button" class="run-t" id="rt-dmg" aria-controls="rp-dmg" aria-expanded="false"><span class="cmd"><code>build --target dmg</code></span><span class="d">把 .pkg 和卸载程序放进磁盘映像</span></button>
-      <figure class="run-p" id="rp-dmg" role="region" aria-labelledby="rt-dmg" style="--r4:3;--r2:4" hidden><div class="aw-bar"><span>运行示例 ── macOS</span></div><pre class="rlog"><span class="rp">$</span> <span class="rc">kompou build installer.ts --target dmg</span>
+      <figure class="run-p" id="rp-dmg" role="region" aria-labelledby="rt-dmg" style="--r4:3;--r2:5" hidden><div class="aw-bar"><span>运行示例 ── macOS</span></div><pre class="rlog"><span class="rp">$</span> <span class="rc">kompou build installer.ts --target dmg</span>
 <span class="ro">checked the definition for a .dmg (8 components, 8 files)</span>
 <span class="ro">built Example Synth.pkg (6 packages, 8 files)</span>
 <span class="ro">built Uninstall Example Synth.pkg (the uninstaller)</span>
 <span class="ro">built ~/work/example-synth/installer.dmg (the volume &quot;Example Synth&quot; with Example Synth.pkg and Uninstall Example Synth.pkg)</span></pre><figcaption>用同一个 installer.ts 制作包含 .pkg 和卸载程序的磁盘映像。</figcaption></figure>
       <button type="button" class="run-t" id="rt-mac-sign" aria-controls="rp-mac-sign" aria-expanded="false"><span class="cmd"><code>build --signing</code></span><span class="d">先确认签名与公证的步骤</span></button>
-      <figure class="run-p" id="rp-mac-sign" role="region" aria-labelledby="rt-mac-sign" style="--r4:3;--r2:4" hidden><div class="aw-bar"><span>运行示例 ── macOS</span></div><pre class="rlog"><span class="rp">$</span> <span class="rc">kompou build installer.ts --target pkg --signing signing.json --dry-run</span>
+      <figure class="run-p" id="rp-mac-sign" role="region" aria-labelledby="rt-mac-sign" style="--r4:3;--r2:5" hidden><div class="aw-bar"><span>运行示例 ── macOS</span></div><pre class="rlog"><span class="rp">$</span> <span class="rc">kompou build installer.ts --target pkg --signing signing.json --dry-run</span>
 <span class="ro">checked the definition for a .pkg (8 components, 8 files)</span>
 <span class="ro">signing plan for Example Synth 1.0.0:</span>
 <span class="ro">  sign  bundle  payload/macos/Example Synth.clap</span>
@@ -1711,13 +1774,13 @@ built Uninstall installer.pkg (the uninstaller)</pre>
 <span class="ro">  then: the package ~/work/example-synth/installer.pkg (pkg), then its notarization</span>
 <span class="ro">  then: the package ~/work/example-synth/Uninstall installer.pkg (pkg), then its notarization</span></pre><figcaption>Kompou 在签名前列出每个文件的处理方式和原因。去掉 --dry-run 后，由签名工具（如 rcodesign）签名，再提交 Apple 公证。</figcaption></figure>
       <button type="button" class="run-t" id="rt-mac-diag" aria-controls="rp-mac-diag" aria-expanded="false"><span class="cmd"><code>build --target pkg</code></span><span class="d">找出未按 OS 分开的设置</span></button>
-      <figure class="run-p" id="rp-mac-diag" role="region" aria-labelledby="rt-mac-diag" style="--r4:3;--r2:4" hidden><div class="aw-bar"><span>运行示例 ── macOS</span></div><pre class="rlog"><span class="rp">$</span> <span class="rc">kompou build installer.ts --target pkg</span>
+      <figure class="run-p" id="rp-mac-diag" role="region" aria-labelledby="rt-mac-diag" style="--r4:3;--r2:5" hidden><div class="aw-bar"><span>运行示例 ── macOS</span></div><pre class="rlog"><span class="rp">$</span> <span class="rc">kompou build installer.ts --target pkg</span>
 <span class="re">error KOMPOU1705 at definition.components.Presets.registry: `registry` (registry values) is Windows-only</span>
 <span class="rf">  fix: A .pkg cannot install it. Choose per target what to install, e.g.</span>
 <span class="rf">       registry: target() === &quot;msi&quot; ? ... : undefined (docs/macos.md).</span>
 <span class="re">1 error(s), 0 warning(s)</span></pre><figcaption>这是注册表值也留在了 .pkg 中的示例。请按照 fix 用 target() 为各个 OS 分别编写。</figcaption></figure>
       <button type="button" class="run-t" id="rt-mac-practice" aria-controls="rp-mac-practice" aria-expanded="false"><span class="cmd"><code>init --practice</code></span><span class="d">从 practice 生成 macOS 用的 installer.ts</span></button>
-      <figure class="run-p" id="rp-mac-practice" role="region" aria-labelledby="rt-mac-practice" style="--r4:3;--r2:4" hidden><div class="aw-bar"><span>运行示例 ── macOS</span></div><pre class="rlog"><span class="rp">$</span> <span class="rc">kompou init my-plugin --practice audio-plugin-macos --set &quot;vendor=My Company&quot; --set &quot;plugin=My Plug-in&quot; --set identifier=com.mycompany.myplugin</span>
+      <figure class="run-p" id="rp-mac-practice" role="region" aria-labelledby="rt-mac-practice" style="--r4:3;--r2:5" hidden><div class="aw-bar"><span>运行示例 ── macOS</span></div><pre class="rlog"><span class="rp">$</span> <span class="rc">kompou init my-plugin --practice audio-plugin-macos --set &quot;vendor=My Company&quot; --set &quot;plugin=My Plug-in&quot; --set identifier=com.mycompany.myplugin</span>
 <span class="ro">practice: ~/.kompou/practices/audio-plugin-macos.json</span>
 <span class="ro">create my-plugin/installer.ts</span>
 <span class="ro">create my-plugin/msi.d.ts</span>
@@ -1726,19 +1789,31 @@ built Uninstall installer.pkg (the uninstaller)</pre>
 
 <span class="ro">esbuild: ~/.kompou/bin/esbuild</span>
 <span class="ro">next: kompou build --target pkg</span>
+<span class="ro">optional, with Node.js: npm install (pins esbuild in the project, adds npm run typecheck)</span>
 <span class="rm"># installer.ts（节选）</span>
 <span class="ro">// ---- Audio Unit: /Library/Audio/Plug-Ins/Components/My Plug-in.component</span>
 <span class="ro">// - Audio Units are .component bundles in /Library/Audio/Plug-Ins/Components (for all users of the computer) or</span>
 <span class="ro">//   ~/Library/Audio/Plug-Ins/Components (for the owner of the home folder only). /System/Library/Components is</span>
 <span class="ro">//   reserved for Apple.</span></pre><figcaption>这是从 practice 生成 installer.ts 的示例。每种格式的放置位置会以注释附上出处。</figcaption></figure>
+      <button type="button" class="run-t" id="rt-mac-languages" aria-controls="rp-mac-languages" aria-expanded="false"><span class="cmd"><code>macos.pkg.cultures</code></span><span class="d">在一个 .pkg 中包含多种语言</span></button>
+      <figure class="run-p" id="rp-mac-languages" role="region" aria-labelledby="rt-mac-languages" style="--r4:3;--r2:5" hidden><div class="aw-bar"><span>运行示例 ── macOS</span></div><pre class="rlog"><span class="rp">$</span> <span class="rc">kompou build installer.ts --target pkg</span>
+<span class="ro">culture en-US (~/work/localized-pkg/strings/en-US.json)</span>
+<span class="ro">culture ja-JP (~/work/localized-pkg/strings/ja-JP.json)</span>
+<span class="ro">culture de-DE (~/work/localized-pkg/strings/de-DE.json)</span>
+<span class="ro">checked the definition for a .pkg (4 components, 4 files)</span>
+<span class="ro">built ~/work/localized-pkg/installer.pkg (3 packages, 4 files)</span>
+<span class="ro">built ~/work/localized-pkg/Uninstall installer.pkg (the uninstaller)</span></pre><figcaption>这是构建 examples/localized-pkg 的示例。一个 .pkg 包含三种语言，安装器会按 Mac 的语言显示。</figcaption></figure>
+      <button type="button" class="run-t" id="rt-mac-gui" aria-controls="rp-mac-gui" aria-expanded="false"><span class="cmd"><code>kompou-gui</code></span><span class="d">在窗口中编写并构建</span></button>
+      <figure class="run-p" id="rp-mac-gui" role="region" aria-labelledby="rt-mac-gui" style="--r4:3;--r2:5" hidden><div class="aw-bar"><span>运行示例 ── macOS</span></div><pre class="rlog"><span class="rm"># 在编辑器中打开 installer.ts</span>
+<span class="rp">$</span> <span class="rc">open ~/.kompou/kompou-gui.app --args &quot;$PWD/installer.ts&quot;</span></pre><figcaption>用这个编辑器编写 installer.ts，并构建 .pkg、.dmg、.msi。签名和公证用 kompou build --signing 进行。</figcaption></figure>
       <button type="button" class="run-t" id="rt-mac-targets" aria-controls="rp-mac-targets" aria-expanded="false"><span class="cmd"><code>targets</code></span><span class="d">列出此 kompou 可构建的格式</span></button>
-      <figure class="run-p" id="rp-mac-targets" role="region" aria-labelledby="rt-mac-targets" style="--r4:3;--r2:4" hidden><div class="aw-bar"><span>运行示例 ── macOS</span></div><pre class="rlog"><span class="rp">$</span> <span class="rc">kompou targets</span>
+      <figure class="run-p" id="rp-mac-targets" role="region" aria-labelledby="rt-mac-targets" style="--r4:3;--r2:5" hidden><div class="aw-bar"><span>运行示例 ── macOS</span></div><pre class="rlog"><span class="rp">$</span> <span class="rc">kompou targets</span>
 <span class="ro">msi  Windows Installer package (default)</span>
 <span class="ro">pkg  macOS installer package</span>
 <span class="ro">dmg  macOS disk image with the installer package</span></pre><figcaption>这里列出 kompou 可以构建的格式。</figcaption></figure>
     </div>
     <p class="daws" data-t="win"><b>.msi 可以安装的内容</b>文件 ／ 注册表 ／ 快捷方式 ／ 环境变量 ／ 服务 ／ 文件关联 ／ COM ／ .ini ／ 字体 ／ 防火墙 ／ 配置文件编辑 ／ 计划任务 ／ 访问权限 ／ AppSearch</p>
-    <p class="daws" data-t="mac"><b>.pkg 可安装的内容</b>文件 ／ 文件夹 ／ 包（.app、.vst3、.component、.clap）／ 符号链接 ／ launchd 作业 ／ preinstall、postinstall ／ 安装器页面（欢迎、请先阅读、许可协议、结束）／ 背景图片</p>
+    <p class="daws" data-t="mac"><b>.pkg 可安装的内容</b>文件 ／ 文件夹 ／ 包（.app、.vst3、.component、.clap）／ 符号链接 ／ launchd 作业 ／ preinstall、postinstall ／ 安装器页面（欢迎、请先阅读、许可协议、结束）／ 背景图片 ／ 多种语言</p>
   </div>
 </section>
 
@@ -1747,7 +1822,7 @@ built Uninstall installer.pkg (the uninstaller)</pre>
   <div class="wrap">
     <div class="head2">
       <div class="num"><b>05</b>One installer.ts</div>
-      <p>同一份 installer.ts，既能构建 Windows 的 .msi，也能构建 macOS 的 .pkg、.dmg。只有不同的地方用 <code>target()</code> 分别编写。</p>
+      <p>同一份 installer.ts，既能构建 Windows 的 .msi，也能构建 macOS 的 .pkg、.dmg。只有不同的地方用 <code>target()</code> 分别编写。<code>kompou init</code> 生成的 installer.ts，可以直接构建这三种格式。</p>
     </div>
     <div class="codepair tg-pair">
       <div class="file">
@@ -1797,11 +1872,50 @@ built Uninstall installer.pkg (the uninstaller)</pre>
   </div>
 </section>
 
-<!-- ============ FAQ ============ -->
-<section id="faq" class="band">
+<!-- ============ DESKTOP APP: kompou-gui ============ -->
+<section id="app" class="band">
   <div class="wrap">
     <div class="head2">
-      <div class="num"><b>06</b>FAQ</div>
+      <div class="num"><b>06</b>Desktop App</div>
+      <p>使用附带的桌面应用 kompou-gui，可以在窗口中编写并构建 installer.ts。它编辑的是同一份 installer.ts，因此可以与命令行、智能体的工作自由切换。</p>
+    </div>
+    <div class="cc grid" data-t="win">
+      <article class="cc-card gui-card">
+        <a class="gui-shot" href="../images/gui-editor.webp"><img src="../images/gui-editor.webp" width="1600" height="936" loading="lazy" alt="kompou-gui 的编辑器：installer.ts 第 28 行有标记，右侧显示错误和修复方法"></a>
+        <div class="tag">EDITOR</div>
+        <h3>边写边改，当场修正错误</h3>
+        <p>自动补全键、值和文件路径。出错的行会有标记，旁边显示修复方法。</p>
+      </article>
+      <article class="cc-card gui-card">
+        <a class="gui-shot" href="../images/gui-previewer.webp"><img src="../images/gui-previewer.webp" width="1600" height="936" loading="lazy" alt="kompou-gui 的预览器列出 My App 的 .msi 会安装的文件和快捷方式"></a>
+        <div class="tag">PREVIEWER</div>
+        <h3>无需安装，就能查看 .msi 的内容</h3>
+        <p>列出会安装的文件、快捷方式、注册表，以及卸载后留下的内容。用其他工具制作的 .msi 也能打开。</p>
+      </article>
+    </div>
+    <div class="cc grid" data-t="mac">
+      <article class="cc-card gui-card">
+        <a class="gui-shot" href="../images/gui-new.webp"><img src="../images/gui-new.webp" width="1600" height="936" loading="lazy" alt="kompou-gui 的 New installer 对话框：项目名称、位置和安装包类型"></a>
+        <div class="tag">NEW INSTALLER</div>
+        <h3>定好名称和位置，马上开始</h3>
+        <p>生成的 installer.ts 可以同时构建 Windows 和 macOS 的安装包。音频插件也可以从 practice 开始。</p>
+      </article>
+      <article class="cc-card gui-card">
+        <a class="gui-shot" href="../images/gui-editor-pkg.webp"><img src="../images/gui-editor-pkg.webp" width="1600" height="936" loading="lazy" alt="kompou-gui 的编辑器成功构建 .pkg 后的画面"></a>
+        <div class="tag">EDITOR</div>
+        <h3>.pkg 和 .dmg 都在同一窗口构建</h3>
+        <p>在 Build 旁边选择格式。编写时会自动补全键、值和文件路径。</p>
+      </article>
+    </div>
+    <a class="gui-more" href="https://github.com/cocotone/kompou/blob/main/docs/gui.md">详见 gui.md <span aria-hidden="true">→</span></a>
+  </div>
+</section>
+
+<!-- ============ FAQ ============ -->
+<section id="faq">
+  <div class="wrap">
+    <div class="head2">
+      <div class="num"><b>07</b>FAQ</div>
       <p>开始使用前，大家常问的问题。</p>
     </div>
     <div class="faq">
@@ -1814,6 +1928,7 @@ built Uninstall installer.pkg (the uninstaller)</pre>
       <details><summary>签名和公证能只靠 Kompou 完成吗？</summary><p>不能。签名由发布方准备的签名工具（jsign、signtool、rcodesign 等）完成，公证由 Apple 完成，Kompou 负责顺序并检查结果。这些工具不包含在 Kompou 中，本公司不保证其运行。</p></details>
       <details><summary>能迁移用其他工具制作的 MSI 吗？</summary><p>可以。kompou import 会把 .msi 还原为 installer.ts，并沿用产品的 ID。从下一版起，用 Kompou 构建的 .msi 会替换已安装的版本。</p></details>
       <details><summary>有 Kompou 做不了的吗？</summary><p>有。不能制作安装前置软件的 setup.exe（捆绑包）、补丁（.msp）、MSIX 和 Linux 安装包。修复通过替换旧版本的新版本发布。</p></details>
+      <details><summary>不用命令行也能制作吗？</summary><p>可以。用桌面应用 kompou-gui 就能编写并构建 installer.ts。在 Windows 和 macOS 上，它随 Kompou 一起安装。在 Linux 上，请使用发布页面的 .deb、.rpm，或名称中带 -gui 的包。界面为英文。</p></details>
       <details><summary>是 Microsoft 的产品吗？</summary><p>不是。Kompou 是 COCOTONE, Inc.（株式会社COCOTONE）开发的独立开源项目，与 Microsoft Corporation 及 Micro-Star International Co., Ltd. 无关。这里的“MSI”仅指 Windows Installer 的安装包格式（.msi）。</p></details>
     </div>
   </div>
@@ -1830,9 +1945,11 @@ built Uninstall installer.pkg (the uninstaller)</pre>
         <div class="os" role="tablist" aria-label="选择操作系统">
           <button type="button" role="tab" data-os="win" aria-selected="true">Windows</button>
           <button type="button" role="tab" data-os="unix" aria-selected="false">macOS / Linux</button>
+          <button type="button" role="tab" data-os="brew" aria-selected="false">Homebrew</button>
         </div>
         <div class="cmdbox" data-os="win" role="tabpanel" aria-label="Windows（PowerShell）"><span class="pr" aria-hidden="true">PS&gt;</span><code>irm https://raw.githubusercontent.com/cocotone/kompou/main/install.ps1 | iex</code><button type="button" class="copy" data-copy aria-label="复制命令"><svg aria-hidden="true"><use href="#i-copy"/></svg><span>复制</span></button></div>
         <div class="cmdbox" data-os="unix" role="tabpanel" aria-label="macOS / Linux（终端）" hidden><span class="pr" aria-hidden="true">$</span><code>curl -fsSL https://raw.githubusercontent.com/cocotone/kompou/main/install.sh | sh</code><button type="button" class="copy" data-copy aria-label="复制命令"><svg aria-hidden="true"><use href="#i-copy"/></svg><span>复制</span></button></div>
+        <div class="cmdbox" data-os="brew" role="tabpanel" aria-label="Homebrew（macOS / Linux）" hidden><span class="pr" aria-hidden="true">$</span><code>brew install --cask cocotone/tap/kompou</code><button type="button" class="copy" data-copy aria-label="复制命令"><svg aria-hidden="true"><use href="#i-copy"/></svg><span>复制</span></button></div>
       </div>
     </div>
     <ol data-t="win">
@@ -1850,7 +1967,7 @@ built Uninstall installer.pkg (the uninstaller)</pre>
 <footer>
   <div class="wrap">
     <div>
-      <p>Kompou 1.3.2。基于 <a href="https://github.com/cocotone/kompou/blob/main/LICENSE">MIT 许可证</a>按原样提供，不作任何担保，也不担保所制作的安装程序能正常运行。发布前，请在目标操作系统的实机上测试。</p>
+      <p>Kompou 1.4.3。基于 <a href="https://github.com/cocotone/kompou/blob/main/LICENSE">MIT 许可证</a>按原样提供，不作任何担保，也不担保所制作的安装程序能正常运行。发布前，请在目标操作系统的实机上测试。</p>
       <p>Kompou 是独立的开源项目，与 Microsoft Corporation 及 Micro-Star International Co., Ltd. 无关，也未获得其认可或赞助。“MSI”仅指 Windows Installer 的安装包文件格式（.msi）。</p>
       <p>Windows 是 Microsoft 集团的商标。Mac 和 macOS 是 Apple Inc. 的商标。VST 是 Steinberg Media Technologies GmbH 的注册商标，AAX 是 Avid Technology, Inc. 的商标。其他产品名称均为其各自所有者的商标。页面中的画面和输出均为示意示例。</p>
       <p class="ai-links">面向 AI 智能体：<a href="../llms.txt">llms.txt</a><a href="../ai-integration.md">ai-integration.md</a></p>
@@ -1885,7 +2002,7 @@ built Uninstall installer.pkg (the uninstaller)</pre>
   }
 
   /* reveal targets, staggered among siblings */
-  var groups=[".head2",".risk",".pivot",".ba .col",".check",".note",".coop>div",".daws",".ind",".claims .col",".step",".faq",".specs",".cta .grid>*",".record",".lane-fig",".case-steps li",".stance",".people-line",".legal",".sub-head",".checklist",".points>div",".codemap",".flow",".dlg",".dlgs figcaption",".why .w",".codepair",".cc-card",".runs"];
+  var groups=[".head2",".risk",".pivot",".ba .col",".check",".note",".coop>div",".daws",".ind",".claims .col",".step",".faq",".specs",".cta .grid>*",".record",".lane-fig",".case-steps li",".stance",".people-line",".legal",".sub-head",".checklist",".points>div",".codemap",".flow",".dlg",".dlgs figcaption",".why .w",".codepair",".cc-card",".runs",".creed-say",".creed li"];
   var els=[];
   groups.forEach(function(sel){
     document.querySelectorAll(sel).forEach(function(el){

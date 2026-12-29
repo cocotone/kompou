@@ -15,16 +15,24 @@ macOS and Linux:
 curl -fsSL https://raw.githubusercontent.com/cocotone/kompou/main/install.sh | sh
 ```
 
+Or with [Homebrew](https://brew.sh/), on macOS and Linux ([below](#homebrew)):
+
+```sh
+brew install --cask cocotone/tap/kompou
+```
+
 Open a new terminal, then make your first package: `kompou init my-installer`
-([getting-started.md](getting-started.md)). To update, run the same line again.
+([getting-started.md](getting-started.md)). To update, run the same script line again, or
+`brew upgrade --cask kompou` with Homebrew.
 
 For `kompou-gui` on Linux, use [the .deb and .rpm packages](#the-deb-and-rpm-packages) or a `-gui` package
-([by hand](#installing-by-hand)): the scripts do not install them.
+([by hand](#installing-by-hand)): the scripts and Homebrew do not install them.
 
 - [What the scripts install](#what-the-scripts-install)
 - [Options](#options)
 - [In CI](#in-ci)
 - [Updating and uninstalling](#updating-and-uninstalling)
+- [Homebrew](#homebrew)
 - [Installing by hand](#installing-by-hand)
 - [The .deb and .rpm packages](#the-deb-and-rpm-packages)
 - [How the scripts work](#how-the-scripts-work)
@@ -89,6 +97,9 @@ Pin the version, so that a build does not change when a release is published:
 
 ## Updating and uninstalling
 
+This is for the scripts; [Homebrew](#homebrew) and [the .deb and .rpm packages](#the-deb-and-rpm-packages) have
+their own commands.
+
 Run the script again to update: it replaces the folder with the release it installs. **Check for updates…** in the
 Help menu of kompou-gui says whether there is a newer release ([gui.md](gui.md)).
 
@@ -97,6 +108,28 @@ To uninstall, remove the folder. Then remove the PATH entry the script added:
 - Windows: remove the folder from the user `Path` under Settings > System > About > Advanced system settings >
   Environment Variables.
 - macOS and Linux: remove the line under `# Kompou (install.sh)` in the startup file.
+
+## Homebrew
+
+The cask is in the project's own tap, [cocotone/homebrew-tap](https://github.com/cocotone/homebrew-tap). It
+installs the same release files as `install.sh`:
+
+| | macOS | Linux on x64, Arm64 |
+| --- | --- | --- |
+| Package | `kompou-<version>-macos-universal.dmg` | `kompou-<version>-linux-<cpu>.tar.gz` |
+| Installs | `kompou` on PATH, and `kompou-gui.app` in `/Applications` | `kompou` on PATH (no `kompou-gui`) |
+
+| | Command |
+| --- | --- |
+| Install | `brew install --cask cocotone/tap/kompou` |
+| Update | `brew upgrade --cask kompou` |
+| Remove | `brew uninstall --cask kompou` |
+
+Install with the full name, `cocotone/tap/kompou`. Homebrew 6.0.0 and later load a cask from a tap outside Homebrew only
+when it is trusted, and the full name trusts this cask alone.
+
+The docs, the examples and the rest of the package are in a folder under `$(brew --caskroom)/kompou/<version>`. A
+Kompou of `install.sh` in `~/.kompou` stays as it is, and the one that comes first on `PATH` runs.
 
 ## Installing by hand
 
@@ -225,6 +258,8 @@ script); on macOS, the Developer ID signature and notarization of the package (`
 `spctl --assess`); on Linux, the GPG signature of the package, `<file>.asc`, in the releases
 after 1.3.4 ([above](#checking-the-signature)). If you would rather read a script before it runs, download it
 first and run the file.
+
+Homebrew checks the package against the SHA-256 written in the cask, which is in the tap and not in the release.
 
 The files of the releases after 1.3.2 also have an attestation: a signed record, kept by GitHub outside the release,
 that a release workflow of this repository made the file. The install scripts do not check it. To check it, download the

@@ -10,7 +10,7 @@ For the full rules of installer.ts, read
 [docs/llms.txt](https://raw.githubusercontent.com/cocotone/kompou/main/docs/llms.txt) and the types in
 [types/msi.d.ts](https://raw.githubusercontent.com/cocotone/kompou/main/types/msi.d.ts).
 
-Kompou is free and open source (MIT), made by COCOTONE, Inc. Version 1.3.2; 1.x keeps installer.ts files,
+Kompou is free and open source (MIT), made by COCOTONE, Inc. Version 1.4.3; 1.x keeps installer.ts files,
 diagnostic codes, commands and derived GUIDs compatible. Kompou is not affiliated with Microsoft or
 Micro-Star International. "MSI" means only the Windows Installer package format (.msi).
 
@@ -37,7 +37,7 @@ Alternatives are in the
 
 ## Install
 
-No administrator rights and no Node.js are needed. The script puts the release for this system in the
+No Node.js is needed, and the scripts need no administrator rights. The script puts the release for this system in the
 user's folder and adds `kompou` to PATH.
 
 ```sh
@@ -45,6 +45,8 @@ user's folder and adds `kompou` to PATH.
 irm https://raw.githubusercontent.com/cocotone/kompou/main/install.ps1 | iex
 # macOS and Linux
 curl -fsSL https://raw.githubusercontent.com/cocotone/kompou/main/install.sh | sh
+# or with Homebrew, on macOS (with kompou-gui) and Linux (the command only)
+brew install --cask cocotone/tap/kompou
 ```
 
 Pin a version with the environment variable `KOMPOU_VERSION` (for example in CI). The release zip holds
@@ -54,10 +56,14 @@ Pin a version with the environment variable `KOMPOU_VERSION` (for example in CI)
 ## Start a project
 
 ```console
-> kompou init my-installer          # installer.ts, msi.d.ts, tsconfig.json, package.json
+> kompou init my-installer          # installer.ts, msi.d.ts, tsconfig.json, README.txt, package.json
 > cd my-installer
-> kompou build --validate
+> kompou build --validate          # --validate works on Windows only
+> kompou build --target pkg        # the macOS package, from the same installer.ts
 ```
+
+This installer.ts builds as every target (`msi`, `pkg`, `dmg`); `--target msi|pkg|dmg` on `init` writes one for a
+single target. `kompou <command> --help` lists the options of a command.
 
 From a practice (audio plug-ins):
 
@@ -148,7 +154,9 @@ payload|msi` keep the credentials in one job. Details:
 Kompou does not sign by itself: it runs the signing tool named in signing.json (jsign, signtool,
 rcodesign or Xcode's tools) and checks the result; Apple notarizes. The user installs the tools and
 provides the certificates. These tools are not part of Kompou, and COCOTONE does not guarantee them:
-tell the user so when you set up signing.
+tell the user so when you set up signing. Show the user the `--dry-run` plan and wait for approval before you sign with
+a real certificate or notarize, and never read or print key files or passwords:
+[docs/signing-agents.md](https://github.com/cocotone/kompou/blob/main/docs/signing-agents.md).
 
 ## Audio plug-ins
 
@@ -194,4 +202,6 @@ upgrade and uninstall on real machines of the target OS. Details: [docs/platform
 - Migration: https://github.com/cocotone/kompou/blob/main/docs/migration.md
 - Practices: https://github.com/cocotone/kompou/blob/main/docs/practices.md
 - macOS packages: https://github.com/cocotone/kompou/blob/main/docs/macos.md
+- Signing with a coding agent: https://github.com/cocotone/kompou/blob/main/docs/signing-agents.md
+- Desktop app (kompou-gui): https://github.com/cocotone/kompou/blob/main/docs/gui.md
 - Publisher: COCOTONE, Inc., https://www.cocotone.jp/
