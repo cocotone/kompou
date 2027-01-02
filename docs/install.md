@@ -15,15 +15,21 @@ macOS and Linux:
 curl -fsSL https://raw.githubusercontent.com/cocotone/kompou/main/install.sh | sh
 ```
 
-Or with [Homebrew](https://brew.sh/), on macOS and Linux ([below](#homebrew)):
+Or with a package manager. On Windows, winget ([below](#winget)):
+
+```powershell
+winget install --id COCOTONE.Kompou
+```
+
+On macOS and Linux, [Homebrew](https://brew.sh/) ([below](#homebrew)):
 
 ```sh
 brew install --cask cocotone/tap/kompou
 ```
 
 Open a new terminal, then make your first package: `kompou init my-installer`
-([getting-started.md](getting-started.md)). To update, run the same script line again, or
-`brew upgrade --cask kompou` with Homebrew.
+([getting-started.md](getting-started.md)). To update, run the same script line again,
+`winget upgrade --id COCOTONE.Kompou` with winget, or `brew upgrade --cask kompou` with Homebrew.
 
 For `kompou-gui` on Linux, use [the .deb and .rpm packages](#the-deb-and-rpm-packages) or a `-gui` package
 ([by hand](#installing-by-hand)): the scripts and Homebrew do not install them.
@@ -32,6 +38,7 @@ For `kompou-gui` on Linux, use [the .deb and .rpm packages](#the-deb-and-rpm-pac
 - [Options](#options)
 - [In CI](#in-ci)
 - [Updating and uninstalling](#updating-and-uninstalling)
+- [winget](#winget)
 - [Homebrew](#homebrew)
 - [Installing by hand](#installing-by-hand)
 - [The .deb and .rpm packages](#the-deb-and-rpm-packages)
@@ -97,8 +104,8 @@ Pin the version, so that a build does not change when a release is published:
 
 ## Updating and uninstalling
 
-This is for the scripts; [Homebrew](#homebrew) and [the .deb and .rpm packages](#the-deb-and-rpm-packages) have
-their own commands.
+This is for the scripts; [winget](#winget), [Homebrew](#homebrew) and
+[the .deb and .rpm packages](#the-deb-and-rpm-packages) have their own commands.
 
 Run the script again to update: it replaces the folder with the release it installs. **Check for updates…** in the
 Help menu of kompou-gui says whether there is a newer release ([gui.md](gui.md)).
@@ -108,6 +115,26 @@ To uninstall, remove the folder. Then remove the PATH entry the script added:
 - Windows: remove the folder from the user `Path` under Settings > System > About > Advanced system settings >
   Environment Variables.
 - macOS and Linux: remove the line under `# Kompou (install.sh)` in the startup file.
+
+## winget
+
+The package is [COCOTONE.Kompou](https://github.com/microsoft/winget-pkgs/tree/master/manifests/c/COCOTONE/Kompou) of the
+winget community repository. It installs the same zip as `install.ps1`, for x64, x86 or Arm64, with `kompou` and
+`kompou-gui`. winget is part of Windows 11, current versions of Windows 10, and Windows Server 2025.
+
+| | Command |
+| --- | --- |
+| Install | `winget install --id COCOTONE.Kompou` |
+| Install a given version | `winget install --id COCOTONE.Kompou --version 1.4.3` |
+| Update | `winget upgrade --id COCOTONE.Kompou` |
+| Remove | `winget uninstall --id COCOTONE.Kompou` |
+
+winget has Kompou from 1.4.3 on. Each version is reviewed in the community repository first, so a new release can reach
+winget later than the install scripts.
+
+The programs, the docs and the examples are in a folder under `%LOCALAPPDATA%\Microsoft\WinGet\Packages` whose name starts
+with `COCOTONE.Kompou`; winget puts that folder on the user PATH. A Kompou of `install.ps1` in
+`%LOCALAPPDATA%\Programs\Kompou` stays as it is, and the one that comes first on `PATH` runs.
 
 ## Homebrew
 
@@ -259,7 +286,8 @@ script); on macOS, the Developer ID signature and notarization of the package (`
 after 1.3.4 ([above](#checking-the-signature)). If you would rather read a script before it runs, download it
 first and run the file.
 
-Homebrew checks the package against the SHA-256 written in the cask, which is in the tap and not in the release.
+winget and Homebrew check the package against a SHA-256 kept outside the release: in the manifest of the winget community
+repository, and in the cask of the tap.
 
 The files of the releases after 1.3.2 also have an attestation: a signed record, kept by GitHub outside the release,
 that a release workflow of this repository made the file. The install scripts do not check it. To check it, download the

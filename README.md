@@ -22,7 +22,13 @@ macOS and Linux:
 curl -fsSL https://raw.githubusercontent.com/cocotone/kompou/main/install.sh | sh
 ```
 
-Or with [Homebrew](https://brew.sh/), on macOS (with `kompou-gui`) and Linux (the command only):
+Or with a package manager. On Windows, winget:
+
+```powershell
+winget install --id COCOTONE.Kompou
+```
+
+On macOS (with `kompou-gui`) and Linux (the command only), [Homebrew](https://brew.sh/):
 
 ```sh
 brew install --cask cocotone/tap/kompou
@@ -41,8 +47,8 @@ Every build works on all three systems. The package installs one text file: open
 product in its place. [Getting started](docs/getting-started.md) goes on from here, up to the second release.
 
 [docs/install.md](docs/install.md) says what the scripts do, and how to pin a version in CI, update and uninstall.
-It also covers installing without them: Homebrew, the `.zip`, `.dmg` and `.tar.gz` files, and the `.deb` and `.rpm`
-packages.
+It also covers installing without them: winget, Homebrew, the `.zip`, `.dmg` and `.tar.gz` files, and the `.deb` and
+`.rpm` packages.
 
 ## Installer as Code
 

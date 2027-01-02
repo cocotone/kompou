@@ -20,7 +20,13 @@ macOS 和 Linux：
 curl -fsSL https://raw.githubusercontent.com/cocotone/kompou/main/install.sh | sh
 ```
 
-也可以用 [Homebrew](https://brew.sh/) 安装。在 macOS 上会同时安装 `kompou-gui`，在 Linux 上只安装命令。
+也可以用包管理器安装。在 Windows 上使用 winget：
+
+```powershell
+winget install --id COCOTONE.Kompou
+```
+
+在 macOS 和 Linux 上使用 [Homebrew](https://brew.sh/)。在 macOS 上会同时安装 `kompou-gui`，在 Linux 上只安装命令。
 
 ```sh
 brew install --cask cocotone/tap/kompou
@@ -37,7 +43,7 @@ kompou build --target pkg   # installer.pkg 及其卸载程序，用于 macOS
 
 每种构建在三个系统上都能运行。生成的安装包会安装一个文本文件：打开 `installer.ts`，换成你自己的产品即可。[入门指南](docs/getting-started.md)从这里继续，一直讲到发布第二个版本。
 
-[docs/install.md](docs/install.md) 说明脚本做了什么，以及如何在 CI 中固定版本、更新和卸载。不使用脚本的安装方法（Homebrew、`.zip`、`.dmg`、`.tar.gz` 文件，以及 `.deb` 和 `.rpm` 包）也在其中。
+[docs/install.md](docs/install.md) 说明脚本做了什么，以及如何在 CI 中固定版本、更新和卸载。不使用脚本的安装方法（winget、Homebrew、`.zip`、`.dmg`、`.tar.gz` 文件，以及 `.deb` 和 `.rpm` 包）也在其中。
 
 > 本文是 [README.md](README.md)（英文）的翻译。如内容有出入，以英文版为准。文中链接的文档均为英文。
 
