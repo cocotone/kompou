@@ -17,7 +17,13 @@ macOS and Linux:
 curl -fsSL https://raw.githubusercontent.com/cocotone/kompou/main/install.sh | sh
 ```
 
-Or with [Homebrew](https://brew.sh/), on macOS (with `kompou-gui`) and Linux (the command only):
+Or with a package manager. On Windows, winget:
+
+```powershell
+winget install --id COCOTONE.Kompou
+```
+
+On macOS (with `kompou-gui`) and Linux (the command only), [Homebrew](https://brew.sh/):
 
 ```sh
 brew install --cask cocotone/tap/kompou
