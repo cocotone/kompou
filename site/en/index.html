@@ -899,13 +899,14 @@ html{scroll-padding-top:84px}
 .get .os{display:flex}
 .get .os button{font:inherit;font-size:13px;font-weight:700;letter-spacing:.08em;padding:8px 20px;cursor:pointer;background:#fff;color:var(--blue);border:1px solid var(--blue-deep);border-bottom:0;transition:background .2s,color .2s}
 .get .os button+button{border-left:0}
+@media (max-width:520px){.get .os button{flex:1 1 auto;padding:8px 6px;font-size:12px;letter-spacing:.02em;white-space:nowrap}}
 .get .os button[aria-selected="true"]{background:var(--blue-deep);color:#fff}
 /* html[data-os] があれば、選ばれたタブと見せるコマンドはそれに従う（最初の描画から合わせ、読み込み後の切り替えと点滅をなくす） */
 html[data-os] .get .os button[aria-selected]{background:#fff;color:var(--blue)}
-html[data-os="win"] .get .os button[data-os="win"],html[data-os="unix"] .get .os button[data-os="unix"],html[data-os="brew"] .get .os button[data-os="brew"]{background:var(--blue-deep);color:#fff}
+html[data-os="win"] .get .os button[data-os="win"],html[data-os="winget"] .get .os button[data-os="winget"],html[data-os="unix"] .get .os button[data-os="unix"],html[data-os="brew"] .get .os button[data-os="brew"]{background:var(--blue-deep);color:#fff}
 html[data-os] .cmdbox[data-os]{display:none}
-html[data-os="win"] .cmdbox[data-os="win"],html[data-os="unix"] .cmdbox[data-os="unix"],html[data-os="brew"] .cmdbox[data-os="brew"]{display:flex}
-html[data-os="brew"] [data-note="script"],html:not([data-os="brew"]) [data-note="brew"]{display:none}
+html[data-os="win"] .cmdbox[data-os="win"],html[data-os="winget"] .cmdbox[data-os="winget"],html[data-os="unix"] .cmdbox[data-os="unix"],html[data-os="brew"] .cmdbox[data-os="brew"]{display:flex}
+html[data-os="brew"] [data-note="script"],html[data-os="winget"] [data-note="script"],html:not([data-os="winget"]) [data-note="winget"],html:not([data-os="brew"]) [data-note="brew"]{display:none}
 .get .os button:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
 .cmdbox{display:flex;align-items:center;background:var(--blue-deep);box-shadow:0 14px 34px rgba(20,57,143,.18);min-width:0}
 .cmdbox[hidden]{display:none}
@@ -1029,7 +1030,7 @@ html[data-os="brew"] [data-note="script"],html:not([data-os="brew"]) [data-note=
 .cta .get .os button{background:transparent;color:#fff;border-color:rgba(255,255,255,.4)}
 .cta .get .os button[aria-selected="true"]{background:#fff;color:var(--blue-deep);border-color:#fff}
 html[data-os] .cta .get .os button[aria-selected]{background:transparent;color:#fff;border-color:rgba(255,255,255,.4)}
-html[data-os="win"] .cta .get .os button[data-os="win"],html[data-os="unix"] .cta .get .os button[data-os="unix"],html[data-os="brew"] .cta .get .os button[data-os="brew"]{background:#fff;color:var(--blue-deep);border-color:#fff}
+html[data-os="win"] .cta .get .os button[data-os="win"],html[data-os="winget"] .cta .get .os button[data-os="winget"],html[data-os="unix"] .cta .get .os button[data-os="unix"],html[data-os="brew"] .cta .get .os button[data-os="brew"]{background:#fff;color:var(--blue-deep);border-color:#fff}
 .cta .cmdbox{background:rgba(255,255,255,.08);box-shadow:none;border:1px solid rgba(255,255,255,.4)}
 .cta .cmdbox code{font-size:13px}
 .cta .copy:hover{background:rgba(255,255,255,.16)}
@@ -1275,14 +1276,16 @@ html:lang(en) .gui-more,html:lang(zh-Hans) .gui-more{letter-spacing:0}
 
     <ol class="lp-steps">
       <li class="st-install">
-        <div class="st-label"><b>01</b>Install<small data-note="script">The script adds kompou to PATH. No administrator rights or Node.js needed</small><small data-note="brew">On macOS, kompou-gui goes into Applications too. To update, run brew upgrade --cask kompou</small></div>
+        <div class="st-label"><b>01</b>Install<small data-note="script">The script adds kompou to PATH. No administrator rights or Node.js needed</small><small data-note="winget">kompou-gui is installed too. To update, run winget upgrade --id COCOTONE.Kompou</small><small data-note="brew">On macOS, kompou-gui goes into Applications too. To update, run brew upgrade --cask kompou</small></div>
         <div class="get" data-get>
           <div class="os" role="tablist" aria-label="Choose your OS">
             <button type="button" role="tab" data-os="win" aria-selected="true">Windows</button>
+            <button type="button" role="tab" data-os="winget" aria-selected="false">winget</button>
             <button type="button" role="tab" data-os="unix" aria-selected="false">macOS / Linux</button>
             <button type="button" role="tab" data-os="brew" aria-selected="false">Homebrew</button>
           </div>
           <div class="cmdbox" data-os="win" role="tabpanel" aria-label="Windows (PowerShell)"><span class="pr" aria-hidden="true">PS&gt;</span><code>irm https://raw.githubusercontent.com/cocotone/kompou/main/install.ps1 | iex</code><button type="button" class="copy" data-copy aria-label="Copy the command"><svg aria-hidden="true"><use href="#i-copy"/></svg><span>Copy</span></button></div>
+          <div class="cmdbox" data-os="winget" role="tabpanel" aria-label="winget (Windows)" hidden><span class="pr" aria-hidden="true">PS&gt;</span><code>winget install --id COCOTONE.Kompou</code><button type="button" class="copy" data-copy aria-label="Copy the command"><svg aria-hidden="true"><use href="#i-copy"/></svg><span>Copy</span></button></div>
           <div class="cmdbox" data-os="unix" role="tabpanel" aria-label="macOS and Linux (Terminal)" hidden><span class="pr" aria-hidden="true">$</span><code>curl -fsSL https://raw.githubusercontent.com/cocotone/kompou/main/install.sh | sh</code><button type="button" class="copy" data-copy aria-label="Copy the command"><svg aria-hidden="true"><use href="#i-copy"/></svg><span>Copy</span></button></div>
           <div class="cmdbox" data-os="brew" role="tabpanel" aria-label="Homebrew (macOS and Linux)" hidden><span class="pr" aria-hidden="true">$</span><code>brew install --cask cocotone/tap/kompou</code><button type="button" class="copy" data-copy aria-label="Copy the command"><svg aria-hidden="true"><use href="#i-copy"/></svg><span>Copy</span></button></div>
         </div>
@@ -1946,10 +1949,12 @@ built Uninstall installer.pkg (the uninstaller)</pre>
       <div class="get on-deep" data-get>
         <div class="os" role="tablist" aria-label="Choose your OS">
           <button type="button" role="tab" data-os="win" aria-selected="true">Windows</button>
+          <button type="button" role="tab" data-os="winget" aria-selected="false">winget</button>
           <button type="button" role="tab" data-os="unix" aria-selected="false">macOS / Linux</button>
           <button type="button" role="tab" data-os="brew" aria-selected="false">Homebrew</button>
         </div>
         <div class="cmdbox" data-os="win" role="tabpanel" aria-label="Windows (PowerShell)"><span class="pr" aria-hidden="true">PS&gt;</span><code>irm https://raw.githubusercontent.com/cocotone/kompou/main/install.ps1 | iex</code><button type="button" class="copy" data-copy aria-label="Copy the command"><svg aria-hidden="true"><use href="#i-copy"/></svg><span>Copy</span></button></div>
+        <div class="cmdbox" data-os="winget" role="tabpanel" aria-label="winget (Windows)" hidden><span class="pr" aria-hidden="true">PS&gt;</span><code>winget install --id COCOTONE.Kompou</code><button type="button" class="copy" data-copy aria-label="Copy the command"><svg aria-hidden="true"><use href="#i-copy"/></svg><span>Copy</span></button></div>
         <div class="cmdbox" data-os="unix" role="tabpanel" aria-label="macOS and Linux (Terminal)" hidden><span class="pr" aria-hidden="true">$</span><code>curl -fsSL https://raw.githubusercontent.com/cocotone/kompou/main/install.sh | sh</code><button type="button" class="copy" data-copy aria-label="Copy the command"><svg aria-hidden="true"><use href="#i-copy"/></svg><span>Copy</span></button></div>
         <div class="cmdbox" data-os="brew" role="tabpanel" aria-label="Homebrew (macOS and Linux)" hidden><span class="pr" aria-hidden="true">$</span><code>brew install --cask cocotone/tap/kompou</code><button type="button" class="copy" data-copy aria-label="Copy the command"><svg aria-hidden="true"><use href="#i-copy"/></svg><span>Copy</span></button></div>
       </div>

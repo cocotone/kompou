@@ -45,11 +45,14 @@ user's folder and adds `kompou` to PATH.
 irm https://raw.githubusercontent.com/cocotone/kompou/main/install.ps1 | iex
 # macOS and Linux
 curl -fsSL https://raw.githubusercontent.com/cocotone/kompou/main/install.sh | sh
+# or with winget, on Windows (with kompou-gui)
+winget install --id COCOTONE.Kompou
 # or with Homebrew, on macOS (with kompou-gui) and Linux (the command only)
 brew install --cask cocotone/tap/kompou
 ```
 
-Pin a version with the environment variable `KOMPOU_VERSION` (for example in CI). The release zip holds
+Pin a version with the environment variable `KOMPOU_VERSION` for the scripts, or `--version 1.4.3` for winget (for
+example in CI). winget reviews each version first, so a new release can reach it later than the scripts. The release zip holds
 `kompou.exe`, `kompou-gui.exe` and `esbuild.exe`; keep them in the same folder. ICE validation needs the
 `MsiVal2` package of Microsoft's Windows SDK, installed separately.
 

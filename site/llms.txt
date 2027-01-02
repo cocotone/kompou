@@ -15,7 +15,7 @@ Kompou does not sign by itself: it runs the signing tool the user installs (jsig
 ## Docs
 
 - [README](https://github.com/cocotone/kompou/blob/main/README.md): overview, install, first package
-- [Installing Kompou](https://github.com/cocotone/kompou/blob/main/docs/install.md): one line. Windows (PowerShell): `irm https://raw.githubusercontent.com/cocotone/kompou/main/install.ps1 | iex`; macOS and Linux: `curl -fsSL https://raw.githubusercontent.com/cocotone/kompou/main/install.sh | sh`; or with Homebrew: `brew install --cask cocotone/tap/kompou` (macOS: kompou and kompou-gui; Linux: kompou only)
+- [Installing Kompou](https://github.com/cocotone/kompou/blob/main/docs/install.md): one line. Windows (PowerShell): `irm https://raw.githubusercontent.com/cocotone/kompou/main/install.ps1 | iex`; macOS and Linux: `curl -fsSL https://raw.githubusercontent.com/cocotone/kompou/main/install.sh | sh`; or on Windows with winget: `winget install --id COCOTONE.Kompou` (kompou and kompou-gui); or with Homebrew: `brew install --cask cocotone/tap/kompou` (macOS: kompou and kompou-gui; Linux: kompou only)
 - [Getting started](https://github.com/cocotone/kompou/blob/main/docs/getting-started.md): create, build, install and upgrade a package
 - [installer.ts reference](https://github.com/cocotone/kompou/blob/main/docs/definition.md): every key of defineProduct and the MSI table it fills
 - [CLI](https://github.com/cocotone/kompou/blob/main/docs/cli.md): build, import, diff, inspect, preview, init, practices and the other commands
