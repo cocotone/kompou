@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 1130" width="1100" height="1130" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="13">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 1215" width="1100" height="1215" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="13">
   <title>The workflows: what starts them, what they call, and where their results go</title>
   <style>
     text { white-space: pre; }
@@ -43,7 +43,7 @@
       <path d="M0 0 L10 5 L0 10 z" fill="#2e8b6e"/>
     </marker>
   </defs>
-  <rect width="1100" height="1130" rx="14" fill="#ffffff"/>
+  <rect width="1100" height="1215" rx="14" fill="#ffffff"/>
   <text class="t" x="30" y="38">The workflows: what starts them, what they call, and where their results go</text>
   <text class="sub" x="30" y="60">Started by hand (Actions tab → Run workflow, or gh workflow run). cahosts.yml is only called; a push of site/ to main also starts pages.yml.</text>
   <text class="k" x="30" y="94">STARTED WITH</text>
@@ -191,24 +191,36 @@
   <text x="868" y="992"><tspan class="cs">e2e-report</tspan></text>
   <path class="l" d="M220 970.5 L244 970.5" marker-end="url(#a)"/>
   <path class="d" d="M512 970.5 L856 970.5" marker-end="url(#ad)"/>
-  <rect class="gh" x="30" y="1022" width="190" height="51" rx="10"/>
-  <text class="n" x="42" y="1043">a push of site/ to main</text>
-  <text class="s" x="42" y="1061">or by hand</text>
-  <rect class="wh" x="244" y="1022" width="268" height="52" rx="10"/>
-  <text class="h2" x="256" y="1044">pages.yml</text>
-  <text class="s" x="256" y="1062">Pages: the site in site/</text>
-  <rect class="ok" x="856" y="1022" width="214" height="51" rx="10"/>
-  <text class="n" x="868" y="1043">GitHub Pages</text>
-  <text class="s" x="868" y="1061">the project site</text>
-  <path class="l" d="M220 1047.5 L244 1047.5" marker-end="url(#a)"/>
-  <path class="d" d="M512 1047.5 L856 1047.5" marker-end="url(#ad)"/>
-  <path class="l" d="M30 1104 L64 1104" marker-end="url(#a)"/>
-  <text class="s" x="72" y="1108">starts or calls</text>
-  <path class="d" d="M164.85 1104 L198.85 1104" marker-end="url(#ad)"/>
-  <text class="s" x="206.85" y="1108">leaves</text>
-  <path class="g" d="M263.5 1104 L297.5 1104" marker-end="url(#ag)"/>
-  <text class="s" x="305.5" y="1108">is required by</text>
-  <rect class="err" x="399.394" y="1092" width="88.25" height="18" rx="9"/>
-  <text class="tag" x="406.394" y="1104.5" fill="#b3261e">signing-macos</text>
-  <text class="s" x="495.644" y="1108">a signing environment: the job waits for an approval, then gets its secrets</text>
+  <rect class="gh" x="30" y="1022" width="190" height="67" rx="10"/>
+  <text class="n" x="42" y="1043">any branch</text>
+  <text class="s" x="42" y="1061">no inputs</text>
+  <rect class="wh" x="244" y="1022" width="268" height="67" rx="10"/>
+  <text class="h2" x="256" y="1044">e2e-package-managers.yml</text>
+  <text class="s" x="256" y="1062">the published kompou from winget and</text>
+  <text class="s" x="256" y="1078">Homebrew: installed, used and removed</text>
+  <rect class="ar" x="856" y="1022" width="214" height="67" rx="10"/>
+  <text class="n" x="868" y="1043">the log of the run</text>
+  <text class="s" x="868" y="1061">no artifacts</text>
+  <path class="l" d="M220 1055.5 L244 1055.5" marker-end="url(#a)"/>
+  <path class="d" d="M512 1055.5 L856 1055.5" marker-end="url(#ad)"/>
+  <rect class="gh" x="30" y="1107" width="190" height="51" rx="10"/>
+  <text class="n" x="42" y="1128">a push of site/ to main</text>
+  <text class="s" x="42" y="1146">or by hand</text>
+  <rect class="wh" x="244" y="1107" width="268" height="52" rx="10"/>
+  <text class="h2" x="256" y="1129">pages.yml</text>
+  <text class="s" x="256" y="1147">Pages: the site in site/</text>
+  <rect class="ok" x="856" y="1107" width="214" height="51" rx="10"/>
+  <text class="n" x="868" y="1128">GitHub Pages</text>
+  <text class="s" x="868" y="1146">the project site</text>
+  <path class="l" d="M220 1132.5 L244 1132.5" marker-end="url(#a)"/>
+  <path class="d" d="M512 1132.5 L856 1132.5" marker-end="url(#ad)"/>
+  <path class="l" d="M30 1189 L64 1189" marker-end="url(#a)"/>
+  <text class="s" x="72" y="1193">starts or calls</text>
+  <path class="d" d="M164.85 1189 L198.85 1189" marker-end="url(#ad)"/>
+  <text class="s" x="206.85" y="1193">leaves</text>
+  <path class="g" d="M263.5 1189 L297.5 1189" marker-end="url(#ag)"/>
+  <text class="s" x="305.5" y="1193">is required by</text>
+  <rect class="err" x="399.394" y="1177" width="88.25" height="18" rx="9"/>
+  <text class="tag" x="406.394" y="1189.5" fill="#b3261e">signing-macos</text>
+  <text class="s" x="495.644" y="1193">a signing environment: the job waits for an approval, then gets its secrets</text>
 </svg>

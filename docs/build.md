@@ -11,7 +11,8 @@ releases on your own machine. The Windows build comes first; the macOS and Linux
 - [Build environments](#build-environments): what each PC or runner can make
 - [Build trees and presets](#build-trees-and-presets)
 - [Tests](#tests): the groups, the [levels](#test-levels), the [test workflow](#the-test-workflow), the
-  [cross test](#the-cross-test), the [end-to-end test](#the-end-to-end-test), and
+  [cross test](#the-cross-test), the [end-to-end test](#the-end-to-end-test),
+  [winget and Homebrew](#winget-and-homebrew), and
   [on your machine](#running-the-tests-on-your-machine)
 - [Release files](#release-files)
 - [Lifecycle tests](#lifecycle-tests) and [clean environments](#clean-environments)
@@ -356,6 +357,25 @@ then fails with `CouldNotAutoloadMatchingModule`. With the variable gone, Window
 `-f macos=false` is for when no macOS runner is free, and for a change that only Windows or Linux runs: the authors
 are then `windows-x64` and `linux-x64`, the only third party is the Windows runner, and the name of the run ends in
 "without macOS". The macOS author, its signature and the `.pkg` and `.dmg` files are not checked in such a run.
+
+### winget and Homebrew
+
+[.github/workflows/e2e-package-managers.yml](../.github/workflows/e2e-package-managers.yml) checks the two package
+managers that install a published release. It is started by hand (`gh workflow run e2e-package-managers.yml`) after the
+winget manifest and the cask of [cocotone/homebrew-tap](https://github.com/cocotone/homebrew-tap) have the new version.
+
+| Job | Runners | Installs with |
+| --- | ------- | ------------- |
+| winget | `windows-latest` | `winget install --id COCOTONE.Kompou` |
+| homebrew | `macos-latest`, `ubuntu-24.04`, `ubuntu-24.04-arm` | `brew install --cask cocotone/tap/kompou` |
+
+Each job finds `kompou` on PATH, builds a `.msi` and a `.pkg` from the project of `kompou init` with the esbuild of the
+package, checks the signature (Authenticode; Developer ID and the notarization of `kompou-gui.app`; none on Linux),
+removes Kompou and checks that it is gone. The last step compares the version with the latest release, and fails when
+the package manager still has an older one; the steps before it have then checked that older version.
+
+Windows on Arm is not checked: the image `windows-11-arm` has no winget. The installers are not installed here: the
+package managers deliver the files of the release, which the end-to-end test covers.
 
 ### Running the tests on your machine
 

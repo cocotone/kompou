@@ -1,0 +1,160 @@
+name: End-to-end (winget, Homebrew)
+
+# Does Kompou install from winget and Homebrew as the users of these get it? Kompou is the published one
+# (COCOTONE.Kompou of microsoft/winget-pkgs, the cask of cocotone/homebrew-tap); nothing is built here but the project
+# of `kompou init`. Each job installs kompou, finds it on PATH as a new terminal does, builds installers with the
+# esbuild that came with it, checks who signed it, removes it, and sees that it is gone. What the installers do on the
+# PC of a third party is for e2e-producer-consumer.yml: the release files are the same.
+# Started by hand: Actions tab -> End-to-end (winget, Homebrew) -> Run workflow, or
+# `gh workflow run e2e-package-managers.yml`.
+#
+# The last step of a job fails when the package manager has another version than the latest release: the manifest or the
+# cask is not updated yet. Everything else has been checked by then, with the version it has.
+# No Windows on Arm: the image windows-11-arm has no winget.
+# docs/build.md, "winget and Homebrew".
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  winget:
+    name: winget / windows-latest
+    runs-on: windows-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Install Kompou
+        run: |
+          winget --version
+          winget install --id COCOTONE.Kompou --exact --source winget --accept-source-agreements --accept-package-agreements --disable-interactivity
+
+      # The PATH of the registry, which a new terminal gets; the one of this job is older than the installation.
+      - name: The installed kompou
+        run: |
+          $env:Path = (@("Machine", "User") | ForEach-Object { [Environment]::GetEnvironmentVariable("Path", $_) }) -join ";"
+          $kompou = Get-Command kompou -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $kompou) { Write-Host "::error::kompou is not on PATH after winget install"; exit 1 }
+          $kompou.Source
+          if ($kompou.Source -notlike "*\WinGet\*") { Write-Host "::error::kompou on PATH is not the one of winget"; exit 1 }
+          $version = & $kompou.Source --version
+          if ($LASTEXITCODE -ne 0) { Write-Host "::error::kompou does not run: $version"; exit 1 }
+          $version
+          "KOMPOU_INSTALLED=$version" >> $env:GITHUB_ENV
+          Split-Path $kompou.Source >> $env:GITHUB_PATH
+
+      - name: Build the installers of a new project
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          kompou init hello
+          Set-Location hello
+          kompou build
+          kompou build --target pkg
+          Get-Item installer.msi, installer.pkg
+
+      - name: The signature
+        shell: powershell
+        run: |
+          $folder = Split-Path (Get-Command kompou).Source
+          foreach ($name in "kompou.exe", "kompou-gui.exe") {
+            $s = Get-AuthenticodeSignature -LiteralPath (Join-Path $folder $name)
+            "${name}: $($s.Status) $($s.SignerCertificate.Subject)"
+            if ($s.Status -ne "Valid") { Write-Host "::error::the signature of $name is $($s.Status)"; exit 1 }
+          }
+
+      - name: Remove Kompou
+        run: |
+          $kompou = (Get-Command kompou).Source
+          winget uninstall --id COCOTONE.Kompou --exact --source winget --accept-source-agreements --disable-interactivity
+          if ($LASTEXITCODE -ne 0) { Write-Host "::error::winget uninstall: exit code $LASTEXITCODE"; exit 1 }
+          if (Test-Path -LiteralPath $kompou) { Write-Host "::error::$kompou is still there"; exit 1 }
+          $env:Path = (@("Machine", "User") | ForEach-Object { [Environment]::GetEnvironmentVariable("Path", $_) }) -join ";"
+          $left = Get-Command kompou -CommandType Application -ErrorAction SilentlyContinue
+          if ($left) { Write-Host "::error::still on PATH: $($left.Source)"; exit 1 }
+
+      - name: It was the latest release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          $tag = gh api "repos/$env:REPO/releases/latest" --jq .tag_name
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          $latest = "kompou " + $tag.TrimStart("v")
+          if ($env:KOMPOU_INSTALLED -ne $latest) { Write-Host "::error::winget has $env:KOMPOU_INSTALLED, the latest release is $latest"; exit 1 }
+          "$latest"
+
+  homebrew:
+    name: homebrew / ${{ matrix.runner }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-latest, ubuntu-24.04, ubuntu-24.04-arm]
+    defaults:
+      run:
+        shell: bash
+    env:
+      HOMEBREW_NO_ENV_HINTS: 1
+    steps:
+      # The Linux images have Homebrew, but not on PATH.
+      - name: Homebrew on PATH
+        if: runner.os == 'Linux'
+        run: echo /home/linuxbrew/.linuxbrew/bin >> "$GITHUB_PATH"
+
+      - name: Install Kompou
+        run: |
+          brew --version
+          brew install --cask cocotone/tap/kompou
+
+      - name: The installed kompou
+        run: |
+          kompou=$(command -v kompou) || { echo "::error::kompou is not on PATH after brew install"; exit 1; }
+          echo "$kompou"
+          [ "$kompou" = "$(brew --prefix)/bin/kompou" ] || { echo "::error::kompou on PATH is not the one of Homebrew"; exit 1; }
+          version=$(kompou --version)
+          echo "$version"
+          echo "KOMPOU_INSTALLED=$version" >> "$GITHUB_ENV"
+
+      # kompou on PATH is a link: it has to find the esbuild next to the program, not next to the link.
+      - name: Build the installers of a new project
+        run: |
+          kompou init hello
+          cd hello
+          kompou build
+          kompou build --target pkg
+          ls -l installer.msi installer.pkg
+
+      - name: The signature
+        if: runner.os == 'macOS'
+        run: |
+          kompou=$(realpath "$(command -v kompou)")
+          codesign --verify --strict "$kompou"
+          signed=$(codesign -dv --verbose=2 "$kompou" 2>&1)
+          grep '^Authority=Developer ID Application:' <<< "$signed" || { echo "::error::kompou is not signed with a Developer ID"; exit 1; }
+          app=$(spctl --assess --type execute --verbose=2 /Applications/kompou-gui.app 2>&1) || { echo "::error::$(tr '\n' ' ' <<< "$app")"; exit 1; }
+          echo "$app"
+          grep -q 'Notarized Developer ID' <<< "$app" || { echo "::error::kompou-gui.app is not notarized"; exit 1; }
+
+      - name: Remove Kompou
+        run: |
+          brew uninstall --cask kompou
+          hash -r
+          ! command -v kompou || { echo "::error::kompou is still on PATH"; exit 1; }
+          for left in "$(brew --caskroom)/kompou" /Applications/kompou-gui.app; do
+            [ ! -e "$left" ] || { echo "::error::$left is still there"; exit 1; }
+          done
+
+      - name: It was the latest release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          tag=$(gh api "repos/$REPO/releases/latest" --jq .tag_name)
+          latest="kompou ${tag#v}"
+          [ "$KOMPOU_INSTALLED" = "$latest" ] || { echo "::error::Homebrew has $KOMPOU_INSTALLED, the latest release is $latest"; exit 1; }
+          echo "$latest"
